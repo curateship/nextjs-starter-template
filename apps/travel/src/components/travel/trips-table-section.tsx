@@ -13,7 +13,7 @@ import {
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { Chip, CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
+import { Chip, CrmGroupRow, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -30,6 +30,7 @@ import { NoMatchLine } from "@/components/travel/no-match-line"
 import { SectionTabs } from "@/components/travel/section-tabs"
 import { TripRecord } from "@/components/travel/trip-record"
 import { useOpenNext } from "@/components/travel/use-open-next"
+import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
 import { useTripBin } from "@/components/travel/use-trip-bin"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -48,6 +49,8 @@ import { countdown, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
+import { countryName } from "@/lib/travel/countries"
+import { tripsFoldsKey } from "@/lib/travel/panel-keys"
 import { MONTH_GROUPS, monthGroupOf, NO_TAGS_LINE, tabOf, tripCountryGroupsOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
 import { TRIP_TABS, type TripTab, type TripsSearch } from "@/lib/travel/trips-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -114,7 +117,8 @@ export function TripsTableSection({
       direction: column === sort ? (direction === "asc" ? "desc" : "asc") : naturalDirection(column),
     })
   const showTab = (next: string) => setListSearch({ show: next === "upcoming" ? undefined : next })
-  const folds = useFolds()
+  // Each tab's own, kept in this browser (Travel polish 8, part 24).
+  const folds = useRememberedFolds(tripsFoldsKey(tab))
   const [creating, setCreating] = React.useState(false)
   const [copying, setCopying] = React.useState<TripListRow | null>(null)
   // Delete for good, from the Bin: the one delete that asks first.
@@ -141,7 +145,7 @@ export function TripsTableSection({
   const found = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
     return trips
-      .filter((trip) => !needle || [trip.name, trip.destination, ...trip.tags].join(" ").toLowerCase().includes(needle))
+      .filter((trip) => !needle || [trip.name, trip.destination, ...trip.countries.map(countryName), ...trip.tags].join(" ").toLowerCase().includes(needle))
       .filter((trip) => !tag || trip.tags.includes(tag))
   }, [q, tag, trips])
   const elsewhere = TRIP_TABS.filter((value) => value !== tab)
@@ -378,7 +382,7 @@ export function TripsTableSection({
         menuLabel="More for trips"
         search={{
           name: "trip-search",
-          label: "Search trips by name, destination or tag",
+          label: "Search trips by name, destination, country or tag",
           placeholder: "Search trips",
           value: q,
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),

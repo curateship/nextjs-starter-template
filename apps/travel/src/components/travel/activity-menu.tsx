@@ -4,9 +4,9 @@ import { BookmarkCheckIcon, BookmarkPlusIcon, CopyIcon, Loader2Icon, SparklesIco
 import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { useTrip } from "@/components/travel/trip-context"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { addTips } from "@/lib/api/travel/place-tips"
 import type { Activity } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 
 /**
@@ -24,7 +24,7 @@ export function ActivityMenu({ activity, onNotesChanged }: { activity: Activity;
   const placeSaved = page.savedIds.includes(activity.id)
   const [open, setOpen] = React.useState(false)
   const actions = useBoardActions()
-  const [runTips, writingTips] = useAsyncAction(getTravelErrorMessage)
+  const [runTips, writingTips] = useTripAction(getTravelErrorMessage)
 
   // AI tips go at the end of the notes (More Travel features part 5: "Into the card's notes"). The menu stays
   // open while the AI writes, then the notes show them.

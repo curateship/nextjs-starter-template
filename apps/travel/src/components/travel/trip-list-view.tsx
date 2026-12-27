@@ -94,6 +94,7 @@ export function TripListView({
   onSelectMany,
   onMassSelect,
   hideEmpty = false,
+  hidePast = false,
   jump,
   sort,
   direction,
@@ -102,6 +103,8 @@ export function TripListView({
   activities: Activity[]
   /** Filter's Empty days is on Hide (Travel features 8, part 8). */
   hideEmpty?: boolean
+  /** The header's ⋮ hides the days that have passed. */
+  hidePast?: boolean
   jump: DayJump
   /** The column sorted by, and which way. The trip page's address holds them (Travel polish 7, part 4). */
   sort: Column
@@ -152,20 +155,23 @@ export function TripListView({
           : [...rows].reverse()
         : [...rows].sort((a, b) => {
             if (sort === "title") return a.title.localeCompare(b.title) * sign
-            if (sort === "type") {
-              const name = (activity: Activity) => typeOf(activity, typesById)?.name ?? ""
-              return name(a).localeCompare(name(b)) * sign || a.title.localeCompare(b.title)
+            // A row with no type or no cost goes last, whichever way the column runs (Travel polish 8, part 10).
+            const [left, right] =
+              sort === "type" ? [a, b].map((row) => typeOf(row, typesById)?.name ?? null) : [a.costCents, b.costCents]
+            if (left === null || right === null) {
+              return Number(left === null) - Number(right === null) || a.title.localeCompare(b.title)
             }
-            return ((a.costCents ?? -1) - (b.costCents ?? -1)) * sign || a.title.localeCompare(b.title)
+            const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
+            return order * sign || a.title.localeCompare(b.title)
           })
-    const days = daysShowing(trip.days, activities, { hideEmpty, today }).map((day) => ({
+    const days = daysShowing(trip.days, activities, { hideEmpty, hidePast, today }).map((day) => ({
       key: columnKey(day),
       day,
       label: dayLabel(day, trip.startDate, today),
       ...rowsOf(columnKey(day)),
     }))
     return [...days, { key: columnKey(null), day: null, label: "Ideas", ...rowsOf(columnKey(null)) }]
-  }, [activities, all, direction, hideEmpty, sort, today, trip.days, trip.startDate, typesById])
+  }, [activities, all, direction, hideEmpty, hidePast, sort, today, trip.days, trip.startDate, typesById])
 
   // The List opens on the open activity's day, or today's, read once so a click or a drag never moves it
   // (Travel polish 5, part 22). A frame later, once the folded days are read, so the rows above are their real height.
@@ -332,6 +338,13 @@ export function TripListView({
                           onMenu={readOnly ? undefined : (at) => setMenu({ id: activity.id, at })}
                         />
                       ))}
+                      {group.hidden ? (
+                        <TableRow>
+                          <TableCell colSpan={colSpan} className="py-1.5 text-xs text-muted-foreground">
+                            {group.hidden} hidden by the filter
+                          </TableCell>
+                        </TableRow>
+                      ) : null}
                     </SortableContext>
                   )}
                 </React.Fragment>

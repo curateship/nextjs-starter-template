@@ -123,9 +123,23 @@ export function googleLimitLine(now?: Date) {
   return `You've used today's 100 Google lookups. They start again at ${googleCountStartsAt(now)}.`
 }
 
+/** What a member reads in place of a line that says which key to add, since only an admin can (Travel polish 8, part 28). */
+const MEMBER_LINES = new Map<string, string>([
+  [TRAVEL_ERRORS.googleOff, "Google Maps isn't available yet."],
+  [TRAVEL_ERRORS.unsplashOff, "Unsplash isn't available yet."],
+])
+let keysNamed = false
+
+/** Travel's pages say whether an admin is reading. Only ever in the browser: a server has many readers at once. */
+export function nameMissingKeys(named: boolean) {
+  keysNamed = named
+}
+
 /** What to tell the person about a failed Travel request. */
 export function getTravelErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
+  const memberLine = keysNamed ? undefined : MEMBER_LINES.get(message)
+  if (memberLine) return memberLine
   if (message === TRAVEL_ERRORS.googleLimit) return googleLimitLine()
   if (KNOWN_MESSAGES.has(message) || isAlreadyOnTrip(message) || alreadySavedName(message)) return message
   return describeAuthError(message) ?? firstValidationMessage(message) ?? UNKNOWN_ERROR

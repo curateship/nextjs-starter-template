@@ -65,7 +65,7 @@ const PAGE_READ = "trips-page"
  * The frame stays while the section changes (`useCrmFrame`), so the left
  * page, its ⋮ and anything typed there carry on across a switch.
  */
-export function TripsDashboard({ page, search }: { page: TripsPage; search: TripsSearch }) {
+export function TripsDashboard({ page, search, userId }: { page: TripsPage; search: TripsSearch; userId: string }) {
   const navigate = useNavigate({ from: "/trips/" })
   const setListSearch = useListSearchNavigate()
   const readOnly = useTravelOffline()
@@ -185,6 +185,7 @@ export function TripsDashboard({ page, search }: { page: TripsPage; search: Trip
               showLabel: "Show the page",
               content: (
                 <TripsPagePanel
+                  userId={userId}
                   page={leftPage}
                   error={pageRead.error}
                   onRetry={pageRead.retry}

@@ -16,6 +16,7 @@ import { CoverImage } from "@/components/travel/cover-image"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { PhotoCreditLine, UnsplashPicker } from "@/components/travel/unsplash-picker"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { MediaPicker } from "@/components/media/media-picker"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -23,8 +24,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { saveActivityPhotos, type CardPhoto } from "@/lib/api/travel/activity-photos"
 import { cardPhotos } from "@/lib/travel/card-photos"
 import type { Activity } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { useSwipe } from "@/lib/travel/swipe"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -52,7 +53,7 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
   const photos = dropped ?? cardPhotos(activity, page.photos)
   const [viewing, setViewing] = React.useState<number | null>(null)
   const [adding, setAdding] = React.useState(false)
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
   const sensors = useSensors(
     // A small move before dragging starts, so a click still opens the photo.
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -219,7 +220,7 @@ function PhotoThumb({
  * Bin asks on its row (Travel polish 3, part 15): Cancel, Escape or another
  * photo drops the question. Any photo but the first can become the card's
  * picture, and the left and right arrow keys step through them (Travel polish
- * 6, part 5).
+ * 6, part 5), as a sideways swipe does on a phone (Travel polish 8, part 12).
  */
 function PhotoViewer({
   photos,
@@ -252,12 +253,16 @@ function PhotoViewer({
     setShownAt(at)
     setAsking(false)
   }
+  function move(by: -1 | 1) {
+    if (at !== null && !asking && photos[at + by]) onMove(at + by)
+  }
+  const swipe = useSwipe(move)
   // Heard on the window: at the last photo Next goes off and lets the focus go, and a key pressed then still counts.
   const step = React.useEffectEvent((event: KeyboardEvent) => {
     const by = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0
     if (!by || at === null || asking || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     event.preventDefault()
-    if (photos[at + by]) onMove(at + by)
+    move(by)
   })
   const showing = photo !== null
   React.useEffect(() => {
@@ -285,7 +290,7 @@ function PhotoViewer({
         </DialogHeader>
         <DialogBody>
           {photo ? (
-            <figure className="grid gap-1">
+            <figure className="grid gap-1" {...swipe}>
               <CoverImage
                 url={photo.url}
                 className="max-h-[70vh] w-full rounded-md bg-muted object-contain"

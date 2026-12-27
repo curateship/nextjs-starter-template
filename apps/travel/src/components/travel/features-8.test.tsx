@@ -298,8 +298,9 @@ describe("the World map and marking a country (parts 3 and 4)", () => {
     await overview([tokyo])
     expect([state("PE"), state("FR")]).toEqual(["want", "planned"])
     await mark("JP")
-    expect(menu()).toBe("🇯🇵 JapanBeen, from 2 places")
-    expect(document.body.querySelectorAll('[role="menuitem"]')).toHaveLength(0)
+    expect(menu()).toBe("🇯🇵 JapanBeen, from 2 placesTokyo")
+    // The trip there opens, and there is nothing to mark or clear.
+    expect([...document.body.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual(["Tokyo"])
   })
 
   it("puts the colour back and says so when the save fails", async () => {

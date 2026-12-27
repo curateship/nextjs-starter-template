@@ -79,6 +79,7 @@ vi.mock("@/lib/api/travel/types", () => ({
 }))
 // The shell's reads a cookie on the server, where a test counts as running.
 vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => wide }))
+vi.mock("@/components/travel/use-is-admin", () => ({ useIsAdmin: () => true }))
 vi.mock("@/components/travel/use-travel-offline", () => ({ useTravelOffline: () => false }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => () => {} }))
 const navigate = vi.hoisted(() => vi.fn())
@@ -283,6 +284,7 @@ const board = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
     layout={layout}
     showGaps
     onFillDay={() => {}}
+    onDayAdded={() => {}}
   />
 )
 
@@ -691,7 +693,7 @@ function inAddress<Search extends object>(start: Search, section: (search: Searc
 
 const tripRow = (name: string, patch: Partial<TripListRow> = {}) =>
   ({
-    id: name, name, destination: null, days: 3, startDate: "2099-01-19", tags: [], status: "planning", rating: null,
+    id: name, name, destination: null, days: 3, startDate: "2099-01-19", countries: [], tags: [], status: "planning", rating: null,
     coverUrl: null, archived: false, deletedAt: null, currency: "JPY", ...patch,
   }) as unknown as TripListRow
 

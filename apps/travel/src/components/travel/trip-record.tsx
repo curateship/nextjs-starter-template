@@ -442,7 +442,7 @@ function Itinerary({
                 <button
                   type="button"
                   className="justify-self-start rounded-md px-1 py-1.5 text-xs font-medium text-sky-700 hover:underline focus-visible:underline focus-visible:outline-none dark:text-sky-300"
-                  onClick={() => onOpen(cards[0] ? { open: cards[0].id } : { day, view: "board" })}
+                  onClick={() => onOpen({ day, view: "board", open: cards[0]?.id })}
                 >
                   Open day plan
                 </button>

@@ -36,7 +36,8 @@ stays a table. The table is still there, as the middle of the Trips section.
   - **General:** the page's Cover photo, and Lock blocks in its footer.
   - **Widgets:** Overview's rows and spots.
 - **The page** under it is each person's own, written on like any page in the
-  design, with the basic "/" blocks and two of Travel's own:
+  design, with the basic "/" blocks and two of Travel's own. A save that fails is
+  tried again, as an activity's notes are ([Activities](activities.md)). The two:
   - **Dashboards** is fixed. It can't be deleted, the server puts it back at
     the top of a page saved without it, and its ⋮ moves it up and down.
   - **Tags** lists every tag on the person's trips with how many trips carry
@@ -94,9 +95,11 @@ scroll.
     changed their Overview gets the new start; a saved layout stays as it is,
     and Map is still there to add.
   - Bottom row: Must do, Weather, Holidays and Best rated.
-- **Next trip:** the trip that's on today, with "Day 2 of 4" and Open today.
+- **Next trip:** the trip that's on today, with "Day 2 of 4" and Open today, which
+  always opens the Board on today with no filter.
   When none is on, the soonest dated trip still to come, with its countdown
-  and Open trip. Archived trips and the Bin are left out.
+  and Open trip, which opens the trip where it was left. Archived trips and the
+  Bin are left out.
   - With only undated trips to come, it names the first one under Upcoming's
     No dates, such as "Lisbon needs a start date", with Open trip. Must do,
     Weather, Holidays and Next trip's money say the same line. No weather is
@@ -133,8 +136,12 @@ scroll.
     Been because of your places says so, such as "Been, from 4 places", with
     nothing to clear: untick the places to change it. The colour changes at
     once, and goes back with the reason if it can't be saved.
+  - **The same menu lists the trips to come** to that country, the soonest first
+    and undated ones last, and a click on one opens it.
   - **Find a country** does the same from a list you type into, for the
-    keyboard, a phone, and countries a dot wide. Enter takes the first match.
+    keyboard, a phone, and countries a dot wide. The up and down arrows move
+    through the matches, and Enter takes the marked one, the first until it is
+    moved.
   - 72 places too small to draw, such as Singapore, are dots, bigger once
     they have a colour. A Been country whose name Travel doesn't know, or an
     island that isn't drawn, is counted as "1 not on the map".
@@ -169,10 +176,19 @@ scroll.
 - **Weather:** the next trip's days with their forecast when they're within 14
   days, or what that time of year is usually like. It is the same reading the
   trip's board shows, and needs the trip's dates and destination. Today's row
-  ends with "Today".
+  ends with "Today". A click on a day opens the trip's Board on it.
+  - When it couldn't be read it says "The weather for Tokyo didn't load." with
+    Try again, over any days it does have. "No weather for these dates yet." is
+    only for an answer that came and was empty.
 - **Holidays:** public holidays that fall on the next trip's days. During the
   trip, the ones already past are left out and today's line ends with "Today".
-  Once all are past it says "No more public holidays during Tokyo."
+  Once all are past it says "No more public holidays during Tokyo." A click on
+  one opens the trip's Board on its day.
+  - "No public holidays during Tokyo." means the lists were read and have none.
+    When one couldn't be read it says so with Try again. A country the holiday
+    service has no list for is named: "There's no list of public holidays for
+    Thailand." With no destination it asks for one, and a destination in no known
+    country says that.
 - **Best rated:** places given stars on any trip, most stars first.
 - **Countries:** the countries and cities been to, each with its flag, from the
   places marked Done, the saved places ticked Been here and the countries marked
@@ -188,7 +204,8 @@ scroll.
   address has no comma, or ends at its postcode with no country, is counted as
   having no address, and the widget says
   how many those are. Every city is listed, and the widget scrolls.
-- **Ideas:** cards still in the Ideas column of upcoming trips.
+- **Ideas:** cards still in the Ideas column of upcoming trips, each with its
+  trip's name.
 - **Money this year:** what the trips that started this year came to, one
   line per currency.
   - It adds each trip's costs on its days, as the Budget block does, so
@@ -197,7 +214,10 @@ scroll.
     year with a CA$1,200 trip and a ¥80,000 trip shows both lines.
 - **Next trip's money:** how much of the next trip's budget is planned, such
   as "CA$1,200 of CA$3,000", with a bar. Going over the budget says by how
-  much.
+  much. A click opens the trip.
+- **Old figures say so.** A widget that has been read before keeps its figures
+  when a new read fails, with the error and Try again over them, the World map
+  included.
 
 The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
 `src/components/travel/trips-overview.tsx`.
@@ -216,6 +236,8 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   - Past folds into years, newest first (Travel features 6, part 16). A trip
     over New Year sits under the year it started. Sorting a column sorts inside
     each year.
+  - **A fold left shut stays shut** after another section or a reload, in this
+    browser. Each tab keeps its own.
   - Past can fold by country instead, from Filter's Group, A to Z with its flag
     and "No country" last. A trip through two countries is under both, and still
     counts as one trip in the tab's number, Mass select and Select all. Its
@@ -231,7 +253,9 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
 - **The header,** after the tabs, has:
   - "N selected" while rows are ticked: Archive or Bring back, and Delete; on
     the Bin, Put back and Delete for good.
-  - Search (name, destination or tag). When it or the Tag filter leaves
+  - Search: the name, the destination, a tag, or a country the trip goes to, so
+    "Japan" finds a trip to Kyoto. The countries are the ones Past folds by, below.
+    When it or the Tag filter leaves
     nothing, the line says so with Clear filters beside it, which brings the
     rows back on the same tab. When another tab has a match the line names it,
     such as "No upcoming trips match. 1 in Past.", and a click on "1 in Past"
@@ -349,9 +373,9 @@ over a row of three tabs, and the panel's own text sizes went with it.
       type's icon when it has neither or the picture no longer loads. Then its name, and its time: a timed
       card's start, such as 8:10 AM, or its part of the day, such as Morning.
     - An activity opens on the trip page ("clicking on the activity links to
-      the activity page"). "Open day plan" at the band's foot opens the trip
-      on that day's first card, or on the day itself when it has none, through
-      `?day=`.
+      the activity page"). "Open day plan" at the band's foot always opens the
+      Board on that day, through `?day=`, with the day's first card open when it
+      has one.
   - **Photos,** with how many: every photo on the trip's cards, each picture once. A photo
     opens the trip on its card.
   - **Notes,** with how many: the trip's notes, pinned first with a pin. A note opens the
@@ -425,7 +449,8 @@ switch on the map, until 12 Nov 2026.
 - **The header:**
   - "N selected" on Saved (Add to a trip, Delete) and on the Bin (Put back,
     Delete for good). See "Adding several to a trip" below.
-  - Search: the name, the address, or the trip it was on.
+  - Search: the name, the address, its country, or the trip it was on. "Japan"
+    finds an address that ends in 日本 too.
   - Mass select, on Saved and the Bin only. Go again and Been are cards on
     trips, changed from the right panel one at a time. The map has no Mass
     select.
@@ -457,8 +482,9 @@ switch on the map, until 12 Nov 2026.
     another tab is named: "No saved places match. 1 in Been."
   - The Type column is the activity's own coloured chip, and grey for No type.
     A type since removed says Other. Until the types are read the column is
-    blank and By type draws no folds. A failed read says so over the list,
-    with Try again, and the places stay under it.
+    blank and By type draws no folds. A failed read, of the types or of the
+    places, says so over the list and the map, with Try again, and the places
+    last read stay under it.
   - List or Map, two icons side by side, on every tab but the Bin. See "On a
     map" below.
   - New place, on Saved.

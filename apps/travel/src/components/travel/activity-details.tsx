@@ -14,7 +14,7 @@ import {
 
 import { NOT_RATED } from "@/components/travel/stars"
 import { canRate, ActivityRatingFields } from "@/components/travel/activity-rating-fields"
-import { ActivityPlaceFields } from "@/components/travel/activity-place-fields"
+import { ActivityPlaceFields, ActivityPlaceReading, hasPlaceToRead } from "@/components/travel/activity-place-fields"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { dayLabel } from "@/components/travel/new-activity"
 import { NameInPlace, SavingInput } from "@/components/travel/saving-fields"
@@ -77,8 +77,9 @@ export function ActivityTitle({ activity }: { activity: Activity }) {
  * grey, then the value. Type is a chip in its colour, Must do a tick box, and
  * the place is underlined. A line with choices drops them in one press; a
  * typed value or a whole card opens a small box. Every field saves itself.
- * With no signal the lines show but nothing opens. The picture is set from
- * the row of photos under the lines, so it has no line of its own.
+ * With no signal the lines show but nothing opens, except Place, which then
+ * only reads (Travel polish 8, part 11). The picture is set from the row of
+ * photos under the lines, so it has no line of its own.
  */
 export function ActivityDetails({ activity }: { activity: Activity }) {
   const { page, typesById, weather, readOnly } = useTrip()
@@ -203,7 +204,7 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
         look={LOOK}
         icon={<MapPinIcon />}
         label="Place"
-        disabled={readOnly}
+        disabled={readOnly && !hasPlaceToRead(activity)}
         empty={!activity.place?.name && !activity.place?.address}
         value={
           activity.place?.name || activity.place?.address ? (
@@ -215,7 +216,7 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
           )
         }
       >
-        <ActivityPlaceFields activity={activity} />
+        <PlaceBox activity={activity} />
       </PickRow>
       <PickRow
         look={LOOK}
@@ -241,6 +242,13 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
       ) : null}
     </div>
   )
+}
+
+/** Place's box: the fields, or only what is saved when it was opened with no signal. A signal lost while typing keeps the fields. */
+function PlaceBox({ activity }: { activity: Activity }) {
+  const { readOnly } = useTrip()
+  const [reading] = React.useState(readOnly)
+  return reading ? <ActivityPlaceReading activity={activity} /> : <ActivityPlaceFields activity={activity} />
 }
 
 /** Nights, for a stay (task part 9), under its time. */

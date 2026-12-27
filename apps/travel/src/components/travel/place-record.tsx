@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { ArrowUpRightIcon, ExternalLinkIcon, MapPinIcon, StarIcon } from "lucide-react"
+import { ArrowUpRightIcon, ExternalLinkIcon, StarIcon } from "lucide-react"
 
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { RecordFrame } from "@/components/crm/record-frame"
@@ -11,6 +11,7 @@ import { mapsLink } from "@/components/travel/activity-place-fields"
 import { GoogleMap, type MapPin } from "@/components/travel/google-map"
 import { BlendedBanner } from "@/components/travel/panel-bits"
 import { adderOf } from "@/components/travel/place-actions"
+import { PlaceLines } from "@/components/travel/place-lines"
 import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useShownValue } from "@/components/travel/use-shown-value"
@@ -28,7 +29,6 @@ import type { ActivityType } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
-import { googleRatingLine } from "@/lib/travel/google-rating"
 import { cn } from "@/lib/utils"
 
 /**
@@ -163,12 +163,6 @@ function PlaceDetails({ facts, mapOnly }: { facts: ReturnType<typeof placeFacts>
   // A place with no map position hides the map rather than taking it away. It keeps its size, which Google needs to
   // move it to the next pin.
   const mapPin = useLastValue(pin)
-  const google = mapOnly ? null : googleRatingLine(place)
-  const links = mapOnly ? [] : [
-    facts.website ? { label: "Website", href: facts.website } : null,
-    facts.menuUrl ? { label: "Menu", href: facts.menuUrl } : null,
-    facts.phone ? { label: facts.phone, href: `tel:${facts.phone.replace(/[^\d+]/g, "")}` } : null,
-  ].filter((link): link is { label: string; href: string } => link !== null)
   return (
     // With only a map to show and no pin for it, it takes no room.
     <div className={cn("grid gap-2", mapOnly && !pin ? "absolute inset-x-0 top-0" : "relative")}>
@@ -180,30 +174,7 @@ function PlaceDetails({ facts, mapOnly }: { facts: ReturnType<typeof placeFacts>
           onPick={() => undefined}
         />
       ) : null}
-      {mapOnly ? null : place?.address ? (
-        <p className="flex items-start gap-2 px-1 text-sm">
-          <MapPinIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="min-w-0">{place.address}</span>
-        </p>
-      ) : (
-        <p className="px-1 text-sm text-muted-foreground">No address saved for this place.</p>
-      )}
-      {google ? <p className="px-1 text-xs text-muted-foreground">{google}</p> : null}
-      {links.length ? (
-        <p className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-sm">
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              target={link.href.startsWith("tel:") ? undefined : "_blank"}
-              rel="noreferrer"
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              {link.label}
-            </a>
-          ))}
-        </p>
-      ) : null}
+      {mapOnly ? null : <PlaceLines place={place} website={facts.website} menuUrl={facts.menuUrl} phone={facts.phone} />}
     </div>
   )
 }

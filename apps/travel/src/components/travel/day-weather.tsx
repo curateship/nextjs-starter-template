@@ -49,7 +49,7 @@ export function useTripWeatherRead(trip: { id: string; startDate: string | null;
   React.useEffect(() => {
     if (!trip.startDate) return
     let alive = true
-    loadWeather(trip.id)
+    loadWeather(trip.id, ask > 0)
       .then((days) => {
         if (alive) setRead({ key, dates, days, failed: false })
       })
@@ -59,7 +59,7 @@ export function useTripWeatherRead(trip: { id: string; startDate: string | null;
     return () => {
       alive = false
     }
-  }, [dates, key, trip.id, trip.startDate])
+  }, [ask, dates, key, trip.id, trip.startDate])
   const current = read.key === key ? read : null
   const status: "loading" | "failed" | "ready" = !trip.startDate || current?.days ? "ready" : current?.failed ? "failed" : "loading"
   return {

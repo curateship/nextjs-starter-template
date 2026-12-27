@@ -41,4 +41,11 @@ describe("Empty days (Travel features 8, part 8)", () => {
     expect(daysShowing(30, [], { hideEmpty: true, today: null })).toEqual([])
     expect(daysShowing(30, cards, { hideEmpty: false, today: null })).toHaveLength(30)
   })
+
+  it("starts at today with past days hidden, and shows every day before the trip and once it is over", () => {
+    expect(daysShowing(5, [], { hideEmpty: false, hidePast: true, today: 4 })).toEqual([4, 5])
+    expect(daysShowing(30, cards, { hideEmpty: true, hidePast: true, today: 12 })).toEqual([12, 21])
+    expect(daysShowing(5, [], { hideEmpty: false, hidePast: true, today: 1 })).toHaveLength(5)
+    expect(daysShowing(5, [], { hideEmpty: false, hidePast: true, today: null })).toHaveLength(5)
+  })
 })

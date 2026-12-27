@@ -248,6 +248,7 @@ function Board({ shown, jump = null }: { shown: Activity[]; jump?: BoardLayout["
       layout={{ ...layout, jump }}
       showGaps
       onFillDay={() => {}}
+      onDayAdded={() => {}}
     />
   )
 }
@@ -277,10 +278,10 @@ describe("the budget is typed from the Budget block's ⋮", () => {
   it("shows the saved amount on its row, and no field in the block", async () => {
     budgetBlock({ budgetCents: 5000 })
     expect(field("Budget (")).toBeNull()
-    // The bar, the tabs and the days, and nothing else.
+    // The bar with its amounts, the tabs and the days, and nothing else.
     const tile = host.querySelector("[data-block-tile]")!.cloneNode(true) as HTMLElement
     tile.querySelectorAll("style").forEach((each) => each.remove())
-    expect(tile.textContent).toBe("By dayBy typeDay 1–Day 2–Day 3–")
+    expect(tile.textContent).toBe("¥0 of ¥50, ¥50 leftBy dayBy typeDay 1–Day 2–Day 3–")
     await openMore()
     expect(menuRow()?.textContent).toBe("Budget¥50")
   })

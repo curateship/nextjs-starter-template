@@ -24,6 +24,7 @@ import {
   beenRows,
   BEFORE_TRAVEL,
   cardRow,
+  countryAt,
   countryGroupsOf,
   placeFacts,
   rowHolds,
@@ -205,7 +206,14 @@ export function PlacesSection({
       if (typeFilter && (typeFilter === NO_TYPE ? facts.typeId !== null : facts.typeId !== typeFilter)) return false
       const needle = q.trim().toLowerCase()
       if (!needle) return true
-      const words = [facts.title, facts.place?.name, facts.place?.address, ...(row.kind === "trip" ? row.visits.map((visit) => visit.tripName) : [])]
+      const words = [
+        facts.title,
+        facts.place?.name,
+        facts.place?.address,
+        // The country by its English name too, so "Japan" finds an address that says 日本 (Travel polish 8, part 23).
+        countryAt(facts.place?.address)?.name,
+        ...(row.kind === "trip" ? row.visits.map((visit) => visit.tripName) : []),
+      ]
       return words.join(" ").toLowerCase().includes(needle)
     },
     [q, typeFilter]
@@ -414,7 +422,9 @@ export function PlacesSection({
         {elsewhere.length ? NO_MATCH[tab] : q ? "No places match that search." : "No places have that type."}
       </NoMatchLine>
     ) : tab === "saved" ? (
-      <EmptyLine>{"No saved places yet. Click Save to saved places under an activity's Rating, or make one with New place."}</EmptyLine>
+      <EmptyLine>
+        {"No saved places yet. Right-click an activity, or open its ⋮, and pick Save to saved places. Or make one with New place."}
+      </EmptyLine>
     ) : tab === "again" ? (
       <EmptyLine>{"Nothing here yet. Tick Would go again on an activity you've done."}</EmptyLine>
     ) : tab === "been" ? (
@@ -422,6 +432,10 @@ export function PlacesSection({
     ) : (
       <EmptyLine>{`The bin is empty. A deleted place waits here for ${TRIP_BIN_DAYS} days.`}</EmptyLine>
     )
+
+  // A failed reload keeps the old places and says so over them (Travel polish 8, part 20). A first load that fails
+  // says so in the list itself, and one error is enough.
+  const stale = all === null ? null : source.error ? source : types.error ? types : null
 
   const ticking = massSelect && canMassSelect
   const columns: React.ComponentProps<typeof CrmTable<PlaceColumn>>["columns"] = [
@@ -661,8 +675,7 @@ export function PlacesSection({
           ) : null
         }
       />
-      {/* The places' own failed read says so in the list, and one error is enough. */}
-      {types.error && all !== null ? <ErrorRow message={types.error} onRetry={types.retry} className="border-b p-3" /> : null}
+      {stale ? <ErrorRow message={stale.error} onRetry={stale.retry} className="shrink-0 border-b p-3" /> : null}
       {showMap ? (
         <PlacesMap rows={rows} types={typeList} openId={openRow?.id} empty={emptyState} narrowed={Boolean(all?.length)} onPick={pick} />
       ) : (

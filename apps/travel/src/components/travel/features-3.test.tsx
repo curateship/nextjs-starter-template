@@ -187,7 +187,7 @@ describe("the \"/\" blocks in a note (Travel features 3, parts 1 to 3)", () => {
   it("opens the list, narrows it, and adds a Video that plays YouTube", async () => {
     const saved: string[] = []
     act(() =>
-      root.render(withTrip(tripPage([activity({})]), <SavingDocument value="" onSave={async (json) => saved.push(json)} />))
+      root.render(withTrip(tripPage([activity({})]), <SavingDocument name="note" value="" onSave={async (json) => saved.push(json)} />))
     )
     const editor = await noteEditor()
     act(() => {
@@ -235,7 +235,7 @@ describe("the \"/\" blocks in a note (Travel features 3, parts 1 to 3)", () => {
     const cards = [activity({ id: "a1", title: "Kinkaku-ji", day: 2, startTime: "09:00" }), activity({ id: "a2", title: "Fuunji", day: 1 })]
     act(() =>
       root.render(
-        withTrip(tripPage(cards), <SavingDocument value="" onSave={async () => undefined} />, {
+        withTrip(tripPage(cards), <SavingDocument name="note" value="" onSave={async () => undefined} />, {
           openActivity: (id) => void opened.push(id),
         })
       )
@@ -258,7 +258,7 @@ describe("the \"/\" blocks in a note (Travel features 3, parts 1 to 3)", () => {
 
   it("leaves the \"/\" as typed after Esc, and shows a removed card as removed", async () => {
     const note = JSON.stringify({ type: "doc", content: [{ type: "notePlace", attrs: { activityId: "gone" } }] })
-    act(() => root.render(withTrip(tripPage([]), <SavingDocument value={note} onSave={async () => undefined} />)))
+    act(() => root.render(withTrip(tripPage([]), <SavingDocument name="note" value={note} onSave={async () => undefined} />)))
     const editor = await noteEditor()
     expect(host.textContent).toContain("Removed: this card is no longer on the trip")
     act(() => {
@@ -302,12 +302,12 @@ describe("a card's photos (Travel features 3, parts 5 and 6)", () => {
   it("puts every photo on the Photos tab under its day, and says how to add one when there are none", () => {
     const opened: string[] = []
     act(() =>
-      root.render(withTrip(tripPage([card], { photos }), <TripPhotosView activities={[card]} />, { openActivity: (id) => void opened.push(id) }))
+      root.render(withTrip(tripPage([card], { photos }), <TripPhotosView activities={[card]} jump={null} />, { openActivity: (id) => void opened.push(id) }))
     )
     expect(host.querySelector("h3")?.textContent).toBe("Day 12")
     press(host.querySelector('button[aria-label="Open Kinkaku-ji"]')!)
     expect(opened).toEqual(["a1"])
-    act(() => root.render(withTrip(tripPage([]), <TripPhotosView activities={[]} />)))
+    act(() => root.render(withTrip(tripPage([]), <TripPhotosView activities={[]} jump={null} />)))
     expect(host.textContent).toContain("No photos yet")
   })
 })
@@ -331,6 +331,7 @@ describe("the board (Travel features 3, parts 8 and 10)", () => {
               onCopyDay={() => {}} dayDone={false} onMarkDone={() => {}}
               onBestOrder={() => {}}
               onFillDay={() => {}}
+              onDayAdded={() => {}}
               readOnly
               planned={{ planned, done }}
               addButton={null}
@@ -372,7 +373,7 @@ describe("Rate the trip and Suggest Ideas (Travel features 3, parts 9 and 11)", 
       activity({ id: "a4", title: "Not done" }),
     ]
     act(() => root.render(withTrip(tripPage(cards), <RateTripDialog open onClose={() => {}} />)))
-    expect(document.body.textContent).toContain("Card 1 of 2 marked Done with no rating.")
+    expect(document.body.textContent).toContain("Card 1 of 2 with no rating.")
     expect(document.body.textContent).toContain("Kinkaku-ji")
     press(document.body.querySelector('[aria-label="4 of 5"]')!)
     await settle()

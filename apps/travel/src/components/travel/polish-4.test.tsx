@@ -275,6 +275,7 @@ const board = (shown: Activity[], actions: Partial<BoardActions> = {}, boardLayo
     layout={boardLayout}
     showGaps
     onFillDay={() => {}}
+    onDayAdded={() => {}}
   />
 )
 

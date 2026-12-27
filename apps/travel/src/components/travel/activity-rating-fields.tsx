@@ -4,12 +4,12 @@ import { STAR_ON } from "@/components/travel/stars"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
 import { useShownValue } from "@/components/travel/use-shown-value"
 import { useTrip } from "@/components/travel/trip-context"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { saveAsPlace } from "@/lib/api/travel/saved-places"
 import type { Activity } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dayHasPassed } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { cn } from "@/lib/utils"
@@ -31,7 +31,7 @@ export function ActivityRatingFields({ activity }: { activity: Activity }) {
   const rating = useShownValue(activity.rating, (next) => save({ rating: next }))
   const goAgain = useShownValue(activity.goAgain, (next) => save({ goAgain: next }))
   const { page, refresh } = useTrip()
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
   const idBase = `activity-${activity.id}`
   const saved = page.savedIds.includes(activity.id)
   if (!canRate(activity, page.trip)) return null

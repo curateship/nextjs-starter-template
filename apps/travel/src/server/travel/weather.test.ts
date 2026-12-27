@@ -63,7 +63,8 @@ describe("weather on each day (part 33)", () => {
   it("forecasts days in the next 14 days at the trip's destination", async () => {
     const asked = stubOpenMeteo()
     const { id } = await createTrip(anna.id, { name: "Japan", days: 20, currency: "JPY", startDate: "2026-03-02", destination: "Tokyo, Japan" }, database)
-    const days = await loadTripWeather(anna.id, id, database, AT)
+    const { days, failed } = await loadTripWeather(anna.id, id, database, AT)
+    expect(failed).toBe(false)
     // 2 March to 14 March is inside 14 days of 1 March; Day 14 (15 March) isn't.
     expect(days.map((day) => day.day)).toEqual(Array.from({ length: 13 }, (_, index) => index + 1))
     // Day 1 is 2 March: a 29.6 chance rounds to 30, the first chance that shows.
@@ -88,17 +89,35 @@ describe("weather on each day (part 33)", () => {
     await updateActivity(anna.id, { activityId: hotel, nights: 2, place: place(35.01, 135.77) }, database)
     const { id: near } = await createActivity(anna.id, { tripId, day: 4, title: "Asakusa" }, database)
     await updateActivity(anna.id, { activityId: near, place: place(35.71, 139.8) }, database)
-    const days = await loadTripWeather(anna.id, tripId, database, AT)
+    const { days } = await loadTripWeather(anna.id, tripId, database, AT)
     expect(days.map((day) => [day.day, day.area])).toEqual([[1, 0], [2, 1], [3, 1], [4, 0]])
     expect(asked.filter((call) => call.startsWith("api."))).toHaveLength(2)
   })
 
-  it("shows nothing for a trip with no dates, and nothing when the service fails", async () => {
+  it("has nothing for a trip with no dates, and says so when the service fails (Travel polish 8, part 18)", async () => {
     const { id } = await createTrip(anna.id, { name: "Someday", days: 3, currency: "USD", startDate: null, destination: "Tokyo" }, database)
-    expect(await loadTripWeather(anna.id, id, database, AT)).toEqual([])
+    expect(await loadTripWeather(anna.id, id, database, AT)).toEqual({ days: [], failed: false })
     vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 500 })))
     const dated = await createTrip(anna.id, { name: "Soon", days: 3, currency: "USD", startDate: "2026-03-02", destination: "Tokyo" }, database)
-    expect(await loadTripWeather(anna.id, dated.id, database, AT)).toEqual([])
+    // The place search is down, so where Tokyo is isn't known.
+    expect(await loadTripWeather(anna.id, dated.id, database, AT)).toEqual({ days: [], failed: true })
+    // Days that need no forecast yet miss nothing.
+    const far = await createTrip(anna.id, { name: "Later", days: 3, currency: "USD", startDate: "2026-09-02", destination: "Tokyo" }, database)
+    expect(await loadTripWeather(anna.id, far.id, database, AT)).toEqual({ days: [], failed: false })
+  })
+
+  it("keeps the days it could read when one area's forecast fails", async () => {
+    stubOpenMeteo()
+    const works = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      new URL(String(input)).searchParams.get("latitude")?.startsWith("35.0") ? new Response("down", { status: 500 }) : works(input)
+    )
+    const { id: tripId } = await createTrip(anna.id, { name: "Japan", days: 2, currency: "JPY", startDate: "2026-03-02", destination: "Tokyo" }, database)
+    const { id } = await createActivity(anna.id, { tripId, day: 2, title: "Kyoto hotel" }, database)
+    await updateActivity(anna.id, { activityId: id, place: { name: "Here", address: "", placeId: null, lat: 35.01, lng: 135.77 } }, database)
+    const { days, failed } = await loadTripWeather(anna.id, tripId, database, AT)
+    expect(days.map((day) => day.day)).toEqual([1])
+    expect(failed).toBe(true)
   })
 })
 

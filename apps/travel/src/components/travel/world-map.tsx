@@ -1,7 +1,9 @@
 import * as React from "react"
-import { CheckIcon, MapPinCheckIcon, SearchIcon, StarIcon, Undo2Icon } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
+import { CheckIcon, MapPinCheckIcon, PlaneTakeoffIcon, SearchIcon, StarIcon, Undo2Icon } from "lucide-react"
 
 import { PointAnchor } from "@/components/crm/point-anchor"
+import { useMarkedRow } from "@/components/travel/use-marked-row"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -18,9 +20,10 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useLoad } from "@/lib/hooks/use-load"
 import { focusRingInset } from "@/lib/layout/focus-ring"
-import { COUNTRY_CODES, countryName, flagAndName, type CountryMark } from "@/lib/travel/countries"
+import { COUNTRY_CODES, countryName, flagAndName, plainText, type CountryMark } from "@/lib/travel/countries"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
-import { MAP_STATES, type BeenCountry, type MapState } from "@/lib/travel/trips-lists"
+import type { TripListRow } from "@/lib/api/travel/trips"
+import { MAP_STATES, upcomingTripsTo, type BeenCountry, type MapState } from "@/lib/travel/trips-lists"
 import { cn } from "@/lib/utils"
 
 /** `scripts/world-shapes.mjs` makes these: outlines, the two places with no code, and dots for the places too small to draw. */
@@ -47,7 +50,8 @@ type Spot = { code: string; x: number; y: number }
  * a colour of their own. It needs no Google key, and its shapes load only
  * while it is on Overview.
  *
- * Clicking a country marks it. Find a country does the same from a list, for
+ * Clicking a country marks it, or opens an upcoming trip there (Travel polish
+ * 8, part 21). Find a country does the same from a list, for
  * the keyboard, a phone, and places a pixel wide. `onMark` is null with no
  * signal, and the map only shows.
  */
@@ -55,11 +59,13 @@ export function WorldMap({
   been,
   states,
   marks,
+  trips,
   onMark,
 }: {
   been: readonly BeenCountry[]
   states: ReadonlyMap<string, MapState>
   marks: readonly CountryMark[]
+  trips: readonly TripListRow[]
   onMark: ((country: string, mark: CountryMark["mark"] | null) => void) | null
 }) {
   const world = useLoad<WorldShapes>(() => import("@/lib/travel/world-shapes.json").then((file) => file.default), getTravelErrorMessage, {
@@ -142,7 +148,7 @@ export function WorldMap({
           key={`${menu.code}-${menu.x}-${menu.y}`}
           at={menu}
           places={places}
-          planned={states.get(menu.code) === "planned"}
+          trips={upcomingTripsTo(menu.code, trips)}
           mark={marks.find((each) => each.country === menu.code)?.mark}
           onMark={(mark) => onMark(menu.code, mark)}
           onClose={() => setMenu(null)}
@@ -179,11 +185,11 @@ const Countries = React.memo(function Countries({ world, states }: { world: Worl
   )
 })
 
-/** What to do with one country: Been, Want to go, and Clear for one marked by hand. */
+/** What to do with one country: open an upcoming trip there, Been, Want to go, and Clear for one marked by hand. */
 function CountryMenu({
   at,
   places,
-  planned,
+  trips,
   mark,
   onMark,
   onClose,
@@ -192,12 +198,14 @@ function CountryMenu({
   at: Spot
   /** How many places say Been, which nothing here can take back. */
   places: number
-  planned: boolean
+  /** The upcoming trips that go there, the soonest first. */
+  trips: readonly TripListRow[]
   mark: CountryMark["mark"] | undefined
   onMark: (mark: CountryMark["mark"] | null) => void
   onClose: () => void
   onClosed: () => void
 }) {
+  const navigate = useNavigate()
   const tick = <CheckIcon className="ml-auto size-4 text-muted-foreground" aria-label="Marked" />
   return (
     // Not modal, so a click on another country moves the menu there in one go.
@@ -218,9 +226,20 @@ function CountryMenu({
           <p className="px-2 pb-1.5 text-sm text-muted-foreground">
             Been, from {places} {places === 1 ? "place" : "places"}
           </p>
-        ) : (
+        ) : null}
+        {trips.map((trip) => (
+          <DropdownMenuItem
+            key={trip.id}
+            aria-label={`Open ${trip.name}`}
+            onSelect={() => void navigate({ to: "/trips/$tripId", params: { tripId: trip.id } })}
+          >
+            <PlaneTakeoffIcon className="size-4" />
+            <span className="min-w-0 truncate">{trip.name}</span>
+          </DropdownMenuItem>
+        ))}
+        {places ? null : (
           <>
-            {planned ? <p className="px-2 pb-1.5 text-sm text-muted-foreground">On an upcoming trip</p> : null}
+            {trips.length ? <DropdownMenuSeparator /> : null}
             <DropdownMenuItem onSelect={() => onMark("been")}>
               <MapPinCheckIcon className="size-4" />
               Been
@@ -291,7 +310,7 @@ function FindCountry({
   )
 }
 
-/** The search box and the list, as the time zone picker has them. Enter takes the first match. */
+/** The search box and the list, as the time zone picker has them. Enter takes the marked match. */
 function CountryChoices({ states, onPick }: { states: ReadonlyMap<string, MapState>; onPick: (code: string) => void }) {
   const [search, setSearch] = React.useState("")
   const [rows] = React.useState(() =>
@@ -304,6 +323,7 @@ function CountryChoices({ states, onPick }: { states: ReadonlyMap<string, MapSta
         .filter((row) => plainText(row.name).includes(needle))
         .sort((a, b) => Number(plainText(b.name).startsWith(needle)) - Number(plainText(a.name).startsWith(needle)))
     : rows
+  const { marked, searched, boxProps, listProps, rowProps } = useMarkedRow(shown.length)
   return (
     <>
       <div className="flex items-center gap-2 border-b px-3">
@@ -311,13 +331,11 @@ function CountryChoices({ states, onPick }: { states: ReadonlyMap<string, MapSta
         <input
           value={search}
           autoFocus
-          onChange={(event) => setSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && shown[0]) {
-              event.preventDefault()
-              onPick(shown[0].code)
-            }
+          onChange={(event) => {
+            setSearch(event.target.value)
+            searched(event.target.value)
           }}
+          {...boxProps((index) => onPick(shown[index].code))}
           placeholder="Search countries"
           aria-label="Search countries"
           className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
@@ -327,16 +345,19 @@ function CountryChoices({ states, onPick }: { states: ReadonlyMap<string, MapSta
         <p className="px-3 py-6 text-center text-sm text-muted-foreground">No country matches.</p>
       ) : (
         <ScrollArea className="min-h-0" viewportClassName="max-h-60">
-          <div className="grid gap-0.5 p-1">
-            {shown.map(({ code }) => {
+          <div {...listProps} aria-label="Countries" className="grid gap-0.5 p-1">
+            {shown.map(({ code }, index) => {
               const state = states.get(code)
               return (
                 <button
                   key={code}
                   type="button"
+                  {...rowProps(index)}
+                  aria-selected={index === marked}
                   onClick={() => onPick(code)}
                   className={cn(
-                    "flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground",
+                    "flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
+                    index === marked && "bg-accent text-accent-foreground",
                     focusRingInset
                   )}
                 >
@@ -350,8 +371,4 @@ function CountryChoices({ states, onPick }: { states: ReadonlyMap<string, MapSta
       )}
     </>
   )
-}
-
-function plainText(text: string) {
-  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim()
 }

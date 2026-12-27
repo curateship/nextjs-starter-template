@@ -12,6 +12,7 @@ import { useTrip } from "@/components/travel/trip-context"
 import { UnsplashPicker } from "@/components/travel/unsplash-picker"
 import { PickChoicesRow, PickDayRow, PickGroup, PickMenuRow, PickRow } from "@/components/travel/pick-rows"
 import { TabbedMenu } from "@/components/travel/tabbed-menu"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { CoverRow } from "@/components/shared/notes/page-rows"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -33,7 +34,6 @@ import {
 } from "@/lib/travel/rules"
 import { saveTripEnd } from "@/lib/api/travel/days"
 import { saveTrip } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { hasTag, onePerTag } from "@/lib/travel/tags"
@@ -90,7 +90,7 @@ export function TripMenu({ actions = [] }: {
   // An earlier End date waits for an answer when the days it takes off hold cards.
   const [ending, setEnding] = React.useState<{ endDate: string; from: number; count: number } | null>(null)
   const asked = useLastValue(ending)
-  const [runEnd] = useAsyncAction(getTravelErrorMessage)
+  const [runEnd] = useTripAction(getTravelErrorMessage)
   const saveEnd = (endDate: string, cards: LostCards) =>
     runEnd(async () => {
       await saveTripEnd(trip.id, endDate, cards)
@@ -310,7 +310,7 @@ function LockBlocksButton() {
   const { page, refresh } = useTrip()
   const { trip } = page
   const locked = trip.descriptionLocked
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
   return (
     <Button
       type="button"

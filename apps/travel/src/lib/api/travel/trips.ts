@@ -10,6 +10,7 @@ import {
   updateActivitySchema,
   updateTripSchema,
 } from "@/lib/travel/schemas"
+import { dropHeldNotes } from "@/lib/travel/held-notes"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userGet, userPost } from "@/server/guards"
 import { giveSampleTrip } from "@/server/travel/sample"
@@ -157,8 +158,10 @@ export function saveTrip(data: z.input<typeof updateTripSchema>) {
   return updateTripFn({ data })
 }
 /** Delete: the trip goes into the bin for 30 days (Travel features part 8). */
-export function binTripById(tripId: string) {
-  return binTripFn({ data: { tripId } })
+export async function binTripById(tripId: string) {
+  const answer = await binTripFn({ data: { tripId } })
+  dropHeldNotes([tripId])
+  return answer
 }
 /** Put back, from the bin. */
 export function restoreTripById(tripId: string) {
@@ -184,6 +187,8 @@ export function placeActivity(data: z.input<typeof moveActivitySchema>) {
 export function markActivityListDone(activityIds: string[], done: boolean) {
   return markDoneFn({ data: { activityIds, done } })
 }
-export function binActivityList(activityIds: string[]) {
-  return binActivitiesFn({ data: { activityIds } })
+export async function binActivityList(activityIds: string[]) {
+  const answer = await binActivitiesFn({ data: { activityIds } })
+  dropHeldNotes(activityIds)
+  return answer
 }

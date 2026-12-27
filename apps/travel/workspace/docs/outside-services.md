@@ -19,7 +19,7 @@ that, which the page can see.
   dashboard's Map widget, and the small map of a place picked in Places. The
   browser sees it, so in Google
   Cloud limit it to the Maps JavaScript API and to the site's own address.
-  Without it, each map says the key is missing. A map whose script didn't load
+  Without it, no map draws. A map whose script didn't load
   says "Google Maps didn't load." with Try again, which loads it afresh with no
   page reload. A map opened while the dashboard is dark uses Google's own dark
   colours. Google sets them only as a map is made, and each map made is a paid
@@ -28,6 +28,12 @@ that, which the page can see.
 
 Both go in `.env` locally and in the app's settings on the server. The server
 reads them on every call, so a new key works without a restart.
+
+**Only an admin is told which key is missing.** An admin reads that Google Maps
+isn't set up on this server yet, with the key's name. A member can't add one, so they read "Maps
+aren't available yet.", "Google Maps isn't available yet." or "Unsplash isn't
+available yet." The words are in `src/lib/travel/errors.ts`, and who counts as an
+admin is `src/components/travel/use-is-admin.ts`.
 
 ## Google Maps
 
@@ -190,8 +196,13 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
   - A search that failed is asked again the next time the Trips dashboard opens.
     A place it doesn't know is not.
 - **Kept answers.** A place is remembered for a day, a forecast for an hour
-  and an archive answer for a day, in the server's memory. A failed answer
-  shows nothing rather than an error, because weather is an extra.
+  and an archive answer for a day, in the server's memory. A failed
+  archive answer is kept 10 minutes, so a page that reloads doesn't ask again and
+  again, and Try again asks at once. A place or forecast that failed isn't kept,
+  so the next look asks again.
+- **A failed answer** shows nothing on the trip's board, because weather is an
+  extra there. Overview's Weather widget says it didn't load, so an empty list
+  never passes for an answer.
 - The code is `src/server/travel/weather.ts`, and `trip-outlook.ts` for what
   days are usually like.
 
@@ -213,10 +224,13 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
 - **Where they show:** the Weather row of the day's cards' ⋮ menu names it,
   and its Sight and Food cards read "Holiday, may be shut" (see
   [The day board](the-day-board.md)).
-- **Gaps:** Nager.Date covers about 100 countries. Anywhere else, or a
-  destination Open-Meteo gives no country for, shows no holidays.
-- **Kept answers:** each country and year for a day. A failed answer shows
-  nothing. The code is `src/server/travel/trip-outlook.ts`.
+- **Gaps:** Nager.Date covers about 100 countries. Anywhere else, Thailand and
+  India among them, it answers with no list, and a destination Open-Meteo gives
+  no country for has none to ask about. Overview's Holidays widget says which of
+  these it is, and the board shows nothing.
+- **Kept answers:** each country and year for a day, a country with no list
+  included. A failed answer is kept 10 minutes, and Try again asks at once. The
+  code is `src/server/travel/trip-outlook.ts`.
 
 ## Time zones, with no service
 

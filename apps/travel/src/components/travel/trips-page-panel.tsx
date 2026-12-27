@@ -16,6 +16,7 @@ import { lockTripsPage, saveTripsPage, setTripsPageCoverPhoto } from "@/lib/api/
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { pageWithBlockMoved, pageWithoutBlock, type StoredPage } from "@/lib/notes/page-body"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { dropHeldNotes, heldNote, retryNote, saveNoteWords, takeOverNote } from "@/lib/travel/held-notes"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -33,6 +34,7 @@ import { cn } from "@/lib/utils"
  *   drawn on its own, since it is the only way between the sections.
  */
 export function TripsPagePanel({
+  userId,
   page,
   error,
   onRetry,
@@ -41,6 +43,7 @@ export function TripsPagePanel({
   menuState,
   onPageChange,
 }: {
+  userId: string
   /** Null while the page is first read, or when the read failed. */
   page: StoredPage | null
   error: string | null
@@ -66,27 +69,57 @@ export function TripsPagePanel({
     }
   }
 
+  // What the writing is held under when its save is refused (Travel polish 8, part 14). Everybody has one page of
+  // their own, so it goes by the person.
+  const note = `${userId} trips-page`
+  // The page as it is on screen: with any words whose save was refused, held until they are in.
+  const written = page ? (heldNote(note) ?? page.body) : ""
+  const save = async (body: string) => {
+    try {
+      await saveTripsPage(body)
+      if (page) onPageChange({ ...page, body })
+      return true
+    } catch (error) {
+      showErrorToast(getTravelErrorMessage(error))
+      return false
+    }
+  }
+  // A held save can go long after it was typed, so it is made from the page as it is by then.
+  const saveRef = React.useRef(save)
+  React.useEffect(() => {
+    saveRef.current = save
+  })
+  React.useEffect(() => {
+    takeOverNote(note, (words) => saveRef.current(words))
+    return () => retryNote(note)
+  }, [note])
+  /** Saves a block's change, which has every held word in it. */
+  const saveBlocks = async (body: string) => {
+    await saveTripsPage(body)
+    dropHeldNotes([userId])
+  }
+
   // Delete block on a locked page: unlocked, then saved without the block.
   const lockedPage = page
     ? {
         locked: page.locked,
         removeBlock: async (nodeName: string) => {
-          const body = pageWithoutBlock(page.body, nodeName)
+          const body = pageWithoutBlock(written, nodeName)
           await change(async () => {
             await lockTripsPage(false)
-            await saveTripsPage(body)
+            await saveBlocks(body)
           }, { ...page, locked: false, body })
         },
         // Move up and Move down on the locked page: unlocked just long enough
         // to save the new order, then locked again (Tyler, 15 Nov 2026:
         // "Every block should have this function").
         moveBlock: async (nodeName: string, direction: -1 | 1) => {
-          const body = pageWithBlockMoved(page.body, nodeName, direction)
-          if (body === page.body) return
+          const body = pageWithBlockMoved(written, nodeName, direction)
+          if (body === written) return
           await change(async () => {
             await lockTripsPage(false)
             try {
-              await saveTripsPage(body)
+              await saveBlocks(body)
             } finally {
               await lockTripsPage(true)
             }
@@ -151,25 +184,24 @@ export function TripsPagePanel({
       </div>
 
       <ScrollArea className="relative min-h-0 flex-1">
-        <div data-side-panel-body="" className={cn(PANEL_GUTTER, "grid grid-cols-[minmax(0,1fr)] pt-0")}>
+        <div
+          data-side-panel-body=""
+          className={cn(PANEL_GUTTER, "grid grid-cols-[minmax(0,1fr)] pt-0")}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) retryNote(note)
+          }}
+        >
           {page ? (
             <TripsBlocksProvider value={blocks}>
               <LockedPageContext.Provider value={lockedPage}>
                 <SavingDocument
                   // A lock reads again from the start, so the editor and the lock always agree.
                   key={page.locked ? "locked" : "open"}
-                  value={page.body}
+                  value={written}
                   locked={page.locked}
                   appBlocks={TRIPS_APP_BLOCKS}
                   placeholder="Write something, or type / for blocks"
-                  onSave={async (body) => {
-                    try {
-                      await saveTripsPage(body)
-                      onPageChange({ ...page, body })
-                    } catch (error) {
-                      showErrorToast(getTravelErrorMessage(error))
-                    }
-                  }}
+                  onSave={(body) => saveNoteWords(note, body, (words) => saveRef.current(words))}
                 />
               </LockedPageContext.Provider>
             </TripsBlocksProvider>

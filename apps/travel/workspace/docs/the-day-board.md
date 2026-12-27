@@ -58,7 +58,9 @@ second line when they don't fit.
   the trip, up to 365 (Tyler, 3 Nov 2026: "Add an + icon here to add a day").
   At 365 it is greyed out, and pointing at it or tabbing to it says "A trip can
   have at most 365 days".
-  A day's own menu still adds one after it. The limit is `MAX_TRIP_DAYS` in
+  A day's own menu still adds one after it: Add a day after shows the new day
+  once it is there, bringing it into view if it was cut off, and turns empty
+  days back on if they were hidden. The limit is `MAX_TRIP_DAYS` in
   `src/lib/travel/rules.ts`, and the database holds the same number (migration
   0138). It was 60 until 19 Dec 2026.
 - **Seven days at a time** (Tyler, 19 Dec 2026: "the board should not list all
@@ -258,11 +260,14 @@ second line when they don't fit.
     finds its own day.
   - The rule is `placeSwap` in `src/lib/travel/trip-days.ts`, which the board
     draws with and the server saves with.
+- **The three lists of days open where you are likely to go.** Move day to,
+  Swap with and Copy day to each open with the next day in the middle, or the
+  day before on the trip's last day, so Day 40's list never starts at Day 1.
 - **Fold a day** with the arrows in its heading, or a double-click on the
   heading, down to a thin strip with its name sideways. Fold every day folds them all, and pressing it again unfolds them. Folded days are remembered per trip in this browser.
 - **Jump to a day** with the calendar button beside the Ideas bulb, on the
-  Board tab (Tyler, 5 Nov 2026: "Day and date only"), and on List and Calendar
-  too. Calendar has it once the trip has a start date. It lists every day as
+  Board tab (Tyler, 5 Nov 2026: "Day and date only"), and on List, Calendar and
+  Photos too. Calendar has it once the trip has a start date. It lists every day as
   "Day 3 · Wed 12 Mar", or "Day 3" on a trip with no dates. Picking one
   scrolls the board to it, smoothly unless the device asks for less motion,
   and opens it first if it was folded. On a phone it switches to that day.
@@ -284,16 +289,36 @@ second line when they don't fit.
   It's lit while Ideas shows and unlit while it's hidden; press it again to
   bring Ideas back (Tyler, 3 Nov 2026: "the eye icon should be an idea kind
   of icon instead", "move the idea icon here").
+- **Pin Ideas** with the pin in the Ideas heading, between the bookmark and the
+  "+" (Tyler, 27 Dec 2026: "Add an icon to sticky the idea panel ... so that when
+  i drag the board, the sticky panel stays"). Ideas then stays at the board's
+  left edge while the days slide under it.
+  - The days fade out as they reach it (Tyler, 27 Dec 2026: "add a gradient
+    shadow effect here so that it the edge of the idea panel is not sharp").
+    Most of the fade is in the gap beside Ideas, so a day standing there keeps
+    its own edge.
+  - Unpin Ideas lets it go. The pin is remembered per trip in this browser, and
+    hiding Ideas keeps it for when Ideas comes back. It works with no signal,
+    since nothing on the trip changes.
+  - Going to a day stops with that day beside Ideas, never under it. A card let
+    go over Ideas goes to Ideas, and never to a day hidden behind it.
+  - While a card is held over the pinned column the board stays still, except at
+    the board's very edge, where it runs back to earlier days.
+  - A board under 548px wide has no room for Ideas and a day side by side, so
+    there Ideas scrolls as before. A phone has no pin.
+  - The rules are `src/lib/travel/pinned-ideas.ts`.
 - **Drag empty space to scroll sideways:** pressing anywhere on the board
   that isn't a card, a button or a day's heading and dragging moves the board
   left and right, the way a map pans (task "Misc"). Empty space shows an open
   hand, and a closed one while dragging; a card shows the pointer, since it
   opens on a click.
-- **Double-click empty space** to go back to the start of the board, Ideas, or
-  Day 1 with Ideas hidden (Tyler, 19 Dec 2026: "Double clicking on empty area in
-  middle panel jumps the panel to the start of the board"). A double-click on a
-  day's heading still folds the day. A phone shows one day at a time, so it has
-  no such jump.
+- **Double-click empty space** to go to today while the trip is on (Tyler,
+  27 Dec 2026: "Double tapping on board goes to the currant day and not the
+  begining"). Before and after the trip, or with no dates, it goes to the start
+  of the board, Ideas, or Day 1 with Ideas hidden (Tyler, 19 Dec 2026: "Double
+  clicking on empty area in middle panel jumps the panel to the start of the
+  board"). A double-click on a day's heading still folds the day. A phone shows
+  one day at a time, so it has no such jump.
 - **Compact cards** shows one line per card: icon, time and name. It is
   remembered in this browser. Compact cards and Fold every day float together
   at the board's bottom right (Tyler, 3 Nov 2026: "Move the 2 fold icons to
@@ -316,7 +341,9 @@ second line when they don't fit.
   nothing pops up.
 - **Today.** While a dated trip is on, the board opens on today's column,
   unless it opens with an activity open (next), and marks it Today. Today is worked out in the trip's time zone, from Trip
-  settings, or the reader's own when none is set. Going to a day, on opening
+  settings, or the reader's own when none is set. A board left open overnight
+  marks the new day the next time it is looked at, and doesn't move
+  ([Trips and the trip page](trips-and-the-trip-page.md)). Going to a day, on opening
   or from Jump to a day, scrolls the board alone and never the page around it
   (`scrollBoardTo` in `day-board.tsx`).
   Today's column, folded or not, is raised off the board: a white fill (a
@@ -411,6 +438,23 @@ second line when they don't fit.
 - **Type has "Other or no type"** for the cards the Budget block counts under
   Other (see [Notes and the "/" blocks](notes-and-blocks.md)).
 
+- **Hide past days** in the header's ⋮ leaves the Board and the List starting at
+  today (Tyler, 27 Dec 2026: "give me an ability to hide days that have
+  passed"). Show past days, in the same place, brings them back.
+  - A line under the header says "8 past days hidden", with a Show button. Empty
+    days hidden by Filter are counted beside it, on their own.
+  - It isn't a filter, so Clear and saved views leave it alone. It is remembered
+    per trip in this browser, and each day goes as it passes. The Board and the
+    List stay on today as days hide or come back.
+  - Before the trip it can be set, and hides nothing yet. Once the trip is over
+    every day shows and the row is gone.
+  - Something sent to a past day brings the past days back: a new activity, one
+    put back from the bin, or a day or its cards moved or copied there. Open day
+    plan on a past day shows them for that visit only.
+  - A ticked card on a day that hides is no longer counted in "N selected", so
+    Delete never takes a card out of sight. The other tabs show every day.
+  - The rule is `daysShowing` in `src/lib/travel/trip-days.ts`.
+
 ## The other tabs
 
 - **List:** a row per activity, grouped by day with Ideas last. Each day's
@@ -438,7 +482,9 @@ second line when they don't fit.
   - **Sorting:** Activity, Type and Cost sort within each day. Time is the
     day's own order, the board's, and pressing it again turns it round. The
     sort is in the address, so it stays through another tab and a reload. It is
-    not a filter: Clear and saved views leave it alone.
+    not a filter: Clear and saved views leave it alone. Sorted by Type or Cost, a
+    row with no type or no cost goes last in its day, whichever way the column is
+    turned. A cost of 0 is a cost.
   - **Mass select** works here as on the Board, from the Select button or first in a
     row's right-click, which is the card's menu. It shows tick boxes, a tick
     box over the column to tick every row in view, and drag handles. A row
@@ -467,10 +513,10 @@ second line when they don't fit.
   take no drop. The week is never narrower than 720px: in a narrow panel, as
   on a phone, it scrolls sideways and each card's name sits on its own line
   under its time.
-- **What a filter hides.** With a search or Filter on, Calendar says "2 hidden
-  by the filter" on each day it applies to, as Board, List and Day do. Map says
-  it beside the day picker, for the days showing, and Photos at the top, for
-  photos.
+- **What a filter hides.** With a search or Filter on, Board, List, Day and
+  Calendar say "2 hidden by the filter" on each day it applies to, whether the
+  day still shows other cards or none. Map says it beside the day picker, for the
+  days showing, and Photos at the top, for photos.
 - **Day** (Travel features 6, part 9): one day with its hours down the side.
   - The day is picked from a list or with the arrows either side of it, and
     stays picked while you look at another tab. An activity clicked open after
@@ -507,7 +553,8 @@ second line when they don't fit.
   opens, and a filter, a new day or a changed activity swaps its pins and lines
   on that one map, since making it again is a new map load on Google's bill. It
   moves to fit only when a pin comes, goes or changes place. Activities with
-  no Google place are listed under the map. The map fills the panel, and that
+  no Google place are listed under the map, each with its day at the end of its
+  row, such as "Day 4", or "Ideas". The map fills the panel, and that
   list scrolls in a box of its own at the foot. Resizing the panel never draws
   the map again. The map needs
   `GOOGLE_MAPS_BROWSER_KEY`.
@@ -525,9 +572,14 @@ second line when they don't fit.
   On a screen under 1280px wide, or with the left panel folded away, the left
   panel comes forward with the note, here and from the Trips dashboard. It does
   so once for each note asked for, so it can be folded away again.
+- **Photos opens where the other tabs do:** on the day of what was clicked open
+  last, then on today, then at the top. Its headings are only the days with
+  photos, so a day with none opens on the next one that has some, or the last one
+  before it. Jump to a day moves it the same way. A photo clicked later moves
+  nothing.
 - **The ⋮ at the end of the header,** after "+ Add" (Tyler, 6 Nov 2026: "The
-  3 dots icon is supposed to be here"), holds the Bin with how many cards
-  are in it. It took the place of the More dropdown (Tyler, 3 Nov 2026:
+  3 dots icon is supposed to be here"), says "More for this trip" when pointed at and holds the Bin with how many cards
+  are in it, and on the Board and the List, Hide past days. It took the place of the More dropdown (Tyler, 3 Nov 2026:
   "Replace the "More" dropdown with a 3 vertical dot") and sat after the tabs
   until 6 Nov 2026. The header reads: the back arrow, the tabs, "N selected", the search
   box, Select, the Ideas bulb, Jump to a day, Filter, Views, "+ Add", then
@@ -591,7 +643,9 @@ in the ⋮ holds both.
 ## On a phone
 
 Under 640px wide the board shows one day at a time, with arrows either side of
-the day's name and a sideways swipe of 60px or more to move a day. The name
+the day's name and a sideways swipe of 60px or more to move a day. A finger that
+goes as far up or down as sideways is scrolling, so the day stays, and so it does
+with two fingers or on a page zoomed in (`src/lib/travel/swipe.ts`). The name
 carries its date, "Day 3 · Tue 19 Jan", and "· Today" on today. Opening a card switches to the Activity pill.
 Moving a card to another day is press and hold, then Move to day. Moving a whole
 day is Move day to in its ⋮.

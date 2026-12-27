@@ -1,16 +1,18 @@
 import { sortColumn } from "@/lib/travel/board"
 import { placeCardsByDay, type Spot } from "@/lib/travel/day-area"
 import { addDays, daysBetween, todayIn } from "@/lib/travel/dates"
+import { countryName } from "@/lib/travel/countries"
 import { countryAt } from "@/lib/travel/trips-lists"
-import { FORECAST_DAYS, type DayHoliday, type TypicalDay } from "@/lib/travel/weather"
+import { FORECAST_DAYS, type DayHoliday, type TypicalDay, type WeatherGaps } from "@/lib/travel/weather"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireTrip, type ActivityRow } from "@/server/travel/access"
 import { keep, tripAreas } from "@/server/travel/weather"
 
 /**
  * What a trip's days are usually like, and their public holidays, from two
- * free services that need no key. A failed answer shows nothing: both are
- * nice extras, never errors.
+ * free services that need no key. A failed answer shows nothing on the trip:
+ * both are nice extras, never errors there. It is told apart from "none" in
+ * `gaps`, for Overview's widgets (Travel polish 8, part 18).
  *
  * Typical weather (More Travel features part 7; Tyler: "Usual high, low,
  * rain") is for the days past the 14-day forecast. It comes from Open-Meteo's
@@ -22,13 +24,17 @@ import { keep, tripAreas } from "@/server/travel/weather"
  * Holidays (More Travel features part 8; Tyler: "Heading + card warning")
  * come from Nager.Date, for the country you are in that day (`countriesByDay`).
  * Only holidays kept by the whole country count; regional ones would warn where
- * nothing is shut.
+ * nothing is shut. It has no list for some countries, Thailand, India and the
+ * UAE among them, and says so with an empty 204, or a 404 for one it doesn't
+ * know (checked 27 Dec 2026).
  */
 
 const ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 const HOLIDAYS_URL = "https://date.nager.at/api/v3/PublicHolidays"
 const TIMEOUT_MS = 8000
 const KEEP_MS = 24 * 60 * 60_000
+/** How long a failed answer is kept, so a page that reloads doesn't ask again and again. Try again passes over it. */
+const KEEP_FAILED_MS = 10 * 60_000
 /** How many past years the typical weather is taken from. */
 const YEARS = 10
 /** Days either side of a date for its typical high and low, and for its rain. */
@@ -40,8 +46,22 @@ const ARCHIVE_LAG_DAYS = 7
 const RAINY_MM = 1
 
 type ArchiveDay = { high: number | null; low: number | null; rain: number | null }
-const archivesKept = new Map<string, { at: number; days: Map<string, ArchiveDay> | null }>()
-const holidaysKept = new Map<string, { at: number; holidays: Map<string, string> | null }>()
+/** An answer and when it came. Null is a failed one. */
+type Kept<T> = { at: number; answer: T | null }
+/** A country's holidays by date, or that the service has no list for it. */
+type HolidayList = Map<string, string> | "no list"
+const archivesKept = new Map<string, Kept<Map<string, ArchiveDay>>>()
+const holidaysKept = new Map<string, Kept<HolidayList>>()
+
+/** When the services are asked, and whether Try again is asking, which passes over a kept failure. */
+type Asking = { nowMs: number; again: boolean }
+
+/** The kept answer to use, null for a failure still kept, or undefined to ask anew. */
+function stillKept<T>(kept: Kept<T> | undefined, { nowMs, again }: Asking) {
+  if (!kept) return undefined
+  if (kept.answer === null && again) return undefined
+  return nowMs - kept.at < (kept.answer === null ? KEEP_FAILED_MS : KEEP_MS) ? kept.answer : undefined
+}
 
 /** For tests: forget every kept archive and holiday list. */
 export function forgetOutlook() {
@@ -55,17 +75,17 @@ function yearsBefore(iso: string, years: number) {
   return new Date(Date.UTC(year - years, month - 1, day)).toISOString().slice(0, 10)
 }
 
-async function fetchJson(url: string): Promise<unknown> {
+/** The answer's status, or null when none came, and its body, or null when it wasn't one to read. */
+async function fetchJson(url: string): Promise<{ status: number | null; body: unknown }> {
   const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null)
-  if (!response?.ok) return null
-  return response.json().catch(() => null)
+  return { status: response?.status ?? null, body: response?.ok ? await response.json().catch(() => null) : null }
 }
 
-async function archive(point: Spot, start: string, end: string, nowMs: number) {
+async function archive(point: Spot, start: string, end: string, asking: Asking) {
   const key = `${point.latitude.toFixed(2)},${point.longitude.toFixed(2)}|${start}|${end}`
-  const kept = archivesKept.get(key)
-  if (kept && nowMs - kept.at < KEEP_MS) return kept.days
-  const body = (await fetchJson(
+  const kept = stillKept(archivesKept.get(key), asking)
+  if (kept !== undefined) return kept
+  const { body } = (await fetchJson(
     `${ARCHIVE_URL}?${new URLSearchParams({
       latitude: String(point.latitude),
       longitude: String(point.longitude),
@@ -75,13 +95,15 @@ async function archive(point: Spot, start: string, end: string, nowMs: number) {
       timezone: "auto",
     })}`
   )) as {
-    daily?: {
-      time?: string[]
-      temperature_2m_max?: (number | null)[]
-      temperature_2m_min?: (number | null)[]
-      precipitation_sum?: (number | null)[]
-    }
-  } | null
+    body: {
+      daily?: {
+        time?: string[]
+        temperature_2m_max?: (number | null)[]
+        temperature_2m_min?: (number | null)[]
+        precipitation_sum?: (number | null)[]
+      }
+    } | null
+  }
   const daily = body?.daily
   const number = (value: number | null | undefined) => (typeof value === "number" && Number.isFinite(value) ? value : null)
   const days = daily?.time
@@ -96,8 +118,7 @@ async function archive(point: Spot, start: string, end: string, nowMs: number) {
         ])
       )
     : null
-  // A failed answer is kept too, for a day, so a page that reloads doesn't ask again and again.
-  keep(archivesKept, key, { at: nowMs, days })
+  keep(archivesKept, key, { at: asking.nowMs, answer: days })
   return days
 }
 
@@ -140,7 +161,8 @@ export function typicalFor(dates: readonly string[], firstYearBack: number, days
   return result
 }
 
-async function typicalWeather(point: Spot, dates: string[], today: string, nowMs: number) {
+/** Each date's usual weather, or null when the archive couldn't be read. */
+async function typicalWeather(point: Spot, dates: string[], today: string, asking: Asking) {
   if (dates.length === 0) return new Map<string, Omit<TypicalDay, "day">>()
   const first = dates[0]
   const last = dates[dates.length - 1]
@@ -150,18 +172,19 @@ async function typicalWeather(point: Spot, dates: string[], today: string, nowMs
   while (yearsBefore(addDays(last, RAIN_SPREAD), back) > newest) back += 1
   const start = addDays(yearsBefore(first, back + YEARS - 1), -RAIN_SPREAD)
   const end = addDays(yearsBefore(last, back), RAIN_SPREAD)
-  const days = await archive(point, start, end, nowMs)
-  return days ? typicalFor(dates, back, days) : new Map<string, Omit<TypicalDay, "day">>()
+  const days = await archive(point, start, end, asking)
+  return days && typicalFor(dates, back, days)
 }
 
-async function holidaysIn(countryCode: string, year: number, nowMs: number) {
+/** A country's holidays in one year, or null when they couldn't be read. */
+async function holidaysIn(countryCode: string, year: number, asking: Asking) {
   const key = `${countryCode}|${year}`
-  const kept = holidaysKept.get(key)
-  if (kept && nowMs - kept.at < KEEP_MS) return kept.holidays
-  const body = await fetchJson(`${HOLIDAYS_URL}/${year}/${countryCode}`)
-  let holidays: Map<string, string> | null = null
+  const kept = stillKept(holidaysKept.get(key), asking)
+  if (kept !== undefined) return kept
+  const { status, body } = await fetchJson(`${HOLIDAYS_URL}/${year}/${countryCode}`)
+  let answer: HolidayList | null = status === 204 || status === 404 ? "no list" : null
   if (Array.isArray(body)) {
-    holidays = new Map()
+    const holidays = new Map<string, string>()
     for (const item of body as { date?: unknown; name?: unknown; global?: unknown }[]) {
       if (typeof item.date !== "string" || typeof item.name !== "string" || item.global !== true) continue
       const name = item.name.trim().slice(0, 80)
@@ -169,9 +192,10 @@ async function holidaysIn(countryCode: string, year: number, nowMs: number) {
       const was = holidays.get(item.date)
       holidays.set(item.date, was && was !== name ? `${was} and ${name}` : name)
     }
+    answer = holidays
   }
-  keep(holidaysKept, key, { at: nowMs, holidays })
-  return holidays
+  keep(holidaysKept, key, { at: asking.nowMs, answer })
+  return answer
 }
 
 type CountryCard = Parameters<typeof placeCardsByDay>[1][number] & Pick<ActivityRow, "place">
@@ -197,32 +221,36 @@ export async function loadTripOutlook(
   userId: string,
   tripId: string,
   database: CustomShellDb = db,
-  at: Date = new Date()
-): Promise<{ typical: TypicalDay[]; holidays: DayHoliday[] }> {
+  at: Date = new Date(),
+  /** Try again: a failure kept from a moment ago is asked for once more. */
+  again = false
+): Promise<{ typical: TypicalDay[]; holidays: DayHoliday[]; gaps: WeatherGaps }> {
   const trip = await requireTrip(userId, tripId, database)
-  if (!trip.startDate) return { typical: [], holidays: [] }
-  const { destinationCountry, cards, areas, areaOfDay } = await tripAreas(trip, at.getTime(), database)
+  if (!trip.startDate) return { typical: [], holidays: [], gaps: {} }
+  const asking = { nowMs: at.getTime(), again }
+  const { destinationCountry, destinationFailed, cards, areas, areaOfDay } = await tripAreas(trip, at.getTime(), database)
   const today = todayIn(trip.timeZone, at)
   const dates = Array.from({ length: trip.days }, (_, index) => addDays(trip.startDate!, index))
   const countries = countriesByDay(trip.days, cards, destinationCountry)
   /** One list per country and year the trip needs, however many days share it. */
   const listOf = (index: number) => (countries[index] ? `${countries[index]}|${dates[index].slice(0, 4)}` : null)
   const lists = [...new Set(dates.flatMap((_, index) => listOf(index) ?? []))]
+  const pastForecast = (date: string) => daysBetween(today, date) >= FORECAST_DAYS
   const [typical, holidayLists] = await Promise.all([
     Promise.all(
       areas.map((area, index) =>
         typicalWeather(
           area,
-          dates.filter((date, day) => areaOfDay[day] === index && daysBetween(today, date) >= FORECAST_DAYS),
+          dates.filter((date, day) => areaOfDay[day] === index && pastForecast(date)),
           today,
-          at.getTime()
+          asking
         )
       )
     ),
     Promise.all(
       lists.map(async (list) => {
         const [country, year] = list.split("|")
-        return [list, await holidaysIn(country, Number(year), at.getTime())] as const
+        return [list, await holidaysIn(country, Number(year), asking)] as const
       })
     ).then((read) => new Map(read)),
   ])
@@ -230,10 +258,21 @@ export async function loadTripOutlook(
   const holidays: DayHoliday[] = []
   dates.forEach((date, index) => {
     const area = areaOfDay[index]
-    const usual = area === null ? undefined : typical[area].get(date)
+    const usual = area === null ? undefined : typical[area]?.get(date)
     if (usual) typicalDays.push({ day: index + 1, ...usual })
-    const name = holidayLists.get(listOf(index) ?? "")?.get(date)
+    const list = holidayLists.get(listOf(index) ?? "")
+    const name = list instanceof Map ? list.get(date) : undefined
     if (name) holidays.push({ day: index + 1, name })
   })
-  return { typical: typicalDays, holidays }
+  const unlisted = lists.filter((list) => holidayLists.get(list) === "no list").map((list) => countryName(list.split("|")[0]))
+  return {
+    typical: typicalDays,
+    holidays,
+    gaps: {
+      weather: typical.includes(null) || (destinationFailed && dates.some((date, day) => areaOfDay[day] === null && pastForecast(date))),
+      holidays: [...holidayLists.values()].includes(null) || (destinationFailed && countries.includes(null)),
+      noCountry: !destinationFailed && countries.every((country) => country === null),
+      noHolidayList: [...new Set(unlisted)],
+    },
+  }
 }

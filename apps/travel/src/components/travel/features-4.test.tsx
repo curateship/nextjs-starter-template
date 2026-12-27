@@ -215,7 +215,7 @@ describe("rain at the card's hour (part 3)", () => {
 describe("the Web page block, once Link (part 5)", () => {
   it("reads a pasted address into a small card that opens the page in a new tab", async () => {
     const saved: string[] = []
-    act(() => root.render(withTrip(tripPage(), <SavingDocument value="" onSave={async (json) => saved.push(json)} />)))
+    act(() => root.render(withTrip(tripPage(), <SavingDocument name="note" value="" onSave={async (json) => saved.push(json)} />)))
     const editor = await noteEditor()
     act(() => {
       // The Link block is named Web page since 6 Nov 2026, as Project's is.
@@ -242,7 +242,7 @@ describe("the Web page block, once Link (part 5)", () => {
   })
 
   it("leaves Place and Map out of a note that belongs to no trip, and draws without one", async () => {
-    act(() => root.render(<TooltipProvider><SavingDocument value="" cards={false} onSave={async () => undefined} /></TooltipProvider>))
+    act(() => root.render(<TooltipProvider><SavingDocument name="note" value="" cards={false} onSave={async () => undefined} /></TooltipProvider>))
     const editor = await noteEditor()
     act(() => {
       editor.chain().focus().insertContent("/").run()
@@ -260,7 +260,7 @@ describe("the Budget block (Tyler, 7 Nov 2026: \"turn this bottom card into a bu
     // The test page can't scroll, and picking Budget again scrolls to the one already there.
     Element.prototype.scrollIntoView = vi.fn()
     const saved: string[] = []
-    act(() => root.render(withTrip(tripPage(), <SavingDocument value="" onSave={async (json) => saved.push(json)} />)))
+    act(() => root.render(withTrip(tripPage(), <SavingDocument name="note" value="" onSave={async (json) => saved.push(json)} />)))
     const editor = await noteEditor()
     act(() => {
       editor.chain().focus().insertContent("/bud").run()
@@ -284,7 +284,7 @@ describe("the Budget block (Tyler, 7 Nov 2026: \"turn this bottom card into a bu
     expect(saved.at(-1)).toContain('{"type":"noteBudget"}')
   })
   it("folds from its heading, which says Budget with no amounts, and remembers the fold", async () => {
-    act(() => root.render(withTrip(tripPage(), <SavingDocument value={JSON.stringify({ type: "doc", content: [{ type: "noteBudget" }] })} onSave={async () => undefined} />)))
+    act(() => root.render(withTrip(tripPage(), <SavingDocument name="note" value={JSON.stringify({ type: "doc", content: [{ type: "noteBudget" }] })} onSave={async () => undefined} />)))
     await settle()
     const block = host.querySelector('[data-page-block="noteBudget"]')!
     const heading = block.querySelector<HTMLButtonElement>("h2 button")!
@@ -297,7 +297,7 @@ describe("the Budget block (Tyler, 7 Nov 2026: \"turn this bottom card into a bu
     expect(heading.getAttribute("aria-expanded")).toBe("false")
     act(() => root.unmount())
     root = createRoot(host)
-    act(() => root.render(withTrip(tripPage(), <SavingDocument value={JSON.stringify({ type: "doc", content: [{ type: "noteBudget" }] })} onSave={async () => undefined} />)))
+    act(() => root.render(withTrip(tripPage(), <SavingDocument name="note" value={JSON.stringify({ type: "doc", content: [{ type: "noteBudget" }] })} onSave={async () => undefined} />)))
     await settle()
     expect(host.querySelector('[data-page-block="noteBudget"] h2 button')?.getAttribute("aria-expanded")).toBe("false")
   })

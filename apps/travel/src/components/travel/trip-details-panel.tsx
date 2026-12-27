@@ -115,6 +115,7 @@ function TripDescription() {
       {/* Lock blocks in the trip's ⋮ makes it read only; the editor is made again when the lock changes. */}
       <SavingDocument
         key={trip.descriptionLocked ? "locked" : "open"}
+        name={trip.id}
         value={trip.description}
         placeholder={trip.descriptionLocked ? "" : "Write something about the trip"}
         readOnly={readOnly}

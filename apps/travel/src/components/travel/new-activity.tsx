@@ -3,13 +3,13 @@ import * as React from "react"
 import { StartTimeField } from "@/components/travel/start-time-field"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
 import { useTrip } from "@/components/travel/trip-context"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { makeActivityFromLink } from "@/lib/api/travel/maps-link"
 import { makeActivity } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dateOfDay, formatDayDate, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { missingLine } from "@/lib/travel/maps-fill"
@@ -52,7 +52,7 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
   const [startTime, setStartTime] = React.useState("")
   const [link, setLink] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
 
   /**
    * A Maps link that is all there is in Name goes to the link box, and Name is left empty (Travel polish 6, part

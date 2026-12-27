@@ -1,6 +1,7 @@
 import * as React from "react"
 import { StarIcon } from "lucide-react"
 
+import { canRate } from "@/components/travel/activity-rating-fields"
 import { STAR_ON } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
 import { dayLabel } from "@/components/travel/new-activity"
@@ -19,8 +20,9 @@ import { cn } from "@/lib/utils"
 
 /**
  * Rate the trip, from the trip's ⋮ menu only (Travel features 3, part 11;
- * Tyler, 5 Nov 2026: "Only from the menu"). It walks through every card
- * marked Done that has no rating yet, one at a time, in the board's order:
+ * Tyler, 5 Nov 2026: "Only from the menu"). It walks through every card that
+ * can be rated, marked Done or with its day over, and has no rating yet
+ * (Travel polish 8, part 13), one at a time, in the board's order:
  * stars, Would go again, then Next, Skip or Back. Each pick saves at once,
  * and Next, Skip and Back wait for it (Travel polish 2, part 5).
  * The cards are the ones unrated when it opened, so a card just rated stays
@@ -40,7 +42,7 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
       setIds(
         [...columns.slice(1), columns[0]]
           .flatMap(([, cards]) => cards)
-          .filter((card) => card.done && card.rating === null)
+          .filter((card) => canRate(card, trip) && card.rating === null)
           .map((card) => card.id)
       )
       setAt(0)
@@ -67,14 +69,14 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
           <DialogTitle>Rate the trip</DialogTitle>
           <DialogDescription>
             {ids.length === 0
-              ? page.activities.some((activity) => activity.done)
-                ? "Every card marked Done already has a rating."
-                : "Nothing is marked Done yet. Mark an activity Done, then rate it here."
+              ? page.activities.some((activity) => canRate(activity, trip))
+                ? "Every activity that can be rated has a rating."
+                : "Nothing to rate yet. Mark an activity Done, or come back once its day is over."
               : finished
                 ? skipped === 0
                   ? `${ids.length > 1 ? "All " : ""}${ids.length} rated`
                   : `${rated} rated, ${skipped} skipped`
-                : `Card ${at + 1} of ${ids.length} marked Done with no rating.`}
+                : `Card ${at + 1} of ${ids.length} with no rating.`}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

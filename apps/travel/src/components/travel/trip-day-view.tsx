@@ -161,7 +161,7 @@ export function TripDayView({
           </TooltipTrigger>
           <TooltipContent>Day after</TooltipContent>
         </Tooltip>
-        {cards.length === 0 ? (
+        {hidden || cards.length === 0 ? (
           <span className="min-w-0 truncate text-xs text-muted-foreground">{hidden ? `${hidden} hidden by the filter` : "Nothing planned"}</span>
         ) : null}
       </div>

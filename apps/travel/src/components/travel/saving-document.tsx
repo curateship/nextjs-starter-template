@@ -6,8 +6,9 @@ import { NoteBlocksMenu } from "@/components/travel/note-blocks-menu"
 import { NotePhotoWords } from "@/components/travel/note-photo-words"
 import { useNoteBlocks } from "@/components/travel/use-note-blocks"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
+import { heldNote, retryNote, saveNoteWords, takeOverNote } from "@/lib/travel/held-notes"
 import { cleanNoteBody, type NoteNode } from "@/lib/travel/note-blocks"
-import { readNotes } from "@/lib/travel/notes"
+import { readNotes, storedNotes } from "@/lib/travel/notes"
 import { cn } from "@/lib/utils"
 
 /**
@@ -43,8 +44,10 @@ const TYPING_SAVE_MS = 700
  * last letter, when the editor is left, and when it closes. `focus` puts the
  * blinking cursor at the end as soon as it shows. Typing "/" opens the list of
  * blocks: Image, Place, Video and Map (Travel features 3, `note-block-nodes.ts`).
+ * A save that was refused is held and sent again (`held-notes.ts`).
  */
 export function SavingDocument({
+  name,
   value,
   onSave,
   placeholder = "Write something",
@@ -56,8 +59,11 @@ export function SavingDocument({
   photoWords = "",
   className,
 }: {
-  /** The saved document as JSON text, or "". Read once, when it first shows. */
+  /** The ids this writing belongs to, such as "<trip> <activity>", which a refused save is held under. */
+  name: string
+  /** The saved document as JSON text, or "". Read as it first shows, and again when it was changed elsewhere. */
   value: string
+  /** Answers false when the save was refused, having said why. */
   onSave: (json: string) => Promise<unknown>
   placeholder?: string
   focus?: boolean
@@ -79,11 +85,12 @@ export function SavingDocument({
   className?: string
 }) {
   const readOnly = noSignal || locked
-  const [start] = React.useState(() => readNotes(value))
-  // What was last saved, so the editor reporting the same words again (as it does when it is
+  const [start] = React.useState(() => readNotes(heldNote(name) ?? value))
+  // What was last sent, so the editor reporting the same words again (as it does when it is
   // locked and unlocked) sends nothing.
-  const saved = React.useRef(JSON.stringify(start))
-  const draft = React.useRef<NoteNode | null>(null)
+  const sent = React.useRef(JSON.stringify(start))
+  // Typed since, and not sent yet.
+  const draft = React.useRef<string | null>(null)
   const blocks = useNoteBlocks({ cards, tripNotes })
   const timer = React.useRef(0)
   const box = React.useRef<HTMLDivElement>(null)
@@ -94,17 +101,35 @@ export function SavingDocument({
 
   const flush = React.useCallback(() => {
     window.clearTimeout(timer.current)
-    const next = draft.current
-    if (!next) return
+    const json = draft.current
+    if (json === null) return
     draft.current = null
-    const json = JSON.stringify(next)
-    if (json === saved.current) return
-    saved.current = json
-    void saveRef.current(json)
-  }, [])
+    sent.current = json
+    void saveNoteWords(name, json, (words) => saveRef.current(words))
+  }, [name])
+
+  const leave = React.useCallback(() => {
+    flush()
+    retryNote(name)
+  }, [flush, name])
 
   // Closing, or opening another, saves what was typed.
-  React.useEffect(() => flush, [flush])
+  React.useEffect(() => {
+    takeOverNote(name, (words) => saveRef.current(words))
+    return leave
+  }, [leave, name])
+
+  // The trip was read again and these words were changed elsewhere, such as on a phone. Drawn here too, or the next
+  // letter would write over them (Travel polish 8, part 17). Words typed here and not saved yet stay.
+  React.useEffect(() => {
+    if (draft.current !== null || heldNote(name) !== undefined) return
+    const stored = (json: string) => storedNotes(json, { tripNotes })
+    if (stored(value) === stored(sent.current)) return
+    const next = readNotes(value)
+    sent.current = JSON.stringify(next)
+    const area = box.current?.querySelector<HTMLElement & { editor?: Editor }>(".tiptap")
+    area?.editor?.commands.setContent(next, { emitUpdate: false })
+  }, [name, tripNotes, value])
 
   // The editor draws a beat after mounting, so the cursor waits for it.
   React.useEffect(() => {
@@ -178,7 +203,7 @@ export function SavingDocument({
         if (next instanceof Element && (event.currentTarget.contains(next) || next.closest("[data-slot=popover-content]"))) {
           return
         }
-        flush()
+        leave()
       }}
     >
       <style>{BLOCK_STYLES}</style>
@@ -192,9 +217,10 @@ export function SavingDocument({
           onChange={(body) => {
             // Locked with no signal, nothing typed could be saved.
             if (readOnly) return
-            draft.current = body
+            const json = JSON.stringify(body)
             window.clearTimeout(timer.current)
-            timer.current = window.setTimeout(flush, TYPING_SAVE_MS)
+            draft.current = json === sent.current ? null : json
+            if (draft.current !== null) timer.current = window.setTimeout(flush, TYPING_SAVE_MS)
           }}
         />
       </NotePhotoWords.Provider>

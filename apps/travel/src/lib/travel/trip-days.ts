@@ -62,14 +62,15 @@ export function dayInfoAfterSwap(info: readonly DayInfo[], from: number, to: num
  * The days the Board and the List show, in order. With Empty days set to Hide
  * (Travel features 8, part 8) that is the days with a card among `cards`, which
  * are the ones a filter leaves, and always today. A description alone doesn't
- * keep a day (Tyler, 26 Dec 2026).
+ * keep a day (Tyler, 26 Dec 2026). With past days hidden it starts at today,
+ * so before the trip and once it is over every day shows.
  */
 export function daysShowing(
   days: number,
   cards: readonly { day: number | null }[],
-  { hideEmpty, today }: { hideEmpty: boolean; today: number | null }
+  { hideEmpty, hidePast = false, today }: { hideEmpty: boolean; hidePast?: boolean; today: number | null }
 ) {
-  const all = Array.from({ length: days }, (_, index) => index + 1)
+  const all = Array.from({ length: days }, (_, index) => index + 1).slice(hidePast && today !== null ? today - 1 : 0)
   if (!hideEmpty) return all
   const used = new Set(cards.map((card) => card.day))
   return all.filter((day) => used.has(day) || day === today)

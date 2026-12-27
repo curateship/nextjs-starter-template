@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { useTrip } from "@/components/travel/trip-context"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import {
   copyTripDay,
   duplicateTripActivity,
@@ -9,7 +10,6 @@ import {
 } from "@/lib/api/travel/days"
 import { saveManyAsPlaces } from "@/lib/api/travel/saved-places"
 import { binActivityList, markActivityListDone, placeActivity, saveActivity, type Activity } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { boardColumns } from "@/lib/travel/board"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 
@@ -20,7 +20,7 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
  */
 export function useBoardActions() {
   const { page, refresh, openActivity, openActivityId } = useTrip()
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
   const tripId = page.trip.id
 
   /** Runs a change to where cards are, then reads the trip again. */

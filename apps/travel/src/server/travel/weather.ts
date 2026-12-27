@@ -14,7 +14,9 @@ import { travelActivities } from "@/server/travel/schema"
  * Daily card uses, for where you are that day (`spotsByDay`), or the trip's
  * destination when the day has no place on the map. Only days in the next 14 days get one,
  * because that is as far as a forecast reaches; further out, nothing shows.
- * A failed answer shows nothing too: weather is a nice extra, never an error.
+ * A failed answer shows nothing on the trip too: weather is a nice extra, never
+ * an error there. It comes back as `failed`, for Overview's Weather widget to
+ * say so (Travel polish 8, part 18).
  */
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -206,7 +208,13 @@ export async function tripAreas(trip: TripRow, nowMs: number, database: CustomSh
         and(eq(travelActivities.tripId, trip.id), isNotNull(travelActivities.day), isNull(travelActivities.deletedAt))
       ),
   ])
-  return { destinationCountry: found?.countryCode ?? null, cards, ...areasOf(spotsByDay(trip.days, cards), found?.point ?? null) }
+  return {
+    destinationCountry: found?.countryCode ?? null,
+    /** The place search couldn't be asked, so where the destination is isn't known. */
+    destinationFailed: Boolean(trip.destination) && !found,
+    cards,
+    ...areasOf(spotsByDay(trip.days, cards), found?.point ?? null),
+  }
 }
 
 export async function loadTripWeather(
@@ -214,26 +222,27 @@ export async function loadTripWeather(
   tripId: string,
   database: CustomShellDb = db,
   at: Date = new Date()
-): Promise<DayWeather[]> {
+): Promise<{ days: DayWeather[]; failed: boolean }> {
   const trip = await requireTrip(userId, tripId, database)
-  if (!trip.startDate) return []
+  if (!trip.startDate) return { days: [], failed: false }
   const today = todayIn(trip.timeZone, at)
   const dates = Array.from({ length: trip.days }, (_, index) => addDays(trip.startDate!, index))
   const reached = dates.map((date) => {
     const ahead = daysBetween(today, date)
     return ahead >= 0 && ahead < FORECAST_DAYS
   })
-  if (!reached.includes(true)) return []
-  const { areas, areaOfDay } = await tripAreas(trip, at.getTime(), database)
+  if (!reached.includes(true)) return { days: [], failed: false }
+  const { areas, areaOfDay, destinationFailed } = await tripAreas(trip, at.getTime(), database)
   // One request per area, and none for an area with no day near enough to forecast.
-  const forecasts = await Promise.all(
-    areas.map((area, index) =>
-      areaOfDay.some((each, day) => each === index && reached[day]) ? forecastAt(area, at.getTime()) : null
-    )
-  )
-  return dates.flatMap((date, index) => {
+  const needed = areas.map((_, index) => areaOfDay.some((each, day) => each === index && reached[day]))
+  const forecasts = await Promise.all(areas.map((area, index) => (needed[index] ? forecastAt(area, at.getTime()) : null)))
+  const days = dates.flatMap((date, index) => {
     const area = areaOfDay[index]
     const weather = area !== null && reached[index] ? forecasts[area]?.get(date) : undefined
     return weather ? [{ day: index + 1, area: area!, ...weather }] : []
   })
+  const failed =
+    forecasts.some((forecast, index) => needed[index] && !forecast) ||
+    (destinationFailed && areaOfDay.some((area, day) => area === null && reached[day]))
+  return { days, failed }
 }

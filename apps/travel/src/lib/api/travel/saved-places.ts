@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { id, MAX_TRIP_DAYS, photoCreditSchema, placeSchema } from "@/lib/travel/rules"
 import { phoneNumber, webAddress } from "@/lib/travel/schemas"
+import { dropHeldNotes } from "@/lib/travel/held-notes"
 import { userGet, userPost } from "@/server/guards"
 import {
   addGoAgainToTrip,
@@ -136,8 +137,10 @@ export function editSavedPlace(patch: SavedPlacePatch) {
  * Into Places' bin, back out of it, or gone for good from it, in one request
  * however many are ticked. Answers with the ids changed and the ids skipped.
  */
-export function changeSavedPlaceList(ids: string[], change: "bin" | "restore" | "purge") {
-  return changeFn({ data: { ids, change } })
+export async function changeSavedPlaceList(ids: string[], change: "bin" | "restore" | "purge") {
+  const answer = await changeFn({ data: { ids, change } })
+  if (change !== "restore") dropHeldNotes(ids)
+  return answer
 }
 /** A copy of a saved place on a trip: at the end of `day`, or in its Ideas when left out. */
 export function addSavedPlace(tripId: string, savedPlaceId: string, day?: number | null) {

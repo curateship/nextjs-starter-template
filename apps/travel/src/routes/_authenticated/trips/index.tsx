@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { TripsDashboard } from "@/components/travel/trips-dashboard"
+import { useHeldNotes } from "@/components/travel/use-held-notes"
+import { useMissingKeyNames } from "@/components/travel/use-is-admin"
 import { loadTrips } from "@/lib/api/travel/trips"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { pageTitleHead } from "@/lib/travel/page-title"
@@ -23,5 +25,7 @@ export const Route = createFileRoute("/_authenticated/trips/")({
 })
 
 function TripsRoute() {
-  return <TripsDashboard page={Route.useLoaderData()} search={Route.useSearch()} />
+  useMissingKeyNames()
+  const userId = useHeldNotes()
+  return <TripsDashboard page={Route.useLoaderData()} search={Route.useSearch()} userId={userId} />
 }

@@ -24,7 +24,8 @@ opens Trip settings.
 - **The description** sits under the header, written in place in the shell's
   editor, with its toolbar over selected words (task "Misc": "I want to also
   inline edit discription with tiptap editor"). It saves 700ms after the last
-  letter and when it's left. It is the only place the description is
+  letter and when it's left, and a save that fails is tried again, as an
+  activity's notes are ([Activities](activities.md)). It is the only place the description is
   written. Trip settings doesn't have it. It reads at 15px, as
   every other note does (Tyler, 19 Dec 2026, of the 13px it was: "text is too
   small"). Writing that opens a side panel keeps 15px above its first line,
@@ -145,7 +146,10 @@ setting.
     date to 365 days on can be picked (60 until 19 Dec 2026). A trip with no start date has no End date
     row. The change is all or nothing (`setTripEnd` in
     `src/server/travel/days.ts`). Time zone opens the zones at once, with a search
-    box over them ("tok" finds Asia/Tokyo, Enter takes the first match).
+    box over them. "tok" finds Asia/Tokyo and "Japan" does too. The up and down
+    arrows move through the matches with the cursor still in the box, pointing at
+    a row marks it, and Enter takes the marked one, the first until it is moved
+    (`src/components/travel/use-marked-row.ts`).
   - **Details:** Status, Currency and Getting around (walk, transit or drive,
     used for travel times). Each drops its choices from the row, the current
     one ticked, and one press picks and saves. Currency's list names each

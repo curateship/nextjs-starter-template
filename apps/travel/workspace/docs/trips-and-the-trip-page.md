@@ -55,6 +55,12 @@ Tyler, 6 Nov 2026: "New trip + destination change".
 - **The list in Trip settings → Time zone** shows the time now in each zone on
   the right, such as "9:05 PM", and this computer's time beside "Where I am".
   The times are worked out once, as the list opens.
+- **Its search finds a country too,** since most zones are named after a city:
+  "Japan" finds Asia/Tokyo and "Canada" finds all of Canada's. Zones with the
+  words in their own name come first, so "India" lists the zones of Indiana
+  before India's own. Which zone belongs to which country comes from the browser,
+  so nothing is asked of a server. A browser that can't say searches by the
+  zones' names alone (`src/lib/travel/zone-countries.ts`).
 - **A time zone picked in Trip settings → Time zone is never changed,** and it
   covers the whole trip: the phone calendar uses it for every card. While it is
   the one Travel filled in, each card uses the time zone of where it is
@@ -92,8 +98,9 @@ table's Year tab, from Tyler's "Cover, name, dates" of 6 Nov 2026, until
 
 Tyler, 6 Nov 2026: "On sign-in and Home", then "Travel-only address".
 
-- **`/trips/today`** opens the trip that's on today, which opens on today's
-  column, or the Trips table when no trip is on. A trip is on when today,
+- **`/trips/today`** opens the trip that's on today, always on the Board at
+  today's column and with no filter, whatever tab the trip was left on. With no
+  trip on it opens the Trips table. A trip is on when today,
   where the trip is, is one of its days. With two on at once, the one that
   started last wins. Archived trips and trips in the Bin don't count.
 - **To make it where members land**, an admin types `/trips/today` in
@@ -167,16 +174,36 @@ after the day it was made. It is given once, ever:
   the bare address puts back the open activity and the view.
 - **Rate the trip** is in the trip's ⋮ menu, after the line, and opens from
   nowhere else (Tyler, 5 Nov 2026: "Only from the menu"). It walks through
-  every card marked Done that has no rating yet, one at a time in the board's
-  order with Ideas last: its picture, name and day, 1 to 5 stars and Would go
+  every card that can be rated and has no rating yet, one at a time in the board's
+  order with Ideas last. A card can be rated once it is marked Done or its day is
+  over, the same rule as the stars on the activity (`canRate`). Each shows its picture, name and day, 1 to 5 stars and Would go
   again, each saved as it's picked, then Next (Skip before rating) and Back,
   which wait for that save.
   The walk is the cards unrated when it opened, so Back reaches a card just
   rated. The last step keeps Back and says "6 rated, 2 skipped", or "All 8
-  rated". With none left to rate it says every Done card already has a rating
+  rated". With none left to rate it says "Every activity that can be rated has a
+  rating.", and with none that can be rated yet, how a card gets there
   (`src/components/travel/rate-trip-dialog.tsx`).
 - **Opening an activity doesn't reload the trip.** The route's loader ignores
-  the address's search, so only a saved change reloads it.
+  the address's search, so only a saved change reloads it, or coming back to the
+  page, next.
+- **A trip left open catches up by itself.** Coming back to its tab or window, or
+  getting the signal back, reads the trip again. What was changed on another
+  device shows, and Today moves to the right day. The tab, the open activity and
+  where the board stands all stay.
+  - Read less than a minute ago, the trip isn't read again, so going back and
+    forth between two tabs reads it once. The signal coming back always reads it.
+  - It waits while something is being dragged, a box is being typed in, a note
+    was typed in within the last 2 seconds, a change is being saved, or a window,
+    menu or list is open. Then it reads.
+  - A read that fails says nothing and keeps the page. The next return tries
+    again. Today moves on all the same.
+  - Google is asked for nothing it answered already. Travel times are kept while
+    the page is open.
+  - The browser tab keeps the trip's old name, when that was changed elsewhere,
+    until the page is next loaded.
+  - The code is `src/components/travel/use-caught-up.ts`, and
+    `use-trip-action.ts` counts the changes being saved.
 
 ## The left menu
 

@@ -41,6 +41,7 @@ const services = vi.hoisted(() => ({ google: false, unsplash: false, mapsKey: nu
 vi.mock("@/components/travel/use-travel-services", () => ({ useTravelServices: () => ({ ...services, ready: true }) }))
 vi.mock("@/components/travel/saving-document", () => ({ SavingDocument: () => null }))
 const offline = vi.hoisted(() => ({ now: false }))
+vi.mock("@/components/travel/use-is-admin", () => ({ useIsAdmin: () => true }))
 vi.mock("@/components/travel/use-travel-offline", () => ({ useTravelOffline: () => offline.now }))
 vi.mock("@/components/media/media-picker", () => ({ MediaPicker: () => null }))
 const navigate = vi.hoisted(() => vi.fn())

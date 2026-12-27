@@ -30,6 +30,9 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { CURRENCIES, currencyLabel, MAX_TRIP_DAYS, TRIP_NAME_MAX, type Currency } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
+/** The days a new trip starts on. */
+const FIRST_DAYS = 5
+
 /**
  * New trip asks for a name and a number of days. Dates are optional and can
  * be added later (Tyler, 2 Nov 2026), and the currency is the trip's one
@@ -50,7 +53,7 @@ export function NewTripDialog({
   const navigate = useNavigate()
   const [name, setName] = React.useState("")
   const [destination, setDestination] = React.useState("")
-  const [days, setDays] = React.useState(5)
+  const [days, setDays] = React.useState(FIRST_DAYS)
   // Null until a currency is picked, so the usual one shows as the list of trips changes.
   const [pickedCurrency, setCurrency] = React.useState<Currency | null>(null)
   const currency = pickedCurrency ?? usualCurrency
@@ -59,13 +62,13 @@ export function NewTripDialog({
   const [invalid, setInvalid] = React.useState(false)
   const [destinationInvalid, setDestinationInvalid] = React.useState(false)
   const [run, saving] = useAsyncAction(getTravelErrorMessage)
-  const dirty = Boolean(name.trim() || destination.trim() || startDate)
+  const dirty = Boolean(name.trim() || destination.trim() || startDate || days !== FIRST_DAYS || pickedCurrency || draft)
   const endDate = lastDate(startDate, days)
 
   function close() {
     setName("")
     setDestination("")
-    setDays(5)
+    setDays(FIRST_DAYS)
     setCurrency(null)
     setStartDate(null)
     setDraft(false)

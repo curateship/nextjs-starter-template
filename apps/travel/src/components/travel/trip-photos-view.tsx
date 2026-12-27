@@ -1,3 +1,4 @@
+import * as React from "react"
 import { ImagesIcon } from "lucide-react"
 
 import { dayLabel } from "@/components/travel/new-activity"
@@ -6,8 +7,10 @@ import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
+import { columnKey } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
-import { smallPhoto, tripPhotoGroups, type TripPhoto } from "@/lib/travel/trip-photos"
+import { landingColumn, scrollBoxTo, type DayJump } from "@/lib/travel/landing"
+import { photoHeadingFor, smallPhoto, tripPhotoGroups, type TripPhoto } from "@/lib/travel/trip-photos"
 import { cn } from "@/lib/utils"
 
 const PHOTO = "aspect-square w-full rounded-md border bg-muted group-focus-visible/photo:ring-2 group-focus-visible/photo:ring-ring"
@@ -21,10 +24,12 @@ const OPEN_PHOTO = "outline-2 outline-offset-1 outline-foreground"
  * and notes. A card's photo opens the card; a picture in the trip's notes
  * opens that note in the left panel. It follows the board's search and Filter,
  * and says how many photos they hide (Travel polish 5, part 7). The open
- * activity's photos have an outline (Travel polish 7, part 8).
+ * activity's photos have an outline (Travel polish 7, part 8). It opens on the
+ * day of what was clicked open, or on today, and Jump to a day moves it
+ * (Travel polish 8, part 8).
  */
-export function TripPhotosView({ activities }: { activities: Activity[] }) {
-  const { page, typesById, openActivity, openActivityId, openTripNote } = useTrip()
+export function TripPhotosView({ activities, jump }: { activities: Activity[]; jump: DayJump }) {
+  const { page, typesById, openActivity, openActivityId, openTripNote, landOn } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
   const typeOfCard = (activityId: string) => {
@@ -42,6 +47,26 @@ export function TripPhotosView({ activities }: { activities: Activity[] }) {
   const count = (list: ReturnType<typeof groupsOf>) => list.reduce((total, group) => total + group.photos.length, 0)
   const groups = groupsOf(activities)
   const hidden = activities.length < page.activities.length ? count(groupsOf(page.activities)) - count(groups) : 0
+
+  const area = React.useRef<HTMLDivElement>(null)
+  const show = React.useEffectEvent((key: string) => {
+    const heading = photoHeadingFor(groups, key)
+    const box = area.current?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]") ?? null
+    // With the grid's own padding above it. Every photo holds its square before it loads, so the heading stays put.
+    scrollBoxTo(box, box?.querySelector<HTMLElement>(`[data-photos-heading="${heading}"]`) ?? null, { under: 12 })
+  })
+  // Read once as the tab opens, so a photo clicked later never moves it.
+  const [opensOn] = React.useState(() => landingColumn(landOn, page.activities, trip.days, today))
+  React.useEffect(() => {
+    if (opensOn) show(opensOn)
+  }, [opensOn])
+  // A jump asked for before this tab opened is over.
+  const seenJump = React.useRef(jump)
+  React.useEffect(() => {
+    if (!jump || jump === seenJump.current) return
+    seenJump.current = jump
+    show(columnKey(jump.day))
+  }, [jump])
 
   function open(photo: TripPhoto) {
     if (photo.home.kind === "card") openActivity(photo.home.activityId)
@@ -62,12 +87,12 @@ export function TripPhotosView({ activities }: { activities: Activity[] }) {
   }
 
   return (
-    <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+    <ScrollArea ref={area} className="min-h-0 flex-1" viewportClassName="h-full">
       <div className="grid gap-4 p-3">
         {hidden ? <p className="text-xs text-muted-foreground">{hidden} hidden by the filter</p> : null}
         {groups.map((group) => (
           <section key={group.key} className="grid gap-2">
-            <h3 className="text-sm font-medium">
+            <h3 data-photos-heading={group.key} className="text-sm font-medium">
               {group.day === "notes" ? "Trip notes" : group.day === null ? "Ideas" : dayLabel(group.day, trip.startDate, today)}
               <span className="ml-2 text-muted-foreground">{group.photos.length}</span>
             </h3>

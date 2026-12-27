@@ -36,6 +36,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
+import { countryAt } from "@/lib/travel/trips-lists"
 
 /**
  * Saved places (task part 41) from inside a trip: the person's favourite
@@ -91,7 +92,8 @@ export function SavedPlacesDialog({
   const [q, setQ] = React.useState("")
   const needle = q.trim().toLowerCase()
   const matches = (row: { title: string; place: { address?: string | null } | null }) =>
-    !needle || row.title.toLowerCase().includes(needle) || (row.place?.address ?? "").toLowerCase().includes(needle)
+    // The country by its English name too, as on Places (Travel polish 8, part 23).
+    [row.title, row.place?.address, countryAt(row.place?.address)?.name].join(" ").toLowerCase().includes(needle)
   const noMatch = <NoMatchLine onClear={() => setQ("")}>No places match that search.</NoMatchLine>
 
   // Each opening starts on Saved, with nothing searched.
@@ -205,7 +207,7 @@ export function SavedPlacesDialog({
             <>
               <div className="grid gap-2">
                 <Label htmlFor="saved-places-search" className="sr-only">
-                  Search saved places by name or address
+                  Search saved places by name, address or country
                 </Label>
                 <Input
                   id="saved-places-search"

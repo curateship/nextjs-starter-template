@@ -118,6 +118,11 @@ export function countryName(code: string) {
   return SHORT_NAMES[code] ?? englishNames?.of(code) ?? code
 }
 
+/** Words as a country search compares them: no capitals or accents, so "turkiye" finds Türkiye. */
+export function plainText(text: string) {
+  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim()
+}
+
 /** The emoji flag: a code's two letters written as flag letters. Chrome on Windows shows the letters instead. */
 export function flagOf(code: string) {
   return String.fromCodePoint(...[...code].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65))

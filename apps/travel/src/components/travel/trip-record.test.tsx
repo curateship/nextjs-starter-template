@@ -89,7 +89,7 @@ describe("the picked trip's cards", () => {
     press("Day2")
     press("Day1")
     press("Open day plan")
-    expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { open: "tea" } }))
+    expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { day: 1, view: "board", open: "tea" } }))
   })
 
   it("keeps Details and offers Try again when the trip can't be read", async () => {

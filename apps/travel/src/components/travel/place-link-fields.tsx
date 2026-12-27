@@ -2,11 +2,11 @@ import * as React from "react"
 import { ExternalLinkIcon, Loader2Icon, PhoneIcon } from "lucide-react"
 
 import { SavingInput } from "@/components/travel/saving-fields"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { missingLine } from "@/lib/travel/maps-fill"
 import { webAddress } from "@/lib/travel/schemas"
@@ -122,7 +122,7 @@ export function MapsLinkField({
   fill: (link: string) => Promise<string[]>
 }) {
   const [link, setLink] = React.useState("")
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
 
   async function submit() {
     if (!link.trim()) {

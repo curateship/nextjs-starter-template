@@ -22,15 +22,17 @@ signal. This is the copy from your last visit, and changes are off until
 you're back online."
 
 Everything that reads still works: the Board, List, Calendar, Day and Map tabs,
-moving between days on a phone, opening a card to read its notes, the left
-panel's description, money and notes, search and Filter.
+moving between days on a phone, opening a card to read its notes and its Place
+line, pinning Ideas, Hide past days, the left panel's description, money and
+notes, search and Filter.
 
 Every change is off:
 
 - **The board:** no dragging cards or days, no Done tick, no right-click
   menu, no "+" on a day, no day menu, no "+" after the last day, no Move
   button on a shut day, and a day's description shows without editing.
-- **The header:** no "+ Add", no ⋮ after "+ Add", no Mass select.
+- **The header:** no "+ Add", no Mass select, and the ⋮ has only Hide past
+  days.
 - **The panels:** no ⋮ on the trip or the activity, notes and the description
   show faded and can't be typed in, the Budget block's ⋮ has no Budget row, and the trip's
   Notes block has no New note and no right-click menu.
@@ -44,9 +46,12 @@ Every change is off:
   widgets and the Places lists say they could not be read, with Try again.
   The Dashboards block still moves between the sections.
 
-When signal comes back, all of it comes back at once, with no reload. The
-board still shows the kept copy until the next change or reload brings the
-latest.
+When signal comes back, all of it comes back at once, with no reload. The open
+trip is read again by itself, so the kept copy gives way to the latest
+([Trips and the trip page](trips-and-the-trip-page.md)). A note whose save failed
+as the signal went is saved then too ([Activities](activities.md)). The Trips
+dashboard shows its kept copy until something is changed, retried or
+reloaded.
 
 ## Where it lives
 

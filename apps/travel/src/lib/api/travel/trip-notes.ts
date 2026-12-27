@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { id } from "@/lib/travel/rules"
+import { dropHeldNotes } from "@/lib/travel/held-notes"
 import { userPost } from "@/server/guards"
 import {
   createTripNote,
@@ -58,8 +59,10 @@ export function saveNote(noteId: string, body: string) {
   return saveFn({ data: { noteId, body } })
 }
 /** Into the trip's bin (Travel features 4, part 6). */
-export function removeNote(noteId: string) {
-  return deleteFn({ data: { noteId } })
+export async function removeNote(noteId: string) {
+  const answer = await deleteFn({ data: { noteId } })
+  dropHeldNotes([noteId])
+  return answer
 }
 /** Back from the bin to the notes list. */
 export function restoreNote(noteId: string) {

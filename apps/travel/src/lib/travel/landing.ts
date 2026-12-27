@@ -8,7 +8,7 @@ import { columnKey } from "@/lib/travel/board"
  */
 export type LandOn = { activityId: string } | { day: number } | null
 
-/** A day Jump to a day asked the List or the Calendar for, new each time, so the same day twice scrolls twice. */
+/** A day Jump to a day asked the List, the Calendar or Photos for, new each time, so the same day twice scrolls twice. */
 export type DayJump = { day: number } | null
 
 /**
@@ -29,6 +29,17 @@ export function landingColumn(
 }
 
 /**
+ * How large a box is drawn: under 1 while the window or dropdown around it is
+ * still zooming in. A distance measured on screen is divided by it to be one
+ * the box can scroll (Travel polish 8, parts 5 and 15).
+ */
+export function drawnScale(box: HTMLElement) {
+  const drawn = box.getBoundingClientRect().height
+  // `offsetHeight` is a whole number, so less than a pixel apart is rounding, which would add up down a long list.
+  return drawn && box.offsetHeight && Math.abs(drawn - box.offsetHeight) >= 1 ? drawn / box.offsetHeight : 1
+}
+
+/**
  * Moves a tab's own scroll box, and only that, to show `target`. The browser's
  * `scrollIntoView` moves the page around the box too. With `onlyIfCut`, a target
  * already in view leaves the box where it is. `under` is the height of a row
@@ -39,6 +50,6 @@ export function scrollBoxTo(box: HTMLElement | null, target: HTMLElement | null,
   const from = box.getBoundingClientRect()
   const at = target.getBoundingClientRect()
   const top = from.top + under
-  if (!onlyIfCut || at.top < top || at.bottom > from.bottom) box.scrollTop += at.top - top
+  if (!onlyIfCut || at.top < top || at.bottom > from.bottom) box.scrollTop += (at.top - top) / drawnScale(box)
   if (at.left < from.left || at.right > from.right) box.scrollLeft += at.left - from.left
 }

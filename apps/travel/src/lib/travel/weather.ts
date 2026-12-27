@@ -71,8 +71,24 @@ export type DayHoliday = { day: number; name: string }
 /** The line on a sight or a meal on a public holiday (Tyler: "Heading + card warning"). */
 export const HOLIDAY_WARNING = "Holiday, may be shut"
 
+/**
+ * What the lists below leave out because nobody knows, rather than because
+ * there is none (Travel polish 8, part 18). Overview's Weather and Holidays
+ * say so; a trip's own page doesn't.
+ */
+export type WeatherGaps = {
+  /** The forecast, or what later days are usually like, couldn't be read. */
+  weather?: boolean
+  /** A country's holidays, or which country it is, couldn't be read. */
+  holidays?: boolean
+  /** Neither the destination nor any activity says which country the trip is in. */
+  noCountry?: boolean
+  /** The countries the holiday service has no list for, by name. */
+  noHolidayList?: string[]
+}
+
 /** Everything a day's heading shows about the day: the forecast, or what it is usually like, and any holiday. */
-export type TripWeather = { forecast: DayWeather[]; typical: TypicalDay[]; holidays: DayHoliday[] }
+export type TripWeather = { forecast: DayWeather[]; typical: TypicalDay[]; holidays: DayHoliday[]; gaps?: WeatherGaps }
 
 /**
  * The Weather row in an open activity's details (Tyler, 4 Nov 2026: "put it

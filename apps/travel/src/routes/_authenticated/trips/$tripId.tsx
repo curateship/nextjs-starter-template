@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { TripWorkspace } from "@/components/travel/trip-workspace"
+import { useHeldNotes } from "@/components/travel/use-held-notes"
+import { useMissingKeyNames } from "@/components/travel/use-is-admin"
 import { loadTrip } from "@/lib/api/travel/trips"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { pageTitleHead } from "@/lib/travel/page-title"
@@ -20,6 +22,8 @@ export const Route = createFileRoute("/_authenticated/trips/$tripId")({
 })
 
 function TripRoute() {
+  useMissingKeyNames()
+  useHeldNotes()
   const page = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()

@@ -3,6 +3,7 @@ import { ClockIcon, MapIcon, TriangleAlertIcon } from "lucide-react"
 
 import { useBoardActions } from "@/components/travel/board-actions"
 import { dayLabel } from "@/components/travel/new-activity"
+import { HoursList, PlaceLines } from "@/components/travel/place-lines"
 import { LinkField, MapsLinkField, PhoneField } from "@/components/travel/place-link-fields"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { useTrip } from "@/components/travel/trip-context"
@@ -17,11 +18,10 @@ import type { Activity } from "@/lib/api/travel/trips"
 import { dateOfDay, weekday } from "@/lib/travel/dates"
 import { alreadyOnTripMessage } from "@/lib/travel/errors"
 import { googleRatingLine } from "@/lib/travel/google-rating"
-import { hoursLines, hoursWarning, nearestOpenDay, nextOpening } from "@/lib/travel/hours"
+import { hoursWarning, nearestOpenDay, nextOpening } from "@/lib/travel/hours"
 import { findSamePlace } from "@/lib/travel/same-place"
 import { MAX_DAY_OPENINGS, type OpeningHours } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 
 /** A Google Maps search for a place: its own page when Google named it, otherwise its name and address. */
 export function mapsLink(place: NonNullable<Activity["place"]>) {
@@ -29,6 +29,40 @@ export function mapsLink(place: NonNullable<Activity["place"]>) {
   return place.placeId
     ? `https://www.google.com/maps/search/?api=1&query=${query}&query_place_id=${encodeURIComponent(place.placeId)}`
     : `https://www.google.com/maps/search/?api=1&query=${query}`
+}
+
+/** Whether Place holds anything its own line doesn't show, so it opens with no signal (Travel polish 8, part 11). */
+export function hasPlaceToRead({ place, openingHours, phone, website, menuUrl }: Activity) {
+  return Boolean(place?.address || openingHours || phone || website || menuUrl)
+}
+
+function OpenInGoogleMaps({ place }: { place: NonNullable<Activity["place"]> }) {
+  return (
+    <div>
+      <Button asChild type="button" variant="outline" size="sm">
+        <a href={mapsLink(place)} target="_blank" rel="noopener noreferrer">
+          <MapIcon className="size-4" />
+          Open in Google Maps
+        </a>
+      </Button>
+    </div>
+  )
+}
+
+/** Where the activity is with no signal: everything saved about the place, and nothing that changes it. */
+export function ActivityPlaceReading({ activity }: { activity: Activity }) {
+  const { page } = useTrip()
+  const date = activity.day === null ? null : dateOfDay(page.trip.startDate, activity.day)
+  const onWeekday = date ? weekday(date) : null
+  const warning = hoursWarning(activity.openingHours, onWeekday, activity.startTime)
+  return (
+    <div className="grid gap-3">
+      <PlaceLines place={activity.place} website={activity.website} menuUrl={activity.menuUrl} phone={activity.phone} />
+      {activity.place ? <OpenInGoogleMaps place={activity.place} /> : null}
+      {warning ? <p className="text-xs text-destructive">{warning}</p> : null}
+      {activity.openingHours ? <HoursList hours={activity.openingHours} onWeekday={onWeekday} /> : null}
+    </div>
+  )
 }
 
 /**
@@ -114,16 +148,7 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
           {googleRatingLine(activity.place) ? (
             <p className="text-xs text-muted-foreground tabular-nums">{googleRatingLine(activity.place)}</p>
           ) : null}
-          {activity.place ? (
-            <div>
-              <Button asChild type="button" variant="outline" size="sm">
-                <a href={mapsLink(activity.place)} target="_blank" rel="noopener noreferrer">
-                  <MapIcon className="size-4" />
-                  Open in Google Maps
-                </a>
-              </Button>
-            </div>
-          ) : null}
+          {activity.place ? <OpenInGoogleMaps place={activity.place} /> : null}
         </div>
 
         <div className="grid gap-2">
@@ -167,20 +192,7 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
               onSave={(openingHours) => save({ openingHours })}
             />
           ) : activity.openingHours ? (
-            <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
-              {hoursLines(activity.openingHours).map((line) => {
-                // The activity's own day stands out (Travel polish 6, part 7).
-                const own = line.index === onWeekday
-                return (
-                  <React.Fragment key={line.weekday}>
-                    <dt aria-current={own ? "date" : undefined} className={own ? "font-semibold" : "text-muted-foreground"}>
-                      {line.weekday}
-                    </dt>
-                    <dd className={cn(own && "font-semibold")}>{line.text}</dd>
-                  </React.Fragment>
-                )
-              })}
-            </dl>
+            <HoursList hours={activity.openingHours} onWeekday={onWeekday} />
           ) : (
             <p className="text-xs text-muted-foreground">
               {date ? "No hours yet." : "No hours yet. With a start date, a card set outside them warns."}

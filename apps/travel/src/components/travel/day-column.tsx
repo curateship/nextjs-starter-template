@@ -17,16 +17,17 @@ import { FoldingMenu, MenuAction, MenuLine, MenuSection } from "@/components/sha
 import { dayLabel } from "@/components/travel/new-activity"
 import { RemoveDaysDialog, type LostCards } from "@/components/travel/remove-days-dialog"
 import { useTrip } from "@/components/travel/trip-context"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addTripDay, removeTripDay } from "@/lib/api/travel/days"
 import { saveDayInfo } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { FULL_DAY_MINUTES, formatMinutes } from "@/lib/travel/board"
 import { formatDayDate, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS, type DayInfo } from "@/lib/travel/rules"
+import { tickedRowRef } from "@/lib/travel/ticked-row"
 import { cn } from "@/lib/utils"
 
 /** A day column's drag id is its key after this, so it never meets a card's or a drop area's. */
@@ -35,6 +36,9 @@ export const COLUMN_DRAG = "column-drag|"
 const COLUMN_WIDTH = 256
 const FOLDED_WIDTH = 40
 export const COLUMN_GAP = 12
+
+/** The row of a day's lists that is the day next to it: the list opens with it in the middle (Travel polish 8, part 5). */
+const showNextDay = tickedRowRef('[data-slot="scroll-area-viewport"]')
 
 /**
  * Today's column sits raised off the board: the card's fill, a shadow and 4px
@@ -73,6 +77,7 @@ export function DayColumn({
   onMarkDone,
   onBestOrder,
   onFillDay,
+  onDayAdded,
   readOnly = false,
   planned = null,
   addButton,
@@ -105,6 +110,8 @@ export function DayColumn({
   onBestOrder: () => void
   /** Asks AI for sights and meals in the day's free time (More Travel features part 6). */
   onFillDay: () => void
+  /** Shows the day Add a day after made, once it is there. */
+  onDayAdded: () => void
   /** No signal: no menu, no moving the day, and its description shows but doesn't edit. */
   readOnly?: boolean
   /** Minutes the day's timed cards fill, and how many of them are Done, for How full each day is (Travel features 3, part 8). Null on Ideas. */
@@ -217,7 +224,7 @@ export function DayColumn({
           </Tooltip>
         ) : null}
         {addButton}
-        {day !== null && !readOnly ? <DayMenu day={day} count={count} onMoveDay={onMoveDay} onSwapDay={onSwapDay} rainOn={rainOn} onCopyDay={onCopyDay} dayDone={dayDone} onMarkDone={onMarkDone} onBestOrder={onBestOrder} onFillDay={onFillDay} /> : null}
+        {day !== null && !readOnly ? <DayMenu day={day} count={count} onMoveDay={onMoveDay} onSwapDay={onSwapDay} rainOn={rainOn} onCopyDay={onCopyDay} dayDone={dayDone} onMarkDone={onMarkDone} onBestOrder={onBestOrder} onFillDay={onFillDay} onDayAdded={onDayAdded} /> : null}
       </div>
       {day !== null && planned !== null ? <DayFullness label={label} minutes={planned.planned} done={planned.done} /> : null}
       {children}
@@ -325,7 +332,7 @@ function DayHeading({
   readOnly: boolean
 }) {
   const { page, refresh } = useTrip()
-  const [run] = useAsyncAction(getTravelErrorMessage)
+  const [run] = useTripAction(getTravelErrorMessage)
   const save = (patch: Partial<DayInfo>) =>
     run(async () => {
       await saveDayInfo({ tripId: page.trip.id, day, note: info.note, ...patch })
@@ -475,6 +482,7 @@ function DayMenu({
   onMarkDone,
   onBestOrder,
   onFillDay,
+  onDayAdded,
 }: {
   day: number
   count: number
@@ -486,21 +494,23 @@ function DayMenu({
   onMarkDone: () => void
   onBestOrder: () => void
   onFillDay: () => void
+  onDayAdded: () => void
 }) {
   const { page, refresh } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
   const [open, setOpen] = React.useState(false)
   // The list of days that is open, one at a time.
   const [list, setList] = React.useState<"move" | "swap" | "copy" | null>(null)
   const [removing, setRemoving] = React.useState(false)
 
   async function addAfter() {
-    await run(async () => {
+    const added = await run(async () => {
       await addTripDay(trip.id, day)
       await refresh()
     })
+    if (added) onDayAdded()
   }
 
   const remove = (cards: LostCards) =>
@@ -520,6 +530,9 @@ function DayMenu({
   const nothingTo = (verb: string) => count === 0 && `Day ${day} has no activities to ${verb}.`
   const noOther = (what: string) => trip.days < 2 && `The trip has no other day to ${what}.`
 
+  // This day isn't in its own lists, so they open on the one after it, or on the one before the trip's last day.
+  const nextDay = day === trip.days ? day - 1 : day + 1
+
   /** "Move day to" and its kind: a row that folds open the trip's other days. */
   const dayList = (which: "move" | "swap" | "copy", label: string, why: string | false, onPick: (to: number) => void) => (
     <MenuSection
@@ -536,7 +549,7 @@ function DayMenu({
               const rain = which === "swap" ? rainOn(other) : null
               return (
                 <MenuAction key={other} icon={null} onClick={pick(() => onPick(other))}>
-                  <span className="truncate">
+                  <span ref={other === nextDay ? showNextDay : undefined} className="truncate">
                     {dayLabel(other, trip.startDate, today)}
                     {/* Any chance at all, since the lowest is the one to pick; the Board's own line starts at 30. */}
                     {rain === null ? null : <span className="text-muted-foreground"> · {rain}% rain</span>}

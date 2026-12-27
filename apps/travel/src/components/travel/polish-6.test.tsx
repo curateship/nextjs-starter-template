@@ -133,6 +133,7 @@ vi.mock("@/components/travel/use-travel-services", () => ({ useTravelServices: (
 // The editor is the shell's; a note's foot is what these tests look at.
 vi.mock("@/components/travel/saving-document", () => ({ SavingDocument: () => null }))
 vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => true }))
+vi.mock("@/components/travel/use-is-admin", () => ({ useIsAdmin: () => true }))
 vi.mock("@/components/travel/use-travel-offline", () => ({ useTravelOffline: () => false }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => () => {} }))
 const navigate = vi.hoisted(() => vi.fn())
@@ -308,6 +309,7 @@ const board = (shown: Activity[], actions: Partial<BoardActions> = {}, boardLayo
     layout={boardLayout}
     showGaps
     onFillDay={() => {}}
+    onDayAdded={() => {}}
   />
 )
 
@@ -347,7 +349,7 @@ function inAddress<Search extends object>(start: Search, section: (search: Searc
 
 const tripRow = (name: string, patch: Partial<TripListRow> = {}) =>
   ({
-    id: name, name, destination: null, days: 3, startDate: "2099-01-19", timeZone: null, tags: [], status: "planning", rating: null,
+    id: name, name, destination: null, days: 3, startDate: "2099-01-19", timeZone: null, countries: [], tags: [], status: "planning", rating: null,
     coverUrl: null, archived: false, deletedAt: null, currency: "JPY", ...patch,
   }) as unknown as TripListRow
 
@@ -371,7 +373,7 @@ describe("+ Add and Jump to a day (parts 2 and 31)", () => {
     expect(document.body.querySelector('[id^="new-activity"][id$="-day"]')?.textContent).toBe("Day 2")
   })
 
-  it("the picker is on List, and on Calendar once the trip has dates", async () => {
+  it("the picker is on List, on Photos, and on Calendar once the trip has dates", async () => {
     const picker = () => button("Jump to a day")
     schedule("list")
     await settle()
@@ -382,16 +384,17 @@ describe("+ Add and Jump to a day (parts 2 and 31)", () => {
     schedule("calendar", "2099-01-19")
     await settle()
     expect(picker()).toBeDefined()
+    // Photos has it since Travel polish 8, part 8.
     schedule("photos")
     await settle()
-    expect(picker()).toBeUndefined()
+    expect(picker()).toBeDefined()
   })
 
   it("moves the List to the day, and the Calendar clear of its weekday row", async () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       const heading = this.getAttribute("data-day-heading")
       const date = this.getAttribute("data-date")
-      return new DOMRect(0, heading ? Number(heading.replace("day-", "")) * 100 : date ? 900 : 0, 300, 40)
+      return new DOMRect(0, heading ? Number(heading.replace("day-", "")) * 100 : date ? 900 : 0, 300, 30)
     })
     const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(30)
     const list = (jump: { day: number } | null) =>

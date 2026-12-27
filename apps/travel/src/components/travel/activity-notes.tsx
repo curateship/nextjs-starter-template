@@ -18,6 +18,7 @@ export function ActivityNotes({ activity }: { activity: Activity }) {
     <SavingDocument
       // Under the photos or the Been here line, the panel's own space between rows is enough.
       className="[&:not(:first-child)_.page-rte_.tiptap]:!pt-1"
+      name={`${page.trip.id} ${activity.id}`}
       value={activity.notes}
       focus={focus && !readOnly}
       readOnly={readOnly}

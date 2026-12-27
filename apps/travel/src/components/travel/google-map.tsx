@@ -1,6 +1,7 @@
 import * as React from "react"
 import { MapIcon } from "lucide-react"
 
+import { useIsAdmin } from "@/components/travel/use-is-admin"
 import { useTravelServices } from "@/components/travel/use-travel-services"
 import { ErrorRow } from "@/components/ui/error-row"
 
@@ -77,6 +78,19 @@ function loadGoogleMaps(key: string): Promise<GoogleMaps> {
     document.head.appendChild(script)
   })
   return loading
+}
+
+/** Which key to add, for an admin. A member can't add one, so they read only that there is no map yet (Travel polish 8, part 28). */
+function NoKeyLine() {
+  const admin = useIsAdmin()
+  return (
+    // The key's name is one long word, so it breaks where it must in a narrow panel.
+    <p className="max-w-72 text-sm [overflow-wrap:anywhere] text-muted-foreground">
+      {admin
+        ? "The map needs a Google Maps browser key. Add GOOGLE_MAPS_BROWSER_KEY to the app's settings."
+        : "Maps aren't available yet."}
+    </p>
+  )
 }
 
 /**
@@ -240,10 +254,7 @@ export function GoogleMap({
       <div className={className}>
         <div className="grid h-full grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-2 rounded-lg border bg-muted/40 p-6 text-center">
           <MapIcon className="size-5 text-muted-foreground" aria-hidden />
-          {/* The key's name is one long word, so it breaks where it must in a narrow panel. */}
-          <p className="max-w-72 text-sm [overflow-wrap:anywhere] text-muted-foreground">
-            The map needs a Google Maps browser key. Add GOOGLE_MAPS_BROWSER_KEY to the app's settings.
-          </p>
+          <NoKeyLine />
         </div>
       </div>
     )

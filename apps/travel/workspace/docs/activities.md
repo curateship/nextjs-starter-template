@@ -33,6 +33,24 @@ left. Selecting words shows a toolbar over
 them: bold, italic, headings, lists and link. Notes save 700ms after the last
 letter, when the editor is left, and when another activity opens.
 
+**A save that fails is tried again.** The red message says why, and Travel holds
+the words until they are in: it sends them when the signal returns, when the
+note is left, and with the next letter typed. Closing the note keeps them, and
+opening it again shows them over the older saved ones. Only the newest words
+are held. They are dropped once their activity, note, saved place or trip is
+deleted, a day removed with its activities included. A reload before they are in
+still loses them. The same goes for the trip's description, its notes, a saved
+place's notes and the Trips dashboard's page (`src/lib/travel/held-notes.ts`).
+
+Held words belong to whoever wrote them. When somebody else signs in on the same
+tab they are dropped, so they never show in that person's account or are saved
+there. For the same reason they are only sent while a trip or the Trips dashboard
+is open: away from both they wait, and go as one is opened again.
+
+**Words changed on another device** show in an open note once the trip is read
+again ([Trips and the trip page](trips-and-the-trip-page.md)), unless something
+typed here is still to be saved. That stays and is saved over them.
+
 Notes are kept as the editor's own document (JSON), the way Project keeps a
 task's notes, and cleaned on the server to what the shell's written pages
 allow plus Travel's "/" blocks (`src/lib/travel/notes.ts`). Typing "/" in the
@@ -67,7 +85,7 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   add another."
 - **Clicking a photo** shows it large, with its credit, the arrows to the next
   and the one before, and Remove. The left and right arrow keys do the same as
-  the arrows. Any photo but the first has "Use as the card's picture", which moves
+  the arrows, and so does a sideways swipe on a phone, left for the next. Any photo but the first has "Use as the card's picture", which moves
   it to the front as a drag does, for a phone or a keyboard. Remove asks first, in the window's own foot:
   "Remove this photo?" with Remove and Cancel. Cancel, Escape or moving to
   another photo drops the question. Removing takes it off the card; the file
@@ -117,9 +135,10 @@ grouped grey rows inside the ⋮. The code is
 `look="property"` in `src/components/travel/pick-rows.tsx`.
 
 - **Each line** is an icon and the name in grey, then the value, with no box,
-  divider or arrow. Lines are 36px tall and turn grey while pointed at or
-  open. An empty value reads "None" in grey. Where the panel is narrower than
-  15rem the value sits under its name; from 15rem the name takes a 7rem
+  divider or arrow. Lines are 32px tall (Tyler, 27 Dec 2026: "reduce the
+  spacing between the row a bit") and turn grey while pointed at or open. An
+  empty value reads "None" in grey. Where the panel is narrower than 15rem the
+  value sits under its name; from 15rem the name takes a 7rem
   column and the value sits beside it.
 - **One press picks.** A line with choices drops them from the line, the
   current one ticked, and a pick saves and closes. A long list, such as Day
@@ -129,7 +148,10 @@ grouped grey rows inside the ⋮. The code is
   not the line's whole width (Tyler, 20 Dec 2026: "reduce the width"). A typed value opens a
   small box with its fields. Escape closes that box.
 - Every field saves itself. There is no Save button.
-- **With no signal** the lines still show what they hold, and nothing opens.
+- **With no signal** the lines still show what they hold, and nothing opens but
+  Place. It opens to read when anything is saved about the place: the address,
+  Google's rating, the opening hours, and the website, menu and phone as links,
+  with Open in Google Maps. Nothing in it changes anything.
 
 The lines, in order:
 
@@ -556,8 +578,9 @@ the saved place, and editing the saved place never changes a copy.
   bookmark on the Ideas column opens the same window.
 - **With nothing saved, the window says how:** "No saved places yet. Right-click
   an activity, or open its ⋮, and pick Save to saved places."
-- **The window's search box,** above the tabs, narrows both lists by name or
-  address as you type. It filters the lists already loaded, so nothing is
+- **The window's search box,** above the tabs, narrows both lists by name,
+  address or country as you type. "Japan" finds an address that ends in 日本 too.
+  It filters the lists already loaded, so nothing is
   asked of the server. When nothing matches it says "No places match that
   search." with Clear filters, and each opening starts with the box empty.
   While a saved place is open in the window, the box and the tabs are hidden,

@@ -44,8 +44,17 @@ export const ADD_TO_TRIP_KEY = "travel-add-to-trip"
 /** Places' folds left shut: trips, types, countries and cities. */
 export const PLACES_FOLDS_KEY = "travel-places-folds"
 
+/** The Trips table's folds left shut on one of its tabs, apart from the other tabs' (Travel polish 8, part 24). */
+export const tripsFoldsKey = (tab: string) => `travel-trips-folds-${tab}`
+
 /** Whether a trip's Ideas column is hidden behind its eye. */
 export const hiddenIdeasKey = (tripId: string) => `travel-hidden-ideas-${tripId}`
+
+/** Whether a trip's Ideas column is pinned to the Board's left edge (Travel polish 8, part 3). */
+export const pinnedIdeasKey = (tripId: string) => `travel-pinned-ideas-${tripId}`
+
+/** Whether a trip's days that have passed are hidden on its Board and List. */
+export const hiddenPastKey = (tripId: string) => `travel-hidden-past-${tripId}`
 
 /** The Money card's By day or By type (More Travel features part 13). */
 export const MONEY_VIEW_KEY = "travel-money-view"

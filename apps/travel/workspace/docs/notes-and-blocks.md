@@ -92,7 +92,9 @@ on 6 Nov 2026 and work as they do there:
   - **At the trip's left panel's narrowest** the tabs read "Day" and "Type",
     and each day's name sits over its money. With room, they go back to one line
     and "By day", "By type".
-  - **Opened, it shows** a bar that turns red over budget with how far over.
+  - **Opened, it shows** a bar with its amounts under it, "$1,240 of $2,000, $760
+    left". Over budget the bar turns red, the line ends at the budget, and a red
+    line says how far over.
     With no budget typed and at least one cost, a line reads "Total" with the sum
     in the bar's place, since the heading holds no amounts. With no costs either,
     neither shows. Under that are the By day and By type tabs, underlined (Tyler, 19 Dec 2026: "turn this
@@ -143,6 +145,10 @@ on 6 Nov 2026 and work as they do there:
   Clicking it opens the card in the right panel. A card renamed later shows
   its new name. A card deleted or in the bin shows "Removed: this card is no
   longer on the trip" and opens nothing.
+- **The card window opens near today.** While the trip is on, it opens at today's
+  cards, or at the next day with cards, for Place and for Map, new or changed. It
+  opens at the top otherwise. Once something is typed in its search, the list
+  stays where it is.
 - **Video.** An empty Video block asks for a link. It takes YouTube links
   (including Shorts), full TikTok links (`tiktok.com/@name/video/…`), and
   Instagram reels and posts. Any other link gets "Paste a YouTube, TikTok or
@@ -160,9 +166,10 @@ on 6 Nov 2026 and work as they do there:
   draws them on a small Google map, numbered in the board's order and
   coloured by day like the Map tab, with Ideas in grey, and lists them under
   the map. Its cog reopens the window to change the cards. During the trip, the
-  window names today's cards "Day 3 · Today". Clicking a pin
-  opens that card. With no browser map key the map says what's missing, as
-  the Map tab does.
+  window names today's cards "Day 3 · Today". Closing it with ticks changed asks
+  "Discard changes?" first, and not when they are back as they were. Clicking a pin
+  opens that card. With no browser map key the map says so, as the Map tab
+  does ([Outside services](outside-services.md)).
 - **Link.** An empty Link block asks for a web address. A bare one such as
   `example.com` is fine (Tyler, 6 Nov 2026: "I shouldnt need to type
   https:// to enter a link. just whatever.com is fine"): `https://` goes in

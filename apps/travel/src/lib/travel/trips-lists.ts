@@ -396,6 +396,22 @@ export function mapStatesOf(
   return states
 }
 
+/**
+ * The upcoming trips to a country, for the World map's menu (Travel polish 8,
+ * part 21): the ones that make it Planned, the soonest first and undated ones
+ * last.
+ */
+export function upcomingTripsTo(country: string, trips: readonly TripListRow[]): TripListRow[] {
+  return trips
+    .filter((trip) => tabOf(trip) === "upcoming" && trip.countries.includes(country))
+    .sort(
+      (a, b) =>
+        Number(!a.startDate) - Number(!b.startDate) ||
+        (a.startDate ?? "").localeCompare(b.startDate ?? "") ||
+        a.name.localeCompare(b.name)
+    )
+}
+
 /** One country's fold and the city folds inside it. A place with no country has no city either, so its fold holds one unnamed city. */
 export type CountryGroup = { country: Country | null; cities: { city: string | null; rows: PlaceRow[] }[] }
 

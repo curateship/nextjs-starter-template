@@ -41,8 +41,8 @@ function archiveAnswer(start: string, end: string) {
   }
 }
 
-/** Open-Meteo's place search, its archive, and Nager.Date, stubbed. Tokyo is in Japan. */
-function stubServices({ holidays = true }: { holidays?: boolean } = {}) {
+/** Open-Meteo's place search, its archive, and Nager.Date, stubbed. Tokyo is in Japan. `holidays` is Nager.Date's status. */
+function stubServices({ holidays = 200 }: { holidays?: number } = {}) {
   const asked: string[] = []
   vi.stubGlobal(
     "fetch",
@@ -56,7 +56,7 @@ function stubServices({ holidays = true }: { holidays?: boolean } = {}) {
         return Response.json(archiveAnswer(url.searchParams.get("start_date")!, url.searchParams.get("end_date")!))
       }
       if (url.hostname === "date.nager.at") {
-        if (!holidays) return new Response("", { status: 404 })
+        if (holidays !== 200) return new Response(null, { status: holidays })
         const year = url.pathname.split("/")[4]
         return Response.json([
           { date: `${year}-11-03`, name: "Culture Day", global: true },
@@ -93,11 +93,14 @@ describe("what far-off days are usually like (More Travel features part 7)", () 
     expect(holidays).toEqual([{ day: 2, name: "Culture Day" }])
   })
 
-  it("leaves out a date with too little history, and shows nothing when the archive fails", async () => {
+  it("leaves out a date with too little history, and says when the services fail", async () => {
     expect(typicalFor(["2099-01-10"], 1, new Map())).toEqual(new Map())
     vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 500 })))
     const { id } = await createTrip(anna.id, { name: "Later", days: 3, currency: "JPY", startDate: "2099-12-01", destination: "Tokyo" }, database)
-    expect(await loadTripOutlook(anna.id, id, database, AT)).toEqual({ typical: [], holidays: [] })
+    const { typical, holidays, gaps } = await loadTripOutlook(anna.id, id, database, AT)
+    expect([typical, holidays]).toEqual([[], []])
+    // The place search failed, so no country is known: not the same as a trip with none.
+    expect(gaps).toMatchObject({ weather: true, holidays: true, noCountry: false, noHolidayList: [] })
   })
 })
 
@@ -151,11 +154,44 @@ describe("public holidays (More Travel features part 8)", () => {
     expect(countriesByDay(1, [card("Borough Market", 0, 51.5)], null)).toEqual([null])
   })
 
-  it("shows none for a country Nager.Date doesn't list, or a trip with no dates", async () => {
-    stubServices({ holidays: false })
+  it.each([204, 404])("says which country Nager.Date has no list for, answered with %i (Travel polish 8, part 18)", async (status) => {
+    const asked = stubServices({ holidays: status })
     const { id } = await createTrip(anna.id, { name: "Tokyo", days: 3, currency: "JPY", startDate: "2099-11-02", destination: "Tokyo" }, database)
-    expect((await loadTripOutlook(anna.id, id, database, AT)).holidays).toEqual([])
+    const { holidays, gaps } = await loadTripOutlook(anna.id, id, database, AT)
+    expect(holidays).toEqual([])
+    expect(gaps).toMatchObject({ noHolidayList: ["Japan"], noCountry: false, holidays: false })
+    // An answer, not a failure, so it is kept for the day, even over Try again.
+    await loadTripOutlook(anna.id, id, database, new Date(AT.getTime() + 60 * 60_000), true)
+    expect(asked.filter((call) => call.startsWith("date.nager.at"))).toHaveLength(1)
     const undated = await createTrip(anna.id, { name: "Someday", days: 3, currency: "JPY", startDate: null, destination: "Tokyo" }, database)
-    expect(await loadTripOutlook(anna.id, undated.id, database, AT)).toEqual({ typical: [], holidays: [] })
+    expect(await loadTripOutlook(anna.id, undated.id, database, AT)).toEqual({ typical: [], holidays: [], gaps: {} })
+  })
+
+  it("keeps a failure 10 minutes, and Try again passes over it (Travel polish 8, part 18)", async () => {
+    const down = stubServices({ holidays: 500 })
+    const { id } = await createTrip(anna.id, { name: "Tokyo", days: 3, currency: "JPY", startDate: "2099-11-02", destination: "Tokyo" }, database)
+    const read = async (minutes: number, again = false) => {
+      const { holidays, gaps } = await loadTripOutlook(anna.id, id, database, new Date(AT.getTime() + minutes * 60_000), again)
+      return [holidays.length, gaps.holidays]
+    }
+    const holidayCalls = (calls: string[]) => calls.filter((call) => call.startsWith("date.nager.at")).length
+    expect(await read(0)).toEqual([0, true])
+    expect(await read(9)).toEqual([0, true])
+    expect(holidayCalls(down)).toBe(1)
+    expect(await read(9, true)).toEqual([0, true])
+    expect(holidayCalls(down)).toBe(2)
+    const up = stubServices()
+    expect(await read(12)).toEqual([0, true])
+    expect(holidayCalls(up)).toBe(0)
+    expect(await read(20)).toEqual([1, false])
+    // One that worked is kept, even over Try again.
+    await read(30, true)
+    expect(holidayCalls(up)).toBe(1)
+  })
+
+  it("says when nothing names a country", async () => {
+    stubServices()
+    const { id } = await createTrip(anna.id, { name: "Somewhere", days: 3, currency: "JPY", startDate: "2099-11-02", destination: null }, database)
+    expect((await loadTripOutlook(anna.id, id, database, AT)).gaps).toMatchObject({ noCountry: true, holidays: false })
   })
 })

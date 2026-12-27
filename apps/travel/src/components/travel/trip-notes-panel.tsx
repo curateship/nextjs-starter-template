@@ -2,11 +2,11 @@ import { ArrowLeftIcon, CopyIcon, PinIcon, PinOffIcon, Trash2Icon } from "lucide
 
 import { SavingDocument } from "@/components/travel/saving-document"
 import { useTrip } from "@/components/travel/trip-context"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { copyNote, pinNote, removeNote, saveNote } from "@/lib/api/travel/trip-notes"
 import type { TripNote } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { PANEL_GUTTER } from "@/lib/travel/panel-gutter"
 import { cn } from "@/lib/utils"
@@ -37,8 +37,8 @@ export function OpenTripNote({
   onBack: () => void
 }) {
   const { page, refresh, readOnly, openTripNote } = useTrip()
-  const [runSave] = useAsyncAction(getTravelErrorMessage)
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [runSave] = useTripAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
   /** A refused change says why in the error toast and leaves the note open. */
   const change = (work: () => Promise<unknown>, then?: () => void) =>
     void run(async () => {
@@ -58,6 +58,7 @@ export function OpenTripNote({
     <ScrollArea className="relative min-h-0 flex-1" viewportClassName="h-full">
       <div data-side-panel-body="" className={cn(PANEL_GUTTER, "grid grid-cols-[minmax(0,1fr)] gap-1")}>
         <SavingDocument
+          name={`${page.trip.id} ${note.id}`}
           value={note.body}
           readOnly={readOnly}
           focus={fresh}

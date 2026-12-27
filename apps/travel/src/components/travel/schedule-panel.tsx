@@ -8,6 +8,8 @@ import {
   CalendarPlusIcon,
   ChevronsDownUpIcon,
   EllipsisVerticalIcon,
+  EyeIcon,
+  EyeOffIcon,
   FoldHorizontalIcon,
   LightbulbIcon,
   LightbulbOffIcon,
@@ -79,7 +81,7 @@ import {
   keptTripFilters,
   tripViewScreen,
 } from "@/lib/travel/trip-views"
-import { todaysDay } from "@/lib/travel/dates"
+import { dayHasPassed, todaysDay } from "@/lib/travel/dates"
 import { dayOfColumn } from "@/lib/travel/board"
 import { landingColumn, type DayJump, type LandOn } from "@/lib/travel/landing"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -116,7 +118,9 @@ export function SchedulePanel({
 }) {
   const { page, refresh, openActivity, landOn, readOnly, weather } = useTrip()
   const { trip } = page
-  const layout = useBoardLayout(trip.id, trip.days)
+  // The trip's day that is today, which every list of days marks (Travel polish 4, part 5).
+  const today = todaysDay(trip)
+  const layout = useBoardLayout(trip.id, trip.days, today, landOn ?? null)
   const newActivity = useNewActivity(showLanded)
   // A trip just made with "Fill it with a first plan" opens on its drafted plan (Travel features part 7).
   const [windowOpen, setWindowOpen] = React.useState<"bin" | "saved" | "paste" | "links" | "draft" | "gaps" | "ideas" | "calendar" | null>(
@@ -142,8 +146,6 @@ export function SchedulePanel({
   const [mapPick, setMapPick] = React.useState<{ tripId: string; day: MapPick }>({ tripId: trip.id, day: null })
   const mapGone = mapPick.tripId !== trip.id || (typeof mapPick.day === "number" && mapPick.day > trip.days)
   const mapDay = mapGone ? null : mapPick.day
-  // The trip's day that is today, which every list of days marks (Travel polish 4, part 5).
-  const today = todaysDay(trip)
   // The day picked on the Day tab last, and what had been clicked open by then: whichever came later wins.
   const [dayPick, setDayPick] = React.useState<{ tripId: string; day: number; landOn: LandOn | undefined } | null>(null)
   // The Day tab's day, worked out as the tab opens and held while it shows, so only its own picker and arrows change
@@ -160,15 +162,20 @@ export function SchedulePanel({
   // "+ Add" opens New activity on what the Day or Map tab shows, otherwise on today (Travel polish 6, part 2).
   const addDay =
     view === "day" ? pickedDay : view === "map" && mapDay !== null ? (mapDay === "ideas" ? null : mapDay) : (today ?? 1)
-  // The day Jump to a day asked the List or the Calendar for; the Board has its own, in its layout.
+  // The day Jump to a day asked the List, the Calendar or Photos for; the Board has its own, in its layout.
   const [dayJump, setDayJump] = React.useState<DayJump>(null)
   const shown = React.useMemo(() => filterActivities(page.activities, search, page.types), [page.activities, page.types, search])
   const filtering = filterCount(search) > 0 || Boolean(search.q)
   // Empty days (Travel features 8, part 8) is the Board's and the List's; the other tabs never leave a day out.
   const hideEmpty = search.empty === "hide" && listsDays(view)
-  const showing = daysShowing(trip.days, shown, { hideEmpty, today })
-  const hiddenDays = trip.days - showing.length
-  const selectedIds = [...selected].filter((id) => shown.some((activity) => activity.id === id))
+  // So is Hide past days in the ⋮ (Tyler, 27 Dec 2026: "give me an ability to hide days that have passed").
+  const hidePast = layout.pastHidden && listsDays(view)
+  const showing = daysShowing(trip.days, shown, { hideEmpty, hidePast, today })
+  const pastDays = hidePast && today !== null ? today - 1 : 0
+  const emptyDays = trip.days - pastDays - showing.length
+  // A card on a hidden day can't be ticked, or Delete would take one nobody sees.
+  const inReach = pastDays ? shown.filter((activity) => activity.day === null || activity.day > pastDays) : shown
+  const selectedIds = [...selected].filter((id) => inReach.some((activity) => activity.id === id))
   const allDone = selectedIds.length > 0 && selectedIds.every((id) => shown.find((activity) => activity.id === id)?.done)
 
   // The view last opened is remembered per trip, so one opened on Tokyo doesn't open by itself on Paris.
@@ -219,18 +226,26 @@ export function SchedulePanel({
 
   /** Reloads the trip after cards landed in Ideas, and brings the column back if it was hidden (Travel polish 5, part 5). */
   async function showInIdeas() {
-    layout.setIdeasHidden(false)
+    layout.unhide(null)
     await refresh()
   }
 
+  /** Hides or shows the days that have passed, and stays on today, which moves as the days before it come and go. */
+  function hidePastDays(hidden: boolean) {
+    layout.setPastHidden(hidden)
+    if (today === null) return
+    if (view === "board") layout.jumpTo(today, { atOnce: true })
+    else setDayJump({ day: today })
+  }
+
   /**
-   * Shows where one activity went, just made or put back (Travel polish 7, parts 1 and 2). Ideas comes back if it
-   * was hidden, and the Board moves to the column unless it is already in view. Only the Board moves: another tab
+   * Shows where one activity went, just made or put back (Travel polish 7, parts 1 and 2). Ideas or a past day comes
+   * back if it was hidden, and the Board moves to the column unless it is already in view. Only the Board moves: another tab
    * stays where it is, and the Board opens on that activity when it is next picked. The tab is the one showing when
    * the save lands, since reading a Maps link takes seconds.
    */
   function showLanded(day: number | null, ownColumn = false) {
-    if (day === null) layout.setIdeasHidden(false)
+    layout.unhide(day)
     if (!ownColumn && viewNow.current === "board") layout.jumpTo(day, { onlyIfCut: true })
   }
 
@@ -414,7 +429,7 @@ export function SchedulePanel({
               <TooltipContent>{layout.ideasHidden ? "Show Ideas" : "Hide Ideas"}</TooltipContent>
             </Tooltip>
           ) : null}
-          {view === "board" || view === "list" || (view === "calendar" && trip.startDate) ? (
+          {view === "board" || view === "list" || view === "photos" || (view === "calendar" && trip.startDate) ? (
             <JumpToDay
               days={showing}
               startDate={trip.startDate}
@@ -559,9 +574,14 @@ export function SchedulePanel({
           />}
           {/* The ⋮ sits after "+ Add", the last thing in the header, as Project's does (Tyler, 6 Nov 2026,
               pointing past "+ Add": "The 3 dots icon is supposed to be here"). */}
-          {readOnly ? null : (
-            <ScheduleMenu binCount={page.binCount} onBin={() => setWindowOpen("bin")} />
-          )}
+          <ScheduleMenu
+            binCount={page.binCount}
+            // With no signal nothing comes back from the bin, but what this browser shows can still change.
+            onBin={readOnly ? undefined : () => setWindowOpen("bin")}
+            pastHidden={layout.pastHidden}
+            // Once the trip is over every day has passed, so there is nothing left to hide them for.
+            onPastHidden={listsDays(view) && trip.startDate && !dayHasPassed(trip, trip.days) ? hidePastDays : undefined}
+          />
         </div>
         <PanelReopenButton side="right" label="Show the activity" />
       </DashboardCardHeader>
@@ -578,20 +598,27 @@ export function SchedulePanel({
           </NoMatchLine>
         </div>
       ) : null}
-      {hiddenDays ? (
-        <div className="flex items-center gap-2 border-b px-4 py-2 text-sm text-muted-foreground">
-          {hiddenDays === trip.days && !filtering
-            ? "Every day is empty, so none show."
-            : `${hiddenDays} empty ${hiddenDays === 1 ? "day" : "days"} hidden`}
-          <Button type="button" variant="ghost" size="sm" aria-label="Show empty days" onClick={() => onSearch({ empty: undefined })}>
-            Show
-          </Button>
+      {pastDays || emptyDays ? (
+        <div className="flex flex-wrap items-center gap-x-2 border-b px-4 py-2 text-sm text-muted-foreground">
+          {pastDays ? (
+            <HiddenDays kind="past" onShow={() => hidePastDays(false)}>
+              {`${pastDays} past ${pastDays === 1 ? "day" : "days"} hidden`}
+            </HiddenDays>
+          ) : null}
+          {emptyDays ? (
+            <HiddenDays kind="empty" onShow={() => onSearch({ empty: undefined })}>
+              {emptyDays === trip.days && !filtering
+                ? "Every day is empty, so none show."
+                : `${emptyDays} empty ${emptyDays === 1 ? "day" : "days"} hidden`}
+            </HiddenDays>
+          ) : null}
         </div>
       ) : null}
       {view === "list" ? (
         <TripListView
-          activities={shown}
+          activities={inReach}
           hideEmpty={hideEmpty}
+          hidePast={hidePast}
           jump={dayJump}
           sort={search.order ?? "order"}
           direction={search.direction ?? "asc"}
@@ -631,12 +658,12 @@ export function SchedulePanel({
       ) : view === "map" ? (
         <TripMapView activities={shown} day={mapDay} onDay={(day) => setMapPick({ tripId: trip.id, day })} />
       ) : view === "photos" ? (
-        <TripPhotosView activities={shown} />
+        <TripPhotosView activities={shown} jump={dayJump} />
       ) : (
         // The board fills the panel; its two fold buttons float at its bottom right.
         <div className="relative flex min-h-0 flex-1 flex-col">
           <DayBoard
-            activities={shown}
+            activities={inReach}
             newActivity={newActivity}
             actions={actions}
             compact={compact === "on"}
@@ -648,6 +675,11 @@ export function SchedulePanel({
             showGaps={!filtering}
             hideEmpty={hideEmpty}
             onFillDay={(day) => setFilling({ day, open: true })}
+            // The new day is empty, so it shows only once empty days do.
+            onDayAdded={(day) => {
+              if (search.empty) onSearch({ empty: undefined })
+              layout.jumpTo(day, { onlyIfCut: true })
+            }}
             between={(first, next) => <RouteTime first={first} next={next} mode={trip.travelMode} />}
             ideasButton={
             <Tooltip>
@@ -1054,12 +1086,23 @@ function JumpToDay({
  * The ⋮ at the end of the header, after "+ Add" (Tyler, 6 Nov 2026: "The 3
  * dots icon is supposed to be here"). It took the place of the More dropdown
  * (Tyler, 3 Nov 2026: "Replace the "More" dropdown with a 3 vertical dot").
- * It holds the bin. Search and Mass select were in it from 6 to 16 Nov 2026
+ * It holds the bin, and Hide past days on the tabs that list the days. Search and Mass select were in it from 6 to 16 Nov 2026
  * and are buttons in the header again (Tyler: "move the mass select and
  * search outside").
  */
-function ScheduleMenu({ binCount, onBin }: { binCount: number; onBin: () => void }) {
+function ScheduleMenu({
+  binCount,
+  onBin,
+  pastHidden,
+  onPastHidden,
+}: {
+  binCount: number
+  onBin?: () => void
+  pastHidden: boolean
+  onPastHidden?: (hidden: boolean) => void
+}) {
   const [open, setOpen] = React.useState(false)
+  if (!onBin && !onPastHidden) return null
   return (
     <Tooltip>
         <FoldingMenu
@@ -1076,17 +1119,42 @@ function ScheduleMenu({ binCount, onBin }: { binCount: number; onBin: () => void
             </TooltipTrigger>
           }
         >
-          <MenuAction
-            icon={<Trash2Icon className="size-4" />}
-            onClick={() => {
-              setOpen(false)
-              onBin()
-            }}
-          >
-            Bin{binCount ? ` (${binCount})` : ""}
-          </MenuAction>
+          {onPastHidden ? (
+            <MenuAction
+              icon={pastHidden ? <EyeIcon className="size-4" /> : <EyeOffIcon className="size-4" />}
+              onClick={() => {
+                setOpen(false)
+                onPastHidden(!pastHidden)
+              }}
+            >
+              {pastHidden ? "Show past days" : "Hide past days"}
+            </MenuAction>
+          ) : null}
+          {onBin ? (
+            <MenuAction
+              icon={<Trash2Icon className="size-4" />}
+              onClick={() => {
+                setOpen(false)
+                onBin()
+              }}
+            >
+              Bin{binCount ? ` (${binCount})` : ""}
+            </MenuAction>
+          ) : null}
         </FoldingMenu>
-        <TooltipContent>The bin</TooltipContent>
+        <TooltipContent>More for this trip</TooltipContent>
       </Tooltip>
+  )
+}
+
+/** How many days are hidden, with the way back, on the line under the header. */
+function HiddenDays({ kind, onShow, children }: { kind: "past" | "empty"; onShow: () => void; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      {children}
+      <Button type="button" variant="ghost" size="sm" aria-label={`Show ${kind} days`} onClick={onShow}>
+        Show
+      </Button>
+    </div>
   )
 }

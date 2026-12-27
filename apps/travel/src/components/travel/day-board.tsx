@@ -19,7 +19,7 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
-import { ChevronLeftIcon, ChevronRightIcon, Loader2Icon, PlusIcon } from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon, Loader2Icon, PinIcon, PinOffIcon, PlusIcon } from "lucide-react"
 
 import { ActivityCardContent, CARD_CLASS } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
@@ -30,16 +30,19 @@ import { BoardCard, CardMenu, DragCount } from "@/components/travel/board-card"
 import { COLUMN_DRAG, COLUMN_GAP, DayColumn, FarDay } from "@/components/travel/day-column"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addTripDay, moveTripDay, swapTripDays } from "@/lib/api/travel/days"
 import type { Activity } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { useBlankSpaceDoubleClick } from "@/lib/layout/panel-collapse"
 import { boardColumns, columnKey, dayOfColumn, formatMinutes, draggedCards, gapsOf, placeCards, dayMinutes } from "@/lib/travel/board"
 import { landingColumn } from "@/lib/travel/landing"
+import { boardMayRun, IDEAS_PINNED, PIN_MIN_WIDTH, pinnedIdeas, targetsBesidePin } from "@/lib/travel/pinned-ideas"
+import { useSwipe } from "@/lib/travel/swipe"
 import { dateOfDay, formatDayDate, todaysDay, weekday } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
@@ -78,7 +81,8 @@ const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG
  * card on its check-in day (Tyler, 2 Nov 2026). Dragging a ticked card moves
  * every ticked card, in one save (Travel features 6, part 6). It lists seven
  * days, and seven more as it is scrolled across (Tyler, 19 Dec 2026), and
- * leaves out empty days when Filter says so (Travel features 8, part 8).
+ * leaves out empty days when Filter says so (Travel features 8, part 8), and
+ * past ones when the header's ⋮ does.
  */
 export function DayBoard({
   activities: shown,
@@ -95,6 +99,7 @@ export function DayBoard({
   between,
   ideasButton,
   onFillDay,
+  onDayAdded,
   holidayOn,
   forecast = [],
 }: {
@@ -121,6 +126,8 @@ export function DayBoard({
   ideasButton?: React.ReactNode
   /** A day's Fill this day (More Travel features part 6). */
   onFillDay: (day: number) => void
+  /** Shows the day Add a day after just made (Travel polish 8, part 4). */
+  onDayAdded: (day: number) => void
   /** Whether a day is a public holiday at the destination (More Travel features part 8). */
   holidayOn?: (day: number) => boolean
   /** Each day's chance of rain, for moving outdoor cards off a rainy day (More Travel features part 9). */
@@ -128,8 +135,8 @@ export function DayBoard({
 }) {
   const { page, typesById, refresh, openActivity, openActivityId, landOn, readOnly } = useTrip()
   const { trip } = page
-  const [run] = useAsyncAction(getTravelErrorMessage)
-  const { folded, toggleFold, ideasHidden } = layout
+  const [run] = useTripAction(getTravelErrorMessage)
+  const { folded, toggleFold, ideasHidden, ideasPinned } = layout
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   const phone = usePhone()
   // Every card on the trip, the ones just dropped already in their new places.
@@ -149,19 +156,22 @@ export function DayBoard({
   const today = todaysDay(trip)
   // The days there are columns for. A card held still counts on the day it came from, so that day hides once the
   // card is let go and not during the drag.
-  const showing = daysShowing(trip.days, activities, { hideEmpty, today })
+  const showing = daysShowing(trip.days, activities, { hideEmpty, hidePast: layout.pastHidden, today })
   // The column of the activity in the address as the trip page loaded, after a click on the Trips dashboard or a
   // reload (Travel polish 4, part 11; Tyler, 22 Dec 2026: "Day 12" over today), of one clicked open since, on
   // another tab, or the day of Open day plan (`landing.ts`). It is read once as the Board opens, so a card
   // clicked or dragged later never moves it. An idea while Ideas is hidden has no column to open on.
   const openOn = () => {
     const key = landingColumn(landOn, all, trip.days, null)
-    return { tripId: trip.id, key: key === columnKey(null) && ideasHidden ? null : key }
+    return { tripId: trip.id, startDate: trip.startDate, key: key === columnKey(null) && ideasHidden ? null : key, today }
   }
   const [arrival, setArrival] = React.useState(openOn)
   if (arrival.tripId !== trip.id) setArrival(openOn())
+  // A new start date makes today another day. Midnight does too, but a trip left open overnight only marks it (Travel
+  // polish 8, part 17).
+  else if (arrival.startDate !== trip.startDate) setArrival({ ...arrival, startDate: trip.startDate, today })
   // Where the Board opens: on that activity's column, otherwise on today's while the trip is on.
-  const opensOn = arrival.key ?? (today !== null ? `day-${today}` : null)
+  const opensOn = arrival.key ?? (arrival.today !== null ? `day-${arrival.today}` : null)
   const [held, setHeldState] = React.useState<Held | null>(null)
   const heldRef = React.useRef<Held | null>(null)
   function setHeld(next: Held | null) {
@@ -191,7 +201,7 @@ export function DayBoard({
     const next = allKeys[Math.min(allKeys.length - 1, Math.max(0, at + by))]
     if (next) setPhoneKey(next)
   }
-  const swipeFrom = React.useRef<number | null>(null)
+  const swipe = useSwipe(step)
   // Jump to a day (Travel features 3, part 7): a phone switches to that day, a wider screen scrolls to it.
   const [seenJump, setSeenJump] = React.useState(layout.jump)
   if (layout.jump !== seenJump) {
@@ -205,24 +215,43 @@ export function DayBoard({
   const panArea = React.useRef<HTMLDivElement>(null)
   const pan = useDragToPan(panArea)
   const near = useNearDays(panArea, listedKeys, trip.days, phone)
+  // A board too narrow for Ideas and a day side by side lets it scroll. Measured here and not by a container query,
+  // which made Safari lose the board's place as more days were listed. Null until then, and the board goes to no day
+  // before it, or the day would end up under Ideas.
+  const [wideEnough, setWideEnough] = React.useState<boolean | null>(null)
+  useEffectBeforePaint(() => {
+    const board = panArea.current
+    if (!board) return
+    const measure = () => setWideEnough(board.clientWidth >= PIN_MIN_WIDTH)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(board)
+    return () => observer.disconnect()
+  }, [])
+  const measured = wideEnough !== null
+  const holdIdeas = ideasPinned && wideEnough === true
   React.useEffect(() => {
-    if (opensOn) scrollBoardTo(panArea.current, opensOn)
-  }, [opensOn, trip.id])
+    if (opensOn && measured && !layout.reading) scrollBoardTo(panArea.current, opensOn)
+  }, [layout.reading, measured, opensOn, trip.id])
 
   // A jump goes once its column is there: a day hidden for being empty comes back a moment after the card that fills it.
   const jumpShows = layout.jump !== null && listedKeys.includes(layout.jump.key)
   const jumped = React.useRef<number | null>(null)
   React.useEffect(() => {
-    if (!layout.jump || !jumpShows || phone || jumped.current === layout.jump.at) return
+    if (!layout.jump || !jumpShows || !measured || phone || jumped.current === layout.jump.at) return
     jumped.current = layout.jump.at
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    scrollBoardTo(panArea.current, layout.jump.key, still ? "auto" : "smooth", layout.jump.onlyIfCut)
-  }, [jumpShows, layout.jump, phone])
+    scrollBoardTo(panArea.current, layout.jump.key, still || layout.jump.atOnce ? "auto" : "smooth", layout.jump.onlyIfCut)
+  }, [jumpShows, layout.jump, measured, phone])
 
-  // A double-click on empty board space goes to the board's start, Ideas or Day 1 (Tyler, 19 Dec 2026:
-  // "Double clicking on empty area in middle panel jumps the panel to the start of the board").
+  // A double-click on empty board space goes to today while the trip is on (Tyler, 27 Dec 2026: "Double tapping on
+  // board goes to the currant day and not the begining"). Before and after it, to the board's start, Ideas or Day 1.
   const firstKey = allKeys[0]
-  const jumpToStart = useBlankSpaceDoubleClick(() => {
+  const jumpFromBlank = useBlankSpaceDoubleClick(() => {
+    if (today !== null) {
+      layout.jumpTo(today)
+      return
+    }
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     scrollBoardTo(panArea.current, firstKey, still ? "auto" : "smooth")
   })
@@ -230,24 +259,31 @@ export function DayBoard({
     const target = event.target
     // A menu opened from the board reports its clicks here too, though it isn't in it.
     if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest(NOT_EMPTY)) return
-    jumpToStart(event)
+    jumpFromBlank(event)
   }
 
   // Cards land on cards and columns; a day only on another day.
+  const pointerX = React.useRef<number | null>(null)
   const collisionDetection = React.useCallback<CollisionDetection>((args) => {
+    pointerX.current = args.pointerCoordinates?.x ?? null
     if (isColumnDrag(args.active.id)) {
       return closestCenter({
         ...args,
         droppableContainers: args.droppableContainers.filter((container) => isColumnDrag(container.id)),
       })
     }
-    return closestCorners({
+    const cards = {
       ...args,
       droppableContainers: args.droppableContainers.filter(
         (container) => !isColumnDrag(container.id) && !String(container.id).endsWith("-fixed")
       ),
-    })
+    }
+    const ideas = pinnedIdeas(panArea.current)
+    return closestCorners(ideas ? targetsBesidePin(cards, ideas) : cards)
   }, [])
+  const [autoScroll] = React.useState(() => ({
+    canScroll: (box: Element) => !(box instanceof HTMLElement) || heldRef.current === null || boardMayRun(box, pointerX.current),
+  }))
 
   function handleDragStart(event: DragStartEvent) {
     near.setDragging(true)
@@ -359,6 +395,7 @@ export function DayBoard({
       id={dndId}
       sensors={sensors}
       collisionDetection={collisionDetection}
+      autoScroll={autoScroll}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
@@ -385,18 +422,9 @@ export function DayBoard({
       >
       <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
         <div
-          className={cn("relative", phone ? "w-full" : "w-max min-w-full")}
-
-          onTouchStart={(event) => {
-            if (phone) swipeFrom.current = event.touches[0].clientX
-          }}
-          onTouchEnd={(event) => {
-            if (!phone || swipeFrom.current === null) return
-            const moved = event.changedTouches[0].clientX - swipeFrom.current
-            swipeFrom.current = null
-            // A swipe of 60px or more moves one day.
-            if (Math.abs(moved) >= 60) step(moved < 0 ? 1 : -1)
-          }}
+          // Isolated, so the pinned Ideas is over the days and still under the scroll bar and the corner's buttons.
+          className={cn("relative isolate", phone ? "w-full" : "w-max min-w-full")}
+          {...(phone ? swipe : {})}
         >
           <SortableContext
             items={keys.filter((key) => key !== "ideas").map((key) => COLUMN_DRAG + key)}
@@ -424,6 +452,8 @@ export function DayBoard({
                 const label = day === null ? "Ideas" : `Day ${day}`
                 const date = day === null ? null : dateOfDay(trip.startDate, day)
                 const gaps = held || !showGaps ? [] : gapsOf(cards)
+                const pinButton =
+                  day === null && !phone ? <PinIdeasButton pinned={ideasPinned} onPin={layout.setIdeasPinned} /> : null
                 const column = (
                   <DayColumn
                     key={key}
@@ -456,9 +486,11 @@ export function DayBoard({
                     onMarkDone={() => void actions.markDone(wholeDay.map((card) => card.id), !dayDone)}
                     onBestOrder={() => (day === null ? undefined : void actions.bestOrder(day))}
                     onFillDay={() => (day === null ? undefined : onFillDay(day))}
+                    onDayAdded={() => (day === null ? undefined : onDayAdded(day + 1))}
                     addButton={
-                      readOnly ? null : <>
+                      readOnly ? pinButton : <>
                         {day === null ? ideasButton : null}
+                        {pinButton}
                         {/* The tooltip and the New activity dropdown both hang from the one button. */}
                         <Tooltip>
                           {newActivity(
@@ -484,6 +516,7 @@ export function DayBoard({
                             : "Nothing planned"}
                       </p>
                     ) : (
+                      <>
                       <SortableContext items={cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
                         <ul className={cn("flex flex-col", compact ? "gap-1" : "gap-2")}>
                           {cards.map((card, index) => {
@@ -554,9 +587,37 @@ export function DayBoard({
                           })}
                         </ul>
                       </SortableContext>
+                      {hidden ? <p className="px-1 text-xs text-muted-foreground">{hidden} hidden by the filter</p> : null}
+                      </>
                     )}
                   </DayColumn>
                 )
+                if (day === null && !phone) {
+                  // Pinned, it stays at the board's left edge (Tyler, 27 Dec 2026: "so that when i drag the board, the
+                  // sticky panel stays"), over a strip as tall as the board and as wide as the gaps beside it, so no
+                  // day shows around it. On its right the strip fades out (Tyler, 27 Dec 2026: "add a gradient shadow
+                  // effect here so that it the edge of the idea panel is not sharp"). It does most of its fading in the
+                  // gap, so a day standing beside Ideas keeps its own edge.
+                  return (
+                    <div
+                      key={key}
+                      data-day-slot={near.on ? key : undefined}
+                      {...(holdIdeas ? { [IDEAS_PINNED]: "" } : {})}
+                      className={cn(
+                        "flex shrink-0 items-start",
+                        holdIdeas && "sticky left-0 z-10 -m-3 self-stretch p-3"
+                      )}
+                    >
+                      {holdIdeas ? (
+                        <div
+                          aria-hidden
+                          className="pointer-events-none absolute inset-y-0 -right-7 left-0 -z-10 bg-[linear-gradient(to_right,var(--card)_calc(100%-2.5rem),color-mix(in_oklab,var(--card)_45%,transparent)_calc(100%-1.75rem),color-mix(in_oklab,var(--card)_12%,transparent)_calc(100%-0.875rem),transparent)]"
+                        />
+                      ) : null}
+                      {column}
+                    </div>
+                  )
+                }
                 return near.on ? (
                   <div key={key} data-day-slot={key} className="flex shrink-0 items-start">
                     {column}
@@ -614,7 +675,7 @@ export function DayBoard({
  * `scrollIntoView` scrolls everything around the board too, and pushed the
  * whole page left under the left menu (Tyler, 18 Dec 2026: "The trip page is
  * broken"). With `onlyIfCut`, a column already in view leaves the board where
- * it is.
+ * it is. A day stops beside the pinned Ideas, never under it.
  */
 function scrollBoardTo(area: HTMLElement | null, key: string, behavior: ScrollBehavior = "auto", onlyIfCut = false) {
   const viewport = area?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]")
@@ -622,9 +683,14 @@ function scrollBoardTo(area: HTMLElement | null, key: string, behavior: ScrollBe
   if (!viewport || !column) return
   const box = viewport.getBoundingClientRect()
   const at = column.getBoundingClientRect()
-  if (onlyIfCut && at.left >= box.left && at.right <= box.right && at.bottom > box.top) return
+  const pinned = pinnedIdeas(viewport)
+  const isPinned = pinned?.contains(column)
+  // The pinned Ideas ends with the gap that belongs before the day.
+  const from = pinned && !isPinned ? pinned.getBoundingClientRect().right : box.left + COLUMN_GAP
+  if (onlyIfCut && at.left >= from - COLUMN_GAP && at.right <= box.right && at.bottom > box.top) return
   viewport.scrollTo({
-    left: viewport.scrollLeft + at.left - box.left - COLUMN_GAP,
+    // Pinned, Ideas is always at the edge, so going to it means the board's start.
+    left: isPinned ? 0 : viewport.scrollLeft + at.left - from,
     // A short day scrolled off the top, after reading down a long one, comes back into view.
     top: at.bottom <= box.top ? 0 : viewport.scrollTop,
     behavior,
@@ -690,6 +756,21 @@ function GapLine({ gap, extra }: { gap: ReturnType<typeof gapsOf>[number] | unde
       {extra}
       <span className="h-px flex-1 bg-border" />
     </li>
+  )
+}
+
+/** The pin between the bookmark and the "+" in Ideas' heading (Travel polish 8, part 3). It works with no signal too. */
+function PinIdeasButton({ pinned, onPin }: { pinned: boolean; onPin: (pinned: boolean) => void }) {
+  const label = pinned ? "Unpin Ideas" : "Pin Ideas"
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={() => onPin(!pinned)}>
+          {pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -794,7 +875,7 @@ function MoreDays({ listed, setAsked }: { listed: number; setAsked: (days: numbe
 function AddDayButton() {
   const { page, refresh } = useTrip()
   const { trip } = page
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useTripAction(getTravelErrorMessage)
   if (trip.days >= MAX_TRIP_DAYS) {
     return (
       <DisabledReason disabled reason={`A trip can have at most ${MAX_TRIP_DAYS} days`} className="h-fit shrink-0">

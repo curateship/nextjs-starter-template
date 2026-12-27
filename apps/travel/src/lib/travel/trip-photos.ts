@@ -65,6 +65,18 @@ export function tripPhotoGroups(input: {
   return groups.filter((group) => group.photos.length)
 }
 
+/**
+ * The heading Photos goes to for a day or Ideas, as its key (Travel polish 8,
+ * part 8). A day with no photos has no heading, so it is the next day that has
+ * some, or the last one before it when none follows. Null stays at the top.
+ */
+export function photoHeadingFor(groups: readonly TripPhotoGroup[], key: string): string | null {
+  const day = dayOfColumn(key)
+  if (day === null) return groups.find((group) => group.key === key)?.key ?? null
+  const days = groups.filter((group) => typeof group.day === "number")
+  return (days.find((group) => Number(group.day) >= day) ?? days.at(-1))?.key ?? null
+}
+
 /** A smaller copy for the grid when the host makes one (Unsplash); an uploaded photo is shown as it is. */
 export function smallPhoto(url: string) {
   try {

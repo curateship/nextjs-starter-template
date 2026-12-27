@@ -35,6 +35,7 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { formatMoney } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { beenCountriesOf, dayOfTripLine, mapStatesOf, nextTripOf, tabOf, undatedTripOf, usualCurrency } from "@/lib/travel/trips-lists"
+import type { TripSearch } from "@/lib/travel/trip-search"
 import { findTripsWidget, TRIPS_WIDGET_OFFER, type TripsWidgetId } from "@/lib/travel/trips-widgets"
 
 /** The most rows a list widget shows; the rest are a scroll away in their section. */
@@ -131,7 +132,7 @@ export function TripsOverview({
           <CardsWidget
             read={figures}
             pick={(read) => upcomingIdeas(read, trips)}
-            line={(card) => `${card.tripName} · ${dayLine(card.day, null)}`}
+            line={(card) => card.tripName}
             empty="No ideas waiting on an upcoming trip."
           />
         )
@@ -185,9 +186,16 @@ function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="p-3 text-sm text-muted-foreground">{children}</p>
 }
 
-/** Reading, failed with Try again, or the widget. */
+/** Reading, failed with Try again, or the widget. A failed reload says so above the old figures (Travel polish 8, part 20). */
 function Loaded<T>({ read, children }: { read: Read<T>; children: (data: T) => React.ReactNode }) {
-  if (read.data) return <>{children(read.data)}</>
+  if (read.data) {
+    return (
+      <>
+        {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="shrink-0 gap-2 p-3" /> : null}
+        {children(read.data)}
+      </>
+    )
+  }
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
   return <LoadingRow label="Loading…" className="p-3" />
 }
@@ -195,33 +203,45 @@ function Loaded<T>({ read, children }: { read: Read<T>; children: (data: T) => R
 /** The next trip's weather reading, as both weather widgets take it. */
 type WeatherRead = ReturnType<typeof useTripWeatherRead>
 
-/** A row that opens a trip, or a card on it. */
-function OpenRow({
-  tripId,
-  open,
-  title,
-  line,
-  end,
-}: {
-  tripId: string
-  open?: string
-  title: string
-  line?: string | null
-  end?: React.ReactNode
-}) {
+/** Where a click lands on the trip: an activity, or a day of the Board. Nothing opens the trip where it was left. */
+type OpensOn = Pick<TripSearch, "open" | "day" | "view">
+
+/** What a widget shows, as a button that opens the trip. */
+function OpenButton({ tripId, on = {}, children }: { tripId: string; on?: OpensOn; children: React.ReactNode }) {
   const navigate = useNavigate()
   return (
     <button
       type="button"
       className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      onClick={() => void navigate({ to: "/trips/$tripId", params: { tripId }, search: open ? { open } : {} })}
+      onClick={() => void navigate({ to: "/trips/$tripId", params: { tripId }, search: on })}
     >
+      {children}
+    </button>
+  )
+}
+
+/** A row that opens a trip, or a card or a day on it. */
+function OpenRow({
+  tripId,
+  on,
+  title,
+  line,
+  end,
+}: {
+  tripId: string
+  on?: OpensOn
+  title: React.ReactNode
+  line?: React.ReactNode
+  end?: React.ReactNode
+}) {
+  return (
+    <OpenButton tripId={tripId} on={on}>
       <span className="grid min-w-0 flex-1">
         <span className="truncate">{title}</span>
         {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
       </span>
       {end}
-    </button>
+    </OpenButton>
   )
 }
 
@@ -285,8 +305,11 @@ function NextTripWidget({
             type="button"
             size="sm"
             className="mt-1 justify-self-start"
-            // On now, today's column; the board opens on today by itself.
-            onClick={() => void navigate({ to: "/trips/$tripId", params: { tripId: trip.id } })}
+            // On now, the board, which opens on today by itself. Saying the tab keeps the last one and its filters away
+            // (Travel polish 8, part 1). To come, the trip opens where it was left.
+            onClick={() =>
+              void navigate({ to: "/trips/$tripId", params: { tripId: trip.id }, search: onDay ? { view: "board" } : {} })
+            }
           >
             <ArrowUpRightIcon className="size-4" />
             {onDay ? "Open today" : "Open trip"}
@@ -350,7 +373,7 @@ function CardsWidget({
               <OpenRow
                 key={card.activityId}
                 tripId={card.tripId}
-                open={card.activityId}
+                on={{ open: card.activityId }}
                 title={card.title}
                 line={line(card)}
               />
@@ -365,13 +388,15 @@ function CardsWidget({
 
 /**
  * The next trip's forecast for its days in the next 14, and what later days
- * are usually like, from the same reading the trip's board shows.
+ * are usually like, from the same reading the trip's board shows. What
+ * couldn't be read says so, over the days that could (Travel polish 8, part
+ * 18), and a day opens the Board on it (part 19).
  */
 function WeatherWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTrip: string; read: WeatherRead }) {
   if (!trip) return <Quiet>{noTrip}</Quiet>
   if (!trip.destination) return <Quiet>Give {trip.name} a destination to see its weather.</Quiet>
-  if (read.status === "failed")
-    return <ErrorRow message={`The weather for ${trip.destination} didn't load.`} onRetry={read.retry} className="p-3" />
+  const failed = <ErrorRow message={`The weather for ${trip.destination} didn't load.`} onRetry={read.retry} className="shrink-0 gap-2 p-3" />
+  if (read.status === "failed") return failed
   if (read.status === "loading") return <LoadingRow label={`Loading the weather for ${trip.destination}…`} className="p-3" />
   const { weather } = read
   const days = Array.from({ length: trip.days }, (_, index) => index + 1)
@@ -382,54 +407,81 @@ function WeatherWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTri
       typical: weather.typical.find((each) => each.day === day),
     }))
     .filter((row) => row.forecast || row.typical)
-  if (days.length === 0) return <Quiet>No weather for these dates yet.</Quiet>
+  if (days.length === 0) return weather.gaps?.weather ? failed : <Quiet>No weather for these dates yet.</Quiet>
   const today = todaysDay(trip)
   return (
-    <Scroll>
-      {days.map((row) => (
-        <div key={row.day} className="grid gap-0.5 px-1.5 py-1.5">
-          <span className="text-sm">
-            Day {row.day}
-            {row.date ? <span className="text-muted-foreground"> · {formatDayDate(row.date)}</span> : null}
-            {row.day === today ? " · Today" : null}
-          </span>
-          {row.forecast ? <DayWeatherLine weather={row.forecast} /> : row.typical ? <TypicalWeatherLine typical={row.typical} /> : null}
-        </div>
-      ))}
-    </Scroll>
+    <>
+      {weather.gaps?.weather ? failed : null}
+      <Scroll>
+        {days.map((row) => (
+          <OpenRow
+            key={row.day}
+            tripId={trip.id}
+            on={{ day: row.day, view: "board" }}
+            title={
+              <span className="text-sm">
+                Day {row.day}
+                {row.date ? <span className="text-muted-foreground"> · {formatDayDate(row.date)}</span> : null}
+                {row.day === today ? " · Today" : null}
+              </span>
+            }
+            line={row.forecast ? <DayWeatherLine weather={row.forecast} /> : <TypicalWeatherLine typical={row.typical!} />}
+          />
+        ))}
+      </Scroll>
+    </>
   )
 }
 
 /**
  * Public holidays on the next trip's days, when shops and sights may be shut.
  * During the trip the ones already past are left out (Travel polish 7, part 15).
+ * "None" is only for a trip whose countries' lists were all read (Travel polish
+ * 8, part 18), and a holiday opens the Board on its day (part 19).
  */
 function HolidaysWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTrip: string; read: WeatherRead }) {
   if (!trip) return <Quiet>{noTrip}</Quiet>
-  if (read.status === "failed")
-    return <ErrorRow message={`The public holidays for ${trip.name} didn't load.`} onRetry={read.retry} className="p-3" />
+  const failed = <ErrorRow message={`The public holidays for ${trip.name} didn't load.`} onRetry={read.retry} className="shrink-0 gap-2 p-3" />
+  if (read.status === "failed") return failed
   if (read.status === "loading") return <LoadingRow label="Loading the public holidays…" className="p-3" />
   const { weather } = read
-  if (weather.holidays.length === 0) return <Quiet>No public holidays during {trip.name}.</Quiet>
+  const { holidays: notRead, noCountry, noHolidayList = [] } = weather.gaps ?? {}
+  const noList = noHolidayList.length ? `There's no list of public holidays for ${noHolidayList.join(" or ")}.` : null
   const today = todaysDay(trip)
   const ahead = weather.holidays.filter((holiday) => today === null || holiday.day >= today)
-  if (ahead.length === 0) return <Quiet>No more public holidays during {trip.name}.</Quiet>
+  if (ahead.length === 0) {
+    if (notRead) return failed
+    if (noList) return <Quiet>{noList}</Quiet>
+    if (noCountry) {
+      return (
+        <Quiet>
+          {trip.destination
+            ? `No country found for ${trip.destination}, so its public holidays can't be shown.`
+            : `Give ${trip.name} a destination to see its public holidays.`}
+        </Quiet>
+      )
+    }
+    return <Quiet>{weather.holidays.length ? "No more" : "No"} public holidays during {trip.name}.</Quiet>
+  }
   return (
-    <Scroll>
-      {ahead.map((holiday) => {
-        const date = dateOfDay(trip.startDate, holiday.day)
-        return (
-          <div key={`${holiday.day}-${holiday.name}`} className="grid gap-0.5 px-1.5 py-1.5">
-            <span className="truncate text-sm">{holiday.name}</span>
-            <span className="text-xs text-muted-foreground">
-              Day {holiday.day}
-              {date ? ` · ${formatDayDate(date)}` : ""}
-              {holiday.day === today ? " · Today" : ""}
-            </span>
-          </div>
-        )
-      })}
-    </Scroll>
+    <>
+      {notRead ? failed : null}
+      <Scroll>
+        {noList ? <p className="px-1.5 py-1.5 text-xs text-muted-foreground">{noList}</p> : null}
+        {ahead.map((holiday) => {
+          const date = dateOfDay(trip.startDate, holiday.day)
+          return (
+            <OpenRow
+              key={`${holiday.day}-${holiday.name}`}
+              tripId={trip.id}
+              on={{ day: holiday.day, view: "board" }}
+              title={<span className="text-sm">{holiday.name}</span>}
+              line={`Day ${holiday.day}${date ? ` · ${formatDayDate(date)}` : ""}${holiday.day === today ? " · Today" : ""}`}
+            />
+          )
+        })}
+      </Scroll>
+    </>
   )
 }
 
@@ -448,7 +500,7 @@ function BestRatedWidget({ read }: { read: Read<TripPlace[]> }) {
               <OpenRow
                 key={place.id}
                 tripId={place.tripId}
-                open={place.id}
+                on={{ open: place.id }}
                 title={place.title}
                 line={place.tripName}
                 end={
@@ -489,7 +541,7 @@ function WorldMapWidget({
     <Loaded read={beenRead(reads)}>
       {({ places, saved, marks }) => {
         const been = beenCountriesOf(places, saved, trips, marks).countries
-        return <WorldMap been={been} states={mapStatesOf(been, trips, marks)} marks={marks} onMark={onMark} />
+        return <WorldMap been={been} states={mapStatesOf(been, trips, marks)} marks={marks} trips={trips} onMark={onMark} />
       }}
     </Loaded>
   )
@@ -573,7 +625,7 @@ function MoneyThisYearWidget({ read, trips }: { read: Read<OverviewFigures>; tri
   )
 }
 
-/** How much of the next trip's budget is planned: "CA$1,200 of CA$3,000". */
+/** How much of the next trip's budget is planned: "CA$1,200 of CA$3,000". A click opens the trip. */
 function NextMoneyWidget({ read, trip, noTrip }: { read: Read<OverviewFigures>; trip: TripListRow | null; noTrip: string }) {
   if (!trip) return <Quiet>{noTrip}</Quiet>
   return (
@@ -584,32 +636,34 @@ function NextMoneyWidget({ read, trip, noTrip }: { read: Read<OverviewFigures>; 
         const budget = money?.budgetCents ?? null
         const share = budget ? Math.min(1, planned / budget) : null
         return (
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="grid content-start gap-2 p-3">
-              <span className="text-sm text-muted-foreground">{trip.name}</span>
-              <span className="text-lg font-semibold tabular-nums">
-                {formatMoney(planned, trip.currency)}
-                {budget ? <span className="text-sm font-normal text-muted-foreground"> of {formatMoney(budget, trip.currency)}</span> : null}
+          <Scroll>
+            <OpenButton tripId={trip.id}>
+              <span className="grid min-w-0 flex-1 gap-2">
+                <span className="text-sm text-muted-foreground">{trip.name}</span>
+                <span className="text-lg font-semibold tabular-nums">
+                  {formatMoney(planned, trip.currency)}
+                  {budget ? <span className="text-sm font-normal text-muted-foreground"> of {formatMoney(budget, trip.currency)}</span> : null}
+                </span>
+                {share !== null ? (
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-muted"
+                    role="meter"
+                    aria-label="Budget planned"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(share * 100)}
+                  >
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
+                  </div>
+                ) : (
+                  <span className="text-xs text-muted-foreground">No budget set. The Budget block in the trip's description sets one.</span>
+                )}
+                {budget && planned > budget ? (
+                  <span className="text-xs text-destructive">{formatMoney(planned - budget, trip.currency)} over the budget.</span>
+                ) : null}
               </span>
-              {share !== null ? (
-                <div
-                  className="h-2 overflow-hidden rounded-full bg-muted"
-                  role="meter"
-                  aria-label="Budget planned"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(share * 100)}
-                >
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
-                </div>
-              ) : (
-                <span className="text-xs text-muted-foreground">No budget set. The Budget block in the trip's description sets one.</span>
-              )}
-              {budget && planned > budget ? (
-                <span className="text-xs text-destructive">{formatMoney(planned - budget, trip.currency)} over the budget.</span>
-              ) : null}
-            </div>
-          </ScrollArea>
+            </OpenButton>
+          </Scroll>
         )
       }}
     </Loaded>

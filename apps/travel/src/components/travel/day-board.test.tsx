@@ -83,6 +83,7 @@ function draw(startDate: string | null, jump: BoardLayout["jump"] = null, days =
             layout={layout}
             showGaps
             onFillDay={() => {}}
+            onDayAdded={() => {}}
           />
         </TripProvider>
       </TooltipProvider>

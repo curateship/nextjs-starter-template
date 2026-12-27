@@ -76,7 +76,11 @@ export function TripMapView({
           },
         ]
   )
-  const unplaced = days.flatMap(({ cards }) => cards.filter((card) => card.place?.lat === null || card.place?.lat === undefined))
+  const unplaced = days.flatMap(({ day, cards }) =>
+    cards
+      .filter((card) => card.place?.lat === null || card.place?.lat === undefined)
+      .map((card) => ({ card, on: day === null ? "Ideas" : `Day ${day}` }))
+  )
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
@@ -114,11 +118,11 @@ export function TripMapView({
         }
       />
       {unplaced.length ? (
-        <div className="grid shrink-0 gap-1">
+        <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-1">
           <p className="text-xs font-medium text-muted-foreground">Not on the map, with no address picked from Google</p>
           <ScrollArea viewportClassName="max-h-40">
-            <ul className="grid gap-0.5">
-              {unplaced.map((card) => (
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+              {unplaced.map(({ card, on }) => (
                 <li key={card.id}>
                   <button
                     type="button"
@@ -130,6 +134,7 @@ export function TripMapView({
                   >
                     <ActivityTypeIcon type={typeOf(card, typesById)} />
                     <span className="truncate">{card.title}</span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">{on}</span>
                   </button>
                 </li>
               ))}

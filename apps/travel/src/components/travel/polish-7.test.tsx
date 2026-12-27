@@ -153,6 +153,7 @@ vi.mock("@/components/travel/use-travel-services", () => ({ useTravelServices: (
 // The editor is the shell's; a note's foot is what these tests look at.
 vi.mock("@/components/travel/saving-document", () => ({ SavingDocument: () => null }))
 vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => true }))
+vi.mock("@/components/travel/use-is-admin", () => ({ useIsAdmin: () => true }))
 vi.mock("@/components/travel/use-travel-offline", () => ({ useTravelOffline: () => services.offline }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => () => {} }))
 const navigate = vi.hoisted(() => vi.fn())
@@ -661,7 +662,7 @@ describe("today in lists of days (parts 6 and 8)", () => {
     const cards = [card("Tea", { photoUrl: photo }), card("Walk", { photoUrl: photo, day: 2 })]
     draw(
       tripPage(cards, { startDate: today() }, { photos: [{ activityId: "Tea", id: "p2", url: "https://pictures.example/b.jpg", credit: null }] as never }),
-      <TripPhotosView activities={cards} />,
+      <TripPhotosView activities={cards} jump={null} />,
       { openActivityId: "Tea" }
     )
     expect([...host.querySelectorAll("h3")].map((each) => each.textContent!.includes("Today"))).toEqual([true, false])

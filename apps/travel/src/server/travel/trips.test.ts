@@ -236,14 +236,16 @@ describe("days (parts 7, 10 and 11)", () => {
     await add(tripId, 9, "Ninth")
     const sixth = await add(tripId, 6, "Sixth")
     await updateActivity(anna.id, { activityId: sixth, startTime: "09:00" }, database)
-    await end("2099-03-05")
+    // Nothing went to the bin.
+    expect(await end("2099-03-05")).toEqual([])
     expect((await page()).trip.days).toBe(5)
     expect((await page()).trip.dayInfo).toHaveLength(5)
     expect(await titlesOn(tripId, 5)).toEqual(["Stays"])
     expect(await titlesOn(tripId, null)).toEqual(["Sixth", "Ninth"])
     expect((await page()).activities.find((activity) => activity.id === sixth)?.startTime).toBeNull()
 
-    await end("2099-03-04", "bin")
+    const binned = (await page()).activities.filter((activity) => activity.day === 5).map((activity) => activity.id)
+    expect(await end("2099-03-04", "bin")).toEqual(binned)
     expect((await page()).binCount).toBe(1)
     expect((await page()).activities.map((activity) => activity.title)).toEqual(expect.not.arrayContaining(["Stays"]))
 
@@ -263,10 +265,13 @@ describe("days (parts 7, 10 and 11)", () => {
     const tripId = await trip(4)
     await add(tripId, 2, "On day 2")
     await add(tripId, 3, "On day 3")
-    await removeDay(anna.id, { tripId, day: 2, activities: "ideas" }, database)
+    expect(await removeDay(anna.id, { tripId, day: 2, activities: "ideas" }, database)).toEqual([])
     expect((await loadTripPage(anna.id, tripId, database)).trip.days).toBe(3)
     expect(await titlesOn(tripId, null)).toEqual(["On day 2"])
     expect(await titlesOn(tripId, 2)).toEqual(["On day 3"])
+    // Deleted instead, it answers with which ones went.
+    const [third] = (await loadTripPage(anna.id, tripId, database)).activities.filter((activity) => activity.day === 2)
+    expect(await removeDay(anna.id, { tripId, day: 2, activities: "bin" }, database)).toEqual([third.id])
   })
 
   it("won't remove the last day", async () => {

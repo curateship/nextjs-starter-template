@@ -1,11 +1,14 @@
 import * as React from "react"
 import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react"
 
+import { useMarkedRow } from "@/components/travel/use-marked-row"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { focusRing, focusRingInset } from "@/lib/layout/focus-ring"
 import { formatTime } from "@/lib/travel/board"
+import { plainText } from "@/lib/travel/countries"
 import { tickedRowRef } from "@/lib/travel/ticked-row"
+import { countriesByZone } from "@/lib/travel/zone-countries"
 import { cn } from "@/lib/utils"
 
 type ZoneRow = { value: string; label: string }
@@ -112,8 +115,10 @@ const showTicked = tickedRowRef('[data-slot="scroll-area-viewport"]')
 /**
  * The search box and the list of zones, each with its time now on the right, for the picker above and for a row
  * that opens straight onto them (the trip ⋮'s Time zone, as Project's
- * `ZoneChoices`). Enter takes the first match, so "tor" then Enter is Toronto.
- * The list opens on the ticked zone (Travel polish 4, part 23).
+ * `ZoneChoices`). Enter takes the marked match, the first until the arrow keys
+ * move it, so "tor" then Enter is Toronto. A country finds its zones, after the
+ * zones with the words in their own name (Travel polish 8, part 27). The list
+ * opens on the ticked zone (Travel polish 4, part 23).
  */
 export function ZoneChoices({ rows, value, onPick }: { rows: ZoneRow[]; value: string; onPick: (zone: string) => void }) {
   const [search, setSearch] = React.useState("")
@@ -122,8 +127,17 @@ export function ZoneChoices({ rows, value, onPick }: { rows: ZoneRow[]; value: s
     const now = new Date()
     return new Map(rows.map((row) => [row.value, timeIn(row.value, now)]))
   })
-  const needle = search.trim().toLowerCase().replaceAll("_", " ")
-  const shown = needle ? rows.filter((row) => row.label.toLowerCase().includes(needle)) : rows
+  // Worked out once, on the first letter, for the same reason.
+  const [countries, setCountries] = React.useState<ReadonlyMap<string, string> | null>(null)
+  const needle = plainText(search).replaceAll("_", " ")
+  const named = rows.filter((row) => row.label.toLowerCase().includes(needle))
+  const shown = needle
+    ? [...named, ...rows.filter((row) => !named.includes(row) && plainText(countries?.get(row.value) ?? "").includes(needle))]
+    : rows
+  const { marked, searched, boxProps, listProps, rowProps } = useMarkedRow(
+    shown.length,
+    Math.max(0, rows.findIndex((row) => row.value === value))
+  )
   return (
     <>
       <div className="flex items-center gap-2 border-b px-3">
@@ -131,13 +145,12 @@ export function ZoneChoices({ rows, value, onPick }: { rows: ZoneRow[]; value: s
         <input
           value={search}
           autoFocus
-          onChange={(event) => setSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && shown[0]) {
-              event.preventDefault()
-              onPick(shown[0].value)
-            }
+          onChange={(event) => {
+            setSearch(event.target.value)
+            searched(event.target.value)
+            if (!countries) setCountries(countriesByZone(rows.map((row) => row.value)))
           }}
+          {...boxProps((index) => onPick(shown[index].value))}
           placeholder="Search time zones"
           aria-label="Search time zones"
           className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
@@ -148,19 +161,20 @@ export function ZoneChoices({ rows, value, onPick }: { rows: ZoneRow[]; value: s
       ) : (
         // The height goes on the scrolling box itself, or the list spills past the dropdown (Tyler, 4 Nov 2026).
         <ScrollArea className="min-h-0" viewportClassName="max-h-60">
-          <div role="listbox" aria-label="Time zones" className="grid gap-0.5 p-1">
-            {shown.map((row) => {
+          <div {...listProps} aria-label="Time zones" className="grid gap-0.5 p-1">
+            {shown.map((row, index) => {
               const on = row.value === value
               return (
                 <button
                   key={row.value}
                   type="button"
-                  role="option"
+                  {...rowProps(index)}
                   aria-selected={on}
                   ref={on ? showTicked : undefined}
                   onClick={() => onPick(row.value)}
                   className={cn(
-                    "flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground",
+                    "flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
+                    index === marked && "bg-accent text-accent-foreground",
                     focusRingInset
                   )}
                 >

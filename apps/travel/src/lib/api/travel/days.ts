@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
+import { dropHeldNotes } from "@/lib/travel/held-notes"
 import { MAX_TRIP_DAYS, id } from "@/lib/travel/rules"
 import { isoDate } from "@/lib/travel/schemas"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
@@ -84,12 +85,12 @@ export function orderTripDay(tripId: string, dayNumber: number) {
 export function addTripDay(tripId: string, after: number) {
   return addDayFn({ data: { tripId, after } })
 }
-export function removeTripDay(tripId: string, dayNumber: number, activities: "bin" | "ideas") {
-  return removeDayFn({ data: { tripId, day: dayNumber, activities } })
+export async function removeTripDay(tripId: string, dayNumber: number, activities: "bin" | "ideas") {
+  dropHeldNotes(await removeDayFn({ data: { tripId, day: dayNumber, activities } }))
 }
 /** End date (Travel features 6, part 13); `activities` is where cards on the days that go end up. */
-export function saveTripEnd(tripId: string, endDate: string, activities: "bin" | "ideas") {
-  return setEndFn({ data: { tripId, endDate, activities } })
+export async function saveTripEnd(tripId: string, endDate: string, activities: "bin" | "ideas") {
+  dropHeldNotes(await setEndFn({ data: { tripId, endDate, activities } }))
 }
 export function moveTripDay(tripId: string, from: number, to: number) {
   return moveDayFn({ data: { tripId, from, to } })

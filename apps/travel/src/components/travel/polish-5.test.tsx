@@ -126,6 +126,7 @@ vi.mock("@/components/travel/use-travel-services", () => ({ useTravelServices: (
 // The editor is the shell's; a note's foot is what these tests look at.
 vi.mock("@/components/travel/saving-document", () => ({ SavingDocument: () => null }))
 vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => true }))
+vi.mock("@/components/travel/use-is-admin", () => ({ useIsAdmin: () => true }))
 vi.mock("@/components/travel/use-travel-offline", () => ({ useTravelOffline: () => false }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => () => {} }))
 vi.mock("@tanstack/react-router", async (original) => ({
@@ -299,6 +300,7 @@ const board = (shown: Activity[], actions: Partial<BoardActions> = {}, boardLayo
     layout={boardLayout}
     showGaps
     onFillDay={() => {}}
+    onDayAdded={() => {}}
   />
 )
 
@@ -525,10 +527,10 @@ describe("what a filter hides (part 7)", () => {
 
   it("Photos counts them, and keeps its own line for a trip with none", () => {
     const tea = card("Tea", photo)
-    draw(tripPage([tea]), <TripPhotosView activities={[]} />)
+    draw(tripPage([tea]), <TripPhotosView activities={[]} jump={null} />)
     expect(text()).toContain("1 hidden by the filter")
     expect(text()).not.toContain("No photos yet")
-    draw(tripPage([card("Walk")]), <TripPhotosView activities={[card("Walk")]} />)
+    draw(tripPage([card("Walk")]), <TripPhotosView activities={[card("Walk")]} jump={null} />)
     expect(text()).toContain("No photos yet")
   })
 

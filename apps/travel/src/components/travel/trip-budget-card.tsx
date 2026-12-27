@@ -5,6 +5,7 @@ import { dayLabel } from "@/components/travel/new-activity"
 import { SavingInput } from "@/components/travel/saving-fields"
 import { useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { BlockHeadingContext, useBlockMenu } from "@/components/shared/notes/block-card"
 import { Label } from "@/components/ui/label"
@@ -12,7 +13,6 @@ import { Meter } from "@/components/ui/meter"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { saveTrip } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { spendingByType, tripTotals } from "@/lib/travel/budget"
 import { todaysDay } from "@/lib/travel/dates"
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 /** Saves one change to the trip, then reloads it. False when it was refused. */
 export function useSaveTrip() {
   const { page, refresh } = useTrip()
-  const [run] = useAsyncAction(getTravelErrorMessage)
+  const [run] = useTripAction(getTravelErrorMessage)
   return React.useCallback(
     (patch: Omit<Parameters<typeof saveTrip>[0], "tripId">) =>
       run(async () => {
@@ -79,6 +79,10 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
   const [view, setView] = useRememberedChoice(MONEY_VIEW_KEY, "day", MONEY_VIEWS)
   const money = (cents: number) => formatMoney(cents, trip.currency)
   const over = trip.budgetCents !== null && total > trip.budgetCents
+  const spent =
+    trip.budgetCents === null
+      ? null
+      : `${money(total)} of ${money(trip.budgetCents)}${over ? "" : `, ${money(trip.budgetCents - total)} left`}`
 
   // Sized by its own width (`@container/budget`), since it sits in the trip's narrow left panel as often as in a
   // wide note (Travel polish part 22). The block's tile is capped in height, so a long trip's days scroll here.
@@ -87,14 +91,14 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
       <BudgetOption offered={editable && !readOnly} />
       <ScrollArea className="@container/budget flex min-h-0 flex-col" viewportClassName="min-h-0">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-4">
-          {trip.budgetCents !== null ? (
-            <Meter
-              value={total}
-              max={trip.budgetCents}
-              label="Spent of the budget"
-              valueText={`${money(total)} of ${money(trip.budgetCents)}`}
-              tone={over ? "critical" : "default"}
-            />
+          {trip.budgetCents !== null && spent !== null ? (
+            <div className="grid gap-1.5">
+              <Meter value={total} max={trip.budgetCents} label="Spent of the budget" valueText={spent} tone={over ? "critical" : "default"} />
+              {/* Hidden from a screen reader, which hears it from the bar (Travel polish 8, part 16). */}
+              <p aria-hidden className="m-0! text-sm tabular-nums">
+                {spent}
+              </p>
+            </div>
           ) : total > 0 ? (
             <p className="m-0! flex flex-wrap justify-between gap-x-3 text-sm">
               <span>Total</span>

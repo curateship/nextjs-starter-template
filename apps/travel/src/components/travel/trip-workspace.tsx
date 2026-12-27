@@ -6,6 +6,7 @@ import { useTripWeather } from "@/components/travel/day-weather"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
 import { markClickedOpen, TripProvider, type ShowCosts, type TripContextValue } from "@/components/travel/trip-context"
 import { TripDetailsPanel } from "@/components/travel/trip-details-panel"
+import { useCaughtUp } from "@/components/travel/use-caught-up"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
 import { ThreePanels } from "@/components/shared/three-panels"
@@ -30,7 +31,7 @@ export const TRIP_ROUTE_ID = "/_authenticated/trips/$tripId"
  * arrival so the right panel is never empty.
  */
 export function TripWorkspace({
-  page,
+  page: loaded,
   search,
   onSearch,
 }: {
@@ -39,6 +40,7 @@ export function TripWorkspace({
   onSearch: (patch: Partial<TripSearch>, options?: { history?: boolean }) => void
 }) {
   const navigate = useNavigate()
+  const page = useCaughtUp(loaded)
   const tripId = page.trip.id
   const readOnly = useTravelOffline()
   // Loaded once here, for the board's warnings and the open card's ⋮ menu (Tyler, 4 Nov 2026).
