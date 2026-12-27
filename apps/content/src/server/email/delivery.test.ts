@@ -20,6 +20,7 @@ import {
   createWorkspaceAuthToken,
   getAuthLinkContext,
 } from "@/server/auth/link-expiry"
+import { appUrl } from "@/server/app-url"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import {
   emailIsOff,
@@ -150,7 +151,8 @@ describe("whether email is on", () => {
     expect(JSON.stringify(status)).not.toContain("re_saved_key_1234")
     expect(status.maskedKey).toBe("••••1234")
     expect(status.delivery.source).toBe("settings")
-    expect(status.links.address).toBe("http://localhost:3002")
+    // Every app built on the shell has its own port, so the address is asked for.
+    expect(status.links.address).toBe(appUrl({}))
     expect(status.systemSender).toEqual({
       from: "Custom Shell <onboarding@resend.dev>",
       address: "onboarding@resend.dev",

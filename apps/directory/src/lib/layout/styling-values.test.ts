@@ -12,7 +12,8 @@ import {
 
 describe("sidebarShade", () => {
   it("leaves a row saved before the setting existed without one", () => {
-    const styling = normalizeStyling(createDefaultStyling())
+    // An app's own starting look may set it, so it is taken out here.
+    const styling = normalizeStyling({ ...createDefaultStyling(), sidebarShade: undefined })
     expect(styling.sidebarShade).toBeUndefined()
     expect(getSidebarShadeVars(styling)).toEqual({
       "--shell-rail-card-share": "50%",

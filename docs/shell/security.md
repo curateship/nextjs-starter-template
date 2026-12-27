@@ -80,6 +80,18 @@ in `saas-foundation.md`.
 - A session is a random token in an httpOnly cookie; only its SHA-256 hash is
   stored. `Secure` is set over HTTPS and left off in plain-http development so
   the embedded preview can sign in.
+- One person per page load. When the signed-in pages find somebody else signed in
+  than the last person this tab drew them for, they load the whole site again, to
+  the page that person was going to. Nothing the last person left in the tab, such
+  as a remembered left page or words whose save failed, is shown to the next one
+  or saved into their account. Coming back from a public page always asks who is
+  signed in before anything is drawn. A tab left open while somebody else signs in
+  on another tab finds out the next time it checks, which it does at most once a
+  minute as pages are opened. Until then it still shows the last person's pages,
+  and what is typed there is sent as the person signed in now. The same person
+  signing back in after their session ran out keeps everything. The rule is
+  `src/lib/nav/tab-person.ts`, asked by `src/routes/_authenticated.tsx`, so
+  anything new kept in a tab's memory needs no care of its own.
 - Sign-in refuses accounts that are unverified, suspended, or marked for
   deletion. Suspending someone deletes their sessions, and a suspended account
   is treated as signed out even on a session that has not expired.

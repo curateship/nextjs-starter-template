@@ -11,9 +11,9 @@
  * A note goes by the ids of what holds it, such as "<trip> <activity>", so
  * deleting either one drops it.
  *
- * Signing in doesn't load the site again, so what one person wrote can still be
- * here for the next one on the same tab. It is dropped then (`openHeldNotes`),
- * and never saved into their account.
+ * What one person wrote is never shown to the next one on the same tab or saved
+ * into their account. The site loads again for somebody else (`tab-person.ts`),
+ * and `openHeldNotes` drops anybody else's words as well.
  */
 type Save = (words: string) => Promise<unknown>
 

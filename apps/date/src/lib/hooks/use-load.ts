@@ -43,7 +43,8 @@ export function rememberedLoad<T>(name: string): T | null {
  * dashboards kept loading the top header and its background. It should load
  * instantly"). The copy lives in this tab's memory only. Switching sites
  * reloads the whole page (`use-switch-workspace.ts`), which empties it, so
- * one site's copy is never shown on another.
+ * one site's copy is never shown on another. Somebody else signing in does the
+ * same (`tab-person.ts`), so one person's copy is never shown to the next.
  */
 export function useLoad<T>(
   load: () => Promise<T>,

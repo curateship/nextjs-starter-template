@@ -1,9 +1,11 @@
+import * as React from "react"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { ShellLayout } from "@/components/shell/shell-layout"
 import { AuthenticatedNotFound } from "@/components/shell/not-found-page"
 import { isAccountTab } from "@/components/account/account-dialog"
 import { loadShellBootstrap } from "@/lib/api/shell"
+import { keepTabPerson, tabHoldsSomebodyElse } from "@/lib/nav/tab-person"
 
 // The shell's data changes rarely and every mutation that touches it calls
 // router.invalidate(), so hold it briefly instead of refetching on every click.
@@ -11,6 +13,9 @@ const SHELL_STALE_TIME_MS = 60_000
 
 export const Route = createFileRoute("/_authenticated")({
   staleTime: SHELL_STALE_TIME_MS,
+  // Dropped as soon as they leave for a public page, so coming back always asks
+  // who is signed in before anything is drawn (`tab-person.ts`).
+  gcTime: 0,
   notFoundComponent: AuthenticatedNotFound,
   // `?account=<tab>` drives the account modal, so it is valid on every
   // authenticated page. Anything else is dropped.
@@ -26,6 +31,16 @@ export const Route = createFileRoute("/_authenticated")({
       throw redirect({
         to: "/login",
         search: { redirect: location.href },
+        replace: true,
+      })
+    }
+
+    // Somebody else is signed in than the last time: a full page load, to
+    // where they were going, so nothing of the last person's is left.
+    if (tabHoldsSomebodyElse(user.id)) {
+      throw redirect({
+        href: location.publicHref,
+        reloadDocument: true,
         replace: true,
       })
     }
@@ -53,6 +68,7 @@ function AuthenticatedLayout() {
     announcements,
     viewedBy,
   } = Route.useLoaderData()
+  React.useEffect(() => keepTabPerson(user.id), [user.id])
   return (
     <ShellLayout
       user={user}
