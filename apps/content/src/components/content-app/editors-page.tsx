@@ -822,7 +822,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
               {/* The table's order and search under each status, as a project's Content draws them. Carousels have the
                   same statuses; a thumbnail has none of its own, so its list has no heading. */}
               {statusGroups.map((group) => (
-                <CardGroup key={group.status} status={editor === "thumbnail" ? undefined : group.status}>
+                <CardGroup key={group.status} status={editor === "thumbnail" ? undefined : group.status} count={group.rows.length}>
                   {group.rows.map((draft) => (
                     <DraftCard
                       key={draft.id}

@@ -39,7 +39,8 @@ panel of its own in the left menu, after Elements ("Own tab, left panel", 5
 Dec 2026), until Tyler moved it on 8 Dec 2026: "Move ads and subtitles into
 tools" ([tools-panel.md](tools-panel.md)). `?panel=subtitles`, the right
 panel's Add subtitles and a double click on the subtitle lane open Tools on
-it. Its heading is the arrow back, "Subtitles" with the line count, and
+it. Its heading is the arrow back, "Subtitles" with the line count
+in a grey pill, and
 four icons, each named on hover: Add line (+), Upload a file, Download (each
 file kind) and Select (Tyler, 17 Dec 2026: "move all the buttons as icons
 here"). Download and Select show once there are lines. At the panel's

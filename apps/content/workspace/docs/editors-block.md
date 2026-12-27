@@ -138,7 +138,10 @@ is the old Tools block ([tools.md](tools.md)).
   last picture (Tyler, 5 Dec 2026: "this should be above"; the edge had put
   the pictures over it).
 - **Names:** an untitled thumbnail is named after its video or numbered
-  ([thumbnails.md](thumbnails.md), "Names"). The right panel's last five
+  ([thumbnails.md](thumbnails.md), "Names"). The line under it is its shape,
+  "Wide", with the video it is for ("Wide · For Eaton Centre") only when the
+  name does not already say it (Tyler, 27 Dec 2026: "Remove duplication";
+  `thumbnailLine`). The right panel's last five
   give a name two lines before "…", as a card on Content does.
 - **A video's line** under its name is its length and shape, "0:34 · 16:9",
   and "Empty · 9:16" for a video with no clips, as its card on Content says;

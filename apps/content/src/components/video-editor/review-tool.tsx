@@ -124,20 +124,19 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   }
 
   return (
-    <ToolPanelFrame back={back} title="Trim clips" count={toCheck ? toCheckWords(toCheck) : undefined}>
+    <ToolPanelFrame
+      back={back}
+      title="Trim clips"
+      count={toCheck ? toCheckWords(toCheck) : undefined}
+      foot={
+        <>
+          Spots worth a look, in time order. To add your own while it plays, press <Key>I</Key> at the start and <Key>O</Key> at the end.
+        </>
+      }
+    >
       <div className="@container/review grid grid-cols-[minmax(0,1fr)]">
         {/* The panel's one section, so no card round it. */}
-        <ToolCard
-          solo
-          icon={<ScissorsIcon />}
-          id="tools-review-stretches"
-          title="Stretches"
-          description={
-            <>
-              Spots worth a look, in time order. To add your own while it plays, press <Key>I</Key> at the start and <Key>O</Key> at the end.
-            </>
-          }
-        >
+        <ToolCard solo icon={<ScissorsIcon />} id="tools-review-stretches" title="Stretches">
             {markOpen ? (
               <p className="text-sm font-medium" role="status">
                 Marking. Press O where it ends, or Esc to drop it.
@@ -170,8 +169,9 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
                     <KindButton key={kind} label={REVIEW_KIND_LABELS[kind]} count={count} pressed={picked === kind} onClick={() => setPicked(kind)} />
                   ))}
                 </div>
-                {/* Out to the panel's edges, past the body's 15px, so each line runs the panel's whole width. */}
-                <ul className="-mx-3.75 border-t">
+                {/* Out to the panel's edges, past the body's 15px, so each line runs the panel's whole width and the last
+                    row ends on the note's own line. */}
+                <ul className="-mx-3.75 -mb-3.75 border-t">
                   {shown.map((row, index) => (
                     <ReviewRowItem
                       // A find a cut runs through is a row for each piece, all with the find's one key.
@@ -381,14 +381,14 @@ function ReviewRowItem({
   // Read out with the stretch's times, so a screen reader hears which row each button is on.
   const where = `${from} to ${to}`
   return (
-    <li className="flex flex-wrap items-center gap-2 border-b px-3.75 py-2.5 @[19rem]/review:flex-nowrap @[19rem]/review:gap-3">
+    <li className="flex flex-wrap items-center gap-2 border-b px-3.75 py-2.5 last:border-b-0 @[19rem]/review:flex-nowrap @[19rem]/review:gap-3">
       <button
         type="button"
         className="group/play flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 @[19rem]/review:gap-3"
         onClick={onPlay}
         aria-label={`Play ${label}, ${where}`}
       >
-        <RowPicture clip={clip} atMs={row.startMs} />
+        <RowPicture clip={clip} atMs={row.startMs} seconds={seconds} />
         <span className="grid min-w-0 gap-0.5">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-medium">
             <span aria-hidden className={cn("size-2 shrink-0 rounded-full", KIND_DOTS[row.kind])} />
@@ -403,12 +403,7 @@ function ReviewRowItem({
               </Badge>
             ) : null}
           </span>
-          {/* The length drops under the times in a narrow panel rather than being cut. */}
-          <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
-            <span className="whitespace-nowrap">{`${from}–${to}`}</span>
-            <span className="hidden @[19rem]/review:inline">·</span>
-            <span className="whitespace-nowrap">{seconds}s</span>
-          </span>
+          <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{`${from}–${to}`}</span>
           {steady === "preparing" ? <span className="text-xs text-muted-foreground">Plays as shot until ready</span> : null}
         </span>
       </button>
@@ -443,14 +438,18 @@ function RowAction({ name, where, icon, onClick }: { name: string; where: string
   )
 }
 
-/** The footage at the row's start, from its own file. */
-function RowPicture({ clip, atMs }: { clip: EditorClip | null; atMs: number }) {
+/** The footage at the row's start, from its own file, with the stretch's length in the corner. */
+function RowPicture({ clip, atMs, seconds }: { clip: EditorClip | null; atMs: number; seconds: number }) {
   const fileMs = clip ? sourceMsAt(clip, atMs - clip.startMs) : 0
   return (
     <span className="relative h-9 w-14 shrink-0 overflow-hidden rounded-md bg-muted @[19rem]/review:h-12 @[19rem]/review:w-19" aria-hidden>
       {clip?.url ? (
         <video src={`${clip.url}#t=${(Math.max(0, fileMs) / 1000).toFixed(2)}`} muted playsInline preload="metadata" className="size-full object-cover" />
       ) : null}
+      {/* It gives way to the play mark, which would sit on it. */}
+      <span className="absolute right-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-[10px] leading-4 font-medium text-white tabular-nums transition-opacity group-hover/play:opacity-0 group-focus-visible/play:opacity-0 @[19rem]/review:right-1 @[19rem]/review:bottom-1">
+        {seconds}s
+      </span>
       {/* Clicking the row plays the stretch; the mark says so while the pointer, or the keyboard, is on it. */}
       <span className="absolute inset-0 grid place-items-center">
         <span className="grid size-5 place-items-center rounded-full bg-white/90 opacity-0 transition-opacity group-hover/play:opacity-100 group-focus-visible/play:opacity-100 @[19rem]/review:size-6">

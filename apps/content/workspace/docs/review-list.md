@@ -35,19 +35,24 @@ bottom:
 
 - **The heading:** the arrow back, "Trim clips", and "18 to check" in a grey
   pill. The pill is left out where the panel has no room for it.
-- **One note:** "Spots worth a look, in time order. To add your own while it
-  plays, press I at the start and O at the end."
 - **Kind buttons:** All, then one for each kind that has rows, each with its
   count. All's count is every row listed, a covered Music row included, so it
   can be higher than the heading's. Cutting or keeping the last row of the
   picked kind goes back to All.
 - **The rows,** a line between each and no box round them. A row's picture
   shows a white play mark only while the pointer or the keyboard is on it (Tyler,
-  20 Dec 2026: "only show on hover"). Beside it are a coloured dot, the kind, and "1:02–1:11 · 9 s".
-  Clicking it plays from its start.
+  20 Dec 2026: "only show on hover"). In its corner is how
+  long the stretch is, "9s" (Tyler, 27 Dec 2026: "Move the clip seconds
+  here"), which gives way to the play mark.
+  Beside it are a coloured dot, the kind, and "1:02–1:11". Clicking it plays
+  from its start.
 - **The row's buttons** are icons in one grey box, each named on hover: Cut,
   then Lower, Cover or Steady where they apply, then Keep. In a narrow panel
   the box is a row of its own under the words.
+- **One note** at the bottom of the panel, which stays there while the list
+  scrolls: "Spots worth a look, in time order. To add your own while it plays,
+  press I at the start and O at the end." It was above the list until 27 Dec
+  2026 (Tyler: "MOve this to the bottom of panel").
 
 A screen reader hears each button with the stretch's times ("Play Marked,
 0:41 to 0:47", "Cut 0:41 to 0:47"), so a list of many rows is not many

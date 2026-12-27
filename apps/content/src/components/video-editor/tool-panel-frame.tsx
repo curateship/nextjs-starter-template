@@ -35,6 +35,7 @@ export function ToolPanelFrame({
   mainNote,
   longName = false,
   mainBelow = false,
+  foot,
   children,
 }: {
   title: React.ReactNode
@@ -58,6 +59,8 @@ export function ToolPanelFrame({
   longName?: boolean
   /** The heading's right end holds icons (`action`), so the main step has its own row under it at every width. */
   mainBelow?: boolean
+  /** One muted line that stays at the bottom of the panel while the body scrolls. */
+  foot?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
@@ -67,7 +70,7 @@ export function ToolPanelFrame({
           back={back}
           title={title}
           meta={count}
-          metaPill
+          metaPill="end"
           action={action}
           // Closer together in a narrow panel, so "Clip preview" reads whole beside Play at the narrowest.
           className="@max-[17rem]/tool-heading:gap-1 @max-[17rem]/tool-heading:pl-2"
@@ -107,6 +110,7 @@ export function ToolPanelFrame({
           {children}
         </div>
       </ScrollArea>
+      {foot ? <p className="shrink-0 border-t px-3.75 py-3 text-sm leading-relaxed text-muted-foreground">{foot}</p> : null}
     </>
   )
 }
