@@ -353,8 +353,11 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   **The grid** (Tyler, 20 Dec 2026: "revamp the grid", with a picture;
   `content-grid.tsx`, shared with the Editors lists):
   - **Grouped by status,** Draft, Exported, Uploaded, Posted, Archived, each
-    under its name and a coloured dot (`STATUS_DOT_COLOURS`). A status with
-    nothing in it has no heading. The order picked in Filter holds inside
+    under its name, a coloured dot (`STATUS_DOT_COLOURS`) and how many cards
+    it shows in a grey pill (Tyler, 26 Dec 2026: "Add amount number with bg
+    here"). The count follows the search and Filter, and Group's own headings
+    have it too. A status with nothing in it has no heading. The order picked
+    in Filter holds inside
     each group, and a group's videos and carousels come before its uploads.
   - **Five across** on a wide middle panel, fewer once a card would be under
     13rem, one on a phone. The columns are taken a little short of a fifth of

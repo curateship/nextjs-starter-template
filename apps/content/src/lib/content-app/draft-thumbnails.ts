@@ -44,6 +44,16 @@ export function nameThumbnails<Row extends ThumbnailToName>(thumbnails: readonly
 }
 
 /**
+ * The line under a thumbnail's name in a list: its shape, then the video it is for, left out when `name`, the one
+ * the list shows, already says it (Tyler, 27 Dec 2026: "Remove duplication"). Whole words only, so "Day 10 recap"
+ * does not count as saying "Day 1".
+ */
+export function thumbnailLine({ name, shape, videoName }: { name: string; shape: ThumbnailToName["shape"]; videoName: string | null }): string {
+  const shapeWord = THUMBNAIL_SHAPE_WORDS[shape]
+  return videoName && !` ${name} `.includes(` ${videoName} `) ? `${shapeWord} · For ${videoName}` : shapeWord
+}
+
+/**
  * Each video's own thumbnail: the starred one, else the newest made. The
  * draft panel and a draft's card pick it the same way.
  */

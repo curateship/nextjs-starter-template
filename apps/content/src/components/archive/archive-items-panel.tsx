@@ -712,7 +712,7 @@ export function ArchiveItemsPanel({
             ) : null}
             {/* One list (Tyler, 16 Dec 2026: "Fold it into the list") under its statuses. */}
             {statusGroups.map((group) => (
-              <CardGroup key={group.status} status={group.status}>
+              <CardGroup key={group.status} status={group.status} count={group.rows.length}>
                 {group.rows.map((row) => ("draft" in row ? draftCard(row.draft) : itemCard(row.item)))}
               </CardGroup>
             ))}
@@ -720,7 +720,7 @@ export function ArchiveItemsPanel({
               ? groups
                   .filter((group) => group.items.length)
                   .map((group) => (
-                    <CardGroup key={group.name} name={group.name}>
+                    <CardGroup key={group.name} name={group.name} count={group.items.length}>
                       {group.items.map(itemCard)}
                     </CardGroup>
                   ))

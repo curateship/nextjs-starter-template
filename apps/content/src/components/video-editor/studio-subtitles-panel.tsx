@@ -153,6 +153,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
         back={back}
         title="Subtitles"
         meta={lines.length ? lines.length.toLocaleString() : null}
+        metaPill="beside"
         className="@max-[14rem]/tool:gap-0.5"
         // Add line, Upload a file, Download and Select are icons in the heading, each named on hover (Tyler, 17 Dec
         // 2026: "move all the buttons as icons here"). Still no ⋮ (Tyler, 8 Dec 2026: "remove the 3 dot dropdown

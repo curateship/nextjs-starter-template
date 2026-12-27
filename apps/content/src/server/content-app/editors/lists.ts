@@ -2,7 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm"
 
 import { NO_PROJECT_NAME } from "@/lib/content-app/channel-tracker/project-sums"
 import { NO_PROJECT, STACK_PICTURES, type EditorItemRow, type EditorKey, type EditorList, type EditorProjectRow } from "@/lib/content-app/editors"
-import { THUMBNAIL_SHAPE_WORDS, nameThumbnails } from "@/lib/content-app/draft-thumbnails"
+import { nameThumbnails, thumbnailLine } from "@/lib/content-app/draft-thumbnails"
 import { videoLength } from "@/lib/video/timeline-utils"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
@@ -92,7 +92,7 @@ async function readProjectThumbnails(userId: string, projectId: string, database
       id: row.id,
       name: row.name,
       picture: await thumbnailPicture(row),
-      line: row.videoName ? `${THUMBNAIL_SHAPE_WORDS[row.shape]} · For ${row.videoName}` : THUMBNAIL_SHAPE_WORDS[row.shape],
+      line: thumbnailLine(row),
       editedAt: row.updatedAt.toISOString(),
     }))
   )

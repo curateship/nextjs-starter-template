@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { nameThumbnails, type ThumbnailToName } from "@/lib/content-app/draft-thumbnails"
+import { nameThumbnails, thumbnailLine, type ThumbnailToName } from "@/lib/content-app/draft-thumbnails"
 
 function thumbnail(id: string, made: string, fields: Partial<ThumbnailToName> = {}): ThumbnailToName {
   return { id, projectId: "p1", title: null, shape: "wide", videoName: null, createdAt: new Date(made), ...fields }
@@ -56,5 +56,20 @@ describe("nameThumbnails", () => {
       thumbnail("other", "2026-12-03", { title: "Launch cover" }),
     ])
     expect([names.get("first"), names.get("copy"), names.get("other")]).toEqual(["My trip 1", "My trip 2", "Launch cover"])
+  })
+})
+
+describe("thumbnailLine", () => {
+  const video = "Eaton Centre 4K"
+
+  it("leaves the video out when the name already says it, numbered ones too", () => {
+    expect(thumbnailLine({ name: "Eaton Centre 4K thumbnail", shape: "wide", videoName: video })).toBe("Wide")
+    expect(thumbnailLine({ name: "Eaton Centre 4K thumbnail 2", shape: "tall", videoName: video })).toBe("Tall")
+  })
+
+  it("names the video under a title or a new name that does not say it, and nothing for no video", () => {
+    expect(thumbnailLine({ name: "Launch cover", shape: "wide", videoName: video })).toBe("Wide · For Eaton Centre 4K")
+    expect(thumbnailLine({ name: "Day 10 recap", shape: "wide", videoName: "Day 1" })).toBe("Wide · For Day 1")
+    expect(thumbnailLine({ name: "Wide thumbnail", shape: "wide", videoName: null })).toBe("Wide")
   })
 })

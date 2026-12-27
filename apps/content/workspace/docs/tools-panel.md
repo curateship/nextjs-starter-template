@@ -126,7 +126,8 @@ Ui should be the same as the cards on the right panel (collapsible, gray bg
 etcc..)".
 
 - **The heading is the arrow back and the tool's name,** with Subtitles' line
-  count and Trim clips' count beside it. No tool has a ⋮ there.
+  count beside it and Trim clips' count at the right end, each in a grey
+  pill. No tool has a ⋮ there.
   Two tools have icons there, each named on hover, and at the panel's
   narrowest their names give way to them. Subtitles has Add line, Upload a
   file, Download and Select (Tyler, 17 Dec 2026: "move all the buttons as
