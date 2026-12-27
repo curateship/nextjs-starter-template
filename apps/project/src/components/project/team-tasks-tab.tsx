@@ -10,6 +10,7 @@ import { TaskFilterPopover, type FilterProject } from "@/components/project/task
 import { TaskSearchBox, TaskSelectButton } from "@/components/project/task-header-controls"
 import { TASK_HEADER_BUTTONS, TASK_HEADER_NEW } from "@/lib/project/task-header-look"
 import { TaskList, type ProjectColumn } from "@/components/project/task-list"
+import { TaskRenameArea } from "@/components/project/task-rename"
 import { PointAnchor, TaskRightClickMenu } from "@/components/project/task-right-click"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
@@ -310,7 +311,8 @@ export function TeamTasksTab({
       </DashboardCardHeader>
       {below}
       <SaveViewDialog open={savingView} filters={filters} here={here} onClose={() => setSavingView(false)} />
-      <div
+      <TaskRenameArea
+        readOnly={false}
         className="flex min-h-0 flex-1 flex-col"
         onPointerDown={(event) => {
           if (event.button === 2) rightPress.current = pickedWordsUnder(event.target)
@@ -341,10 +343,12 @@ export function TeamTasksTab({
           onRows={onRows}
           emptyText={filtered ? noMatch : "No tasks in the team's projects yet."}
         />
-      </div>
+      </TaskRenameArea>
       {taskMenu ? (
         <TaskRightClickMenu
           at={taskMenu}
+          task={taskMenu.task}
+          today={today}
           onClose={() => setTaskMenu(null)}
           canDelete={canDelete(taskMenu.task)}
           onDuplicate={() => void duplicate(taskMenu.task)}

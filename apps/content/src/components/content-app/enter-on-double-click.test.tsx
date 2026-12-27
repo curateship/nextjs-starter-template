@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
+import { SideTogglesProvider } from "@/components/shared/three-panels"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -102,6 +103,44 @@ describe("a press on a Content row", () => {
     act(() => void press(cells[0], 2))
     expect(entered).toEqual(["open-row"])
     expect(pressed).toEqual(["other", "open", "open"])
+  })
+
+  it("leaves the open row to a shut right panel, and a double click still goes in once (Tyler, 27 Dec 2026)", () => {
+    const entered: string[] = []
+    act(() =>
+      root.render(
+        <SideTogglesProvider value={{ left: () => {}, right: () => {}, leftCollapsed: false, rightCollapsed: true }}>
+          <EnterOnDoubleClick onEnter={(id) => entered.push(id)}>
+            <table>
+              <tbody>
+                <tr aria-current="true">
+                  <td>
+                    <span {...rowMark("open-row")}>Already open</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </EnterOnDoubleClick>
+        </SideTogglesProvider>
+      )
+    )
+    const cell = host.querySelector("td")
+    act(() => void press(cell))
+    expect(entered).toEqual([])
+    act(() => void doubleClick(cell))
+    expect(entered).toEqual(["open-row"])
+  })
+
+  it("goes into the row first pressed when another is under the second press, which that row never hears", () => {
+    const entered: string[] = []
+    const pressed: string[] = []
+    draw(entered, pressed)
+    const [open, , other] = host.querySelectorAll("td")
+    act(() => void press(other))
+    act(() => void press(open, 2))
+    act(() => void open.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 })))
+    expect(entered).toEqual(["other-row"])
+    expect(pressed).toEqual(["other"])
   })
 
   it("goes into the open row once on a double click, not twice", () => {

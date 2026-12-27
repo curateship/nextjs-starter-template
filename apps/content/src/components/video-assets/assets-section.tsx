@@ -465,7 +465,13 @@ function AssetCardButton({
         onRightClick(event.clientX, event.clientY)
       }}
     >
-      <button type="button" className={cn("grid gap-1.5 rounded-md text-left", focusRing)} aria-pressed={open} onClick={tick ? tick.onToggle : onOpen}>
+      <button
+        type="button"
+        className={cn("grid gap-1.5 rounded-md text-left", focusRing)}
+        aria-pressed={open}
+        aria-current={open && !tick ? "true" : undefined}
+        onClick={tick ? tick.onToggle : onOpen}
+      >
         <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-md bg-muted">
           {/* A picture that will not load shows the kind's icon, not the browser's broken-image box. */}
           <CoverImage

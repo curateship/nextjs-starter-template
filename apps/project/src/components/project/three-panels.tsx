@@ -17,6 +17,7 @@ import {
   usePanelToggle,
 } from "@/lib/layout/panel-collapse"
 import { sidePanelWidthsKey, useRememberedPanelLayout } from "@/lib/layout/panel-layout"
+import { useRightPanelOpens } from "@/lib/layout/right-panel-opens"
 import {
   DEFAULT_LEFT_PANEL_WIDTH,
   DEFAULT_RIGHT_PANEL_WIDTH,
@@ -57,6 +58,7 @@ export function ThreePanels({
   right,
   showMiddleFor,
   showRightFor,
+  keptRight,
   narrowTab,
   narrowStart = "middle",
   reopenInHeader = false,
@@ -74,9 +76,15 @@ export function ThreePanels({
   /**
    * The same for the right panel: each new value switches to its tab, and
    * going back to nothing returns to the middle panel's tab, as closing the
-   * project page's task does.
+   * project page's task does. On a wide screen each new value opens the right
+   * panel when it is shut, and so does a click on the task already open.
    */
   showRightFor?: string
+  /**
+   * The task the address keeps while the page shows its notes or milestones.
+   * Coming back to it leaves a shut right panel shut, since nobody clicked it.
+   */
+  keptRight?: string
   /** A fourth tab below 1280px, after the left panel's; the screen draws its content in no panel when wide. */
   narrowTab?: { label: string; content: React.ReactNode }
   /** The tab a narrow screen opens on; the site admin's My dashboard opens on its Daily card. */
@@ -104,6 +112,8 @@ export function ThreePanels({
     if (showRightFor) setNarrowView("right")
     else if (narrowView === "right") setNarrowView("middle")
   }
+  const [kept, setKept] = React.useState(keptRight)
+  if (keptRight !== kept) setKept(keptRight)
   const leftRef = React.useRef<PanelImperativeHandle | null>(null)
   const rightRef = React.useRef<PanelImperativeHandle | null>(null)
   const styling = useOptionalShellRuntime()?.config.styling
@@ -126,6 +136,16 @@ export function ThreePanels({
   const toggleRight = React.useCallback(() => fold(snapRight), [fold, snapRight])
   const leftDoubleClick = useBlankSpaceDoubleClick(toggleLeft)
   const rightDoubleClick = useBlankSpaceDoubleClick(toggleRight)
+  // A task clicked always shows, as a record does on the shell's dashboards.
+  const onMiddleClick = useRightPanelOpens({
+    panelRef: rightRef,
+    fold,
+    wide,
+    showNarrow: () => setNarrowView("right"),
+    recordId: showRightFor,
+    // A task just clicked is new to the address too, so it differs from the one kept there.
+    quiet: Boolean(showRightFor) && showRightFor === kept,
+  })
   const toggles = React.useMemo(
     () => ({
       left: toggleLeft,
@@ -160,6 +180,7 @@ export function ThreePanels({
               side === "middle" && middleGutterClassName
             )}
             inert={narrowView !== side}
+            onClickCapture={side === "middle" ? onMiddleClick : undefined}
           >
             {content}
           </WorkspacePanel>
@@ -200,7 +221,7 @@ export function ThreePanels({
         <ResizablePanel id="middle" defaultSize={`${middleWidth}%`} minSize="28%">
           {/* 24px at the middle's sides, its header and a table's first and last
               columns lining up (the shell's look since 8 Nov 2026). */}
-          <WorkspacePanel className={cn("relative flex flex-col", middleGutterClassName)}>
+          <WorkspacePanel className={cn("relative flex flex-col", middleGutterClassName)} onClickCapture={onMiddleClick}>
             {middle.content}
             {leftState.collapsed && !reopenInHeader ? (
               <PanelReopenTab side="left" label={left.showLabel} onClick={toggleLeft} />

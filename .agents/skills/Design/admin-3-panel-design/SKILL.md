@@ -610,6 +610,10 @@ header.
 - **No ×, never emptied by hand.** On arrival it shows the record last open, or
   the list's first. Only a list with no records leaves it empty, with a
   centred icon and one line.
+- **Shut, it opens for a record clicked in the middle**, another one or the one
+  already open (Tyler, 27 Dec 2026). `ThreePanels` does it; every row or card
+  marks the open one with `aria-current="true"`, and a cog gets
+  `{...SHOWS_RECORD}` (`src/lib/layout/right-panel-opens.ts`).
 - **It remembers the record, and a first visit lands on the first row**
   (Tyler, 6 Nov 2026, on the project page: "it should always land on the
   first task on the list"). Every page in this design wires it the same way:

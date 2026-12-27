@@ -72,6 +72,7 @@ export function PostCard({
     <button
       type="button"
       aria-pressed={open}
+      aria-current={open ? "true" : undefined}
       onClick={onOpen}
       onContextMenu={
         onRightClick

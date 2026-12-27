@@ -47,6 +47,7 @@ import {
   WaitingBadge,
   UnreadBadge,
 } from "@/components/project/task-bits"
+import { TaskNameField, useIsRenaming } from "@/components/project/task-rename"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -66,6 +67,7 @@ import {
   type TaskStatus,
   isOpenStatus,
 } from "@/lib/project/rules"
+import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { dueDayOf, todayKey } from "@/lib/project/dates"
 import type { DoingWarning } from "@/lib/project/doing-limit"
 import { splitRecentDone } from "@/lib/project/task-filters"
@@ -497,6 +499,7 @@ function LaneRow({
 }
 
 const CARD_CLASS = "grid w-full gap-2 rounded-lg border bg-card p-3 text-left text-sm shadow-xs"
+const OPEN_CARD_CLASS = "border-foreground ring-1 ring-foreground"
 
 function BoardColumn({
   id,
@@ -640,6 +643,7 @@ function BoardCard({
   showProject: boolean
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
+  const renaming = useIsRenaming(task.id)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     disabled: readOnly,
@@ -651,24 +655,32 @@ function BoardCard({
   return (
     // The card stays in the column as a faint placeholder while its copy follows the pointer.
     <li ref={setNodeRef} style={style} data-task-id={task.id} className={cn("group/card relative", isDragging && "opacity-40")}>
-      <button
-        type="button"
-        onClick={onOpen}
-        {...listeners}
-        {...attributes}
-        // dnd-kit names the card a draggable; it is a button that opens the task.
-        role="button"
-        aria-roledescription={readOnly ? undefined : "draggable task"}
-        aria-current={open || undefined}
-        className={cn(
-          CARD_CLASS,
-          "hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-          open && "border-foreground ring-1 ring-foreground"
-        )}
-      >
-        <CardContent task={task} roomForMenu={Boolean(actions)} showProject={showProject} />
-      </button>
-      {actions ? (
+      {renaming ? (
+        // A button can't hold a field, so the card is a plain box while its name is typed over.
+        <div className={cn(CARD_CLASS, open && OPEN_CARD_CLASS)}>
+          <CardContent task={task} name={<TaskNameField task={task} />} showProject={showProject} />
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onOpen}
+          {...listeners}
+          {...attributes}
+          // dnd-kit names the card a draggable; it is a button that opens the task.
+          role="button"
+          aria-roledescription={readOnly ? undefined : "draggable task"}
+          aria-current={open || undefined}
+          {...SHOWS_RECORD}
+          className={cn(
+            CARD_CLASS,
+            "hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            open && OPEN_CARD_CLASS
+          )}
+        >
+          <CardContent task={task} roomForMenu={Boolean(actions)} showProject={showProject} />
+        </button>
+      )}
+      {actions && !renaming ? (
         // Beside the card's button rather than in it: a button can't hold another.
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
@@ -713,10 +725,13 @@ function BoardCard({
  */
 function CardContent({
   task,
+  name,
   roomForMenu = false,
   showProject = false,
 }: {
   task: TaskCard
+  /** Drawn in place of the title, while it is typed over. */
+  name?: React.ReactNode
   roomForMenu?: boolean
   showProject?: boolean
 }) {
@@ -724,16 +739,18 @@ function CardContent({
   const slipping = task.dueMoves >= DUE_MOVED_MANY && isOpenStatus(task.status)
   return (
     <>
-      <span
-        className={cn(
-          "font-medium break-words",
-          task.priority === "low" && "text-muted-foreground",
-          // Clear of the "..." in the card's corner.
-          roomForMenu && "pr-6"
-        )}
-      >
-        {task.title}
-      </span>
+      {name ?? (
+        <span
+          className={cn(
+            "font-medium break-words",
+            task.priority === "low" && "text-muted-foreground",
+            // Clear of the "..." in the card's corner.
+            roomForMenu && "pr-6"
+          )}
+        >
+          {task.title}
+        </span>
+      )}
       {showProject ? <span className="-mt-1 truncate text-xs text-muted-foreground">{task.projectName}</span> : null}
       {chips ? (
         <span className="flex flex-wrap items-center gap-1">

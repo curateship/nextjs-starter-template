@@ -133,6 +133,7 @@ export function ProjectPaneColumns({
       middle={panels.middle}
       right={panels.right?.content ?? null}
       rightOpen={Boolean(panels.showRightFor)}
+      rightId={panels.showRightFor}
       rightLabel={panels.right?.showLabel ?? ""}
       reopenInHeader
     >

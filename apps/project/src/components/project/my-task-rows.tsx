@@ -27,6 +27,7 @@ import {
 import { HeadingAddButton, HeadingFoldButton } from "@/components/project/task-list-heading"
 import { FOLDING_HEADING_CLASS, foldOnHeadingClick } from "@/lib/project/heading-fold"
 import { TaskBulkBar, type BulkTargets } from "@/components/project/task-bulk-bar"
+import { TaskNameField, useIsRenaming } from "@/components/project/task-rename"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -34,6 +35,7 @@ import { changeTasks, type BulkOutcome, type TaskCard } from "@/lib/api/project/
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { reportBulkOutcome } from "@/lib/project/bulk-outcome"
 import { todayKey } from "@/lib/project/dates"
 import { HEADING_DROP, type ListDrop } from "@/lib/project/list-drop"
@@ -228,6 +230,9 @@ function GroupHeading({
   )
 }
 
+/** A row's name with its marks, then its due date and status. */
+const ROW_PARTS = "flex min-w-0 flex-1 items-center gap-3 text-left"
+
 function Row({
   task,
   open,
@@ -252,6 +257,44 @@ function Row({
     ? { transform: `translate3d(0, ${transform.y}px, 0)`, transition }
     : undefined
   const slipping = task.dueMoves >= DUE_MOVED_MANY && isOpenStatus(task.status)
+  const renaming = useIsRenaming(task.id)
+  const parts = (
+    <>
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="flex min-w-0 items-center">
+          <SlideBar on={open} />
+          {renaming ? (
+            <TaskNameField task={task} />
+          ) : (
+            <span className={cn("truncate font-medium", task.priority === "low" && "text-muted-foreground")}>
+              {task.title}
+            </span>
+          )}
+        </span>
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+          <span className="truncate">{task.projectName}</span>
+          <PriorityMark priority={task.priority} />
+          {slipping ? <TintChip color="amber">Date moved {task.dueMoves} times</TintChip> : null}
+          <WaitingOnChip waitingOn={task.waitingOn} />
+          {task.waiting ? <WaitingBadge /> : null}
+          <ReviewBadge review={task.review} />
+          <PickedDaysBadge pickedDays={task.pickedDays} status={task.status} />
+          <SnoozedBadge until={task.snoozedUntil} today={todayKey()} />
+          <UnreadBadge count={task.unread} />
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-3 text-sm">
+        {task.dueDate ? (
+          <DueDate dueDate={task.dueDate} dueAt={task.dueAt} status={task.status} className="max-sm:hidden" />
+        ) : null}
+        <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-muted px-2 text-xs font-medium">
+          <StatusDot status={task.status} />
+          {TASK_STATUS_LABEL[task.status]}
+        </span>
+        <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
+      </span>
+    </>
+  )
 
   return (
     <li
@@ -273,44 +316,22 @@ function Row({
         className="size-5 rounded-full"
       />
       {/* The rest of the row is one button that opens the task, and with my
-          own order the handle that drags it. */}
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-current={open || undefined}
-        {...(canDrag ? { ...listeners, ...attributes, role: "button", "aria-roledescription": "draggable task" } : {})}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <span className="grid min-w-0 flex-1 gap-1">
-          <span className="flex min-w-0 items-center">
-            <SlideBar on={open} />
-            <span className={cn("truncate font-medium", task.priority === "low" && "text-muted-foreground")}>
-              {task.title}
-            </span>
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            <span className="truncate">{task.projectName}</span>
-            <PriorityMark priority={task.priority} />
-            {slipping ? <TintChip color="amber">Date moved {task.dueMoves} times</TintChip> : null}
-            <WaitingOnChip waitingOn={task.waitingOn} />
-            {task.waiting ? <WaitingBadge /> : null}
-            <ReviewBadge review={task.review} />
-            <PickedDaysBadge pickedDays={task.pickedDays} status={task.status} />
-            <SnoozedBadge until={task.snoozedUntil} today={todayKey()} />
-            <UnreadBadge count={task.unread} />
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-3 text-sm">
-          {task.dueDate ? (
-            <DueDate dueDate={task.dueDate} dueAt={task.dueAt} status={task.status} className="max-sm:hidden" />
-          ) : null}
-          <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-muted px-2 text-xs font-medium">
-            <StatusDot status={task.status} />
-            {TASK_STATUS_LABEL[task.status]}
-          </span>
-          <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
-        </span>
-      </button>
+          own order the handle that drags it. A button can't hold a field, so
+          it is a plain box while the name is typed over. */}
+      {renaming ? (
+        <div className={ROW_PARTS}>{parts}</div>
+      ) : (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-current={open || undefined}
+          {...SHOWS_RECORD}
+          {...(canDrag ? { ...listeners, ...attributes, role: "button", "aria-roledescription": "draggable task" } : {})}
+          className={cn(ROW_PARTS, "rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none")}
+        >
+          {parts}
+        </button>
+      )}
     </li>
   )
 }

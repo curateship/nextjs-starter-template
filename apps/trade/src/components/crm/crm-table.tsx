@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table"
 import { initialsFor } from "@/lib/crm/inbox-time"
 import { pressSlideClassName } from "@/lib/layout/press-motion"
+import { SHOWS_RECORD, TICKS_ROW } from "@/lib/layout/right-panel-opens"
 import { cn } from "@/lib/utils"
 
 /** Whether the table showing has its end column of open buttons. */
@@ -303,6 +304,7 @@ export function CrmTableRow({
   // With less motion asked for, it opens at once.
   const presses = React.useContext(RowPress)
   const withActions = React.useContext(CrmTableActions)
+  const ticks = Boolean(tick?.shown && !tick.none)
   // This row's own mark, made once, which the table holds while it is pressed.
   const [token] = React.useState(() => ({}))
   const shownOpen = presses?.pressed ? presses.pressed === token : open
@@ -352,7 +354,8 @@ export function CrmTableRow({
         "[&_[data-row-name]]:text-muted-foreground [&_[data-row-name]]:transition-colors hover:[&_[data-row-name]]:text-foreground",
         shownOpen && "[&_[data-row-name]]:text-foreground"
       )}
-      rowAction={tick?.shown && !tick.none ? tick.onToggle : press}
+      rowAction={ticks ? tick?.onToggle : press}
+      {...(ticks ? TICKS_ROW : null)}
       onContextMenu={(event) => {
         if (!onRightClick) return
         const selected = window.getSelection()
@@ -378,6 +381,8 @@ export function CrmTableRow({
             size="icon-sm"
             aria-label={cog?.label ?? `Open ${label}`}
             onClick={cog ? cog.onPress : press}
+            // The cog itself shows the row on the right; another picture in its place has a job of its own.
+            {...(cog?.icon ? null : SHOWS_RECORD)}
           >
             {cog?.icon ?? <SettingsIcon className="size-4" />}
           </Button>

@@ -54,6 +54,7 @@ import { useClientPage } from "@/lib/hooks/use-client-page"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { compareOrphans, orphanKey, problemLabel, type OrphanSort } from "@/lib/media/media-orphans"
 import { getMediaUploadError, mediaAccept } from "@/lib/media/media-upload"
 import { isUploadCancelled } from "@/lib/media/upload-in-parts"
@@ -1102,6 +1103,7 @@ function Tile({
         className="relative block aspect-[3/4] w-full bg-muted"
         aria-label={`Open ${label}`}
         onClick={tick ? tick.onToggle : onOpen}
+        {...(tick ? null : SHOWS_RECORD)}
       >
         {children}
         <span className="absolute top-2 left-2 rounded bg-background/90 px-1.5 py-0.5 text-[10px] capitalize">

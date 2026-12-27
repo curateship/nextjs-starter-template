@@ -20,7 +20,7 @@ import { useCrmFrame, type CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
-import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
+import { EnterCardsOnDoubleClick, EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { CARD_GROUPS, CardGroup } from "@/components/content-app/content-grid"
 import { DraftCard } from "@/components/content-app/draft-grid-card"
 import { ContentLayoutSwitch, projectDrafts, useContentLayout } from "@/components/content-app/content-layout"
@@ -818,7 +818,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
           {!draftOf || sorting ? (
             drafts.error ? <ErrorRow message={drafts.error} onRetry={drafts.retry} className="p-4" /> : <LoadingRow label={`Reading its ${words.many}`} />
           ) : rows.length ? (
-            <div className={CARD_GROUPS}>
+            <EnterCardsOnDoubleClick className={CARD_GROUPS}>
               {/* The table's order and search under each status, as a project's Content draws them. Carousels have the
                   same statuses; a thumbnail has none of its own, so its list has no heading. */}
               {statusGroups.map((group) => (
@@ -836,7 +836,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
                   ))}
                 </CardGroup>
               ))}
-            </div>
+            </EnterCardsOnDoubleClick>
           ) : (
             <p className="p-4 text-sm text-muted-foreground">
               {narrowed ? `No ${words.many} match that.` : `No ${words.many} here yet. Click New ${words.one} to make one.`}

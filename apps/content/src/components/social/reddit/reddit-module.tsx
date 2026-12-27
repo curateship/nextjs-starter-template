@@ -1069,6 +1069,7 @@ export function RedditModule({
           // Below 1280px the post takes the screen once one is open, and only on
           // a tab of posts: Today and Sent have nothing open beside them.
           rightOpen={Boolean(selectedFind) && isFindsTab(tab)}
+          rightId={selectedFind}
           onCloseRight={() => setSelectedFind(null)}
           rightLabel="Show the post and your comment"
         >

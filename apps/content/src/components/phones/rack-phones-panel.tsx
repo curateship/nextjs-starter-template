@@ -32,6 +32,7 @@ import { bannedOnWords } from "@/lib/bans/options"
 import { LABEL_DOT } from "@/lib/browser/sorting"
 import { signedInWords } from "@/lib/browser/wording"
 import { formatTimeAgo } from "@/lib/format/format-time"
+import { SHOWS_RECORD, TICKS_ROW } from "@/lib/layout/right-panel-opens"
 import { PHONE_KIND_WORDS, PHONE_KINDS, PHONE_STATUS_WORDS, systemWords } from "@/lib/phones/options"
 import {
   describeRackFilters,
@@ -653,6 +654,7 @@ function PhoneRows({
                     className="group"
                     aria-current={phone.id === openId ? "true" : undefined}
                     rowAction={() => (selecting ? toggle(phone.id) : onOpen(phone.id))}
+                    {...(selecting ? TICKS_ROW : null)}
                   >
                     {selecting ? (
                       <TableCell column="select">
@@ -671,6 +673,7 @@ function PhoneRows({
                         <button
                           type="button"
                           className="truncate text-left text-sm font-medium group-hover:underline"
+                          {...SHOWS_RECORD}
                           onClick={() => (selecting ? toggle(phone.id) : onOpen(phone.id))}
                         >
                           {phone.name}

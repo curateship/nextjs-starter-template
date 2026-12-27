@@ -234,6 +234,7 @@ export function ProjectWorkspace({
                 ? undefined
                 : openTaskId
         }
+        keptRight={openTaskId}
         left={{
           label: "Details",
           showLabel: "Show the project details",

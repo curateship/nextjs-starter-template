@@ -40,6 +40,7 @@ import {
   StatusCellMenu,
   type ProjectChoice,
 } from "@/components/project/task-cell-menus"
+import { TaskNameField, useIsRenaming } from "@/components/project/task-rename"
 import {
   SelectAllTableHead,
   SortableTableHeader,
@@ -62,6 +63,7 @@ import type { TaskCard } from "@/lib/api/project/tasks"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { todayKey } from "@/lib/project/dates"
 import { HEADING_DROP, type ListDrop } from "@/lib/project/list-drop"
 import { TASK_STATUSES, priorityRank, type ProjectColor } from "@/lib/project/rules"
@@ -504,6 +506,8 @@ function TaskRow({
     ? { transform: `translate3d(0, ${transform.y}px, 0)`, transition }
     : undefined
 
+  const renaming = useIsRenaming(task.id)
+
   return (
     <TableRow
       ref={setNodeRef}
@@ -543,14 +547,18 @@ function TaskRow({
             </button>
           ) : null}
           {editable ? <StatusCellMenu task={task} look="dot" /> : <StatusDot status={task.status} />}
-          <span className="flex min-w-0 items-center">
+          <span className={cn("flex min-w-0 items-center", renaming && "min-w-48 flex-1")}>
             <SlideBar on={open} />
-            <span
-              data-row-name=""
-              className={cn("truncate font-medium text-muted-foreground", task.priority === "low" && "text-muted-foreground/70")}
-            >
-              {task.title}
-            </span>
+            {renaming ? (
+              <TaskNameField task={task} />
+            ) : (
+              <span
+                data-row-name=""
+                className={cn("truncate font-medium text-muted-foreground", task.priority === "low" && "text-muted-foreground/70")}
+              >
+                {task.title}
+              </span>
+            )}
           </span>
           <UnreadBadge count={task.unread} />
           {task.waiting ? <WaitingBadge /> : null}
@@ -606,6 +614,7 @@ function TaskRow({
           size="icon-sm"
           aria-label={`Open ${task.title}`}
           onClick={onOpen}
+          {...SHOWS_RECORD}
         >
           <SettingsIcon className="size-4" />
         </Button>

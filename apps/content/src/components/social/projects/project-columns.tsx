@@ -15,6 +15,7 @@ import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlankSpaceDoubleClick, usePanelCollapsed, usePanelFold, usePanelToggle } from "@/lib/layout/panel-collapse"
 import { sidePanelWidthsKey, useRememberedPanelLayout } from "@/lib/layout/panel-layout"
+import { useRightPanelOpens } from "@/lib/layout/right-panel-opens"
 import { clampSidePanelWidth, DEFAULT_LEFT_PANEL_WIDTH, DEFAULT_RIGHT_PANEL_WIDTH } from "@/lib/layout/styling-values"
 import { useWideScreen } from "@/lib/layout/wide-screen"
 import { cn } from "@/lib/utils"
@@ -70,6 +71,7 @@ export function ProjectColumns({
   middle,
   right,
   rightOpen,
+  rightId,
   rightLabel,
   onCloseRight,
   reopenInHeader = false,
@@ -83,6 +85,13 @@ export function ProjectColumns({
    * it below 1280px. Leave out anything that opened by itself.
    */
   rightOpen: boolean
+  /**
+   * The id of what was opened in the right column by a press, from the
+   * address rather than from what has loaded, so a reload is not a press. A
+   * new one opens the column when it is shut, as a click on the row already
+   * open does (`useRightPanelOpens`).
+   */
+  rightId?: string | null
   /** The tab that brings the right column back once it is shut. */
   rightLabel: string
   /**
@@ -155,6 +164,13 @@ export function ProjectColumns({
   const rightDoubleClick = useBlankSpaceDoubleClick(toggleRight)
   // The side headers' collapse buttons and the middle header's reopen
   // buttons work through these, as in the shell's frame.
+  const onMiddleClick = useRightPanelOpens({
+    panelRef: rightRef,
+    fold,
+    wide: desktop,
+    showNarrow: hasRight ? () => setNarrowView("right") : undefined,
+    recordId: rightId,
+  })
   const toggles = React.useMemo(
     () => ({ left: toggleLeft, right: toggleRight, leftCollapsed: leftState.collapsed, rightCollapsed: rightState.collapsed }),
     [toggleLeft, toggleRight, leftState.collapsed, rightState.collapsed]
@@ -181,6 +197,7 @@ export function ProjectColumns({
             key={column}
             className={cn(narrowView === column ? "flex min-w-0 flex-1 flex-col" : "hidden", column === "middle" && [middleGutterClassName, "[&_td[colspan]]:whitespace-normal", MIDDLE_TABLES])}
             inert={narrowView !== column}
+            onClickCapture={column === "middle" ? onMiddleClick : undefined}
           >
             {column === "middle" ? <KeptScroll>{middle}</KeptScroll> : column === "left" ? left : right}
           </WorkspacePanel>
@@ -220,7 +237,10 @@ export function ProjectColumns({
 
           <ResizablePanel id="middle" defaultSize={`${middleWidth}%`} minSize="28%">
             {/* 24px at the middle's sides, its header and a table's first and last columns lining up. */}
-            <WorkspacePanel className={cn("relative flex min-h-0 flex-col [&_td[colspan]]:whitespace-normal", MIDDLE_TABLES, middleGutterClassName)}>
+            <WorkspacePanel
+              className={cn("relative flex min-h-0 flex-col [&_td[colspan]]:whitespace-normal", MIDDLE_TABLES, middleGutterClassName)}
+              onClickCapture={onMiddleClick}
+            >
               {/* Each list comes back scrolled where it was left (coming-back.md). */}
               <KeptScroll>{middle}</KeptScroll>
               {hasLeft && leftState.collapsed && !reopenInHeader ? (

@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { useShutRightPanel } from "@/components/shared/three-panels"
 import { ErrorRow } from "@/components/ui/error-row"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
@@ -16,7 +17,10 @@ const WALK_COLOURS = [
  * Every walk of a project on one Google map (`workspace/docs/route-map.md`),
  * the Map choice beside Grid and List on its Content list. Each walk is its
  * route's line in its own colour, with its name in the list under the map.
- * Pressing a line or a name picks that video, as pressing its card does.
+ * Pressing a line or a name picks that video, as pressing its card does. With
+ * the right panel shut, pressing the walk already picked opens the panel
+ * (Tyler, 27 Dec 2026). The map does it itself, since the frame hears no click
+ * on a line Google drew.
  */
 export function WalksMap({
   routes,
@@ -33,9 +37,11 @@ export function WalksMap({
   const [maps, setMaps] = React.useState<{ api: GoogleMapsApi; map: GoogleMap } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [tries, setTries] = React.useState(0)
-  const pick = React.useRef(onPick)
+  const openRight = useShutRightPanel()
+  const press = (videoId: string) => (openRight && videoId === pickedId ? openRight() : onPick(videoId))
+  const pressed = React.useRef(press)
   React.useEffect(() => {
-    pick.current = onPick
+    pressed.current = press
   })
 
   React.useEffect(() => {
@@ -86,7 +92,7 @@ export function WalksMap({
         strokeWeight: picked ? 7 : 4,
       })
       line.setOptions({ zIndex: picked ? 2 : 1 })
-      line.addListener("click", () => pick.current(route.videoId))
+      line.addListener("click", () => pressed.current(route.videoId))
       return line
     })
     return () => {
@@ -113,7 +119,7 @@ export function WalksMap({
             <button
               type="button"
               className={cn("flex items-center gap-2 rounded-sm text-sm", focusRing, route.videoId === pickedId ? "font-medium" : "text-muted-foreground")}
-              onClick={() => onPick(route.videoId)}
+              onClick={() => press(route.videoId)}
               aria-pressed={route.videoId === pickedId}
             >
               <span className="size-2.5 shrink-0 rounded-full" style={{ background: WALK_COLOURS[index % WALK_COLOURS.length] }} />

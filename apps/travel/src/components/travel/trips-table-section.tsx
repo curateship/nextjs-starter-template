@@ -19,7 +19,7 @@ import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton, useShutRightPanel } from "@/components/shared/three-panels"
 import { RatingValue } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
 import { CountryFlag } from "@/components/travel/country-flag"
@@ -65,6 +65,11 @@ const NO_MATCH: Record<TripTab, string> = {
   past: "No past trips match.",
   archived: "No archived trips match.",
   bin: "No trips in the Bin match.",
+}
+
+/** Hands the table whether the right panel is shut, which only what is drawn inside the frame can read. */
+function InsideFrame({ children }: { children: (rightShut: boolean) => React.ReactNode }) {
+  return children(useShutRightPanel() !== null)
 }
 
 /**
@@ -215,12 +220,14 @@ export function TripsTableSection({
   /**
    * A press on a trip's row: the first shows it on the right, and one on the
    * trip already there opens its page (Tyler, 18 Dec 2026: "When a trip is
-   * selected, clicking on it again opens up the trip page"). A trip in the
-   * Bin has no page.
+   * selected, clicking on it again opens up the trip page"). With the right
+   * panel shut, a press on that trip shows it first (the frame opens the
+   * panel; Tyler, 27 Dec 2026), and the next opens its page. A trip in the Bin
+   * has no page.
    */
-  const pressTrip = (trip: TripListRow) => {
+  const pressTrip = (trip: TripListRow, rightShut: boolean) => {
     if (trip.id !== openId) pick(trip.id)
-    else if (!wide && pressedId !== trip.id) setPressedId(trip.id)
+    else if (rightShut || (!wide && pressedId !== trip.id)) setPressedId(trip.id)
     else if (!trip.deletedAt) openTripPage(trip)
   }
 
@@ -298,13 +305,15 @@ export function TripsTableSection({
           { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => void binTrips([trip]) },
         ]
 
-  const middle = (
+  const middle = (rightShut: boolean) => (
     <div
       className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card"
-      // A press leaves the cursor on the row, so Enter there is a second press.
+      // A press leaves the cursor on the row, so Enter there is a second press; with the right panel shut it goes in.
       onKeyDown={(event) => {
         if (event.key !== "Enter" || massSelect || !openTrip) return
-        if (event.target instanceof HTMLTableRowElement && event.target.getAttribute("aria-current") === "true") pressTrip(openTrip)
+        if (!(event.target instanceof HTMLTableRowElement) || event.target.getAttribute("aria-current") !== "true") return
+        if (rightShut && !openTrip.deletedAt) openTripPage(openTrip)
+        else pressTrip(openTrip, rightShut)
       }}
     >
       <CrmListHeader
@@ -499,7 +508,7 @@ export function TripsTableSection({
                     open={trip.id === openId}
                     label={trip.name}
                     tick={{ shown: massSelect, ticked: selection.selected.has(trip.id), onToggle: () => selection.toggle(trip.id) }}
-                    onOpen={() => pressTrip(trip)}
+                    onOpen={() => pressTrip(trip, rightShut)}
                     onRightClick={readOnly ? undefined : (x, y) => setRightClick({ id: trip.id, x, y })}
                   >
                     <MainCell
@@ -576,7 +585,7 @@ export function TripsTableSection({
     ids,
     showMiddleFor: `${tab}|${q}|${tag}`,
     showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
-    middle,
+    middle: <InsideFrame>{middle}</InsideFrame>,
     right: {
       label: "Trip",
       showLabel: "Show the trip",

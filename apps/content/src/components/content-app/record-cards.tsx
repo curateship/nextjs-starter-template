@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
+import { EnterCardsOnDoubleClick, useCardDoubleClick } from "@/components/content-app/enter-on-double-click"
 import { RecordPictureTile } from "@/components/content-app/record-picture"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -21,7 +22,9 @@ export function RecordCardGrid({ empty, children }: { empty: React.ReactNode; ch
       {empty ? (
         <div className="p-4 pl-6 text-sm text-muted-foreground">{empty}</div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 p-3 pl-5">{children}</div>
+        <EnterCardsOnDoubleClick className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 p-3 pl-5">
+          {children}
+        </EnterCardsOnDoubleClick>
       )}
     </ScrollArea>
   )
@@ -57,6 +60,7 @@ export function RecordCard({
   /** The card's facts, each a line of its own. */
   children: React.ReactNode
 }) {
+  const doubleClickEnters = useCardDoubleClick()
   return (
     <div
       className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60", tick?.ticked && "bg-accent/60")}
@@ -68,8 +72,12 @@ export function RecordCard({
       <button
         type="button"
         aria-pressed={open}
-        onClick={tick ? tick.onToggle : onOpen}
-        onDoubleClick={tick ? undefined : onEnter}
+        aria-current={open && !tick ? "true" : undefined}
+        onClick={() => {
+          if (tick) return tick.onToggle()
+          doubleClickEnters(onEnter)
+          onOpen()
+        }}
         className={cn("grid min-w-0 gap-1.5 rounded-md text-left select-none", focusRing)}
       >
         <RecordPictureTile name={name} picture={picture} size="card" />

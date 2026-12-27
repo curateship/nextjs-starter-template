@@ -1,7 +1,7 @@
-import * as React from "react"
-
 import { CardPicture, CardWords, GRID_CARD_BUTTON, gridCardClass } from "@/components/content-app/content-grid"
 import { DRAFT_ICONS, draftMeasure, DraftPicture, draftShape, type ContentDraft } from "@/components/content-app/content-layout"
+import { useCardDoubleClick } from "@/components/content-app/enter-on-double-click"
+import { useShutRightPanel } from "@/components/shared/three-panels"
 import { Checkbox } from "@/components/ui/checkbox"
 
 /**
@@ -16,9 +16,10 @@ import { Checkbox } from "@/components/ui/checkbox"
  *
  * A click on the card already picked opens its editor, as a List row does
  * (Tyler, 8 Dec 2026: "clicking on a item thats alreacy selected should open
- * the link"; `enter-on-double-click.tsx`). The second click of a double click
- * is left to the double click, and a double click on the picked card, whose
- * first click has already gone in, does not go in again.
+ * the link"; `enter-on-double-click.tsx`), unless the right panel is shut,
+ * when it shows the card there. The second click of a double click is left to
+ * the double click, which `EnterCardsOnDoubleClick` takes. A double click on
+ * the picked card, whose first click has already gone in, does not go in again.
  */
 export function DraftCard({
   draft,
@@ -41,8 +42,8 @@ export function DraftCard({
   const Icon = DRAFT_ICONS[draft.kind]
   // Nothing on its timeline and no thumbnail made for it: the box says so in place of a picture and a length.
   const bare = draft.kind === "video" && draft.durationMs <= 0 && !draft.thumbnail && !draft.thumbnailUrl
-  // Whether the first click of the click under way went in.
-  const wentIn = React.useRef(false)
+  const rightShut = useShutRightPanel() !== null
+  const doubleClickEnters = useCardDoubleClick()
   return (
     <div
       className={gridCardClass({ open, ticked: Boolean(tick?.ticked) })}
@@ -56,22 +57,15 @@ export function DraftCard({
         type="button"
         className={GRID_CARD_BUTTON}
         aria-pressed={open}
+        aria-current={open && !tick ? "true" : undefined}
         onClick={(event) => {
           if (tick) return tick.onToggle()
           // The second click of a double click: the double click decides.
           if (event.detail > 1) return
-          wentIn.current = open && !!onEnter
-          if (wentIn.current) onEnter?.()
-          else onOpen()
+          if (open && onEnter && !rightShut) return onEnter()
+          if (onEnter) doubleClickEnters(onEnter)
+          onOpen()
         }}
-        onDoubleClick={
-          tick
-            ? undefined
-            : () => {
-                if (wentIn.current) return
-                onEnter?.()
-              }
-        }
       >
         <CardPicture
           shape={bare ? null : draftShape(draft)}

@@ -62,6 +62,34 @@ All of them are in `src/components/shared/`.
   table of its own, and padding it moved the candles 24px right of the
   arrows drawn over them (Tyler, 11 Nov 2026: "the arrow is floating outside
   of its trade candle").
+- **A record clicked in the middle opens a shut right panel** (Tyler, 27 Dec
+  2026: "if the right panel is collapsed and I click on the middle table item
+  then the right panel should open up and not stay hidden. This is a problem
+  for shell and all apps"). It opens for another record and for the one
+  already open. `useRightPanelOpens` in `src/lib/layout/right-panel-opens.ts`
+  does it for `ThreePanels`, and for the frames Project and Content keep of
+  their own; Trade's trading page has its own `showDetails`.
+  - It stays shut for a record nobody clicked: the one in the address on a
+    reload, and the first row a dashboard opens by itself. It also stays shut
+    for a row's other buttons, for a click that ticks the row, and for a row
+    that goes to a page of its own.
+  - A click on the open record changes nothing in the address, so the frame
+    finds it by its mark. A list of an app's own sets `aria-current="true"` on
+    the open row or card, only while a click on it opens something. A cog, or
+    a name drawn as a button inside the row, also gets `{...SHOWS_RECORD}`,
+    and a row whose click ticks it gets `{...TICKS_ROW}`. `CrmTableRow` does
+    all three.
+  - A list whose second click goes into the record shows a shut panel first
+    (Travel's trips and Content's drafts). It asks `useShutRightPanel()`,
+    which is what opens the panel while it is shut and null otherwise. Only
+    something drawn inside the frame can ask: in the component that draws the
+    frame the answer is always null.
+  - What the frame can't hear, such as a line on Content's walks map, calls
+    what `useShutRightPanel()` returns.
+  - The panel opening narrows the middle, so the second click of a double
+    click can land on another row or card. A list that takes a double click
+    remembers what the first click landed on (`TaskRenameArea` in Project,
+    `EnterOnDoubleClick` and `EnterCardsOnDoubleClick` in Content).
 - **One frame for a dashboard of sections.** The Admin dashboard and the CRM
   each keep one `ThreePanels` while their section changes; a section draws
   its middle in place, its record into a spot in the right panel through a
@@ -92,8 +120,8 @@ All of them are in `src/components/shared/`.
   record that is no longer in the list gives way to the first row, while a
   link's own `?open=` is left alone even when it is on another page. Both
   moves replace the address, so Back still leaves the page. The record it
-  opens by itself does not switch a narrow screen to the right panel. The
-  open record has to be `?open=` and `showRightFor` its id, which is how
+  opens by itself does not switch a narrow screen to the right panel or open
+  a shut one. The open record has to be `?open=` and `showRightFor` its id, which is how
   Contacts already worked. A screen that loads its list itself, rather than
   in the route's loader, passes `ready: false` while the rows shown still
   belong to the address before the last change. The first row waits for it,

@@ -77,7 +77,7 @@ import { ARCHIVE_KIND_LABELS, BIN_DAYS, binGoneWords, fileSizeText, SHORT_ASPECT
 import { archiveFilterCount, type ArchiveSearch } from "@/lib/archive/search"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
-import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
+import { EnterCardsOnDoubleClick, EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { CARD_GROUPS, CardGroup, CardPicture, CardWords, GRID_CARD_BUTTON, gridCardClass } from "@/components/content-app/content-grid"
 import { DraftCard } from "@/components/content-app/draft-grid-card"
@@ -703,7 +703,7 @@ export function ArchiveItemsPanel({
           />
           </div>
         ) : (
-          <div className={CARD_GROUPS}>
+          <EnterCardsOnDoubleClick className={CARD_GROUPS}>
             {/* Biggest first says it is measuring, and why the order did not change if it could not (Polish/13 Part 37). */}
             {biggest && draftVideoIds.length && sizes.error ? (
               <ErrorRow message={sizes.error} onRetry={sizes.retry} />
@@ -725,7 +725,7 @@ export function ArchiveItemsPanel({
                     </CardGroup>
                   ))
               : null}
-          </div>
+          </EnterCardsOnDoubleClick>
         )}
       </ScrollArea>
 
@@ -1302,7 +1302,13 @@ function ArchiveCardButton({
         onRightClick(event.clientX, event.clientY)
       }}
     >
-      <button type="button" className={GRID_CARD_BUTTON} aria-pressed={open} onClick={selecting ? onTick : onOpen}>
+      <button
+        type="button"
+        className={GRID_CARD_BUTTON}
+        aria-pressed={open}
+        aria-current={open && !selecting ? "true" : undefined}
+        onClick={selecting ? onTick : onOpen}
+      >
         <CardPicture
           shape={item.aspect || null}
           corner={

@@ -21,6 +21,7 @@ import {
   TaskSelectButton,
 } from "@/components/project/task-header-controls"
 import { TaskList } from "@/components/project/task-list"
+import { TaskRenameArea } from "@/components/project/task-rename"
 import { PointAnchor, TaskRightClickMenu } from "@/components/project/task-right-click"
 import { TaskTimeline } from "@/components/project/task-timeline"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -637,7 +638,8 @@ export function ProjectTasksPanel({
         <ProjectFiles projectId={page.project.id} onOpenTask={onOpenTask} onOpenChat={() => setView("chat")} />
       ) : (
         // List, Board, Calendar and Timeline, and the empty space under them, take a right-click.
-        <div
+        <TaskRenameArea
+          readOnly={readOnly}
           className="flex min-h-0 flex-1 flex-col"
           onPointerDown={(event) => {
             if (event.button === 2) rightPress.current = pickedWordsUnder(event.target)
@@ -655,6 +657,7 @@ export function ProjectTasksPanel({
             <TaskCalendar
               tasks={filtered}
               milestones={page.milestones}
+              openTaskId={openTaskId}
               readOnly={readOnly || busy}
               onOpenTask={onOpenTask}
               onDueDate={(task, dueDate) => void changeDueDate(task, dueDate)}
@@ -664,6 +667,7 @@ export function ProjectTasksPanel({
               tasks={filtered}
               groups={grouped?.groups}
               groupsOf={grouped?.groupsOf ?? noGroups}
+              openTaskId={openTaskId}
               readOnly={readOnly || busy}
               onOpenTask={onOpenTask}
               onDates={(task, dates) => void changeDates(task, dates)}
@@ -743,11 +747,13 @@ export function ProjectTasksPanel({
               }
             />
           )}
-        </div>
+        </TaskRenameArea>
       )}
       {taskMenu ? (
         <TaskRightClickMenu
           at={taskMenu}
+          task={taskMenu.task}
+          today={todayKey()}
           onClose={() => setTaskMenu(null)}
           canDelete={canDelete(taskMenu.task)}
           onDuplicate={() => void duplicate(taskMenu.task)}

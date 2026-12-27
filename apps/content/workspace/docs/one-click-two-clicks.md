@@ -60,6 +60,13 @@ right and that is all, as before.
   Tracker's Projects table goes into a project on its open row's first
   press, and the project's channels draw under the pointer: the second press
   used to open the channel there (`enter-on-double-click.tsx`).
+- **With the right panel shut, a click shows it first** (Tyler, 27 Dec 2026:
+  "if the right panel is collapsed and I click on the middle table item then
+  the right panel should open up and not stay hidden"). A click on the row or
+  card already picked opens the panel, and the next click goes in. The Map's
+  walks do the same, from a walk's line or its name. A double click still goes
+  straight in, to the row or card its first click landed on: the panel opening
+  moves the others, and another one can be under the second click.
 - **A draft picked with one click is in the address**, `?draft=<id>`, so a
   reload or Back shows it again. Pressing an Archive item, or another kind
   or status in the header, lets it go. With no draft picked and no item
@@ -74,7 +81,9 @@ Content's `EnterOnDoubleClick`
 (`src/components/content-app/enter-on-double-click.tsx`), and each row
 carries a small mark naming it (`rowMark(id)`). A double click anywhere on a
 row but its own controls goes in. The cards of Content's grid are Content's
-own, so a draft card takes the double click itself (`DraftCard`'s `onEnter`).
+own, so the box around them takes their double click
+(`EnterCardsOnDoubleClick`, in the same file), with each card's `onEnter` as
+the way in: drafts (`DraftCard`), and projects and flows (`RecordCard`).
 
 The grid's draft cards and the Map's walks follow the rows' second press
 too: a click on the card or walk already picked opens its editor (Tyler,
