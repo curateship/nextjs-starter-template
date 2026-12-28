@@ -38,6 +38,7 @@ vi.mock("@/components/crm/record-frame", () => ({
 }))
 
 import { NewVideos } from "@/components/content-app/channel-tracker/new-videos"
+import { VideoPopupProvider } from "@/components/content-app/channel-tracker/video-player"
 import { useProjectReads } from "@/components/content-app/channel-tracker/project-reads"
 import { newAtLastRead, minuteOfTimeBox, clockWords, timeBoxValue } from "@/lib/content-app/channel-tracker/new-videos"
 import { readToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
@@ -98,7 +99,11 @@ async function mount(node: React.ReactNode) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root?.render(<TooltipProvider>{node}</TooltipProvider>))
+  await act(async () => root?.render(
+    <TooltipProvider>
+      <VideoPopupProvider place="new">{node}</VideoPopupProvider>
+    </TooltipProvider>
+  ))
 }
 /** A card's picture, which plays its video. */
 const picture = (title: string) => [...document.querySelectorAll("main button")].find((each) => each.textContent?.startsWith(`Watch ${title} in a popup`)) as HTMLElement

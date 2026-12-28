@@ -23,7 +23,7 @@ import { db, type CustomShellDb } from "@/server/db"
  */
 
 /** A video on the New videos tab, with the channel it is from and when that was read, for its New chip. */
-export type NewVideo = Omit<TallyVideo, "subtitleLines" | "subtitleLanguages" | "timestamps"> & {
+export type NewVideo = TallyVideo & {
   channel: { tallyId: string; title: string; avatarUrl: string | null } & ChannelReads
 }
 

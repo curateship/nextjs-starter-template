@@ -5,13 +5,11 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   formatDollars,
-  type KindTotals,
   type TallyVideo,
   type VideoKind,
   type VideoMoney,
 } from "@/lib/content-app/channel-tracker/tally"
 import { formatDateTime } from "@/lib/format/format-time"
-import { formatCount } from "@/lib/viral/creators"
 import { cn } from "@/lib/utils"
 import { ProjectChoice } from "@/components/content-app/record-picture"
 
@@ -91,8 +89,7 @@ export function ProjectSelect({
 
 /**
  * A tracker's Rating as its number on a grey pill (Tyler, 29 Nov 2026: "Dont put 10 of 10. Put "10" with a bg"),
- * or "-" for the sample and a channel or account with nothing read. YT Channel Tracker's and IG Account Tracker's
- * lists both draw it.
+ * or "-" for the sample and an account with nothing read. The account trackers' lists draw it.
  */
 export function RatingBadge({ rating }: { rating: { rating: number } | undefined }) {
   if (!rating) return <span>-</span>
@@ -103,19 +100,14 @@ export function RatingBadge({ rating }: { rating: { rating: number } | undefined
   )
 }
 
-/** An Effort (a channel's, a video's or a month's) on the Rating's grey pill, or "-" with none. */
-export function effortPill(effort: { effort: number } | null | undefined): { rating: number } | undefined {
-  return effort ? { rating: effort.effort } : undefined
-}
-
-/** A row of figures in one box, each a small label over its number. */
+/** Figures in one faint grey box (Tyler, 28 Dec 2026: "make faint light gray bg"), each a small label over its number. */
 export function Figures({ items, className }: { items: { label: string; value: string }[]; className?: string }) {
   return (
-    <dl className={cn("grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2 rounded-lg border p-2", className)}>
+    <dl className={cn("grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2 rounded-lg border bg-muted/50 p-2", className)}>
       {items.map((item) => (
-        <div key={item.label} className="grid gap-0.5 px-1 py-0.5">
+        <div key={item.label} className="grid content-start gap-0.5 px-1 py-0.5">
           <dt className="text-xs text-muted-foreground">{item.label}</dt>
-          <dd className="truncate text-sm font-medium tabular-nums">{item.value}</dd>
+          <dd className="text-sm font-medium break-words tabular-nums">{item.value}</dd>
         </div>
       ))}
     </dl>
@@ -156,12 +148,6 @@ export const NO_CPM_LINE = "Type a CPM for long videos or Shorts in the ⋮, und
 export function totalDollars(dollars: Record<VideoKind, number | null>) {
   const known = Object.values(dollars).filter((value): value is number => value !== null)
   return known.length ? known.reduce((sum, value) => sum + value, 0) : null
-}
-
-/** "120 videos · 8.2m views". */
-export function sideLine(totals: KindTotals, kind: VideoKind) {
-  const side = totals[kind]
-  return `${side.videos.toLocaleString("en-US")} ${side.videos === 1 ? "video" : "videos"} · ${formatCount(side.views)} views`
 }
 
 const ROUGH_MONTH = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", year: "numeric" })

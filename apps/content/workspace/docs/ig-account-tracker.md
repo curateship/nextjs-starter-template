@@ -498,8 +498,7 @@ saved account ahead of it.
   Instagram hid are left out of the sum. The followers are the newest
   run's.
 - **Rating by engagement (Part 9):** the best account is 10, half its
-  engagement is a 5, and nothing goes under 1 (`igRatings`), as YT Channel
-  Tracker's Rating does. The sample and an account with nothing read show
+  engagement is a 5, and nothing goes under 1 (`igRatings`). The sample and an account with nothing read show
   "-".
 - **Follower growth (Part 10):** every run keeps followers, following and the
   post count. The summary says the change since about a week ago: "+1,240

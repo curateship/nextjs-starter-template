@@ -51,7 +51,7 @@ type FigureColumn = Exclude<Column, "project">
 
 /**
  * The columns the ⋮ can hide; the project's name always shows. Three short figures fit beside a name of 12
- * letters from a 512px middle, so all three come in together, as the channel list's Rating does.
+ * letters from a 512px middle, so all three come in together.
  */
 const FIGURE_COLUMNS: ReadonlyArray<{ key: FigureColumn; label: string; className: string }> = [
   { key: "channels", label: "Channels", className: "hidden md:hidden @lg:table-cell" },

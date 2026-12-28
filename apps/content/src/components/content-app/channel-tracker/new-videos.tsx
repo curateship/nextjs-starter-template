@@ -5,7 +5,7 @@ import { NewestHeader, useNewest } from "@/components/content-app/channel-tracke
 import type { ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
 import { ChannelAvatar, Figures, postedWords } from "@/components/content-app/channel-tracker/tally-parts"
 import { NewChip, VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
-import { useVideoPopup, VideoPlayer, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
+import { useWatchVideo, VideoPlayer, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
 import { useContentLayout } from "@/components/content-app/content-layout"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -57,7 +57,7 @@ export function NewVideos({
     keys: [projectId, version],
     searched: "titles",
   })
-  const { watch, popup } = useVideoPopup(false)
+  const watch = useWatchVideo(false)
   const daily = Boolean(reads.state?.daily)
   const isNew = (video: NewVideo) => newAtLastRead(video.postedAt, video.channel, daily)
 
@@ -140,7 +140,6 @@ export function NewVideos({
           {foot}
         </>
       )}
-      {popup}
     </>
   )
 

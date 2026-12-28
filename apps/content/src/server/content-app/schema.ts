@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm"
 import { bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 
-import type { EffortFacts } from "@/lib/content-app/channel-tracker/effort"
 import type { DailyTracker } from "@/lib/content-app/channel-tracker/new-videos"
 import { DEFAULT_LONG_CPM, DEFAULT_SHORTS_CPM, type KindTotals, type TallyReadBy, type TallyVideoDetail, type VideoKind } from "@/lib/content-app/channel-tracker/tally"
 import type { IgFormats, IgKindTotals, IgProfile, IgReadKind, IgRunKind, PostKind, TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
@@ -140,8 +139,6 @@ export const contentChannelTallyRuns = pgTable(
     units: integer("units").notNull(),
     /** With the YouTube key, or without one through yt-dlp (Part 43). */
     readBy: varchar("read_by", { length: 10 }).$type<TallyReadBy>().notNull().default("key"),
-    /** The sums its Effort is worked out from (`drizzle/0295`); null for runs from before Effort. */
-    effort: jsonb("effort").$type<EffortFacts>(),
   },
   (table) => [
     index("content_channel_tally_runs_tally_idx").on(table.tallyId, table.ranAt),
@@ -188,22 +185,10 @@ export const contentChannelTallyVideos = pgTable(
     detail: varchar("detail", { length: 10 }).$type<TallyVideoDetail>().notNull().default("exact"),
     /** Its place on its tab, newest first, from a read without a key (`drizzle/0268`); null otherwise. */
     tabPlace: integer("tab_place"),
-    /**
-     * Its effort facts (`drizzle/0295`, `effort.ts`), each null until known: the lines of the subtitle file the
-     * channel uploaded and how many languages it uploaded (0 with none), and the description's timestamps.
-     */
-    subtitleLines: integer("subtitle_lines"),
-    subtitleLanguages: integer("subtitle_languages"),
-    timestamps: integer("timestamps"),
-    /** When it was read in full for its effort facts, or tried and YouTube would not show it. */
-    effortReadAt: timestamp("effort_read_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.tallyId, table.videoId] }),
     index("content_channel_tally_videos_waiting_idx").on(table.tallyId, table.postedAt).where(sql`${table.detail} = 'waiting'`),
-    index("content_channel_tally_videos_effort_owed_idx")
-      .on(table.tallyId, table.postedAt)
-      .where(sql`${table.kind} = 'long' AND ${table.effortReadAt} IS NULL AND (${table.subtitleLines} IS NULL OR ${table.timestamps} IS NULL)`),
     check("content_channel_tally_videos_detail_check", sql`${table.detail} IN ('exact', 'waiting', 'rough', 'month', 'skipped')`),
   ]
 )

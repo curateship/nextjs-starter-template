@@ -3,7 +3,6 @@ import { z } from "zod"
 
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
-import { TALLY_RATINGS, type TallyRatingMode } from "@/lib/content-app/channel-tracker/tally"
 import {
   deleteTallies,
   listTallies,
@@ -33,7 +32,6 @@ import { DAILY_TIME } from "@/lib/content-app/channel-tracker/daily-time"
 import { NEW_VIDEOS_MOST, type DailyTime, type ProjectReadsState } from "@/lib/content-app/channel-tracker/new-videos"
 import { VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
-import { getTallyRatingMode, saveTallyRatingMode } from "@/server/viral/settings"
 
 export type { NewVideo, NewVideosPage, TallyListRow, TallyRun, TallyView }
 
@@ -206,22 +204,4 @@ const deleteFn = createServerFn({ method: "POST" })
 
 export function removeTallies(ids: string[]) {
   return deleteFn({ data: { ids } })
-}
-
-const ratingFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .handler(async (): Promise<TallyRatingMode> => getTallyRatingMode())
-
-/** What the Rating column measures (Settings → YouTube): views for the effort, or views only. */
-export function loadTallyRatingMode() {
-  return ratingFn()
-}
-
-const saveRatingFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ mode: z.enum(TALLY_RATINGS) }))
-  .handler(async ({ data }) => saveTallyRatingMode(data.mode))
-
-export function saveTallyRating(mode: TallyRatingMode) {
-  return saveRatingFn({ data: { mode } })
 }

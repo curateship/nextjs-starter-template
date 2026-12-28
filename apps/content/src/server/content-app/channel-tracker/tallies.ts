@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm"
 
 import { readChannelInput, CHANNEL_INPUT_ERROR, type ChannelLookup } from "@/lib/content-app/channel-tracker/channel-input"
-import { effortList, effortFacts, effortMeasures, NO_EFFORT_FACTS, type EffortFacts, type EffortList } from "@/lib/content-app/channel-tracker/effort"
 import {
   DEFAULT_WATCHED_OUT_OF_100,
   CPM_MAX,
@@ -24,8 +23,6 @@ import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { findChannel, readChannelVideos, unitsToRead, type ChannelFound, type ChannelRead } from "@/server/content-app/channel-tracker/read-channel"
 import {
-  countSubtitleLines,
-  KEYLESS_BLOCKED_MESSAGE,
   KeylessReadError,
   readChannelKeyless,
   readVideoKeyless,
@@ -88,8 +85,6 @@ export type TallyListRow = {
   /** Whether any video on each side is past YouTube's bar; a side with none reads "Not monetized". */
   monetized: Record<VideoKind, boolean>
   runs: number
-  /** The sums its Effort is worked out from, over its long videos (`effort.ts`). */
-  effort: EffortFacts
   /** Pinned to the top of the list. */
   pinned: boolean
   /** The notes typed about the channel; null while a pasted channel is not known yet (`notesOf`). */
@@ -106,8 +101,6 @@ export type TallyRun = {
   split: "lists" | "length"
   units: number
   readBy: TallyReadBy
-  /** The sums its Effort is worked out from, as the run left them; null for runs from before Effort. */
-  effort: EffortFacts | null
 }
 
 /** One tally opened: the channel, its money boxes, every video the newest run read, and every run. */
@@ -143,8 +136,6 @@ export type TallyView = {
   movedTo: string | null
   /** Whether the channel's page showed a Join button at the last read; null until one could read it. */
   joinButton: boolean | null
-  /** Every saved channel's measure on each Effort check, which a check is ranked on (`effortList`); null while no channel's is known. */
-  effortList: EffortList | null
   /** The videos pinned to the top of the list. One the newest run missed is here too, and comes back with the video. */
   pinnedVideos: string[]
   /** The notes typed about the channel; null while a pasted channel is not known yet (`notesOf`). */
@@ -319,45 +310,12 @@ async function writeRunRows(
       split: facts.split,
       units: facts.units,
       readBy: facts.readBy,
-      effort: rowsEffort(rows),
     })
     await tx.delete(contentChannelTallyVideos).where(eq(contentChannelTallyVideos.tallyId, tallyId))
     for (let start = 0; start < rows.length; start += 500) {
       await tx.insert(contentChannelTallyVideos).values(rows.slice(start, start + 500).map((row) => ({ ...row, tallyId })))
     }
   })
-}
-
-/** A run's Effort sums, from the videos it holds. */
-function rowsEffort(rows: readonly VideoRow[]): EffortFacts {
-  return effortFacts(
-    rows.map((row) => ({
-      kind: row.kind,
-      durationSeconds: row.durationSeconds,
-      subtitleLines: row.subtitleLines ?? null,
-      subtitleLanguages: row.subtitleLanguages ?? null,
-      timestamps: row.timestamps ?? null,
-    }))
-  )
-}
-
-/**
- * A video's effort facts after a read with the key (`effortOfItem`): its
- * timestamps are new, and so is "no subtitles". When the channel has
- * subtitles on it, the lines and languages an earlier full read counted stay
- * (with when they were read); with none counted yet they wait for one.
- */
-export function keyedEffort(
-  read: Pick<TallyVideo, "subtitleLines" | "subtitleLanguages" | "timestamps">,
-  was: Pick<KnownVideo, "subtitleLines" | "subtitleLanguages" | "timestamps" | "effortReadAt"> | undefined
-): Pick<VideoRow, "subtitleLines" | "subtitleLanguages" | "timestamps" | "effortReadAt"> {
-  const kept = read.subtitleLines === null && was !== undefined && was.subtitleLines !== null && (was.subtitleLanguages ?? 0) > 0
-  return {
-    timestamps: read.timestamps ?? was?.timestamps ?? null,
-    subtitleLines: kept ? was.subtitleLines : read.subtitleLines,
-    subtitleLanguages: kept ? was.subtitleLanguages : read.subtitleLanguages,
-    effortReadAt: kept ? was.effortReadAt : null,
-  }
 }
 
 /** The channel's Join button for a run's write, left out when the page could not be read so the last answer stays. */
@@ -381,8 +339,6 @@ async function writeRun(
   known: readonly KnownVideo[] = []
 ) {
   const sideOf = new Map(known.map((row) => [row.videoId, row.kind]))
-  // Refresh everything reads no known videos for their sides, but their effort facts still carry over.
-  const stored = new Map((known.length ? known : await knownVideos(tallyId, database)).map((row) => [row.videoId, row]))
   const listed: VideoRow[] = read.videos.map((video) => ({
     tallyId,
     videoId: video.id,
@@ -395,7 +351,6 @@ async function writeRun(
     comments: video.comments,
     postedAt: new Date(video.postedAt),
     detail: "exact",
-    ...keyedEffort(video, stored.get(video.id)),
   }))
   const rows = read.whole ? listed : carryKnown(listed, known, () => false)
   const capped = read.capped || (!read.whole && (await lastRunCapped(tallyId, database)))
@@ -428,11 +383,6 @@ export function quickRows(quick: QuickRead, known: readonly KnownVideo[], at: Da
   // never today, where it would fill the newest months and the newest 200.
   const dated = quick.videos.flatMap((video) => (video.postedAt ? [Date.parse(video.postedAt)] : []))
   const undatedAt = dated.length ? new Date(Math.min(...dated)) : at
-  // Effort facts a full read found stay with the video, whatever this read knows of it.
-  const effortOf = (videoId: string): Pick<VideoRow, "subtitleLines" | "subtitleLanguages" | "timestamps" | "effortReadAt"> => {
-    const was = stored.get(videoId)
-    return { subtitleLines: was?.subtitleLines ?? null, subtitleLanguages: was?.subtitleLanguages ?? null, timestamps: was?.timestamps ?? null, effortReadAt: was?.effortReadAt ?? null }
-  }
   const rows = quick.videos.map((video): VideoRow => {
     if (video.full) {
       // Read in full during the quick read, to date the Shorts around it.
@@ -449,7 +399,6 @@ export function quickRows(quick: QuickRead, known: readonly KnownVideo[], at: Da
         postedAt: video.full.postedAt ? new Date(video.full.postedAt) : undatedAt,
         detail: "exact",
         tabPlace: placeOf.get(video.id) ?? null,
-        ...effortOf(video.id),
       }
     }
     const was = exact.get(video.id)
@@ -468,7 +417,6 @@ export function quickRows(quick: QuickRead, known: readonly KnownVideo[], at: Da
       postedAt: was?.postedAt ?? found?.postedAt ?? (video.postedAt ? new Date(video.postedAt) : (stored.get(video.id)?.postedAt ?? undatedAt)),
       detail: was ? "exact" : found ? "month" : "rough",
       tabPlace: placeOf.get(video.id) ?? null,
-      ...effortOf(video.id),
     }
   })
   const all = carryKnown(rows, known, (kind) => quick.whole.includes(kind))
@@ -767,7 +715,7 @@ export async function listTallies(ownerId: string, database: CustomShellDb = db)
   const ids = rows.map((row) => row.id)
   // Each side's counts are added up by the database. Only a tally with a CPM needs its videos one by one, for the money.
   const priced = rows.filter((row) => row.longCpm !== null || row.shortsCpm !== null).map((row) => row.id)
-  const [sums, videos, runCounts, names, efforts] = await Promise.all([
+  const [sums, videos, runCounts, names] = await Promise.all([
     database
       .select({
         tallyId: contentChannelTallyVideos.tallyId,
@@ -797,7 +745,6 @@ export async function listTallies(ownerId: string, database: CustomShellDb = db)
       .where(inArray(contentChannelTallyRuns.tallyId, ids))
       .groupBy(contentChannelTallyRuns.tallyId),
     projectNames(ownerId, database),
-    effortSums(ids, database),
   ])
   const totalsByTally = new Map<string, KindTotals>()
   for (const sum of sums) {
@@ -832,50 +779,10 @@ export async function listTallies(ownerId: string, database: CustomShellDb = db)
       dollars: moneyTotals(own, byVideo, money),
       monetized: monetizedSides(own, byVideo),
       runs: runs.get(row.id) ?? 0,
-      effort: efforts.get(row.id) ?? NO_EFFORT_FACTS,
       pinned: row.pinnedAt !== null,
       notes: notesOf(row),
     }
   })
-}
-
-/** A video whose effort facts are all known (`effortKnown`), as the database asks it. */
-const EFFORT_KNOWN = sql`${contentChannelTallyVideos.durationSeconds} > 0 and ${contentChannelTallyVideos.subtitleLines} is not null and ${contentChannelTallyVideos.subtitleLanguages} is not null and ${contentChannelTallyVideos.timestamps} is not null`
-
-/** Each tally's Effort sums over its long videos (`effortFacts`), added up by the database. */
-async function effortSums(ids: readonly string[], database: CustomShellDb): Promise<Map<string, EffortFacts>> {
-  if (!ids.length) return new Map()
-  const rows = await database
-    .select({
-      tallyId: contentChannelTallyVideos.tallyId,
-      long: sql<number>`count(*)::int`,
-      known: sql<number>`count(*) filter (where ${EFFORT_KNOWN})::int`,
-      seconds: sql<number>`coalesce(sum(${contentChannelTallyVideos.durationSeconds}) filter (where ${EFFORT_KNOWN}), 0)::float8`,
-      lines: sql<number>`coalesce(sum(${contentChannelTallyVideos.subtitleLines}) filter (where ${EFFORT_KNOWN}), 0)::float8`,
-      timestamps: sql<number>`coalesce(sum(${contentChannelTallyVideos.timestamps}) filter (where ${EFFORT_KNOWN}), 0)::float8`,
-      languages: sql<number>`coalesce(sum(${contentChannelTallyVideos.subtitleLanguages}) filter (where ${EFFORT_KNOWN}), 0)::float8`,
-    })
-    .from(contentChannelTallyVideos)
-    .where(and(inArray(contentChannelTallyVideos.tallyId, [...ids]), eq(contentChannelTallyVideos.kind, "long")))
-    .groupBy(contentChannelTallyVideos.tallyId)
-  return new Map(rows.map(({ tallyId, ...facts }) => [tallyId, facts]))
-}
-
-/**
- * Every saved channel's measure on each Effort check (`effortList`), the sample left
- * out: what a tally opened and every run measure against, so they agree with
- * the list.
- */
-async function savedEffortList(ownerId: string, database: CustomShellDb = db): Promise<EffortList | null> {
-  const saved = await database
-    .select({ id: contentChannelTallies.id })
-    .from(contentChannelTallies)
-    .where(and(eq(contentChannelTallies.ownerId, ownerId), isNotNull(contentChannelTallies.savedAt), eq(contentChannelTallies.isSample, false)))
-  const sums = await effortSums(
-    saved.map((row) => row.id),
-    database
-  )
-  return effortList([...sums.values()].map(effortMeasures))
 }
 
 /**
@@ -901,11 +808,10 @@ export async function projectMedianViews(ownerId: string, database: CustomShellD
 /** One tally opened, saved or not: the channel, every video and every run. */
 export async function loadTally(ownerId: string, id: string, database: CustomShellDb = db): Promise<TallyView> {
   const row = await ownedTally(ownerId, id, database)
-  const [videos, runs, names, list, pins] = await Promise.all([
+  const [videos, runs, names, pins] = await Promise.all([
     database.select().from(contentChannelTallyVideos).where(eq(contentChannelTallyVideos.tallyId, id)),
     database.select().from(contentChannelTallyRuns).where(eq(contentChannelTallyRuns.tallyId, id)).orderBy(asc(contentChannelTallyRuns.ranAt)),
     projectNames(ownerId, database),
-    savedEffortList(ownerId, database),
     database.select({ videoId: contentChannelTallyPins.videoId }).from(contentChannelTallyPins).where(eq(contentChannelTallyPins.tallyId, id)),
   ])
   const settled = new Set<string>()
@@ -942,9 +848,6 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
       postedAt: video.postedAt.toISOString(),
       roughDate: video.detail !== "exact",
       monthKnown: video.tabPlace === null ? video.detail === "exact" || video.detail === "month" : settled.has(video.videoId),
-      subtitleLines: video.subtitleLines,
-      subtitleLanguages: video.subtitleLanguages,
-      timestamps: video.timestamps,
     })),
     runs: runs.map((run) => ({
       id: run.id,
@@ -956,7 +859,6 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
       split: run.split,
       units: run.units,
       readBy: run.readBy,
-      effort: run.effort,
     })),
     reading: isReading(row),
     readProgress: row.readWantedAt ? row.readProgress : 0,
@@ -965,7 +867,6 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
     exact: exactProgress(row, videos, runs[runs.length - 1]?.readBy ?? null),
     movedTo: row.movedToId,
     joinButton: row.joinButton,
-    effortList: list,
     pinnedVideos: pins.map((pin) => pin.videoId),
     notes: notesOf(row),
   }
@@ -1140,7 +1041,7 @@ export const QUICK_READS_AT_ONCE = 2
  */
 export async function keylessTallyTick(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp, fetchFn: typeof fetch = fetch): Promise<void> {
   void (await startQuickReads(at, database, run, fetchFn))
-  await readOneVideoInFull(at, database, run, fetchFn)
+  await readOneVideoInFull(at, database, run)
 }
 
 /** Claims the waiting quick reads and starts them, answering the reads under way, which the tick does not wait for. */
@@ -1246,10 +1147,9 @@ export async function quickRead(tally: ContentChannelTallyRow, database: CustomS
  * tally whose turn it is, or one that finds an older month. Tallies take turns
  * by when one of theirs was last read. A video YouTube will not show
  * (private, removed, members only) stays rough. A refusal of the server
- * itself stops that tally's read until its next run. With none of those to
- * do, the pass fills in a long video's effort facts (`readEffortTurn`).
+ * itself stops that tally's read until its next run.
  */
-export async function readOneVideoInFull(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp, fetchFn: typeof fetch = fetch): Promise<void> {
+export async function readOneVideoInFull(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp): Promise<void> {
   const [tally] = await database
     .select({ id: contentChannelTallies.id })
     .from(contentChannelTallies)
@@ -1262,83 +1162,28 @@ export async function readOneVideoInFull(at: Date = now(), database: CustomShell
     )
     .orderBy(sql`${contentChannelTallies.exactReadAt} asc nulls first`)
     .limit(1)
-  if (tally) {
-    await database.update(contentChannelTallies).set({ exactReadAt: at }).where(eq(contentChannelTallies.id, tally.id))
-    const [video] = await database
-      .select({ videoId: contentChannelTallyVideos.videoId })
-      .from(contentChannelTallyVideos)
-      .where(and(eq(contentChannelTallyVideos.tallyId, tally.id), eq(contentChannelTallyVideos.detail, "waiting")))
-      .orderBy(desc(contentChannelTallyVideos.postedAt))
-      .limit(1)
-    if (video) return readInFull(tally.id, video.videoId, at, database, run, fetchFn)
-    // Its newest are all read: its turn goes to finding its older videos' months.
-    if (await findMonthFor(tally.id, at, database, run, fetchFn)) return
-  }
-  await readEffortTurn(at, database, run, fetchFn)
-}
-
-/**
- * Old videos fill in by themselves (Tyler, 7 Dec 2026, picking "Old videos
- * fill in by themselves"). Get new videos and the weekly run never read old
- * videos again, so a saved tally would know the effort of new uploads alone.
- * A pass with no other video to read takes one long video still owed its
- * effort facts, newest first, from the saved tally whose turn it is, and
- * reads it in full. Run again keeps its two choices (Tyler, 5 Dec 2026). Like
- * every background YouTube read, only with `VIRAL_WATCH_ENABLED=1`. A tally
- * YouTube refused waits for its next run, as its own reads do.
- */
-async function readEffortTurn(at: Date, database: CustomShellDb, run: YtDlp, fetchFn: typeof fetch): Promise<void> {
-  if (!backgroundReadsEnabled()) return
-  const [tally] = await database
-    .select({ id: contentChannelTallies.id })
-    .from(contentChannelTallies)
-    .where(
-      and(
-        isNotNull(contentChannelTallies.savedAt),
-        eq(contentChannelTallies.isSample, false),
-        isNull(contentChannelTallies.readWantedAt),
-        or(isNull(contentChannelTallies.readErrorAt), lt(contentChannelTallies.readErrorAt, contentChannelTallies.lastRunAt)),
-        sql`exists (select 1 from ${contentChannelTallyVideos} v where v.tally_id = ${contentChannelTallies.id} and ${EFFORT_OWED_V})`
-      )
-    )
-    .orderBy(sql`${contentChannelTallies.exactReadAt} asc nulls first`)
-    .limit(1)
   if (!tally) return
   await database.update(contentChannelTallies).set({ exactReadAt: at }).where(eq(contentChannelTallies.id, tally.id))
   const [video] = await database
     .select({ videoId: contentChannelTallyVideos.videoId })
     .from(contentChannelTallyVideos)
-    .where(and(eq(contentChannelTallyVideos.tallyId, tally.id), EFFORT_OWED))
+    .where(and(eq(contentChannelTallyVideos.tallyId, tally.id), eq(contentChannelTallyVideos.detail, "waiting")))
     .orderBy(desc(contentChannelTallyVideos.postedAt))
     .limit(1)
-  if (video) await readInFull(tally.id, video.videoId, at, database, run, fetchFn)
+  // Its newest are all read: its turn goes to finding its older videos' months.
+  if (!video) return findMonthFor(tally.id, at, database, run)
+  await readInFull(tally.id, video.videoId, at, database, run)
 }
 
-/** A long video still owed a full read for its effort facts: not tried yet, and its subtitles or timestamps not known. */
-const EFFORT_OWED = sql`${contentChannelTallyVideos.kind} = 'long' and ${contentChannelTallyVideos.effortReadAt} is null and (${contentChannelTallyVideos.subtitleLines} is null or ${contentChannelTallyVideos.timestamps} is null)`
-/** The same, inside a query that names the videos `v`. */
-const EFFORT_OWED_V = sql.raw(`v.kind = 'long' and v.effort_read_at is null and (v.subtitle_lines is null or v.timestamps is null)`)
-
 /**
- * One video read in full and written exactly, with its effort facts: its
- * timestamps, its subtitle languages, and for a long video with subtitles the
- * lines of one subtitle file. One YouTube will not show is marked skipped
- * (a video a read with the key already knows exactly keeps its numbers) and
- * never asked for again; a refusal of the server itself stops the tally's
- * reads until its next run.
+ * One video read in full and written exactly. One YouTube will not show is
+ * marked skipped and never asked for again; a refusal of the server itself
+ * stops the tally's reads until its next run.
  */
-async function readInFull(tallyId: string, videoId: string, at: Date, database: CustomShellDb, run: YtDlp, fetchFn: typeof fetch): Promise<void> {
+async function readInFull(tallyId: string, videoId: string, at: Date, database: CustomShellDb, run: YtDlp): Promise<void> {
   const here = and(eq(contentChannelTallyVideos.tallyId, tallyId), eq(contentChannelTallyVideos.videoId, videoId))
   try {
     const full = await readVideoKeyless(videoId, run)
-    const [row] = await database.select({ kind: contentChannelTallyVideos.kind }).from(contentChannelTallyVideos).where(here).limit(1)
-    const long = row?.kind === "long"
-    // Lines are counted on long videos alone, the only ones Effort reads. A file that would not open leaves them not known.
-    const counted = full.subtitleLanguages === 0 ? 0 : long && full.subtitleFile ? await countSubtitleLines(full.subtitleFile, fetchFn) : null
-    // YouTube refusing the file is YouTube refusing the server: the numbers read are kept, the video stays owed, and
-    // the tally's reads wait for its next run, as a refused video read does.
-    const refused = counted === "refused"
-    const lines = refused ? null : counted
     await database
       .update(contentChannelTallyVideos)
       .set({
@@ -1348,38 +1193,16 @@ async function readInFull(tallyId: string, videoId: string, at: Date, database: 
         ...(full.durationSeconds ? { durationSeconds: full.durationSeconds } : {}),
         likes: full.likes,
         comments: full.comments,
-        ...(full.timestamps !== null ? { timestamps: full.timestamps } : {}),
-        ...(full.subtitleLanguages !== null ? { subtitleLanguages: full.subtitleLanguages } : {}),
-        ...(lines !== null ? { subtitleLines: lines } : {}),
-        effortReadAt: refused ? null : at,
       })
       .where(here)
-    if (long) await refreshRunEffort(tallyId, database)
-    if (refused) await database.update(contentChannelTallies).set({ readError: KEYLESS_BLOCKED_MESSAGE, readErrorAt: at }).where(eq(contentChannelTallies.id, tallyId))
   } catch (error) {
     if (!(error instanceof KeylessReadError) || error.failure === "missing") throw error
     if (error.failure === "blocked") {
       await database.update(contentChannelTallies).set({ readError: error.message, readErrorAt: at }).where(eq(contentChannelTallies.id, tallyId))
       return
     }
-    await database
-      .update(contentChannelTallyVideos)
-      .set({ detail: sql`case when ${contentChannelTallyVideos.detail} = 'exact' then 'exact' else 'skipped' end`, effortReadAt: at })
-      .where(here)
+    await database.update(contentChannelTallyVideos).set({ detail: "skipped" }).where(here)
   }
-}
-
-/** The newest run's Effort sums, written again as the fill-in finds more, so its Runs row keeps up. */
-async function refreshRunEffort(tallyId: string, database: CustomShellDb) {
-  const [newest] = await database
-    .select({ id: contentChannelTallyRuns.id })
-    .from(contentChannelTallyRuns)
-    .where(eq(contentChannelTallyRuns.tallyId, tallyId))
-    .orderBy(desc(contentChannelTallyRuns.ranAt))
-    .limit(1)
-  if (!newest) return
-  const sums = await effortSums([tallyId], database)
-  await database.update(contentChannelTallyRuns).set({ effort: sums.get(tallyId) ?? NO_EFFORT_FACTS }).where(eq(contentChannelTallyRuns.id, newest.id))
 }
 
 /**
@@ -1387,9 +1210,9 @@ async function refreshRunEffort(tallyId: string, database: CustomShellDb) {
  * on its turns (Tyler, 29 Nov 2026: "It just needs to read each month
  * individually"): `planMonths` places every video between two read ones of
  * the same month, then one video it names is read in full. Long videos
- * first, then live streams, then Shorts. Says whether it read one.
+ * first, then live streams, then Shorts.
  */
-async function findMonthFor(tallyId: string, at: Date, database: CustomShellDb, run: YtDlp, fetchFn: typeof fetch): Promise<boolean> {
+async function findMonthFor(tallyId: string, at: Date, database: CustomShellDb, run: YtDlp): Promise<void> {
   for (const kind of ["long", "stream", "short"] as const) {
     const rows = await database
       .select({ videoId: contentChannelTallyVideos.videoId, detail: contentChannelTallyVideos.detail, postedAt: contentChannelTallyVideos.postedAt })
@@ -1404,8 +1227,7 @@ async function findMonthFor(tallyId: string, at: Date, database: CustomShellDb, 
         .where(and(eq(contentChannelTallyVideos.tallyId, tallyId), eq(contentChannelTallyVideos.videoId, done.videoId)))
     }
     if (!plan.read) continue
-    await readInFull(tallyId, plan.read, at, database, run, fetchFn)
-    return true
+    await readInFull(tallyId, plan.read, at, database, run)
+    return
   }
-  return false
 }

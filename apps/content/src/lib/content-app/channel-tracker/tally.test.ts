@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
 import {
-  bestDay,
-  channelRatings,
   kindTotals,
-  lengthBands,
   moneyByVideo,
   monetizedSides,
   moneyTotals,
@@ -14,7 +11,6 @@ import {
   readCpm,
   shortsOutOf100,
   sortVideos,
-  titleWordsThatWin,
   usualLength,
   videoOutlierTimes,
   videosInWindow,
@@ -43,9 +39,6 @@ function video(id: string, over: Partial<TallyVideo> = {}): TallyVideo {
     likes: 10,
     comments: 1,
     postedAt: "2099-06-01T15:00:00Z",
-    subtitleLines: null,
-    subtitleLanguages: null,
-    timestamps: null,
     ...over,
   }
 }
@@ -116,41 +109,9 @@ describe("the tally's sums", () => {
     expect(usualLength(videos, "short")).toBeNull()
   })
 
-  it("sorts long videos into length bands with their average views", () => {
-    const bands = lengthBands([
-      video("a", { durationSeconds: 300, views: 100 }),
-      video("b", { durationSeconds: 600, views: 1_000 }),
-      video("c", { durationSeconds: 660, views: 3_000 }),
-      video("d", { kind: "short", durationSeconds: 30, views: 9_999 }),
-    ])
-    expect(bands.map((band) => [band.key, band.videos, band.averageViews])).toEqual([
-      ["under8", 1, 100],
-      ["8to12", 2, 2_000],
-      ["12to20", 0, null],
-      ["20up", 0, null],
-    ])
-  })
-
   it("works out videos a week over the last 90 days", () => {
     const recent = Array.from({ length: 13 }, (_, index) => video(`s${index}`, { kind: "short", postedAt: "2099-06-15T00:00:00Z" }))
     expect(postingPace([...recent, video("old", { postedAt: "2098-01-01T00:00:00Z" })], AT)).toEqual({ long: 0, short: 1, stream: 0 })
-  })
-
-  it("names the best day only with enough videos, counting a day once it has two", () => {
-    const tuesdays = Array.from({ length: 6 }, (_, index) => video(`t${index}`, { postedAt: "2099-06-02T10:00:00Z", views: 5_000 }))
-    const mondays = Array.from({ length: 4 }, (_, index) => video(`m${index}`, { postedAt: "2099-06-01T10:00:00Z", views: 1_000 }))
-    const lucky = video("lucky", { postedAt: "2099-06-03T10:00:00Z", views: 1_000_000 })
-    expect(bestDay([...tuesdays, ...mondays, lucky], "long")).toEqual({ day: "Tuesday", averageViews: 5_000, videos: 6 })
-    expect(bestDay(tuesdays, "long")).toBeNull()
-  })
-
-  it("finds the words in the best titles that the rest use less", () => {
-    const best = Array.from({ length: 3 }, (_, index) => video(`b${index}`, { title: `Budget meal prep idea ${index}`, views: 100_000 }))
-    const rest = Array.from({ length: 9 }, (_, index) => video(`r${index}`, { title: `Morning routine vlog ${index}`, views: 1_000 }))
-    const words = titleWordsThatWin([...best, ...rest], "long").map((each) => each.word)
-    expect(words).toEqual(expect.arrayContaining(["budget", "meal", "prep", "idea"]))
-    expect(words).not.toContain("vlog")
-    expect(titleWordsThatWin(best, "long")).toEqual([])
   })
 
   it("sorts by the picked order, most viewed breaking ties", () => {
@@ -291,37 +252,14 @@ describe("is the channel monetized (Part 45)", () => {
   })
 })
 
-describe("channel ratings", () => {
+describe("average views a video", () => {
   const sides = (videos: number, views: number) => ({ long: { videos, views }, short: { videos: 0, views: 0 }, stream: { videos: 0, views: 0 } })
-
-  it("gives the most views a video 10 and measures every other against it, never under 1", () => {
-    const ratings = channelRatings([
-      { id: "best", isSample: false, totals: sides(100, 17_863_300) }, // 178,633 a video
-      { id: "half", isSample: false, totals: sides(100, 8_455_800) }, // 84,558 a video
-      { id: "close", isSample: false, totals: sides(100, 14_222_700) }, // 142,227 a video
-      { id: "small", isSample: false, totals: sides(100, 260_200) }, // 2,602 a video
-    ])
-    expect(ratings.get("best")).toEqual({ rating: 10, viewsPerVideo: 178_633, score: 178_633, effort: null, effortGuessed: false })
-    // 84,558 is 47 out of 100 of 178,633: a 5. 142,227 is 80 out of 100: an 8.
-    expect(ratings.get("half")?.rating).toBe(5)
-    expect(ratings.get("close")?.rating).toBe(8)
-    expect(ratings.get("small")?.rating).toBe(1)
-  })
 
   it("averages every view over every video, all sides, and has none with nothing read", () => {
     expect(viewsPerVideo({ long: { videos: 3, views: 900 }, short: { videos: 1, views: 100 }, stream: { videos: 0, views: 0 } })).toBe(250)
     expect(viewsPerVideo(sides(0, 0))).toBeNull()
   })
 
-  it("leaves out the sample and a channel with nothing read, and rates one channel alone 10", () => {
-    const ratings = channelRatings([
-      { id: "only", isSample: false, totals: sides(10, 5_000) },
-      { id: "sample", isSample: true, totals: sides(10, 99_000_000) },
-      { id: "unread", isSample: false, totals: sides(0, 0) },
-    ])
-    expect([...ratings.keys()]).toEqual(["only"])
-    expect(ratings.get("only")?.rating).toBe(10)
-  })
 })
 
 describe("YT outliers (Features task Part 1)", () => {

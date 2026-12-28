@@ -425,7 +425,7 @@ export function postsAWeek(posts: readonly Pick<IgPost, "kind" | "postedAt">[], 
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const
 
-/** A kind needs this many posts before a best day and hour are named, as YT Channel Tracker's best day does. */
+/** A kind needs this many posts before a best day and hour are named. */
 export const BEST_TIME_MIN_POSTS = 10
 
 /**

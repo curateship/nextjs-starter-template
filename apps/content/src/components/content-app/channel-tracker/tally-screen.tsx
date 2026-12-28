@@ -11,21 +11,17 @@ import {
   ExternalLinkIcon,
   EyeIcon,
   FilmIcon,
-  GaugeIcon,
+  FolderOpenIcon,
   HistoryIcon,
-  ListFilterIcon,
   ListVideoIcon,
   Loader2Icon,
   RadioIcon,
   SaveIcon,
   SmartphoneIcon,
-  SubtitlesIcon,
   ThumbsUpIcon,
   Trash2Icon,
   TrendingUpIcon,
   type LucideIcon,
-  ClapperboardIcon,
-  DollarSignIcon,
   TvIcon,
 } from "lucide-react"
 
@@ -99,7 +95,6 @@ import {
   VIDEO_KINDS,
   VIDEO_ORDER_LABELS,
   VIDEO_ORDERS,
-  usualLength,
   videoOutlierTimes,
   videosInWindow,
   videoUrl,
@@ -109,26 +104,15 @@ import {
   type VideoMoney,
   type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
-import { isOutlier, OUTLIER_TIMES, timesText } from "@/lib/content-app/outliers"
+import { timesText } from "@/lib/content-app/outliers"
 import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import {
   customRange,
-  EFFORT_GAP_LABELS,
-  EFFORT_GAPS,
   TALLY_PANE_LABELS,
   TALLY_PANES,
-  type EffortGap,
   type TallyPane,
   type ToolSearch,
 } from "@/lib/content-app/channel-tracker/tools-search"
-import {
-  EFFORT_CHECK_LABELS,
-  EFFORT_CHECKS,
-  outlierEffortWords,
-  outliersEffort,
-  videoEffort,
-  type EffortScore,
-} from "@/lib/content-app/channel-tracker/effort"
 import { formatDateTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -140,7 +124,6 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 import { ProjectChoice } from "@/components/content-app/record-picture"
-import { plural } from "@/lib/format/plural"
 
 /** Each choice's icon, for the dropdowns that show the icon alone on a phone. */
 const KIND_ICONS: Record<VideoKind, LucideIcon> = { long: FilmIcon, short: SmartphoneIcon, stream: RadioIcon }
@@ -151,10 +134,8 @@ const ORDER_ICONS: Record<VideoOrder, LucideIcon> = {
   likes: ThumbsUpIcon,
   earned: CircleDollarSignIcon,
   outlier: TrendingUpIcon,
-  effort: GaugeIcon,
   title: ArrowDownAZIcon,
 }
-const GAP_ICONS: Record<EffortGap | "all", LucideIcon> = { all: ListFilterIcon, subtitles: SubtitlesIcon, timestamps: ClockIcon }
 const PANE_ICONS: Record<TallyPane, LucideIcon> = { videos: ListVideoIcon, months: ChartColumnIcon, runs: HistoryIcon }
 const MEASURE_ICONS: Record<MonthMeasure, LucideIcon> = { videos: ListVideoIcon, views: EyeIcon, money: CircleDollarSignIcon }
 
@@ -266,19 +247,14 @@ function OpenTally({
   const range = addressRange ?? (!addressTime && "range" in lastTime ? lastTime.range : null)
   const timeframe = range ?? since
   const kind: VideoKind = search.kind ?? lastKind
-  // Effort is long videos' alone (Tyler, 7 Dec 2026: "Long videos only"): on Shorts and streams its sort and filter
-  // are not offered, and a sort or filter picked on long videos is set aside there.
-  const effortSide = kind === "long"
   // The sort last picked, on any tally, holds until another is (Tyler, 29 Nov 2026: "the filter should be saved to
   // the last filter"); one in the address, as a pasted link has, wins.
   const [lastOrder, setLastOrder] = useRememberedChoice<VideoOrder>("content-tally-order", "views", VIDEO_ORDERS)
-  const picked: VideoOrder = search.order ?? lastOrder
+  const order: VideoOrder = search.order ?? lastOrder
   const pickOrder = (next: VideoOrder) => {
     setLastOrder(next)
     setListSearch({ order: next === "views" ? undefined : next })
   }
-  const order: VideoOrder = picked === "effort" && !effortSide ? "views" : picked
-  const gap = effortSide ? search.gap : undefined
   const q = search.q ?? ""
   // A tally starts on the table, as Research's lists do; the switch still offers the grid.
   const [layout, setLayout] = useContentLayout("content-tally-layout", "list")
@@ -312,48 +288,23 @@ function OpenTally({
   const moneyMap = React.useMemo(() => moneyByVideo(tally.videos, money), [tally.videos, money])
   // Held against every video of its side, whatever the window, so a video is an outlier in every window alike.
   const outliers = React.useMemo(() => videoOutlierTimes(tally.videos), [tally.videos])
-  // Each long video's Effort ranked on the saved list, the same in every window.
-  const efforts = React.useMemo(() => new Map(tally.videos.map((video) => [video.id, videoEffort(video, tally.effortList)])), [tally.videos, tally.effortList])
   const inWindow = React.useMemo(() => videosInWindow(tally.videos, timeframe), [tally.videos, timeframe])
-  // Long videos the Effort filter cannot judge yet, as their subtitles or timestamps are not read (Polish/10 Part 14).
-  const unread = React.useMemo(
-    () =>
-      gap
-        ? searchVideos(
-            inWindow.filter((video) => video.kind === "long" && (gap === "subtitles" ? video.subtitleLines === null : video.timestamps === null)),
-            q
-          ).length
-        : 0,
-    [gap, inWindow, q]
-  )
   const pins = React.useMemo(() => new Set(tally.pinnedVideos), [tally.pinnedVideos])
   const sorted = React.useMemo(
     () =>
       sortVideos(
         searchVideos(
-          inWindow.filter((video) => video.kind === kind && (!gap || (gap === "subtitles" ? video.subtitleLines === 0 : video.timestamps === 0))),
+          inWindow.filter((video) => video.kind === kind),
           q
         ),
         order,
         (video) => moneyMap.get(video.id)?.dollars ?? null,
-        outliers,
-        (video) => efforts.get(video.id)?.effort ?? null
+        outliers
       ),
-    [inWindow, kind, gap, q, order, moneyMap, outliers, efforts]
+    [inWindow, kind, q, order, moneyMap, outliers]
   )
   // Pin changes the order alone: a pinned video outside the time, side or search stays hidden.
   const listed = React.useMemo(() => pinnedFirst(sorted, (video) => pins.has(video.id)), [sorted, pins])
-  // What the outliers listed had in common (Tyler, 7 Dec 2026, picking "Outliers' effort"), with Outliers first picked.
-  const outlierLines = React.useMemo(
-    () =>
-      order === "outlier" && effortSide
-        ? outliersEffort(
-            listed.filter((video) => isOutlier(outliers.get(video.id))),
-            usualLength(tally.videos, "long")
-          )
-        : [],
-    [order, effortSide, listed, outliers, tally.videos]
-  )
   const windowTotals = kindTotals(inWindow)
   const openVideo = tally.videos.find((video) => video.id === search.open) ?? null
   const ids = pane === "videos" ? listed.map((video) => video.id) : []
@@ -435,21 +386,10 @@ function OpenTally({
                 wide
                 label="Sort"
                 value={order}
-                choices={VIDEO_ORDERS.filter((each) => each !== "effort" || effortSide).map((each) => ({ value: each, label: VIDEO_ORDER_LABELS[each], icon: ORDER_ICONS[each] }))}
+                choices={VIDEO_ORDERS.map((each) => ({ value: each, label: VIDEO_ORDER_LABELS[each], icon: ORDER_ICONS[each] }))}
                 onPick={(next) => pickOrder(next as VideoOrder)}
               />
             </span>
-            {/* Long videos missing subtitles or timestamps (Tyler, 7 Dec 2026, picking "Missing-effort filter"). At
-                every width, the icon alone under 768px as the kind is: unlike Sort, no heading stands in for it. */}
-            {effortSide ? (
-              <IconChoiceMenu
-                wide
-                label="Effort filter"
-                value={gap ?? "all"}
-                choices={(["all", ...EFFORT_GAPS] as const).map((each) => ({ value: each, label: EFFORT_GAP_LABELS[each], icon: GAP_ICONS[each] }))}
-                onPick={(next) => setListSearch({ gap: next === "all" ? undefined : next, open: undefined })}
-              />
-            ) : null}
           </>
         ) : null}
         {/* Months' and Runs' own dropdowns are the icon alone on a phone too, where their words were cut short
@@ -558,18 +498,9 @@ function OpenTally({
         </div>
       ) : pane === "videos" ? (
         <>
-        {outlierLines.length ? (
-          <p className="border-b px-6 py-2 text-xs text-muted-foreground">{outlierLines.map(outlierEffortWords).join(" · ")}.</p>
-        ) : null}
-        {unread ? (
-          <p className="border-b px-6 py-2 text-xs text-muted-foreground">
-            {unread.toLocaleString("en-US")} long {unread === 1 ? "video" : "videos"} not read yet {unread === 1 ? "is" : "are"} left out.
-          </p>
-        ) : null}
         <VideosPane
           videos={listed}
           sample={tally.isSample}
-          efforts={effortSide ? efforts : null}
           kind={kind}
           layout={layout}
           moneyMap={moneyMap}
@@ -587,7 +518,6 @@ function OpenTally({
       ) : pane === "months" ? (
         <MonthsPane
           videos={inWindow}
-          effortList={tally.effortList}
           moneyMap={moneyMap}
           money={money}
           measure={measure}
@@ -608,7 +538,7 @@ function OpenTally({
 
   return frame({
     ids,
-    showMiddleFor: `${pane}|${kind}|${since ?? ""}|${range ? `${range.from}:${range.to}` : ""}|${q}|${gap ?? ""}`,
+    showMiddleFor: `${pane}|${kind}|${since ?? ""}|${range ? `${range.from}:${range.to}` : ""}|${q}`,
     showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
     middle,
     right: openVideo
@@ -623,7 +553,6 @@ function OpenTally({
               projects={projects}
               money={moneyMap.get(openVideo.id) ?? null}
               outlier={outliers.get(openVideo.id)}
-              effort={efforts.get(openVideo.id) ?? null}
               onBack={() => setListSearch({ open: undefined })}
             />
           ),
@@ -631,7 +560,7 @@ function OpenTally({
       : {
           label: "Channel",
           showLabel: "Show the channel",
-          content: <ChannelRecord tally={tally} summary={<ChannelSummary tally={tally} videos={inWindow} moneyMap={moneyMap} money={money} onOpenVideo={openOne} />} />,
+          content: <ChannelRecord tally={tally} summary={<ChannelSummary tally={tally} videos={inWindow} moneyMap={moneyMap} money={money} />} />,
         },
     windows: (
       <ConfirmDialog
@@ -834,8 +763,12 @@ function firstRead(tally: Pick<TallyView, "reading" | "runs">): boolean {
   return tally.reading && tally.runs.length === 0
 }
 
-/** The channel on the right while no video is picked: its notes, its facts, then its summary when one is given. Its name alone during the first read. */
-export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: React.ReactNode }) {
+/**
+ * The channel on the right while no video is picked: its notes, then one card with its facts, and its summary
+ * under them when one is given. Its name alone during the first read. The saved list shows the same panel (Tyler,
+ * 28 Dec 2026: "This right panel ... should be replaced by this panel"), with `onOpen` as its way into the tally.
+ */
+export function ChannelRecord({ tally, summary, onOpen }: { tally: TallyView; summary?: React.ReactNode; onOpen?: () => void }) {
   const last = tally.runs[tally.runs.length - 1]
   // Shut or open every card at once, the shell's button for a panel of cards (Misc 3, 29 Nov 2026: "Add
   // collapase and uncollapsed icon here"). Each card still remembers its own state after a reload.
@@ -852,7 +785,9 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
         )
       }
       body={
-        firstRead(tally) ? null : (
+        firstRead(tally) ? (
+          onOpen ? <p className="p-4 text-sm text-muted-foreground">{notReadLine(tally)}</p> : null
+        ) : (
         <InspectorCollapseAllProvider signal={collapseAll.signal}>
           <div className="grid grid-cols-[minmax(0,1fr)]">
             {tally.notes === null ? null : <TallyNotesCard id={tally.id} notes={tally.notes} save={saveTallyNotes} />}
@@ -870,22 +805,25 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
                 />
               ) : null}
                 <DetailRow label="Project" value={tally.projectName ?? "None"} />
-                <DetailRow label="Saved" value={tally.saved ? "Yes, runs again every week" : "Not yet"} />
+                <DetailRow label="Saved" value={tally.isSample ? "Yes, never runs again" : tally.saved ? "Yes, runs again every week" : "Not yet"} />
               </DetailRows>
               {/* Why the last read without a key failed (Part 42). With no run yet, the middle says it instead. */}
-              {tally.readError && tally.runs.length ? <InlineError className="pt-3">{tally.readError}</InlineError> : null}
+              {tally.readError && tally.runs.length ? <InlineError>{tally.readError}</InlineError> : null}
+              {summary}
             </PanelCard>
-            {summary}
           </div>
         </InspectorCollapseAllProvider>
         )
       }
       footer={
-        firstRead(tally) ? undefined : (
+        // Nothing to say or open: a pasted @handle whose read failed has no channel yet.
+        !onOpen && (firstRead(tally) || (!tally.isSample && !tally.channelId)) ? undefined : (
         <>
-          <FooterState>
-            <span className="text-muted-foreground">{tally.isSample ? "Made-up numbers" : `${tally.videos.length.toLocaleString("en-US")} ${plural(tally.videos.length, "video")} counted`}</span>
-          </FooterState>
+          {tally.isSample ? (
+            <FooterState>
+              <span className="text-muted-foreground">Made-up numbers</span>
+            </FooterState>
+          ) : null}
           {tally.isSample || !tally.channelId ? null : (
             <Button type="button" variant="outline" asChild>
               <a href={`https://www.youtube.com/channel/${tally.channelId}`} target="_blank" rel="noreferrer noopener">
@@ -893,6 +831,7 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
               </a>
             </Button>
           )}
+          {onOpen ? <OpenTallyButton onOpen={onOpen} /> : null}
         </>
         )
       }
@@ -900,14 +839,26 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
   )
 }
 
-/** One video on the right: the player, its numbers, its money, Save to Vault (Part 27) and Open on YouTube. */
+/** The saved list's way into a tally, for a phone and a keyboard, which have no double click. */
+export function OpenTallyButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Button type="button" onClick={onOpen}>
+      <FolderOpenIcon />
+      Open tally
+    </Button>
+  )
+}
+
+/**
+ * One video on the right: the player, one box with its numbers and its money (Tyler, 28 Dec 2026: "move all these
+ * stats up here"), Save to Vault (Part 27) and Open on YouTube.
+ */
 function VideoRecord({
   video,
   tally,
   projects,
   money,
   outlier,
-  effort,
   onBack,
 }: {
   video: TallyVideo
@@ -916,8 +867,6 @@ function VideoRecord({
   money: VideoMoney | null
   /** Its views against its side's usual video, or undefined with too few videos to say. */
   outlier: number | undefined
-  /** Its Effort against the saved list, null while its facts are not read or it is not a long video. */
-  effort: EffortScore | null
   /** Back to the channel's summary. */
   onBack: () => void
 }) {
@@ -925,6 +874,7 @@ function VideoRecord({
   const [run, busy] = useAsyncAction(getTrackerErrorMessage)
   const [savedTo, setSavedTo] = React.useState<string | null>(null)
   const url = videoUrl(video)
+  const earned = videoMoneyText(money ?? undefined)
 
   const saveTo = (projectId: string) =>
     void run(async () => {
@@ -966,33 +916,13 @@ function VideoRecord({
                 { label: "Likes", value: formatCount(video.likes) },
                 { label: "Comments", value: formatCount(video.comments) },
                 { label: "Length", value: lengthWords(video.durationSeconds) },
+                { label: "Against the usual", value: outlier === undefined ? "Too few videos to say" : timesText(outlier) },
+                { label: "Earned", value: earned?.text ?? "-" },
+                { label: "Paid views", value: money ? formatCount(video.views - money.unpaidViews) : "-" },
+                { label: "Unpaid views", value: money ? formatCount(money.unpaidViews) : "-" },
               ]}
             />
-            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)]">
-              <PanelCard icon={<ClapperboardIcon />} storageId="channel-tally-video-details" title="This video">
-                <DetailRows>
-                  <DetailRow
-                    label="Against the usual"
-                    value={outlier === undefined ? "Too few videos to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
-                  />
-                </DetailRows>
-                <DetailNote>
-                  An outlier got {OUTLIER_TIMES} times the views of its side&apos;s usual video or more: a long video against long videos, a Short against Shorts.
-                </DetailNote>
-              </PanelCard>
-              {video.kind === "long" ? <VideoEffortCard video={video} effort={effort} sample={tally.isSample} /> : null}
-              <PanelCard icon={<DollarSignIcon />} storageId="channel-tally-video-money" title="Earned" meta={videoMoneyText(money ?? undefined)?.text}>
-                <DetailRows>
-                  <DetailRow label="Unpaid views" value={money ? formatCount(money.unpaidViews) : "-"} />
-                  <DetailRow label="Paid views" value={money ? formatCount(video.views - money.unpaidViews) : "-"} />
-                  {videoMoneyText(money ?? undefined) ? <DetailRow label="Estimate" value={videoMoneyText(money ?? undefined)?.text} /> : null}
-                </DetailRows>
-                {money && money.dollars === null ? <DetailNote>{NO_CPM_LINE}</DetailNote> : null}
-                {money && !money.monetized ? (
-                  <DetailNote>Not monetized: every view of it came before the channel passed YouTube&apos;s bar, so it earned nothing.</DetailNote>
-                ) : null}
-              </PanelCard>
-            </div>
+            {money && money.dollars === null ? <DetailNote>{NO_CPM_LINE}</DetailNote> : null}
             {savedTo ? <p className="text-xs text-muted-foreground">Saved to {savedTo}'s Vault.</p> : null}
           </div>
         }
@@ -1021,38 +951,5 @@ function VideoRecord({
         onClose={() => setPicking(false)}
       />
     </>
-  )
-}
-
-/**
- * A long video's Effort on the right (Tyler, 7 Dec 2026, picking "Effort ticks
- * on each video"): each check's number against the saved list, and what it
- * counted. "Not read yet" until a full read finds its subtitles.
- */
-function VideoEffortCard({ video, effort, sample }: { video: TallyVideo; effort: EffortScore | null; sample: boolean }) {
-  const counts: Record<(typeof EFFORT_CHECKS)[number], string> = {
-    subtitles: video.subtitleLines === null ? "" : `${video.subtitleLines.toLocaleString("en-US")} ${plural(video.subtitleLines, "line")}`,
-    timestamps: video.timestamps === null ? "" : video.timestamps.toLocaleString("en-US"),
-    length: lengthWords(video.durationSeconds),
-  }
-  return (
-    <PanelCard icon={<GaugeIcon />} storageId="channel-tally-video-effort" title="Effort" meta={effort ? String(effort.effort) : sample ? "-" : "Not read yet"}>
-      {effort ? (
-        <>
-          <DetailRows>
-            {EFFORT_CHECKS.map((check) => (
-              <DetailRow key={check} label={EFFORT_CHECK_LABELS[check]} value={`${effort.checks[check]} · ${counts[check]}`} />
-            ))}
-          </DetailRows>
-          <DetailNote>Each check is ranked against the channels on the list: subtitle lines a minute, timestamps a minute and length. The most on the list is a 10.</DetailNote>
-        </>
-      ) : (
-        <DetailNote>
-          {sample
-            ? "A sample has made-up videos, so no Effort."
-            : "Not read yet. Its subtitles and timestamps come from a full read of the video, a few at a time in the background."}
-        </DetailNote>
-      )}
-    </PanelCard>
   )
 }

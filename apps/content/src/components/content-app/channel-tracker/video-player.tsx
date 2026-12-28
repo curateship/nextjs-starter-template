@@ -38,48 +38,71 @@ export function VideoPlayer({ video, sample, popup = false }: { video: PlayableV
   )
 }
 
+type Watching = { video: PlayableVideo; sample: boolean }
+
+const WatchVideo = React.createContext<((watching: Watching) => void) | null>(null)
+
+/** Plays a video in the popup. `sample` videos are made up, so the popup says there is nothing to play. */
+export function useWatchVideo(sample: boolean) {
+  const watch = React.useContext(WatchVideo)
+  if (!watch) throw new Error("useWatchVideo needs a VideoPopupProvider above it.")
+  return (video: PlayableVideo) => watch({ video, sample })
+}
+
 /**
  * The popup a video plays in, opened by a click on its card's picture or by the play icon at the end of its
  * row (Tyler, 24 Dec 2026: "opens the video in a popup modal"). It is the player alone over the darkened page,
  * with no window around it ("it should just only show the youtube player"), so a click beside it or Escape
- * closes it. `watch` opens it, and `popup` is drawn beside the list.
+ * closes it.
+ *
+ * It stands around the page's three panels, never inside one. Full screen makes the page as wide as the
+ * screen, and past 1280px `ThreePanels` draws its panels again from the start. A popup inside the middle one
+ * was thrown away with it, which ended full screen as soon as it began (Tyler, 28 Dec 2026: "this wont open
+ * fullscreen").
  */
-export function useVideoPopup(sample: boolean) {
-  const [video, watch] = React.useState<PlayableVideo | null>(null)
-  const last = useLastValue(video)
+export function VideoPopupProvider({ place, children }: { /** The list on screen: going to another one closes the popup. */ place: string; children: React.ReactNode }) {
+  const [watching, watch] = React.useState<Watching | null>(null)
+  const [openedAt, setOpenedAt] = React.useState(place)
+  if (place !== openedAt) {
+    setOpenedAt(place)
+    watch(null)
+  }
+  const last = useLastValue(watching)
   // What was clicked to open it, which has the focus again once it closes.
   const opener = React.useRef<Element | null>(null)
-  const popup = (
-    <Dialog open={video !== null} onOpenChange={(open) => (open ? undefined : watch(null))}>
-      {last ? (
-        <DialogPortal>
-          <DialogOverlay className="bg-black/80" />
-          <DialogPrimitive.Content
-            aria-describedby={undefined}
-            // The keyboard starts on the popup, not in YouTube's player, which would keep Escape to itself.
-            onOpenAutoFocus={(event) => {
-              event.preventDefault()
-              opener.current = document.activeElement
-              if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault()
-              if (opener.current instanceof HTMLElement) opener.current.focus()
-            }}
-            className={cn(
-              "fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 outline-none",
-              // As wide as fits both ways, so the whole video shows on any screen.
-              last.kind === "short" ? "w-[min(92vw,calc(88dvh*9/16))]" : "w-[min(92vw,calc(88dvh*16/9),80rem)]"
-            )}
-          >
-            <DialogPrimitive.Title className="sr-only">{last.title}</DialogPrimitive.Title>
-            <VideoPlayer key={last.id} video={last} sample={sample} popup />
-          </DialogPrimitive.Content>
-        </DialogPortal>
-      ) : null}
-    </Dialog>
+  return (
+    <WatchVideo.Provider value={watch}>
+      {children}
+      <Dialog open={watching !== null} onOpenChange={(open) => (open ? undefined : watch(null))}>
+        {last ? (
+          <DialogPortal>
+            <DialogOverlay className="bg-black/80" />
+            <DialogPrimitive.Content
+              aria-describedby={undefined}
+              // The keyboard starts on the popup, not in YouTube's player, which would keep Escape to itself.
+              onOpenAutoFocus={(event) => {
+                event.preventDefault()
+                opener.current = document.activeElement
+                if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+              }}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault()
+                if (opener.current instanceof HTMLElement) opener.current.focus()
+              }}
+              className={cn(
+                "fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 outline-none",
+                // As wide as fits both ways, so the whole video shows on any screen.
+                last.video.kind === "short" ? "w-[min(92vw,calc(88dvh*9/16))]" : "w-[min(92vw,calc(88dvh*16/9),80rem)]"
+              )}
+            >
+              <DialogPrimitive.Title className="sr-only">{last.video.title}</DialogPrimitive.Title>
+              <VideoPlayer key={last.video.id} video={last.video} sample={last.sample} popup />
+            </DialogPrimitive.Content>
+          </DialogPortal>
+        ) : null}
+      </Dialog>
+    </WatchVideo.Provider>
   )
-  return { watch, popup }
 }
 
 /** The play icon in a table's last column (`CrmTableRow`'s `buttons`). */

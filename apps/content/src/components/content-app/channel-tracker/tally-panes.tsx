@@ -1,26 +1,14 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import {
-  FilmIcon,
-  CalendarIcon,
-  ChartPieIcon,
-  DollarSignIcon,
-  GaugeIcon,
-  ScaleIcon,
-  TimerIcon,
-  TrophyIcon,
-  WholeWordIcon,
-} from "lucide-react"
 
 import { pinRowButton } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { usePinMenu } from "@/components/content-app/use-pin-menu"
-import { dollarsText, effortPill, NO_CPM_LINE, postedWords, RatingBadge, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { dollarsText, NO_CPM_LINE, postedWords, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import { VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
-import { useVideoPopup, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
+import { useWatchVideo, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
-import { PanelCard } from "@/components/shared/panel-card"
 import { SortableTableHeader } from "@/components/shared/sortable-table-header"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -28,21 +16,12 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 import type { TallyRun, TallyView } from "@/lib/api/content-app/channel-tracker"
 import {
   averageViews,
-  bestDay,
   kindTotals,
-  lengthBands,
   lengthWords,
-  LONG_BAR_HOURS,
   monetizedSides,
   monthsOf,
   moneyTotals,
-  PACE_DAYS,
   postingPace,
-  SHORTS_BAR_VIEWS,
-  shortsOutOf100,
-  titleWordsThatWin,
-  TITLE_WORDS_MIN_VIDEOS,
-  topVideos,
   usualLength,
   VIDEO_KINDS,
   VIDEO_KIND_LABELS,
@@ -53,19 +32,6 @@ import {
   type VideoMoney,
   type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
-import {
-  EFFORT_CHECK_LABELS,
-  EFFORT_CHECKS,
-  EFFORT_PAYS_MIN_VIDEOS,
-  effortFacts,
-  effortFrom,
-  effortMeasures,
-  effortMeasureWords,
-  effortPayLine,
-  effortPays,
-  type EffortList,
-  type EffortScore,
-} from "@/lib/content-app/channel-tracker/effort"
 import { monthTicks } from "@/lib/content-app/channel-tracker/month-ticks"
 import { isOutlier, timesText } from "@/lib/content-app/outliers"
 import { useBoxWidth } from "@/lib/content-app/use-box-width"
@@ -97,280 +63,104 @@ export function notReadLine(tally: Pick<TallyView, "runs" | "reading" | "readErr
   return tally.readError ?? NOT_READ_YET
 }
 
-/** How the split was made, said once under the figures. */
-function splitWords(tally: TallyView) {
-  const run = tally.runs[tally.runs.length - 1]
-  if (!run) return null
-  const how =
-    run.split === "lists"
-      ? "Split by YouTube's own lists of the channel's Shorts and live streams."
-      : "YouTube keeps no Shorts list for this channel, so a video of 3 minutes or less counts as a Short."
-  const capped = run.capped && tally.channelVideos ? ` The channel has ${tally.channelVideos.toLocaleString("en-US")} videos; the newest ${run.counted.toLocaleString("en-US")} were counted.` : ""
-  return how + capped
-}
-
 /**
- * The channel's summary, on the right panel while no video is open (Tyler,
- * 29 Nov 2026: "the summary middle panel should be all moved to the right
- * panel"): each side's figures, the money, the top five, and what works for
- * the channel (Parts 6, 8, 13, 19 to 23), one card each so the narrow panel
- * reads top to bottom. The time dropdown narrows every card but the pace.
+ * The channel's figures, under its facts in the Channel card on the right while no video is open (Tyler, 28 Dec
+ * 2026: "Combine the rest of the cards (except notes) into the channel card"): what it earned and each side's
+ * videos. The time dropdown narrows all of it but the pace, which counts the last 90 days. The saved list shows
+ * the same figures over every video, with no dropdown or Money menu of the tally's own to point at.
  */
 export function ChannelSummary({
   tally,
   videos,
   moneyMap,
   money,
-  onOpenVideo,
+  onList = false,
 }: {
   tally: TallyView
   /** The videos in the time window. */
   videos: TallyVideo[]
   moneyMap: Map<string, VideoMoney>
   money: TallyMoneySettings
-  onOpenVideo: (id: string) => void
+  /** Shown beside the saved list rather than in the tally itself. */
+  onList?: boolean
 }) {
   const unread = notReadLine(tally)
-  if (unread) return <p className="py-3 text-sm text-muted-foreground">{unread}</p>
+  if (unread) return <DetailNote>{unread}</DetailNote>
   const totals = kindTotals(videos)
-  const share = shortsOutOf100(totals)
   const pace = postingPace(tally.videos)
   const dollars = moneyTotals(videos, moneyMap, money)
   const earning = monetizedSides(videos, moneyMap)
   const total = totalDollars(dollars)
-  const bands = lengthBands(videos).filter((band) => band.videos > 0)
   const shown = VIDEO_KINDS.filter((kind) => kind !== "stream" || totals.stream.videos > 0)
-  const name = (kind: "long" | "short") => (kind === "long" ? "long videos" : "Shorts")
 
   return (
     <>
-      {!videos.length ? <p className="py-3 text-sm text-muted-foreground">The channel posted nothing in this time. Pick a longer one in the time dropdown.</p> : null}
-      {shown.map((kind) => {
-        const length = usualLength(videos, kind)
-        return (
-          <PanelCard icon={<FilmIcon />} key={kind} storageId={`channel-tally-side-${kind}`} title={VIDEO_KIND_LABELS[kind]} meta={totals[kind].videos.toLocaleString("en-US")}>
-            <div className="grid gap-2">
-              <DetailRows>
-                <DetailRow label="Views" value={formatCount(totals[kind].views)} />
-                <DetailRow label="Average views" value={formatCount(averageViews(totals[kind]))} />
-                <DetailRow label="Usually runs" value={length === null ? "-" : lengthWords(length)} />
-                <DetailRow label="Videos a week" value={String(pace[kind])} />
-              </DetailRows>
-              {/* The pace is the one figure the time dropdown leaves alone, so the card says which days it counts. */}
-              <p className="text-xs text-muted-foreground">Videos a week is over the last {PACE_DAYS} days.</p>
-            </div>
-          </PanelCard>
-        )
-      })}
-      <EffortCards tally={tally} videos={videos} />
-      <PanelCard icon={<ChartPieIcon />} storageId="channel-tally-split" title="Shorts' share">
-        <div className="grid gap-2">
-          <DetailRows>
-            <DetailRow label="Of every 100 views" value={share === null ? "-" : String(share)} />
-          </DetailRows>
-          <p className="text-xs text-muted-foreground">{splitWords(tally)}</p>
-        </div>
-      </PanelCard>
-      <PanelCard icon={<DollarSignIcon />} storageId="channel-tally-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
+      {!videos.length ? (
+        <DetailNote>{onList ? "The channel has no videos." : "The channel posted nothing in this time. Pick a longer one in the time dropdown."}</DetailNote>
+      ) : null}
+      <ChannelGroup title="Earned" value={dollarsText(total)}>
         {total === null ? (
-          <p className="text-sm text-muted-foreground">{NO_CPM_LINE}</p>
+          <DetailNote>{onList ? "Open the tally and type a CPM in its ⋮, under Money, to see what the channel made." : NO_CPM_LINE}</DetailNote>
         ) : (
-          <div className="grid gap-2">
-            <DetailRows>
-              {shown.map((kind) => (
-                <DetailRow
-                  key={kind}
-                  label={VIDEO_KIND_LABELS[kind]}
-                  value={<SideMoney videos={totals[kind].videos} dollars={dollars[kind]} monetized={earning[kind]} />}
-                />
-              ))}
-            </DetailRows>
-            <p className="text-xs text-muted-foreground">
-              YouTube pays nothing until a channel passes its bar, so the first {formatCount(SHORTS_BAR_VIEWS)} Shorts views and the first{" "}
-              {LONG_BAR_HOURS.toLocaleString("en-US")} hours watched on long videos and streams are left out, oldest video first. Each long view counts as{" "}
-              {money.watchedOutOf100} out of 100 of the video watched. It is an estimate.
-            </p>
-          </div>
-        )}
-      </PanelCard>
-      {(["long", "short"] as const).map((kind) => (
-        <PanelCard icon={<TrophyIcon />} key={kind} storageId={`channel-tally-top-${kind}`} title={`Top 5 ${name(kind)}`}>
-          <TopList videos={topVideos(videos, kind)} moneyMap={moneyMap} onOpen={onOpenVideo} empty={`No ${name(kind)} in this time.`} />
-        </PanelCard>
-      ))}
-      {/* Each heading fits the narrowest panel, what it covers a line of the card's own (polish batch 10). */}
-      <PanelCard icon={<TimerIcon />} storageId="channel-tally-lengths" title="Best length">
-        {bands.length ? (
-          <div className="grid gap-2">
-            <p className="text-xs text-muted-foreground">Long videos, by their average views.</p>
-            <DetailRows>
-              {bands.map((band) => (
-                <DetailRow key={band.label} label={band.label} value={`${formatCount(band.averageViews)} views · ${band.videos}`} />
-              ))}
-            </DetailRows>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">No long videos in this time.</p>
-        )}
-      </PanelCard>
-      <PanelCard icon={<CalendarIcon />} storageId="channel-tally-best-day" title="Best day to post">
-        <div className="grid gap-2">
-        <DetailRows>
-          {(["long", "short"] as const).map((kind) => {
-            const best = bestDay(videos, kind)
-            return (
+          <DetailRows>
+            {shown.map((kind) => (
               <DetailRow
                 key={kind}
                 label={VIDEO_KIND_LABELS[kind]}
-                value={best ? `${best.day}, ${formatCount(best.averageViews)} views` : "Too few videos to say"}
+                value={<SideMoney videos={totals[kind].videos} dollars={dollars[kind]} monetized={earning[kind]} />}
               />
-            )
-          })}
-        </DetailRows>
-          <p className="text-xs text-muted-foreground">Days in UTC.</p>
-        </div>
-      </PanelCard>
-      {(["long", "short"] as const).map((kind) => {
-        const words = titleWordsThatWin(videos, kind)
+            ))}
+          </DetailRows>
+        )}
+      </ChannelGroup>
+      {shown.map((kind) => {
+        const length = usualLength(videos, kind)
         return (
-          <PanelCard icon={<WholeWordIcon />} key={kind} storageId={`channel-tally-words-${kind}`} title="Words that win">
-            {words.length ? (
-              <div className="grid gap-2">
-              <p className="text-xs text-muted-foreground">In the titles of the best {name(kind)}.</p>
-              <ul className="flex flex-wrap gap-1.5">
-                {words.map((word) => (
-                  <li key={word.word} className="rounded-md border px-2 py-0.5 text-xs">
-                    {word.word} <span className="text-muted-foreground tabular-nums">{word.inBest} of {word.best}</span>
-                  </li>
-                ))}
-              </ul>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                It needs at least {TITLE_WORDS_MIN_VIDEOS} {name(kind)} in this time, with words their best titles share.
-              </p>
-            )}
-          </PanelCard>
+          <ChannelGroup key={kind} title={VIDEO_KIND_LABELS[kind]} value={totals[kind].videos.toLocaleString("en-US")}>
+            <DetailRows>
+              <DetailRow label="Views" value={formatCount(totals[kind].views)} />
+              <DetailRow label="Average views" value={formatCount(averageViews(totals[kind]))} />
+              <DetailRow label="Usually runs" value={length === null ? "-" : lengthWords(length)} />
+              <DetailRow label="Videos a week" value={String(pace[kind])} />
+            </DetailRows>
+          </ChannelGroup>
         )
       })}
     </>
   )
 }
 
-/**
- * The channel's Effort in the time picked, with each check's number and how
- * many long videos it was counted on, then Does effort pay? (Tyler, 7 Dec
- * 2026, picking both): the views of its long videos above its middle on each
- * check against the rest.
- */
-function EffortCards({ tally, videos }: { tally: TallyView; videos: TallyVideo[] }) {
-  const facts = effortFacts(videos)
-  const effort = effortFrom(facts, tally.effortList)
-  const measures = effortMeasures(facts)
-  const pays = effortPays(videos)
-  const said = tally.isSample
-    ? "A sample has made-up videos, so no Effort."
-    : !facts.long
-      ? "No long videos in this time. Effort counts long videos alone."
-      : !effort
-        ? "Not read yet. Each long video's subtitles and timestamps come from a full read, a few at a time in the background."
-        : null
+/** One group of the Channel card: its name and its figure in bold over its rows, under a line that reaches the card's edges. */
+function ChannelGroup({ title, value, children }: { title: string; value: string; children: React.ReactNode }) {
   return (
-    <>
-      <PanelCard icon={<GaugeIcon />} storageId="channel-tally-effort" title="Effort" meta={effort ? String(effort.effort) : undefined}>
-        {said ? (
-          <p className="text-sm text-muted-foreground">{said}</p>
-        ) : effort ? (
-          <div className="grid gap-2">
-            <DetailRows>
-              {EFFORT_CHECKS.map((check) => (
-                // The figure each score was ranked on, beside it (Polish/10 Part 4).
-                <DetailRow
-                  key={check}
-                  label={EFFORT_CHECK_LABELS[check]}
-                  value={
-                    // The figure keeps to one line under the label; in a panel too narrow for both, the score drops under it.
-                    <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
-                      <span className="font-normal whitespace-nowrap text-muted-foreground tabular-nums">{measures ? effortMeasureWords(check, measures) : null}</span>
-                      <RatingBadge rating={{ rating: effort.checks[check] }} />
-                    </span>
-                  }
-                />
-              ))}
-            </DetailRows>
-            <DetailNote>
-              Counted on {facts.known.toLocaleString("en-US")} of {facts.long.toLocaleString("en-US")} long {facts.long === 1 ? "video" : "videos"}, each check ranked against
-              the channels on the list: the most on the list is a 10.
-            </DetailNote>
-          </div>
-        ) : null}
-      </PanelCard>
-      {said ? null : (
-        <PanelCard icon={<ScaleIcon />} storageId="channel-tally-effort-pays" title="Does effort pay?">
-          <div className="grid gap-2">
-            <DetailRows>
-              {EFFORT_CHECKS.map((check) => {
-                const pay = pays[check]
-                return (
-                  <DetailRow
-                    key={check}
-                    label={EFFORT_CHECK_LABELS[check]}
-                    value={pay ? effortPayLine(check, pay, formatCount) : "Too few videos to say"}
-                  />
-                )
-              })}
-            </DetailRows>
-            <DetailNote>
-              Views a video of the long videos above the channel&apos;s middle on each check, against the rest. Each side needs {EFFORT_PAYS_MIN_VIDEOS} videos.
-            </DetailNote>
-          </div>
-        </PanelCard>
-      )}
-    </>
+    <section className="-mx-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-t px-4 pt-4">
+      {/* In a panel too narrow for both, the figure goes under the name, as a row's does. */}
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm font-semibold">
+        <h3>{title}</h3>
+        <span className="tabular-nums">{value}</span>
+      </div>
+      {children}
+    </section>
   )
 }
 
-function TopList({ videos, moneyMap, onOpen, empty }: { videos: TallyVideo[]; moneyMap: Map<string, VideoMoney>; onOpen: (id: string) => void; empty: string }) {
-  if (!videos.length) return <p className="text-sm text-muted-foreground">{empty}</p>
-  return (
-    <ol className="-mx-1.5 grid gap-0.5">
-      {videos.map((video, index) => {
-        const money = videoMoneyText(moneyMap.get(video.id))
-        return (
-          <li key={video.id}>
-            <button type="button" className={cn("grid w-full grid-cols-[1rem_minmax(0,1fr)] gap-x-2 rounded-md px-1.5 py-1 text-left hover:bg-accent", focusRing)} onClick={() => onOpen(video.id)}>
-              <span className="text-xs text-muted-foreground tabular-nums">{index + 1}</span>
-              <span className="truncate text-sm">{video.title}</span>
-              <span className="col-start-2 text-xs text-muted-foreground tabular-nums">
-                {formatCount(video.views)} views{money ? ` · ${money.text}` : ""}
-              </span>
-            </button>
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
-
-type VideoColumn = "title" | "views" | "money" | "effort" | "length" | "posted" | "likes"
+type VideoColumn = "title" | "views" | "money" | "length" | "posted" | "likes"
 
 /** Each sortable heading's sort, the same as the header's sort dropdown. */
-const COLUMN_ORDER: Record<VideoColumn, VideoOrder> = { title: "title", views: "views", money: "earned", effort: "effort", length: "length", posted: "newest", likes: "likes" }
-const ORDER_COLUMN: Partial<Record<VideoOrder, VideoColumn>> = { title: "title", views: "views", earned: "money", effort: "effort", length: "length", newest: "posted", likes: "likes" }
+const COLUMN_ORDER: Record<VideoColumn, VideoOrder> = { title: "title", views: "views", money: "earned", length: "length", posted: "newest", likes: "likes" }
+const ORDER_COLUMN: Partial<Record<VideoOrder, VideoColumn>> = { title: "title", views: "views", earned: "money", length: "length", newest: "posted", likes: "likes" }
 /**
  * The Videos columns that wait for room. Each comes in at the width where it fits beside the ones before it and
  * the pin, so nothing runs past the edge: at 1280 the pin column was pushed 58px past it. `SortedFigure`'s classes
- * are the reverse of these. Effort shows on long videos alone.
+ * are the reverse of these.
  */
 const MONEY_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell")
-const EFFORT_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell")
 const LATE_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell")
 
 /** Videos: every video of one side in the time window, sorted and searched in the header (Parts 9 to 12, 14). */
 export function VideosPane({
   videos,
   sample,
-  efforts,
   kind,
   layout,
   moneyMap,
@@ -388,8 +178,6 @@ export function VideosPane({
   videos: TallyVideo[]
   /** Its videos are made up, so the popup says there is nothing to play. */
   sample: boolean
-  /** Each long video's Effort (`videoEffort`); null on Shorts and streams, which have none. */
-  efforts: Map<string, EffortScore | null> | null
   /** Each video's views against its side's usual (`videoOutlierTimes`). */
   outliers: Map<string, number>
   /** No run has read the channel yet. */
@@ -408,7 +196,7 @@ export function VideosPane({
   onPin: (id: string, pinned: boolean) => void
 }) {
   const { openMenu, menu } = usePinMenu(pins, onPin)
-  const { watch, popup } = useVideoPopup(sample)
+  const watch = useWatchVideo(sample)
   const empty = notRead ?? (searching ? "No titles match that search." : `No ${VIDEO_KIND_LABELS[kind].toLowerCase()} in this time.`)
   if (layout === "grid") {
     // One side's videos share one shape, so the cards stretch to fill the middle's whole width (Misc 3:
@@ -462,7 +250,6 @@ export function VideosPane({
           <p className="p-4 pl-6 text-sm text-muted-foreground">{empty}</p>
         )}
         {menu}
-        {popup}
       </ScrollArea>
     )
   }
@@ -475,7 +262,6 @@ export function VideosPane({
           // about 40 letters in a 908px middle where it had 22.
           { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
           { key: "money", label: "Earned", column: "meta", className: MONEY_COLUMN },
-          ...(efforts ? [{ key: "effort" as const, label: "Effort", column: "meta" as const, className: EFFORT_COLUMN }] : []),
           { key: "length", label: "Length", column: "meta", className: LATE_COLUMN },
           { key: "likes", label: "Likes", column: "meta", className: LATE_COLUMN },
           // Sized to its dates, as the other columns are, so the last one keeps the table's 24px from the edge
@@ -510,7 +296,7 @@ export function VideosPane({
                 lead={<VideoRowPicture url={video.thumbnailUrl} />}
               >
                 {pins.has(video.id) ? <PinnedMark /> : null}
-                <SortedFigure order={order} video={video} money={money?.text ?? null} effort={efforts?.get(video.id) ?? null} />
+                <SortedFigure order={order} video={video} money={money?.text ?? null} />
               </MainCell>
               <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
                 {formatCount(video.views)}
@@ -518,11 +304,6 @@ export function VideosPane({
               <TableCell column="mutedMeta" className={cn(MONEY_COLUMN, "tabular-nums")}>
                 {money?.text ?? "-"}
               </TableCell>
-              {efforts ? (
-                <TableCell column="mutedMeta" className={cn(EFFORT_COLUMN, "tabular-nums")}>
-                  <RatingBadge rating={effortPill(efforts.get(video.id))} />
-                </TableCell>
-              ) : null}
               <TableCell column="mutedMeta" className={cn(LATE_COLUMN, "tabular-nums")}>
                 {formatDuration(video.durationSeconds) || "-"}
               </TableCell>
@@ -537,7 +318,6 @@ export function VideosPane({
         })}
       </CrmTable>
       {menu}
-      {popup}
     </>
   )
 }
@@ -550,23 +330,19 @@ function SortedFigure({
   order,
   video,
   money,
-  effort,
 }: {
   order: VideoOrder
   video: TallyVideo
   money: string | null
-  effort: EffortScore | null
 }) {
   const [text, hide] =
-    order === "effort"
-      ? [effort ? `Effort ${effort.effort}` : null, "@3xl:hidden"]
-      : order === "length"
-        ? [formatDuration(video.durationSeconds) || null, "@4xl:hidden"]
-        : order === "likes"
-          ? [`${formatCount(video.likes)} likes`, "@4xl:hidden"]
-          : order === "earned"
-            ? [money, "@2xl:hidden"]
-            : [null, ""]
+    order === "length"
+      ? [formatDuration(video.durationSeconds) || null, "@4xl:hidden"]
+      : order === "likes"
+        ? [`${formatCount(video.likes)} likes`, "@4xl:hidden"]
+        : order === "earned"
+          ? [money, "@2xl:hidden"]
+          : [null, ""]
   if (!text) return null
   return <span className={cn("ml-auto shrink-0 text-xs text-muted-foreground tabular-nums", hide)}>{text}</span>
 }
@@ -596,7 +372,6 @@ function monthLabel(month: string) {
 /** Months: a bar a month of long videos, Shorts and streams, counted as videos, views or money (Parts 15 and 16). */
 export function MonthsPane({
   videos,
-  effortList,
   moneyMap,
   money,
   measure,
@@ -606,8 +381,6 @@ export function MonthsPane({
   onPickMonth,
 }: {
   videos: TallyVideo[]
-  /** The saved list's measures on each Effort check, which each month's long videos are ranked on. */
-  effortList: EffortList | null
   moneyMap: Map<string, VideoMoney>
   money: TallyMoneySettings
   measure: MonthMeasure
@@ -647,15 +420,6 @@ export function MonthsPane({
   // A month earned nothing when none of its videos was past YouTube's bar: it reads "Not monetized", as a video does.
   const monetizedMonths = new Set(placed.filter((video) => moneyMap.get(video.id)?.monetized).map((video) => new Date(video.postedAt).toISOString().slice(0, 7)))
   const hasCpm = money.longCpm !== null || money.shortsCpm !== null
-  // Each month's Effort, from its long videos whose facts are known (Tyler, 7 Dec 2026, picking "Effort by month").
-  const byMonth = new Map<string, TallyVideo[]>()
-  for (const video of placed) {
-    const month = new Date(video.postedAt).toISOString().slice(0, 7)
-    const own = byMonth.get(month)
-    if (own) own.push(video)
-    else byMonth.set(month, [video])
-  }
-  const monthEfforts = new Map([...byMonth].map(([month, own]) => [month, effortFrom(effortFacts(own), effortList)]))
 
   return (
     <ScrollArea className="min-h-0 flex-1">
@@ -723,7 +487,6 @@ export function MonthsPane({
           valueOf={valueOf}
           format={format}
           counting={counting}
-          effort={(month) => monthEfforts.get(month.month) ?? null}
           earned={(month) => {
             if (!hasCpm) return { text: "-", value: -1 }
             if (!monetizedMonths.has(month.month)) return { text: "Not monetized", value: -1 }
@@ -738,14 +501,12 @@ export function MonthsPane({
 }
 
 /** The Months table's sortable columns: the month, each side, and the month's views and earnings. */
-type MonthColumn = "month" | VideoKind | "views" | "shortViews" | "effort" | "earned"
-const MONTH_COLUMNS: readonly MonthColumn[] = ["month", ...VIDEO_KINDS, "views", "shortViews", "effort", "earned"]
+type MonthColumn = "month" | VideoKind | "views" | "shortViews" | "earned"
+const MONTH_COLUMNS: readonly MonthColumn[] = ["month", ...VIDEO_KINDS, "views", "shortViews", "earned"]
 const startsDown = () => "desc" as const
 /** Each side's count, and the Shorts' views: left out of the Months table while the middle is as narrow as a phone. */
 const MONTH_SIDE = cn(TIGHT_COLUMN, "hidden @lg:table-cell")
 const MONTH_SHORTS = cn(TIGHT_COLUMN, "hidden @xl:table-cell")
-/** A month's Effort: from a 672px middle, after each side and the Shorts' views. */
-const MONTH_EFFORT = cn(TIGHT_COLUMN, "hidden @2xl:table-cell")
 
 function MonthTable({
   months,
@@ -753,7 +514,6 @@ function MonthTable({
   valueOf,
   format,
   earned,
-  effort,
   counting,
   onPick,
 }: {
@@ -763,8 +523,6 @@ function MonthTable({
   format: (value: number) => string
   /** What the month earned in words (dollars, "Not monetized", or "-" with no CPM) and as a number to sort by. */
   earned: (month: ReturnType<typeof monthsOf>[number]) => { text: string; value: number }
-  /** The month's Effort, or null with no long video of it known. */
-  effort: (month: ReturnType<typeof monthsOf>[number]) => EffortScore | null
   /** Months still being counted: a row each saying "Counting", at the foot of any sort but the month's. */
   counting: readonly string[]
   onPick: (month: string) => void
@@ -785,7 +543,6 @@ function MonthTable({
     stream: (month) => valueOf(month, "stream"),
     views: longViews,
     shortViews,
-    effort: (month) => effort(month)?.effort ?? -1,
     earned: (month) => earned(month).value,
   })
   // Months still being counted, in among the others by month, or at the foot of any other sort.
@@ -810,7 +567,6 @@ function MonthTable({
           ...kinds.map((kind) => ({ key: kind, label: VIDEO_KIND_LABELS[kind], column: "meta" as const, className: MONTH_SIDE })),
           { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
           { key: "shortViews", label: "Shorts views", column: "meta", className: MONTH_SHORTS },
-          { key: "effort", label: "Effort", column: "meta", className: MONTH_EFFORT },
           { key: "earned", label: "Earned", column: "meta", className: TIGHT_COLUMN },
         ]}
         sort={sort}
@@ -836,7 +592,7 @@ function MonthTable({
             </TableCell>
             {!month ? (
               // Still being counted: one cell across the figures, so no number stands in for one not known yet.
-              <TableCell column="mutedMeta" colSpan={kinds.length + 4}>
+              <TableCell column="mutedMeta" colSpan={kinds.length + 3}>
                 Counting
               </TableCell>
             ) : (
@@ -851,9 +607,6 @@ function MonthTable({
             </TableCell>
             <TableCell column="mutedMeta" className={cn(MONTH_SHORTS, "tabular-nums")}>
               {formatCount(shortViews(month))}
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(MONTH_EFFORT, "tabular-nums")}>
-              <RatingBadge rating={effortPill(effort(month))} />
             </TableCell>
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
               {earned(month).text}
@@ -899,28 +652,24 @@ export function RunsPane({ tally, olderId }: { tally: TallyView; olderId: string
           heading sorts, as IG Account Tracker's Runs table does (Tyler, 1 Dec 2026: "The YT channel tracker runs
           tab run table should be edge to edge and header should be sortable"). */}
       {newestFirst.length ? (
-        <RunTable runs={tally.runs} list={tally.effortList} marked={new Set([newest?.id, older?.id].filter((id): id is string => Boolean(id)))} />
+        <RunTable runs={tally.runs} marked={new Set([newest?.id, older?.id].filter((id): id is string => Boolean(id)))} />
       ) : null}
     </ScrollArea>
   )
 }
 
-type RunColumn = "run" | "read" | "long" | "short" | "longViews" | "shortViews" | "subscribers" | "effort"
-const RUN_COLUMNS: readonly RunColumn[] = ["run", "read", "long", "short", "longViews", "shortViews", "subscribers", "effort"]
-/** A run's Effort: from a 576px middle, so a week-to-week change is in view before the views come in. */
-const RUN_EFFORT = cn(TIGHT_COLUMN, "hidden @xl:table-cell")
+type RunColumn = "run" | "read" | "long" | "short" | "longViews" | "shortViews" | "subscribers"
+const RUN_COLUMNS: readonly RunColumn[] = ["run", "read", "long", "short", "longViews", "shortViews", "subscribers"]
 
 /**
  * Every run, newest first to begin with, the sort kept in this browser as every tally sort is. Every column is as
  * wide as its figures, and the run's own no wider than its date: the table's first column is 320px at least,
  * which pushed "Shorts views" past the panel's edge at 1440. Read is the first to go as the middle narrows (under
- * 1024px: at 896 Effort ran 18px past the edge), then Subscribers (896px), then the two views (768px). The two
+ * 1024px), then Subscribers (896px), then the two views (768px). The two
  * runs compared above read in full weight.
  */
-function RunTable({ runs, list, marked }: { runs: TallyRun[]; list: EffortList | null; marked: Set<string> }) {
+function RunTable({ runs, marked }: { runs: TallyRun[]; marked: Set<string> }) {
   const { sort, direction, toggleSort } = useRememberedTableSort<RunColumn>("content-yt-tally-runs", RUN_COLUMNS, { sort: "run", direction: "desc" }, startsDown)
-  // Each run's Effort from the sums it kept, against the list as it is now (Tyler, 7 Dec 2026, picking "Effort in the Runs tab").
-  const efforts = new Map(runs.map((run) => [run.id, effortFrom(run.effort, list)]))
   const rows = sortRows(runs, { sort, direction }, {
     run: (run) => run.ranAt,
     read: (run) => run.readBy,
@@ -929,7 +678,6 @@ function RunTable({ runs, list, marked }: { runs: TallyRun[]; list: EffortList |
     longViews: (run) => run.totals.long.views ?? -1,
     shortViews: (run) => run.totals.short.views ?? -1,
     subscribers: (run) => run.subscribers ?? -1,
-    effort: (run) => efforts.get(run.id)?.effort ?? -1,
   })
   return (
     <Table>
@@ -942,7 +690,6 @@ function RunTable({ runs, list, marked }: { runs: TallyRun[]; list: EffortList |
           { key: "longViews", label: "Long views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
           { key: "shortViews", label: "Shorts views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
           { key: "subscribers", label: "Subscribers", column: "meta", className: cn(TIGHT_COLUMN, "hidden @4xl:table-cell") },
-          { key: "effort", label: "Effort", column: "meta", className: RUN_EFFORT },
         ]}
         sort={sort}
         direction={direction}
@@ -950,14 +697,14 @@ function RunTable({ runs, list, marked }: { runs: TallyRun[]; list: EffortList |
       />
       <TableBody>
         {rows.map((run) => (
-          <RunRow key={run.id} run={run} effort={efforts.get(run.id) ?? null} marked={marked.has(run.id)} />
+          <RunRow key={run.id} run={run} marked={marked.has(run.id)} />
         ))}
       </TableBody>
     </Table>
   )
 }
 
-function RunRow({ run, effort, marked }: { run: TallyRun; effort: EffortScore | null; marked: boolean }) {
+function RunRow({ run, marked }: { run: TallyRun; marked: boolean }) {
   return (
     <TableRow>
       <TableCell column="main" className={cn("min-w-0", marked && "font-medium")}>
@@ -981,9 +728,6 @@ function RunRow({ run, effort, marked }: { run: TallyRun; effort: EffortScore | 
       </TableCell>
       <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @4xl:table-cell")}>
         {formatCount(run.subscribers)}
-      </TableCell>
-      <TableCell column="mutedMeta" className={cn(RUN_EFFORT, "tabular-nums")}>
-        <RatingBadge rating={effortPill(effort)} />
       </TableCell>
     </TableRow>
   )

@@ -4,6 +4,7 @@ import { useCrmFrame } from "@/components/crm/crm-frame"
 import { TallyCompare } from "@/components/content-app/channel-tracker/tally-compare"
 import { TallyList } from "@/components/content-app/channel-tracker/tally-list"
 import { TallyScreen } from "@/components/content-app/channel-tracker/tally-screen"
+import { VideoPopupProvider } from "@/components/content-app/channel-tracker/video-player"
 import { ResearchList } from "@/components/content-app/ig-research/research-list"
 import { IgTallyCompare } from "@/components/content-app/ig-tracker/ig-tally-compare"
 import { IgTallyList } from "@/components/content-app/ig-tracker/ig-tally-list"
@@ -90,27 +91,29 @@ export function ToolsPage({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <RightCoverProvider value={coverUrl}>
-        <ThreePanels
-          layoutKey={PROJECTS_DASHBOARD_LAYOUT_KEY}
-          place={{ key: TOOLS_PLACE_KEY, search, ids: place?.ids ?? [], ready: place !== null, section: view }}
-          showMiddleFor={`${view}|${place?.showMiddleFor ?? ""}`}
-          showRightFor={place?.showRightFor}
-          reopenInHeader
-          left={{ label: "Projects", showLabel: "Show the Projects page", content: left }}
-          middle={{
-            label,
-            content: (
-              <div className={`@container flex h-full min-h-0 flex-col overflow-hidden bg-card [&_td[colspan]]:whitespace-normal ${middleGutterClassName}`}>
-                {middle}
-              </div>
-            ),
-          }}
-          right={{
-            label: recordLabel,
-            showLabel: place?.rightShowLabel ?? `Show the ${recordLabel.toLowerCase()}`,
-            content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
-          }}
-        />
+        <VideoPopupProvider place={`${search.tool}|${view}|${search.pane ?? ""}`}>
+          <ThreePanels
+            layoutKey={PROJECTS_DASHBOARD_LAYOUT_KEY}
+            place={{ key: TOOLS_PLACE_KEY, search, ids: place?.ids ?? [], ready: place !== null, section: view }}
+            showMiddleFor={`${view}|${place?.showMiddleFor ?? ""}`}
+            showRightFor={place?.showRightFor}
+            reopenInHeader
+            left={{ label: "Projects", showLabel: "Show the Projects page", content: left }}
+            middle={{
+              label,
+              content: (
+                <div className={`@container flex h-full min-h-0 flex-col overflow-hidden bg-card [&_td[colspan]]:whitespace-normal ${middleGutterClassName}`}>
+                  {middle}
+                </div>
+              ),
+            }}
+            right={{
+              label: recordLabel,
+              showLabel: place?.rightShowLabel ?? `Show the ${recordLabel.toLowerCase()}`,
+              content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
+            }}
+          />
+        </VideoPopupProvider>
       </RightCoverProvider>
     </div>
   )

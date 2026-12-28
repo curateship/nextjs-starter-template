@@ -255,8 +255,7 @@ phones' section card's, the Viral breakdown's and the phone screen's.
 
 An Effort card, a Share link card and a Route card sat here until Tyler, 20
 Dec 2026: "Remove this effort feature", "Move this share link card into the 3
-dot dropdown" and "Move the route card into a tab here". YT Channel Tracker
-keeps its own Effort ([tools.md](tools.md#effort)).
+dot dropdown" and "Move the route card into a tab here".
 
 The subtitles are written in the editor's Tools → Subtitles and the
 description in its Tools panel ([tools-panel.md](tools-panel.md)); these cards

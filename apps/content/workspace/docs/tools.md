@@ -84,28 +84,10 @@ Tyler, 29 Nov 2026, after it was built:
   should be an option". Then "Key if saved, else scrape", and of a tally read
   without a key, "Exact for newest 200".
 
-Tyler, 7 Dec 2026, on Effort ([Effort](#effort)):
-
-- **The ask:** "Add a new parameter rating for "Effort" this parameter
-  measure if the video has captions, timestamp in discriptions, intro preview
-  and video lenght and give a rating on that and then add that parameter to
-  the overall rating col".
-- **Graded, never ticked:** "We need to measure the effort of each parameter
-  too like for example if a video has a lot of subtitles vs a video that has
-  a few. Those should not be counted the same".
-- **The Rating rewards views for the effort:** "If effort is low but views is
-  high. That means thats an outlier and a good metric to copy no?", then he
-  picked "Rating rewards views for the effort".
-- **The checks:** subtitles, timestamps and length each "Against the list";
-  intro preview is left out; "Long videos only".
-- **Ranked, not held to the biggest:** asked why VISUAL THAILAND scored 1 ("It
-  should be a 3"), he picked "Rank on the list", so one extreme channel
-  cannot push everyone else down.
-- **Languages do not count:** subtitle languages started as a check of their
-  own; once he learned a channel gets dozens from a translating service, "languages
-  shouldnt count then".
-- **Captions are Subtitles here:** the lines a channel uploaded, never
-  YouTube's automatic ones. Timestamps, never "chapters".
+**No Effort and no Rating.** YT Channel Tracker scored channels from 29 Nov to 28 Dec 2026: a Rating from 1 to 10, and
+from 7 Dec an Effort from subtitles, timestamps and length. Tyler, 28 Dec 2026: "remove the efforts and rating
+feature". IG and TikTok Account Tracker keep their Rating, which
+measures engagement.
 
 ## The Research block
 
@@ -224,39 +206,15 @@ The picture is asked for at 88px and without naming the page that wants it
 channel showed the person icon, and the same pictures load without it.
 
 - **Avg views** is a channel's every view over every video, all sides (Tyler,
-  29 Nov 2026: "add a col for average view per video"), the number its
-  Rating starts from; "-" for the sample's made-up numbers and with nothing
-  read, as the Rating. It sorts like the rest, and the
-  right panel shows it under the Rating (`viewsPerVideo` in `tally.ts`).
-- **Rating**, 1 to 10, is a channel's views a video for the effort it puts
-  in, against every other channel on the list (Tyler, 29 Nov 2026: "Add a new
-  col for the channels table called "Rating" this collumn rate a channel from
-  1-10 on its videos to views metric", then on 7 Dec 2026 "Rating rewards
-  views for the effort"). Each channel's views a video is divided by its
-  Effort plus 3; the most is 10, and each other is measured against it, half
-  as much is a 5, never under 1 (his pick, "2", over a scale where each step
-  multiplies, which put four channels at 10). Two channels at 50,000 views a
-  video, one at Effort 3 and one at Effort 9, rate 10 and 5: the same views
-  for a third of the work rates higher, since that is the one worth copying.
-  The 3 keeps a channel at Effort 0 from rating off the scale. A channel
-  whose Effort is not read yet counts at the list's middle Effort, and its
-  right panel says so; with no Effort read on the list at all, views alone
-  rate. **Settings → YouTube → YT Channel Tracker → Rating** switches to
-  "Views only", the Rating as it was before 7 Dec 2026 (`viral_settings.
-  tally_rating`, one for the install, saved the moment it is picked). It
-  shows as the number on a grey pill ("Dont put 10 of 10. Put "10" with a
-  bg"). The sample, with made-up numbers, and a channel with nothing read
-  show "-". `channelRatings` in `tally.ts`.
-- **Effort**, 0 to 10, is its own column beside the Rating, on the same grey
-  pill, and sorts like the rest ([Effort](#effort)). "-" for the sample and a
-  channel whose long videos are not read yet.
+  29 Nov 2026: "add a col for average view per video"); "-" for the sample's made-up numbers and with nothing
+  read. It sorts like the rest (`viewsPerVideo` in `tally.ts`).
 - **The heading sort** is kept in this browser, so the list opens sorted as
   it was left (Tyler, 29 Nov 2026: "the sorting does not save"), as are the
   Months table's and the Videos sort (`remembered-sort.ts`).
 - **Every column fits.** Each column after the name is as wide as its
   figures, and each comes in at the width where it fits beside a name of 12
-  letters or more with the bin still inside the panel: Rating and Last run
-  from a 512px middle, Effort from 576px, Long videos and Shorts from 672px, Earned from 768px,
+  letters or more with the bin still inside the panel: Last run
+  from a 512px middle, Long videos and Shorts from 672px, Earned from 768px,
   Avg views from 1,024px (from 896px until polish batch 11, when at 1440 it
   took the room "Maximiniano Nascimento" needed), the two views columns from
   1,152px. At 1280 the list
@@ -265,8 +223,8 @@ channel showed the person icon, and the same pictures load without it.
   hidden.
 - **Under the name** is the channel's @handle, or "Sample" on the sample,
   whose badge beside the name left the name one letter. On a phone, where no
-  column shows, the line reads the Rating, the Effort and what the channel
-  earned instead, "Rating 7 · Effort 6 · Earned $3,200", so the list is more than names
+  column shows, the line reads what the channel earned instead, "Earned $3,200",
+  so the list is more than names; with no CPM it stays the @handle
   (`useBoxWidth` in `src/lib/content-app/use-box-width.ts`).
 - **The ⋮ over the bins** hides or shows any column but the channel's name, a
   tick each, kept in this browser ("Add a 3 dot dropdown here that I can
@@ -274,6 +232,14 @@ channel showed the person icon, and the same pictures load without it.
   this list draws its last column itself, bins included, the same as the
   table draws them (`columns-menu.tsx`). One click shows
 it on the right, a double click opens it (`one-click-two-clicks.md`).
+
+- **The right panel** is the open tally's own, Notes and one Channel card
+  ([below](#one-tally)), over every video whatever the time dropdown was last set
+  to, as the list's columns are (Tyler, 28 Dec 2026: "This right panel ... should
+  be replaced by this panel"). **Open tally** at its foot is the way in on a phone
+  and a keyboard, beside Open on YouTube. A click reads the channel's videos, so
+  its name shows at once and its figures a moment later, and they are read again
+  when a run lands (`SavedTallyPanel` in `tally-list.tsx`).
 
 - **Tally a channel** is the one primary button, on the Projects table and
   inside a project. Its dropdown takes a channel
@@ -370,6 +336,14 @@ as usual". The hover icon was his own pick of 24 Dec 2026.
 - **In the list layout** a play icon at the end of the row does the same, and a
   click anywhere else on the row opens the video on the right.
 - **With the keyboard** a card has two stops, its picture and then its words.
+- **Full screen** is the button on YouTube's own player. The popup stands around the
+  page's three panels, not inside one (`VideoPopupProvider` in `tools-page.tsx`).
+  Full screen makes the page as wide as the screen, and past 1280px the panels are
+  drawn again from the start, so a popup inside them was thrown away and full
+  screen ended at once (Tyler, 28 Dec 2026: "this wont open fullscreen"). Going to
+  another list or tab closes the popup.
+- **The player in the right panel** still has that fault in a window under 1280px,
+  because it is inside a panel. From 1280px up its full screen works.
 - A tally's Videos and a project's New videos both have it (`video-card.tsx`,
   `video-player.tsx`).
 
@@ -468,9 +442,9 @@ never runs again.
   block's lists are. From 768px the tabs used to run under the search icon
   and over the arrow (polish batch 7, 30 Nov 2026). At 1440 with both side
   panels open the header is 908px, so the tabs are the dropdown there.
-- **In a header under 1,280px wide** Long videos, the sort and Effort are each
-  an icon alone, named on hover. With their words they read "Long…", "Most …"
-  and "Every…" at 1440 (Tyler, 19 Dec 2026, picking "A channel's dropdowns can
+- **In a header under 1,280px wide** Long videos and the sort are each
+  an icon alone, named on hover. With their words they read "Long…" and "Most …"
+  at 1440 (Tyler, 19 Dec 2026, picking "A channel's dropdowns can
   be told apart"; `wide` in `content-kind-menu.tsx`, which other headers do not
   set).
 - **In a header under 768px wide** Months' and Runs' own dropdowns are icons
@@ -501,7 +475,10 @@ never runs again.
   picked, on any tally, is kept in this browser and every tally opens with it
   until another is picked (Tyler, 29 Nov 2026: "the filter should be saved to
   the last filter"); a sort in the address, as a pasted link has, wins
-  (`content-tally-order`). The time dropdown and the Long videos / Shorts /
+  (`content-tally-order`). Sorted by Length, Likes or Earned while that column
+  is hidden at this width, each row shows the figure at the right of its title, so
+  a sort is never by a number nobody can see (`SortedFigure` in
+  `tally-panes.tsx`). The time dropdown and the Long videos / Shorts /
   Live streams pick are kept the same way ("remember the time dropdown and
   long/shorts too"), custom days included (`content-tally-time`,
   `content-tally-kind`, `remembered-time.ts`). A month pressed on Months is a
@@ -563,8 +540,7 @@ never runs again.
   be edge to edge and header should be sortable"). Its columns
   are as wide as their figures and every one showing is inside the panel:
   Read is the first to go as the middle narrows (under 1,024px), then
-  Subscribers (896px), then the two views columns (768px). At 1440 Effort
-  used to run 18px past the panel's edge.
+  Subscribers (896px), then the two views columns (768px).
 - **The time dropdown:** Last month, Last 3 months, Last 6 months, Last year,
   All time or Custom dates, by posting date. It narrows every tab. The posting
   pace always counts the last 90 days.
@@ -583,34 +559,42 @@ never runs again.
   the error toast says why. Then Open on YouTube and Delete. Open on YouTube
   at the foot of a tally's panel is words alone, with no arrow, so it fits
   the narrowest panel at 1280.
-- **The right panel: the summary.** No video opens on its own, so a tally
-  opens on the channel: its subscribers, last run, project and whether it is
-  saved, then one card each, all narrowed by the time dropdown: each side's
-  videos, views, average views, how long they usually run (the middle length
-  once lined up) and "Videos a week", with a grey line under the rows saying
-  it is over the last 90 days; Shorts' share of
-  every 100 views and how the split was made; the money; the top 5 long
-  videos and Shorts; the average views in each length band of long videos;
-  the best weekday for each side (in UTC, needing 10 videos and 2 on a day, and
-  "Too few videos to say" until then);
-  and the title words that win. Each heading fits the narrowest panel: Best
-  length ("Long videos, by their average views"), Best day to post ("Days in
-  UTC") and Words that win ("In the titles of the best Shorts") say what they
-  cover as the card's first line (polish batch 10). The title words are words
-  in at least two of the top quarter's titles that the rest use less, needing
-  8 videos. The header's arrows
-  button shuts every card, and pressed again opens them all (Misc 3: "Add
-  collapase and uncollapsed icon here"); each card remembers its own state
-  after a reload.
+- **The right panel: the channel.** No video opens on its own, so a tally opens
+  on its channel: the Notes card ([Notes](#notes)), then one **Channel** card with
+  everything else (Tyler, 28 Dec 2026: "Combine the rest of the cards (except
+  notes) into the channel card"). A line that reaches the card's edges sits over
+  each group, and the group's figure is in bold beside its name:
+  - **The facts:** subscribers, monetized, last run, how it was read, project and
+    whether it is saved.
+  - **Earned:** the total, then each side's money.
+  - **Long videos, Shorts, and Live streams when there are any:** how many, then
+    views, average views, how long they usually run (the middle length once lined
+    up) and videos a week.
+- **The time dropdown narrows every group** but the facts and Videos a week, which
+  always counts the last 90 days. A panel too narrow for a name and its figure
+  puts the figure under the name.
+- **Taken out on 28 Dec 2026** (Tyler: "Remove all these cards and its codes"):
+  Top 5 long videos, Top 5 Shorts, Best length, Best day to post, Words that win,
+  Does effort pay? and Shorts' share, with the sums behind them. Shorts' views out
+  of 100 is still a row in Compare. The grey lines that explained each figure went
+  too, as his picture of the card has none; how the money is worked out is in
+  [The money](#the-money). IG and TikTok Account Tracker keep their own cards.
+- **The foot** is Open on YouTube alone (Tyler, 28 Dec 2026, of "1,403 videos
+  counted": "remove"). The sample's says "Made-up numbers".
+- **The arrows in the header** shut both cards, and pressed again open them
+  (Misc 3: "Add collapase and uncollapsed icon here"). Each card remembers its own
+  state after a reload.
 - **The right panel: a video.** One click on a video shows it there instead,
   playing in YouTube's own embed, upright for a Short (Misc 3: "embedde
   youtube video here"; the nocookie address, as Research's videos use). The
   sample's videos are made up, so it says "A sample has nothing to play".
-  Then its numbers, its money ("Unpaid views", the views that came before
-  the channel passed YouTube's bar, then Paid views and the Estimate, or with no
-  CPM typed a line saying where to type one), Save
+  Then one faint grey box with everything about it (Tyler, 28 Dec 2026: "move all these
+  stats ... up here"): views, likes, comments, length, Against the usual
+  ([Outliers](#outliers)), Earned, Paid views, and Unpaid views, the views that
+  came before the channel passed YouTube's bar. With no CPM typed, a line under the
+  box says where to type one. Then Save
   to Vault and Open on YouTube, and an
-  arrow at the top, "Back to the channel", to the summary. Save to Vault
+  arrow at the top, "Back to the channel". Save to Vault
   saves into the tally's project's Vault, or asks which project when it is
   filed under none.
 - **While a channel is being read** the list reads itself again every 10
@@ -822,7 +806,7 @@ yearly because that number makes no sense").
 `moneyByVideo` in `src/lib/content-app/channel-tracker/tally.ts`.
 
 What a tally, a month or a video made is called **Earned** on screen: the
-summary's card, the list's and the videos' column, a video's card, Compare
+Channel card's group, the list's and the videos' column, a video's card, Compare
 and the bars' choice (Tyler, 29 Nov 2026: "change this to "Earned""). The
 ⋮'s Money, which holds the CPMs, keeps its name.
 
@@ -846,8 +830,8 @@ and the bars' choice (Tyler, 29 Nov 2026: "change this to "Earned""). The
   `monetizedSides` in `tally.ts`, `SideMoney` in `tally-parts.tsx`).
 - **A video inside the bar reads "Not monetized",** in grey, never $0.00
   (Tyler, 29 Nov 2026: "It should show "Not monotized""): every view of it
-  went into the bar. It says so on its card, in the list's Money column, in
-  the summary's top 5 and on its own panel, which adds a line saying why.
+  went into the bar. It says so on its card, in the list's Earned
+  column and as Earned on its own panel, where Unpaid views says how many went.
   On Gentle Journey (29 Nov 2026), every long video up to 25 Aug 2026 reads
   Not monetized, the 15 Sep video crosses the bar and earns on 32,126 of its
   155,056 views ($96.38 at a $3 CPM), and every later one earns on all its
@@ -877,106 +861,14 @@ trackers always agree.
   card has the same figure as a small green chip under its name.
 - **Outliers first** in the sort dropdown puts the biggest first. A side with
   too few videos to say goes by views.
-- **On the right:** a video's This video card says "Against the usual",
-  "Outlier, 4.2x usual", or "Too few videos to say".
+- **On the right:** a video's box of figures says "Against the usual",
+  "4.2x usual", or "Too few videos to say", without the word Outlier (Tyler, 28 Dec
+  2026: "remove the woird outlier").
 - **No bell.** A new outlier here rings nothing (Tyler, 26 Dec 2026, of "New
   YouTube outlier from <channel>": "Remove this outlier notification"). It rang
   once for each new outlier from 4 to 26 Dec 2026, and those bells stay in the
   list and still open their video. IG and TikTok Account Tracker keep theirs
   ([ig-account-tracker.md](ig-account-tracker.md)).
-
-## Effort
-
-How much work a channel puts into its long videos, 0 to 10, from three
-checks (Tyler's words are under [Tyler's rules](#tylers-rules); the maths is
-`src/lib/content-app/channel-tracker/effort.ts`):
-
-- **Subtitles:** lines in the subtitle file the channel uploaded, a minute of
-  video. YouTube's automatic subtitles never count.
-- **Timestamps:** lines of the description holding a time such as 0:00, 12:45
-  or 1:02:03, a minute of video. A clock time such as 5:30pm and a ratio such
-  as 16:9 are not timestamps (`countTimestamps`).
-- **Length:** the average long video, in seconds.
-
-A minute is the measure so a 40-minute walk is not held to a 10-minute
-video's count. Each check is ranked against every saved channel on the list:
-its number is the share of the list doing as much or less, out of 10, so the
-most on the list is 10 and the middle about 5. One extreme channel cannot
-push the rest down: PEACEFUL MIND's 8-hour videos are the longest, and a
-48-minute walk still ranks in the middle. Doing none at all is 0, and past
-the most (a tally not saved yet, a draft) is 10. Effort is the three
-averaged. Worked number: VISUAL THAILAND has no subtitles (0), more
-timestamps a minute than 15 of 20 channels (8) and longer videos than 11 of
-20 (6), so its Effort is 14 ÷ 3, shown as 5.
-
-Subtitle languages are read and kept but never scored: a channel can upload
-dozens from a translating service for almost no work. Long videos alone count, and
-only those whose facts are known: a fact not read yet is empty, never 0, so a
-channel is never marked down for what nobody has looked at. The sample's
-made-up videos have none. Intro preview was left out: YouTube has no field
-that says a video has one.
-
-**Where the facts come from.** A read with the key gets the description (the
-timestamps) and YouTube's "has subtitles" mark at no extra units; "no
-subtitles" settles that video at 0 lines and 0 languages. Only a video's own
-channel may download its subtitle file with a key, so the lines and the
-languages come from a full read without one: yt-dlp gives the uploaded
-languages, and the one file in the video's own language is fetched and its
-lines counted, from YouTube's own hosts alone, at most 5MB. A run with the
-key keeps the lines and languages an earlier full read counted.
-
-**Old videos fill in by themselves.** Every video read in full counts its
-effort as it goes. After that, once nothing is waiting to be read in full or
-dated, the worker takes the saved tally longest waiting that still has a long
-video not tried, and reads its newest one in full: about 240 videos an hour
-across every tally, behind `VIRAL_WATCH_ENABLED` like every background
-YouTube read. A video tried once is never asked again until a run lets it be
-(a read with the key that finds subtitles added since). A tally YouTube is
-refusing waits for its next run, and a subtitle file YouTube will not hand
-over (403, 429, a server error, a redirect) counts as refusing: the numbers
-read are kept and the video stays owed. Each run's Effort sums are kept, and the
-newest run's move up as the fill-in finds more. Unsaved tallies and the
-sample are never filled in.
-
-**On screen:**
-
-- **The channels list:** the Effort column and the phone line, above. The
-  right panel's **Rating** card has the Rating in its title, then Avg views,
-  Effort and each check's number, and says how the Rating was worked out and "Effort counted
-  on 180 of 540 long videos". Its note ends "Switch what it measures in
-  Settings → YouTube, under YT Channel Tracker", with Settings → YouTube a
-  link to that tab.
-- **One tally's right panel:** an **Effort** card with each check, over the
-  time picked: the figure it was ranked on, then its score, "2.1 lines a
-  minute", "0.3 a minute" for timestamps, "24 minutes" (`effortMeasureWords`).
-  Then **Does effort pay?**: for each check, the views a video of the long
-  videos above the channel's middle against the rest, "More subtitles 42K
-  views a video · Fewer 18K" ("More timestamps", and "Longer videos" and
-  "Shorter" for length). Each side needs 5 videos, or it says "Too few
-  videos to say".
-- **A video:** the Videos table has an Effort column on long videos from a
-  672px middle. Sorted by Effort, Length, Likes or Earned while that column
-  is hidden at this width, each row shows the figure at the right of its
-  title ("Effort 7", "1.2K likes"), so a sort is never by a number nobody can
-  see (`SortedFigure` in `tally-panes.tsx`), and a long video's right panel has an **Effort** card with
-  each check's number and what it counted, or "Not read yet".
-- **Videos tab:** on long videos, a filter beside Sort, "Every video", "No
-  subtitles" or "No timestamps" (in the address as `gap`), and the sort
-  "Most effort first". The filter shows at every width, its icon alone in a
-  header under 768px, where Sort is left out and the Effort heading sorts
-  instead. A video not read yet is in neither filter, and a line over the
-  list says how many are left out: "38 long videos not read yet are left
-  out." It counts the long videos in the time picked that match the search
-  and lack the fact the filter needs. Shorts and
-  streams have neither, and a pick made on long videos is set aside there.
-  With Outliers first picked, a line over the list says what the outliers
-  had: "8 of 10 outliers had timestamps · 3 of 10 outliers had subtitles · …".
-- **Months** has an Effort column from a 672px middle, each month's long
-  videos against the list; **Runs** has one from 576px, each run's sums
-  against the list as it is now.
-- **Compare** has Effort and a row for each check.
-- **Not on a video in Content.** Its right panel had an Effort card until
-  Tyler, 20 Dec 2026: "Remove this effort feature". Effort is only here.
 
 ## The weekly run
 
@@ -1027,10 +919,8 @@ out of their projects; the saved copies stay. Tested in
 without a key), `0264` (the CPMs filled in, also on every tally that had
 neither), `0265` (`join_button`), `0267` (`read_progress`) and `0268`
 (`tab_place`, and `detail` gains `month` and `skipped`), all owed live at the
-next deploy, and `0295` (Effort: `subtitle_lines`, `subtitle_languages`,
-`timestamps` and `effort_read_at` on each video, `effort` on each run, and
-`viral_settings.tally_rating`), applied locally and owed live with the deploy
-that ships Effort:
+next deploy, and `0295` (columns for Effort and the Rating setting, which nothing has
+read or written since 28 Dec 2026; they are still in the database):
 `content_channel_tallies`, `content_channel_tally_runs` (each run's totals),
 `content_channel_tally_videos` (the newest run's videos; each run replaces
 them; `detail` is `exact`, `waiting` to be read in full, `rough`, `month`

@@ -109,7 +109,7 @@ function perVideo(videos: number, views: number): number | null {
 /**
  * The saved tallies gathered by project. A tally whose project is gone reads
  * as filed under none, as the lists did. The sample's made-up numbers count
- * as a tally but never in the figures, as the Ratings leave them out.
+ * as a tally but never in the figures.
  * Tallies run best views a video first; No project is last.
  */
 export function projectSums(rows: readonly ProjectTally[]): ProjectSum[] {

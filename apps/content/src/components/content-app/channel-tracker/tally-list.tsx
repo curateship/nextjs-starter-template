@@ -8,36 +8,29 @@ import {
   PlusIcon,
   Trash2Icon,
   TvMinimalPlayIcon,
-  DollarSignIcon,
-  FilmIcon,
-  HistoryIcon,
-  StarIcon,
 } from "lucide-react"
 
 import { PinButton } from "@/components/content-app/pin-button"
 import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
-import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
 import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { ListHeader } from "@/components/content-app/list-header"
-import { SettingsWords } from "@/components/content-app/settings-words"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
-import { ChannelAvatar, dollarsText, effortPill, ProjectSelect, RatingBadge, sideLine, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelSummary } from "@/components/content-app/channel-tracker/tally-panes"
+import { ChannelAvatar, dollarsText, ProjectSelect, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelRecord, OpenTallyButton } from "@/components/content-app/channel-tracker/tally-screen"
 import { NewVideos } from "@/components/content-app/channel-tracker/new-videos"
 import { ProjectHeading } from "@/components/content-app/channel-tracker/project-heading"
 import { ProjectReadsMenu, ReadsNote, useProjectReads, type ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
 import { TrackerListHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
-import { useTallyRating } from "@/components/content-app/channel-tracker/use-tally-rating"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
-import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -49,17 +42,16 @@ import { TableCell } from "@/components/ui/table"
 import {
   getTrackerErrorMessage,
   loadTallies,
+  loadTallyView,
   pinSavedTally,
   removeTallies,
-  saveTallyNotes,
   tallyChannel,
   type TallyListRow,
 } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { CHANNEL_INPUT_ERROR, readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
 import { tallyProject, ytProjectTally } from "@/lib/content-app/channel-tracker/project-sums"
-import { channelEfforts, EFFORT_CHECKS, EFFORT_CHECK_LABELS, type ChannelEffort } from "@/lib/content-app/channel-tracker/effort"
-import { channelRatings, EFFORT_EASE, VIDEO_KINDS, VIDEO_KIND_LABELS, type ChannelRating, type TallyRatingMode } from "@/lib/content-app/channel-tracker/tally"
+import { moneyByVideo, viewsPerVideo } from "@/lib/content-app/channel-tracker/tally"
 import { COMPARE_MAX, NO_PROJECT, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { useHiddenColumns } from "@/lib/content-app/hidden-columns"
 import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
@@ -76,7 +68,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 
-type Column = "channel" | "rating" | "effort" | "long" | "shorts" | "longViews" | "shortsViews" | "average" | "money" | "ran"
+type Column = "channel" | "long" | "shorts" | "longViews" | "shortsViews" | "average" | "money" | "ran"
 
 /**
  * The columns the ⋮ can hide; the channel's name always shows. Each is as wide as its figures (`TIGHT_COLUMN`)
@@ -86,24 +78,18 @@ type Column = "channel" | "rating" | "effort" | "long" | "shorts" | "longViews" 
  */
 type TallyColumn = Exclude<Column, "channel">
 const TALLY_COLUMNS: ReadonlyArray<{ key: TallyColumn; label: string; className: string }> = [
-  // Views a video against the other channels, 1 to 10 (Tyler, 29 Nov 2026: "Add a new col for the channels table called "Rating"").
-  { key: "rating", label: "Rating", className: "hidden md:hidden @lg:table-cell" },
-  // How much work a channel puts into its long videos, 0 to 10 (Tyler, 7 Dec 2026: "Add a new parameter rating for
-  // "Effort""), beside the Rating it feeds.
-  { key: "effort", label: "Effort", className: "hidden md:hidden @xl:table-cell" },
   { key: "long", label: "Long videos", className: "hidden md:hidden @2xl:table-cell" },
   { key: "shorts", label: "Shorts", className: "hidden md:hidden @2xl:table-cell" },
   // The views columns only on a wide middle, so the channel's name keeps its room.
   { key: "longViews", label: "Long views", className: "hidden md:hidden @6xl:table-cell" },
   { key: "shortsViews", label: "Shorts views", className: "hidden md:hidden @6xl:table-cell" },
-  // Every view over every video, all sides: the number the Rating measures (Tyler, 29 Nov 2026: "add a col for
-  // average view per video").
+  // Every view over every video, all sides (Tyler, 29 Nov 2026: "add a col for average view per video").
   // From a 1,024px middle, not 896: at 1440 it took the room "Maximiniano Nascimento" needed (polish batch 11).
   { key: "average", label: "Avg views", className: "hidden md:hidden @5xl:table-cell" },
   { key: "money", label: "Earned", className: "hidden md:hidden @3xl:table-cell" },
   { key: "ran", label: "Last run", className: "hidden md:hidden @lg:table-cell" },
 ]
-/** Under this width no column shows, so a row says its Rating and Earned under its name (`@lg`, 32rem). */
+/** Under this width no column shows, so a row says what it earned under its name (`@lg`, 32rem). */
 const COLUMNS_FROM_PX = 512
 const TALLY_COLUMN_KEYS: readonly TallyColumn[] = TALLY_COLUMNS.map((column) => column.key)
 const ALL_COLUMNS: readonly Column[] = ["channel", ...TALLY_COLUMN_KEYS]
@@ -243,18 +229,15 @@ function SavedTallies({
   const [listBox, listWidth] = useBoxWidth()
   const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
   const shownColumns = TALLY_COLUMNS.filter((column) => !hiddenColumns.has(column.key))
-  // Rated against every channel on the list, whatever the search or project shows, so a rating never moves with a filter.
-  const ratingMode = useTallyRating()
-  const efforts = React.useMemo(() => channelEfforts(tallies).efforts, [tallies])
-  const ratings = React.useMemo(() => channelRatings(tallies, { mode: ratingMode, efforts }), [tallies, ratingMode, efforts])
   /**
-   * The line under a channel's name. On a phone, where no column shows, its Rating and what it earned, so the
-   * list is more than names (polish batch 9, 30 Nov 2026); wider, its @handle. The sample says so here, where
-   * its badge beside the name left the name one letter.
+   * The line under a channel's name. On a phone, where no column shows, what it earned, so the list is more than
+   * names (polish batch 9, 30 Nov 2026); wider, or with no CPM, its @handle. The sample says so here, where its
+   * badge beside the name left the name one letter.
    */
   const lineOf = (row: TallyListRow) => {
-    if (onPhone) return `Rating ${ratings.get(row.id)?.rating ?? "-"} · Effort ${efforts.get(row.id)?.effort ?? "-"} · Earned ${dollarsText(totalDollars(row.dollars))}`
     if (row.isSample) return "Sample"
+    const earned = totalDollars(row.dollars)
+    if (onPhone && earned !== null) return `Earned ${dollarsText(earned)}`
     return row.handle ? `@${row.handle}` : (row.projectName ?? undefined)
   }
   const rows = React.useMemo(() => {
@@ -262,13 +245,11 @@ function SavedTallies({
     const sign = direction === "asc" ? 1 : -1
     const value = (row: TallyListRow): number | string => {
       if (sort === "channel") return row.title.toLowerCase()
-      if (sort === "rating") return ratings.get(row.id)?.score ?? -1
-      if (sort === "effort") return efforts.get(row.id)?.effort ?? -1
       if (sort === "long") return row.totals.long.videos
       if (sort === "shorts") return row.totals.short.videos
       if (sort === "longViews") return row.totals.long.views
       if (sort === "shortsViews") return row.totals.short.views
-      if (sort === "average") return ratings.get(row.id)?.viewsPerVideo ?? -1
+      if (sort === "average") return averageOf(row) ?? -1
       if (sort === "money") return totalDollars(row.dollars) ?? -1
       return row.lastRunAt ? Date.parse(row.lastRunAt) : 0
     }
@@ -282,7 +263,7 @@ function SavedTallies({
         return order * sign || a.title.localeCompare(b.title)
       })
     return pinnedFirst(sorted, (row) => row.pinned)
-  }, [ratings, efforts, direction, project, q, sort, tallies])
+  }, [direction, project, q, sort, tallies])
   const ids = rows.map((row) => row.id)
   const openRow = tallies.find((row) => row.id === search.open) ?? null
 
@@ -460,11 +441,7 @@ function SavedTallies({
               </MainCell>
               {shownColumns.map(({ key, className }) => (
                 <TableCell key={key} column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums", className)}>
-                  {key === "rating" ? (
-                    <RatingBadge rating={ratings.get(row.id)} />
-                  ) : key === "effort" ? (
-                    <RatingBadge rating={effortPill(efforts.get(row.id))} />
-                  ) : key === "long" ? (
+                  {key === "long" ? (
                     row.totals.long.videos.toLocaleString("en-US")
                   ) : key === "shorts" ? (
                     row.totals.short.videos.toLocaleString("en-US")
@@ -473,8 +450,7 @@ function SavedTallies({
                   ) : key === "shortsViews" ? (
                     formatCount(row.totals.short.views)
                   ) : key === "average" ? (
-                    // As the Rating: none for the sample's made-up numbers.
-                    averageText(ratings.get(row.id)?.viewsPerVideo ?? null)
+                    averageText(averageOf(row))
                   ) : key === "money" ? (
                     dollarsText(totalDollars(row.dollars))
                   ) : row.reading ? (
@@ -521,7 +497,7 @@ function SavedTallies({
       label: "Tally",
       showLabel: "Show the tally",
       content: openRow ? (
-        <TallySummary key={openRow.id} row={openRow} rating={ratings.get(openRow.id)} effort={efforts.get(openRow.id)} mode={ratingMode} onOpen={() => goToTally(openRow.id)} />
+        <SavedTallyPanel key={openRow.id} row={openRow} onOpen={() => goToTally(openRow.id)} />
       ) : (
         <EmptyRecord
           title="Tally"
@@ -551,113 +527,37 @@ function SavedTallies({
   })
 }
 
-/** "84.6k", or "-" for the sample and a channel with nothing read. */
+/** Every view over every video, or null for the sample's made-up numbers and a channel with nothing read. */
+function averageOf(row: TallyListRow): number | null {
+  return row.isSample ? null : viewsPerVideo(row.totals)
+}
+
+/** "84.6k", or "-" with no average. */
 function averageText(average: number | null): string {
   return average === null ? "-" : formatCount(Math.round(average))
 }
 
-/** How the Rating was worked out, under it on the right, in the words of the setting it follows. */
-function ratingNote(rating: ChannelRating, mode: TallyRatingMode) {
-  if (mode === "views" || rating.effort === null) return "Rated by Avg views, every view over every video, against the channel on the list with the most, which is a 10: half as many is a 5."
-  const guessed = rating.effortGuessed ? ` Its Effort is not read yet, so the list's middle Effort, ${rating.effort}, stands in.` : ""
-  return `Rated by views a video for the effort put in: Avg views divided by Effort plus ${EFFORT_EASE}, against the channel on the list with the most, which is a 10. Big views on little effort rate highest.${guessed}`
-}
-
-/** "Effort counted on 180 of 540 long videos". */
-function countedLine(effort: ChannelEffort) {
-  return `Effort counted on ${effort.known.toLocaleString("en-US")} of ${effort.long.toLocaleString("en-US")} long ${effort.long === 1 ? "video" : "videos"}.`
-}
-
-/** One saved tally on the right: its notes, each side's videos and views, the Rating and its Effort, the money, and Open tally at its foot. */
-function TallySummary({
-  row,
-  rating,
-  effort,
-  mode,
-  onOpen,
-}: {
-  row: TallyListRow
-  rating: ChannelRating | undefined
-  effort: ChannelEffort | undefined
-  mode: TallyRatingMode
-  onOpen: () => void
-}) {
-  const total = totalDollars(row.dollars)
+/**
+ * One saved tally on the right: the panel the tally itself opens with (`ChannelRecord`), over every video, read
+ * again when a run lands. Its name and Open tally show at once, while the figures are read.
+ */
+function SavedTallyPanel({ row, onOpen }: { row: TallyListRow; onOpen: () => void }) {
+  const read = useLoad(() => loadTallyView(row.id), getTrackerErrorMessage, { keys: [row.id, row.lastRunAt, row.reading] })
+  const tally = read.data
+  const moneyMap = React.useMemo(() => (tally ? moneyByVideo(tally.videos, tally.money) : null), [tally])
+  if (tally && moneyMap) {
+    return (
+      <ChannelRecord tally={tally} summary={<ChannelSummary tally={tally} videos={tally.videos} moneyMap={moneyMap} money={tally.money} onList />} onOpen={onOpen} />
+    )
+  }
   return (
     <RecordFrame
       avatar={<ChannelAvatar url={row.avatarUrl} className="size-6" />}
       title={row.title}
       line={row.isSample ? "Sample" : row.handle ? `@${row.handle}` : null}
-      hideLabel="Hide the tally"
-      body={
-        <div className="grid grid-cols-[minmax(0,1fr)]">
-          {row.notes === null ? null : <TallyNotesCard id={row.id} notes={row.notes} save={saveTallyNotes} />}
-          <PanelCard icon={<FilmIcon />} storageId="channel-tally-summary-sides" title="Videos">
-            <DetailRows>
-              {VIDEO_KINDS.map((kind) => (
-                <DetailRow key={kind} label={VIDEO_KIND_LABELS[kind]} value={sideLine(row.totals, kind)} />
-              ))}
-              <DetailRow label="Subscribers" value={formatCount(row.subscribers)} />
-            </DetailRows>
-          </PanelCard>
-          {/* How the Rating came out: views a video, the Effort it was divided by, and the Rating (Tyler, 7 Dec 2026,
-              picking "Rating breakdown on the right"). */}
-          <PanelCard icon={<StarIcon />} storageId="channel-tally-summary-rating" title="Rating" meta={rating ? String(rating.rating) : "-"}>
-            <DetailRows>
-              <DetailRow label="Avg views" value={averageText(rating?.viewsPerVideo ?? null)} />
-              <DetailRow label="Effort" value={<RatingBadge rating={effortPill(effort)} />} />
-              {effort ? EFFORT_CHECKS.map((check) => <DetailRow key={check} label={EFFORT_CHECK_LABELS[check]} value={String(effort.checks[check])} />) : null}
-            </DetailRows>
-            {rating ? (
-              <DetailNote>
-                {/* One press from the setting it follows (Polish/10 Part 10). */}
-                {ratingNote(rating, mode)} <SettingsWords words="Switch what it measures in Settings → YouTube, under YT Channel Tracker." />
-              </DetailNote>
-            ) : null}
-            {row.isSample ? null : effort ? (
-              <DetailNote>{countedLine(effort)} Each check is ranked against the channels on the list: the most on the list is a 10.</DetailNote>
-            ) : row.effort.long === 0 ? (
-              <DetailNote>Effort counts long videos alone, and this channel has none.</DetailNote>
-            ) : (
-              <DetailNote>
-                Effort is not read yet. It counts the subtitles, timestamps and length of the long videos, read a few at a time in the background.
-              </DetailNote>
-            )}
-          </PanelCard>
-          <PanelCard icon={<DollarSignIcon />} storageId="channel-tally-summary-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
-            {total === null ? (
-              <DetailNote>Open the tally and type a CPM in its ⋮, under Money, to see what the channel made.</DetailNote>
-            ) : (
-              <DetailRows>
-                {VIDEO_KINDS.map((kind) => (
-                  <DetailRow
-                    key={kind}
-                    label={VIDEO_KIND_LABELS[kind]}
-                    value={<SideMoney videos={row.totals[kind].videos} dollars={row.dollars[kind]} monetized={row.monetized[kind]} />}
-                  />
-                ))}
-              </DetailRows>
-            )}
-          </PanelCard>
-          <PanelCard icon={<HistoryIcon />} storageId="channel-tally-summary-runs" title="Runs" meta={row.runs}>
-            <DetailRows>
-              <DetailRow label="Last run" value={row.reading ? "Reading now" : row.lastRunAt ? postedDateText(new Date(row.lastRunAt)) : "Not read yet"} />
-              <DetailRow label="Project" value={row.projectName ?? "None"} />
-            </DetailRows>
-          </PanelCard>
-        </div>
-      }
-      footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">{row.isSample ? "Made-up numbers" : "Runs again every week"}</span>
-          </FooterState>
-          <Button type="button" onClick={onOpen}>
-            <FolderOpenIcon />
-            Open tally
-          </Button>
-        </>
-      }
+      hideLabel="Hide the channel"
+      body={read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading the channel" />}
+      footer={<OpenTallyButton onOpen={onOpen} />}
     />
   )
 }
