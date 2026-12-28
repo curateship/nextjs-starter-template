@@ -14,7 +14,7 @@ import {
 } from "@dnd-kit/core"
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable"
 
-import { ActivityCardContent, CARD_CLASS, RenameBox, restOf } from "@/components/travel/activity-card"
+import { ActivityCardContent, CARD_CLASS, RenameBox } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
 import { AddDayButton, AddToDayMenu, ClosedDayMove, GapLine, PhoneDayPager, PinIdeasButton } from "@/components/travel/day-board-parts"
 import type { SuggestAt } from "@/components/travel/suggest-time-dialog"
@@ -29,7 +29,7 @@ import { BoardCard, DragCount } from "@/components/travel/board-card"
 import { CardMenu } from "@/components/travel/card-menu"
 import { COLUMN_DRAG, COLUMN_GAP, DayColumn, FarDay } from "@/components/travel/day-column"
 import { FROM_TIME, type NewActivity } from "@/components/travel/new-activity"
-import { PartHeading, partWords, readPartDrag, usePartMenu, type PartOfDay } from "@/components/travel/day-parts"
+import { PartHeading, partWords, readPartDrag, usePartMenu } from "@/components/travel/day-parts"
 import { DayEdgeGrip, PickedTime, TimeRun } from "@/components/travel/day-times"
 import { useMovedRepeat } from "@/components/travel/repeat-actions"
 import { useRepeatMenu } from "@/components/travel/repeat-menu"
@@ -56,14 +56,14 @@ import type { CardPart } from "@/lib/travel/card-parts"
 import { boardColumns, columnKey, dayOfColumn, draggedCards, formatTime, gapsOf, minutesOf, placeCards, withRepeats } from "@/lib/travel/board"
 import { dayBar } from "@/lib/travel/day-bar"
 import { timeOfMinutes } from "@/lib/travel/day-hours"
-import { boardRows, type BoardRow } from "@/lib/travel/day-parts"
+import { boardRows, type BoardRow, type PartOfDay } from "@/lib/travel/day-parts"
 import { cardsOfRow, clashes, dayRows, freeTimes, hoursOfTrip, savedOrder, takenSpan, type DayEdge, type DayHours } from "@/lib/travel/day-times"
 import { dropTimes, fineOverlap, isFine, keepsTime, leftLine, overlapFixes } from "@/lib/travel/move-times"
 import { landingColumn } from "@/lib/travel/landing"
 import { foundRepeats, isRepeatCard, readRunId, type DrawnCard, type RepeatCard } from "@/lib/travel/repeat-cards"
 import { boardMayRun, columnAt, IDEAS_PINNED, PIN_MIN_WIDTH, pinnedIdeas, targetsBesidePin } from "@/lib/travel/pinned-ideas"
 import { useSwipe } from "@/lib/travel/swipe"
-import { dateOfDay, todaysDay, weekday } from "@/lib/travel/dates"
+import { dateOfDay, firstOpenDay, todaysDay, weekday } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { DAY_PARTS, PART_STARTS } from "@/lib/travel/rules"
 import { hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
@@ -345,6 +345,8 @@ export function DayBoard({
     [page.beenHere]
   )
   const today = todaysDay(trip)
+  // This day and the ones after it are white.
+  const firstLeft = firstOpenDay(trip)
   // The days there are columns for. A card held still counts on the day it came from, so that day hides once the
   // card is let go and not during the drag.
   const showing = daysShowing(trip.days, [...activities, ...foundRepeats(shownRepeats)], { hideEmpty, hidePast: layout.pastHidden, today, foundDays, picked: pickedDays })
@@ -817,6 +819,7 @@ export function DayBoard({
                           id={key}
                           day={day}
                           date={dateOfDay(trip.startDate, day)}
+                          upcoming={day >= firstLeft}
                           folded={folded.has(key)}
                           minHeight={folded.has(key) ? 0 : heldOpen}
                         />
@@ -863,16 +866,16 @@ export function DayBoard({
                   if (isRepeatCard(card)) {
                     // One a search found says how many days it is on, which leaves its name no room on one line.
                     const found = card.onDays !== undefined
+                    const oneLine = (compact || slimRepeats) && !found
                     return (
                       <BoardCard
                         key={card.id}
                         activity={card}
                         slim={slimRepeats && !found}
+                        oneLine={oneLine}
                         block={block}
                         edges={edges}
                         close={close}
-                        rest={shared || ((compact || slimRepeats) && !found) ? restOf(card, trip.currency) : null}
-                        quiet={dragging}
                         // One with no time has nothing to drop.
                         still={readOnly || !card.startTime}
                         open={card.id === openActivityId}
@@ -885,7 +888,7 @@ export function DayBoard({
                           activity={card}
                           type={typeOf(card, typesById)}
                           currency={trip.currency}
-                          compact={(compact || slimRepeats) && !found}
+                          compact={oneLine}
                           block={block}
                           hidden={hiddenParts}
                           roomForMenu
@@ -908,11 +911,10 @@ export function DayBoard({
                     <BoardCard
                       key={card.id}
                       activity={card}
+                      oneLine={compact}
                       block={block}
                       edges={edges}
                       close={close}
-                      rest={short ? restOf(card, trip.currency) : null}
-                      quiet={dragging}
                       still={readOnly}
                       dragged={held?.group.includes(card.id)}
                       dropLine={line?.id === card.id ? line.side : undefined}
@@ -967,6 +969,7 @@ export function DayBoard({
                     descriptions={shared.descriptions}
                     foundByNote={day !== null && foundDays?.has(day)}
                     isToday={day !== null && day === today}
+                    upcoming={day !== null && day >= firstLeft}
                     folded={!phone && folded.has(key)}
                     readOnly={readOnly}
                     // Every card on the day counts, whatever Filter is showing.
@@ -1026,7 +1029,7 @@ export function DayBoard({
                       </>
                     }
                   >
-                    {day === null && weekly.length ? <WeeklyCards cards={weekly} quiet={dragging} onMenu={openRepeatMenu} /> : null}
+                    {day === null && weekly.length ? <WeeklyCards cards={weekly} onMenu={openRepeatMenu} /> : null}
                     {rows.length === 0 ? (
                       <p className="px-1 py-2 text-xs text-muted-foreground">
                         {hidden
@@ -1254,7 +1257,6 @@ export function DayBoard({
           startDate={trip.startDate}
           actions={actions}
           massSelect={onMassSelect ? { on: selecting, onToggle: () => onMassSelect(menuActivity.id) } : undefined}
-          onOpen={() => openActivity(menuActivity.id)}
           onClose={() => setMenu(null)}
         />
       ) : null}

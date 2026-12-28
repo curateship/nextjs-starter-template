@@ -13,6 +13,7 @@ import { CoverImage } from "@/components/travel/cover-image"
 import { NameInPlace } from "@/components/travel/saving-fields"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { TripProvider, typeOf, useTrip, type TripContextValue } from "@/components/travel/trip-context"
+import { TripItinerary } from "@/components/travel/trip-itinerary"
 import { TripMenu } from "@/components/travel/trip-menu"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
@@ -22,15 +23,15 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { loadTrip, type TripListRow, type TripPage } from "@/lib/api/travel/trips"
 import { useLoad } from "@/lib/hooks/use-load"
-import { boardColumns, columnKey, formatTime } from "@/lib/travel/board"
+import { boardColumns, columnKey } from "@/lib/travel/board"
 import { readDayInfo } from "@/lib/travel/trip-days"
-import { countdown, dateOfDay, formatDayDate, formatTripDates, todaysDay } from "@/lib/travel/dates"
+import { countdown, formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { noteFirstLine } from "@/lib/travel/notes"
 import { eachRepeat, openSearch, repeatsOf } from "@/lib/travel/repeat-cards"
 import { repeatLine } from "@/lib/travel/repeat-words"
 import { seriesOf } from "@/lib/travel/repeats"
-import { DAY_PART_LABEL, TRIP_NAME_MAX, TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
+import { TRIP_NAME_MAX, TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { smallPhoto } from "@/lib/travel/trip-photos"
 import type { TripSearch } from "@/lib/travel/trip-search"
@@ -53,10 +54,9 @@ const NO_TYPES: TripContextValue["typesById"] = new Map()
  * - **Cards:** the standard side panel card, one under the next, each folding
  *   from its heading (Tyler, 19 Dec 2026: "the blocks for the right panel trip
  *   should use the standard block ui"). Details holds the dates, status, tags
- *   and rating; Itinerary each day with how many activities; then Photos and
- *   Notes. They took the place of a row of tabs. A day folds open its
- *   activities in place; an activity, Open day plan, a photo or a note opens
- *   the trip there.
+ *   and rating; Itinerary the days a week at a time (`trip-itinerary.tsx`);
+ *   then Photos and Notes. They took the place of a row of tabs. An activity,
+ *   Open day plan, a photo or a note opens the trip there.
  * - **Foot:** Open trip, a button across the panel that goes to the trip.
  *
  * A trip in the Bin doesn't open until it is put back, so it shows its Details
@@ -192,10 +192,21 @@ export function TripRecord({
           {read.error && !binned ? <ErrorRow message={read.error} onRetry={retry} className="p-4" /> : null}
           {contents ? (
             <>
-              <PanelCard icon={<CalendarDaysIcon />} storageId="trip-record-itinerary" title="Itinerary" meta={contents.days.length}>
-                {/* Drawn afresh when today's day changes, so the last read's dates never leave another day unfolded. */}
+              <PanelCard
+                className="@container/card"
+                icon={<CalendarDaysIcon />}
+                storageId="trip-record-itinerary"
+                title="Itinerary"
+                badge={
+                  // Left off where it would cut the title short.
+                  <span className="hidden text-sm text-muted-foreground @[11.5rem]/card:inline">
+                    {contents.days.length} {contents.days.length === 1 ? "day" : "days"}
+                  </span>
+                }
+              >
                 <RepeatRows />
-                <Itinerary key={today} days={contents.days} today={today} cardPhoto={contents.cardPhoto} typesById={typesById} onOpen={openAt} />
+                {/* Drawn afresh when today's day changes, so the last read's dates never leave another day picked. */}
+                <TripItinerary key={today} days={contents.days} startDate={contents.startDate} today={today} onOpen={openAt} />
               </PanelCard>
               <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
                 <Photos photos={contents.photos} typesById={typesById} onOpen={openAt} />
@@ -282,16 +293,12 @@ type Contents = ReturnType<typeof tripContents>
 function tripContents(page: TripPage) {
   const columns = boardColumns(page.trip.days, page.activities)
   const info = readDayInfo(page.trip)
-  const days = Array.from({ length: page.trip.days }, (_, index) => {
-    const date = dateOfDay(page.trip.startDate, index + 1)
-    return {
-      day: index + 1,
-      date: date ? formatDayDate(date) : null,
-      // The day's own description, written in its heading on the board.
-      note: info[index]?.note.trim() ?? "",
-      cards: columns.get(columnKey(index + 1)) ?? [],
-    }
-  })
+  const days = Array.from({ length: page.trip.days }, (_, index) => ({
+    day: index + 1,
+    // The day's own description, written in its heading on the board.
+    note: info[index]?.note.trim() ?? "",
+    cards: columns.get(columnKey(index + 1)) ?? [],
+  }))
   const byActivity = new Map<string, string[]>()
   for (const photo of page.photos) byActivity.set(photo.activityId, [...(byActivity.get(photo.activityId) ?? []), photo.url])
   const photos = new Map<string, { url: string; activityId: string; title: string; typeId: string | null }>()
@@ -305,13 +312,7 @@ function tripContents(page: TripPage) {
       if (url && !photos.has(url)) photos.set(url, { url, activityId: repeat.id, title: repeat.title, typeId: repeat.typeId })
     }
   }
-  // Each card's own picture, or its first other photo, for its row in the Itinerary.
-  const cardPhoto = new Map<string, string>()
-  for (const activity of page.activities) {
-    const url = activity.photoUrl ?? byActivity.get(activity.id)?.[0]
-    if (url) cardPhoto.set(activity.id, url)
-  }
-  return { days, photos: [...photos.values()], notes: page.notes, cardPhoto }
+  return { days, startDate: page.trip.startDate, photos: [...photos.values()], notes: page.notes }
 }
 
 /** A row across its card, over the card's own 16px at the sides. */
@@ -340,154 +341,6 @@ function RepeatRows() {
           </button>
         </li>
       ))}
-    </ul>
-  )
-}
-
-/**
- * Each day: a tile with its number, its date, how many activities and an
- * arrow. Pressing a day folds open its activities in place, never leaving for
- * the trip page (Tyler, 12 Nov 2026: "dont link the days to the trip page.
- * Just open a toggle to show the title of the activities, its icon and time
- * of day"), drawn from his picture ("style it like this"): the open day is a
- * grey band to the card's edges with its tile in blue, each activity has its photo (its own
- * picture, else its first other photo, else its type's icon), its name and its time, and "Open day plan" at the
- * band's foot. An activity opens on the trip page ("clicking on the activity
- * links to the activity page"), as does Open day plan, on the day's first
- * card. The time is a timed card's start, or the part of the day it is set to.
- */
-function Itinerary({
-  days,
-  today,
-  cardPhoto,
-  typesById,
-  onOpen,
-}: {
-  days: Contents["days"]
-  /** Today's day of a trip that is on now, marked and starting unfolded (Travel polish 6, part 6). */
-  today: number | null
-  cardPhoto: Contents["cardPhoto"]
-  typesById: ReadonlyMap<string, ActivityType>
-  onOpen: (search: Pick<TripSearch, "open" | "day" | "view">) => void
-}) {
-  const [open, setOpen] = React.useState<ReadonlySet<number>>(() => new Set(today === null ? [] : [today]))
-  const toggle = (day: number) =>
-    setOpen((was) => {
-      const next = new Set(was)
-      if (next.has(day)) next.delete(day)
-      else next.add(day)
-      return next
-    })
-  return (
-    <ul className="-mx-4 grid grid-cols-[minmax(0,1fr)]">
-      {days.map(({ day, date, note, cards }) => {
-        const shown = open.has(day)
-        return (
-          // Open, the day is a grey band running to the card's edges, with no
-          // margin or rounded corners round it (Tyler, 12 Nov 2026: "dont make
-          // the toggle open into a card with outer paddings like that").
-          <li key={day} className={cn(shown && "bg-muted/60 pb-1")}>
-            <button
-              type="button"
-              className={cn(ROW, shown && "hover:bg-transparent focus-visible:bg-transparent")}
-              aria-expanded={shown}
-              onClick={() => toggle(day)}
-            >
-              {/* 32px, 20 out of 100 smaller than the first 40px, its words with it
-                  (Tyler, 12 Nov 2026: "reduce the calender icon by 20%"); blue while open. */}
-              <span
-                className={cn(
-                  "grid size-8 shrink-0 place-content-center rounded-md text-center leading-none",
-                  shown ? "bg-sky-100 dark:bg-sky-950/60" : "bg-muted"
-                )}
-              >
-                <span
-                  className={cn(
-                    "text-[0.5rem] font-medium tracking-wide uppercase",
-                    shown ? "text-sky-700/70 dark:text-sky-300/70" : "text-muted-foreground"
-                  )}
-                >
-                  Day
-                </span>
-                <span className="text-xs font-semibold">{day}</span>
-              </span>
-              {/* The day's description under its date (Tyler, 12 Nov 2026: "add trip discription here"),
-                  and how many activities beside the date as a chip ("move the activities here and style it in a chip"). */}
-              <span className="grid min-w-0 flex-1">
-                {/* The date always shows whole; at the panel's narrowest the chip drops under it
-                    rather than squeezing the date to its first letter (Travel polish part 4). */}
-                <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                  <span className="whitespace-nowrap">
-                    {date ?? `Day ${day}`}
-                    {day === today ? " · Today" : null}
-                  </span>
-                  {/* A filled chip, as the tabs' counts are; white on an open day's grey band. */}
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-md px-1.5 py-0.5 text-xs leading-none whitespace-nowrap text-muted-foreground",
-                      shown ? "bg-card" : "bg-muted"
-                    )}
-                  >
-                    {cards.length ? `${cards.length} ${cards.length === 1 ? "activity" : "activities"}` : "Free"}
-                  </span>
-                </span>
-                {note ? <span className="truncate text-xs text-muted-foreground">{note}</span> : null}
-              </span>
-              <ChevronRightIcon
-                className={cn("size-4 shrink-0 text-muted-foreground transition-transform", shown && "rotate-90")}
-                aria-hidden
-              />
-            </button>
-            {shown ? (
-              <div className="grid grid-cols-[minmax(0,1fr)] px-3">
-                {cards.length ? (
-                  <ul className="grid grid-cols-[minmax(0,1fr)]" aria-label={`Day ${day}'s activities`}>
-                    {cards.map((card) => {
-                      const photo = cardPhoto.get(card.id)
-                      const when = card.startTime
-                        ? formatTime(card.startTime)
-                        : card.dayPart
-                          ? DAY_PART_LABEL[card.dayPart]
-                          : null
-                      return (
-                        <li key={card.id}>
-                          <button
-                            type="button"
-                            className="flex w-full min-w-0 items-center gap-3 rounded-lg px-1 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                            onClick={() => onOpen({ open: card.id })}
-                          >
-                            <CoverImage
-                              url={photo ? smallPhoto(photo) : null}
-                              lazy
-                              className="size-7 shrink-0 rounded-md object-cover"
-                              fallback={
-                                <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-card">
-                                  <ActivityTypeIcon type={card.typeId ? typesById.get(card.typeId) : null} />
-                                </span>
-                              }
-                            />
-                            <span className="min-w-0 flex-1 truncate">{card.title}</span>
-                            {when ? <span className="shrink-0 text-xs text-muted-foreground">{when}</span> : null}
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                ) : (
-                  <p className="px-1 py-1.5 text-xs text-muted-foreground">Nothing planned on this day.</p>
-                )}
-                <button
-                  type="button"
-                  className="justify-self-start rounded-md px-1 py-1.5 text-xs font-medium text-sky-700 hover:underline focus-visible:underline focus-visible:outline-none dark:text-sky-300"
-                  onClick={() => onOpen({ day, view: "board", open: cards[0]?.id })}
-                >
-                  Open day plan
-                </button>
-              </div>
-            ) : null}
-          </li>
-        )
-      })}
     </ul>
   )
 }

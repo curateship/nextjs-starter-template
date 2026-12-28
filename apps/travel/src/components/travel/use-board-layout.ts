@@ -2,9 +2,10 @@ import * as React from "react"
 
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { columnKey } from "@/lib/travel/board"
+import type { PartOfDay } from "@/lib/travel/day-parts"
 import type { LandOn } from "@/lib/travel/landing"
 import { foldedDaysKey, foldedPartsKey, hiddenIdeasKey, hiddenPastKey, hiddenTimesKey, otherTimesKey, pinnedIdeasKey } from "@/lib/travel/panel-keys"
-import type { DayPart } from "@/lib/travel/rules"
+import { DAY_PARTS, type DayPart } from "@/lib/travel/rules"
 
 /** The words for folding every day at once, or opening them all, in the header's ⋮ and at the Board's bottom right. */
 export const foldAllLabel = (allFolded: boolean) => (allFolded ? "Unfold all days" : "Fold all days")
@@ -135,6 +136,12 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
     const rest = [...parts].filter((each) => each !== part && !each.endsWith(`|${part}`))
     saveParts(new Set(fold ? [...rest, part] : rest))
   }
+  /** Whether every part of every day is folded except `open`. */
+  const isOnlyPartOpen = (open: PartOfDay | null) =>
+    dayKeys.every((_, index) => DAY_PARTS.every((part) => isPartFolded(index + 1, part) !== (index + 1 === open?.day && part === open.part)))
+  /** Folds every part of every day except `open`, on a day added later too, or opens them all when that is how they are. */
+  const toggleAllPartsBut = (open: PartOfDay | null) =>
+    saveParts(isOnlyPartOpen(open) ? NOTHING : new Set([...DAY_PARTS, ...(open ? [`${open.day}|${open.part}`] : [])]))
 
   /** Brings a day back, or Ideas when `day` is null, if it was hidden, since something there is about to be shown. */
   const unhide = (day: number | null) => {
@@ -177,6 +184,8 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
     isPartFolded,
     togglePart,
     foldEveryPart,
+    isOnlyPartOpen,
+    toggleAllPartsBut,
     unhide,
     jump,
     jumpTo,

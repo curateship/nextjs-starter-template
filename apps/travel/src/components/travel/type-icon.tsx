@@ -115,9 +115,9 @@ export function ActivityTypeSelect({
 }
 
 /** A type's name on a light wash of its colour: an open activity's Type line, and the Places table. */
-export function TypeChip({ type }: { type: Pick<ActivityType, "name" | "color"> }) {
+export function TypeChip({ type, className }: { type: Pick<ActivityType, "name" | "color">; className?: string }) {
   return (
-    <span className={cn("inline-flex min-w-0 items-center rounded-md px-2 py-0.5", TYPE_COLOR_CHIP[type.color])}>
+    <span className={cn("inline-flex min-w-0 items-center rounded-md px-2 py-0.5", TYPE_COLOR_CHIP[type.color], className)}>
       <span className="truncate">{type.name}</span>
     </span>
   )

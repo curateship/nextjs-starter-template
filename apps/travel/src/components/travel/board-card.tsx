@@ -9,7 +9,6 @@ import { useDoneTick } from "@/components/travel/use-done-tick"
 import { useLongPress } from "@/components/travel/use-long-press"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { DayEdge } from "@/lib/travel/day-times"
 import { isRepeatCard, type DrawnCard } from "@/lib/travel/repeat-cards"
 import { cn } from "@/lib/utils"
@@ -24,9 +23,6 @@ export const PointAnchor = React.forwardRef<HTMLSpanElement, { x: number; y: num
     document.body
   )
 })
-
-/** How long a card of one line is pointed at before its box opens. */
-const POINTED_AT_MS = 500
 
 /** How many ticked cards a drag moves, on the card under the pointer (Travel features 6, part 6). */
 export function DragCount({ count, className }: { count: number; className?: string }) {
@@ -79,6 +75,8 @@ function CardEdge({ edge, pulled, onGrab, onOpen }: Pick<CardEdges, "pulled" | "
  * hold, such as "Move to Tue" (Travel features part 1). A repeat is drawn the
  * same (Travel features 9, parts 11 and 21), and the Board drags it to another
  * time of its own day only. Double-clicking the name renames it (part 69).
+ * Pointing at it shows the Done tick alone (Tyler, 28 Dec 2026: "when hover
+ * over remove these ui", of a darker fill and a box of its name and time).
  */
 export function BoardCard({
   activity,
@@ -86,11 +84,10 @@ export function BoardCard({
   dragged = false,
   dropLine,
   slim = false,
+  oneLine = false,
   block,
   edges,
   close = false,
-  rest = null,
-  quiet = false,
   open,
   selecting = false,
   selected = false,
@@ -113,16 +110,14 @@ export function BoardCard({
   dropLine?: "before" | "after"
   /** One line, with less room around it, as a repeat is until it is shown in full (Travel features 9, part 21). */
   slim?: boolean
+  /** All it shows is one line, as a compact card does. */
+  oneLine?: boolean
   /** Its place among the blocks at its time, which it fills from top to bottom (`time-blocks.tsx`). */
   block?: BlockPlace
   edges?: CardEdges
   /** Another card is right above, below or beside it, so it doesn't lift when open and the room between them stays the same. */
   close?: boolean
-  /** What a card of one line leaves off, in a small box once it is pointed at for a moment (Travel features 9, part 100). */
-  rest?: readonly string[] | null
-  /** Something is being dragged, so no such box opens. */
-  quiet?: boolean
-  /** Open in the right panel: grey, with a shadow and a small lift. */
+  /** Open in the right panel: a stronger shadow and a small lift. */
   open: boolean
   selecting?: boolean
   selected?: boolean
@@ -144,19 +139,23 @@ export function BoardCard({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: activity.id, disabled: still || renaming })
   const { done, saving, press } = useDoneTick(activity.done, onDone)
   const longPress = useLongPress(onMenu)
-  const [pointedAt, setPointedAt] = React.useState(false)
+  // Little taller than its words, it has them in the middle, or the room left over is all under them (Tyler, 28 Dec
+  // 2026: "why is the bottom padding bigger than top"). On a longer one that room is its length, so they stay on top.
+  const middle = block !== undefined && block.lines > 0 && !block.shared && !footer && block.lines <= (oneLine ? 2 : 3)
   const look = cn(
     CARD_CLASS,
     slim && "py-1.5",
     block && "flex flex-col gap-0",
     block?.shared && "px-2 py-1.5",
+    // A phone's taller times leave more room than that under several lines.
+    middle && (oneLine ? "justify-center" : "justify-center [@media(hover:none)]:justify-start"),
     // A card opens on a click, so it shows a pointer rather than the board's hand.
     "cursor-pointer overflow-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
     // The tick box's room; the card's picture reads it to stay edge to edge.
     selecting && "pl-8 [--card-pad-left:2rem]",
     // Room under the card's lines for the footer's 24px row, 6px above it.
     footer && (tallFooter ? "pb-15" : "pb-10"),
-    open ? OPEN_CARD_CLASS : "hover:bg-accent/40",
+    open && OPEN_CARD_CLASS,
     selected && "bg-accent/60"
   )
 
@@ -199,16 +198,6 @@ export function BoardCard({
     >
       {renaming ? (
         <div className={look}>{children}</div>
-      ) : rest?.length ? (
-        // On a phone a tap opens the activity, and never this.
-        <Tooltip delayDuration={POINTED_AT_MS} open={pointedAt && !quiet} onOpenChange={setPointedAt}>
-          <TooltipTrigger asChild>{card}</TooltipTrigger>
-          <TooltipContent side="right" className="grid max-w-64 gap-0.5">
-            {rest.map((line) => (
-              <span key={line}>{line}</span>
-            ))}
-          </TooltipContent>
-        </Tooltip>
       ) : (
         card
       )}
@@ -230,7 +219,7 @@ export function BoardCard({
           checked={selected}
           onCheckedChange={onToggleSelected}
           aria-label={`Select ${activity.title}`}
-          className="absolute top-3 left-2.5 bg-card"
+          className={cn("absolute left-2.5 bg-card", middle && oneLine ? "inset-y-0 my-auto" : "top-3")}
         />
       ) : null}
       {/* Out of the way of the time an edge is pulled to. */}
@@ -245,7 +234,7 @@ export function BoardCard({
           isRepeatCard(activity) && !activity.startTime && "opacity-100!",
           "absolute right-2 flex size-6 items-center justify-center rounded-full border bg-card text-muted-foreground transition-opacity hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
           // Beside others the name needs the top line, so it is at the foot.
-          block?.shared ? "right-1 bottom-1" : slim ? "top-1" : "top-2",
+          block?.shared ? "right-1 bottom-1" : middle && oneLine ? "inset-y-0 my-auto" : slim ? "top-1" : "top-2",
           done
             ? "border-green-600 bg-green-600 text-white opacity-100 hover:text-white"
             : "opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",

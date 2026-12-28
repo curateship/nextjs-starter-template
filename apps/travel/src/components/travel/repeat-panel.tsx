@@ -17,7 +17,7 @@ import { PhotoCreditLine } from "@/components/travel/unsplash-picker"
 import { useDoneTick } from "@/components/travel/use-done-tick"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/travel/panel-gutter"
+import { linesTop, PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/travel/panel-gutter"
 import { readRunId, repeatCard, repeatsOf, type RepeatCard } from "@/lib/travel/repeat-cards"
 import { picksDays } from "@/lib/travel/repeat-rules"
 import { whyWords } from "@/lib/travel/repeat-words"
@@ -61,7 +61,7 @@ export function RepeatPanel({ id }: { id: string }) {
           action={readOnly ? undefined : <RepeatPanelMenu card={card} />}
         />
         <ScrollArea className="relative min-h-0 flex-1" viewportClassName="h-full">
-          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
+          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, linesTop(banner !== null))}>
             {out && at ? <NotOnDay repeat={repeat} at={at} out={out} /> : null}
             <RepeatDetails card={card} scope={scope} onScope={setScope} picked={picked} onPicked={setPicked} />
             <RepeatDaysPart card={card} />
@@ -84,7 +84,7 @@ function NotOnDay({ repeat, at, out }: { repeat: Repeat; at: { day: number; slot
   // Taken off by hand or made a card of its own, rather than left out for the kind of day it is.
   const byHand = out.why === "hand" || out.why === "card"
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-2 pt-2 text-sm text-muted-foreground">
       <CalendarOffIcon className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
         Not on Day {at.day}: {whyWords(out)}

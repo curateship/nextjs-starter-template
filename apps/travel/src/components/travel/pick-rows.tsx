@@ -2,6 +2,7 @@ import * as React from "react"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 
 import { DayChoices } from "@/components/travel/day-choices"
+import { OneLine } from "@/components/travel/one-line"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -86,8 +87,8 @@ const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: boolean 
           {...props}
         >
           <PropertyName icon={icon} label={label} />
-          <span className={cn("flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]", empty && "text-muted-foreground/70")}>
-            {value}
+          <span className={cn("min-w-0", empty && "text-muted-foreground/70")}>
+            <OneLine>{value}</OneLine>
           </span>
         </button>
       )

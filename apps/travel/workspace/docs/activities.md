@@ -143,9 +143,16 @@ grouped grey rows inside the ⋮. The code is
 - **Each line** is an icon and the name in grey, then the value, with no box,
   divider or arrow. Lines are 32px tall (Tyler, 27 Dec 2026: "reduce the
   spacing between the row a bit") and turn grey while pointed at or open. An
-  empty value reads "None" in grey. Where the panel is narrower than 15rem the
-  value sits under its name; from 15rem the name takes a 7rem
-  column and the value sits beside it.
+  empty value reads "None" in grey. Where the lines are narrower than 18rem the
+  value sits under its name and every line is 44px; from 18rem the name takes a
+  7rem column and the value sits beside it.
+- **Every line is the same height** (Tyler, 28 Dec 2026: "the spacing between
+  items all must be equal"). A value keeps to one line and ends in "…" where it
+  doesn't fit, and pointing at it then shows it whole
+  (`src/components/travel/one-line.tsx`).
+- **The space over the first line** is the 7px it has at the sides (Tyler, 28 Dec
+  2026: "should be the same padding as the sides"), with or without a picture
+  behind the header (`linesTop` in `src/lib/travel/panel-gutter.ts`).
 - **One press picks.** A line with choices drops them from the line, the
   current one ticked, and a pick saves and closes. A long list, such as Day
   on a 30-day trip, opens scrolled to the ticked row (see
@@ -173,8 +180,11 @@ The lines, in order:
   second one until the first has saved, so ticking fast can't leave it wrong. A
   refused save puts it back. Its icon is the
   flag the card uses, not the star in Tyler's drawing, so it isn't read as a
-  rating. It stays beside its name even where other values drop under theirs.
-- **Day:** Ideas or Day N.
+  rating. Its box is as tall as the words on the other lines, and goes under
+  its name where theirs do (Tyler, 28 Dec 2026: "the checkbox is pussing the
+  items out").
+- **Day:** Ideas, or the day and its date, such as "Day 3 · Tue 29 Dec". Today
+  reads "Day 2" and the green Today chip in place of its date, as on the Board.
 - **Time:** "8:10 AM · 3h", the start, then the length and the nights for a
   stay in grey. It opens the start time, the length in hours and minutes, and nights for a stay, up to
   365. With a start and a length, a grey line under them reads "Ends 11:30 AM",

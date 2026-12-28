@@ -16,7 +16,8 @@ import {
   Undo2Icon,
 } from "lucide-react"
 
-import { CostField, DayRows, PlaceRow, RatingRow, ShowMore, TimeFields, TypeRow, Value } from "@/components/travel/activity-details"
+import { CostField, DayRows, DayValue, PlaceRow, RatingRow, ShowMore, TimeFields, TypeRow, Value } from "@/components/travel/activity-details"
+import { OneLine } from "@/components/travel/one-line"
 import { PickMenuRow, PickRow, PropertyName } from "@/components/travel/pick-rows"
 import { useRepeatActions } from "@/components/travel/repeat-actions"
 import { RepeatFields, type RepeatDays } from "@/components/travel/repeat-fields"
@@ -69,7 +70,6 @@ export function RepeatDetails({
   picked: readonly number[]
   onPicked: (days: number[]) => void
 }) {
-  const dayLabel = useDayLabel()
   const { page, repeats, typesById, readOnly } = useTrip()
   const { trip } = page
   const { repeat, run } = card
@@ -116,7 +116,9 @@ export function RepeatDetails({
       {run ? (
         <div className={PROPERTY_ROW}>
           <PropertyName icon={<CalendarIcon />} label="Day" />
-          <span className="min-w-0">{dayLabel(run.day, trip.startDate, todaysDay(trip))}</span>
+          <OneLine>
+            <DayValue day={run.day} />
+          </OneLine>
         </div>
       ) : null}
       <PickRow

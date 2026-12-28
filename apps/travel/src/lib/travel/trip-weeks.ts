@@ -5,13 +5,16 @@ export type WeekTrip = { startDate: string | null; days: number; timeZone: strin
 /** Some days of a trip in a row, and what to call them: "this week", "the week of 21 Dec", or "Days 8 to 14". */
 type TripWeek = { from: number; to: number; now: boolean; name: string }
 
+/** How many days of its week come before a date. Weeks start on a Monday. */
+export const placeInWeek = (date: string | null) => (date ? (weekday(date) + 6) % 7 : 0)
+
 /**
  * A trip's weeks. Each starts on a Monday, as the Board's week marks do, so the
  * first and last can be short. With no dates they are Days 1 to 7, 8 to 14 and
  * so on.
  */
-function tripWeeks({ startDate, days }: Pick<WeekTrip, "startDate" | "days">): Omit<TripWeek, "now">[] {
-  const before = startDate ? (weekday(startDate) + 6) % 7 : 0
+export function tripWeeks({ startDate, days }: Pick<WeekTrip, "startDate" | "days">): Omit<TripWeek, "now">[] {
+  const before = placeInWeek(startDate)
   return Array.from({ length: Math.ceil((days + before) / 7) }, (_, index) => {
     const from = Math.max(1, index * 7 - before + 1)
     const to = Math.min(days, index * 7 - before + 7)

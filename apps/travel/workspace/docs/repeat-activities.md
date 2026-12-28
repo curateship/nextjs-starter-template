@@ -52,7 +52,7 @@ repeat activity card").
 - **Done is that day's alone.** Everything else belongs to the whole repeat.
 - **Dragging it to another time of its day** changes that day and asks nothing. It
   can't be dragged to another day.
-- **Its right-click** has Open, Mark done, Skip this day, Make this day its own card, Lock
+- **Its right-click** has Mark done, Skip this day, Make this day its own card, Lock
   time and Delete. The lock is for every day, and a locked repeat dropped on another time
   stays where it was.
 - **Make this day its own card** gives the card that day's time, notes and Done tick, and

@@ -22,6 +22,8 @@ export const plainLayout = (patch: Partial<BoardLayout> = {}): BoardLayout => ({
   isPartFolded: () => false,
   togglePart: () => {},
   foldEveryPart: () => {},
+  isOnlyPartOpen: () => false,
+  toggleAllPartsBut: () => {},
   reading: false,
   jump: null,
   jumpTo: () => {},

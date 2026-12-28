@@ -101,7 +101,8 @@ const BookedOver = ({ name }: { name?: string }) => (name ? <span className="ml-
 
 /**
  * The bar over a day's first time, or under its last, which the mouse pulls to make the day longer or shorter (part 81).
- * It shows while the day is pointed at. Hours in the day's ⋮ is the way without a mouse.
+ * Nothing shows until it is pulled, as on a card's edges: the pointer alone turns into an up and down arrow there
+ * (Tyler, 28 Dec 2026: "when hover over remove these ui"). Hours in the day's ⋮ is the way without a mouse.
  */
 export function DayEdgeGrip({ edge, pulledTo, onGrab }: { edge: DayEdge; pulledTo: string | null; onGrab: (event: React.PointerEvent) => void }) {
   return (
@@ -110,11 +111,11 @@ export function DayEdgeGrip({ edge, pulledTo, onGrab }: { edge: DayEdge; pulledT
       {...{ [DAY_EDGE]: edge }}
       onPointerDown={onGrab}
       className={cn(
-        "group/edge absolute inset-x-0 -top-2 z-[1] flex h-2.5 cursor-ns-resize items-center gap-2 text-xs text-foreground tabular-nums [@media(hover:none)]:hidden",
-        pulledTo === null && "opacity-0 group-hover/column:opacity-100"
+        "absolute inset-x-0 -top-2 z-[1] flex h-2.5 cursor-ns-resize items-center gap-2 text-xs text-foreground tabular-nums [@media(hover:none)]:hidden",
+        pulledTo === null && "opacity-0"
       )}
     >
-      <span className={cn("h-0.5 flex-1 rounded-full bg-border group-hover/edge:bg-muted-foreground", pulledTo && "bg-muted-foreground")} />
+      <span className="h-0.5 flex-1 rounded-full bg-muted-foreground" />
       {pulledTo ? <span>{edge === "start" ? "From" : "Until"} {pulledTo}</span> : null}
     </div>
   )

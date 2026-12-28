@@ -1,5 +1,7 @@
+import { minutesInto, todaysDay } from "@/lib/travel/dates"
+import { timeOfMinutes } from "@/lib/travel/day-hours"
 import { cardsOfRow, freeMinutes, type DayHours, type DayRow, type Span } from "@/lib/travel/day-times"
-import { DAY_PARTS, PART_STARTS, type DayPart } from "@/lib/travel/rules"
+import { DAY_PARTS, PART_STARTS, partOfTime, type DayPart } from "@/lib/travel/rules"
 
 /**
  * The headings over the parts of a day on the Board, which fold what is under
@@ -20,6 +22,16 @@ export type PartRow = {
 }
 
 export type BoardRow<T> = DayRow<T> | PartRow
+
+/** One part of one day, such as Day 3's afternoon. */
+export type PartOfDay = { day: number; part: DayPart }
+
+/** The part of a trip's day it is right now, by the trip's own clock, or null when the trip isn't on. */
+export function partNow(trip: { startDate: string | null; days: number; timeZone: string | null }, at: Date = new Date()): PartOfDay | null {
+  const day = todaysDay(trip, at)
+  const minutes = day && minutesInto(trip, day, 0, at)
+  return day === null || minutes === null ? null : { day, part: partOfTime(timeOfMinutes(minutes)) }
+}
 
 /** Where a part of the day starts and ends, in minutes after the day's midnight. Night runs on past the next one. */
 function spanOfPart(part: DayPart): Span {

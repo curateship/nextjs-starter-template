@@ -287,11 +287,14 @@ describe("a day's own menu and heading (parts 4 to 7)", () => {
     expect([1, 2].map((day) => column(day).querySelector("[data-day-top]")!.nextElementSibling!.className)).toEqual(["grid mb-3", "grid mb-1"])
   })
 
-  it("draws the open card grey, raised and with a shadow, and the others without them", () => {
+  it("draws the open card raised and with a shadow, in the colour it has while shut, and the others without them", () => {
     openPanel([LUNCH, { ...VIDEO, startTime: "15:00" }], { value: { openActivityId: "Lunch" } })
     const [open, other] = [cardRow("Lunch"), cardRow("Video")]
     expect(open.className).toContain("shadow-lg")
     expect(open.className).not.toContain("border-foreground")
+    // Its fill in light mode is the shut card's own (Tyler, 28 Dec 2026: "when selected, dont make gray go darker").
+    const fill = (row: HTMLElement) => row.className.split(" ").filter((each) => each.startsWith("bg-"))
+    expect(fill(open)).toEqual(fill(other))
     expect(open.parentElement!.className).toContain("-translate-y-0.5")
     expect(other.className).not.toContain("shadow-lg")
     // Right above another it stays where it is, so the room between them does too.

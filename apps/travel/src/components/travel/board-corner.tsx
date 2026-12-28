@@ -1,4 +1,4 @@
-import { ChevronsDownUpIcon, FoldHorizontalIcon, RepeatIcon, Settings2Icon, UnfoldHorizontalIcon } from "lucide-react"
+import { ChevronsDownUpIcon, FoldHorizontalIcon, ListCollapseIcon, RepeatIcon, Settings2Icon, UnfoldHorizontalIcon } from "lucide-react"
 
 import { foldAllLabel } from "@/components/travel/use-board-layout"
 import { Button } from "@/components/ui/button"
@@ -18,8 +18,11 @@ import { usePhone } from "@/lib/travel/use-phone"
  * Compact cards and Fold all days, floating at the board's bottom right
  * (Tyler, 3 Nov 2026: "Move the 2 fold icons to the bottom right of the
  * canvas"), out of the header's way, with what the cards show (Travel features
- * 9, part 99). Compact cards leaves all of that off by itself. A phone shows one day at a time and
- * never folds it, so there only Compact cards shows.
+ * 9, part 99), which Compact cards leaves off by itself. Between them is the
+ * button that folds every Morning, Afternoon, Evening and Night except the one
+ * it is now (Tyler, 28 Dec 2026: "collapse all time toggles except for the
+ * currant one"). A phone shows one day at a time and never folds it, so Fold
+ * all days isn't there.
  */
 export function BoardCorner({
   compact,
@@ -29,6 +32,9 @@ export function BoardCorner({
   onFoldAll,
   slimRepeats,
   onSlimRepeats,
+  tripIsOn,
+  timesFolded,
+  onFoldTimes,
 }: {
   compact: boolean
   onCompact: () => void
@@ -38,10 +44,17 @@ export function BoardCorner({
   slimRepeats: boolean
   /** Left off on a trip with no repeats. */
   onSlimRepeats?: () => void
+  /** Today is one of its days, so one part of it stays open. */
+  tripIsOn: boolean
+  /** Every part of every day is folded already, but for that one. */
+  timesFolded: boolean
+  /** Left off while no day lists its times, since only those have parts to fold. */
+  onFoldTimes?: () => void
 }) {
   const phone = usePhone()
   const compactLabel = compact ? "Show full cards" : "Compact cards: one line each"
   const foldLabel = foldAllLabel(allFolded)
+  const timesLabel = timesFolded ? "Unfold all times" : tripIsOn ? "Fold all times except now" : "Fold all times"
   return (
     <div className="absolute right-4 bottom-4 z-10 flex items-center gap-1 rounded-lg border bg-card p-1 shadow-sm">
       <Tooltip>
@@ -76,6 +89,23 @@ export function BoardCorner({
             </Button>
           </TooltipTrigger>
           <TooltipContent>{slimRepeats ? "Show repeats in full" : "Slim repeats: one line each"}</TooltipContent>
+        </Tooltip>
+      ) : null}
+      {onFoldTimes ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant={timesFolded ? "secondary" : "ghost"}
+              size="icon"
+              aria-pressed={timesFolded}
+              aria-label={timesLabel}
+              onClick={onFoldTimes}
+            >
+              <ListCollapseIcon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{timesLabel}</TooltipContent>
         </Tooltip>
       ) : null}
       {phone ? null : <Tooltip>

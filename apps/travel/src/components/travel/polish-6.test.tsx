@@ -721,18 +721,19 @@ describe("Ask again (part 27)", () => {
   })
 })
 
-it("Itinerary opens and marks today's day, and no day of a trip not on now (part 6)", async () => {
+it("Itinerary opens on today and marks it, and on Day 1 of a trip not on now (part 6)", async () => {
   const show = async (startDate: string) => {
     vi.mocked(loadTrip).mockResolvedValue(tripPage([card("Tea", { day: 3 })], { days: 5, startDate }))
     act(() => root.render(null))
     await act(async () => root.render(<TooltipProvider><TripRecord trip={tripRow("Kyoto", { startDate })} actions={[]} busy={false} /></TooltipProvider>))
     await settle()
-    return [...host.querySelectorAll('button[aria-expanded="true"]')].map((each) => each.textContent).filter((words) => words?.startsWith("Day"))
+    return [...host.querySelectorAll('button[aria-pressed="true"]')].map((each) => each.getAttribute("aria-label"))
   }
   const open = await show(addDays(today(), -2))
   expect(open).toHaveLength(1)
-  expect(open[0]).toMatch(/^Day3.* · Today/)
-  expect(await show(addDays(today(), 9))).toEqual([])
+  expect(open[0]).toMatch(/, Day 3, today, 1 activity$/)
+  expect(host.textContent).toContain("Today")
+  expect((await show(addDays(today(), 9)))[0]).toMatch(/, Day 1, nothing planned$/)
   expect(host.textContent).not.toContain("Today")
 })
 

@@ -6,13 +6,12 @@ import { ChevronsLeftRightIcon, ChevronsRightLeftIcon } from "lucide-react"
 import { DayDescription } from "@/components/travel/day-description"
 import { DayFullness } from "@/components/travel/day-fullness"
 import { DayMenu, NONE_TIMED, useDayMenu, type DayRepeats, type TimedCards } from "@/components/travel/day-menu"
+import { TodayChip } from "@/components/travel/today-chip"
 import { useDateFirst } from "@/components/travel/use-day-label"
 import type { DayDescriptions } from "@/components/travel/use-shared-descriptions"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { TYPE_COLOR_CHIP } from "@/lib/travel/activity-types"
 import { formatHours } from "@/lib/travel/board"
 import { formatDayDate, weekday } from "@/lib/travel/dates"
 import type { DayBar } from "@/lib/travel/day-bar"
@@ -29,24 +28,37 @@ export const COLUMN_GAP = 12
 /** A column's grey, which its heading has too as it stays in view over the cards, so it lets nothing through. */
 const COLUMN_FILL = "bg-(--column) [--column:color-mix(in_oklab,var(--muted)_40%,var(--card))]"
 /**
- * A Saturday's or a Sunday's is a touch darker, in dark mode too (Travel features 9, part 92). It was over twice as
- * far from the other days' until Tyler asked for a much lighter grey (27 Dec 2026). In light mode that is the grey of
- * the day's bar and of a time pointed at, so those are a step darker in it. In dark mode it stays under the cards' own.
+ * Today and the days still to come are white in light mode (Tyler, 28 Dec 2026:
+ * "upcomming days bg should be white"), and the days gone by keep the grey.
+ * White cards were lost on the white, so theirs are a faint grey (the same day:
+ * "make bg faint gray color", then "card bg should be even lighter"). Ticked, a
+ * card is a step darker than that grey, which is what the accent is for.
+ */
+const WHITE_FILL =
+  "not-dark:[--column:var(--card)] not-dark:[--accent:color-mix(in_oklab,var(--foreground)_6%,var(--card))] not-dark:[--day-card:color-mix(in_oklab,var(--foreground)_1.5%,var(--card))]"
+/**
+ * A Saturday or a Sunday gone by is a touch darker (Travel features 9, part 92). It was over twice as far from the
+ * other days' until Tyler asked for a much lighter grey (27 Dec 2026). It is the grey of the day's bar and of a time
+ * pointed at, so those are a step darker in it.
  */
 const WEEKEND_FILL =
-  "[--column:color-mix(in_oklab,var(--foreground)_3.5%,var(--card))] not-dark:[--muted:color-mix(in_oklab,var(--foreground)_6%,var(--card))] dark:[--column:color-mix(in_oklab,var(--background)_35%,var(--card))]"
+  "not-dark:[--column:color-mix(in_oklab,var(--foreground)_3.5%,var(--card))] not-dark:[--muted:color-mix(in_oklab,var(--foreground)_6%,var(--card))]"
+/** In dark mode every weekend is, and it stays under the cards' own. */
+const WEEKEND_DARK = "dark:[--column:color-mix(in_oklab,var(--background)_35%,var(--card))]"
 /** Today has its own fill, on a weekend too. */
-const columnFill = (date: string | null, isToday = false) =>
-  cn(COLUMN_FILL, !isToday && date && [0, 6].includes(weekday(date)) && WEEKEND_FILL)
+const columnFill = (date: string | null, { isToday = false, upcoming }: { isToday?: boolean; upcoming: boolean }) => {
+  const weekend = !isToday && date !== null && [0, 6].includes(weekday(date))
+  return cn(COLUMN_FILL, weekend && WEEKEND_DARK, upcoming ? WHITE_FILL : weekend && WEEKEND_FILL)
+}
 
 /**
- * Today's column sits raised off the board: the card's fill, a shadow and 4px
- * of lift, with the same light border as every other day (Tyler, 23 Dec 2026:
- * "replace this border on selected date with a shadow bg and raise affect").
- * Dark mode takes a lighter grey, since a shadow barely shows on black.
- * The lift is `translate`, so it never meets the drag's own `transform`.
+ * Today's column sits raised off the board, with a shadow and 4px of lift and
+ * the same light border as every other day (Tyler, 23 Dec 2026: "replace this
+ * border on selected date with a shadow bg and raise affect"). Dark mode takes
+ * a lighter grey, since a shadow barely shows on black. The lift is
+ * `translate`, so it never meets the drag's own `transform`.
  */
-const TODAY_RAISED = "-translate-y-1 shadow-lg [--column:var(--card)] dark:shadow-black/50 dark:[--column:var(--muted)]"
+const TODAY_RAISED = "-translate-y-1 shadow-lg dark:shadow-black/50 dark:[--column:var(--muted)]"
 
 /**
  * One column of the board. A day's heading reads "Day 2 · Tue 4 Mar" (task
@@ -69,6 +81,7 @@ export function DayColumn({
   descriptions,
   foundByNote = false,
   isToday,
+  upcoming,
   folded,
   fullWidth = false,
   count,
@@ -107,6 +120,8 @@ export function DayColumn({
   /** A search found the day by its description alone, and says so (Travel features 9, part 107). */
   foundByNote?: boolean
   isToday: boolean
+  /** Not over yet: today, a day after it, or any day of a trip with no dates. */
+  upcoming: boolean
   folded: boolean
   /** On a phone the one day shown takes the whole width (task part 46). */
   fullWidth?: boolean
@@ -175,7 +190,7 @@ export function DayColumn({
         className={cn(
           // It stays in view as a long day beside it is scrolled, as the other days' headings do.
           "sticky top-3 flex min-h-56 shrink-0 flex-col items-center gap-2 rounded-lg border py-2",
-          columnFill(date, isToday),
+          columnFill(date, { isToday, upcoming }),
           isOver && "ring-2 ring-ring",
           isToday && TODAY_RAISED
         )}
@@ -236,7 +251,7 @@ export function DayColumn({
       }}
       className={cn(
         "group/column flex min-h-56 shrink-0 flex-col rounded-lg border p-2",
-        columnFill(date, isToday),
+        columnFill(date, { isToday, upcoming }),
         isOver && "ring-2 ring-ring",
         isToday && TODAY_RAISED,
         // The column being moved floats over the others as they make room.
@@ -327,12 +342,14 @@ export function FarDay({
   id,
   day,
   date,
+  upcoming,
   folded,
   minHeight,
 }: {
   id: string
   day: number
   date: string | null
+  upcoming: boolean
   folded: boolean
   minHeight: number
 }) {
@@ -342,7 +359,7 @@ export function FarDay({
       aria-labelledby={`board-column-${id}`}
       data-day-column={id}
       style={{ width: folded ? FOLDED_WIDTH : COLUMN_WIDTH, minHeight: minHeight || undefined }}
-      className={cn("min-h-56 shrink-0 overflow-hidden rounded-lg border p-2", columnFill(date))}
+      className={cn("min-h-56 shrink-0 overflow-hidden rounded-lg border p-2", columnFill(date, { upcoming }))}
     >
       <h3 id={`board-column-${id}`} className="px-1 pt-1 text-sm font-medium whitespace-nowrap">
         {date && dateFirst ? <span className="text-xs font-normal text-muted-foreground">{formatDayDate(date)} · </span> : null}
@@ -351,11 +368,6 @@ export function FarDay({
       </h3>
     </section>
   )
-}
-
-/** In place of today's date (Tyler, 27 Dec 2026: "if its today. replace the date with "Today" in green chip"). */
-function TodayChip({ className }: { className?: string }) {
-  return <Badge variant="secondary" className={cn(TYPE_COLOR_CHIP.green, className)}>Today</Badge>
 }
 
 /** "Day 2 · Thu 3 Dec", and under it the day's own hours, which open Hours in its ⋮ (Travel features 9, part 82). */
