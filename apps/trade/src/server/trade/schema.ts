@@ -26,8 +26,10 @@ import type { CardFolds } from "@/lib/trade/card-folds"
 import type { AutomationGraph } from "@/lib/automations/graph"
 import type { RecipeCompiledConfig } from "@/lib/recipes/compile"
 import type { AsterMarginMode } from "@/lib/trade/aster-margin-mode"
+import type { ChartInterval } from "@/lib/trade/chart-interval"
 import type { ChartOptions } from "@/lib/trade/chart-options"
 import type { TradingRules } from "@/lib/trade/trading-rules"
+import type { TrendLineState } from "@/lib/trade/trend-line-walk"
 import type { Goal } from "@/lib/trade/goal"
 import type { ChartView } from "@/lib/trade/chart-view"
 import type { DcaParams, LadderStatus } from "@/lib/trade/dca"
@@ -351,6 +353,8 @@ export const tradePrefs = pgTable("trade_prefs", {
    * what keeps that cross silent once the switch goes back on.
    */
   lineAlertsPaused: boolean("line_alerts_paused").notNull().default(false),
+  /** Folders whose coins also send trend line alerts, by id. */
+  trendLineFolders: jsonb("trend_line_folders").$type<string[]>(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -809,6 +813,36 @@ export const tradeChartDrawings = pgTable(
     index("trade_chart_drawings_alert_idx")
       .on(table.marketKey)
       .where(sql`${table.alert} IS NOT NULL`),
+  ]
+)
+
+/**
+ * The lines the Trend lines indicator drew, one row for each person, market
+ * and timeframe. Code draws them, so they are kept apart from the drawings
+ * above. See `trade/trend-lines.ts`.
+ */
+export const tradeTrendLines = pgTable(
+  "trade_trend_lines",
+  {
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    marketKey: varchar("market_key", { length: 180 }).notNull(),
+    interval: varchar("interval", { length: 4 })
+      .$type<ChartInterval>()
+      .notNull(),
+    /** What the lines were worked out with. A new basis starts them again. */
+    basis: text("basis"),
+    /** Null on a timeframe that was only opened, with no lines on it. */
+    state: jsonb("state").$type<TrendLineState>(),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.marketKey, table.interval] }),
+    index("trade_trend_lines_opened_idx").on(table.userId, table.openedAt),
   ]
 )
 

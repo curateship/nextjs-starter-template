@@ -3,6 +3,7 @@ import { Popover as PopoverPrimitive } from "radix-ui"
 
 import { OptionCard } from "@/components/trade/option-card"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { usePointAnchor } from "@/components/trade/paint/point-anchor"
 import { TouchOrderFrame } from "@/components/trade/touch-order-frame"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DisabledReason } from "@/components/ui/disabled-reason"
@@ -135,31 +136,7 @@ export function LineAlertPopover({
     Read as the window opens rather than on every render. `at` is the line's
     own point and does not move while the window is up.
   */
-  // A pretend element for the popover to hang off: a zero-size box at one
-  // point, measured off the layer each time the popover asks.
-  const virtualRef = React.useMemo(
-    () => ({
-      current: {
-        getBoundingClientRect: () => {
-          const box = svg.current?.getBoundingClientRect()
-          const left = (box?.left ?? 0) + at.x
-          const top = (box?.top ?? 0) + at.y
-          return {
-            x: left,
-            y: top,
-            left,
-            top,
-            right: left,
-            bottom: top,
-            width: 0,
-            height: 0,
-            toJSON: () => undefined,
-          } as DOMRect
-        },
-      },
-    }),
-    [svg, at.x, at.y]
-  )
+  const virtualRef = usePointAnchor(svg, at)
 
   const body = (headerClassName: string, scroll: boolean) => (
     <LineAlertBody

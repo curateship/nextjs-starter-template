@@ -95,7 +95,7 @@ export function intervalMs(interval: ChartInterval): number {
  * 1 January 1970 was a Thursday, so a day number plus three, divided by
  * seven, leaves how many days since the Monday.
  */
-function periodOpenTime(
+export function periodOpenTime(
   interval: GroupedChartInterval,
   time: number
 ): number {

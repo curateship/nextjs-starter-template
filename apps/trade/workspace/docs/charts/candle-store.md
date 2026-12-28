@@ -19,6 +19,11 @@ is how they are carried out.
   Hyperliquid (`xyz:TSLA`), Lighter (`TSLA`) and Aster (`TSLAUSDT`) all read
   `dukascopy:mainnet:tslaususd`, back to 26 January 2017.
   `exchanges/dukascopy.md` has the naming and the numbers.
+- One reader does not use Dukascopy for Hyperliquid's stocks: the Trend lines
+  indicator, on every timeframe up to 1d (Tyler, 28 Dec 2026). It keeps
+  Hyperliquid's own candles under Hyperliquid's key, and a drawn line's Close
+  alert on such a stock is judged on whichever of the two is newer.
+  `trend-lines-indicator.md` says why.
 - The map lives in one browser-safe file, `historySourceFor`. A US stock ticker
   becomes `<ticker>ususd`. Anything not a plain US ticker goes through a short
   hand-written alias table (gold, silver, oil, the S&P 500, the euro and so
@@ -164,9 +169,9 @@ one statement.
   Coolify called the container unhealthy and rolled the deploy back. A restarted
   container begins with an empty rest list, so it walks into every refusal
   again, which is why this only showed up on deploy.
-- Only the sources are topped up. Rows an older build stored under a venue's
-  own key are left alone; they are harmless and the ten-year sweep removes
-  them in time.
+- Only the sources are topped up. Rows under a venue's own key are left alone.
+  The Trend lines indicator keeps its Hyperliquid stocks current itself, and the
+  rest are an older build's, which the ten-year sweep removes in time.
 - The job logs one line per pass that did anything: how many pairs it topped
   up and how many requests that took.
 

@@ -22,9 +22,10 @@ import { tradeCandleCoverage } from "@/server/trade/schema"
  * has charted or tested has no coverage row and is never downloaded.
  *
  * Only the history sources are topped up, which a key says by mapping to
- * itself. Rows an older build stored under a venue's own key are left alone;
- * they are harmless, the chart no longer reads them, and the ten-year sweep
- * removes them in time.
+ * itself. Rows under a venue's own key are left alone. The Trend lines
+ * indicator keeps its Hyperliquid stocks current itself
+ * (`trend-line-watch.ts`), and the rest are an older build's, which the
+ * ten-year sweep removes in time.
  *
  * Bounded on purpose. One pass spends at most `REQUESTS_PER_PASS` pages, so
  * it can never crowd the trading engine or a backtest out of the shared
@@ -108,7 +109,7 @@ export async function refreshCandleStore(
 }
 
 /** Thrown when the pass's time ran out while an ask was still in flight. */
-class OutOfTime extends Error {}
+export class OutOfTime extends Error {}
 
 /**
  * The ask, or `OutOfTime` once `ms` has gone by.
@@ -118,7 +119,7 @@ class OutOfTime extends Error {}
  * being waited for. A rejection that arrives once nobody is listening is
  * swallowed here rather than crashing the worker as an unhandled rejection.
  */
-function giveUpAfter<Result>(ms: number, ask: Promise<Result>): Promise<Result> {
+export function giveUpAfter<Result>(ms: number, ask: Promise<Result>): Promise<Result> {
   let timer: ReturnType<typeof setTimeout> | null = null
   const deadline = new Promise<never>((_, fail) => {
     timer = setTimeout(() => fail(new OutOfTime()), ms)

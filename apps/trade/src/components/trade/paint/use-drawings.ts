@@ -295,6 +295,16 @@ export function useChartDrawings(
     [marketKey, put, revise, defaultAlertOn, defaultBuffer, onAlertChange]
   )
 
+  /** Take in a line the server has already saved, and pick it out. */
+  const adopt = React.useCallback(
+    (key: string, drawing: Drawing) => {
+      revise(key, (current) => [...current, drawing])
+      setSelectedId(drawing.id)
+      if (drawing.alert) onAlertChange?.()
+    },
+    [revise, onAlertChange]
+  )
+
   /**
    * Where a line ended up after being dragged. The live price goes with it
    * only when the line carries an armed alert, which then points itself at
@@ -628,6 +638,7 @@ export function useChartDrawings(
     selectedId,
     setSelectedId,
     create,
+    adopt,
     move,
     remove,
     setAlert,

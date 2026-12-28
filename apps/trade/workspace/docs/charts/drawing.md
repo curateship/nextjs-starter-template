@@ -44,6 +44,11 @@ The grip has no hover message.
   take the point. Hold Alt to draw or drag an end exactly under the pointer
   instead. On touch, hold the first point still for half a second before
   drawing to skip snapping for the whole line.
+- **A trendline snaps to the code's points first**, within 16 pixels, while the
+  Trend lines indicator is drawing on this timeframe. They are the highs and
+  lows the code could draw through, shown as small dots while the Trendline
+  tool is in hand. Alt and the touch hold skip them too, and Snap to the code's
+  points in the indicator's settings turns them off.
 - **A drawing is kept as a time and a price, never as pixels**, so it comes
   back at any zoom and on any timeframe — a base marked on 4h is in the same
   place on 1d.

@@ -1,6 +1,7 @@
 import { marketSymbol, type CandleInterval } from "@/lib/protocols/contracts"
 import { DRAWING_VOLUME_LOOKBACK } from "@/lib/trade/drawings"
 import { formatPrice, formatUsdRounded } from "@/lib/trade/format"
+import type { TrendLineEvent } from "@/lib/trade/trend-line-walk"
 
 /**
  * The sentences the bell says about trades and flows.
@@ -136,6 +137,75 @@ export function drawingAlertNoticeWords(input: {
     meta,
     kind: "alert",
   }
+}
+
+/**
+ * What the Trend lines indicator says. It names the timeframe, because the
+ * link opens the coin on whichever one was used last. The drawn line's words
+ * above would be wrong here: this alert stays on after it fires.
+ */
+export function trendLineNoticeWords({
+  marketKey,
+  interval,
+  event,
+  price,
+  buffer,
+}: {
+  marketKey: string
+  interval: CandleInterval
+  event: TrendLineEvent
+  /** Where the line was, for a break or a retest. */
+  price: number | null
+  buffer: number
+}): TradeNoticeWords {
+  const where = `${marketSymbol(marketKey)} ${interval}`
+  const said = (
+    headline: string,
+    body: string,
+    meta: string[]
+  ): TradeNoticeWords => ({
+    title: headline,
+    body,
+    level: "info",
+    headline,
+    meta,
+    kind: "alert",
+  })
+  if (event.kind === "new") {
+    return said(
+      `${where}: new trend line`,
+      "Code drew a new trend line on this chart.",
+      ["trend lines"]
+    )
+  }
+  if (event.kind === "squeeze") {
+    const bigger = event.pair === "bigger"
+    const candles = `${event.candles} ${event.candles === 1 ? "candle" : "candles"}`
+    return said(
+      `${where}: ${bigger ? "bigger-picture trend lines" : "trend lines"} meet in about ${candles}`,
+      `The top and bottom trend line are closing in on each other. They meet in about ${candles}.`,
+      ["squeeze", ...(bigger ? ["bigger picture"] : [])]
+    )
+  }
+  const long = event.side === "top"
+  const line = `the ${event.side} trend line`
+  const meta = [
+    ...(price === null ? [] : [`@ ${formatPrice(price)}`]),
+    `${interval} close`,
+    ...(buffer ? [`${buffer}% buffer`] : []),
+  ]
+  if (event.kind === "retest") {
+    return said(
+      `${where}: ${long ? "long" : "short"}, came back to ${line} after breaking it`,
+      `Price closed ${long ? "above" : "below"} ${line}, came back to it, and closed on the new side again.`,
+      [...meta, "retest"]
+    )
+  }
+  return said(
+    `${where}: ${long ? "long" : "short"}, closed ${long ? "above" : "below"} ${line}`,
+    `A finished ${interval} candle closed ${long ? "above" : "below"} ${line}.`,
+    meta
+  )
 }
 
 /** "(Main wallet)" — with the word practice added when the money is not real. */

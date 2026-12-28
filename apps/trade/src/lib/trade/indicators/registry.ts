@@ -4,6 +4,7 @@ import { baseIndicator } from "@/lib/trade/indicators/base"
 import { emaIndicator } from "@/lib/trade/indicators/ema"
 import { orbIndicator } from "@/lib/trade/indicators/orb"
 import { priceActionIndicator } from "@/lib/trade/indicators/price-action"
+import { trendLinesIndicator } from "@/lib/trade/indicators/trend-lines"
 import {
   defaultIndicatorParams,
   readIndicatorParams,
@@ -31,6 +32,7 @@ export const INDICATOR_LIST: readonly IndicatorModule[] = [
   emaIndicator,
   orbIndicator,
   priceActionIndicator,
+  trendLinesIndicator,
 ]
 
 /**
@@ -52,7 +54,7 @@ export const SIGNAL_INDICATORS: readonly IndicatorModule[] =
  * The most indicators, or settings on one, a save may name.
  *
  * Generosity rather than a limit anybody meets — no indicator in the library
- * has more than 24 settings. It is here because this is the only door into
+ * has more than 33 settings. It is here because this is the only door into
  * the row, and an unbounded one would let a made-up request hand the server a
  * hundred thousand entries to read before it throws them all away.
  */

@@ -185,6 +185,9 @@ screen: anything not written there has not been agreed yet.
 - `ema-indicator.md` — the three EMA lines and the 50 / 200 crossover rule.
 - `price-action-indicator.md` — the eighteen candle patterns, what each number
   setting means, and why touching counts as a gap.
+- `trend-lines-indicator.md` — the top and bottom lines code draws: when a line
+  is replaced, what makes one strong, Keep and Swap, which coins send alerts,
+  and which candles a stock's lines are drawn from.
 
 ## orders/ — placing and protecting orders
 

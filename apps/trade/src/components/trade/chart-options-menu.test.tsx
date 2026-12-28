@@ -133,3 +133,48 @@ describe("View options after Hide on empty was removed", () => {
     expect(document.body.textContent).not.toContain("Hide on empty")
   })
 })
+
+describe("the Trend lines switch", () => {
+  const control = {
+    options: DEFAULT_CHART_OPTIONS,
+    replace: vi.fn(),
+  } as unknown as ChartOptionsControl
+
+  async function openMenu(
+    trendLines?: React.ComponentProps<typeof ChartOptionsMenu>["trendLines"]
+  ) {
+    await act(async () =>
+      root.render(
+        <TooltipProvider>
+          <ChartOptionsMenu control={control} trendLines={trendLines} />
+        </TooltipProvider>
+      )
+    )
+    await act(async () =>
+      host
+        .querySelector<HTMLElement>('button[aria-label="View options"]')
+        ?.click()
+    )
+  }
+  const row = () =>
+    document.body.querySelector<HTMLElement>("#chart-option-trend-lines")
+
+  it("is there only when the chart has trend lines", async () => {
+    await openMenu()
+    expect(document.body.querySelector("#chart-option-grid")).not.toBeNull()
+    expect(row()).toBeNull()
+  })
+
+  it("switches the indicator, and a reset leaves it alone", async () => {
+    const onToggle = vi.fn()
+    await openMenu({ on: true, onToggle })
+    expect(row()?.getAttribute("aria-checked")).toBe("true")
+    const reset = Array.from(document.body.querySelectorAll("button")).find(
+      (button) => button.textContent === "Reset to defaults"
+    )
+    await act(async () => reset?.click())
+    expect(onToggle).not.toHaveBeenCalled()
+    await act(async () => row()?.click())
+    expect(onToggle).toHaveBeenCalledExactlyOnceWith(false)
+  })
+})

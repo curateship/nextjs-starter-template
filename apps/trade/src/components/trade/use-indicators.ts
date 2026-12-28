@@ -30,15 +30,20 @@ const SETTLE_MS = 800
  */
 export function useChartIndicators(initial: IndicatorSettings) {
   const [settings, setSettings] = React.useState(initial)
+  // The settings the server has. Trend lines are drawn there, so the chart
+  // asks for them again when this changes and not on every keystroke.
+  const [saved, setSaved] = React.useState(initial)
   // The same value, readable from the timer and the unmount, neither of which
   // can see the render that set it.
   const settingsRef = React.useRef(initial)
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const write = React.useCallback((next: IndicatorSettings) => {
-    saveIndicatorSettings(next).catch((error: unknown) => {
-      showErrorToast(getIndicatorsErrorMessage(error))
-    })
+    saveIndicatorSettings(next)
+      .then(() => setSaved(next))
+      .catch((error: unknown) => {
+        showErrorToast(getIndicatorsErrorMessage(error))
+      })
   }, [])
 
   // Leaving the page with a change still waiting out its pause would throw
@@ -144,7 +149,16 @@ export function useChartIndicators(initial: IndicatorSettings) {
     [revise]
   )
 
-  return { settings, toggle, setParam, reset, setOpen, setCardOpen, replace }
+  return {
+    settings,
+    saved,
+    toggle,
+    setParam,
+    reset,
+    setOpen,
+    setCardOpen,
+    replace,
+  }
 }
 
 export type ChartIndicators = ReturnType<typeof useChartIndicators>

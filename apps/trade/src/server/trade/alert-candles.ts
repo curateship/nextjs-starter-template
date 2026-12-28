@@ -3,6 +3,7 @@ import type {
   CandleInterval,
   MarketKey,
 } from "@/lib/protocols/contracts"
+import { isHyperliquidStockMarket } from "@/lib/protocols/history-source"
 import { intervalMs } from "@/lib/trade/chart-history"
 import { db, type CustomShellDb } from "@/server/db"
 import { loadStoredCandles } from "@/server/trade/candle-store"
@@ -24,6 +25,11 @@ import { resolveHistorySource } from "@/server/trade/history-source"
  * saying out loud: the volume compared is the source's volume, not the
  * venue's, and for a coin that trades far more on Binance than on the venue
  * that is the better number anyway.
+ *
+ * **A Hyperliquid stock is judged on whichever bars are newer,** Hyperliquid's
+ * own or Dukascopy's. The Trend lines indicator keeps Hyperliquid's, so a line
+ * kept from it is judged on the bars it was drawn from. With Trend lines off
+ * nothing keeps them current, and Dukascopy's are the ones that move on.
  *
  * **A market with no stored bars answers nothing**, and the line goes on
  * waiting. That is the honest answer for a coin nobody has charted or tested
@@ -52,13 +58,14 @@ export async function loadFinishedCandles(input: {
   // with it. Falling back to the market's own key finds rows if the venue
   // stores its own, and finds none otherwise, which is the waiting state.
   const source = await resolveHistorySource(input.marketKey).catch(() => null)
-  const bars = await loadStoredCandles(
-    source ?? input.marketKey,
-    input.interval,
-    from,
-    forming,
-    input.database ?? db
-  )
+  const load = (key: MarketKey) =>
+    loadStoredCandles(key, input.interval, from, forming, input.database ?? db)
+  let bars = await load(source ?? input.marketKey)
+  if (source && isHyperliquidStockMarket(input.marketKey)) {
+    const own = await load(input.marketKey)
+    const newest = (of: CandleBar[]) => of.at(-1)?.openTime ?? 0
+    if (newest(own) >= newest(bars)) bars = own
+  }
   return bars.slice(-input.count)
 }
 

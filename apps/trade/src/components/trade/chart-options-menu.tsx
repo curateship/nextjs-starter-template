@@ -41,6 +41,28 @@ const ACTIVITY_OPTIONS: { key: ChartOptionToggle; label: string }[] = [
   { key: "drawings", label: "Your drawings" },
 ]
 
+function ToggleRow({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
+  id: string
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-muted/60"
+    >
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      {label}
+    </label>
+  )
+}
+
 function ToggleRows({
   options,
   values,
@@ -53,18 +75,13 @@ function ToggleRows({
   return (
     <div className="grid">
       {options.map(({ key, label }) => (
-        <label
+        <ToggleRow
           key={key}
-          htmlFor={`chart-option-${key}`}
-          className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-muted/60"
-        >
-          <Switch
-            id={`chart-option-${key}`}
-            checked={values[key]}
-            onCheckedChange={(checked) => onChange(key, checked)}
-          />
-          {label}
-        </label>
+          id={`chart-option-${key}`}
+          label={label}
+          checked={values[key]}
+          onChange={(checked) => onChange(key, checked)}
+        />
       ))}
     </div>
   )
@@ -80,8 +97,14 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 export function ChartOptionsMenu({
   control,
+  trendLines,
 }: {
   control: ChartOptionsControl
+  /**
+   * The Trend lines indicator's own switch, the same one the Indicators menu
+   * has. It is not a view option, so Reset to defaults leaves it alone.
+   */
+  trendLines?: { on: boolean; onToggle: (on: boolean) => void }
 }) {
   const [open, setOpen] = React.useState(false)
   const [trades, setTrades] = React.useState(
@@ -169,6 +192,14 @@ export function ChartOptionsMenu({
           values={control.options}
           onChange={setToggle}
         />
+        {trendLines ? (
+          <ToggleRow
+            id="chart-option-trend-lines"
+            label="Trend lines and their alerts"
+            checked={trendLines.on}
+            onChange={trendLines.onToggle}
+          />
+        ) : null}
         <SectionLabel>Your activity</SectionLabel>
         <ToggleRows
           options={ACTIVITY_OPTIONS}

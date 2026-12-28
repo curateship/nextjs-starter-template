@@ -226,7 +226,7 @@ vi.mock("@/components/trade/card-folds", () => ({
   CardFolds: ({ children }: { children: React.ReactNode }) => children,
 }))
 vi.mock("@/components/trade/use-indicators", () => ({
-  useChartIndicators: () => ({ settings: {} }),
+  useChartIndicators: () => ({ settings: {}, saved: {} }),
 }))
 vi.mock("@/components/trade/market-folders-menu", () => ({
   MarketFoldersMenu: () => <button type="button" aria-label="Open folders" />,

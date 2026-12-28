@@ -332,6 +332,32 @@ export async function saveLineAlertsPaused(
   return paused
 }
 
+/** The folders whose coins also send trend line alerts, by id. */
+export async function loadTrendLineFolders(
+  userId: string,
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const [row] = await database
+    .select({ folders: tradePrefs.trendLineFolders })
+    .from(tradePrefs)
+    .where(eq(tradePrefs.userId, userId))
+    .limit(1)
+  return row?.folders ?? []
+}
+
+export async function saveTrendLineFolders(
+  userId: string,
+  trendLineFolders: string[]
+): Promise<void> {
+  await db
+    .insert(tradePrefs)
+    .values({ userId, trendLineFolders, updatedAt: new Date() })
+    .onConflictDoUpdate({
+      target: tradePrefs.userId,
+      set: { trendLineFolders, updatedAt: new Date() },
+    })
+}
+
 /** Remember both independent account-wide sound choices. */
 export async function saveTradeSoundPreferences(
   userId: string,
@@ -681,9 +707,10 @@ export async function saveSmartDca(
  * everything off at its own defaults, which is a working chart either way.
  */
 export async function loadIndicators(
-  userId: string
+  userId: string,
+  database: CustomShellDb = db
 ): Promise<IndicatorSettings> {
-  const row = await db
+  const row = await database
     .select({ indicators: tradePrefs.indicators })
     .from(tradePrefs)
     .where(eq(tradePrefs.userId, userId))

@@ -26,7 +26,7 @@ import {
 import type { CandleInterval } from "@/lib/protocols/contracts"
 import { priceAlertDirection } from "@/lib/trade/price-alerts"
 import { lockGridLineStops } from "@/server/trade/grid-line-stops"
-import { db } from "@/server/db"
+import { db, type CustomShellDb } from "@/server/db"
 import {
   tradeChartDrawings,
   tradeGridLineStops,
@@ -43,9 +43,10 @@ import {
  */
 export async function loadChartDrawings(
   userId: string,
-  marketKey: string
+  marketKey: string,
+  database: CustomShellDb = db
 ): Promise<Drawing[]> {
-  const rows = await db
+  const rows = await database
     .select({
       id: tradeChartDrawings.id,
       shape: tradeChartDrawings.shape,
@@ -92,9 +93,10 @@ export async function saveChartDrawing(
   marketKey: string,
   drawing: { id: string; shape: DrawingShape },
   currentPrice: number | null = null,
-  now = Date.now()
+  now = Date.now(),
+  database: CustomShellDb = db
 ): Promise<void> {
-  const existing = await db
+  const existing = await database
     .select({ id: tradeChartDrawings.id })
     .from(tradeChartDrawings)
     .where(
@@ -106,7 +108,7 @@ export async function saveChartDrawing(
     .limit(1)
 
   if (existing.length === 0) {
-    const [total] = await db
+    const [total] = await database
       .select({ total: count() })
       .from(tradeChartDrawings)
       .where(
@@ -129,7 +131,7 @@ export async function saveChartDrawing(
     ? resetRetest
     : sql`jsonb_set(${resetRetest}, '{direction}', ${JSON.stringify(direction)}::jsonb)`
 
-  await db
+  await database
     .insert(tradeChartDrawings)
     .values({
       userId,
@@ -155,7 +157,7 @@ export async function saveChartDrawing(
   // Retests change direction only with their geometry, in the same write above.
   // A description edit must not discard a break the engine already observed.
   if (direction === null) return
-  await db
+  await database
     .update(tradeChartDrawings)
     .set({
       alert: sql`jsonb_set(${tradeChartDrawings.alert}, '{direction}', ${JSON.stringify(direction)}::jsonb)`,

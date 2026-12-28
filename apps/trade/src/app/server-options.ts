@@ -6,6 +6,7 @@ import { listConverterPagePaths } from "@/server/free-tools/price-converter"
 import { fillWhatIfHistory } from "@/server/free-tools/what-if"
 import { backtestTick } from "@/server/trade/backtest/worker"
 import { refreshCandleStore } from "@/server/trade/candle-refresh"
+import { watchTrendLines } from "@/server/trade/trend-line-watch"
 import { monitorTradingEngine } from "@/server/trade/engine-health"
 import { listSearchableProfilePaths } from "@/server/trade/public-profiles"
 import {
@@ -77,6 +78,15 @@ export const appServerOptions: AppServerOptions = {
         tick: async () => {
           await refreshCandleStore()
         },
+      },
+      {
+        name: "trade-trend-lines",
+        /**
+         * Works newly closed candles into the Trend lines indicator's saved
+         * lines for the coins that send alerts. Kept out of the trading
+         * engine's own loop, where it could hold up an order.
+         */
+        tick: () => watchTrendLines(),
       },
       {
         name: "what-if-daily-history",

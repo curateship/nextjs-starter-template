@@ -2,7 +2,9 @@ import * as React from "react"
 import { ChartNoAxesCombinedIcon, SettingsIcon } from "lucide-react"
 
 import { IndicatorSettingsCards } from "@/components/trade/indicator-fields"
+import { TrendLineFolders } from "@/components/trade/trend-line-folders"
 import type { ChartIndicators } from "@/components/trade/use-indicators"
+import { useTrendLineFolders } from "@/components/trade/use-trend-line-folders"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -23,6 +25,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
+import type { MarketKey } from "@/lib/protocols/contracts"
 import { MADE_MONEY_DOT } from "@/lib/trade/money-tone"
 import {
   Select,
@@ -36,6 +39,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import type { TrendLineChart } from "@/lib/api/trade/trend-lines"
 import type {
   IndicatorContext,
   IndicatorModule,
@@ -47,6 +51,7 @@ import {
   INDICATOR_LIST,
   indicatorsOn,
 } from "@/lib/trade/indicators/registry"
+import { TREND_LINES, trendLinesOffNote } from "@/lib/trade/indicators/trend-lines"
 
 function IndicatorMark({
   module,
@@ -273,18 +278,54 @@ function EmaSettingsCards({
   )
 }
 
+type IndicatorDialogProps = {
+  module: IndicatorModule
+  indicators: ChartIndicators
+  context: IndicatorContext
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/**
+ * Trend lines' settings. The folders that send alerts and the reasons a chart
+ * has no lines come from the server, so they are loaded as the window opens.
+ */
+function TrendLinesDialog({
+  chart,
+  ...props
+}: IndicatorDialogProps & { chart: TrendLineChart }) {
+  const folders = useTrendLineFolders(chart)
+  return (
+    <IndicatorDialog
+      {...props}
+      notesOf={(params) => {
+        const off = trendLinesOffNote(params, chart.interval)
+        return off ? [off, ...folders.notes] : folders.notes
+      }}
+      after={{ Alerts: <TrendLineFolders {...folders} /> }}
+      onSave={folders.save}
+      onReset={() => folders.pick([])}
+    />
+  )
+}
+
 function IndicatorDialog({
   module,
   indicators,
   context,
   open,
   onOpenChange,
-}: {
-  module: IndicatorModule
-  indicators: ChartIndicators
-  context: IndicatorContext
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  notesOf,
+  after,
+  onSave,
+  onReset,
+}: IndicatorDialogProps & {
+  /** Sentences about these settings, said above the cards. */
+  notesOf?: (params: IndicatorParams) => string[]
+  after?: Record<string, React.ReactNode>
+  /** Saves and resets what the settings themselves can't hold. */
+  onSave?: () => void
+  onReset?: () => void
 }) {
   const saved = indicators.settings[module.kind].params
   const [draft, setDraft] = React.useState<IndicatorParams>(saved)
@@ -293,6 +334,7 @@ function IndicatorDialog({
     for (const [key, value] of Object.entries(draft)) {
       if (saved[key] !== value) indicators.setParam(module.kind, key, value)
     }
+    onSave?.()
     onOpenChange(false)
   }
 
@@ -312,6 +354,11 @@ function IndicatorDialog({
           }}
         >
           <DialogBody>
+            {notesOf?.(draft).map((note) => (
+              <p key={note} className="text-sm text-muted-foreground">
+                {note}
+              </p>
+            ))}
             {module.kind === "ema" ? (
               <EmaSettingsCards
                 draft={draft}
@@ -325,6 +372,7 @@ function IndicatorDialog({
                 params={draft}
                 context={context}
                 idPrefix={`indicator-dialog-${module.kind}`}
+                after={after}
                 onSet={(key, value) =>
                   setDraft((current) => ({ ...current, [key]: value }))
                 }
@@ -337,7 +385,10 @@ function IndicatorDialog({
                 type="button"
                 variant="ghost"
                 className="mr-auto"
-                onClick={() => setDraft(defaultParamsOf(module.kind))}
+                onClick={() => {
+                  setDraft(defaultParamsOf(module.kind))
+                  onReset?.()
+                }}
               >
                 Reset to defaults
               </Button>
@@ -360,9 +411,12 @@ function IndicatorDialog({
 export function IndicatorsMenu({
   indicators,
   context,
+  marketKey = null,
 }: {
   indicators: ChartIndicators
   context: IndicatorContext
+  /** The coin on the chart, which Trend lines' settings speak about. */
+  marketKey?: MarketKey | null
 }) {
   const on = indicatorsOn(indicators.settings)
   const [editing, setEditing] = React.useState<string | null>(null)
@@ -450,18 +504,25 @@ export function IndicatorsMenu({
           </div>
         </PopoverContent>
       </Popover>
-      {INDICATOR_LIST.map((module) =>
-        editing === module.kind ? (
-          <IndicatorDialog
+      {INDICATOR_LIST.map((module) => {
+        if (editing !== module.kind) return null
+        const props: IndicatorDialogProps = {
+          module,
+          indicators,
+          context,
+          open: true,
+          onOpenChange: (open) => setEditing(open ? module.kind : null),
+        }
+        return module.kind === TREND_LINES && marketKey ? (
+          <TrendLinesDialog
             key={module.kind}
-            module={module}
-            indicators={indicators}
-            context={context}
-            open
-            onOpenChange={(open) => setEditing(open ? module.kind : null)}
+            {...props}
+            chart={{ marketKey, interval: context.interval }}
           />
-        ) : null
-      )}
+        ) : (
+          <IndicatorDialog key={module.kind} {...props} />
+        )
+      })}
     </>
   )
 }

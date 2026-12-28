@@ -57,6 +57,8 @@ import {
   type PendingEntry,
 } from "@/components/trade/entry-rules-window"
 import { clearNoteTicks, noteTicksOf } from "@/components/trade/note-ticks"
+import { TrendLineLayer } from "@/components/trade/trend-line-layer"
+import { useTrendLines } from "@/components/trade/use-trend-lines"
 import { useRuleCandles } from "@/components/trade/use-rule-candles"
 import {
   lastOrderAt,
@@ -97,9 +99,11 @@ import { saveRememberedChartView } from "@/lib/api/trade/chart-view"
 import { saveNarrowChartView } from "@/lib/api/trade/panel-layouts"
 import { protocolDescription } from "@/lib/api/trade/protocols"
 import {
+  marketSymbol,
   parseMarketKey,
   type CandleBar,
   type CandleInterval,
+  type MarketKey,
   type MarketRow,
 } from "@/lib/protocols/contracts"
 import { formatPrice, formatUsd } from "@/lib/trade/format"
@@ -171,7 +175,13 @@ import { bracketsWithStopAt } from "@/lib/trade/bracket-shortcuts"
 import {
   indicatorPaint,
   type IndicatorSettings,
+  type IndicatorState,
 } from "@/lib/trade/indicators/registry"
+import {
+  readTrendLineSettings,
+  TREND_LINES,
+} from "@/lib/trade/indicators/trend-lines"
+import { trendLineTurns } from "@/lib/trade/trend-lines"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import {
@@ -181,6 +191,7 @@ import {
 } from "@/lib/trade/live-market"
 
 const CANDLE_LOAD_SETTLE_MS = 250
+const NO_CANDLES: CandleBar[] = []
 const ORB_SOURCE_INTERVAL: CandleInterval = "15m"
 const NO_PRICE_ALERTS: readonly PriceAlert[] = []
 const IGNORE_PRICE_ALERT = () => {}
@@ -496,6 +507,7 @@ export function ChartPanel({
   options,
   tradingRules,
   indicators,
+  savedTrendLines,
   market,
   trading,
   free,
@@ -586,6 +598,8 @@ export function ChartPanel({
   tradingRules: TradingRules
   /** Which indicators are on and what each is set to, owned by the workspace. */
   indicators: IndicatorSettings
+  /** Trend lines as last saved, which is what the server draws them from. */
+  savedTrendLines?: IndicatorState
   /** The market on screen, for the rules an order has to obey. */
   market: MarketRow | null
   /**
@@ -765,6 +779,22 @@ export function ChartPanel({
     refreshPaint()
     onDrawingAlertChange?.()
   }, [refreshPaint, onDrawingAlertChange])
+
+  // The lines the Trend lines indicator draws. The server keeps them, so this
+  // only asks for them. A switch or a color changes the chart at once.
+  const trendLines = useTrendLines({
+    marketKey: selectedKey as MarketKey | null,
+    interval,
+    saved: savedTrendLines,
+    closes: attempt,
+    onKept: paint.adopt,
+  })
+  const trendLineState = indicators[TREND_LINES]
+  const trendLineSettings = React.useMemo(() => {
+    if (!trendLineState?.on) return null
+    const read = readTrendLineSettings(trendLineState.params)
+    return read.intervals.includes(interval) ? read : null
+  }, [trendLineState, interval])
 
   // Hiding drawings also puts down the active tool and lets go of the picked
   // line. The drawings themselves stay loaded and saved, ready to be shown
@@ -1952,6 +1982,21 @@ export function ChartPanel({
     [indicators, current?.candles, options.zone, interval, orbCurrent]
   )
 
+  // Only while the Trendline tool is in hand, because that is when its ends
+  // snap to them.
+  const snapRules =
+    paintTool === "trendline" && trendLineSettings?.snap
+      ? trendLineSettings.walk.pairs.recent
+      : null
+  const loadedBars = current?.candles
+  const codePoints = React.useMemo(
+    () =>
+      snapRules && loadedBars
+        ? trendLineTurns(loadedBars, snapRules)
+        : undefined,
+    [snapRules, loadedBars]
+  )
+
   React.useEffect(() => {
     if (!selectedKey || !orbWanted) return
     let stale = false
@@ -2203,6 +2248,10 @@ export function ChartPanel({
 
   const gridsShown = trading.grids
   const currentMarketPx = market?.price ?? null
+  const priceNow = React.useCallback(
+    () => (selectedKey ? (liveMarkOf(selectedKey) ?? currentMarketPx) : null),
+    [selectedKey, currentMarketPx]
+  )
   const openGridSettings = React.useCallback(
     (one: SmartGrid, anchor: HTMLElement) => {
       setSettingsFor(one)
@@ -2225,6 +2274,25 @@ export function ChartPanel({
             stop is something somebody put there, and that should never end
             up behind a dash. */}
         <IndicatorLayer surface={surface} paint={indicatorPainted} />
+        {selectedKey && trendLineSettings && trendLines.lines ? (
+          <TrendLineLayer
+            // A window left open belongs to the chart it was opened on.
+            key={`trend-lines:${shownKey}`}
+            surface={surface}
+            candles={current?.candles ?? NO_CANDLES}
+            lines={trendLines.lines}
+            settings={trendLineSettings}
+            drawings={paint.drawings}
+            drawingsVisible={options.drawings}
+            interval={interval}
+            zone={options.zone}
+            symbol={marketSymbol(selectedKey)}
+            wide={wide}
+            priceNow={priceNow}
+            onKeep={trendLines.keep}
+            onSwap={trendLines.swap}
+          />
+        ) : null}
         {wide && !paintTool && !menu ? (
           <ChartPriceAction surface={surface} onOpen={openMenu} />
         ) : null}
@@ -2268,6 +2336,7 @@ export function ChartPanel({
             lineAlertsPaused={lineAlertsPaused}
             extendNewLines={options.extendTrendlines}
             onExtendPreference={onExtendPreference}
+            codePoints={codePoints}
           />
         ) : null}
         <SmartLadderLayer
@@ -2401,6 +2470,15 @@ export function ChartPanel({
       menu,
       openMenu,
       indicatorPainted,
+      trendLines.lines,
+      trendLines.keep,
+      trendLines.swap,
+      trendLineSettings,
+      codePoints,
+      priceNow,
+      shownKey,
+      interval,
+      options.zone,
       current?.candles,
       liveBars,
       options.drawings,

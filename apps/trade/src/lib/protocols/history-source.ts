@@ -36,6 +36,21 @@ export function isHistorySource(key: MarketKey): boolean {
   return historySourceFor(key) === key
 }
 
+/**
+ * Hyperliquid's `xyz` markets: its stocks, indices, metals and currency pairs.
+ *
+ * Trend lines, and the closes a drawn line's alert waits for, read these from
+ * Hyperliquid itself. Dukascopy has no match for most of them and publishes a
+ * day late. Charts' older bars and backtests still use the source below.
+ *
+ * Tyler, 28 Dec 2026, picked "Use Hyperliquid's own candles for stock trend
+ * lines".
+ */
+export function isHyperliquidStockMarket(key: MarketKey): boolean {
+  const ref = parseMarketKey(key)
+  return ref?.protocol === "hyperliquid" && ref.marketId.startsWith("xyz:")
+}
+
 export function historySourceFor(key: MarketKey): MarketKey | null {
   const ref = parseMarketKey(key)
   if (!ref) return null

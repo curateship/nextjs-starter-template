@@ -42,6 +42,8 @@ import { formatPrice } from "@/lib/trade/format"
 const DRAG_SLOP = 3
 /** Candle highs and lows inside this screen-pixel circle take the point. */
 const WICK_SNAP_RADIUS = 8
+/** The highs and lows the Trend lines code found pull from further away. */
+const CODE_SNAP_RADIUS = 16
 /**
  * A still touch held this long switches snapping off for a drawing in
  * progress, and on a line already there opens its window. The same numbers
@@ -143,6 +145,22 @@ function apart(a: ScreenPoint, b: ScreenPoint): boolean {
 
 function movedPast(a: ScreenPoint, b: ScreenPoint, distance: number): boolean {
   return Math.hypot(a.x - b.x, a.y - b.y) > distance
+}
+
+/** The closest of the code's points inside its circle. */
+function nearestCodePoint(
+  points: readonly WickTip[],
+  pointer: ScreenPoint
+): WickTip | null {
+  let nearest: WickTip | null = null
+  let away = CODE_SNAP_RADIUS
+  for (const point of points) {
+    const distance = Math.hypot(point.x - pointer.x, point.y - pointer.y)
+    if (distance > away) continue
+    nearest = point
+    away = distance
+  }
+  return nearest
 }
 
 function preferredTip(
@@ -578,6 +596,8 @@ function ArmedBell({ at }: { at: ScreenPoint }) {
   )
 }
 
+const NO_POINTS: readonly DrawingPoint[] = []
+
 export const PaintLayer = React.memo(function PaintLayer({
   surface,
   candles,
@@ -599,6 +619,7 @@ export const PaintLayer = React.memo(function PaintLayer({
   gridStopDrawingIds,
   extendNewLines = true,
   onExtendPreference,
+  codePoints = NO_POINTS,
 }: {
   surface: ChartSurface
   candles: readonly CandleBar[]
@@ -643,6 +664,11 @@ export const PaintLayer = React.memo(function PaintLayer({
    * remember for the next line drawn. Left out where nothing remembers it.
    */
   onExtendPreference?: (on: boolean) => void
+  /**
+   * The highs and lows the Trend lines code found, while the Trendline tool is
+   * in hand. Shown as small dots, and a new line's ends snap to them first.
+   */
+  codePoints?: readonly DrawingPoint[]
 }) {
   const svgRef = React.useRef<SVGSVGElement>(null)
   const plotClipId = React.useId()
@@ -670,6 +696,18 @@ export const PaintLayer = React.memo(function PaintLayer({
         to: surface.timeAt(surface.width + WICK_SNAP_RADIUS),
       }),
     [candles, surface]
+  )
+
+  const codeTips = React.useMemo(
+    () =>
+      codePoints.flatMap((point) => {
+        const x = surface.xOf(point.time)
+        const y = surface.yOf(point.price)
+        return y === null || x < 0 || x > surface.width
+          ? []
+          : [{ ...point, x, y }]
+      }),
+    [codePoints, surface]
   )
 
   React.useEffect(() => {
@@ -727,6 +765,14 @@ export const PaintLayer = React.memo(function PaintLayer({
     const price = surface.priceAt(local.y)
     if (price === null) return null
     const raw = { time: surface.timeAt(local.x), price }
+    const codeTip = skipSnap ? null : nearestCodePoint(codeTips, local)
+    if (codeTip) {
+      return {
+        local,
+        point: { time: codeTip.time, price: codeTip.price },
+        snap: codeTip,
+      }
+    }
     const working = readLiveCandle()
     const rememberedWicks = working
       ? wickCandles.filter((candle) => candle.time !== working.openTime)
@@ -1428,6 +1474,19 @@ export const PaintLayer = React.memo(function PaintLayer({
           />
         </g>
       ) : null}
+
+      {codeTips.map((tip, index) => (
+        <circle
+          key={index}
+          data-code-point
+          aria-hidden
+          cx={tip.x}
+          cy={tip.y}
+          r={2.5}
+          className="fill-primary/60"
+          style={{ pointerEvents: "none" }}
+        />
+      ))}
 
       {visibleSnap ? (
         <circle

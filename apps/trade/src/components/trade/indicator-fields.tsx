@@ -73,12 +73,15 @@ export function IndicatorSettingsCards({
   params,
   context,
   idPrefix,
+  after,
   onSet,
 }: {
   module: IndicatorModule
   params: IndicatorParams
   context: IndicatorContext
   idPrefix: string
+  /** What a field can't hold, put under a card's fields by the card's title. */
+  after?: Record<string, React.ReactNode>
   onSet: (key: string, value: number | boolean | string) => void
 }) {
   const note = module.note?.(params, context) ?? null
@@ -95,6 +98,7 @@ export function IndicatorSettingsCards({
           fields={fieldsOn(module, group)}
           idPrefix={idPrefix}
           params={params}
+          after={after?.[group.title]}
           onSet={onSet}
         />
       ))}
@@ -225,6 +229,7 @@ function SettingsCard({
   fields,
   idPrefix,
   params,
+  after,
   onSet,
   foldable = true,
 }: {
@@ -234,6 +239,7 @@ function SettingsCard({
   fields: IndicatorField[]
   idPrefix: string
   params: IndicatorParams
+  after?: React.ReactNode
   onSet: (key: string, value: number | boolean | string) => void
   foldable?: boolean
 }) {
@@ -279,6 +285,7 @@ function SettingsCard({
                 onSet={(value) => onSet(field.key, value)}
               />
             ))}
+            {after}
           </CardContent>
         </CollapsibleContent>
       </Collapsible>

@@ -242,7 +242,9 @@ the venue's own recent slice. `candle-store.md` explains why the store keeps
 one copy per coin rather than one per venue. What that means here is worth
 saying plainly: **the volume compared below is the source's volume, not the
 venue's**, and for a coin that trades far more on Binance than on the venue,
-that is the better number anyway.
+that is the better number anyway. A Hyperliquid stock is the exception: it is
+judged on Hyperliquid's own bars or Dukascopy's, whichever are newer, because
+Dukascopy publishes a day late.
 
 **The notice runs a little behind the close.** The store publishes some time
 after a candle closes, and the engine checks once per pass, so the bell arrives
@@ -465,6 +467,8 @@ switch back.
   a dragged line follows, so the line then waits for the price to come back
   across it. Switching the master switch on with the price already past a line
   is silent. The next real cross fires once.
+- **It pauses the Trend lines indicator's alerts too.** What would have fired
+  meanwhile is not sent later. The lines still draw.
 - Purple price alerts are not affected. This switch is only about lines.
 
 ## A level is not a purple price alert

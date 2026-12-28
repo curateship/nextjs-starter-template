@@ -59,7 +59,8 @@ switched on in a round count.
   chart underneath still pans, zooms and shows its crosshair straight through
   it, and a drawn line or a stop sitting under a dash is still what the pointer
   finds. It also draws first, so nothing somebody put on the chart themselves
-  ever ends up behind it.
+  ever ends up behind it. Trend lines are the exception. They have a layer of
+  their own, and a click on one opens its window.
 - **Levels are worked out from closed candles only.** The bar the feed is still
   filling in cannot confirm a level anyway, and redoing every level on every
   tick would be work for an answer that cannot have changed.
@@ -101,5 +102,6 @@ this one pass.
 **The rest of the library has a doc each.** EMA 20 / 50 / 200 is in
 `ema-indicator.md`, the opening range is in `opening-range-indicator.md`, and
 Price action, which marks eighteen candle patterns with an arrow each, is in
-`price-action-indicator.md`. Base, EMA and Price action can call trades, so
-those three are the ones the automation Signals step offers.
+`price-action-indicator.md`. Trend lines, which code draws and the server keeps,
+are in `trend-lines-indicator.md`. Base, EMA and Price action can call trades,
+so those three are the ones the automation Signals step offers.

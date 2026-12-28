@@ -101,6 +101,7 @@ async function draw({
   onAlertOpen,
   extendNewLines,
   onExtendPreference,
+  codePoints,
 }: {
   tool: DrawingShape["kind"] | null
   drawings?: Drawing[]
@@ -120,6 +121,7 @@ async function draw({
   onAlertOpen?: () => void
   extendNewLines?: boolean
   onExtendPreference?: (on: boolean) => void
+  codePoints?: { time: number; price: number }[]
 }) {
   await act(async () => {
     root.render(
@@ -142,6 +144,7 @@ async function draw({
         lineAlertsPaused={lineAlertsPaused}
         extendNewLines={extendNewLines}
         onExtendPreference={onExtendPreference}
+        codePoints={codePoints}
       /></TooltipProvider>
     )
   })
@@ -234,6 +237,37 @@ describe("the chart paint layer", () => {
       extendRight: true,
     })
     expect(svg.querySelector("[data-wick-snap]")).toBeNull()
+  })
+
+  it("snaps to the code's points first, from further away, unless Alt is held", async () => {
+    // 12 pixels from the pointer, where a plain wick tip is out of reach. The
+    // high at 111 is right beside the second end, and the code's point wins.
+    const codePoints = [
+      { time: 1_000, price: 60 },
+      { time: 1_500, price: 105 },
+    ]
+    for (const altKey of [false, true]) {
+      const onCreate = vi.fn()
+      const { svg } = await draw({ tool: "trendline", onCreate, codePoints })
+      expect(svg.querySelectorAll("[data-code-point]")).toHaveLength(2)
+      const sheet = svg.querySelector("rect")!
+      preparePointerTarget(sheet)
+      await act(async () => {
+        sheet.dispatchEvent(pointer("pointerdown", 100, 128, { altKey }))
+      })
+      await act(async () => {
+        sheet.dispatchEvent(pointer("pointermove", 150, 90, { altKey }))
+      })
+      await act(async () => {
+        sheet.dispatchEvent(pointer("pointerup", 150, 90, { altKey }))
+      })
+      expect(onCreate).toHaveBeenCalledWith({
+        kind: "trendline",
+        from: { time: 1_000, price: altKey ? 72 : 60 },
+        to: { time: 1_500, price: altKey ? 110 : 105 },
+        extendRight: true,
+      })
+    }
   })
 
   it("draws exactly under the pointer while Alt is held", async () => {

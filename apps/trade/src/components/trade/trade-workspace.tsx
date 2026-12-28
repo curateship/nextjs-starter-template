@@ -104,6 +104,7 @@ import {
 } from "@/lib/trade/trading-rules"
 import type { ChartView } from "@/lib/trade/chart-view"
 import type { IndicatorSettings } from "@/lib/trade/indicators/registry"
+import { TREND_LINES } from "@/lib/trade/indicators/trend-lines"
 import type { LiveTrade } from "@/lib/trade/live-trades"
 import { useChartInterval } from "@/lib/trade/use-chart-interval"
 import { chartSourceInterval } from "@/lib/trade/chart-interval"
@@ -1215,8 +1216,15 @@ export function TradeWorkspace({
       <IndicatorsMenu
         indicators={indicators}
         context={{ zone: chartOptions.options.zone, interval }}
+        marketKey={selection.kind === "market" ? selection.row.key : null}
       />
-      <ChartOptionsMenu control={chartOptions} />
+      <ChartOptionsMenu
+        control={chartOptions}
+        trendLines={{
+          on: indicators.settings[TREND_LINES]?.on === true,
+          onToggle: (on) => indicators.toggle(TREND_LINES, on),
+        }}
+      />
     </>
   )
 
@@ -1272,6 +1280,7 @@ export function TradeWorkspace({
             tradingRules={tradingRules}
             onEditRule={setEditingRuleId}
             indicators={indicators.settings}
+            savedTrendLines={indicators.saved[TREND_LINES]}
             market={selection.kind === "market" ? selection.row : null}
             trading={trading}
             free={free}
