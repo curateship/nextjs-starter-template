@@ -290,8 +290,8 @@ does with each of these is in `grid-orders.md`; this is what is on screen.
 - **Range** starts with **Where the range sits**, a two-item dropdown: around
   today's price, or hanging under the price you clicked. Under it is one box,
   **Gap between rungs %**, and a line saying how far the range reaches from
-  that gap and the rung count: "Reaches below your click 9.5%", or "Reaches
-  either side of the price 4%". There is no depth box and no Above % and
+  that gap and the rung count: "Reaches below your click 17.36%", or "Around the
+  price −3.88% / +4.04%". There is no depth box and no Above % and
   Below %; `grid-rung-gap.md` has the arithmetic. Where levels sit above the
   price, the card says so and says plainly that placing still buys nothing.
   The window leaves out the repeated current price, range prices, clicked top
@@ -328,7 +328,7 @@ does with each of these is in `grid-orders.md`; this is what is on screen.
   sets the money. The Range card's readouts then say the smallest and biggest buy instead
   of one figure for each, since the levels are deliberately different sizes.
 - **Advanced settings** holds End Grid, Follow price up, Follow
-  price down, Levels spread and the liquidity guard. End Grid is a tick box,
+  price down, Pair out old buys and the liquidity guard. End Grid is a tick box,
   on by default, with a "Grid ends at" line while it is on. The card has no
   following summary on its folded header.
 - **Leverage** sits in the Range card under Share of account, because it

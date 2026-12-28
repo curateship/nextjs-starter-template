@@ -221,7 +221,8 @@ screen: anything not written there has not been agreed yet.
   of the top is called, and why a level's sale and its Pair Out rescue are one
   arrow and one notice.
 - `grid-rung-gap.md` — typing the percent gap between rungs instead of a
-  count, how the range decides how many fit, and what is saved.
+  count, how the range decides how many fit, what dragging the grid or one
+  edge does to the gap, and what is saved.
 - `grid-above-ladder.md` — the one allowed pairing of two smart orders on a
   coin: a grid working a range above a DCA ladder, the grid's own fixed-size
   stop, and every reason the pairing is refused.

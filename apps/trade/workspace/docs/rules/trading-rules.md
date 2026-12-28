@@ -352,8 +352,10 @@ add up to.
   grid at once. Add a draggable knob here"** and **"knob should be light gray
   and its not supposeed to disapear after i place the grid. I should be able to
   still move it"** The light-gray middle grip remains on the placed grid. While
-  the grid is flat, it moves both range edges by the same amount, so the grid
-  keeps its width while every rung moves with it. The grip sits at the range's
+  the grid is flat, it moves both range edges by the same percent, so the gap
+  between rungs stays the same while every rung moves with it. Tyler asked on
+  28 Dec 2026 **"why does gap between rung changes depending on where i drag the
+  grid?"** and chose keeping the gap over keeping the height in dollars. The grip sits at the range's
   vertical middle and 64 pixels left of the plot's right edge, beside the
   right-hand prices where Tyler marked it. Tyler's follow-ups **"Look where its
   at!"** and **"why the fuck cant you make it sit closer to the price?"** mean
@@ -361,6 +363,13 @@ add up to.
   removed before the saved grid draws, so placement does not flicker. If the
   grid holds coin, the grip remains visible but waits until the grid is flat;
   an entry already paid at its old price cannot move.
+- Tyler, 28 Dec 2026: a grid placed from the window always has the typed percent
+  between every rung. He typed 15, measured 62.40% between two rungs and said
+  **"i dont get how this is better."** The cause was Levels spread sitting on
+  "The same dollars apart", so he chose to remove that choice from the window.
+  Grids already placed keep their rungs. He then chose to count the gap upward
+  everywhere: under a click, around today's price and in a placed grid's
+  settings. `../orders/grid-rung-gap.md` has the numbers.
 - Tyler, 30 Aug 2026: **"In What calls the grid, I need to change by hours and
   not days."** The clean wait is shown and changed in hours. Since Grid only
   reads closed 4-hour candles, the choices move in 4-hour steps. The default is

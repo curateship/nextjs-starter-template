@@ -397,6 +397,17 @@ it("sends a new gap between rungs and shows the step it makes", async () => {
   expect((control("grid-edit-gap") as HTMLInputElement).value).toBe("10")
   expect(host.textContent).toContain("$10 between slices")
 
+  // The server takes no gap over 100, so the window says so before saving.
+  await type("grid-edit-gap", "150")
+  await act(async () => {
+    control("grid-edit-gap").dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true })
+    )
+  })
+  expect(host.textContent).toContain(
+    "Gap between rungs % can be no more than 100."
+  )
+
   // At 5% the buys are $100, $95, $90 and $85, so each step is $5.
   await type("grid-edit-gap", "5")
   expect(host.textContent).toContain("$5 between slices")

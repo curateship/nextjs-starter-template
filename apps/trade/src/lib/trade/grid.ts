@@ -258,7 +258,7 @@ export const GRID_SPACING_LABELS: Record<GridSpacing, string> = {
 }
 
 export const GRID_SPACING_HINT =
-  "Dollars apart: $100, $90, $80, equal gaps on the chart. Percent apart at 10%: $100, $90, $81, the same % move every cycle."
+  "Dollars apart: $100, $110, $120, equal gaps on the chart. Percent apart at 10%: $100, $110, $121, the same % move every cycle."
 
 /**
  * What Pair Out does, in the words the window and the settings window both
@@ -275,10 +275,12 @@ export const DEFAULT_GRID_RUNG_GAP_PCT = 2
  * How deep a range reaches from its nearest rung when `steps` gaps of
  * `gapPct` are laid end to end, in percent of that rung's price.
  *
- * 4.75% between 3 rungs is 2 steps, so 9.5% deep. Same-dollar spacing adds
- * the gaps; same-percent spacing compounds them, so 3 rungs 10% apart on a
- * buying grid reach 19% down (100 → 90 → 81), and on a selling grid 21% up
- * (100 → 110 → 121). Null when a buying grid would reach zero or below.
+ * Same-percent spacing counts the gap UPWARD, whichever way the grid runs:
+ * every rung is that percent above the one below it, which is what measuring
+ * up the chart reads (Tyler, 28 Dec 2026). 3 rungs 10% apart reach 21% up on a
+ * selling grid (100 → 110 → 121) and 17.36% down on a buying one (100 → 90.91
+ * → 82.64). Same-dollar spacing adds the gaps instead, so 4.75% between 3
+ * rungs is 9.5% deep. Null when a buying grid would reach zero or below.
  */
 export function gridDepthFromGap(input: {
   gapPct: number
@@ -291,7 +293,7 @@ export function gridDepthFromGap(input: {
   const depth =
     input.spacing === "compounding"
       ? direction === "long"
-        ? (1 - (1 - gapPct / 100) ** steps) * 100
+        ? (1 - 1 / (1 + gapPct / 100) ** steps) * 100
         : ((1 + gapPct / 100) ** steps - 1) * 100
       : gapPct * steps
   if (!Number.isFinite(depth)) return null
@@ -774,15 +776,15 @@ type GridRangeShape = Pick<
 >
 
 /**
- * Rung 1, the rung nearest the market, and the gap below or above it, in the
+ * Rung 1, the rung nearest the market, and the gap between rungs, in the
  * percent the placement window types. Dollar spacing: one step as a share of
- * rung 1. Percent spacing: the ratio between neighbours, read down from rung 1
- * on a buying grid and up on a selling one.
+ * rung 1. Percent spacing: how far each rung sits above the one below it, read
+ * the same way on both directions.
  */
 function gridRungOne(
-  plan: GridRangeShape
+  plan: Omit<GridRangeShape, "levels">,
+  count: number
 ): { rungPx: number; gapPct: number } | null {
-  const count = plan.levels.length
   if (count < 1 || !(plan.topPx > plan.bottomPx) || !(plan.bottomPx > 0)) {
     return null
   }
@@ -791,7 +793,7 @@ function gridRungOne(
     const ratio = (plan.topPx / plan.bottomPx) ** (1 / count)
     return {
       rungPx: long ? plan.topPx / ratio : plan.bottomPx * ratio,
-      gapPct: long ? (1 - 1 / ratio) * 100 : (ratio - 1) * 100,
+      gapPct: (ratio - 1) * 100,
     }
   }
   const step = (plan.topPx - plan.bottomPx) / count
@@ -801,7 +803,21 @@ function gridRungOne(
 
 /** A placed grid's gap between rungs, as the placement window types it. */
 export function gridRungGapPct(plan: GridRangeShape): number | null {
-  return gridRungOne(plan)?.gapPct ?? null
+  return gridRungOne(plan, plan.levels.length)?.gapPct ?? null
+}
+
+/**
+ * The gap a range in plain prices really has, read back the way the placement
+ * window typed it, so a range nobody touched gives back exactly the typed gap.
+ */
+export function gridGapFromRange(input: {
+  topPx: number
+  bottomPx: number
+  levels: number
+  spacing: GridSpacing
+  direction: GridDirection
+}): number | null {
+  return gridRungOne(input, input.levels)?.gapPct ?? null
 }
 
 /**
@@ -815,7 +831,7 @@ export function gridRangeForGap(
   gapPct: number,
   count = plan.levels.length
 ): { topPx: number; bottomPx: number } | null {
-  const one = gridRungOne(plan)
+  const one = gridRungOne(plan, plan.levels.length)
   if (one === null || count < 2) return null
   const depth = gridDepthFromGap({
     gapPct,
@@ -2019,12 +2035,12 @@ export function gridEndAfterRangeMove(
  * A percent stop hangs off the losing edge of the range, so it already follows
  * a moved range and this returns null for it. A dragged stop is a plain price,
  * and a plain price left behind by a moved grid is a stop sitting inside the
- * new range or far below it. Moving the whole grid keeps the range's width, so
- * the stop moves by the same dollars both edges moved and the gap the hand
- * chose survives the move. Tyler, 5 Sep 2026.
+ * new range or far below it. Moving the whole grid moves every price by the
+ * same percent, so the stop moves by that percent too and stays as far past
+ * the range, in percent, as the hand put it. Tyler, 5 Sep and 28 Dec 2026.
  *
- * Dragging ONE edge is not this. That changes the range's width and leaves a
- * dragged stop where the hand put it, the same rule the edges themselves keep.
+ * Dragging ONE edge is not this. That changes the gap between rungs and leaves
+ * a dragged stop where the hand put it, the same rule the edges themselves keep.
  */
 export function gridStopAfterWholeMove(
   plan: Pick<GridPlan, "stopLoss" | "topPx">,
@@ -2032,7 +2048,7 @@ export function gridStopAfterWholeMove(
 ): number | null {
   const sl = plan.stopLoss
   if (!sl || sl.mode !== "fixed" || sl.px === null) return null
-  const px = sl.px + (nextRange.topPx - plan.topPx)
+  const px = sl.px * (nextRange.topPx / plan.topPx)
   return px > 0 ? px : null
 }
 
@@ -2277,6 +2293,10 @@ export function gridRangeEndMovable(
  * spacing solves the straight line through that point. Percent spacing solves
  * the same relation in logarithms, where equal percentages are equal gaps.
  * A flat grid needs no fixed point and simply takes the dragged price.
+ *
+ * Moving the whole grid is told where the middle of the range goes. Both ends
+ * move by the same percent, never by the same dollars, so the gap between
+ * rungs stays what it was wherever the grid is dropped. Tyler, 28 Dec 2026.
  */
 export function gridRangeAfterMove(
   plan: AdjustableGridRange,
@@ -2285,12 +2305,8 @@ export function gridRangeAfterMove(
   if (!(move.px > 0)) return null
   if (move.end === "whole") {
     if (!gridRangeReshapable(plan)) return null
-    const halfWidth = (plan.topPx - plan.bottomPx) / 2
-    const range = {
-      topPx: move.px + halfWidth,
-      bottomPx: move.px - halfWidth,
-    }
-    return range.bottomPx > 0 ? range : null
+    const factor = move.px / ((plan.topPx + plan.bottomPx) / 2)
+    return { topPx: plan.topPx * factor, bottomPx: plan.bottomPx * factor }
   }
   if (!gridRangeEndMovable(plan, move.end)) return null
   const anchor = gridRangeAnchor(plan)

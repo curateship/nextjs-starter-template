@@ -3693,12 +3693,13 @@ describe("changing a live grid while it is flat", () => {
     await moveLiveGridRange(userId, wallet, {
       gridId: "grid-1",
       end: "whole",
-      px: 95,
+      px: 102,
     })
 
+    // The middle went from $85 to $102, up 20%, and so did every rung.
     const plan = await gridPlan()
-    expect(plan).toMatchObject({ topPx: 100, bottomPx: 90 })
-    expect(plan.levels.map((level) => level.buyPx)).toEqual([90, 95])
+    expect(plan).toMatchObject({ topPx: 108, bottomPx: 96 })
+    expect(plan.levels.map((level) => level.buyPx)).toEqual([96, 102])
     expect(place).not.toHaveBeenCalled()
     expect(cancel).not.toHaveBeenCalled()
   })

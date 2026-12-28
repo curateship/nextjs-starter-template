@@ -18,6 +18,7 @@ import {
   gridRangeFromClick,
   gridRangeFromNearRung,
   gridDepthFromGap,
+  gridGapFromRange,
   gridHalfRangeFromGap,
   gridRangeReshapable,
   gridRowLevelIndex,
@@ -308,14 +309,18 @@ describe("a dragged stop when the whole grid is moved", () => {
     stopLoss: { mode, underPct: 5, px, base: null },
   })
 
-  it("moves by the same dollars both edges moved", () => {
-    // The range went up $10, so the stop dragged to $61 goes up $10 too and
-    // keeps the $19 it sat below the bottom of the range.
-    expect(gridStopAfterWholeMove(plan(61, "fixed"), { topPx: 130 })).toBe(71)
+  it("moves by the same percent both edges moved", () => {
+    // The range went up 25%, so the stop dragged to $60 goes up 25% too and
+    // stays as far under the range, in percent, as the hand put it.
+    expect(
+      gridStopAfterWholeMove(plan(60, "fixed"), { topPx: 150 })
+    ).toBeCloseTo(75, 9)
   })
 
   it("moves down with a grid moved down", () => {
-    expect(gridStopAfterWholeMove(plan(61, "fixed"), { topPx: 100 })).toBe(41)
+    expect(
+      gridStopAfterWholeMove(plan(60, "fixed"), { topPx: 60 })
+    ).toBeCloseTo(30, 9)
   })
 
   it("leaves a percent stop alone, because it already follows the range", () => {
@@ -330,8 +335,11 @@ describe("a dragged stop when the whole grid is moved", () => {
     ).toBeNull()
   })
 
-  it("refuses a move that would put the stop at or below zero", () => {
-    expect(gridStopAfterWholeMove(plan(61, "fixed"), { topPx: 59 })).toBeNull()
+  it("never reaches zero, however far down the grid goes", () => {
+    // Moved by dollars, this stop would have gone below zero.
+    expect(
+      gridStopAfterWholeMove(plan(60, "fixed"), { topPx: 12 })
+    ).toBeCloseTo(6, 9)
   })
 })
 
@@ -444,11 +452,18 @@ describe("reading a stored grid back", () => {
     expect(gridRangeEndMovable(plan, "bottom")).toBe(true)
   })
 
-  it("moves the whole flat range by its middle without changing its width", () => {
-    expect(gridRangeAfterMove(plan, { end: "whole", px: 140 })).toEqual({
-      topPx: 160,
-      bottomPx: 120,
-    })
+  it("moves the whole flat range by its middle and keeps the gap between rungs", () => {
+    // The middle goes from $100 to $140, up 40%, and so do both ends.
+    for (const spacing of ["even", "compounding"] as const) {
+      const spaced = { ...plan, spacing }
+      const moved = gridRangeAfterMove(spaced, { end: "whole", px: 140 })!
+      expect(moved.topPx).toBeCloseTo(168, 9)
+      expect(moved.bottomPx).toBeCloseTo(112, 9)
+      expect(gridRungGapPct({ ...spaced, ...moved })).toBeCloseTo(
+        gridRungGapPct(spaced)!,
+        9
+      )
+    }
   })
 
   it("does not move the whole range across an entry it already opened", () => {
@@ -1574,8 +1589,9 @@ describe("gridDepthFromGap", () => {
     ).toBeCloseTo(9.5, 9)
   })
 
-  it("compounds equal-percent gaps each way", () => {
-    // 100 → 90 → 81 down, 100 → 110 → 121 up.
+  it("counts equal-percent gaps upward on both directions", () => {
+    // 100 → 90.91 → 82.64 down, 100 → 110 → 121 up. Either way each rung is
+    // 10% above the one below it.
     expect(
       gridDepthFromGap({
         gapPct: 10,
@@ -1583,7 +1599,7 @@ describe("gridDepthFromGap", () => {
         spacing: "compounding",
         direction: "long",
       })
-    ).toBeCloseTo(19, 9)
+    ).toBeCloseTo((1 - 1 / 1.21) * 100, 9)
     expect(
       gridDepthFromGap({
         gapPct: 10,
@@ -1592,6 +1608,18 @@ describe("gridDepthFromGap", () => {
         direction: "short",
       })
     ).toBeCloseTo(21, 9)
+  })
+
+  it("keeps a buying grid above zero however wide the percent gap", () => {
+    // 150% up twice is 6.25 times, so the bottom is a sixth of the click.
+    expect(
+      gridDepthFromGap({
+        gapPct: 150,
+        steps: 2,
+        spacing: "compounding",
+        direction: "long",
+      })
+    ).toBeCloseTo(84, 9)
   })
 
   it("refuses a buying grid that would reach zero", () => {
@@ -1975,5 +2003,77 @@ describe("changing a placed grid's gap between rungs", () => {
 
   it("refuses a buying gap too wide to stay above zero", () => {
     expect(gridRangeForGap(shape("long", "even", 70, 110), 40)).toBeNull()
+  })
+})
+
+describe("reading the placement window's gap back off a range", () => {
+  const each = (["long", "short"] as const).flatMap((direction) =>
+    (["even", "compounding"] as const).map((spacing) => ({
+      direction,
+      spacing,
+    }))
+  )
+
+  it("gives back the typed gap for a range hung off a click, moved or not", () => {
+    for (const { direction, spacing } of each) {
+      const rangePct = gridDepthFromGap({
+        gapPct: 16,
+        steps: 4,
+        spacing,
+        direction,
+      })!
+      const range = gridRangeFromClick({
+        clickPx: 40,
+        rangePct,
+        levels: 5,
+        spacing,
+        direction,
+      })!
+      for (const factor of [0.5, 1, 1.6]) {
+        expect(
+          gridGapFromRange({
+            topPx: range.topPx * factor,
+            bottomPx: range.bottomPx * factor,
+            levels: 5,
+            spacing,
+            direction,
+          })
+        ).toBeCloseTo(16, 9)
+      }
+    }
+  })
+
+  it("gives back the typed gap for a range around today's price", () => {
+    // The same number a placed grid's settings show, on both directions.
+    for (const direction of ["long", "short"] as const) {
+      const spacing = "compounding" as const
+      const half = gridHalfRangeFromGap({ gapPct: 15, levels: 4, spacing })!
+      const range = {
+        topPx: 100 * (1 + half.above / 100),
+        bottomPx: 100 * (1 - half.below / 100),
+        spacing,
+        direction,
+      }
+      expect(gridGapFromRange({ ...range, levels: 4 })).toBeCloseTo(15, 9)
+      expect(
+        gridRungGapPct({
+          ...range,
+          levels: Array.from({ length: 4 }, () => ({})) as never,
+        })
+      ).toBeCloseTo(15, 9)
+    }
+  })
+
+  it("has no gap to read from a range that is not one", () => {
+    const range = {
+      spacing: "even" as const,
+      direction: "long" as const,
+    }
+    expect(
+      gridGapFromRange({ ...range, topPx: 90, bottomPx: 100, levels: 4 })
+    ).toBeNull()
+    expect(
+      gridGapFromRange({ ...range, topPx: 100, bottomPx: 90, levels: 0 })
+    ).toBeNull()
   })
 })

@@ -361,7 +361,7 @@ function StopForm({
   const gapRange = gapChanged
     ? gridRangeForGap(plan, parsedGap, manualOn ? rungs.length : parsedLevels)
     : null
-  const badGap = gapChanged && gapRange === null
+  const badGap = gapChanged && (gapRange === null || parsedGap > 100)
   const sliceSettingsChanged =
     gapChanged ||
     splitChanged ||
@@ -465,9 +465,11 @@ function StopForm({
   const refusal = badLevels
     ? `Levels has to be a whole number between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS}.`
     : badGap
-      ? plan.direction === "long"
-        ? "Gap between rungs % has to be above zero, and small enough that the lowest rung stays above zero."
-        : "Gap between rungs % has to be a number above zero."
+      ? parsedGap > 100
+        ? "Gap between rungs % can be no more than 100."
+        : plan.direction === "long"
+          ? "Gap between rungs % has to be above zero, and small enough that the lowest rung stays above zero."
+          : "Gap between rungs % has to be a number above zero."
     : badPot
       ? "Share of account % has to be a number above zero and no more than 100."
       : badLeverage
@@ -631,7 +633,11 @@ function StopForm({
               )}
               <FieldLabel
                 htmlFor="grid-edit-gap"
-                hint={`How far apart the rungs sit, as a percent. Rung 1 stays where it is and the rest move ${
+                hint={`How far apart the rungs sit, ${
+                  plan.spacing === "compounding"
+                    ? "as a percent counted upward from one rung to the next"
+                    : "in equal dollars, as a percent of rung 1's price"
+                }. Rung 1 stays where it is and the rest move ${
                   plan.direction === "long" ? "down" : "up"
                 } to the new gap.`}
               >

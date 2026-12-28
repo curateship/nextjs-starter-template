@@ -523,7 +523,7 @@ describe("the grid preview's whole-grid grip", () => {
     expect(html).not.toContain("Rung 1 exit and move down")
   })
 
-  it("moves both range edges by the same price amount", async () => {
+  it("moves both range edges by the same percent", async () => {
     const host = document.createElement("div")
     const root = createRoot(host)
     const onMoveGrid = vi.fn()
@@ -546,7 +546,11 @@ describe("the grid preview's whole-grid grip", () => {
       )
     })
 
-    expect(onMoveGrid).toHaveBeenCalledWith({ topPx: 100, bottomPx: 80 })
+    // The pointer went from $100 to $90, down 10%, and so did both edges.
+    expect(onMoveGrid).toHaveBeenCalledWith({
+      topPx: expect.closeTo(99, 9),
+      bottomPx: expect.closeTo(81, 9),
+    })
     await act(async () => root.unmount())
   })
 
@@ -565,7 +569,11 @@ describe("the grid preview's whole-grid grip", () => {
       )
     })
 
-    expect(onMoveGrid).toHaveBeenCalledWith({ topPx: 118, bottomPx: 98 })
+    // One small step is $8 at the grid's $100 middle, up 8%.
+    expect(onMoveGrid).toHaveBeenCalledWith({
+      topPx: expect.closeTo(118.8, 9),
+      bottomPx: expect.closeTo(97.2, 9),
+    })
     await act(async () => root.unmount())
   })
 })
@@ -613,8 +621,8 @@ describe("a placed grid's whole-grid grip", () => {
 
   it("carries a hand-placed stop down with the grid", async () => {
     // The grid sits at 110/90 with a stop dragged to 60. Moving the middle
-    // from 100 to 90 takes the grid down $10, so the stop goes to $50 and
-    // keeps the $30 it sat below the bottom of the range.
+    // from 100 to 90 takes the grid down 10%, so the stop goes to $54 and
+    // stays a third of the way under the bottom of the range.
     const one = grid("long", false)
     const dragged = {
       ...one,
@@ -647,7 +655,7 @@ describe("a placed grid's whole-grid grip", () => {
       )
     })
 
-    expect(stopTop()).toBe("150px")
+    expect(stopTop()).toBe("146px")
     await act(async () => root.unmount())
   })
 
