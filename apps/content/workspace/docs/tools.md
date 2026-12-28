@@ -336,14 +336,14 @@ as usual". The hover icon was his own pick of 24 Dec 2026.
 - **In the list layout** a play icon at the end of the row does the same, and a
   click anywhere else on the row opens the video on the right.
 - **With the keyboard** a card has two stops, its picture and then its words.
-- **Full screen** is the button on YouTube's own player. The popup stands around the
-  page's three panels, not inside one (`VideoPopupProvider` in `tools-page.tsx`).
-  Full screen makes the page as wide as the screen, and past 1280px the panels are
-  drawn again from the start, so a popup inside them was thrown away and full
-  screen ended at once (Tyler, 28 Dec 2026: "this wont open fullscreen"). Going to
-  another list or tab closes the popup.
-- **The player in the right panel** still has that fault in a window under 1280px,
-  because it is inside a panel. From 1280px up its full screen works.
+- **Full screen** is the button on YouTube's own player, in the popup and in the right
+  panel, at any window width (Tyler, 28 Dec 2026: "this wont open fullscreen"). A
+  window crossing 1280px draws the three panels again from the start, so they hold
+  still while something is full screen (the shell's `useWideScreen`,
+  `docs/shell/three-column-dashboards.md`).
+- **The popup stands around the three panels,** not inside one (`VideoPopupProvider` in
+  `tools-page.tsx`), so a window made wider or narrower past 1280px leaves it open.
+  Going to another list or tab closes it.
 - A tally's Videos and a project's New videos both have it (`video-card.tsx`,
   `video-player.tsx`).
 
@@ -919,8 +919,8 @@ out of their projects; the saved copies stay. Tested in
 without a key), `0264` (the CPMs filled in, also on every tally that had
 neither), `0265` (`join_button`), `0267` (`read_progress`) and `0268`
 (`tab_place`, and `detail` gains `month` and `skipped`), all owed live at the
-next deploy, and `0295` (columns for Effort and the Rating setting, which nothing has
-read or written since 28 Dec 2026; they are still in the database):
+next deploy, and `0295` (columns for Effort and the Rating setting, which `0329`
+deletes again, Tyler, 28 Dec 2026):
 `content_channel_tallies`, `content_channel_tally_runs` (each run's totals),
 `content_channel_tally_videos` (the newest run's videos; each run replaces
 them; `detail` is `exact`, `waiting` to be read in full, `rough`, `month`

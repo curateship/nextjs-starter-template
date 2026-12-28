@@ -45,7 +45,12 @@ All of them are in `src/components/shared/`.
   Widths are kept
   in the browser under a key listed in `panelLayoutKey`
   (`src/lib/layout/panel-layout.ts`). Under 1280px one panel shows at a time
-  under a row of pills, and all three stay mounted. `showRightFor` switches a
+  under a row of pills, and all three stay mounted. Crossing 1280px draws the
+  panels again from the start, so `useWideScreen`
+  (`src/lib/layout/wide-screen.ts`) holds its answer while anything is full
+  screen: a video in a narrow window made the page as wide as the screen, was
+  thrown away with its panel, and full screen ended at once (Tyler, 28 Dec
+  2026: "this wont open fullscreen"). `showRightFor` switches a
   narrow screen to the right panel when a record opens; `showMiddleFor` does
   the same for the middle. Leaving `right` out makes two panels, the middle
   taking the right one's room, and `middle.bare` draws the middle with no

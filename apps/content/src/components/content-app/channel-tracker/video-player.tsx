@@ -55,9 +55,8 @@ export function useWatchVideo(sample: boolean) {
  * with no window around it ("it should just only show the youtube player"), so a click beside it or Escape
  * closes it.
  *
- * It stands around the page's three panels, never inside one. Full screen makes the page as wide as the
- * screen, and past 1280px `ThreePanels` draws its panels again from the start. A popup inside the middle one
- * was thrown away with it, which ended full screen as soon as it began (Tyler, 28 Dec 2026: "this wont open
+ * It stands around the page's three panels, never inside one: a window crossing 1280px draws them again from
+ * the start, and a popup inside the middle one was thrown away with it (Tyler, 28 Dec 2026: "this wont open
  * fullscreen").
  */
 export function VideoPopupProvider({ place, children }: { /** The list on screen: going to another one closes the popup. */ place: string; children: React.ReactNode }) {
