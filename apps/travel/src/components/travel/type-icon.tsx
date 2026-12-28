@@ -1,11 +1,16 @@
 import {
   BedIcon,
+  BriefcaseIcon,
   BusIcon,
+  CakeIcon,
   CameraIcon,
   CarIcon,
   CoffeeIcon,
   DumbbellIcon,
+  HeartIcon,
+  HouseIcon,
   LandmarkIcon,
+  LaptopIcon,
   MapPinIcon,
   MountainIcon,
   MusicIcon,
@@ -53,6 +58,11 @@ export const TYPE_ICON_COMPONENT: Record<TypeIcon, LucideIcon> = {
   dumbbell: DumbbellIcon,
   tree: TreePineIcon,
   star: StarIcon,
+  briefcase: BriefcaseIcon,
+  laptop: LaptopIcon,
+  house: HouseIcon,
+  heart: HeartIcon,
+  cake: CakeIcon,
 }
 
 /** A type's icon in its colour. An activity with no type shows a grey pin. */

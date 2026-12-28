@@ -1,5 +1,6 @@
 import { formatTime, minutesOf } from "@/lib/travel/board"
 import { dateOfDay, weekday as weekdayOf } from "@/lib/travel/dates"
+import { timeOfMinutes } from "@/lib/travel/day-hours"
 import type { OpeningHours } from "@/lib/travel/rules"
 
 const WEEKDAY_PLURAL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"]
@@ -46,9 +47,12 @@ export function hoursWarning(
   startTime: string | null
 ): string | null {
   if (!hours || weekday === null) return null
+  const minutes = startTime ? minutesOf(startTime) : 0
+  // After midnight it is the next weekday's hours that count.
+  if (minutes >= 24 * 60) return hoursWarning(hours, (weekday + 1) % 7, timeOfMinutes(minutes - 24 * 60))
   if (!startTime) return closedAllDay(hours, weekday) ? `Closed on ${WEEKDAY_PLURAL[weekday]}` : null
   if (!hours[weekday] || hours.every((spans) => spans?.length === 0)) return null
-  if (isOpenAt(hours, weekday, minutesOf(startTime))) return null
+  if (isOpenAt(hours, weekday, minutes)) return null
   if (closedAllDay(hours, weekday)) return `Closed on ${WEEKDAY_PLURAL[weekday]}`
   return `Closed at ${formatTime(startTime)} on ${WEEKDAY_PLURAL[weekday]}`
 }
@@ -58,22 +62,27 @@ export function hoursWarning(
  * (Travel features part 1: "Warning + Move button"): the nearest day of the
  * trip the place is open, a later day first when two are as near. Null when
  * the card isn't on a shut day, the trip has no dates, or the place is known
- * to be open on none of the trip's days.
+ * to be open on none of the trip's days. A day where the card's time `isFree`
+ * comes before a nearer one where it is taken (Travel features 9, part 72).
  */
 export function nearestOpenDay(
   hours: OpeningHours | null,
   trip: { startDate: string | null; days: number },
-  day: number | null
+  day: number | null,
+  isFree: (day: number) => boolean = () => true
 ): number | null {
   if (day === null || !trip.startDate) return null
   const weekdayOn = (other: number) => weekdayOf(dateOfDay(trip.startDate, other)!)
   if (!closedAllDay(hours, weekdayOn(day))) return null
+  let nearest: number | null = null
   for (let step = 1; step < trip.days; step += 1) {
     for (const other of [day + step, day - step]) {
-      if (other >= 1 && other <= trip.days && hours?.[weekdayOn(other)]?.length) return other
+      if (other < 1 || other > trip.days || !hours?.[weekdayOn(other)]?.length) continue
+      if (isFree(other)) return other
+      nearest ??= other
     }
   }
-  return null
+  return nearest
 }
 
 /** What Add hours starts a day's next opening on: an hour after the last closing, for three hours, inside the day. */

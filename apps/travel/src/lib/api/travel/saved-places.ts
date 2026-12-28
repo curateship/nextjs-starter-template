@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { id, MAX_TRIP_DAYS, photoCreditSchema, placeSchema } from "@/lib/travel/rules"
+import { CARD_TIME_PATTERN, id, MAX_TRIP_DAYS, photoCreditSchema, placeSchema } from "@/lib/travel/rules"
 import { phoneNumber, webAddress } from "@/lib/travel/schemas"
 import { dropHeldNotes } from "@/lib/travel/held-notes"
 import { userGet, userPost } from "@/server/guards"
@@ -78,17 +78,21 @@ const changeFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ ids: z.array(id).min(1).max(500), change: z.enum(["bin", "restore", "purge"]) }))
   .handler(async ({ data, context }) => changeSavedPlaces(context.user.id, data))
 
-/** The day a copy lands on: a day of the trip, or null for its Ideas column. */
-const day = z.number().int().min(1).max(MAX_TRIP_DAYS).nullable().optional()
+/** Where a copy lands: a day of the trip, or null for its Ideas column, and the time it starts that day. */
+const landsOn = {
+  day: z.number().int().min(1).max(MAX_TRIP_DAYS).nullable().optional(),
+  startTime: z.string().regex(CARD_TIME_PATTERN, "Pick a start time.").nullable().optional(),
+}
+export type LandsOn = { day?: number | null; startTime?: string | null }
 
 const addFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ tripId: id, savedPlaceId: id, day }))
+  .inputValidator(z.object({ tripId: id, savedPlaceId: id, ...landsOn }))
   .handler(async ({ data, context }) => addSavedPlaceToTrip(context.user.id, data))
 
 const addManyFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ tripId: id, savedPlaceIds: z.array(id).min(1).max(500), day }))
+  .inputValidator(z.object({ tripId: id, savedPlaceIds: z.array(id).min(1).max(500), ...landsOn }))
   .handler(async ({ data, context }) => addSavedPlacesToTrip(context.user.id, { ...data, day: data.day ?? null }))
 
 const listGoAgainFn = createServerFn({ method: "GET" })
@@ -97,16 +101,16 @@ const listGoAgainFn = createServerFn({ method: "GET" })
 
 const addGoAgainFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ tripId: id, activityId: id, day }))
+  .inputValidator(z.object({ tripId: id, activityId: id, ...landsOn }))
   .handler(async ({ data, context }) => addGoAgainToTrip(context.user.id, data))
 
 /** Every place ticked "Would go again", on any trip (More Travel features part 14). */
 export function loadGoAgain() {
   return listGoAgainFn()
 }
-/** A copy of a Go again place on a trip: at the end of `day`, or in its Ideas when left out. */
-export function addGoAgain(tripId: string, activityId: string, day?: number | null) {
-  return addGoAgainFn({ data: { tripId, activityId, day } })
+/** A copy of a Go again place on a trip: at the end of a day, or in its Ideas when left out. */
+export function addGoAgain(tripId: string, activityId: string, on: LandsOn = {}) {
+  return addGoAgainFn({ data: { tripId, activityId, ...on } })
 }
 /** The saved places in use, or with `inBin` the ones in Places' bin. */
 export function loadSavedPlaces({ inBin = false }: { inBin?: boolean } = {}) {
@@ -142,15 +146,15 @@ export async function changeSavedPlaceList(ids: string[], change: "bin" | "resto
   if (change !== "restore") dropHeldNotes(ids)
   return answer
 }
-/** A copy of a saved place on a trip: at the end of `day`, or in its Ideas when left out. */
-export function addSavedPlace(tripId: string, savedPlaceId: string, day?: number | null) {
-  return addFn({ data: { tripId, savedPlaceId, day } })
+/** A copy of a saved place on a trip: at the end of a day, or in its Ideas when left out. */
+export function addSavedPlace(tripId: string, savedPlaceId: string, on: LandsOn = {}) {
+  return addFn({ data: { tripId, savedPlaceId, ...on } })
 }
 /**
  * Copies of many saved places on a trip, in the order given, in one request
  * (Travel features 7, part 2). Answers with the first copy and how many were
  * added, already on the trip, and gone.
  */
-export function addManySavedPlaces(tripId: string, savedPlaceIds: string[], day: number | null) {
-  return addManyFn({ data: { tripId, savedPlaceIds, day } })
+export function addManySavedPlaces(tripId: string, savedPlaceIds: string[], on: LandsOn) {
+  return addManyFn({ data: { tripId, savedPlaceIds, ...on } })
 }

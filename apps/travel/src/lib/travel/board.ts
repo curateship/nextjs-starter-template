@@ -15,13 +15,17 @@ export type BoardActivity = {
   dayPart?: DayPart | null
 }
 
-/** Where a card sorts in its day: the part its time falls in, its own part, or after every part. */
+/** The part of the day a card is in, by its time or as it was set, or null for one with neither. */
+export const partOfCard = ({ startTime, dayPart }: Pick<BoardActivity, "startTime" | "dayPart">): DayPart | null =>
+  startTime ? partOfTime(startTime) : (dayPart ?? null)
+
+/** Where a card sorts in its day: in its part, or after every part. */
 function partRank(card: BoardActivity) {
-  const part = card.startTime ? partOfTime(card.startTime) : (card.dayPart ?? null)
+  const part = partOfCard(card)
   return part ? DAY_PARTS.indexOf(part) : DAY_PARTS.length
 }
 
-/** "09:30" as minutes after midnight. */
+/** "09:30" as minutes after midnight, and "24:30", half past the next one, as 1470. */
 export function minutesOf(time: string) {
   const [hours, minutes] = time.split(":").map(Number)
   return hours * 60 + minutes
@@ -34,19 +38,32 @@ export function minutesOf(time: string) {
  * part, timed cards come first, earliest first, then untimed ones in the order
  * they were dragged into. Cards with no time and no part go last, in dragged
  * order. Two cards at the same time keep their dragged order. With no parts
- * set this is the old order: timed cards by time, then the rest.
+ * set this is the old order: timed cards by time, then the rest. Ideas is in
+ * dragged order alone, though an idea can have a time (Travel features 9, part 64).
  */
-export function sortColumn<T extends BoardActivity>(cards: readonly T[]): T[] {
-  return [...cards].sort((a, b) => {
-    const byPart = partRank(a) - partRank(b)
-    if (byPart) return byPart
-    if (a.startTime && b.startTime) {
-      return minutesOf(a.startTime) - minutesOf(b.startTime) || a.position - b.position
-    }
-    if (a.startTime) return -1
-    if (b.startTime) return 1
-    return a.position - b.position
-  })
+export const sortColumn = <T extends BoardActivity>(cards: readonly T[]): T[] => [...cards].sort(inDayOrder)
+
+function inDayOrder(a: BoardActivity, b: BoardActivity) {
+  if (a.day === null && b.day === null) return a.position - b.position
+  const byPart = partRank(a) - partRank(b)
+  if (byPart) return byPart
+  if (a.startTime && b.startTime) return minutesOf(a.startTime) - minutesOf(b.startTime) || a.position - b.position
+  if (a.startTime) return -1
+  if (b.startTime) return 1
+  return a.position - b.position
+}
+
+/**
+ * A column with its day's repeats put in where their times say (Travel features 9, part 11). The cards keep the order
+ * they came in, which in the middle of a drag isn't the usual one.
+ */
+export function withRepeats<T extends BoardActivity, R extends BoardActivity>(cards: readonly T[], repeats: readonly R[]): (T | R)[] {
+  const column: (T | R)[] = [...cards]
+  for (const repeat of sortColumn(repeats)) {
+    const before = column.findIndex((card) => inDayOrder(repeat, card) < 0)
+    column.splice(before === -1 ? column.length : before, 0, repeat)
+  }
+  return column
 }
 
 /** The key of a board column: "ideas", or "day-3". */
@@ -121,25 +138,29 @@ export function draggedCards(columns: ReadonlyMap<string, readonly BoardActivity
 
 /**
  * The placement of the dropped cards and the column they land in, by the rule
- * the server saves with. Null when the drop leaves every card where it was.
+ * the server saves with. `times` are the start times they were dropped on.
+ * Null when the drop leaves every card as it was.
  */
 export function placeCards(
   activities: readonly BoardActivity[],
   id: string,
   day: number | null,
   order: readonly string[],
-  group: readonly string[] = [id]
+  group: readonly string[] = [id],
+  times: ReadonlyMap<string, string | null> = new Map()
 ): Placement | null {
   const column = sortColumn(activities.filter((activity) => activity.day === day)).map((activity) => activity.id)
   const placed = droppedOrder(column, order, id, group)
-  if (placed.join() === column.join()) return null
-  return new Map(placed.map((each, position) => [each, { day, position }]))
+  const retimed = activities.some((card) => times.has(card.id) && times.get(card.id) !== card.startTime)
+  if (placed.join() === column.join() && !retimed) return null
+  const timeOf = (each: string) => (times.has(each) ? { startTime: times.get(each)!, ...(times.get(each) ? { dayPart: null } : {}) } : {})
+  return new Map(placed.map((each, position) => [each, { day, position, ...timeOf(each) }]))
 }
 
-/** "9:00 AM". */
+/** "9:00 AM", and "12:30 AM" for "24:30". */
 export function formatTime(time: string) {
   const total = minutesOf(time)
-  const hours = Math.floor(total / 60)
+  const hours = Math.floor(total / 60) % 24
   const minutes = total % 60
   const suffix = hours < 12 ? "AM" : "PM"
   const shown = hours % 12 === 0 ? 12 : hours % 12
@@ -150,8 +171,8 @@ const DAY_MINUTES = 24 * 60
 
 /** The clock time so many minutes after a start: "11:30 AM". */
 function formatEnd(startTime: string, durationMinutes: number) {
-  const end = (minutesOf(startTime) + durationMinutes) % DAY_MINUTES
-  return formatTime(`${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`)
+  const end = minutesOf(startTime) + durationMinutes
+  return formatTime(`${String(Math.floor(end / 60) % 24).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`)
 }
 
 /** "9:00 AM to 11:00 AM", or "9:00 AM" with no length. A length past midnight ends the next day. */
@@ -159,6 +180,11 @@ export function formatTimeRange(startTime: string | null, durationMinutes: numbe
   if (!startTime) return null
   if (!durationMinutes) return formatTime(startTime)
   return `${formatTime(startTime)} to ${formatEnd(startTime, durationMinutes)}`
+}
+
+/** "8:00 AM to 8:00 PM", the hours of a day (Travel features 9, part 2). */
+export function formatHours({ from, to }: { from: string; to: string }) {
+  return `${formatTime(from)} to ${formatTime(to)}`
 }
 
 /** "Ends 11:30 AM", or "Ends 1:15 AM the next day"; null with no start time or no length. */
@@ -208,42 +234,4 @@ export function gapsOf(sorted: readonly BoardActivity[]): Gap[] {
     else if (between >= SMALLEST_GAP_SHOWN) gaps.push({ afterId: first.id, beforeId: next.id, kind: "free", minutes: between })
   }
   return gaps
-}
-
-
-/** The hours a day is measured against for How full each day is (Tyler, 5 Nov 2026: "12 hours, warn past it"). */
-export const FULL_DAY_MINUTES = 12 * 60
-
-/**
- * The day bar's two readings: every timed card's minutes, and the share of
- * them on cards marked Done, drawn green (task "Misc 3": "When a task is
- * completed change part of this bar to green"; Tyler, 20 Dec 2026: "Done
- * hours"). The done minutes are never more than the planned ones.
- */
-export function dayMinutes(cards: readonly (BoardActivity & { nights?: number | null; done: boolean })[]) {
-  return { planned: plannedMinutes(cards), done: plannedMinutes(cards.filter((card) => card.done)) }
-}
-
-/**
- * How many minutes of a day are planned (Travel features 3, part 8): the
- * timed cards' lengths added up, with any overlap counted once. A card with
- * no start time or no length counts as nothing, and so does a stay, since
- * its nights aren't hours of the day. Nothing runs past midnight.
- */
-export function plannedMinutes(cards: readonly (BoardActivity & { nights?: number | null })[]) {
-  const spans = cards
-    .filter((card) => card.startTime && card.durationMinutes && !card.nights)
-    .map((card) => {
-      const start = minutesOf(card.startTime!)
-      return [start, Math.min(24 * 60, start + card.durationMinutes!)] as const
-    })
-    .sort((a, b) => a[0] - b[0])
-  let total = 0
-  let reached = 0
-  for (const [start, end] of spans) {
-    const from = Math.max(start, reached)
-    if (end > from) total += end - from
-    reached = Math.max(reached, end)
-  }
-  return total
 }

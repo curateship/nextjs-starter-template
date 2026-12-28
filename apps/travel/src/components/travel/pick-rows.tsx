@@ -4,6 +4,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react"
 import { DayChoices } from "@/components/travel/day-choices"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { PROPERTY_ROW } from "@/lib/travel/property-row"
 import { tickedRowRef } from "@/lib/travel/ticked-row"
@@ -231,7 +232,8 @@ export function PickDayRow({
 /**
  * A row that opens a small box holding its own fields, for what is more than
  * one choice: a typed address, or a whole card such as the Plan. Leaving a
- * field saves it, and Escape closes the box only.
+ * field saves it, and Escape closes the box only. A box taller than the room
+ * scrolls, such as a repeat's time for each weekday.
  */
 export function PickRow({ children, ...look }: RowLook & { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false)
@@ -252,9 +254,11 @@ export function PickRow({ children, ...look }: RowLook & { children: React.React
         side="bottom"
         collisionPadding={16}
         onInteractOutside={keepOpenForInnerBoxes}
-        className="grid w-[min(20rem,calc(100vw-2rem))] gap-4 p-3"
+        className="w-[min(20rem,calc(100vw-2rem))] gap-0 p-0"
       >
-        {children}
+        <ScrollArea viewportClassName="max-h-[max(10rem,var(--radix-popover-content-available-height))]">
+          <div className="grid gap-4 p-3">{children}</div>
+        </ScrollArea>
       </PopoverContent>
     </Popover>
   )

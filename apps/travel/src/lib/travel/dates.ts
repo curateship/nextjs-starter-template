@@ -34,8 +34,10 @@ export function lastDate(startDate: string | null, days: number) {
   return startDate ? addDays(startDate, days - 1) : null
 }
 
-const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+const WEEKDAY_SHORT = WEEKDAY_NAMES.map((name) => name.slice(0, 3))
+const MONTH_SHORT = MONTH_NAMES.map((name) => name.slice(0, 3))
 
 /** 0 = Sunday … 6 = Saturday, the way `Date#getDay` counts. */
 export function weekday(iso: string) {
@@ -46,6 +48,18 @@ export function weekday(iso: string) {
 export function formatDayDate(iso: string) {
   const [, month, day] = iso.split("-").map(Number)
   return `${WEEKDAY_SHORT[weekday(iso)]} ${day} ${MONTH_SHORT[month - 1]}`
+}
+
+/**
+ * "Day 2 · Tue 4 Mar", or "Day 2" on a trip with no dates. A list of days to
+ * pick from passes `today`, the trip's day that is today, and that day's row
+ * ends "· Today" (Travel polish 4, part 5). With `dateFirst` it is "Tue 4 Mar ·
+ * Day 2" (Travel features 9, part 101), which a component asks `useDayLabel` for.
+ */
+export function dayLabel(day: number, startDate: string | null, today: number | null = null, dateFirst = false) {
+  const date = dateOfDay(startDate, day)
+  const named = date ? [`Day ${day}`, formatDayDate(date)] : [`Day ${day}`]
+  return [...(dateFirst ? named.reverse() : named), ...(day === today ? ["Today"] : [])].join(" · ")
 }
 
 /** "4 Mar 2026". */
@@ -87,6 +101,20 @@ export function todayIn(timeZone: string | null | undefined, at: Date = new Date
   return `${year}-${month}-${day}`
 }
 
+/** The time now in a time zone, in minutes after midnight, or in the reader's own when there is none or it is unknown. */
+function minutesNow(timeZone: string | null | undefined, at: Date = new Date()) {
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at)
+      const read = (type: string) => Number(parts.find((part) => part.type === type)?.value)
+      return read("hour") * 60 + read("minute")
+    } catch {
+      // An unknown zone falls through to the reader's own.
+    }
+  }
+  return at.getHours() * 60 + at.getMinutes()
+}
+
 /** Which day of the trip today is (1 is Day 1), or null when the trip isn't on or has no dates. */
 export function todaysDay(
   trip: { startDate: string | null; days: number; timeZone: string | null },
@@ -95,6 +123,18 @@ export function todaysDay(
   if (!trip.startDate) return null
   const day = daysBetween(trip.startDate, todayIn(trip.timeZone, at)) + 1
   return day >= 1 && day <= trip.days ? day : null
+}
+
+/**
+ * How far into a day it is now, in minutes after its own midnight, or null on
+ * another day. One whose hours end at 1:00 AM is still on at 12:20 AM, as 1460
+ * (Travel features 9, part 77).
+ */
+export function minutesInto(trip: { startDate: string | null; timeZone: string | null }, day: number, end: number, at: Date = new Date()) {
+  const date = dateOfDay(trip.startDate, day)
+  if (!date) return null
+  const minutes = daysBetween(date, todayIn(trip.timeZone, at)) * 24 * 60 + minutesNow(trip.timeZone, at)
+  return minutes >= 0 && minutes < Math.max(end, 24 * 60) ? minutes : null
 }
 
 /** True once a day of the trip has ended where the trip is. A trip with no dates has no past days. */
@@ -134,6 +174,10 @@ export function tripHasEnded(
   if (!trip.startDate) return false
   return daysBetween(lastDate(trip.startDate, trip.days)!, todayIn(trip.timeZone, at)) > 0
 }
+
+/** The first day that isn't over: today during the trip, Day 1 before it and with no dates, past the last day after it. */
+export const firstOpenDay = (trip: { startDate: string | null; days: number; timeZone: string | null }, at?: Date) =>
+  todaysDay(trip, at) ?? (tripHasEnded(trip, at) ? trip.days + 1 : 1)
 
 /** "2026-03-04" as a local Date at midnight, for the date picker. */
 export function isoToLocalDate(iso: string | null) {

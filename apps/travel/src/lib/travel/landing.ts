@@ -1,4 +1,7 @@
 import { columnKey } from "@/lib/travel/board"
+import { daysBetween } from "@/lib/travel/dates"
+import { pinnedIdeas } from "@/lib/travel/pinned-ideas"
+import { readRunId } from "@/lib/travel/repeat-cards"
 
 /**
  * What the trip page was opened on, or what was clicked open since (Travel
@@ -25,7 +28,32 @@ export function landingColumn(
   if (landOn && "day" in landOn && landOn.day <= days) return columnKey(landOn.day)
   const open = landOn && "activityId" in landOn ? activities.find((activity) => activity.id === landOn.activityId) : undefined
   if (open) return inTrip(open.day)
+  const run = landOn && "activityId" in landOn ? readRunId(landOn.activityId) : null
+  if (run && run.day <= days) return columnKey(run.day)
   return today === null ? null : columnKey(today)
+}
+
+const DAY_MARKS = '[data-day-column^="day-"], [data-day-heading^="day-"], [data-photos-heading^="day-"], [data-date]'
+
+/**
+ * The trip's day in view on the tab that shows (Travel features 9, parts 94
+ * and 96): the Board's first whole column, and otherwise the day at the top of
+ * the tab. Null on a tab that lists none.
+ */
+export function dayInView(startDate: string | null): number | null {
+  const marks = [...document.querySelectorAll<HTMLElement>(DAY_MARKS)]
+  const viewport = marks[0]?.closest<HTMLElement>("[data-radix-scroll-area-viewport]")
+  if (!viewport) return null
+  const box = viewport.getBoundingClientRect()
+  const columns = marks[0].dataset.dayColumn !== undefined
+  const left = pinnedIdeas(viewport)?.getBoundingClientRect().right ?? box.left
+  const found = columns
+    ? marks.find((mark) => mark.getBoundingClientRect().left >= left - 1)
+    : // A heading a little way down the box is the one being read.
+      marks.filter((mark) => mark.getBoundingClientRect().top <= box.top + 48).at(-1)
+  const { dayColumn, dayHeading, photosHeading, date } = (found ?? marks.at(columns ? -1 : 0)!).dataset
+  if (date) return startDate ? daysBetween(startDate, date) + 1 : null
+  return Number((dayColumn ?? dayHeading ?? photosHeading)!.slice("day-".length))
 }
 
 /**

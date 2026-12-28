@@ -1,4 +1,5 @@
 import { minutesOf, type BoardActivity } from "@/lib/travel/board"
+import type { Span } from "@/lib/travel/day-times"
 
 /**
  * How the Day tab lays one day out by the hour (Travel features 6, part 9).
@@ -17,7 +18,7 @@ type HoursCard = BoardActivity & { nights?: number | null }
 export type CardTimes = { startTime: string; durationMinutes?: number }
 export type HourBlock = { start: number; end: number; lane: number; lanes: number }
 
-/** 630 as "10:30". */
+/** 630 as "10:30", and 1470, half past the next midnight, as "24:30". */
 export function timeOfMinutes(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
 }
@@ -27,19 +28,36 @@ export function isBlock(card: HoursCard): card is HoursCard & { startTime: strin
   return card.startTime !== null && !card.nights
 }
 
-/** A card's start and end in minutes after midnight. One that runs past midnight stops at the bottom of the day. */
-function spanOf(card: BoardActivity & { startTime: string }) {
+/** A card's start and end in minutes after midnight. One that runs past the bottom of the day stops there. */
+function spanOf(card: BoardActivity & { startTime: string }, bottom: number) {
   const start = minutesOf(card.startTime)
-  return { start, end: Math.min(DAY_MINUTES, start + (card.durationMinutes ?? NO_LENGTH_MINUTES)) }
+  return { start, end: Math.min(bottom, start + (card.durationMinutes ?? NO_LENGTH_MINUTES)) }
+}
+
+/**
+ * The whole hours the Day tab draws (Travel features 9, part 86): the day's
+ * own, and further up or down for a card outside them, so none is hidden. A
+ * card that runs past midnight is cut off there, unless the day's hours do too
+ * or it starts after it.
+ */
+export function drawnHours(cards: readonly HoursCard[], hours: Span): Span {
+  const timed = cards.filter(isBlock)
+  const late = timed.filter((card) => minutesOf(card.startTime) >= DAY_MINUTES)
+  const bottom = Math.max(DAY_MINUTES, hours.end, ...late.map((card) => spanOf(card, Infinity).end))
+  const spans = timed.map((card) => spanOf(card, bottom))
+  return {
+    start: Math.floor(Math.min(hours.start, ...spans.map((span) => span.start)) / 60) * 60,
+    end: Math.ceil(Math.max(hours.end, ...spans.map((span) => span.end)) / 60) * 60,
+  }
 }
 
 /** Where each timed card sits, cards that overlap side by side. */
-export function hourBlocks(cards: readonly HoursCard[]): Map<string, HourBlock> {
+export function hourBlocks(cards: readonly HoursCard[], drawn: Span): Map<string, HourBlock> {
   const spans = cards
     .filter(isBlock)
     .map((card) => {
-      const { start, end } = spanOf(card)
-      return { id: card.id, start, end: Math.min(DAY_MINUTES, Math.max(end, start + SHORTEST_DRAWN)) }
+      const { start, end } = spanOf(card, drawn.end)
+      return { id: card.id, start, end: Math.min(drawn.end, Math.max(end, start + SHORTEST_DRAWN)) }
     })
     .sort((a, b) => a.start - b.start || b.end - a.end)
   const blocks = new Map<string, HourBlock>()
@@ -63,19 +81,19 @@ export function hourBlocks(cards: readonly HoursCard[]): Map<string, HourBlock> 
 const toStep = (minutes: number) => Math.round(minutes / STEP_MINUTES) * STEP_MINUTES
 const between = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value))
 
-/** A start at these minutes after midnight, on the nearest step and inside the day. */
-export function startAt(minutes: number): CardTimes {
-  return { startTime: timeOfMinutes(between(toStep(minutes), 0, DAY_MINUTES - STEP_MINUTES)) }
+/** A start at these minutes after midnight, on the nearest step and inside the hours drawn. */
+export function startAt(minutes: number, drawn: Span): CardTimes {
+  return { startTime: timeOfMinutes(between(toStep(minutes), drawn.start, drawn.end - STEP_MINUTES)) }
 }
 
 /** A block dragged `by` minutes: its start moves, and its length stays. */
-export function movedBy(card: BoardActivity & { startTime: string }, by: number): CardTimes {
-  return startAt(minutesOf(card.startTime) + by)
+export function movedBy(card: BoardActivity & { startTime: string }, by: number, drawn: Span): CardTimes {
+  return startAt(minutesOf(card.startTime) + by, drawn)
 }
 
-/** A block's bottom edge dragged `by` minutes: its end moves, no nearer its start than one step and no later than midnight. */
-export function stretchedBy(card: BoardActivity & { startTime: string }, by: number): CardTimes {
-  const { start, end } = spanOf(card)
-  const next = between(toStep(end + by), Math.min(start + STEP_MINUTES, DAY_MINUTES), DAY_MINUTES)
+/** A block's bottom edge dragged `by` minutes: its end moves, no nearer its start than one step and no later than the last hour drawn. */
+export function stretchedBy(card: BoardActivity & { startTime: string }, by: number, drawn: Span): CardTimes {
+  const { start, end } = spanOf(card, drawn.end)
+  const next = between(toStep(end + by), Math.min(start + STEP_MINUTES, drawn.end), drawn.end)
   return { startTime: card.startTime, durationMinutes: next - start }
 }

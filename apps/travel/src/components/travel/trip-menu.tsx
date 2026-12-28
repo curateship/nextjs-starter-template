@@ -4,6 +4,7 @@ import { LockIcon, LockOpenIcon, StarIcon, Trash2Icon } from "lucide-react"
 
 import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
 import { RemoveDaysDialog, type LostCards } from "@/components/travel/remove-days-dialog"
+import { RepeatsList } from "@/components/travel/repeats-list"
 import { useTripBin } from "@/components/travel/use-trip-bin"
 import { SavingInput } from "@/components/travel/saving-fields"
 import { useZoneRows, ZoneChoices } from "@/components/travel/time-zone-select"
@@ -12,12 +13,14 @@ import { useTrip } from "@/components/travel/trip-context"
 import { UnsplashPicker } from "@/components/travel/unsplash-picker"
 import { PickChoicesRow, PickDayRow, PickGroup, PickMenuRow, PickRow } from "@/components/travel/pick-rows"
 import { TabbedMenu } from "@/components/travel/tabbed-menu"
+import { TripHoursRows } from "@/components/travel/trip-hours-rows"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { CoverRow } from "@/components/shared/notes/page-rows"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { MAX_COVER_IMAGES } from "@/lib/notes/page-cover"
 import { daysBetween, formatLongDate, lastDate } from "@/lib/travel/dates"
+import { eachRepeat } from "@/lib/travel/repeat-cards"
 import { tripCoverTiles } from "@/lib/travel/trip-cover"
 import {
   CURRENCIES,
@@ -62,9 +65,10 @@ export function TripMenu({ actions = [] }: {
   /** More rows above Rate the trip, from the Trips dashboard's right panel: Copy and Archive. */
   actions?: readonly { label: string; icon: React.ReactNode; onSelect: () => void }[]
 } = {}) {
-  const { page, refresh } = useTrip()
+  const { page, refresh, openActivity } = useTrip()
   const { trip } = page
-  const hasAmounts = trip.budgetCents !== null || page.activities.some((activity) => activity.costCents !== null)
+  const repeats = eachRepeat(page)
+  const hasAmounts = trip.budgetCents !== null || [...page.activities, ...repeats].some(({ costCents }) => costCents !== null)
   const navigate = useNavigate()
   const save = useSaveTrip()
   const coverTiles = tripCoverTiles(trip)
@@ -201,6 +205,7 @@ export function TripMenu({ actions = [] }: {
               />
             )}
           </PickChoicesRow>
+          <TripHoursRows />
         </PickGroup>
         <PickGroup title="Details">
           <PickMenuRow
@@ -225,6 +230,20 @@ export function TripMenu({ actions = [] }: {
             options={TRAVEL_MODES.map((mode) => ({ value: mode, label: TRAVEL_MODE_LABEL[mode] }))}
             onPick={(mode) => void save({ travelMode: mode as TravelMode })}
           />
+          {repeats.length ? (
+            <PickChoicesRow label="Repeats" value={String(repeats.length)} contentClassName="w-72">
+              {(close) => (
+                <RepeatsList
+                  repeats={repeats}
+                  onOpen={(id) => {
+                    close()
+                    setOpen(false)
+                    void openActivity(id)
+                  }}
+                />
+              )}
+            </PickChoicesRow>
+          ) : null}
         </PickGroup>
       </div>
       {/* Under the groups, the actions as ghost rows, then Delete in red under a line of its own. */}
@@ -298,7 +317,6 @@ export function TripMenu({ actions = [] }: {
   )
 }
 
-/** "Work, family , Work" as ["Work", "family"]: trimmed, empty ones dropped, each once. */
 /**
  * Lock blocks (Tyler, 7 Nov 2026: "add lock blocks button"): the trip's
  * description in the left panel, its words and blocks, reads only until it's
@@ -393,6 +411,7 @@ export function TagsField({
   )
 }
 
+/** "Work, family , Work" as ["Work", "family"]: trimmed, empty ones dropped, each once. */
 function readTags(text: string) {
   return onePerTag(text.split(",").map((tag) => tag.trim()).filter(Boolean))
 }

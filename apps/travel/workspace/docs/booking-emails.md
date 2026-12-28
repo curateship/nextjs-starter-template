@@ -10,12 +10,12 @@ saved until Create activity.
 - **The name, the type, the day, the start time, the nights, the place and
   address, and the cost.** Bookings were removed on 2 Nov 2026, so a
   confirmation number isn't kept.
-- **The type is one of the person's own six starting types**: Flight, Hotel,
-  Food, Sight, Transport or Other, whatever they have renamed them to. A
+- **The type is one of the person's own seven starting types**: Flight, Hotel,
+  Food, Sight, Transport, Work or Other, whatever they have renamed them to. A
   person who removed the type the AI picked gets no type.
 - **The day comes from the email's date and the trip's start date.** A date
-  off the trip, or a trip with no dates yet, puts the activity in Ideas, and
-  the window says which date the email gave.
+  off the trip, or a trip with no dates yet, puts the activity in Ideas with its
+  start time, and the window says which date the email gave.
 - **Nights are kept for a hotel only.** The window asks for Nights only when
   Type is the person's Hotel type or the email gave a number of nights, as an
   activity's own Time box does. Changing Type to Hotel shows it, and while it

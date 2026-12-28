@@ -46,3 +46,48 @@ export function spendingByType<T extends { id: string; builtin: string | null }>
   }
   return [...totals.values()].filter((row) => row.cents > 0).sort((a, b) => b.cents - a.cents)
 }
+
+type CostedRun = { day: number | null; repeat: { seriesId: string; title: string; typeId: string | null; costCents: number | null; costOnce: boolean } }
+
+/** One repeat's money under one type: what it costs a day and on how many, or once. */
+type RepeatCost = {
+  id: string
+  title: string
+  typeId: string | null
+  /** More than one when its cost was changed from a day on. */
+  parts: { cents: number; days: number | null }[]
+  total: number
+}
+
+/**
+ * What the trip's repeats cost on the days they run (Travel features 9, parts
+ * 28 and 29). A daily cost is counted once a day however many times it runs
+ * that day, and a cost counted once is once for the whole repeat, a repeat cut
+ * in two included. `entries` go into `tripTotals` beside the activities.
+ */
+export function repeatCosts(runs: readonly CostedRun[]) {
+  const lines = new Map<string, RepeatCost>()
+  const seen = new Set<string>()
+  const entries: { day: number; costCents: number; typeId: string | null }[] = []
+  for (const { day, repeat } of [...runs].sort((a, b) => a.day! - b.day!)) {
+    const { seriesId, title, typeId, costCents, costOnce } = repeat
+    if (!costCents || day === null) continue
+    const id = `${seriesId} ${typeId ?? ""}`
+    const once = costOnce ? `${seriesId} ${costCents}` : `${seriesId} ${day}`
+    if (seen.has(once)) continue
+    seen.add(once)
+    entries.push({ day, costCents, typeId })
+    const line = lines.get(id) ?? { id, title, typeId, parts: [], total: 0 }
+    const part = line.parts.find((each) => each.cents === costCents && (each.days === null) === costOnce)
+    if (part && part.days !== null) part.days += 1
+    else line.parts.push({ cents: costCents, days: costOnce ? null : 1 })
+    lines.set(id, { ...line, title, total: line.total + costCents })
+  }
+  return { entries, lines: [...lines.values()] }
+}
+
+/** "$12 × 94 days = $1,128", or "$60 once". */
+export function repeatCostWords({ parts, total }: Pick<RepeatCost, "parts" | "total">, money: (cents: number) => string) {
+  const words = parts.map(({ cents, days }) => (days === null ? `${money(cents)} once` : `${money(cents)} × ${days} ${days === 1 ? "day" : "days"}`))
+  return parts.length === 1 && parts[0].days === null ? words[0] : `${words.join(" + ")} = ${money(total)}`
+}

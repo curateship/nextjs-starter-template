@@ -13,15 +13,18 @@ import {
 } from "drizzle-orm/pg-core"
 
 import type { CountryMark } from "@/lib/travel/countries"
-import type {
-  DayInfo,
-  DayPart,
-  OpeningHours,
-  PhotoCredit,
-  Place,
-  TravelMode,
-  TripStatus,
+import {
+  DEFAULT_TRIP_HOURS,
+  type DayInfo,
+  type DayPart,
+  type OpeningHours,
+  type PhotoCredit,
+  type Place,
+  type TravelMode,
+  type TripHours,
+  type TripStatus,
 } from "@/lib/travel/rules"
+import type { DaySkip, OffDays, OnlyCity, OverlapOk, OwnTime, RepeatRule } from "@/lib/travel/repeat-rules"
 import type { TripCoverImage } from "@/lib/travel/trip-cover"
 import { customShellUsers } from "@/server/schema"
 
@@ -67,8 +70,14 @@ export const travelTrips = pgTable("travel_trips", {
   /** Lock blocks: the description reads only until it's unlocked (`drizzle/0108_travel_trip_blocks_lock.sql`). */
   descriptionLocked: boolean("description_locked").notNull().default(false),
   travelMode: varchar("travel_mode", { length: 16 }).$type<TravelMode>().notNull(),
+  /** The hours of a day the trip plans in, read through `readTripHours` (`drizzle/0142_travel_trip_hours.sql`). */
+  hours: jsonb("hours").$type<TripHours>().notNull().default(DEFAULT_TRIP_HOURS),
   tags: text("tags").array().notNull(),
   calendarToken: varchar("calendar_token", { length: 64 }),
+  /** Whether the phone calendar has the trip's repeats (`drizzle/0144_travel_repeats.sql`). */
+  repeatsOnPhone: boolean("repeats_on_phone").notNull().default(true),
+  /** The type ids the phone calendar leaves out, "none" for no type (`drizzle/0147_travel_phone_types.sql`). */
+  phoneTypesOff: jsonb("phone_types_off").$type<string[]>().notNull().default([]),
   isSample: boolean("is_sample").notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   /** When the trip went into the Trips table's bin, or null (`drizzle/0102_travel_trip_bin.sql`). */
@@ -118,6 +127,9 @@ export const travelActivities = pgTable("travel_activities", {
   goAgain: boolean("go_again").notNull(),
   /** Must do (More Travel features part 4): AI plans around it, and it warns when still in Ideas once the trip is on. */
   mustDo: boolean("must_do").notNull(),
+  /** Its start time stays as it is until it is changed by hand (Travel features 9, part 62; `drizzle/0145_travel_activity_lock.sql`). */
+  locked: boolean("locked").notNull().default(false),
+  overlapOk: jsonb("overlap_ok").$type<OverlapOk>(),
   photoUrl: text("photo_url"),
   photoCredit: jsonb("photo_credit").$type<PhotoCredit>(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -126,15 +138,81 @@ export const travelActivities = pgTable("travel_activities", {
 })
 
 /**
+ * A repeat activity: one row, never a card a day (Travel features 9, stage 2;
+ * `drizzle/0144_travel_repeats.sql`). `src/lib/travel/repeats.ts` says which
+ * days it is on.
+ */
+export const travelRepeats = pgTable("travel_repeats", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  tripId: varchar("trip_id", { length: 36 })
+    .notNull()
+    .references(() => travelTrips.id, { onDelete: "cascade" }),
+  /** The same on both halves of a repeat "From this day on" has cut in two. */
+  seriesId: varchar("series_id", { length: 36 }).notNull(),
+  title: text("title").notNull(),
+  typeId: varchar("type_id", { length: 36 }).references(() => travelActivityTypes.id, { onDelete: "set null" }),
+  rule: jsonb("rule").$type<RepeatRule>().notNull(),
+  place: jsonb("place").$type<Place>(),
+  openingHours: jsonb("opening_hours").$type<OpeningHours>(),
+  website: text("website"),
+  menuUrl: text("menu_url"),
+  phone: varchar("phone", { length: 40 }),
+  notes: text("notes").notNull(),
+  costCents: cents("cost_cents"),
+  costOnce: boolean("cost_once").notNull().default(false),
+  rating: smallint("rating"),
+  goAgain: boolean("go_again").notNull().default(false),
+  photoUrl: text("photo_url"),
+  photoCredit: jsonb("photo_credit").$type<PhotoCredit>(),
+  color: varchar("color", { length: 16 }),
+  skipHolidays: boolean("skip_holidays").notNull().default(true),
+  skipFlights: boolean("skip_flights").notNull().default(true),
+  skipClosed: boolean("skip_closed").notNull().default(true),
+  skipRain: boolean("skip_rain").notNull().default(false),
+  onlyCity: jsonb("only_city").$type<OnlyCity>(),
+  onPhone: boolean("on_phone").notNull().default(true),
+  inBar: boolean("in_bar").notNull().default(true),
+  bookOver: boolean("book_over").notNull().default(false),
+  locked: boolean("locked").notNull().default(false),
+  offDays: jsonb("off_days").$type<OffDays>().notNull().default([]),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+/** Where one day differs from its repeat: a row for that day and time, and none for a day that doesn't. */
+export const travelRepeatDays = pgTable(
+  "travel_repeat_days",
+  {
+    repeatId: varchar("repeat_id", { length: 36 })
+      .notNull()
+      .references(() => travelRepeats.id, { onDelete: "cascade" }),
+    day: smallint("day").notNull(),
+    slot: smallint("slot").notNull(),
+    added: boolean("added").notNull().default(false),
+    shown: boolean("shown").notNull().default(false),
+    skip: varchar("skip", { length: 8 }).$type<DaySkip>(),
+    rain: smallint("rain"),
+    ownTime: jsonb("own_time").$type<OwnTime>(),
+    done: boolean("done").notNull().default(false),
+    notes: text("notes").notNull().default(""),
+    ticks: jsonb("ticks").$type<string[]>(),
+    overlapOk: jsonb("overlap_ok").$type<OverlapOk>(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [primaryKey({ columns: [table.repeatId, table.day, table.slot] })]
+)
+
+/**
  * A card's photos after its first, in the order its row shows them (Travel
  * features 3, part 5; `drizzle/0104_travel_activity_photos.sql`). The first
- * photo is the card's own `photoUrl`, the one the board shows.
+ * photo is the card's own `photoUrl`, the one the board shows. Each photo is a
+ * card's or a repeat's, never both (`drizzle/0144_travel_repeats.sql`).
  */
 export const travelActivityPhotos = pgTable("travel_activity_photos", {
   id: varchar("id", { length: 36 }).primaryKey(),
-  activityId: varchar("activity_id", { length: 36 })
-    .notNull()
-    .references(() => travelActivities.id, { onDelete: "cascade" }),
+  activityId: varchar("activity_id", { length: 36 }).references(() => travelActivities.id, { onDelete: "cascade" }),
+  repeatId: varchar("repeat_id", { length: 36 }).references(() => travelRepeats.id, { onDelete: "cascade" }),
   url: text("url").notNull(),
   credit: jsonb("credit").$type<PhotoCredit>(),
   position: integer("position").notNull(),

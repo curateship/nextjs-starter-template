@@ -25,12 +25,13 @@ import { BlockCard } from "@/components/shared/notes/block-card"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
+import { closedNewActivity, plainLayout } from "@/components/travel/board-test-support"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { getCalendarLink } from "@/lib/api/travel/calendar"
-import { copyTripDay } from "@/lib/api/travel/days"
+import { copyTripDays } from "@/lib/api/travel/days"
 import { getGoogleUse } from "@/lib/api/travel/google-use"
 import { fillActivityFromMapsLink, makeActivityFromLink } from "@/lib/api/travel/maps-link"
-import { addTripDay, moveTripDay, removeTripDay } from "@/lib/api/travel/days"
+import { addTripDays, moveTripDay, removeTripDays } from "@/lib/api/travel/days"
 import { loadBin, purgeActivity } from "@/lib/api/travel/trip-admin"
 import { draftPlan, suggestIdeas } from "@/lib/api/travel/trip-draft"
 import { binActivityList, placeActivity, saveActivity, saveTrip, type Activity, type TripPage } from "@/lib/api/travel/trips"
@@ -41,13 +42,13 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 /** Travel polish 2 (Tyler's picks of 24 Nov 2026): the parts that change what a screen does. */
 
 vi.mock("@/lib/api/travel/days", () => ({
-  addTripDay: vi.fn(async () => undefined),
-  copyTripDay: vi.fn(async () => undefined),
+  addTripDays: vi.fn(async () => undefined),
+  copyTripDays: vi.fn(async () => undefined),
   duplicateTripActivity: vi.fn(),
   moveManyActivities: vi.fn(),
   moveTripDay: vi.fn(async () => undefined),
   orderTripDay: vi.fn(async () => undefined),
-  removeTripDay: vi.fn(async () => undefined),
+  removeTripDays: vi.fn(async () => undefined),
 }))
 vi.mock("@/lib/api/travel/trips", () => ({
   binActivityList: vi.fn(),
@@ -170,7 +171,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: "2099-01-01T00:00:00.000Z",
@@ -191,6 +192,7 @@ function tripPage(activities: Activity[], trip: Partial<TripPage["trip"]> = {}) 
       budgetCents: null,
       dayInfo: [],
       travelMode: "walk",
+      repeatsOnPhone: true, phoneTypesOff: [],
       status: "planning",
       tags: [],
       description: "",
@@ -230,7 +232,7 @@ function Trip({ page, children, ...patch }: { page: TripPage; children: React.Re
 const draw = (page: TripPage, children: React.ReactNode, patch: Partial<TripContextValue> = {}) =>
   act(() => root.render(<Trip page={page} {...patch}>{children}</Trip>))
 
-const layout = { folded: new Set<string>(), toggleFold: vi.fn(), ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
+const layout = plainLayout()
 
 /** The cards Mass select has ticked; with none, it is off. */
 let ticked: ReadonlySet<string> = new Set()
@@ -239,7 +241,7 @@ function Board({ shown, jump = null }: { shown: Activity[]; jump?: BoardLayout["
   return (
     <DayBoard
       activities={shown}
-      newActivity={(_key, _day, trigger) => trigger}
+      newActivity={closedNewActivity}
       actions={useBoardActions()}
       compact={false}
       selecting={ticked.size > 0}
@@ -458,17 +460,18 @@ describe("a field that saves itself", () => {
 describe("a day's ⋮ (parts 3 and 6)", () => {
   const cards = [card("Tea"), card("Temple", { position: 1 })]
 
-  it("holds every item in order, with the days to copy onto folded inside", async () => {
+  it("holds every item in order, with the days to copy onto in a view of their own", async () => {
     draw(tripPage(cards), <Board shown={cards} />)
     await click("More for Day 1")
     const menu = document.body.querySelector('[data-slot="popover-content"]')!
     const words = () => [...menu.querySelectorAll("button")].map((each) => each.textContent)
-    const top = ["Add a day after", "Mark the day done", "Fill this day", "Best order", "Move day to", "Swap with", "Copy day to"]
+    const top = ["Add a day after", "Mark the day done", "Fill this day", "Best order", "Hours", "Hide times on this day", "Lock times", "Clear times", "Move day to", "Swap with", "Copy day to"]
     expect(words()).toEqual([...top, "Remove this day"])
     await click("Copy day to")
-    expect(words()).toEqual([...top, "Day 2", "Day 3", "Remove this day"])
-    await act(async () => [...menu.querySelectorAll("button")].find((each) => each.textContent === "Day 3")!.click())
-    expect(copyTripDay).toHaveBeenCalledWith("trip-1", 1, 3)
+    expect([...menu.querySelectorAll("label")].map((each) => each.textContent)).toEqual(["Day 2", "Day 3"])
+    await act(async () => [...menu.querySelectorAll("label")].find((each) => each.textContent === "Day 3")!.click())
+    await click("Copy to 1 day")
+    expect(copyTripDays).toHaveBeenCalledWith("trip-1", [{ from: 1, to: 3 }])
     expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
   })
 
@@ -481,24 +484,17 @@ describe("a day's ⋮ (parts 3 and 6)", () => {
     expect(button("Remove this day")!.matches(":disabled")).toBe(false)
   })
 
-  it("never folds the day behind it on a double-click", async () => {
-    draw(tripPage(cards), <Board shown={cards} />)
-    await click("More for Day 1")
-    act(() => void button("Copy day to")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })))
-    expect(layout.toggleFold).not.toHaveBeenCalled()
-  })
-
   it.each([
     ["Delete them", "Send to Ideas", "bin"],
     ["Send to Ideas", "Delete them", "ideas"],
   ])("spins %s alone, and stays open until the day is gone", async (pressed, other, sentTo) => {
     const save = waiting()
-    vi.mocked(removeTripDay).mockReturnValueOnce(save.promise as never)
+    vi.mocked(removeTripDays).mockReturnValueOnce(save.promise as never)
     draw(tripPage(cards), <Board shown={cards} />)
     await click("More for Day 1")
     await click("Remove this day")
     await click(pressed)
-    expect(removeTripDay).toHaveBeenCalledWith("trip-1", 1, sentTo)
+    expect(removeTripDays).toHaveBeenCalledWith("trip-1", [1], sentTo)
     expect([spins(pressed), spins(other)]).toEqual([true, false])
     await act(async () => void dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))
     expect(dialog()).not.toBeNull()
@@ -509,7 +505,7 @@ describe("a day's ⋮ (parts 3 and 6)", () => {
 
 describe("Delete for good (part 4)", () => {
   async function askToDelete() {
-    vi.mocked(loadBin).mockResolvedValue({ activities: [{ ...card("Tea"), deletedAt: new Date().toISOString() }], notes: [] })
+    vi.mocked(loadBin).mockResolvedValue({ activities: [{ ...card("Tea"), deletedAt: new Date().toISOString() }], notes: [], repeats: [] })
     draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     await click("Delete Tea for good")
@@ -573,7 +569,7 @@ describe("the + after the last day (part 7)", () => {
   it("still adds a day below 365", async () => {
     const on = addDay(364)
     await act(async () => on.click())
-    expect(addTripDay).toHaveBeenCalledWith("trip-1", 364)
+    expect(addTripDays).toHaveBeenCalledWith("trip-1", 364, 1)
   })
 })
 
@@ -758,7 +754,9 @@ describe("a dropped card or day stays where it was dropped (part 8)", () => {
   it("shows a timed card where its time puts it, not where it would jump from", async () => {
     await open([card("A", { startTime: "18:00" }), card("C", { day: 2, startTime: "09:00" })])
     vi.mocked(placeActivity).mockReturnValueOnce(waiting().promise as never)
-    await drag(grip("A"), { x: 2 * 268, y: 20 })
+    // Between the heading and the first card, which is on none of its times.
+    await drag(grip("A"), { x: 2 * 268, y: 35 })
+    expect(placeActivity).toHaveBeenCalledWith({ activityId: "A", day: 2, order: ["C", "A"] })
     expect(onBoard()).toBe("|CA|")
   })
 
@@ -768,7 +766,7 @@ describe("a dropped card or day stays where it was dropped (part 8)", () => {
     await drag(grip("A"), { x: 2 * 268, y: 60 })
     expect(onBoard()).toBe("|A|")
     expect(host.querySelector('[data-day-column="day-3"]')!.textContent).toContain("1 hidden by the filter")
-    expect(host.querySelector('[data-day-column="day-1"]')!.textContent).toContain("Nothing planned")
+    expect(host.querySelector('[data-day-column="day-1"]')!.textContent).not.toContain("hidden by the filter")
   })
 
   it("keeps a dragged day in its new place with its description, and puts it back when refused", async () => {
@@ -779,11 +777,11 @@ describe("a dropped card or day stays where it was dropped (part 8)", () => {
     await drag(heading(1), { x: 2 * 268, y: 0 })
     expect(moveTripDay).toHaveBeenCalledWith("trip-1", 1, 2)
     expect(onBoard()).toBe("C|AB|")
-    expect(heading(2).textContent).toContain("Temples")
+    expect(heading(2).closest("[data-day-column]")!.textContent).toContain("Temples")
     await act(async () => save.refuse(new Error("offline")))
     await settle(30)
     expect(onBoard()).toBe("AB|C|")
-    expect(heading(1).textContent).toContain("Temples")
+    expect(heading(1).closest("[data-day-column]")!.textContent).toContain("Temples")
   })
 })
 
@@ -804,10 +802,15 @@ describe("errors that help (parts 9, 10 and 11)", () => {
     "Suggest Ideas": [suggestIdeas, <SuggestIdeasDialog key="b" open tripId="trip-1" types={types} onClose={() => {}} onMade={async () => {}} />],
   } as const
 
+  /** Draft a plan lists its days first (Travel features 9, part 155); this is its button to ask. */
+  const askForPlan = () =>
+    act(async () => [...document.body.querySelectorAll("button")].find((each) => /^Draft (\d+|1) days?$/.test(each.textContent ?? ""))?.click())
+
   it.each(["Draft a plan", "Suggest Ideas"] as const)("%s offers Try again only where it can help", async (name) => {
     const [ask, window] = windows[name]
     vi.mocked(ask).mockRejectedValueOnce(new Error(TRAVEL_ERRORS.draftNeedsDestination))
     draw(tripPage([]), window)
+    await askForPlan()
     await settle()
     // A box to type it in, since Travel polish 5.
     expect(document.body.querySelector('input[placeholder="Kyoto, Japan"]')).not.toBeNull()
@@ -815,6 +818,7 @@ describe("errors that help (parts 9, 10 and 11)", () => {
     act(() => root.render(null))
     vi.mocked(ask).mockRejectedValueOnce(new Error("Failed to fetch"))
     draw(tripPage([]), window)
+    await askForPlan()
     await settle()
     expect(button("Try again")).toBeDefined()
   })
@@ -899,7 +903,7 @@ describe("words and rules (parts 13, 14 and 15)", () => {
     vi.mocked(getCalendarLink).mockResolvedValue({ url: "https://travel.test/c/1", webcalUrl: "webcal://travel.test/c/1" })
     const writeText = vi.fn(async () => {})
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }))
-    draw(tripPage([]), <CalendarLinkDialog open onClose={() => {}} tripId="trip-1" hasStartDate eventCount={1} />)
+    draw(tripPage([], { startDate: "2026-11-02" }), <CalendarLinkDialog open onClose={() => {}} />)
     await settle()
     const before = dialog()!.innerHTML
     await click("Copy")

@@ -3,26 +3,33 @@ import { useNavigate } from "@tanstack/react-router"
 import { CalendarPlusIcon, Loader2Icon } from "lucide-react"
 
 import { PointAnchor } from "@/components/crm/point-anchor"
-import { dayLabel } from "@/components/travel/new-activity"
+import { StartTimeField } from "@/components/travel/start-time-field"
+import { useDayLabel } from "@/components/travel/use-day-label"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { addManySavedPlaces } from "@/lib/api/travel/saved-places"
-import type { TripListRow } from "@/lib/api/travel/trips"
+import { addManySavedPlaces, type LandsOn } from "@/lib/api/travel/saved-places"
+import { loadTrip, type TripListRow } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLoad } from "@/lib/hooks/use-load"
+import { listedTimes, takenOn } from "@/lib/travel/day-plan"
+import { hoursOfTrip } from "@/lib/travel/day-times"
 import { formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { ADD_TO_TRIP_KEY } from "@/lib/travel/panel-keys"
+import { planTrip } from "@/lib/travel/repeat-cards"
 import { addedToTripLine, tabOf } from "@/lib/travel/trips-lists"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const IDEAS = "ideas"
+/** The trip's repeats are placed without its holidays and forecast, which this box doesn't read. */
+const NO_WEATHER = { forecast: [], holidays: [] }
 
 /** Makes the copy and answers with its id. */
-type AddPlace = (tripId: string, day: number | null) => Promise<{ id: string }>
+type AddPlace = (tripId: string, on: LandsOn) => Promise<{ id: string }>
 
-/** The trip and the day picked for a copy, for one place's Add to a trip and for many ticked on Saved. */
+/** The trip, the day and the start time picked for a copy, for one place's Add to a trip and for many ticked on Saved. */
 function useTripAndDay(trips: readonly TripListRow[]) {
   // Upcoming trips first, soonest first; then the rest. The Bin and archived trips are left out.
   const choices = React.useMemo(() => {
@@ -38,19 +45,38 @@ function useTripAndDay(trips: readonly TripListRow[]) {
     return choices.find((trip) => trip.id === last && tabOf(trip) === "upcoming")?.id ?? ""
   })
   const [day, setDay] = React.useState(IDEAS)
+  const [startTime, setStartTime] = React.useState("")
   const trip = choices.find((each) => each.id === tripId) ?? choices[0] ?? null
   return {
     choices,
     trip,
-    /** Null is the trip's Ideas. */
+    /** Null is the trip's Ideas, which ask for no time here. */
     day: day === IDEAS ? null : Number(day),
+    startTime: day === IDEAS ? "" : startTime,
+    setStartTime,
     /** A trip picked starts on its Ideas. */
     pickTrip: (id: string) => {
       setTripId(id)
       setDay(IDEAS)
+      setStartTime("")
     },
     pickDay: (next: number | null) => setDay(next === null ? IDEAS : String(next)),
   }
+}
+
+/**
+ * The start time on the day picked (Travel features 9, part 44), empty at first. The trip is read for what is on that
+ * day; until it arrives, or with no signal, its times are listed with none marked taken.
+ */
+function DayTime({ idBase, trip, day, value, onChange }: { idBase: string; trip: TripListRow; day: number; value: string; onChange: (next: string) => void }) {
+  const { data: page } = useLoad(() => loadTrip(trip.id), getTravelErrorMessage, { keys: [trip.id] })
+  const times = React.useMemo(() => {
+    const read = page?.trip.id === trip.id ? page : null
+    const hours = hoursOfTrip(read?.trip ?? { startDate: null }).on(day)
+    const taken = read ? takenOn(day, read.activities, planTrip(read, NO_WEATHER)) : []
+    return { listed: listedTimes(taken, hours), hours }
+  }, [day, page, trip.id])
+  return <StartTimeField id={`${idBase}-time`} value={value} times={times.listed} hours={times.hours} onChange={onChange} />
 }
 
 /** The Trip and Day selects and the Add button, or a line when there is no trip yet. */
@@ -68,7 +94,8 @@ function TripAndDay({
   none: string
   onAdd: () => void
 }) {
-  const { choices, trip, day, pickTrip, pickDay } = picked
+  const dayLabel = useDayLabel()
+  const { choices, trip, day, startTime, setStartTime, pickTrip, pickDay } = picked
   if (!trip) return <p className="text-sm text-muted-foreground">{none}</p>
   const today = todaysDay(trip)
   return (
@@ -108,6 +135,7 @@ function TripAndDay({
           </SelectContent>
         </Select>
       </div>
+      {day === null ? null : <DayTime idBase={idBase} trip={trip} day={day} value={startTime} onChange={setStartTime} />}
       <Button type="button" className="justify-self-end" disabled={busy} onClick={onAdd}>
         {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
         Add to trip
@@ -133,13 +161,13 @@ function AddBox({ trips, add, onAdded }: { trips: readonly TripListRow[]; add: A
   const navigate = useNavigate()
   const picked = useTripAndDay(trips)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const { trip, day } = picked
+  const { trip, day, startTime } = picked
 
   async function addIt() {
     if (!trip) return
     let made = ""
     const ok = await run(async () => {
-      made = (await add(trip.id, day)).id
+      made = (await add(trip.id, { day, startTime: startTime || null })).id
     })
     if (!ok) return
     rememberTrip(trip.id)
@@ -160,8 +188,8 @@ function AddBox({ trips, add, onAdded }: { trips: readonly TripListRow[]; add: A
 
 /**
  * Add to a trip, from a place on the Trips dashboard (Tyler, 12 Nov 2026):
- * a small box under the button with the trip and the day, upcoming trips
- * first, then Add. The place is copied to the end of that day, or into the
+ * a small box under the button with the trip, the day and a start time, upcoming
+ * trips first, then Add. The place is copied to that day, or into the
  * trip's Ideas, and the trip opens on the copy. A place already on the trip
  * is skipped, and the error says where the first one is.
  */
@@ -226,13 +254,13 @@ export function AddManyToTrip({
   const navigate = useNavigate()
   const picked = useTripAndDay(trips)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const { trip, day } = picked
+  const { trip, day, startTime } = picked
 
   async function addThem() {
     if (!trip) return
     let result: Awaited<ReturnType<typeof addManySavedPlaces>> | null = null
     await run(async () => {
-      result = await addManySavedPlaces(trip.id, placeIds, day)
+      result = await addManySavedPlaces(trip.id, placeIds, { day, startTime: startTime || null })
     })
     const added = result as Awaited<ReturnType<typeof addManySavedPlaces>> | null
     if (!added) return

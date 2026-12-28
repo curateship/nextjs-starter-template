@@ -130,3 +130,31 @@ it("is made dark on a dark dashboard, and is never made again when the look chan
     document.documentElement.classList.remove("dark")
   }
 })
+
+// Travel features 9, part 140: two at one place stand one over the other, and zooming in on two close by brings them down.
+it("says the time on a pin, and moves the ones that would cover each other apart at each zoom", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  let zoom = 12
+  let zoomed = () => {}
+  const removed = vi.fn()
+  const Map = vi.fn(function () {
+    return { fitBounds: () => {}, getZoom: () => zoom, addListener: (_event: string, run: () => void) => { zoomed = run; return { remove: removed } } }
+  })
+  const made: { icon: { path: string; labelOrigin: { y: number } }; zIndex: number; label: { text: string } }[] = []
+  const Marker = vi.fn(function (options: (typeof made)[number]) {
+    made.push(options)
+    return { addListener: () => {}, setMap: () => {}, setIcon: (icon: (typeof made)[number]["icon"]) => { options.icon = icon }, setZIndex: (zIndex: number) => { options.zIndex = zIndex } }
+  })
+  const Point = vi.fn(function (this: object, x: number, y: number) { Object.assign(this, { x, y }) })
+  window.google = { maps: { Map, Marker, Point, LatLngBounds: vi.fn(function () { return { extend: () => {} } }), SymbolPath: { CIRCLE: 0 } } } as never
+  const pins = [{ id: "a", title: "Tea", label: "9:00", time: true, lat: 35.7, lng: 139.7 }, { id: "b", title: "Lunch", label: "1:00", time: true, lat: 35.7001, lng: 139.7 }]
+  await act(async () => root.render(<GoogleMap pins={pins} onPick={() => {}} emptyText="Nothing here." />))
+  expect(made.map((pin) => [pin.label.text, pin.icon.labelOrigin.y])).toEqual([["9:00", -18], ["1:00", -42]])
+  // The lower one is in front.
+  expect(made[0].zIndex).toBeGreaterThan(made[1].zIndex)
+  zoom = 20
+  act(() => zoomed())
+  expect(made.map((pin) => pin.icon.labelOrigin.y)).toEqual([-18, -18])
+  await act(async () => root.render(<GoogleMap pins={[]} onPick={() => {}} emptyText="Nothing here." />))
+  expect(removed).toHaveBeenCalled()
+})

@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, isNull, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, isNull, or, sql } from "drizzle-orm"
 
 import { cleanWidgetLayout, type WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
+import { repeatCosts } from "@/lib/travel/budget"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { Place } from "@/lib/travel/rules"
 import { defaultTripsPage, TRIPS_PAGE_BLOCK_TYPES, withTripsSectionsBlock } from "@/lib/travel/trips-page"
@@ -10,7 +11,9 @@ import type { TripsSection } from "@/lib/travel/trips-search"
 import { DEFAULT_TRIPS_WIDGETS, TRIPS_WIDGET_IDS } from "@/lib/travel/trips-widgets"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
-import { travelActivities, travelActivityTypes, travelSavedPlaces, travelTrips, travelTripsPages } from "@/server/travel/schema"
+import { planTripRepeats } from "@/server/travel/repeat-plan"
+import { listRepeatVisits } from "@/server/travel/repeat-visits"
+import { travelActivities, travelActivityTypes, travelRepeats, travelSavedPlaces, travelTrips, travelTripsPages } from "@/server/travel/schema"
 
 /**
  * The Trips dashboard's own records (Tyler, 12 Nov 2026: "one cohesive 3
@@ -154,7 +157,23 @@ export type TripsOverview = {
 
 const OVERVIEW_CARDS_MAX = 300
 
-export async function loadTripsOverview(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<TripsOverview> {
+/** What each trip's repeats cost, as its Budget block adds them, for the trips that have one with a cost (Travel features 9, part 28). */
+async function repeatMoney(userId: string, database: CustomShellDb) {
+  const trips = await database
+    .selectDistinct({ trip: travelTrips })
+    .from(travelTrips)
+    .innerJoin(travelRepeats, and(eq(travelRepeats.tripId, travelTrips.id), isNull(travelRepeats.deletedAt), gt(travelRepeats.costCents, 0)))
+    .where(and(eq(travelTrips.ownerUserId, userId), isNull(travelTrips.deletedAt)))
+  const totals = await Promise.all(
+    trips.map(async ({ trip }) => {
+      const { entries } = repeatCosts((await planTripRepeats(trip, database)).cards)
+      return [trip.id, entries.reduce((sum, { costCents }) => sum + costCents, 0)] as const
+    })
+  )
+  return new Map(totals)
+}
+
+export async function loadTripsOverview(userId: string, database: CustomShellDb = db): Promise<TripsOverview> {
   const live = and(
     eq(travelTrips.ownerUserId, userId),
     isNull(travelTrips.deletedAt),
@@ -168,7 +187,7 @@ export async function loadTripsOverview(userId: string, database: Pick<CustomShe
     tripName: travelTrips.name,
     day: travelActivities.day,
   }
-  const [mustDo, ideas, money] = await Promise.all([
+  const [mustDo, ideas, money, repeats] = await Promise.all([
     database
       .select(card)
       .from(travelActivities)
@@ -196,8 +215,9 @@ export async function loadTripsOverview(userId: string, database: Pick<CustomShe
       .leftJoin(travelActivities, eq(travelActivities.tripId, travelTrips.id))
       .where(and(eq(travelTrips.ownerUserId, userId), isNull(travelTrips.deletedAt)))
       .groupBy(travelTrips.id),
+    repeatMoney(userId, database),
   ])
-  return { mustDo, ideas, money }
+  return { mustDo, ideas, money: money.map((trip) => ({ ...trip, plannedCents: trip.plannedCents + (repeats.get(trip.tripId) ?? 0) })) }
 }
 
 /**
@@ -223,12 +243,14 @@ export type TripPlace = {
   day: number | null
   /** A card of the built-in Flight type, whatever it is renamed to: it is no visit to the country it names. */
   flight: boolean
+  /** A repeat, here once however many days it was done, so its stars save on the repeat (Travel features 9, stage 2). */
+  repeat?: boolean
 }
 
 const TRIP_PLACES_MAX = 2000
 
 export async function listTripPlaces(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<TripPlace[]> {
-  return database
+  const cards = await database
     .select({
       id: travelActivities.id,
       title: travelActivities.title,
@@ -260,4 +282,9 @@ export async function listTripPlaces(userId: string, database: Pick<CustomShellD
     )
     .orderBy(desc(travelTrips.startDate), asc(travelActivities.day), asc(travelActivities.position))
     .limit(TRIP_PLACES_MAX)
+  const repeats = (await listRepeatVisits(userId, database)).map(({ updatedAt: _at, ...visit }): TripPlace => visit)
+  if (!repeats.length) return cards
+  // In the order the cards come in: a trip with no dates first, then the newest trip.
+  const start = (place: TripPlace) => place.tripStart ?? "9999"
+  return [...cards, ...repeats].sort((a, b) => start(b).localeCompare(start(a))).slice(0, TRIP_PLACES_MAX)
 }

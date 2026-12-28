@@ -4,6 +4,7 @@ import { dateOfDay } from "@/lib/travel/dates"
 import { samePlace } from "@/lib/travel/same-place"
 import type { Place } from "@/lib/travel/rules"
 import { db, type CustomShellDb } from "@/server/db"
+import { listRepeatVisits } from "@/server/travel/repeat-visits"
 import { travelActivities, travelTrips } from "@/server/travel/schema"
 
 /** A card's place done on another trip (Travel features 3, part 10). */
@@ -30,7 +31,8 @@ type Visit = { id: string; title: string; place: Place | null; tripId: string; t
  * called "Lunch" never match: the same Google place when both have one,
  * otherwise the same place name (`samePlace`). Trips and cards in a bin are
  * left out. With several visits the latest is shown, by its date, or by
- * when it was last changed on a trip with no dates.
+ * when it was last changed on a trip with no dates. A repeat done on any day
+ * is one visit (Travel features 9, stage 2).
  */
 export async function listBeenHere(
   userId: string,
@@ -63,7 +65,8 @@ export async function listBeenHere(
         eq(travelActivities.done, true)
       )
     )
-  const visits: Visit[] = rows
+  const repeats = (await listRepeatVisits(userId, database)).filter((visit) => visit.done && visit.tripId !== tripId)
+  const visits: Visit[] = [...rows, ...repeats.map((visit) => ({ ...visit, startDate: visit.tripStart, at: visit.updatedAt }))]
     .filter((row) => row.place?.placeId || row.place?.name)
     .map((row) => ({
       id: row.id,

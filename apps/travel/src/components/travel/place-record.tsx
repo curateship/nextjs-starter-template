@@ -24,6 +24,7 @@ import type { SavedPlace } from "@/lib/api/travel/saved-places"
 import { BEFORE_TRAVEL, placeFacts, visitCount, visitLine, type PlaceRow } from "@/lib/travel/trips-lists"
 import { sectionSearch } from "@/lib/travel/trips-search"
 import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
+import { saveRepeat } from "@/lib/api/travel/repeats"
 import { saveActivity, type TripListRow } from "@/lib/api/travel/trips"
 import type { ActivityType } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -203,7 +204,8 @@ function TripCardFields({
   }, [card])
   const save = (patch: { rating?: number | null; goAgain?: boolean }) =>
     run(async () => {
-      await saveActivity({ activityId: card.id, ...patch })
+      if (card.repeat) await saveRepeat({ repeatId: card.id, fromDay: null, patch })
+      else await saveActivity({ activityId: card.id, ...patch })
       latest.current = { ...latest.current, ...patch }
       onChange(latest.current)
     })

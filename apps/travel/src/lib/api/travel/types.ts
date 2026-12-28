@@ -39,8 +39,8 @@ const countTypeUseFn = createServerFn({ method: "GET" })
 
 const deleteTypeFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ typeId: id }))
-  .handler(async ({ data, context }) => deleteType(context.user.id, data.typeId))
+  .inputValidator(z.object({ typeId: id, moveTo: id }))
+  .handler(async ({ data, context }) => deleteType(context.user.id, data.typeId, undefined, data.moveTo))
 
 const reorderTypesFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -56,12 +56,12 @@ export function addActivityType(data: { name: string; icon: TypeIcon; color: Typ
 export function saveActivityType(data: { typeId: string; name?: string; icon?: TypeIcon; color?: TypeColor }) {
   return updateTypeFn({ data })
 }
-/** How many activities use a type, for the question before removing it. */
+/** How many activities and saved places use a type, for the question before removing it. */
 export function countActivityTypeUse(typeId: string) {
   return countTypeUseFn({ data: { typeId } })
 }
-export function removeActivityType(typeId: string) {
-  return deleteTypeFn({ data: { typeId } })
+export function removeActivityType(typeId: string, moveTo: string) {
+  return deleteTypeFn({ data: { typeId, moveTo } })
 }
 export function orderActivityTypes(typeIds: string[]) {
   return reorderTypesFn({ data: { typeIds } })

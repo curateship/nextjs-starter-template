@@ -1,11 +1,12 @@
 import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
-import { dayLabel } from "@/components/travel/new-activity"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { StartTimeField } from "@/components/travel/start-time-field"
 import { useTrip } from "@/components/travel/trip-context"
+import { useDayPlan } from "@/components/travel/use-day-plan"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
+import { useDayLabel } from "@/components/travel/use-day-label"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -27,6 +28,8 @@ import { makeActivity, saveActivity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { formatLongDate } from "@/lib/travel/dates"
+import { overlapLine } from "@/lib/travel/day-plan"
+import { takenSpan } from "@/lib/travel/day-times"
 import { getTravelErrorMessage, isAlreadyOnTrip } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS, parseMoney } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -90,7 +93,9 @@ export function PasteBookingDialog({
   /** The activity made, and its day, or null for Ideas. */
   onCreated: (activityId: string, day: number | null) => void
 }) {
+  const dayLabel = useDayLabel()
   const { refresh } = useTrip()
+  const plan = useDayPlan()
   const [email, setEmail] = React.useState("")
   const [draft, setDraft] = React.useState<BookingDraft | null>(null)
   const [form, setForm] = React.useState<Form | null>(null)
@@ -135,7 +140,10 @@ export function PasteBookingDialog({
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((was) => (was ? { ...was, [key]: value } : was))
   // Nights are a stay's: asked for a Hotel, or when the email gave some, as the activity's own Time box does
   // (Travel polish 4, part 9).
+  const onDay = !form || form.day === IDEAS ? null : Number(form.day)
   const isStay = types.find((type) => type.id === form?.typeId)?.builtin === "hotel" || (draft?.nights ?? null) !== null
+  const overlap =
+    onDay === null || !form?.startTime || isStay ? null : overlapLine(takenSpan({ startTime: form.startTime, durationMinutes: null }), plan.taken(onDay))
 
   async function read() {
     if (!email.trim()) {
@@ -175,7 +183,7 @@ export function PasteBookingDialog({
           day,
           title: form.title,
           typeId: form.typeId,
-          startTime: day === null ? null : form.startTime || null,
+          startTime: form.startTime || null,
           costCents,
         })
       ).id
@@ -322,10 +330,17 @@ export function PasteBookingDialog({
                         <StartTimeField
                           id="paste-booking-time"
                           value={form.startTime}
-                          inIdeas={form.day === IDEAS}
+                          times={plan.times(onDay)}
+                          hours={plan.hoursOn(onDay ?? 1)}
                           onChange={(next) => set("startTime", next)}
                         />
                       </div>
+                      {/* A stay takes no hours of the day, so it overlaps nothing (Travel features 9, part 45). */}
+                      {overlap ? (
+                        <p role="status" className="text-sm text-destructive">
+                          {overlap}
+                        </p>
+                      ) : null}
                       {draft?.date && draft.day === null ? (
                         <p className="text-sm text-muted-foreground">
                           {startDate

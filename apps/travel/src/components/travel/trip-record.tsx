@@ -6,12 +6,13 @@ import type { RowMenuItem } from "@/components/crm/crm-row"
 import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
 import { PanelCard } from "@/components/shared/panel-card"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { RepeatMark } from "@/components/travel/activity-card"
 import { RatingValue, STAR_ON } from "@/components/travel/stars"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { CoverImage } from "@/components/travel/cover-image"
 import { NameInPlace } from "@/components/travel/saving-fields"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
-import { TripProvider, useTrip, type TripContextValue } from "@/components/travel/trip-context"
+import { TripProvider, typeOf, useTrip, type TripContextValue } from "@/components/travel/trip-context"
 import { TripMenu } from "@/components/travel/trip-menu"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
@@ -26,6 +27,9 @@ import { readDayInfo } from "@/lib/travel/trip-days"
 import { countdown, dateOfDay, formatDayDate, formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { noteFirstLine } from "@/lib/travel/notes"
+import { eachRepeat, openSearch, repeatsOf } from "@/lib/travel/repeat-cards"
+import { repeatLine } from "@/lib/travel/repeat-words"
+import { seriesOf } from "@/lib/travel/repeats"
 import { DAY_PART_LABEL, TRIP_NAME_MAX, TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { smallPhoto } from "@/lib/travel/trip-photos"
@@ -91,7 +95,7 @@ export function TripRecord({
   }, [router, setData, trip.id])
 
   const openAt = React.useCallback(
-    (search: Pick<TripSearch, "open" | "note" | "day" | "view">) =>
+    (search: Pick<TripSearch, "open" | "on" | "note" | "day" | "view">) =>
       void navigate({ to: "/trips/$tripId", params: { tripId: trip.id }, search }),
     [navigate, trip.id]
   )
@@ -102,7 +106,7 @@ export function TripRecord({
       page,
       typesById: new Map(page.types.map((type) => [type.id, type])),
       refresh,
-      openActivity: (activityId) => openAt({ open: activityId }),
+      openActivity: (activityId) => openAt(openSearch(activityId)),
       openActivityId: undefined,
       readOnly,
       weather: NO_WEATHER,
@@ -190,6 +194,7 @@ export function TripRecord({
             <>
               <PanelCard icon={<CalendarDaysIcon />} storageId="trip-record-itinerary" title="Itinerary" meta={contents.days.length}>
                 {/* Drawn afresh when today's day changes, so the last read's dates never leave another day unfolded. */}
+                <RepeatRows />
                 <Itinerary key={today} days={contents.days} today={today} cardPhoto={contents.cardPhoto} typesById={typesById} onOpen={openAt} />
               </PanelCard>
               <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
@@ -295,6 +300,11 @@ function tripContents(page: TripPage) {
       if (url && !photos.has(url)) photos.set(url, { url, activityId: activity.id, title: activity.title, typeId: activity.typeId })
     }
   }
+  for (const { repeat } of eachRepeat(page)) {
+    for (const url of [repeat.photoUrl, ...repeat.photos.map((photo) => photo.url)]) {
+      if (url && !photos.has(url)) photos.set(url, { url, activityId: repeat.id, title: repeat.title, typeId: repeat.typeId })
+    }
+  }
   // Each card's own picture, or its first other photo, for its row in the Itinerary.
   const cardPhoto = new Map<string, string>()
   for (const activity of page.activities) {
@@ -306,6 +316,33 @@ function tripContents(page: TripPage) {
 
 /** A row across its card, over the card's own 16px at the sides. */
 const ROW = "flex w-full min-w-0 items-center gap-3 px-4 py-2 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+
+/** The trip's repeats over its days, each once with its days and time (Travel features 9, part 33). */
+function RepeatRows() {
+  const { page, typesById, openActivity } = useTrip()
+  const repeats = eachRepeat(page)
+  if (!repeats.length) return null
+  return (
+    <ul className="-mx-4 grid grid-cols-[minmax(0,1fr)]" aria-label="Repeats">
+      {repeats.map((card) => (
+        <li key={card.id}>
+          <button type="button" className={ROW} onClick={() => openActivity(card.id)}>
+            <span className="grid size-8 shrink-0 place-content-center rounded-md bg-muted">
+              <ActivityTypeIcon type={typeOf(card, typesById)} />
+            </span>
+            <span className="grid min-w-0 flex-1">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{card.title}</span>
+                <RepeatMark card={card} />
+              </span>
+              <span className="truncate text-xs text-muted-foreground">{repeatLine(seriesOf(repeatsOf(page), card.repeat))}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 /**
  * Each day: a tile with its number, its date, how many activities and an

@@ -17,14 +17,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { ErrorRow } from "@/components/ui/error-row"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NumberField } from "@/components/ui/number-field"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { loadLastTripRepeats } from "@/lib/api/travel/repeats"
 import { makeTrip } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLoad } from "@/lib/hooks/use-load"
 import { daysBetween, isoToLocalDate, lastDate, localDateToIso } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { CURRENCIES, currencyLabel, MAX_TRIP_DAYS, TRIP_NAME_MAX, type Currency } from "@/lib/travel/rules"
@@ -59,10 +62,13 @@ export function NewTripDialog({
   const currency = pickedCurrency ?? usualCurrency
   const [startDate, setStartDate] = React.useState<string | null>(null)
   const [draft, setDraft] = React.useState(false)
+  const [bringing, setBringing] = React.useState<string[]>([])
+  // Read as the window opens. A last trip with no repeats has no list (Travel features 9, part 135).
+  const last = useLoad(() => (open ? loadLastTripRepeats() : Promise.resolve(null)), getTravelErrorMessage, { keys: [open] })
   const [invalid, setInvalid] = React.useState(false)
   const [destinationInvalid, setDestinationInvalid] = React.useState(false)
   const [run, saving] = useAsyncAction(getTravelErrorMessage)
-  const dirty = Boolean(name.trim() || destination.trim() || startDate || days !== FIRST_DAYS || pickedCurrency || draft)
+  const dirty = Boolean(name.trim() || destination.trim() || startDate || days !== FIRST_DAYS || pickedCurrency || draft || bringing.length)
   const endDate = lastDate(startDate, days)
 
   function close() {
@@ -72,6 +78,7 @@ export function NewTripDialog({
     setCurrency(null)
     setStartDate(null)
     setDraft(false)
+    setBringing([])
     setInvalid(false)
     setDestinationInvalid(false)
     onClose()
@@ -90,7 +97,7 @@ export function NewTripDialog({
     }
     let tripId = ""
     const ok = await run(async () => {
-      tripId = (await makeTrip({ name, days, currency, startDate, destination: destination || null })).id
+      tripId = (await makeTrip({ name, days, currency, startDate, destination: destination || null, repeatIds: bringing })).id
     })
     if (!ok) return
     // The trip opens on its drafted plan, still to be checked before anything is saved (Travel features part 7).
@@ -205,6 +212,32 @@ export function NewTripDialog({
                   </div>
                 </CardContent>
               </Card>
+              {last.error ? <ErrorRow message="Your last trip's repeats didn't load." onRetry={last.retry} /> : null}
+              {last.data?.length ? (
+                <Card size="sm">
+                  <CardHeader>
+                    <CardTitle>Repeats from your last trip</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="grid gap-3">
+                      {last.data.map(({ id, title, line }) => (
+                        <li key={id} className="flex items-start gap-2">
+                          <Checkbox
+                            id={`new-trip-repeat-${id}`}
+                            className="mt-0.5"
+                            checked={bringing.includes(id)}
+                            onCheckedChange={(on) => setBringing((was) => (on === true ? [...was, id] : was.filter((each) => each !== id)))}
+                          />
+                          <Label htmlFor={`new-trip-repeat-${id}`} className="grid min-w-0 flex-1 gap-0.5 font-normal">
+                            <span className="break-words">{title}</span>
+                            <span className="text-xs text-muted-foreground">{line}</span>
+                          </Label>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              ) : null}
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={requestClose} disabled={saving}>

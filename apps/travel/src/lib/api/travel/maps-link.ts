@@ -2,10 +2,13 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
-import { id, MAX_TRIP_DAYS, TIME_PATTERN } from "@/lib/travel/rules"
+import { createRepeatSchema, type CreateRepeatInput } from "@/lib/travel/repeat-schemas"
+import { CARD_TIME_PATTERN, id, MAX_TRIP_DAYS } from "@/lib/travel/rules"
+import { createActivitySchema } from "@/lib/travel/schemas"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userPost } from "@/server/guards"
 import { addActivityFromMapsLink, fillFromMapsLink } from "@/server/travel/maps-link"
+import { createRepeatFromLink, fillRepeatFromLink } from "@/server/travel/repeat-link"
 import { createSavedPlaceFromLink, fillSavedPlaceFromLink } from "@/server/travel/saved-place-link"
 
 const link = z.string().trim().min(1).max(2000)
@@ -47,7 +50,8 @@ const makeFromLinkFn = createServerFn({ method: "POST" })
       day: z.number().int().min(1).max(MAX_TRIP_DAYS).nullable(),
       title: z.string().trim().max(200),
       typeId: id.nullable(),
-      startTime: z.string().regex(TIME_PATTERN).nullable(),
+      startTime: z.string().regex(CARD_TIME_PATTERN).nullable(),
+      durationMinutes: createActivitySchema.shape.durationMinutes,
     })
   )
   .handler(async ({ data, context }) => {
@@ -72,6 +76,32 @@ const fillSavedFn = createServerFn({ method: "POST" })
     return fillSavedPlaceFromLink(context.user.id, data)
   })
 
+const fillRepeatFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ repeatId: id, fromDay: z.number().int().min(1).max(MAX_TRIP_DAYS).nullable(), link }))
+  .handler(async ({ data, context }) => {
+    await limitFills(context.user.id)
+    return fillRepeatFromLink(context.user.id, data)
+  })
+
+// New activity with a link and Repeat set. A name may be left to the link.
+const makeRepeatFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(createRepeatSchema.extend({ title: z.string().trim().max(200), link }))
+  .handler(async ({ data, context }) => {
+    await limitFills(context.user.id)
+    return createRepeatFromLink(context.user.id, data)
+  })
+
+/** Fills a repeat's name, type, place, hours, website and phone from a Google Maps link, for every day or from a day on. */
+export function fillRepeatFromMapsLink(repeatId: string, fromDay: number | null, link: string) {
+  return fillRepeatFn({ data: { repeatId, fromDay, link } })
+}
+
+export function makeRepeatFromLink(data: CreateRepeatInput & { link: string }) {
+  return makeRepeatFn({ data })
+}
+
 /** Fills an activity's name, type, place, hours, website, phone and picture from a Google Maps link. */
 export function fillActivityFromMapsLink(activityId: string, link: string) {
   return fillFn({ data: { activityId, link } })
@@ -95,6 +125,7 @@ export function makeActivityFromLink(input: {
   title: string
   typeId: string | null
   startTime: string | null
+  durationMinutes: number | null
 }) {
   return makeFromLinkFn({ data: input })
 }

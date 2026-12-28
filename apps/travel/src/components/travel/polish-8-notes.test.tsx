@@ -76,7 +76,7 @@ describe("a note's words after a refused save (part 14)", () => {
     return true
   }
   async function note(value = stored("Old"), locked = false) {
-    const trip = { page: { trip: { id: "trip" }, activities: [], notes: [] }, typesById: new Map(), readOnly: false } as unknown as TripContextValue
+    const trip = { page: { trip: { id: "trip", days: 1, startDate: null }, activities: [], notes: [], repeats: [], types: [] }, typesById: new Map(), readOnly: false, weather: { forecast: [], typical: [], holidays: [] } } as unknown as TripContextValue
     act(() =>
       root.render(
         <TooltipProvider>

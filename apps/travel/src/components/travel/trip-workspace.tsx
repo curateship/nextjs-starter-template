@@ -15,9 +15,18 @@ import { boardColumns } from "@/lib/travel/board"
 import { spotsByDay } from "@/lib/travel/day-area"
 import type { LandOn } from "@/lib/travel/landing"
 import { TRIP_PANEL_LAYOUT_KEY, tripPlaceKey } from "@/lib/travel/panel-keys"
+import { openSearch, repeatsOf, runId } from "@/lib/travel/repeat-cards"
 import type { TripSearch } from "@/lib/travel/trip-search"
 
 export const TRIP_ROUTE_ID = "/_authenticated/trips/$tripId"
+
+/** What the address has open: an activity, a repeat on one of the trip's days, or a repeat on none. */
+function openIdOf(page: TripPage, { open, on }: TripSearch) {
+  if (!open || page.activities.some((activity) => activity.id === open)) return open
+  if (!repeatsOf(page).some((repeat) => repeat.id === open)) return undefined
+  const [day, slot] = (on ?? "").split("-").map(Number)
+  return day >= 1 && day <= page.trip.days ? runId(open, day, slot) : open
+}
 
 /**
  * The trip page, Project's project page drawn for a trip: the trip's details
@@ -28,7 +37,8 @@ export const TRIP_ROUTE_ID = "/_authenticated/trips/$tripId"
  *
  * The open activity is `?open=<id>`, so a reload or a pasted link keeps it,
  * and the shell's `ThreePanels` opens the first activity of the first day on
- * arrival so the right panel is never empty.
+ * arrival so the right panel is never empty. An open repeat has its day beside
+ * it, as `?open=<id>&on=<day>-<time>` (Travel features 9, part 11).
  */
 export function TripWorkspace({
   page: loaded,
@@ -49,7 +59,7 @@ export function TripWorkspace({
 
   const refresh = useTripRefresh(TRIP_ROUTE_ID)
 
-  const openId = search.open && page.activities.some((activity) => activity.id === search.open) ? search.open : undefined
+  const openId = openIdOf(page, search)
   // What the tabs open on: what the address said as the page loaded, then whatever is clicked open. ThreePanels
   // opens the first activity by itself after that, which never counts (Travel polish 5, part 22).
   const [landOn, setLandOn] = React.useState<LandOn>(() =>
@@ -63,7 +73,7 @@ export function TripWorkspace({
       setLandOn({ activityId })
       return navigate({
         to: ".",
-        search: (previous: Record<string, unknown>) => ({ ...previous, open: activityId }),
+        search: (previous: Record<string, unknown>) => ({ ...previous, on: undefined, ...openSearch(activityId) }),
       })
     },
     [navigate]
@@ -104,13 +114,13 @@ export function TripWorkspace({
 
   const typesById = React.useMemo(() => new Map(page.types.map((type) => [type.id, type])), [page.types])
 
-  // The first activity of the first day opens on arrival; Ideas come last.
+  // The first activity of the first day opens on arrival; Ideas come last, then the repeats.
   const placeIds = React.useMemo(() => {
     const columns = boardColumns(page.trip.days, page.activities)
     const ideas = columns.get("ideas") ?? []
     columns.delete("ideas")
-    return [...[...columns.values()].flat(), ...ideas].map((activity) => activity.id)
-  }, [page.activities, page.trip.days])
+    return [...[...columns.values()].flat(), ...ideas, ...repeatsOf(page)].map((each) => each.id)
+  }, [page])
 
   const context = React.useMemo<TripContextValue>(
     () => ({ page, typesById, refresh, openActivity, openActivityId: openId, landOn, readOnly, weather, openTripNote, noteRequest, showCosts }),

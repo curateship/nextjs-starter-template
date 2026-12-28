@@ -1,10 +1,10 @@
 import * as React from "react"
 import { WalletIcon } from "lucide-react"
 
-import { dayLabel } from "@/components/travel/new-activity"
 import { SavingInput } from "@/components/travel/saving-fields"
 import { useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDayLabel } from "@/components/travel/use-day-label"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { BlockHeadingContext, useBlockMenu } from "@/components/shared/notes/block-card"
@@ -14,7 +14,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { saveTrip } from "@/lib/api/travel/trips"
 import { useRememberedChoice } from "@/lib/remembered-choice"
-import { spendingByType, tripTotals } from "@/lib/travel/budget"
+import { repeatCosts, repeatCostWords, spendingByType, tripTotals } from "@/lib/travel/budget"
 import { todaysDay } from "@/lib/travel/dates"
 import { MONEY_VIEW_KEY } from "@/lib/travel/panel-keys"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -72,9 +72,14 @@ function openOnToday(row: HTMLElement) {
  * `editable` is false when the note can't be written in, so it isn't offered.
  */
 export function BudgetMoney({ editable = true }: { editable?: boolean }) {
-  const { page, readOnly, showCosts } = useTrip()
+  const dayLabel = useDayLabel()
+  const { page, repeats, readOnly, showCosts } = useTrip()
   const { trip } = page
-  const { total, perDay, perType, ideas } = tripTotals(trip.days, page.activities)
+  const { entries, lines } = repeatCosts(repeats.cards)
+  const { total, perDay, perType, ideas } = tripTotals(trip.days, [...page.activities, ...entries])
+  // The type a cost is added up under: its own, or Other when it has none or it was removed, as `spendingByType` has it.
+  const other = page.types.find((type) => type.builtin === "other")?.id ?? null
+  const typeRow = (typeId: string | null) => (page.types.some((type) => type.id === typeId) ? typeId : other)
   const today = todaysDay(trip)
   const [view, setView] = useRememberedChoice(MONEY_VIEW_KEY, "day", MONEY_VIEWS)
   const money = (cents: number) => formatMoney(cents, trip.currency)
@@ -143,6 +148,14 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
                     </CostLine>
                   </dt>
                   <dd className="m-0! text-right tabular-nums">{money(cents)}</dd>
+                  {/* Each repeat with a cost under its type: "Gym, $12 × 94 days = $1,128" (Travel features 9, part 28). */}
+                  {lines
+                    .filter((line) => typeRow(line.typeId) === (type?.id ?? null))
+                    .map((line) => (
+                      <dd key={line.id} className="col-span-full m-0! pl-4.5 text-muted-foreground tabular-nums">
+                        {line.title}, {repeatCostWords(line, money)}
+                      </dd>
+                    ))}
                 </React.Fragment>
               ))
             )}

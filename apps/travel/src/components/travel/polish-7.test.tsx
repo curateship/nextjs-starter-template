@@ -62,9 +62,9 @@ import type { TripsSearch } from "@/lib/travel/trips-search"
 /** Travel polish 7 (Tyler's picks of 26 Dec 2026): the parts that change what a screen does. */
 
 vi.mock("@/lib/api/travel/days", () => ({
-  addTripDay: vi.fn(async () => undefined),
+  addTripDays: vi.fn(async () => undefined),
   moveTripDay: vi.fn(async () => undefined),
-  removeTripDay: vi.fn(async () => undefined),
+  removeTripDays: vi.fn(async () => undefined),
 }))
 vi.mock("@/lib/api/travel/trips", () => ({
   binTripById: vi.fn(async () => undefined),
@@ -143,7 +143,7 @@ vi.mock("@/lib/api/travel/services", () => ({
 }))
 vi.mock("@/lib/api/travel/types", () => ({
   addActivityType: vi.fn(),
-  countActivityTypeUse: vi.fn(async () => 0),
+  countActivityTypeUse: vi.fn(async () => ({ activities: 0, places: 0 })),
   getActivityTypes: vi.fn(async () => []),
   orderActivityTypes: vi.fn(async () => undefined),
   removeActivityType: vi.fn(async () => undefined),
@@ -271,7 +271,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: "2099-01-01T00:00:00.000Z",
@@ -436,10 +436,8 @@ async function pick(id: string, option: string) {
 
 describe("the Board and an activity just added (part 1)", () => {
   async function create(from: string, day?: string) {
-    if (from === "Add") {
-      await click("Add")
-      await click("New activity")
-    } else await click(from)
+    await click(from)
+    await click("New activity")
     await settle()
     const id = document.body.querySelector('[id^="new-activity"][id$="-title"]')!.id
     typeInto(field(id), "Tea")
@@ -463,11 +461,11 @@ describe("the Board and an activity just added (part 1)", () => {
     middle([], { view: "board" })
     await create("Add", "Day 2")
     expect(scrollTo).not.toHaveBeenCalled()
-    await create("Add an activity to Day 5")
+    await create("Add to Day 5")
     expect(makeActivity).toHaveBeenLastCalledWith(expect.objectContaining({ day: 5 }))
     expect(scrollTo).not.toHaveBeenCalled()
     // Sent to another day from there, it is somewhere to go.
-    await create("Add an activity to Day 5", "Day 7")
+    await create("Add to Day 5", "Day 7")
     expect(scrollTo).toHaveBeenCalledTimes(1)
   })
 
@@ -516,7 +514,7 @@ describe("Put back (part 2)", () => {
   const binned = (title: string, day: number | null) => ({ ...card(title, { day }), deletedAt: new Date().toISOString() })
   async function open(entries: object, patch: Partial<TripContextValue> = {}) {
     const onPutBack = vi.fn()
-    vi.mocked(loadBin).mockResolvedValue({ activities: [], notes: [], ...entries } as never)
+    vi.mocked(loadBin).mockResolvedValue({ activities: [], notes: [], repeats: [], ...entries } as never)
     draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={onPutBack} />, patch)
     await settle()
     await click("Put back")
@@ -632,8 +630,9 @@ describe("today in lists of days (parts 6 and 8)", () => {
       return new DOMRect(0, this.tagName === "SPAN" && day ? Number(day[1]) * 28 : 0, 200, 28)
     })
   }
+  // The days scroll in a box of their own, under the one to find a day in.
   const listBox = (row: string) =>
-    [...document.body.querySelectorAll<HTMLElement>('[data-slot="popover-content"] [data-slot="scroll-area-viewport"]')].find((box) => box.textContent?.includes(row))
+    [...document.body.querySelectorAll<HTMLElement>('[data-slot="popover-content"] [data-slot="scroll-area-viewport"]')].filter((box) => box.textContent?.includes(row)).at(-1)
 
   it("Jump to a day and Move to day open on it while the trip is on, and at the top before it", async () => {
     rowsOf28()
@@ -1380,7 +1379,7 @@ describe("right-click in Places (part 23)", () => {
     expect(menu()).toEqual([])
     expect(field("add-to-trip-trip").textContent).toBe("Paris")
     await click("Add to trip")
-    expect(addGoAgain).toHaveBeenLastCalledWith("Paris", "Sake", null)
+    expect(addGoAgain).toHaveBeenLastCalledWith("Paris", "Sake", { day: null, startTime: null })
     expect(navigate).toHaveBeenLastCalledWith({ to: "/trips/$tripId", params: { tripId: "Paris" }, search: { open: "copy" } })
     expect(field("add-to-trip-trip")).toBeNull()
   })
@@ -1440,7 +1439,7 @@ describe("Add to a trip starts on the last trip added to (part 25)", () => {
     await act(async () => button("Add to a trip", document.body.querySelector('[data-slot="popover-content"]')!)!.click())
     expect(field("add-many-to-trip-trip").textContent).toBe("Rome")
     await click("Add to trip")
-    expect(addManySavedPlaces).toHaveBeenCalledWith("Rome", ["Tea"], null)
+    expect(addManySavedPlaces).toHaveBeenCalledWith("Rome", ["Tea"], { day: null, startTime: null })
   })
 })
 

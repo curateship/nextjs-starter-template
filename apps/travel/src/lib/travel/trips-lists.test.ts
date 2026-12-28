@@ -46,6 +46,7 @@ const trip = (patch: Partial<TripListRow>): TripListRow => ({
   archived: false,
   deletedAt: null,
   activityCount: 0,
+  hasRepeats: false,
   rating: null,
   timeZone: null,
   createdAt: "2026-01-01T00:00:00.000Z",

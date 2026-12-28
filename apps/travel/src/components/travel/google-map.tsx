@@ -4,6 +4,7 @@ import { MapIcon } from "lucide-react"
 import { useIsAdmin } from "@/components/travel/use-is-admin"
 import { useTravelServices } from "@/components/travel/use-travel-services"
 import { ErrorRow } from "@/components/ui/error-row"
+import { pinLifts, timePin } from "@/lib/travel/map-pins"
 
 export type MapPin = {
   id: string
@@ -11,6 +12,8 @@ export type MapPin = {
   lng: number
   /** Shown on the pin, such as "1". */
   label?: string
+  /** The label is a time, such as "9:00", which is too wide for a circle (Travel features 9, part 140). */
+  time?: boolean
   /** Shown on hover. */
   title: string
   /** The pin's fill, a CSS colour. */
@@ -29,6 +32,8 @@ type MapOnScreen = {
   fitBounds: (bounds: unknown, padding?: number) => void
   setCenter: (point: { lat: number; lng: number }) => void
   setZoom: (zoom: number) => void
+  getZoom: () => number | undefined
+  addListener: (event: string, handler: () => void) => { remove: () => void }
 }
 
 type GoogleMaps = {
@@ -41,6 +46,7 @@ type GoogleMaps = {
       setZIndex: (zIndex: number | null) => void
     }
     Polyline: new (options: Record<string, unknown>) => { setMap: (map: unknown) => void }
+    Point: new (x: number, y: number) => unknown
     LatLngBounds: new () => { extend: (point: { lat: number; lng: number }) => void }
     SymbolPath: { CIRCLE: unknown }
   }
@@ -197,37 +203,56 @@ export function GoogleMap({
         })
       )
     }
-    const pinMarkers = shown.map((pin) => {
-      const icon = {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: 11,
-        fillColor: pin.color ?? "#2563eb",
-        fillOpacity: 1,
-        strokeColor: "#ffffff",
-        strokeWeight: 2,
-      }
+    const lifts = () => pinLifts(shown, map.getZoom() ?? PIN_ZOOM)
+    const timed = shown.some((pin) => pin.time)
+    let lift = timed ? lifts() : []
+    const iconOf = (index: number, open = false) => {
+      const pin = shown[index]
+      const look = { fillColor: pin.color ?? "#2563eb", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: open ? 3 : 2 }
+      if (!pin.time) return { ...look, path: google.maps.SymbolPath.CIRCLE, scale: open ? 17 : 11 }
+      const { path, middle } = timePin(pin.label ?? "", lift[index], open)
+      return { ...look, path, scale: 1, labelOrigin: new google.maps.Point(0, middle) }
+    }
+    // The label that stands lowest is in front, so the point of one above it never crosses its words.
+    const depthOf = (index: number) => (shown[index].time ? shown.length - lift[index] : null)
+    const pinMarkers = shown.map((pin, index) => {
       const marker = new google.maps.Marker({
         map,
         position: { lat: pin.lat, lng: pin.lng },
         title: pin.title,
         label: pin.label ? { text: pin.label, color: "#ffffff", fontSize: "11px", fontWeight: "600" } : undefined,
-        icon,
+        icon: iconOf(index),
+        zIndex: depthOf(index),
       })
       marker.addListener("click", () => onPickRef.current(pin.id))
       onMap.push(marker)
-      return { id: pin.id, marker, icon }
+      return { id: pin.id, marker }
     })
     let big: (typeof pinMarkers)[number] | undefined
     showOpen.current = (id) => {
       const next = pinMarkers.find((each) => each.id === id)
       if (next === big) return
-      big?.marker.setIcon(big.icon)
-      big?.marker.setZIndex(null)
-      next?.marker.setIcon({ ...next.icon, scale: 17, strokeWeight: 3 })
+      if (big) {
+        big.marker.setIcon(iconOf(pinMarkers.indexOf(big)))
+        big.marker.setZIndex(depthOf(pinMarkers.indexOf(big)))
+      }
+      if (next) next.marker.setIcon(iconOf(pinMarkers.indexOf(next), true))
       next?.marker.setZIndex(shown.length + 1)
       big = next
     }
     showOpen.current(openIdRef.current)
+    // Zooming brings the times together or apart, so the ones that stood higher come down.
+    const zoomed = timed
+      ? map.addListener("zoom_changed", () => {
+          const was = lift
+          lift = lifts()
+          pinMarkers.forEach((pin, index) => {
+            if (lift[index] === was[index]) return
+            pin.marker.setIcon(iconOf(index, pin === big))
+            if (pin !== big) pin.marker.setZIndex(depthOf(index))
+          })
+        })
+      : null
 
     // The map moves only when a pin came, went or changed place. A new name, number or colour leaves it be, and
     // with no pins left it stays where it was.
@@ -245,6 +270,7 @@ export function GoogleMap({
     fitted.current = places
     return () => {
       showOpen.current = null
+      zoomed?.remove()
       for (const each of onMap) each.setMap(null)
     }
   }, [drawn, pinsJson, linesJson])

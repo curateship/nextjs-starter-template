@@ -8,6 +8,7 @@ import { ActivityNotes } from "@/components/travel/activity-notes"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { ActivityPhotosRow } from "@/components/travel/activity-photos-row"
 import { BlendedBanner } from "@/components/travel/panel-bits"
+import { RepeatPanel } from "@/components/travel/repeat-panel"
 import { PhotoCreditLine } from "@/components/travel/unsplash-picker"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
@@ -18,6 +19,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { beenHereText } from "@/lib/travel/been-here"
 import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/travel/panel-gutter"
+import { repeatsOf } from "@/lib/travel/repeat-cards"
 import { cn } from "@/lib/utils"
 
 /**
@@ -35,6 +37,7 @@ import { cn } from "@/lib/utils"
 export function ActivityPanel({ activityId }: { activityId: string | undefined }) {
   const { page } = useTrip()
   const activity = activityId ? page.activities.find((item) => item.id === activityId) : undefined
+  if (!activity && activityId && repeatsOf(page).some((repeat) => activityId.startsWith(repeat.id))) return <RepeatPanel id={activityId} />
   if (!activity) {
     return (
       <>

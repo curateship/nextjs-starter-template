@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { id, photoCreditSchema } from "@/lib/travel/rules"
+import { id, MAX_CARD_PHOTOS, photoCreditSchema } from "@/lib/travel/rules"
 import { userPost } from "@/server/guards"
-import { MAX_CARD_PHOTOS, setActivityPhotos, type CardPhoto } from "@/server/travel/activity-photos"
+import { setActivityPhotos, type CardPhoto } from "@/server/travel/activity-photos"
 
 export type { ActivityPhoto, CardPhoto } from "@/server/travel/activity-photos"
 

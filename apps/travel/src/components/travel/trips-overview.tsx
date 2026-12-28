@@ -11,6 +11,7 @@ import { DayWeatherLine, TypicalWeatherLine, useTripWeatherRead } from "@/compon
 import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { TripsMap } from "@/components/travel/trips-map"
 import { TripsYearView } from "@/components/travel/trips-year-view"
+import { TodaysRepeatRows } from "@/components/travel/todays-repeats-widget"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { WorldMap } from "@/components/travel/world-map"
 import { Button } from "@/components/ui/button"
@@ -19,9 +20,11 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import {
+  loadTodaysRepeats,
   loadTripPlaces,
   loadTripsOverviewFigures,
   type OverviewCard,
+  type TodaysRepeats,
   type TripPlace,
   type TripsOverview as OverviewFigures,
 } from "@/lib/api/travel/trips-dashboard"
@@ -79,6 +82,11 @@ export function TripsOverview({
   const marks = useLoad(() => (needsSaved ? loadCountryMarks() : Promise.resolve(null)), getTravelErrorMessage, {
     keys: [needsSaved],
     remember: "trips-country-marks",
+  })
+  const needsRepeats = wants("todays-repeats")
+  const todaysRepeats = useLoad(() => (needsRepeats ? loadTodaysRepeats() : Promise.resolve(null)), getTravelErrorMessage, {
+    keys: [needsRepeats],
+    remember: "trips-todays-repeats",
   })
   const readOnly = useTravelOffline()
   // The colour changes at once, and goes back with the reason if it can't be saved.
@@ -148,6 +156,8 @@ export function TripsOverview({
         return <MoneyThisYearWidget read={figures} trips={trips} />
       case "next-money":
         return <NextMoneyWidget read={figures} trip={nextTrip} noTrip={noTrip} />
+      case "todays-repeats":
+        return <TodaysRepeatsWidget read={todaysRepeats} readOnly={readOnly} />
     }
   }
 
@@ -379,6 +389,32 @@ function CardsWidget({
               />
             ))}
             <MoreLine total={cards.length} />
+          </Scroll>
+        )
+      }}
+    </Loaded>
+  )
+}
+
+/** What repeats today, each with its Done tick. The names open the trip's Board on today with the repeat open. */
+function TodaysRepeatsWidget({ read, readOnly }: { read: ReturnType<typeof useLoad<TodaysRepeats | null>>; readOnly: boolean }) {
+  return (
+    <Loaded read={read}>
+      {({ onTrip, repeats }) => {
+        if (!onTrip) return <Quiet>No trip is on today.</Quiet>
+        if (!repeats.length) return <Quiet>Nothing repeats today.</Quiet>
+        return (
+          <Scroll>
+            <TodaysRepeatRows
+              repeats={repeats}
+              readOnly={readOnly}
+              onDone={(id, done) =>
+                read.setData((was) => was && { ...was, repeats: was.repeats.map((each) => (each.id === id ? { ...each, done } : each)) })
+              }
+              row={(repeat, line) => (
+                <OpenRow tripId={repeat.tripId} on={{ view: "board", open: repeat.id }} title={repeat.title} line={line || undefined} />
+              )}
+            />
           </Scroll>
         )
       }}

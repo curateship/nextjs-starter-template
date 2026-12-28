@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm"
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
 
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { droppedOrder, sortColumn } from "@/lib/travel/board"
@@ -6,8 +7,10 @@ import { alreadyOnTripMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
 import { spellTags } from "@/lib/travel/tags"
 import type {
+  CardTimes,
   CreateActivityInput,
   CreateTripInput,
+  DayHoursInput,
   UpdateActivityInput,
   UpdateTripInput,
 } from "@/lib/travel/schemas"
@@ -24,11 +27,15 @@ import {
   travelActivities,
   travelActivityTypes,
   travelTripNotes,
+  travelRepeats,
   travelTrips,
 } from "@/server/travel/schema"
+import type { Repeat } from "@/lib/travel/repeats"
 import { SKY_COVER } from "@/lib/notes/page-cover"
 import type { SavedView } from "@/lib/saved-views"
-import { readDayInfo } from "@/lib/travel/trip-days"
+import { hoursOfTrip, sameHours, spanOfHours } from "@/lib/travel/day-times"
+import { LATEST_END, readTripHours, type DayInfo, type HoursSpan } from "@/lib/travel/rules"
+import { describeDays, readDayInfo, stretchDescription } from "@/lib/travel/trip-days"
 import { countryAt } from "@/lib/travel/trips-lists"
 import { ALL_TRIPS_VIEW_SCREEN, shownTripViews, tripViewScreen } from "@/lib/travel/trip-views"
 import { deleteSavedViewsFor, listSavedViews } from "@/server/saved-views"
@@ -38,6 +45,8 @@ import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { listTripPhotos, type ActivityPhoto } from "@/server/travel/activity-photos"
 import { listBeenHere, type BeenHere } from "@/server/travel/been-here"
 import { savedActivityIds } from "@/server/travel/held-places"
+import { bringRepeats } from "@/server/travel/repeats-from-last-trip"
+import { countRepeatBin, listRepeats } from "@/server/travel/repeats"
 import { NOTE_ORDER } from "@/server/travel/trip-notes"
 import { isTimeZone } from "@/server/travel/weather"
 
@@ -63,6 +72,8 @@ export type TripListRow = {
   /** When the trip went into the bin, or null (Travel features part 8). */
   deletedAt: string | null
   activityCount: number
+  /** Whether Copy trip asks to bring its repeats (Travel features 9, part 34). */
+  hasRepeats: boolean
   /** The average of the stars given to its cards, or null with none rated (the Trips table's Rating column). */
   rating: number | null
   timeZone: string | null
@@ -110,6 +121,8 @@ export type TripPage = {
   views: SavedView[]
   /** Each card's photos after its first, in its row's order (Travel features 3, part 5). */
   photos: ActivityPhoto[]
+  /** Every repeat, oldest first, with the days that differ (Travel features 9, stage 2). Read it with `repeatsOf`. */
+  repeats?: Repeat[]
   /** Cards whose place was done on another trip (Travel features 3, part 10). */
   beenHere: BeenHere[]
   /** Cards whose place is already in Saved places. */
@@ -177,6 +190,7 @@ export async function loadTripsPage(userId: string, database: CustomShellDb = db
       .select({
         trip: travelTrips,
         activityCount: sql<number>`count(${travelActivities.id}) filter (where ${travelActivities.deletedAt} is null)`.mapWith(Number),
+        hasRepeats: sql<boolean>`exists (select 1 from ${travelRepeats} where ${travelRepeats.tripId} = ${travelTrips.id} and ${travelRepeats.deletedAt} is null)`,
         rating: sql<number | null>`avg(${travelActivities.rating}) filter (where ${travelActivities.deletedAt} is null and ${travelActivities.rating} is not null)`.mapWith(
           (value: string | null) => (value === null ? null : Math.round(Number(value) * 10) / 10)
         ),
@@ -192,7 +206,7 @@ export async function loadTripsPage(userId: string, database: CustomShellDb = db
   const countryOf = (trip: TripRow) => (trip.destination && looked(trip) ? trip.destinationCountry : null)
   return {
     countriesDue: rows.some(({ trip }) => trip.destination && !looked(trip)),
-    trips: rows.map(({ trip, activityCount, rating }) => ({
+    trips: rows.map(({ trip, activityCount, hasRepeats, rating }) => ({
       id: trip.id,
       name: trip.name,
       destination: trip.destination,
@@ -208,6 +222,7 @@ export async function loadTripsPage(userId: string, database: CustomShellDb = db
       archived: trip.archivedAt !== null,
       deletedAt: trip.deletedAt?.toISOString() ?? null,
       activityCount,
+      hasRepeats,
       rating,
       timeZone: trip.timeZone,
       createdAt: trip.createdAt.toISOString(),
@@ -215,41 +230,57 @@ export async function loadTripsPage(userId: string, database: CustomShellDb = db
   }
 }
 
+/** The hours of the trip this person made last, which a new one starts with (Travel features 9, part 83). The sample isn't theirs. */
+async function lastHours(userId: string, database: CustomShellDb) {
+  const [last] = await database
+    .select({ hours: travelTrips.hours })
+    .from(travelTrips)
+    .where(and(eq(travelTrips.ownerUserId, userId), eq(travelTrips.isSample, false)))
+    .orderBy(desc(travelTrips.createdAt))
+    .limit(1)
+  return readTripHours(last ?? {})
+}
+
 export async function createTrip(userId: string, input: CreateTripInput, database: CustomShellDb = db) {
   const at = now()
   const id = uuid()
-  await database.insert(travelTrips).values({
-    id,
-    ownerUserId: userId,
-    name: input.name,
-    destination: input.destination || null,
-    days: input.days,
-    startDate: input.startDate,
-    currency: input.currency,
-    timeZone: null,
-    budgetCents: null,
-    status: "planning",
-    coverUrl: null,
-    coverCredit: null,
-    coverImages: [],
-    dayInfo: Array.from({ length: input.days }, () => ({ note: "" })),
-    description: "",
-    descriptionLocked: false,
-    travelMode: "walk",
-    tags: [],
-    calendarToken: null,
-    isSample: false,
-    archivedAt: null,
-    deletedAt: null,
-    createdAt: at,
-    updatedAt: at,
+  const hours = await lastHours(userId, database)
+  await database.transaction(async (tx) => {
+    await tx.insert(travelTrips).values({
+      id,
+      ownerUserId: userId,
+      name: input.name,
+      destination: input.destination || null,
+      days: input.days,
+      startDate: input.startDate,
+      currency: input.currency,
+      timeZone: null,
+      budgetCents: null,
+      status: "planning",
+      coverUrl: null,
+      coverCredit: null,
+      coverImages: [],
+      dayInfo: Array.from({ length: input.days }, () => ({ note: "" })),
+      hours,
+      description: "",
+      descriptionLocked: false,
+      travelMode: "walk",
+      tags: [],
+      calendarToken: null,
+      isSample: false,
+      archivedAt: null,
+      deletedAt: null,
+      createdAt: at,
+      updatedAt: at,
+    })
+    await bringRepeats(userId, { id, currency: input.currency }, input.repeatIds ?? [], tx)
   })
   return { id }
 }
 
 export async function loadTripPage(userId: string, tripId: string, database: CustomShellDb = db): Promise<TripPage> {
   const trip = await requireTrip(userId, tripId, database)
-  const [activities, types, notes, bin, notesInBin, everyTripViews, thisTripViews, photos, tagged] = await Promise.all([
+  const [activities, types, notes, bin, notesInBin, everyTripViews, thisTripViews, photos, tagged, repeats, repeatsInBin] = await Promise.all([
     database
       .select()
       .from(travelActivities)
@@ -277,6 +308,8 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
       .select({ tags: travelTrips.tags })
       .from(travelTrips)
       .where(and(eq(travelTrips.ownerUserId, userId), isNull(travelTrips.deletedAt))),
+    listRepeats(tripId, database),
+    countRepeatBin(tripId, database),
   ])
   const [beenHere, savedIds] = await Promise.all([
     listBeenHere(userId, tripId, activities, database),
@@ -293,9 +326,10 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
       createdAt: note.createdAt.toISOString(),
       updatedAt: note.updatedAt.toISOString(),
     })),
-    binCount: (bin[0]?.value ?? 0) + (notesInBin[0]?.value ?? 0),
+    binCount: (bin[0]?.value ?? 0) + (notesInBin[0]?.value ?? 0) + repeatsInBin,
     views: shownTripViews(everyTripViews, thisTripViews),
     photos,
+    repeats,
     beenHere,
     savedIds,
     tagsInUse: [...new Set(tagged.flatMap((row) => row.tags))].sort((a, b) => a.localeCompare(b)),
@@ -304,6 +338,11 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
 
 function checkTimeZone(timeZone: string | null | undefined) {
   if (timeZone && !isTimeZone(timeZone)) throw new Error(TRAVEL_ERRORS.unknownTimeZone)
+}
+
+/** An end that isn't after the start is the next morning, which goes to 6:00 AM (Travel features 9, part 77). */
+function checkHours(hours: HoursSpan) {
+  if (spanOfHours(hours).end > LATEST_END) throw new Error(TRAVEL_ERRORS.hoursEndFirst)
 }
 
 /**
@@ -340,8 +379,15 @@ export async function updateTrip(userId: string, input: UpdateTripInput, databas
   }
   checkTimeZone(input.timeZone)
   const cover = await checkedCover(userId, trip, input, database)
-  const { tripId, coverUrl: _url, coverCredit: _credit, coverImages: _images, ...patch } = input
-  const values: Partial<TripRow> = { ...patch, ...cover, updatedAt: now() }
+  const { tripId, coverUrl: _url, coverCredit: _credit, coverImages: _images, hours, ...patch } = input
+  const values: PgUpdateSetSource<typeof travelTrips> = { ...patch, ...cover, updatedAt: now() }
+  if (hours) {
+    const next = { ...readTripHours(trip), ...hours }
+    checkHours(next)
+    if (next.weekend) checkHours(next.weekend)
+    // Only what changed is written, so From and To picked quickly one after the other both hold.
+    values.hours = sql`${travelTrips.hours} || ${JSON.stringify(hours)}::jsonb`
+  }
   // A time zone set in Trip settings is the person's own, so a new destination never changes it.
   if (patch.timeZone !== undefined) values.timeZoneGuessed = false
   if (patch.tags) {
@@ -357,16 +403,50 @@ export async function updateTrip(userId: string, input: UpdateTripInput, databas
 
 export async function setDayInfo(
   userId: string,
-  input: { tripId: string; day: number; note: string },
+  input: { tripId: string; day: number; note: string; only?: boolean },
   database: CustomShellDb = db
 ) {
   const trip = await requireTrip(userId, input.tripId, database)
   if (input.day > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
-  const dayInfo = readDayInfo(trip)
-  dayInfo[input.day - 1] = { note: input.note }
-  await database.update(travelTrips).set({ dayInfo, updatedAt: now() }).where(eq(travelTrips.id, trip.id))
+  await changeDayInfo(trip.id, database, (dayInfo) => describeDays(dayInfo, input.day, input.note, input.only))
 }
 
+/** Shows a day's description on every day to `last`, or on fewer days when that is sooner (Travel features 9, parts 104 and 105). */
+export async function shareDescription(userId: string, input: { tripId: string; day: number; last: number }, database: CustomShellDb = db) {
+  const trip = await requireTrip(userId, input.tripId, database)
+  if (Math.max(input.day, input.last) > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
+  await changeDayInfo(trip.id, database, (dayInfo) => stretchDescription(dayInfo, input.day, input.last, uuid()))
+}
+
+/**
+ * Gives a day hours of its own, or every day of a stretch the same ones
+ * (Travel features 9, parts 74 and 76). A day given the hours it would have
+ * anyway has none of its own, so it follows the trip's again.
+ */
+export async function setDayHours(userId: string, input: DayHoursInput, database: CustomShellDb = db) {
+  const { id, days } = await requireTrip(userId, input.tripId, database)
+  if (input.first > input.last || input.last > days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
+  await changeDayInfo(id, database, (dayInfo, trip) => {
+    const { usual } = hoursOfTrip(trip)
+    return dayInfo.map((info, index) => {
+      const day = index + 1
+      if (day < input.first || day > input.last) return info
+      const { hours: was, ...rest } = info
+      if (!input.hours) return rest
+      const hours = { ...(was ?? usual(day)), ...input.hours }
+      checkHours(hours)
+      return sameHours(hours, usual(day)) ? rest : { ...rest, hours }
+    })
+  })
+}
+
+/** Changes the days' descriptions and hours, one save at a time, so two quick ones don't undo each other. */
+async function changeDayInfo(tripId: string, database: CustomShellDb, change: (dayInfo: DayInfo[], trip: TripRow) => DayInfo[]) {
+  await database.transaction(async (tx) => {
+    const [trip] = await tx.select().from(travelTrips).where(eq(travelTrips.id, tripId)).for("update")
+    await tx.update(travelTrips).set({ dayInfo: change(readDayInfo(trip), trip), updatedAt: now() }).where(eq(travelTrips.id, tripId))
+  })
+}
 
 /**
  * Delete puts a trip in the bin with everything on it (Tyler, 3 Nov 2026: "A
@@ -434,7 +514,7 @@ async function columnCards(tripId: string, day: number | null, database: Pick<Cu
 }
 
 /** The ids of one column's cards, in their saved order. */
-async function columnIds(tripId: string, day: number | null, database: Pick<CustomShellDb, "select">) {
+export async function columnIds(tripId: string, day: number | null, database: Pick<CustomShellDb, "select">) {
   return (await columnCards(tripId, day, database)).map((card) => card.id)
 }
 
@@ -446,13 +526,16 @@ async function countActivities(tripId: string, database: Pick<CustomShellDb, "se
   return row?.value ?? 0
 }
 
+/** One more card doesn't fit once the trip holds 500. */
+export async function refuseFullTrip(tripId: string, database: Pick<CustomShellDb, "select">) {
+  if ((await countActivities(tripId, database)) >= MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
+}
+
 export async function createActivity(userId: string, input: CreateActivityInput, database: CustomShellDb = db) {
   const trip = await requireTrip(userId, input.tripId, database)
   if (input.day !== null && input.day > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
   await checkTypeId(userId, input.typeId, database)
-  if ((await countActivities(trip.id, database)) >= MAX_ACTIVITIES) {
-    throw new Error(TRAVEL_ERRORS.tooManyActivities)
-  }
+  await refuseFullTrip(trip.id, database)
   const at = now()
   const id = uuid()
   const position = (await columnIds(trip.id, input.day, database)).length
@@ -464,6 +547,7 @@ export async function createActivity(userId: string, input: CreateActivityInput,
     title: input.title,
     typeId: input.typeId ?? null,
     startTime: input.startTime ?? null,
+    durationMinutes: input.durationMinutes ?? null,
     costCents: input.costCents ?? null,
   })
   await touchTrip(trip.id, database)
@@ -490,6 +574,8 @@ export function blankActivity(tripId: string, at: Date): Omit<ActivityRow, "id" 
     rating: null,
     goAgain: false,
     mustDo: false,
+    locked: false,
+    overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     deletedAt: null,
@@ -546,11 +632,12 @@ export async function updateActivity(userId: string, input: UpdateActivityInput,
  * their place in the day (`droppedOrder`), so a stale screen can never move
  * someone else's card or lose one. `group` is every ticked card dragged
  * together (Travel features 6, part 6); ids in it that aren't live cards on
- * the same trip are ignored.
+ * the same trip are ignored. `times` are the start times they were dropped
+ * on, in the same save (Travel features 9, part 49).
  */
 export async function moveActivity(
   userId: string,
-  input: { activityId: string; day: number | null; order: string[]; group?: string[] },
+  input: { activityId: string; day: number | null; order: string[]; group?: string[]; times?: CardTimes },
   database: CustomShellDb = db
 ) {
   const { activity, trip } = await requireActivity(userId, input.activityId, database)
@@ -571,6 +658,7 @@ export async function moveActivity(
       .update(travelActivities)
       .set({ day: input.day, updatedAt: now() })
       .where(inArray(travelActivities.id, group))
+    await writeTimes(trip.id, (input.times ?? []).filter((each) => group.includes(each.activityId)), tx)
     await writePositions(target, tx)
     for (const day of new Set(moving.map((card) => card.day))) {
       if (day !== input.day) await writePositions(await columnIds(trip.id, day, tx), tx)
@@ -582,6 +670,24 @@ export async function moveActivity(
 export async function writePositions(ids: string[], database: Pick<CustomShellDb, "update">) {
   for (const [position, id] of ids.entries()) {
     await database.update(travelActivities).set({ position }).where(eq(travelActivities.id, id))
+  }
+}
+
+/** Gives cards of one trip the start times picked for them. A locked card keeps its own, and a card with a time has no part of the day. */
+export async function writeTimes(tripId: string, times: CardTimes, database: Pick<CustomShellDb, "update">) {
+  const at = now()
+  for (const { activityId, startTime } of times) {
+    await database
+      .update(travelActivities)
+      .set({ startTime, ...(startTime ? { dayPart: null } : {}), updatedAt: at })
+      .where(
+        and(
+          eq(travelActivities.id, activityId),
+          eq(travelActivities.tripId, tripId),
+          eq(travelActivities.locked, false),
+          isNull(travelActivities.deletedAt)
+        )
+      )
   }
 }
 

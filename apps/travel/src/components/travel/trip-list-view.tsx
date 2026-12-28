@@ -10,38 +10,46 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core"
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
-import { CheckIcon, ChevronDownIcon, CircleCheckIcon, CircleIcon, GripVerticalIcon, PlusIcon } from "lucide-react"
+import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { ChevronDownIcon, PlusIcon } from "lucide-react"
 
-import { MustDoMark } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
-import { CardMenu, DragCount } from "@/components/travel/board-card"
-import { dayLabel } from "@/components/travel/new-activity"
+import { DragCount } from "@/components/travel/board-card"
+import { CardMenu } from "@/components/travel/card-menu"
+import { DayTick } from "@/components/travel/day-column"
+import { PickedTime } from "@/components/travel/day-times"
+import { FROM_TIME, type NewActivity } from "@/components/travel/new-activity"
+import { useRepeatMenu } from "@/components/travel/repeat-menu"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
+import { ActivityRow, FreeTimeRow, readFreeDrop, RepeatsRow } from "@/components/travel/trip-list-rows"
 import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
-import { useDoneTick } from "@/components/travel/use-done-tick"
+import { useDayLabel } from "@/components/travel/use-day-label"
+import { useDayPlan } from "@/components/travel/use-day-plan"
+import type { PickedTimeRow } from "@/components/travel/use-day-times"
+import type { TickedDays } from "@/components/travel/use-selected-days"
 import { useDropped } from "@/components/travel/use-dropped"
-import { useLongPress } from "@/components/travel/use-long-press"
-import { useSaveActivity } from "@/components/travel/use-save-activity"
+import { useMinute } from "@/components/travel/use-minute"
 import {
   SelectAllTableHead,
   SortableTableHeader,
   type SortableColumn,
 } from "@/components/shared/sortable-table-header"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableGroupRow, TableRow } from "@/components/ui/table"
 import type { Activity } from "@/lib/api/travel/trips"
-import { boardColumns, columnKey, draggedCards, formatWhen, placeCards } from "@/lib/travel/board"
-import { todaysDay } from "@/lib/travel/dates"
+import { boardColumns, columnKey, dayOfColumn, draggedCards, placeCards, withRepeats } from "@/lib/travel/board"
+import { minutesInto, todaysDay } from "@/lib/travel/dates"
+import { timeOfMinutes } from "@/lib/travel/day-hours"
+import { freeStretches, withFreeTime, type Span } from "@/lib/travel/day-times"
 import { landingColumn, scrollBoxTo, type DayJump } from "@/lib/travel/landing"
+import { dropTimes } from "@/lib/travel/move-times"
+import { foundRepeats, isRepeatCard, type RepeatCard } from "@/lib/travel/repeat-cards"
 import { daysShowing } from "@/lib/travel/trip-days"
 import { listFoldsKey } from "@/lib/travel/panel-keys"
-import { formatMoney } from "@/lib/travel/rules"
 import type { ListOrder } from "@/lib/travel/trip-search"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 /** "order" is the day's own order, the board's; the rest are columns. */
@@ -55,10 +63,21 @@ const COLUMNS: SortableColumn<Column>[] = [
 ]
 
 const HEADING_DROP = "heading:"
-const NO_TYPE = "none"
+const NO_REPEATS: readonly RepeatCard[] = []
 
-/** One day's rows as shown, and how many more the search or a filter hides. */
-type Group = { key: string; day: number | null; label: string; rows: Activity[]; hidden: number }
+/**
+ * One day's rows as shown, its repeats and its free time among them in `drawn`, and how many more the search or a
+ * filter hides. Two repeats or more are in `repeats` instead, in a row of their own.
+ */
+type Group = {
+  key: string
+  day: number | null
+  label: string
+  rows: Activity[]
+  drawn: (Activity | RepeatCard | Span)[]
+  repeats: RepeatCard[]
+  hidden: number
+}
 
 /**
  * The List tab (task part 18): every activity as a row, grouped under its
@@ -78,7 +97,12 @@ type Group = { key: string; day: number | null; label: string; rows: Activity[];
  * - Mass select, from the ⋮ or a row's right-click, shows tick boxes and, in
  *   the day's order, drag handles: a row dropped under another day moves there,
  *   and dragging a ticked row moves every ticked row (Travel features 6, part 6);
- * - a row's right-click is the board card's menu.
+ * - a row's right-click is the board card's menu;
+ * - a repeat is a row on each day it runs, which isn't ticked or dragged
+ *   (Travel features 9, part 11), and two or more on a day are one row that
+ *   opens (part 138);
+ * - while the times show, each stretch of a day with nothing on is a row too,
+ *   which adds an activity then and takes a dropped row (parts 136 and 137).
  *
  * Project's status, priority, person and due columns have no trip
  * counterpart, so they are left out. The count after a day's name stays out
@@ -86,41 +110,59 @@ type Group = { key: string; day: number | null; label: string; rows: Activity[];
  */
 export function TripListView({
   activities: shown,
+  repeats: shownRepeats = NO_REPEATS,
   newActivity,
   actions,
   selecting,
   selected,
   onToggleSelected,
+  tickedDays,
   onSelectMany,
   onMassSelect,
   hideEmpty = false,
+  foundDays,
   hidePast = false,
+  pickedDays,
+  showsTimes,
+  showsFound = false,
   jump,
   sort,
   direction,
   onSort,
 }: {
   activities: Activity[]
+  repeats?: readonly RepeatCard[]
   /** Filter's Empty days is on Hide (Travel features 8, part 8). */
   hideEmpty?: boolean
+  /** The days a search found by their description alone (Travel features 9, part 107). */
+  foundDays?: ReadonlySet<number>
   /** The header's ⋮ hides the days that have passed. */
   hidePast?: boolean
+  /** The days Free time and Weekday in Filter leave, or null with neither set. */
+  pickedDays?: ReadonlySet<number> | null
+  /** Whether a day lists its free time, as on the Board. Left off while a search or a filter is on. */
+  showsTimes?: (day: number) => boolean
+  /** A search or a filter is on, so a day's repeats start open: what it found is never folded out of sight. */
+  showsFound?: boolean
   jump: DayJump
   /** The column sorted by, and which way. The trip page's address holds them (Travel polish 7, part 4). */
   sort: Column
   direction: "asc" | "desc"
   onSort: (sort: Column, direction: "asc" | "desc") => void
-  /** The New activity dropdown, opened from a heading's "+" already set to its day. */
-  newActivity: (key: string, day: number | null, trigger: React.ReactNode) => React.ReactNode
+  /** The New activity dropdown, opened from a heading's "+" already set to its day, or from free time at its start. */
+  newActivity: NewActivity
   actions: BoardActions
   selecting: boolean
   selected: ReadonlySet<string>
   onToggleSelected: (id: string) => void
+  /** The days ticked by their headings (Travel features 9, part 149). */
+  tickedDays?: TickedDays
   /** Ticks every id given, or clears them when every one is already ticked. */
   onSelectMany: (ids: string[]) => void
   /** Mass select on or off from a row's right-click, that row ticked as it comes on. */
   onMassSelect?: (tickId?: string) => void
 }) {
+  const dayLabel = useDayLabel()
   const { page, typesById, openActivity, openActivityId, landOn, readOnly } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
@@ -128,6 +170,7 @@ export function TripListView({
   const toggleSort = (column: Column) => onSort(column, column === sort && direction === "asc" ? "desc" : "asc")
   const folds = useRememberedFolds(listFoldsKey(trip.id))
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
+  const { actions: repeatActions, openMenu: openRepeatMenu, menu: repeatMenu } = useRepeatMenu()
   const [held, setHeld] = React.useState<{ activity: Activity; group: string[] } | null>(null)
   // Every card on the trip, the rows just dropped already in their new places, as on the board.
   const { activities: all, hold } = useDropped(page)
@@ -140,15 +183,52 @@ export function TripListView({
   const canSelect = selecting && !readOnly
   const canDrag = canSelect && sort === "order" && direction === "asc" && !actions.busy
 
+  const plan = useDayPlan()
+  const now = useMinute()
+  const inOrder = sort === "order" && direction === "asc"
+  /** A day's free stretches, today's from now on, while the List is in the days' order. */
+  const freeOn = React.useCallback(
+    (day: number): Span[] => {
+      if (!inOrder || !showsTimes?.(day)) return []
+      const hours = plan.hoursOn(day)
+      const gone = now && minutesInto(trip, day, hours.end, now)
+      const start = gone === null || gone <= hours.start ? hours.start : hours.start + Math.ceil((gone - hours.start) / hours.step) * hours.step
+      return freeStretches(plan.taken(day), { ...hours, start })
+    },
+    [inOrder, now, plan, showsTimes, trip]
+  )
+  const [picked, setPicked] = React.useState<PickedTimeRow | null>(null)
+  // The days whose repeats do the other thing than the rest: open, or shut while a search or a filter has found some.
+  const [flipped, setFlipped] = React.useState<ReadonlySet<string>>(new Set())
+  const repeatsKey = (key: string) => `${showsFound ? "found" : "all"} ${key}`
+  const repeatsOpen = (key: string) => flipped.has(repeatsKey(key)) !== showsFound
+  const toggleRepeats = (key: string) =>
+    setFlipped((was) => {
+      const next = new Set(was)
+      if (!next.delete(repeatsKey(key))) next.add(repeatsKey(key))
+      return next
+    })
+
   const groups = React.useMemo<Group[]>(() => {
     const columns = boardColumns(trip.days, activities)
     const whole = boardColumns(trip.days, all)
     const rowsOf = (key: string) => {
       const rows = columns.get(key) ?? []
-      return { rows: sorted(rows), hidden: (whole.get(key)?.length ?? 0) - rows.length }
+      const drawn = sorted(withRepeats(rows, shownRepeats.filter((card) => columnKey(card.day) === key)))
+      const own = drawn.filter((row): row is Activity => !isRepeatCard(row))
+      const repeats = drawn.filter(isRepeatCard)
+      // Two times a day is one repeat, so by itself it shows as it is.
+      const folds = new Set(repeats.map((card) => card.repeat.seriesId)).size > 1
+      const day = dayOfColumn(key)
+      return {
+        rows: own,
+        drawn: withFreeTime<Activity | RepeatCard>(folds ? own : drawn, day === null ? [] : freeOn(day)),
+        repeats: folds ? repeats : [],
+        hidden: (whole.get(key)?.length ?? 0) - rows.length,
+      }
     }
     const sign = direction === "asc" ? 1 : -1
-    const sorted = (rows: Activity[]) =>
+    const sorted = (rows: (Activity | RepeatCard)[]) =>
       sort === "order"
         ? direction === "asc"
           ? rows
@@ -164,14 +244,14 @@ export function TripListView({
             const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
             return order * sign || a.title.localeCompare(b.title)
           })
-    const days = daysShowing(trip.days, activities, { hideEmpty, hidePast, today }).map((day) => ({
+    const days = daysShowing(trip.days, [...activities, ...foundRepeats(shownRepeats)], { hideEmpty, hidePast, today, foundDays, picked: pickedDays }).map((day) => ({
       key: columnKey(day),
       day,
       label: dayLabel(day, trip.startDate, today),
       ...rowsOf(columnKey(day)),
     }))
     return [...days, { key: columnKey(null), day: null, label: "Ideas", ...rowsOf(columnKey(null)) }]
-  }, [activities, all, direction, hideEmpty, hidePast, sort, today, trip.days, trip.startDate, typesById])
+  }, [activities, all, dayLabel, direction, foundDays, freeOn, hideEmpty, hidePast, pickedDays, shownRepeats, sort, today, trip.days, trip.startDate, typesById])
 
   // The List opens on the open activity's day, or today's, read once so a click or a drag never moves it
   // (Travel polish 5, part 22). A frame later, once the folded days are read, so the rows above are their real height.
@@ -220,6 +300,21 @@ export function TripListView({
     const over = event.over ? String(event.over.id) : null
     const activity = byId.get(activityId)
     if (!over || !activity) return
+    const free = readFreeDrop(over)
+    if (free) {
+      const ids = held ? held.group : [activityId]
+      const { times, line } = dropTimes(
+        ids.flatMap((id) => byId.get(id) ?? []),
+        free.start,
+        plan.taken(free.day).filter((other) => !ids.includes(other.id)),
+        plan.hoursOn(free.day).end
+      )
+      const order = [...all.filter((card) => card.day === free.day && !ids.includes(card.id)).map((card) => card.id), ...ids]
+      const cards = placeCards(all, activityId, free.day, order, ids, times)
+      if (cards) hold({ cards }, () => actions.moveTo(activity, free.day, order, ids, times))
+      if (line) showErrorToast(line)
+      return
+    }
     const toKey = over.startsWith(HEADING_DROP) ? over.slice(HEADING_DROP.length) : over.split("|")[0]
     const target = groups.find((group) => group.key === toKey)
     if (!target) return
@@ -239,6 +334,20 @@ export function TripListView({
     const cards = placeCards(all, activityId, target.day, order, group)
     if (cards) hold({ cards }, () => actions.moveTo(activity, target.day, order, group))
   }
+
+  const repeatRow = (card: RepeatCard, key: string, inset = false) => (
+    <ActivityRow
+      key={card.id}
+      dragId={`${key}|${card.id}`}
+      activity={card}
+      inset={inset}
+      open={card.id === openActivityId}
+      canSelect={canSelect}
+      onOpen={() => openActivity(card.id)}
+      onDone={() => repeatActions.setDays(card.repeat.id, [card.run!], { done: !card.done })}
+      onMenu={openRepeatMenu && ((at) => openRepeatMenu(card, at))}
+    />
+  )
 
   return (
     <ScrollArea ref={area} className="min-h-0 flex-1" viewportClassName="h-full">
@@ -286,6 +395,11 @@ export function TripListView({
                     colSpan={colSpan}
                     dropZone={Boolean(held)}
                     onToggle={() => folds.toggle(group.key)}
+                    tick={
+                      selecting && tickedDays && group.day !== null ? (
+                        <DayTick day={group.day} ticked={tickedDays.days.includes(group.day)} onToggle={() => tickedDays.toggle(group.day!)} />
+                      ) : null
+                    }
                   >
                     {readOnly
                       ? null
@@ -314,7 +428,24 @@ export function TripListView({
                       <ChevronDownIcon className={cn("size-3.5 transition-transform", folded && "-rotate-90")} />
                     </Button>
                   </DayHeading>
-                  {folded ? null : group.rows.length === 0 ? (
+                  {!folded && group.day !== null && foundDays?.has(group.day) ? (
+                    <TableRow>
+                      <TableCell colSpan={colSpan} className="py-1.5 text-xs text-muted-foreground">
+                        Found by its description
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                  {!folded && group.repeats.length ? (
+                    <RepeatsRow
+                      label={group.label}
+                      count={new Set(group.repeats.map((card) => card.repeat.seriesId)).size}
+                      open={repeatsOpen(group.key)}
+                      colSpan={colSpan}
+                      onToggle={() => toggleRepeats(group.key)}
+                    />
+                  ) : null}
+                  {!folded && repeatsOpen(group.key) ? group.repeats.map((card) => repeatRow(card, group.key, true)) : null}
+                  {folded || (group.repeats.length && !group.drawn.length && !group.hidden) ? null : group.drawn.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={colSpan} className="py-1.5 text-xs text-muted-foreground">
                         {group.hidden ? `${group.hidden} hidden by the filter` : "Nothing planned"}
@@ -322,22 +453,39 @@ export function TripListView({
                     </TableRow>
                   ) : (
                     <SortableContext items={group.rows.map((row) => `${group.key}|${row.id}`)} strategy={verticalListSortingStrategy}>
-                      {group.rows.map((activity) => (
-                        <ActivityRow
-                          key={activity.id}
-                          dragId={`${group.key}|${activity.id}`}
-                          activity={activity}
-                          open={activity.id === openActivityId}
-                          canSelect={canSelect}
-                          canDrag={canDrag}
-                          dragged={held?.group.includes(activity.id)}
-                          ticked={selected.has(activity.id)}
-                          onTick={() => onToggleSelected(activity.id)}
-                          onOpen={() => openActivity(activity.id)}
-                          actions={actions}
-                          onMenu={readOnly ? undefined : (at) => setMenu({ id: activity.id, at })}
-                        />
-                      ))}
+                      {group.drawn.map((activity) =>
+                        "start" in activity ? (
+                          <FreeTimeRow
+                            key={`free ${activity.start}`}
+                            day={group.day!}
+                            label={group.label}
+                            stretch={activity}
+                            colSpan={colSpan}
+                            dropZone={Boolean(held)}
+                            onPick={(row) => {
+                              setPicked({ day: group.day!, minutes: activity.start, row, box: row.getBoundingClientRect() })
+                              newActivity.open(FROM_TIME, group.day, timeOfMinutes(activity.start))
+                            }}
+                          />
+                        ) : isRepeatCard(activity) ? (
+                          repeatRow(activity, group.key)
+                        ) : (
+                          <ActivityRow
+                            key={activity.id}
+                            dragId={`${group.key}|${activity.id}`}
+                            activity={activity}
+                            open={activity.id === openActivityId}
+                            canSelect={canSelect}
+                            canDrag={canDrag}
+                            dragged={held?.group.includes(activity.id)}
+                            ticked={selected.has(activity.id)}
+                            onTick={() => onToggleSelected(activity.id)}
+                            onOpen={() => openActivity(activity.id)}
+                            onDone={() => actions.setField(activity, { done: !activity.done })}
+                            onMenu={readOnly ? undefined : (at) => setMenu({ id: activity.id, at })}
+                          />
+                        )
+                      )}
                       {group.hidden ? (
                         <TableRow>
                           <TableCell colSpan={colSpan} className="py-1.5 text-xs text-muted-foreground">
@@ -363,6 +511,8 @@ export function TripListView({
         </DragOverlay>
       </DndContext>
       <ScrollBar orientation="horizontal" />
+      {picked ? newActivity(FROM_TIME, picked.day, <PickedTime picked={picked} />) : null}
+      {repeatMenu}
       {menu && menuActivity ? (
         <CardMenu
           key={menu.id + menu.at.x + menu.at.y}
@@ -392,6 +542,7 @@ function DayHeading({
   colSpan,
   dropZone,
   onToggle,
+  tick,
   children,
 }: {
   groupKey: string
@@ -399,6 +550,8 @@ function DayHeading({
   colSpan: number
   dropZone: boolean
   onToggle: () => void
+  /** The day's tick box, before its name. */
+  tick: React.ReactNode
   children: React.ReactNode
 }) {
   const { setNodeRef } = useDroppable({ id: `${HEADING_DROP}${groupKey}`, disabled: !dropZone })
@@ -408,7 +561,16 @@ function DayHeading({
       data-day-heading={groupKey}
       colSpan={colSpan}
       inset="1rem"
-      label={label}
+      label={
+        tick ? (
+          <span className="flex items-center gap-2">
+            {tick}
+            {label}
+          </span>
+        ) : (
+          label
+        )
+      }
       className="cursor-pointer select-none [&>td]:py-2.5 [&>td]:text-sm [&>td]:text-muted-foreground"
       onClick={(event) => {
         const target = event.target
@@ -418,178 +580,5 @@ function DayHeading({
     >
       {children}
     </TableGroupRow>
-  )
-}
-
-function ActivityRow({
-  dragId,
-  activity,
-  open,
-  canSelect,
-  canDrag,
-  dragged,
-  ticked,
-  onTick,
-  onOpen,
-  actions,
-  onMenu,
-}: {
-  dragId: string
-  activity: Activity
-  open: boolean
-  canSelect: boolean
-  canDrag: boolean
-  /** One of the ticked rows a drag is moving. */
-  dragged?: boolean
-  ticked: boolean
-  onTick: () => void
-  onOpen: () => void
-  actions: BoardActions
-  onMenu?: (at: { x: number; y: number }) => void
-}) {
-  const { page, typesById, readOnly } = useTrip()
-  const type = typeOf(activity, typesById)
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-    id: dragId,
-    disabled: !canDrag,
-  })
-  const style: React.CSSProperties | undefined = transform ? { transform: `translate3d(0, ${transform.y}px, 0)`, transition } : undefined
-  const { done, saving, press } = useDoneTick(activity.done, () => actions.setField(activity, { done: !activity.done }))
-  const longPress = useLongPress(onMenu)
-  return (
-    <TableRow
-      ref={setNodeRef}
-      style={style}
-      data-activity-id={activity.id}
-      aria-current={open || undefined}
-      // A little tighter than the shell's rows, as Project's list is.
-      className={cn("group [&>td]:py-1", open && "bg-muted/60", done && "text-muted-foreground", (isDragging || dragged) && "opacity-40",
-        // Holding a row on a phone opens its menu rather than selecting its words.
-        onMenu && "[@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none]")}
-      rowAction={onOpen}
-      {...longPress}
-      onContextMenu={(event) => {
-        if (!onMenu) return
-        event.preventDefault()
-        onMenu({ x: event.clientX, y: event.clientY })
-      }}
-    >
-      {canSelect ? (
-        <TableCell column="select">
-          <Checkbox checked={ticked} onCheckedChange={onTick} aria-label={`Select ${activity.title}`} />
-        </TableCell>
-      ) : null}
-      {/* Takes the width the other columns leave and cuts a long name short, so the row never runs past the panel. */}
-      <TableCell column="main" className="w-full min-w-24 max-w-0">
-        <span className="flex min-w-0 items-center gap-2">
-          {canDrag ? (
-            <button
-              type="button"
-              ref={setActivatorNodeRef}
-              {...listeners}
-              {...attributes}
-              aria-label={`Drag ${activity.title} to another place or day`}
-              className="-ml-1 flex size-6 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <GripVerticalIcon className="size-4" aria-hidden />
-            </button>
-          ) : null}
-          {/* The circle as it was, green once done (Tyler, 6 Nov 2026: "make the checkbox green color", then
-              "it was eaasier to see, just chanbge the color"). */}
-          {readOnly ? (
-            activity.done ? (
-              <CircleCheckIcon className="size-4 shrink-0 text-green-600" aria-label="Done" />
-            ) : (
-              <CircleIcon className="size-4 shrink-0 text-muted-foreground" aria-label="Not done" />
-            )
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={done ? `Mark ${activity.title} not done` : `Mark ${activity.title} done`}
-              aria-pressed={done}
-              aria-busy={saving}
-              className="shrink-0"
-              onClick={press}
-            >
-              {done ? (
-                <CircleCheckIcon className="size-4 text-green-600" />
-              ) : (
-                <CircleIcon className="size-4 text-muted-foreground" />
-              )}
-            </Button>
-          )}
-          <span className={cn("truncate font-medium", done && "line-through")}>{activity.title}</span>
-          {activity.mustDo ? <MustDoMark /> : null}
-          {activity.nights && activity.nights > 1 ? (
-            <span className="shrink-0 text-xs text-muted-foreground">{activity.nights} nights</span>
-          ) : null}
-        </span>
-      </TableCell>
-      <TableCell column="preview" className="tabular-nums">
-        {formatWhen(activity) ?? ""}
-      </TableCell>
-      <TableCell column="preview">
-        {readOnly ? (
-          <span className="flex items-center gap-1.5">
-            <ActivityTypeIcon type={type} />
-            {type?.name ?? ""}
-          </span>
-        ) : (
-          <TypeCellMenu activity={activity} />
-        )}
-      </TableCell>
-      <TableCell column="preview" className="tabular-nums">
-        {activity.costCents !== null ? formatMoney(activity.costCents, page.trip.currency) : ""}
-      </TableCell>
-    </TableRow>
-  )
-}
-
-/** The Type cell, a dropdown of the person's types that saves on a pick, as Project's cells are. */
-function TypeCellMenu({ activity }: { activity: Activity }) {
-  const { page, typesById } = useTrip()
-  const [save, busy] = useSaveActivity(activity.id)
-  const type = typeOf(activity, typesById)
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          aria-label={`Type: ${type?.name ?? "No type"}. Change it`}
-          className="-ml-2 h-7 gap-1.5 px-2 font-normal"
-        >
-          <ActivityTypeIcon type={type} />
-          <span className={cn(!type && "text-muted-foreground")}>{type?.name ?? "No type"}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-[min(60vh,24rem)] min-w-48">
-        {[{ id: NO_TYPE, name: "No type" }, ...page.types].map((each) => {
-          const picked = (activity.typeId ?? NO_TYPE) === each.id
-          return (
-            <DropdownMenuItem
-              key={each.id}
-              onSelect={() => {
-                if (!picked) void save({ typeId: each.id === NO_TYPE ? null : each.id })
-              }}
-            >
-              {each.id === NO_TYPE ? (
-                <span className="text-muted-foreground">No type</span>
-              ) : (
-                <>
-                  <ActivityTypeIcon type={typesById.get(each.id)} />
-                  {each.name}
-                </>
-              )}
-              {picked ? <CheckIcon className="ml-auto size-4" aria-label="Picked" /> : null}
-            </DropdownMenuItem>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }

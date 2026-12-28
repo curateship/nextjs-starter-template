@@ -20,7 +20,6 @@ import {
 import { CoverImage } from "@/components/travel/cover-image"
 import { GoogleMap } from "@/components/travel/google-map"
 import { toggleFold, useFolded } from "@/components/travel/note-folds"
-import { dayLabel } from "@/components/travel/new-activity"
 import { NoteCardPicker } from "@/components/travel/note-card-picker"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
@@ -28,6 +27,7 @@ import { TripNotesList } from "@/components/travel/trip-notes-list"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { NotePhotoWords } from "@/components/travel/note-photo-words"
 import { PhotoCreditLine, UnsplashPicker } from "@/components/travel/unsplash-picker"
+import { useDayLabel } from "@/components/travel/use-day-label"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { blockView } from "@/components/shared/notes/block-card"
 import { Button } from "@/components/ui/button"
@@ -41,7 +41,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatWhen } from "@/lib/travel/board"
-import { DAY_COLORS, IDEAS_COLOR } from "@/lib/travel/day-colors"
+import { DAY_COLORS, IDEAS_COLOR, repeatPinColor } from "@/lib/travel/day-colors"
 import { readLink } from "@/lib/api/travel/link-preview"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { readWebAddress } from "@/lib/travel/web-address"
@@ -55,6 +55,8 @@ import {
   type NoteLinkAttrs,
   type NoteMapAttrs,
 } from "@/lib/travel/note-blocks"
+import { eachRepeat, isRepeatCard } from "@/lib/travel/repeat-cards"
+import { kindWords } from "@/lib/travel/repeat-words"
 import type { PhotoCredit } from "@/lib/travel/rules"
 import { readVideoLink, VIDEO_SITE_LABEL, videoLinkProblem } from "@/lib/travel/video-links"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -246,8 +248,9 @@ export function ImageBlockView({ node, editor, selected, updateAttributes, delet
 }
 
 export function PlaceBlockView({ node, editor, selected, deleteNode }: NodeViewProps) {
+  const dayLabel = useDayLabel()
   const { page, typesById, openActivity } = useTrip()
-  const card = page.activities.find((activity) => activity.id === node.attrs.activityId)
+  const card = [...page.activities, ...eachRepeat(page)].find((each) => each.id === node.attrs.activityId)
   const editable = editor.isEditable
   if (!card) {
     return (
@@ -258,7 +261,7 @@ export function PlaceBlockView({ node, editor, selected, deleteNode }: NodeViewP
     )
   }
   const when = formatWhen(card)
-  const where = card.day === null || card.day > page.trip.days ? "Ideas" : dayLabel(card.day, page.trip.startDate)
+  const where = isRepeatCard(card) ? kindWords(card.repeat.rule) : card.day === null || card.day > page.trip.days ? "Ideas" : dayLabel(card.day, page.trip.startDate)
   return (
     <BlockFrame selected={selected}>
       <button
@@ -394,7 +397,7 @@ export function MapBlockView({ node, editor, selected, updateAttributes, deleteN
   const editable = editor.isEditable
   const [changing, setChanging] = React.useState(false)
   const ids = ((node.attrs as Partial<NoteMapAttrs>).activityIds ?? []) as string[]
-  const byId = new Map(page.activities.map((activity) => [activity.id, activity]))
+  const byId = new Map([...page.activities, ...eachRepeat(page)].map((card) => [card.id, card]))
   const cards = ids.flatMap((id) => {
     const card = byId.get(id)
     return card && typeof card.place?.lat === "number" && typeof card.place?.lng === "number" ? [card] : []
@@ -405,7 +408,7 @@ export function MapBlockView({ node, editor, selected, updateAttributes, deleteN
     lng: card.place!.lng!,
     label: String(index + 1),
     title: card.title,
-    color: card.day === null ? IDEAS_COLOR : DAY_COLORS[(card.day - 1) % DAY_COLORS.length],
+    color: isRepeatCard(card) ? repeatPinColor(card.repeat) : card.day === null ? IDEAS_COLOR : DAY_COLORS[(card.day - 1) % DAY_COLORS.length],
   }))
   return (
     <BlockFrame selected={selected}>

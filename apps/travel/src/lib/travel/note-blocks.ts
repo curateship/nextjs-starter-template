@@ -190,6 +190,8 @@ function cleanChildren(raw: { content?: unknown }, depth: number, keep: (node: N
 /** Only words go inside a Callout: paragraphs and lists, never a block inside a block. */
 const IN_CALLOUT = new Set(["paragraph", "bulletList", "orderedList"])
 
+const LINE_MARK = /^[\w-]{1,64}$/
+
 /** A Callout, a Checklist and its lines, and a Fold section's heading, as Project keeps them. */
 function cleanHolder(type: NoteHolderType, raw: { attrs?: unknown; content?: unknown }, depth: number): NoteNode | null {
   const attrs = raw.attrs && typeof raw.attrs === "object" && !Array.isArray(raw.attrs) ? (raw.attrs as Record<string, unknown>) : {}
@@ -209,7 +211,9 @@ function cleanHolder(type: NoteHolderType, raw: { attrs?: unknown; content?: unk
       depth,
       (child) => !isBlock(child.type) && child.type !== "noteCallout" && child.type !== "noteFold"
     )
-    return { type, attrs: { checked: attrs.checked === true }, content: content.length ? content : [{ type: "paragraph" }] }
+    // The line's own mark, which a repeat's ticks go by (`line-marks.ts`).
+    const mark = typeof attrs.mark === "string" && LINE_MARK.test(attrs.mark) ? { mark: attrs.mark } : {}
+    return { type, attrs: { checked: attrs.checked === true, ...mark }, content: content.length ? content : [{ type: "paragraph" }] }
   }
   // A Fold section is a heading line: its words and marks only, like a paragraph's.
   const foldId = id.safeParse(attrs.id)

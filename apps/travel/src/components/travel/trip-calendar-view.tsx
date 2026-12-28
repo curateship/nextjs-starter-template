@@ -9,26 +9,35 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core"
-import { CalendarDaysIcon, PlusIcon } from "lucide-react"
+import { CalendarDaysIcon, CheckIcon, PlusIcon } from "lucide-react"
 
 import { MustDoMark } from "@/components/travel/activity-card"
-import { CardMenu } from "@/components/travel/board-card"
+import { CardMenu } from "@/components/travel/card-menu"
 import { useBoardActions } from "@/components/travel/board-actions"
+import { useRepeatMenu } from "@/components/travel/repeat-menu"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDayLabel } from "@/components/travel/use-day-label"
+import { useDayPlan } from "@/components/travel/use-day-plan"
 import { useDropped } from "@/components/travel/use-dropped"
 import { useLongPress } from "@/components/travel/use-long-press"
 import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Activity } from "@/lib/api/travel/trips"
-import { boardColumns, dayOfColumn, formatTime, placeCards } from "@/lib/travel/board"
+import { readTypeColor, TYPE_COLOR_SOFT } from "@/lib/travel/activity-types"
+import { boardColumns, dayOfColumn, formatMinutes, formatTime, placeCards } from "@/lib/travel/board"
 import { landingColumn, scrollBoxTo, type DayJump } from "@/lib/travel/landing"
+import { repeatBars, type RepeatBar } from "@/lib/travel/repeat-bars"
+import type { RepeatCard } from "@/lib/travel/repeat-cards"
 import { DAY_PART_LABEL } from "@/lib/travel/rules"
+import { descriptionRuns } from "@/lib/travel/trip-days"
 import { addDays, dateOfDay, daysBetween, lastDate, localDateToIso, todayIn, todaysDay, weekday } from "@/lib/travel/dates"
 import { cn } from "@/lib/utils"
 
+const NO_REPEATS: readonly RepeatCard[] = []
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -52,13 +61,21 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  *
  * A day of the trip has a "+" at the right of its number, as a List heading
  * does: New activity set to that day (Travel polish 7, part 3).
+ *
+ * A repeat is a bar across the days it runs, over the week's cards, and breaks
+ * where a day is left out (Travel features 9, part 26). Each week is a grid of
+ * its own, so its bars sit on the same lines in every square.
+ *
+ * Under a day's cards is what is still free in its hours, "5h free" (part 139).
  */
 export function TripCalendarView({
   activities: shown,
+  repeats = NO_REPEATS,
   jump,
   newActivity,
 }: {
   activities: Activity[]
+  repeats?: readonly RepeatCard[]
   jump: DayJump
   /** The New activity dropdown, opened from a day's "+" already set to it. */
   newActivity: (key: string, day: number | null, trigger: React.ReactNode) => React.ReactNode
@@ -67,10 +84,12 @@ export function TripCalendarView({
   const { trip } = page
   const saveTrip = useSaveTrip()
   const actions = useBoardActions()
+  const plan = useDayPlan()
+  const { openMenu: openRepeatMenu, menu: repeatMenu } = useRepeatMenu()
   const [held, setHeld] = React.useState<Activity | null>(null)
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   // Every card on the trip, the ones just dropped already in their new places, as on the board (Travel polish 5, part 2).
-  const { activities: all, hold } = useDropped(page)
+  const { activities: all, dayInfo, hold } = useDropped(page)
   const activities = React.useMemo(() => {
     const ids = new Set(shown.map((activity) => activity.id))
     return all.filter((activity) => ids.has(activity.id))
@@ -156,49 +175,80 @@ export function TripCalendarView({
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border bg-border">
-          {Array.from({ length: cells }, (_, index) => {
-            const date = addDays(gridStart, index)
-            const day = daysBetween(start, date) + 1
-            const inTrip = day >= 1 && day <= trip.days
-            const cards = inTrip ? (columns.get(`day-${day}`) ?? []) : []
-            const hidden = inTrip ? (whole.get(`day-${day}`)?.length ?? 0) - cards.length : 0
-            const [, month, dayOfMonth] = date.split("-").map(Number)
+        <div className="grid gap-px overflow-hidden rounded-lg border bg-border">
+          {Array.from({ length: cells / 7 }, (_, week) => {
+            const firstDay = daysBetween(start, addDays(gridStart, week * 7)) + 1
+            const { bars, lanes } = repeatBars(repeats, firstDay, firstDay + 6)
+            // The days' descriptions have the line under the dates, over the repeats (Travel features 9, part 106).
+            const descriptions = descriptionRuns(dayInfo, firstDay, firstDay + 6)
+            const rows = ["auto", ...descriptions.slice(0, 1).map(() => "1.25rem"), ...Array.from({ length: lanes }, () => "1.375rem"), "minmax(0, 1fr)"]
             return (
-              <CalendarDay key={date} date={date} day={inTrip && !readOnly ? day : null} outside={!inTrip}>
-                {/* While the "+" shows, "Day 12" gives way to it in a narrow week and the date never does. With no
-                    pointer it always shows, on a line of its own where it doesn't fit. */}
-                <div className="relative flex items-baseline gap-1.5 px-0.5 text-xs group-hover/calendar-day:pr-6 focus-within:pr-6 has-aria-expanded:pr-6 [@media(hover:none)]:flex-wrap [@media(hover:none)]:pr-0!">
-                  <span className={cn("shrink-0 font-medium", date === today && "rounded bg-foreground px-1 text-background")}>
-                    {dayOfMonth === 1 || index % 7 === 0 ? `${dayOfMonth} ${MONTHS[month - 1]}` : dayOfMonth}
-                  </span>
-                  {inTrip ? <span className="min-w-0 truncate text-muted-foreground">Day {day}</span> : null}
-                  {inTrip && !readOnly
-                    ? newActivity(
-                        `calendar-${day}`,
-                        day,
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`Add an activity to Day ${day}`}
-                          className="absolute top-1/2 right-0 -translate-y-1/2 opacity-0 group-hover/calendar-day:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:-my-1 [@media(hover:none)]:ml-auto [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
-                        >
-                          <PlusIcon className="size-3.5" />
-                        </Button>
-                      )
-                    : null}
-                </div>
-                {cards.map((activity) => (
-                  <CalendarCard
-                    key={activity.id}
-                    activity={activity}
-                    locked={readOnly}
-                    onMenu={readOnly ? undefined : (at) => setMenu({ id: activity.id, at })}
+              <div
+                key={week}
+                className="grid min-h-28 grid-cols-7 gap-x-px"
+                style={{ gridTemplateRows: rows.join(" ") }}
+              >
+                {Array.from({ length: 7 }, (_, column) => {
+                  const index = week * 7 + column
+                  const date = addDays(gridStart, index)
+                  const day = daysBetween(start, date) + 1
+                  const inTrip = day >= 1 && day <= trip.days
+                  const cards = inTrip ? (columns.get(`day-${day}`) ?? []) : []
+                  const hidden = inTrip ? (whole.get(`day-${day}`)?.length ?? 0) - cards.length : 0
+                  const [, month, dayOfMonth] = date.split("-").map(Number)
+                  return (
+                    <CalendarDay key={date} date={date} column={column + 1} day={inTrip && !readOnly ? day : null} outside={!inTrip}>
+                      {/* While the "+" shows, "Day 12" gives way to it in a narrow week and the date never does. With no
+                          pointer it always shows, on a line of its own where it doesn't fit. */}
+                      <div className="relative flex items-baseline gap-1.5 px-0.5 text-xs group-hover/calendar-day:pr-6 focus-within:pr-6 has-aria-expanded:pr-6 [@media(hover:none)]:flex-wrap [@media(hover:none)]:pr-0!">
+                        <span className={cn("shrink-0 font-medium", date === today && "rounded bg-foreground px-1 text-background")}>
+                          {dayOfMonth === 1 || index % 7 === 0 ? `${dayOfMonth} ${MONTHS[month - 1]}` : dayOfMonth}
+                        </span>
+                        {inTrip ? <span className="min-w-0 truncate text-muted-foreground">Day {day}</span> : null}
+                        {inTrip && !readOnly
+                          ? newActivity(
+                              `calendar-${day}`,
+                              day,
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Add an activity to Day ${day}`}
+                                className="absolute top-1/2 right-0 -translate-y-1/2 opacity-0 group-hover/calendar-day:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:-my-1 [@media(hover:none)]:ml-auto [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
+                              >
+                                <PlusIcon className="size-3.5" />
+                              </Button>
+                            )
+                          : null}
+                      </div>
+                      <div className="-row-start-2 grid min-w-0 content-start gap-1 pt-1">
+                      {cards.map((activity) => (
+                        <CalendarCard
+                          key={activity.id}
+                          activity={activity}
+                          locked={readOnly}
+                          onMenu={readOnly ? undefined : (at) => setMenu({ id: activity.id, at })}
+                        />
+                      ))}
+                      {hidden ? <p className="px-1 text-xs text-muted-foreground">{hidden} hidden by the filter</p> : null}
+                      {inTrip ? <FreeOnDay minutes={plan.freeMinutes(day)} /> : null}
+                      </div>
+                    </CalendarDay>
+                  )
+                })}
+                {descriptions.map((run) => (
+                  <WeekDescription key={run.from} {...run} column={run.from - firstDay + 1} />
+                ))}
+                {bars.map((bar) => (
+                  <RepeatWeekBar
+                    key={bar.cards[0].id}
+                    bar={bar}
+                    column={bar.from - firstDay + 1}
+                    row={bar.lane + (descriptions.length ? 3 : 2)}
+                    onMenu={openRepeatMenu}
                   />
                 ))}
-                {hidden ? <p className="px-1 text-xs text-muted-foreground">{hidden} hidden by the filter</p> : null}
-              </CalendarDay>
+              </div>
             )
           })}
         </div>
@@ -213,6 +263,7 @@ export function TripCalendarView({
           </div>
         ) : null}
       </DragOverlay>
+      {repeatMenu}
       {menu && menuActivity ? (
         <CardMenu
           key={menu.id + menu.at.x + menu.at.y}
@@ -229,17 +280,25 @@ export function TripCalendarView({
   )
 }
 
+/** "5h free" under a day's cards (Travel features 9, part 139). A full day says nothing, and a narrow week has no room for it. */
+function FreeOnDay({ minutes }: { minutes: number }) {
+  return minutes ? <p className="px-1 text-xs text-muted-foreground tabular-nums @max-3xl:hidden">{formatMinutes(minutes)} free</p> : null
+}
+
 /** A day cell's drop id is the trip day after this, so it never meets a card's id. */
 const DROP_PREFIX = "calendar-day|"
 
 /** One date in the grid. A day of the trip takes a dropped card; a date outside it doesn't. */
 function CalendarDay({
   date,
+  column,
   day,
   outside,
   children,
 }: {
   date: string
+  /** Its place in the week, from 1. */
+  column: number
   /** The trip day a card dropped here moves to, or null when nothing may land here. */
   day: number | null
   outside: boolean
@@ -250,9 +309,89 @@ function CalendarDay({
     <div
       ref={setNodeRef}
       data-date={date}
-      className={cn("group/calendar-day grid min-h-28 content-start gap-1 bg-card p-1.5", outside && "bg-muted/40", isOver && "bg-accent/60")}
+      style={{ gridColumn: column }}
+      className={cn("group/calendar-day row-span-full grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid bg-card p-1.5", outside && "bg-muted/40", isOver && "bg-accent/60")}
     >
       {children}
+    </div>
+  )
+}
+
+/** A description on one line: a thin bar over the days that share it, and plain words on a day with its own. Pointing at it shows all of it. */
+function WeekDescription({ note, shared, from, to, column }: { note: string; shared?: string; from: number; to: number; column: number }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <p
+          tabIndex={0}
+          style={{ gridColumn: `${column} / span ${to - from + 1}`, gridRow: 2 }}
+          className={cn(
+            "mx-1 mt-0.5 min-w-0 truncate rounded px-1 text-xs text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            shared && "bg-muted"
+          )}
+        >
+          {note}
+        </p>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{note}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
+ * A repeat's bar over the days of a week it runs in a row. Each day of it is a button of its own, so a click opens that
+ * day's, and a done day has a green tick.
+ */
+function RepeatWeekBar({
+  bar,
+  column,
+  row,
+  onMenu,
+}: {
+  bar: RepeatBar
+  /** Where its first day is in the week, from 1. */
+  column: number
+  row: number
+  onMenu?: (card: RepeatCard, at: { x: number; y: number }) => void
+}) {
+  const dayLabel = useDayLabel()
+  const { page, typesById, openActivity, openActivityId } = useTrip()
+  const [first] = bar.cards
+  // The words stop before the first tick, which stands at the end of its own day.
+  const done = bar.cards.findIndex((card) => card.done)
+  const wordsEnd = done < 0 ? 0 : `calc(${((bar.cards.length - done - 1) / bar.cards.length) * 100}% + 1rem)`
+  return (
+    <div
+      style={{ gridColumn: `${column} / span ${bar.cards.length}`, gridRow: row }}
+      className={cn(
+        "relative mx-1 mt-0.5 flex min-w-0 overflow-hidden rounded text-xs",
+        first.repeat.color ? TYPE_COLOR_SOFT[readTypeColor(first.repeat.color)] : "bg-muted"
+      )}
+    >
+      <span className="pointer-events-none absolute inset-0 z-[1] flex items-center gap-1 px-1" style={{ right: wordsEnd }}>
+        <ActivityTypeIcon type={typeOf(first, typesById)} className="size-3" />
+        {first.startTime ? <span className="shrink-0 text-muted-foreground tabular-nums">{formatTime(first.startTime)}</span> : null}
+        <span className="truncate">{first.title}</span>
+      </span>
+      {bar.cards.map((card) => (
+        <button
+          key={card.id}
+          type="button"
+          aria-label={`${card.title}, ${dayLabel(card.day!, page.trip.startDate)}${card.done ? ", done" : ""}`}
+          aria-current={card.id === openActivityId || undefined}
+          onClick={() => openActivity(card.id)}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            onMenu?.(card, { x: event.clientX, y: event.clientY })
+          }}
+          className={cn(
+            "flex min-w-0 flex-1 items-center justify-end px-0.5 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+            card.id === openActivityId && "bg-foreground/15"
+          )}
+        >
+          {card.done ? <CheckIcon className="size-3 shrink-0 text-green-600" aria-hidden /> : null}
+        </button>
+      ))}
     </div>
   )
 }

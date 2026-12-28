@@ -1,4 +1,4 @@
-import { formatTime } from "@/lib/travel/board"
+import { formatTime, minutesOf } from "@/lib/travel/board"
 import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
 import type { Place } from "@/lib/travel/rules"
 import { RAIN_SHOWN_FROM } from "@/lib/travel/weather"
@@ -50,14 +50,16 @@ export function isOutdoors(place: Pick<Place, "kinds"> | null) {
  * Tue", and the trip day to move it to, the driest forecast day under 30, the
  * nearer one when two are as dry. Only a day in the same area counts, so a
  * Kyoto card is never sent to a dry day in Tokyo (Travel features 6, part 12).
- * `toDay` is null when no day is dry enough.
+ * `toDay` is null when no day is dry enough. A dry day where the card's time
+ * `isFree` comes before a drier one where it is taken (Travel features 9, part 72).
  * Null when the card isn't outdoors, or its day isn't that rainy or has no
  * forecast.
  */
 export function rainyDayMove(
   card: { day: number | null; place: Pick<Place, "kinds"> | null },
   trip: { startDate: string | null },
-  forecast: readonly { day: number; rain: number | null; area?: number }[]
+  forecast: readonly { day: number; rain: number | null; area?: number }[],
+  isFree: (day: number) => boolean = () => true
 ): { warning: string; toDay: number | null } | null {
   if (card.day === null || !isOutdoors(card.place)) return null
   const here = forecast.find((item) => item.day === card.day)
@@ -69,7 +71,7 @@ export function rainyDayMove(
     .filter((item) => item.day !== from && item.area === here.area)
     .filter((item): item is typeof item & { rain: number } => item.rain !== null && item.rain < DRY_BELOW)
     .sort((a, b) => a.rain - b.rain || Math.abs(a.day - from) - Math.abs(b.day - from) || b.day - a.day)
-  return { warning, toDay: dry[0]?.day ?? null }
+  return { warning, toDay: (dry.find((item) => isFree(item.day)) ?? dry[0])?.day ?? null }
 }
 
 /**
@@ -84,8 +86,10 @@ export function cardRainLine(
   forecast: readonly { day: number; hourlyRain?: readonly (number | null)[] }[]
 ) {
   if (card.day === null || !card.startTime || !isOutdoors(card.place)) return null
-  const hour = Number(card.startTime.slice(0, 2))
-  const rain = forecast.find((item) => item.day === card.day)?.hourlyRain?.[hour]
+  // After midnight it is the next day's weather.
+  const hour = Math.floor(minutesOf(card.startTime) / 60)
+  const day = card.day + Math.floor(hour / 24)
+  const rain = forecast.find((item) => item.day === day)?.hourlyRain?.[hour % 24]
   if (typeof rain !== "number" || rain < RAIN_SHOWN_FROM) return null
   return `${rain}% rain at ${formatTime(card.startTime)}`
 }

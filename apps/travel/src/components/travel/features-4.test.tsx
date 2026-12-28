@@ -19,6 +19,7 @@ import { readLink } from "@/lib/api/travel/link-preview"
 import { purgeNote, removeNote, restoreNote } from "@/lib/api/travel/trip-notes"
 import type { Activity, TripListRow, TripNote, TripPage } from "@/lib/api/travel/trips"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
+import { DEFAULT_TRIP_HOURS } from "@/lib/travel/rules"
 
 // The screens' server calls, answered here; the server side has its own tests.
 vi.mock("@/lib/api/travel/services", () => ({
@@ -46,6 +47,7 @@ vi.mock("@/lib/api/travel/trip-admin", () => ({
         deletedAt: new Date().toISOString(),
       },
     ],
+    repeats: [],
   })),
   purgeActivity: vi.fn(async () => undefined),
   restoreActivity: vi.fn(async () => undefined),
@@ -116,7 +118,7 @@ function card(patch: Partial<Activity> = {}): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: new Date().toISOString(),
@@ -151,10 +153,12 @@ function tripPage(patch: Partial<TripPage> = {}): TripPage {
       description: "",
       descriptionLocked: false,
       travelMode: "walk",
+      hours: DEFAULT_TRIP_HOURS,
       tags: [],
       isSample: false,
       archived: false,
       hasCalendarLink: false,
+      repeatsOnPhone: true, phoneTypesOff: [],
     },
     activities: [],
     types,
@@ -383,6 +387,7 @@ describe("the Year tab (part 9)", () => {
     archived: false,
     deletedAt: null,
     activityCount: 0,
+    hasRepeats: false,
     rating: null,
     timeZone: null,
     createdAt: "2099-01-01T00:00:00.000Z",

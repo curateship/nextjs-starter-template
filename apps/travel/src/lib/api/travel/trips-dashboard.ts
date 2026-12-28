@@ -5,6 +5,7 @@ import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overv
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import { userGet, userPost } from "@/server/guards"
+import { listTodaysRepeats } from "@/server/travel/todays-repeats"
 import {
   countSavedPlaces,
   getTripsPageAndSections,
@@ -18,6 +19,7 @@ import {
   setTripsPageLock,
 } from "@/server/travel/trips-dashboard"
 
+export type { TodaysRepeat, TodaysRepeats } from "@/server/travel/todays-repeats"
 export type { OverviewCard, TripMoney, TripPlace, TripsOverview, TripsSections } from "@/server/travel/trips-dashboard"
 
 /**
@@ -76,10 +78,18 @@ const overviewFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }) => loadTripsOverview(context.user.id))
 
+const todaysRepeatsFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .handler(async ({ context }) => listTodaysRepeats(context.user.id))
+
 const tripPlacesFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }) => listTripPlaces(context.user.id))
 
+/** What repeats today on the trips that are on (Travel features 9, part 134). */
+export function loadTodaysRepeats() {
+  return todaysRepeatsFn()
+}
 /** The left page, the Dashboards block's hidden sections and order, and how many saved places there are. */
 export function loadTripsPage() {
   return loadPageFn()

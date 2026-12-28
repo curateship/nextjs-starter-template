@@ -12,7 +12,6 @@ import { CalendarLinkDialog } from "@/components/travel/calendar-link-dialog"
 import { DayBoard } from "@/components/travel/day-board"
 import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
 import GoogleUseSettings from "@/components/travel/google-use-settings"
-import { dayLabel } from "@/components/travel/new-activity"
 import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
 import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { TripListView } from "@/components/travel/trip-list-view"
@@ -20,10 +19,11 @@ import { TagsField } from "@/components/travel/trip-menu"
 import { OpenTripNote } from "@/components/travel/trip-notes-panel"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
+import { closedNewActivity, plainLayout } from "@/components/travel/board-test-support"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { readBooking } from "@/lib/api/travel/booking-email"
 import { getCalendarLink } from "@/lib/api/travel/calendar"
-import { addTripDay, removeTripDay } from "@/lib/api/travel/days"
+import { addTripDays, removeTripDays } from "@/lib/api/travel/days"
 import { getGoogleUse } from "@/lib/api/travel/google-use"
 import { loadGoAgain, loadSavedPlaces } from "@/lib/api/travel/saved-places"
 import { loadBin, restoreWholeBin } from "@/lib/api/travel/trip-admin"
@@ -32,7 +32,7 @@ import { copyNote, pinNote, removeNote } from "@/lib/api/travel/trip-notes"
 import type { Activity, TripNote, TripPage } from "@/lib/api/travel/trips"
 import { addActivityType, getActivityTypes } from "@/lib/api/travel/types"
 import { DEFAULT_TYPES, MAX_TYPES, type ActivityType } from "@/lib/travel/activity-types"
-import { addDays, todayIn } from "@/lib/travel/dates"
+import { addDays, dayLabel, todayIn } from "@/lib/travel/dates"
 import { getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { googleCountStartsAt } from "@/lib/travel/google-day"
 import { currencyLabel } from "@/lib/travel/rules"
@@ -42,9 +42,9 @@ import { binTimeLeft } from "@/lib/travel/trip-bin"
 /** Travel polish 4 (Tyler's picks of 22 Dec 2026): the parts that change what a screen does. */
 
 vi.mock("@/lib/api/travel/days", () => ({
-  addTripDay: vi.fn(async () => undefined),
+  addTripDays: vi.fn(async () => undefined),
   moveTripDay: vi.fn(async () => undefined),
-  removeTripDay: vi.fn(async () => undefined),
+  removeTripDays: vi.fn(async () => undefined),
 }))
 vi.mock("@/lib/api/travel/trips", () => ({
   makeActivity: vi.fn(async () => ({ id: "made" })),
@@ -95,7 +95,7 @@ vi.mock("@/lib/api/travel/services", () => ({
 }))
 vi.mock("@/lib/api/travel/types", () => ({
   addActivityType: vi.fn(),
-  countActivityTypeUse: vi.fn(async () => 0),
+  countActivityTypeUse: vi.fn(async () => ({ activities: 0, places: 0 })),
   getActivityTypes: vi.fn(async () => []),
   orderActivityTypes: vi.fn(async () => undefined),
   removeActivityType: vi.fn(async () => undefined),
@@ -199,7 +199,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: "2099-01-01T00:00:00.000Z",
@@ -261,12 +261,12 @@ function draw(page: TripPage, children: React.ReactNode, patch: Partial<TripCont
   )
 }
 
-const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
+const layout = plainLayout()
 
 const board = (shown: Activity[], actions: Partial<BoardActions> = {}, boardLayout: BoardLayout = layout) => (
   <DayBoard
     activities={shown}
-    newActivity={(_key, _day, trigger) => trigger}
+    newActivity={closedNewActivity}
     actions={actions as BoardActions}
     compact={false}
     selecting={false}
@@ -291,7 +291,7 @@ describe("a day's ⋮ never greys a row, and says why instead (part 1)", () => {
   it("Add a day after, on a trip at its 365 days", async () => {
     await pick(tripPage([], { days: 365 }), 1, "Add a day after")
     expect(said()).toBe(TRAVEL_ERRORS.tooManyDays)
-    expect(addTripDay).not.toHaveBeenCalled()
+    expect(addTripDays).not.toHaveBeenCalled()
   })
 
   it("Mark the day done, on a day with nothing on it", async () => {
@@ -323,14 +323,14 @@ describe("a day's ⋮ never greys a row, and says why instead (part 1)", () => {
   it("Remove this day, on a trip of one day", async () => {
     await pick(tripPage([card("Tea")], { days: 1 }), 1, "Remove this day")
     expect(said()).toBe(TRAVEL_ERRORS.lastDay)
-    expect(removeTripDay).not.toHaveBeenCalled()
+    expect(removeTripDays).not.toHaveBeenCalled()
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
   it("still opens Copy day to where it can run, with today marked", async () => {
     await pick(tripPage([card("Tea")]), 1, "Copy day to")
     expect(toast.error).not.toHaveBeenCalled()
-    expect(button("Day 2")).toBeDefined()
+    expect([...document.body.querySelectorAll("label")].map((each) => each.textContent)).toContain("Day 2")
   })
 })
 
@@ -402,7 +402,7 @@ describe("the Must do flag off the Board (part 21)", () => {
       tripPage(cards),
       <TripListView sort="order" direction="asc" onSort={() => {}} jump={null}
         activities={cards}
-        newActivity={() => null}
+        newActivity={closedNewActivity}
         actions={{} as BoardActions}
         selecting={false}
         selected={new Set()}
@@ -421,9 +421,14 @@ describe("Draft a plan's Select all and a tick per day (part 6)", () => {
   const rows = () =>
     [...document.body.querySelectorAll<HTMLElement>('[role="checkbox"][aria-label^="Add "]')].map((each) => each.getAttribute("aria-checked"))
 
+  /** Draft a plan lists its days first (Travel features 9, part 155); this is its button to ask. */
+  const askForPlan = () =>
+    act(async () => [...document.body.querySelectorAll("button")].find((each) => /^Draft (\d+|1) days?$/.test(each.textContent ?? ""))?.click())
+
   it("ticks a day's rows only, shows a mix as half ticked, and Select all takes every row", async () => {
-    vi.mocked(draftPlan).mockResolvedValue({ items: [item(1, "A"), item(1, "B"), item(2, "C")], days: [1, 2], skipped: [], later: 0 })
+    vi.mocked(draftPlan).mockResolvedValue({ items: [item(1, "A"), item(1, "B"), item(2, "C")], days: [1, 2] })
     draw(tripPage([]), <DraftPlanDialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    await askForPlan()
     await settle()
     expect(rows()).toEqual(["true", "true", "true"])
     expect(box("Select all").getAttribute("aria-checked")).toBe("true")
@@ -442,8 +447,9 @@ describe("Draft a plan's Select all and a tick per day (part 6)", () => {
   })
 
   it("leaves Select all out of a plan for one day, where the day's own tick is the same thing", async () => {
-    vi.mocked(draftPlan).mockResolvedValue({ items: [item(1, "A"), item(1, "B")], days: [1], skipped: [], later: 0 })
+    vi.mocked(draftPlan).mockResolvedValue({ items: [item(1, "A"), item(1, "B")], days: [1] })
     draw(tripPage([]), <DraftPlanDialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    await askForPlan()
     await settle()
     expect(text()).not.toContain("Select all")
     await act(async () => box("Day 1").click())
@@ -538,7 +544,7 @@ describe("an open note's Pin, Duplicate and Delete (part 13)", () => {
 
 describe("Add to calendar on a trip with no dates (part 14)", () => {
   it("offers the start date right there, and asks for no link yet", async () => {
-    draw(tripPage([]), <CalendarLinkDialog open onClose={() => {}} tripId="trip-1" hasStartDate={false} eventCount={0} />)
+    draw(tripPage([], { startDate: null }), <CalendarLinkDialog open onClose={() => {}} />)
     await settle()
     expect(button("Add a start date")).toBeDefined()
     expect(text()).not.toContain("left panel")
@@ -663,7 +669,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
   })
 
   it("starts an old row's line with the time left", async () => {
-    vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 27), binned("Sake", 5)], notes: [] } as never)
+    vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 27), binned("Sake", 5)], notes: [], repeats: [] } as never)
     draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     expect(text()).toContain("3 days left · Day 1 · deleted 27 days ago")
@@ -672,7 +678,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
 
   it("puts all back in one request, opens none of them, and empties the list", async () => {
     const openActivity = vi.fn()
-    vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1), binned("Sake", 2)], notes: [] } as never)
+    vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1), binned("Sake", 2)], notes: [], repeats: [] } as never)
     draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />, { openActivity })
     await settle()
     await click("Put all back")
@@ -683,7 +689,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
   })
 
   it("leaves the Bin as it was, with the reason, when it is refused, and has no such button for one row", async () => {
-    vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1), binned("Sake", 2)], notes: [] } as never)
+    vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1), binned("Sake", 2)], notes: [], repeats: [] } as never)
     vi.mocked(restoreWholeBin).mockRejectedValueOnce(new Error(TRAVEL_ERRORS.tooManyActivities))
     draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
@@ -693,7 +699,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
     expect(text()).toContain("Sake")
 
     act(() => root.render(null))
-    vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1)], notes: [] } as never)
+    vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1)], notes: [], repeats: [] } as never)
     draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     expect(button("Put back")).toBeDefined()

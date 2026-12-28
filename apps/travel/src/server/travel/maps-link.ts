@@ -5,6 +5,7 @@ import { isMapsLink } from "@/lib/travel/maps-links"
 import { getTravelErrorMessage, isAlreadyOnTrip, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { OpeningHours, Place } from "@/lib/travel/rules"
 import type { PlaceLike } from "@/lib/travel/same-place"
+import type { CreateActivityInput } from "@/lib/travel/schemas"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity } from "@/server/travel/access"
@@ -440,7 +441,7 @@ export async function fillFromMapsLink(
  */
 export async function addActivityFromMapsLink(
   userId: string,
-  input: { tripId: string; link: string; day?: number | null; title?: string; typeId?: string | null; startTime?: string | null },
+  input: { tripId: string; link: string; day?: number | null; title?: string } & Pick<CreateActivityInput, "typeId" | "startTime" | "durationMinutes">,
   database: CustomShellDb = db,
   { keepOnFailure = false }: { keepOnFailure?: boolean } = {}
 ): Promise<{ id: string; title: string; photo: boolean; missing: string[]; failed?: string }> {
@@ -454,6 +455,7 @@ export async function addActivityFromMapsLink(
       title: typed || "New place",
       typeId: input.typeId ?? null,
       startTime: input.day == null ? null : (input.startTime ?? null),
+      durationMinutes: input.durationMinutes ?? null,
     },
     database
   )

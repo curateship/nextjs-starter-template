@@ -156,6 +156,8 @@ setting.
     one, such as "ISK · Icelandic Króna", from the browser's own list of
     names (`currencyLabel` in `src/lib/travel/rules.ts`); the row itself keeps
     the short code.
+    Repeats is under them on a trip that has some, and says how many. It opens a
+    list of them ([Repeat activities](repeat-activities.md)).
   - **A long list opens on its ticked row.** Currency, an activity's Day line
     and the Time zone list open scrolled so the ticked row is in the middle,
     and the cursor stays in the Time zone list's search box. Only the list's

@@ -3,7 +3,11 @@ import * as React from "react"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { columnKey } from "@/lib/travel/board"
 import type { LandOn } from "@/lib/travel/landing"
-import { foldedDaysKey, hiddenIdeasKey, hiddenPastKey, pinnedIdeasKey } from "@/lib/travel/panel-keys"
+import { foldedDaysKey, foldedPartsKey, hiddenIdeasKey, hiddenPastKey, hiddenTimesKey, otherTimesKey, pinnedIdeasKey } from "@/lib/travel/panel-keys"
+import type { DayPart } from "@/lib/travel/rules"
+
+/** The words for folding every day at once, or opening them all, in the header's ⋮ and at the Board's bottom right. */
+export const foldAllLabel = (allFolded: boolean) => (allFolded ? "Unfold all days" : "Fold all days")
 
 function readList(key: string): string[] {
   try {
@@ -12,6 +16,15 @@ function readList(key: string): string[] {
   } catch {
     return []
   }
+}
+
+const NOTHING: ReadonlySet<string> = new Set()
+
+/** A set with one thing put in or taken out. */
+function toggled(was: ReadonlySet<string>, item: string) {
+  const next = new Set(was)
+  if (!next.delete(item)) next.add(item)
+  return next
 }
 
 function write(key: string, value: string) {
@@ -24,11 +37,13 @@ function write(key: string, value: string) {
 
 /**
  * How a trip's board is laid out in this browser: which day columns are folded
- * (task part 12, and "Misc": a double-click on a day's heading folds it, and a
- * header button folds or unfolds every day), and whether the Ideas column is
- * hidden behind its eye (task "Misc") or pinned to the Board's left edge
+ * (task part 12: every day at once, or one by itself), and whether the Ideas
+ * column is hidden behind its eye (task "Misc") or pinned to the Board's left edge
  * (Travel polish 8, part 3), and whether the days that have passed are hidden
- * (Tyler, 27 Dec 2026), which the List follows too. It also carries Jump to a
+ * (Tyler, 27 Dec 2026), which the List follows too, and whether the days list
+ * their half-hour times, which they do until it is turned off (Travel features
+ * 9, part 1; Tyler: "Showing"), on one day too (part 91), and which parts of
+ * the day are folded (parts 87 and 88). It also carries Jump to a
  * day from the header to the board (Travel features 3, part 7), and where a card just added
  * or put back went (Travel polish 7, parts 1 and 2).
  */
@@ -37,10 +52,18 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
   const ideasKey = hiddenIdeasKey(tripId)
   const pinKey = pinnedIdeasKey(tripId)
   const pastKey = hiddenPastKey(tripId)
+  const timesKey = hiddenTimesKey(tripId)
+  const otherKey = otherTimesKey(tripId)
+  const partsKey = foldedPartsKey(tripId)
   const [folded, setFolded] = React.useState<ReadonlySet<string>>(new Set())
   const [ideasHidden, setIdeasHiddenState] = React.useState(false)
   const [ideasPinned, setIdeasPinnedState] = React.useState(false)
   const [pastHidden, setPastHiddenState] = React.useState(false)
+  const [timesHidden, setTimesHiddenState] = React.useState(false)
+  // Each day in it does the other thing than `timesHidden`.
+  const [otherTimes, setOtherTimes] = React.useState(NOTHING)
+  // "morning" for every day, and "3|morning" for a day that does the other thing.
+  const [parts, setParts] = React.useState(NOTHING)
   // Open day plan on a day that has passed shows the past days for this visit, or there would be no day to open on.
   const isPast = (day: number) => today !== null && day < today
   const [openedOnPast] = React.useState(landOn !== null && "day" in landOn && isPast(landOn.day))
@@ -51,8 +74,11 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
     setIdeasHiddenState(localStorage.getItem(ideasKey) === "hidden")
     setIdeasPinnedState(localStorage.getItem(pinKey) === "pinned")
     setPastHiddenState(localStorage.getItem(pastKey) === "hidden" && !openedOnPast)
+    setTimesHiddenState(localStorage.getItem(timesKey) === "hidden")
+    setOtherTimes(new Set(readList(otherKey)))
+    setParts(new Set(readList(partsKey)))
     setReadFor(tripId)
-  }, [foldKey, ideasKey, openedOnPast, pastKey, pinKey, tripId])
+  }, [foldKey, ideasKey, openedOnPast, otherKey, partsKey, pastKey, pinKey, timesKey, tripId])
 
   const store = React.useCallback(
     (next: ReadonlySet<string>) => {
@@ -62,16 +88,8 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
     [foldKey]
   )
 
-  const toggleFold = React.useCallback(
-    (column: string) =>
-      setFolded((was) => {
-        const next = new Set(was)
-        if (next.has(column)) next.delete(column)
-        else next.add(column)
-        return store(next)
-      }),
-    [store]
-  )
+  const unfold = (column: string) => setFolded((was) => (was.has(column) ? store(toggled(was, column)) : was))
+  const toggleFolded = (column: string) => setFolded((was) => store(toggled(was, column)))
 
   const dayKeys = Array.from({ length: days }, (_, index) => `day-${index + 1}`)
   const allFolded = dayKeys.every((key) => folded.has(key))
@@ -92,6 +110,32 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
     setPastHiddenState(hidden)
   }
 
+  const saveOtherTimes = (next: ReadonlySet<string>) => {
+    write(otherKey, JSON.stringify([...next]))
+    setOtherTimes(next)
+  }
+  /** For every day, the ones set by themselves too. */
+  const setTimesHidden = (hidden: boolean) => {
+    write(timesKey, hidden ? "hidden" : "shown")
+    setTimesHiddenState(hidden)
+    saveOtherTimes(NOTHING)
+  }
+  // The same one until a choice changes, since the Board works out every day's free times by it.
+  const showsTimes = React.useCallback((day: number) => timesHidden === otherTimes.has(String(day)), [otherTimes, timesHidden])
+  const toggleTimes = (day: number) => saveOtherTimes(toggled(otherTimes, String(day)))
+
+  const saveParts = (next: ReadonlySet<string>) => {
+    write(partsKey, JSON.stringify([...next]))
+    setParts(next)
+  }
+  const isPartFolded = (day: number, part: DayPart) => parts.has(part) !== parts.has(`${day}|${part}`)
+  const togglePart = (day: number, part: DayPart) => saveParts(toggled(parts, `${day}|${part}`))
+  /** Folds or opens one part on every day, one added later too. */
+  const foldEveryPart = (part: DayPart, fold: boolean) => {
+    const rest = [...parts].filter((each) => each !== part && !each.endsWith(`|${part}`))
+    saveParts(new Set(fold ? [...rest, part] : rest))
+  }
+
   /** Brings a day back, or Ideas when `day` is null, if it was hidden, since something there is about to be shown. */
   const unhide = (day: number | null) => {
     if (day === null) setIdeasHidden(false)
@@ -100,18 +144,14 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
 
   // The day the header's Jump to a day asked for, and when, so asking for the same day again scrolls again.
   // `onlyIfCut` leaves the board where it is when the column is already in view, and `atOnce` doesn't glide there.
+  // `asItIs` keeps a folded day folded, for passing by it (Travel features 9, part 94).
   const [jump, setJump] = React.useState<{ key: string; at: number; onlyIfCut?: boolean; atOnce?: boolean } | null>(null)
   /** Moves the board to a day's column, or to Ideas when `day` is null. */
-  const jumpTo = (day: number | null, { onlyIfCut = false, atOnce = false } = {}) => {
+  const jumpTo = (day: number | null, { onlyIfCut = false, atOnce = false, asItIs = false } = {}) => {
     unhide(day)
     const key = columnKey(day)
     // A folded day opens, so there's something to see once it's reached.
-    setFolded((was) => {
-      if (!was.has(key)) return was
-      const next = new Set(was)
-      next.delete(key)
-      return store(next)
-    })
+    if (!asItIs) unfold(key)
     setJump({ key, at: Date.now(), onlyIfCut, atOnce })
   }
   // Leaving the Board, so coming back opens it on the day `landing.ts` says rather than on an old jump.
@@ -121,7 +161,7 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
     /** True until the choices below have been read: the columns aren't at their real widths and places yet. */
     reading: readFor !== tripId,
     folded,
-    toggleFold,
+    toggleFolded,
     allFolded,
     toggleFoldAll,
     ideasHidden,
@@ -130,6 +170,13 @@ export function useBoardLayout(tripId: string, days: number, today: number | nul
     setIdeasPinned,
     pastHidden,
     setPastHidden,
+    timesHidden,
+    setTimesHidden,
+    showsTimes,
+    toggleTimes,
+    isPartFolded,
+    togglePart,
+    foldEveryPart,
     unhide,
     jump,
     jumpTo,

@@ -24,6 +24,7 @@ function activity(overrides: Partial<Parameters<typeof buildTripCalendar>[1][num
     day: 1,
     position: 0,
     title: "Senso-ji",
+    typeId: null,
     startTime: "09:30",
     durationMinutes: null,
     dayPart: null,
@@ -35,7 +36,7 @@ function activity(overrides: Partial<Parameters<typeof buildTripCalendar>[1][num
   }
 }
 
-const TRIP = { id: "t1", name: "Tokyo", days: 5, startDate: "2026-03-04", timeZone: "Asia/Tokyo", timeZoneGuessed: true }
+const TRIP = { id: "t1", name: "Tokyo", days: 5, startDate: "2026-03-04", timeZone: "Asia/Tokyo", timeZoneGuessed: true, repeatsOnPhone: true, phoneTypesOff: [] }
 
 /** The lines of a calendar file with folded lines joined back up. */
 function unfolded(calendar: string) {
@@ -51,6 +52,14 @@ describe("the calendar file", () => {
     expect(lines).toContain("DESCRIPTION:https://travel.test/trips/t1?open=a1")
     // A card with no start time is still left out.
     expect(lines.join("\n")).not.toContain("open=a2")
+  })
+
+  it("puts a time after midnight on the next date (Travel features 9, part 77)", () => {
+    const lines = unfolded(buildTripCalendar(TRIP, [activity({ startTime: "24:30" }), activity({ id: "a2", startTime: "00:30" })], AT))
+    expect(lines.filter((line) => line.startsWith("DTSTART"))).toEqual([
+      "DTSTART;TZID=Asia/Tokyo:20260305T003000",
+      "DTSTART;TZID=Asia/Tokyo:20260304T003000",
+    ])
   })
 
   it("escapes the characters the format reserves", () => {
@@ -148,7 +157,7 @@ describe("each event's time zone (Travel features 8, part 5)", () => {
   const LONDON = { lat: 51.5074, lng: -0.1278 }
   const BRUSSELS = { lat: 50.8503, lng: 4.3517 }
   const at = (spot: { lat: number; lng: number }) => ({ name: "", address: "", placeId: null, ...spot })
-  const trip = { id: "t1", name: "Two capitals", days: 5, startDate: "2027-05-04", timeZone: "Europe/Paris", timeZoneGuessed: true }
+  const trip = { id: "t1", name: "Two capitals", days: 5, startDate: "2027-05-04", timeZone: "Europe/Paris", timeZoneGuessed: true, repeatsOnPhone: true, phoneTypesOff: [] }
   const cards = [
     activity({ id: "hotel", startTime: "15:00", nights: 2, place: at(PARIS) }),
     activity({ id: "dinner", position: 1, startTime: "19:00" }),

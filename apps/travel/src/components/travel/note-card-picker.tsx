@@ -1,8 +1,8 @@
 import * as React from "react"
 
-import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDayLabel } from "@/components/travel/use-day-label"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -18,17 +18,17 @@ import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import type { Activity } from "@/lib/api/travel/trips"
 import { boardColumns, dayOfColumn, formatWhen } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
 import { scrollBoxTo } from "@/lib/travel/landing"
+import { eachRepeat, repeatsOf, type DrawnCard } from "@/lib/travel/repeat-cards"
 import { MAP_BLOCK_MAX_CARDS } from "@/lib/travel/note-blocks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const showAtTop = (section: HTMLElement | null) =>
   scrollBoxTo(section?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]') ?? null, section)
 
-function hasPosition(activity: Activity) {
+function hasPosition(activity: DrawnCard) {
   return typeof activity.place?.lat === "number" && typeof activity.place?.lng === "number"
 }
 
@@ -39,7 +39,8 @@ function hasPosition(activity: Activity) {
  * and a search narrows them by name. A Map can only take cards that have a
  * place on the map. While the trip is on, the list opens at today, or at the
  * next day with cards (Travel polish 8, part 15), and a Map whose ticks changed
- * asks before it closes (part 25).
+ * asks before it closes (part 25). Repeats are listed once, before Ideas
+ * (Travel features 9, stage 2).
  */
 export function NoteCardPicker({
   open,
@@ -55,6 +56,7 @@ export function NoteCardPicker({
   onClose: () => void
   onPick: (activityIds: string[]) => void
 }) {
+  const dayLabel = useDayLabel()
   const { page, typesById } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
@@ -74,10 +76,14 @@ export function NoteCardPicker({
   const words = query.trim().toLowerCase()
   const columns = [...boardColumns(trip.days, page.activities).entries()]
   // Ideas sits first on the board; here the days come first and Ideas last.
-  const inOrder = [...columns.slice(1), columns[0]]
+  const inOrder = [
+    ...columns.slice(1).map(([key, cards]) => ({ day: dayOfColumn(key), label: dayLabel(dayOfColumn(key)!, trip.startDate, today), cards })),
+    { day: null, label: "Repeats", cards: eachRepeat(page) },
+    { day: null, label: "Ideas", cards: columns[0][1] },
+  ]
   const groups = inOrder
-    .map(([key, cards]) => ({
-      day: dayOfColumn(key),
+    .map(({ cards, ...group }: { day: number | null; label: string; cards: DrawnCard[] }) => ({
+      ...group,
       cards: cards.filter((card) => !words || card.title.toLowerCase().includes(words) || card.place?.name.toLowerCase().includes(words)),
     }))
     .filter((group) => group.cards.length)
@@ -88,7 +94,7 @@ export function NoteCardPicker({
   // A click on Link a card picks, so only a Map has ticks to lose.
   const ticksChanged = mode === "map" && (picked.size !== startPicked.length || startPicked.some((id) => !picked.has(id)))
 
-  function toggle(card: Activity) {
+  function toggle(card: DrawnCard) {
     setPicked((was) => {
       const next = new Set(was)
       if (next.has(card.id)) next.delete(card.id)
@@ -131,18 +137,18 @@ export function NoteCardPicker({
                 <ScrollArea viewportClassName="max-h-80">
                   {groups.length === 0 ? (
                     <p className="py-2 text-sm text-muted-foreground">
-                      {page.activities.length ? "No card matches that search." : "This trip has no cards yet."}
+                      {page.activities.length + repeatsOf(page).length ? "No card matches that search." : "This trip has no cards yet."}
                     </p>
                   ) : (
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
                       {groups.map((group) => (
                         <section
-                          key={group.day ?? "ideas"}
+                          key={group.label}
                           ref={group.day !== null && group.day === opensAt ? showAtTop : undefined}
                           className="grid grid-cols-[minmax(0,1fr)] gap-1"
                         >
                           <h3 className="text-xs font-medium text-muted-foreground">
-                            {group.day === null ? "Ideas" : dayLabel(group.day, trip.startDate, today)}
+                            {group.label}
                           </h3>
                           {group.cards.map((card) => {
                             const when = formatWhen(card)
@@ -210,7 +216,7 @@ export function NoteCardPicker({
                   }
                   // In the board's order, so the map's numbers follow the days.
                   // Every ticked card counts, including any the search is hiding.
-                  onPick(inOrder.flatMap(([, cards]) => cards).filter((card) => picked.has(card.id)).map((card) => card.id))
+                  onPick(inOrder.flatMap(({ cards }): DrawnCard[] => cards).filter((card) => picked.has(card.id)).map((card) => card.id))
                 }}
               >
                 {changing ? "Save changes" : "Add map"}

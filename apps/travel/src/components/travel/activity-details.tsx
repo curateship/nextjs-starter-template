@@ -3,6 +3,7 @@ import {
   BanknoteIcon,
   CalendarHeartIcon,
   CalendarIcon,
+  ChevronDownIcon,
   ClockIcon,
   CloudIcon,
   FlagIcon,
@@ -16,25 +17,28 @@ import { NOT_RATED } from "@/components/travel/stars"
 import { canRate, ActivityRatingFields } from "@/components/travel/activity-rating-fields"
 import { ActivityPlaceFields, ActivityPlaceReading, hasPlaceToRead } from "@/components/travel/activity-place-fields"
 import { useBoardActions } from "@/components/travel/board-actions"
-import { dayLabel } from "@/components/travel/new-activity"
 import { NameInPlace, SavingInput } from "@/components/travel/saving-fields"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon, TypeChip } from "@/components/travel/type-icon"
 import { PickMenuRow, PickRow, PropertyName } from "@/components/travel/pick-rows"
 import { StartTimeField } from "@/components/travel/start-time-field"
-import { useSaveActivity } from "@/components/travel/use-save-activity"
+import { useDayLabel } from "@/components/travel/use-day-label"
+import { useDayPlan } from "@/components/travel/use-day-plan"
+import { useSaveActivity, type ActivityPatch } from "@/components/travel/use-save-activity"
+import { useShorterPanel } from "@/components/travel/use-shorter-panel"
 import { useShownValue } from "@/components/travel/use-shown-value"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import type { Activity } from "@/lib/api/travel/trips"
-import { endsLine, formatTime } from "@/lib/travel/board"
+import { endsLine, formatMinutes, formatTime } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
 import { cardRainLine } from "@/lib/travel/rainy-day"
 import { weatherRow } from "@/lib/travel/weather"
 import { WEATHER_ICON } from "@/lib/travel/weather-icons"
+import { isRepeatCard, type DrawnCard } from "@/lib/travel/repeat-cards"
 import { PROPERTY_ROW } from "@/lib/travel/property-row"
 import { MAX_TRIP_DAYS, DAY_PART_LABEL, DAY_PARTS, formatMoney, parseMoney, type DayPart } from "@/lib/travel/rules"
-import type { UpdateActivityInput } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -43,14 +47,8 @@ const NO_PART = "any"
 const NO_TYPE = "none"
 const LOOK = "property" as const
 
-/** "3h 30m", or null with no length. */
-function lengthText(minutes: number | null) {
-  if (minutes === null) return null
-  return [Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)}h` : null, minutes % 60 ? `${minutes % 60}m` : null].filter(Boolean).join(" ")
-}
-
 /** The main words, then the rest in grey after a dot, as Tyler drew "8:10 AM · 3h". */
-function Value({ main, more }: { main: React.ReactNode; more?: (string | null)[] }) {
+export function Value({ main, more }: { main: React.ReactNode; more?: (string | null)[] }) {
   const rest = (more ?? []).filter(Boolean).join(" · ")
   return (
     <span className="min-w-0">
@@ -65,10 +63,10 @@ function Value({ main, more }: { main: React.ReactNode; more?: (string | null)[]
  * (task "Misc 3"; Tyler, 20 Dec 2026: "make the header title editable", after
  * a large copy of it under the header went).
  */
-export function ActivityTitle({ activity }: { activity: Activity }) {
+export function ActivityTitle({ activity, readOnly: locked = false }: { activity: DrawnCard; readOnly?: boolean }) {
   const { readOnly } = useTrip()
   const [save] = useSaveActivity(activity.id)
-  return <NameInPlace value={activity.title} maxLength={200} readOnly={readOnly} onSave={(title) => save({ title })} />
+  return <NameInPlace value={activity.title} maxLength={200} readOnly={readOnly || locked} onSave={(title) => save({ title })} />
 }
 
 /**
@@ -82,55 +80,30 @@ export function ActivityTitle({ activity }: { activity: Activity }) {
  * photos under the lines, so it has no line of its own.
  */
 export function ActivityDetails({ activity }: { activity: Activity }) {
-  const { page, typesById, weather, readOnly } = useTrip()
+  const dayLabel = useDayLabel()
+  const { page, typesById, readOnly } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
   const actions = useBoardActions()
   const [save] = useSaveActivity(activity.id)
   const mustDo = useShownValue(activity.mustDo, (next) => save({ mustDo: next }))
   const type = typeOf(activity, typesById)
+  const rows = useShorterPanel(activity, type, canRate(activity, trip))
   const mustDoId = `activity-${activity.id}-must-do`
-
-  // The day's weather and holiday live here, not on the day's heading (Tyler, 4 Nov 2026).
-  const outlook = activity.day === null ? null : weatherRow(weather, activity.day)
-  const rainAtHour = cardRainLine(activity, weather.forecast)
-  const holiday = activity.day === null ? null : weather.holidays.find((item) => item.day === activity.day)
-  const WeatherIcon = outlook?.kind ? WEATHER_ICON[outlook.kind] : CloudIcon
   const time = activity.startTime ? formatTime(activity.startTime) : null
-  const length = lengthText(activity.durationMinutes)
+  const length = activity.durationMinutes === null ? null : formatMinutes(activity.durationMinutes)
   const nights = activity.nights ? `${activity.nights} ${activity.nights === 1 ? "night" : "nights"}` : null
   const timeMain = time ?? length ?? nights
 
   return (
     <div className="@container/details -mx-2 grid">
-      <PickMenuRow
-        look={LOOK}
-        icon={<ShapesIcon />}
-        label="Type"
-        disabled={readOnly}
-        empty={!type}
-        value={type ? <TypeChip type={type} /> : "None"}
-        selected={activity.typeId ?? NO_TYPE}
-        options={[
-          { value: NO_TYPE, label: <span className="text-muted-foreground">No type</span> },
-          ...page.types.map((item) => ({
-            value: item.id,
-            label: (
-              <>
-                <ActivityTypeIcon type={item} />
-                {item.name}
-              </>
-            ),
-          })),
-        ]}
-        onPick={(typeId) => void save({ typeId: typeId === NO_TYPE ? null : typeId })}
-      />
+      <TypeRow activity={activity} disabled={readOnly} />
       {/* More Travel features part 4: AI plans around it, Filter can show only these, and it warns when left in
           Ideas. The tick box alone says it, with no Yes or No beside it (Tyler, 20 Dec 2026: "the "must do"
           checkmark makes no sense"). The flag, not the drawing's star, as on the card, so it isn't read as a
           rating. The whole line ticks it, and it changes on the click (Travel polish 5, part 24). */}
       {/* The tick box stays beside its name even where the other lines put the value under it. */}
-      <label
+      {rows.mustDo ? <label
         htmlFor={mustDoId}
         className={cn(PROPERTY_ROW, "grid-cols-[minmax(0,1fr)_auto] @[15rem]/details:grid-cols-[7rem_minmax(0,1fr)]", !readOnly && "cursor-pointer hover:bg-muted")}
       >
@@ -145,7 +118,7 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
             onCheckedChange={(checked) => mustDo.set(checked === true)}
           />
         </span>
-      </label>
+      </label> : null}
       <PickMenuRow
         look={LOOK}
         icon={<CalendarIcon />}
@@ -187,6 +160,76 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
           onPick={(value) => void save({ dayPart: value === NO_PART ? null : (value as DayPart) })}
         />
       ) : null}
+      <DayRows activity={activity} />
+      {rows.place ? <PlaceRow activity={activity} /> : null}
+      <PickRow
+        look={LOOK}
+        icon={<BanknoteIcon />}
+        label="Cost"
+        disabled={readOnly}
+        empty={activity.costCents === null}
+        value={activity.costCents === null ? "None" : formatMoney(activity.costCents, trip.currency)}
+      >
+        <CostField activity={activity} />
+      </PickRow>
+      {rows.rating ? <RatingRow activity={activity} disabled={readOnly} /> : null}
+      {rows.showMore ? <ShowMore onClick={rows.showMore} /> : null}
+    </div>
+  )
+}
+
+/** Brings back the lines a Work activity leaves out (Travel features 9, part 147). */
+export function ShowMore({ onClick }: { onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" size="sm" className="justify-self-start px-2 font-normal text-muted-foreground" onClick={onClick}>
+      <ChevronDownIcon className="size-4" />
+      Show more
+    </Button>
+  )
+}
+
+/** Its type, as a chip in its colour. Shared with an open repeat (`repeat-panel.tsx`), as the lines under it are. */
+export function TypeRow({ activity, disabled }: { activity: DrawnCard; disabled: boolean }) {
+  const { page, typesById } = useTrip()
+  const [save] = useSaveActivity(activity.id)
+  // The type as it is everywhere, whatever colour a repeat of it was given.
+  const type = activity.typeId ? typesById.get(activity.typeId) : undefined
+  return (
+    <PickMenuRow
+      look={LOOK}
+      icon={<ShapesIcon />}
+      label="Type"
+      disabled={disabled}
+      empty={!type}
+      value={type ? <TypeChip type={type} /> : "None"}
+      selected={activity.typeId ?? NO_TYPE}
+      options={[
+        { value: NO_TYPE, label: <span className="text-muted-foreground">No type</span> },
+        ...page.types.map((item) => ({
+          value: item.id,
+          label: (
+            <>
+              <ActivityTypeIcon type={item} />
+              {item.name}
+            </>
+          ),
+        })),
+      ]}
+      onPick={(typeId) => void save({ typeId: typeId === NO_TYPE ? null : typeId })}
+    />
+  )
+}
+
+/** The day's weather and holiday live here, not on the day's heading (Tyler, 4 Nov 2026). */
+export function DayRows({ activity }: { activity: DrawnCard }) {
+  const { weather } = useTrip()
+  if (activity.day === null) return null
+  const outlook = weatherRow(weather, activity.day)
+  const rainAtHour = cardRainLine(activity, weather.forecast)
+  const holiday = weather.holidays.find((item) => item.day === activity.day)
+  const WeatherIcon = outlook?.kind ? WEATHER_ICON[outlook.kind] : CloudIcon
+  return (
+    <>
       {outlook ? (
         // Read only: the forecast, or what the day is usually like, then the rain at the card's hour outdoors.
         <div className={PROPERTY_ROW}>
@@ -200,54 +243,54 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
           <span className="min-w-0 [overflow-wrap:anywhere]">{holiday.name}</span>
         </div>
       ) : null}
-      <PickRow
-        look={LOOK}
-        icon={<MapPinIcon />}
-        label="Place"
-        disabled={readOnly && !hasPlaceToRead(activity)}
-        empty={!activity.place?.name && !activity.place?.address}
-        value={
-          activity.place?.name || activity.place?.address ? (
-            <span className="underline decoration-muted-foreground/40 underline-offset-4">
-              {activity.place.name || activity.place.address}
-            </span>
-          ) : (
-            "None"
-          )
-        }
-      >
-        <PlaceBox activity={activity} />
-      </PickRow>
-      <PickRow
-        look={LOOK}
-        icon={<BanknoteIcon />}
-        label="Cost"
-        disabled={readOnly}
-        empty={activity.costCents === null}
-        value={activity.costCents === null ? "None" : formatMoney(activity.costCents, trip.currency)}
-      >
-        <CostField activity={activity} />
-      </PickRow>
-      {canRate(activity, trip) ? (
-        <PickRow
-          look={LOOK}
-          icon={<StarIcon />}
-          label="Rating"
-          disabled={readOnly}
-          empty={!activity.rating}
-          value={activity.rating ? `${activity.rating} of 5` : NOT_RATED}
-        >
-          <ActivityRatingFields activity={activity} />
-        </PickRow>
-      ) : null}
-    </div>
+    </>
+  )
+}
+
+/** Where it is. `closed` keeps what is saved there to read, and nothing to change. */
+export function PlaceRow({ activity, closed = false }: { activity: DrawnCard; closed?: boolean }) {
+  const { readOnly } = useTrip()
+  const reads = readOnly || closed
+  return (
+    <PickRow
+      look={LOOK}
+      icon={<MapPinIcon />}
+      label="Place"
+      disabled={reads && !hasPlaceToRead(activity)}
+      empty={!activity.place?.name && !activity.place?.address}
+      value={
+        activity.place?.name || activity.place?.address ? (
+          <span className="underline decoration-muted-foreground/40 underline-offset-4">
+            {activity.place.name || activity.place.address}
+          </span>
+        ) : (
+          "None"
+        )
+      }
+    >
+      <PlaceBox activity={activity} closed={reads} />
+    </PickRow>
+  )
+}
+
+export function RatingRow({ activity, disabled }: { activity: DrawnCard; disabled: boolean }) {
+  return (
+    <PickRow
+      look={LOOK}
+      icon={<StarIcon />}
+      label="Rating"
+      disabled={disabled}
+      empty={!activity.rating}
+      value={activity.rating ? `${activity.rating} of 5` : NOT_RATED}
+    >
+      <ActivityRatingFields activity={activity} />
+    </PickRow>
   )
 }
 
 /** Place's box: the fields, or only what is saved when it was opened with no signal. A signal lost while typing keeps the fields. */
-function PlaceBox({ activity }: { activity: Activity }) {
-  const { readOnly } = useTrip()
-  const [reading] = React.useState(readOnly)
+function PlaceBox({ activity, closed }: { activity: DrawnCard; closed: boolean }) {
+  const [reading] = React.useState(closed)
   return reading ? <ActivityPlaceReading activity={activity} /> : <ActivityPlaceFields activity={activity} />
 }
 
@@ -277,7 +320,7 @@ function NightsField({ activity }: { activity: Activity }) {
 }
 
 /** The cost in the trip's one currency, which the trip's Money card adds up. */
-function CostField({ activity }: { activity: Activity }) {
+export function CostField({ activity }: { activity: DrawnCard }) {
   const { page } = useTrip()
   const currency = page.trip.currency
   const [save] = useSaveActivity(activity.id)
@@ -309,14 +352,15 @@ function CostField({ activity }: { activity: Activity }) {
 }
 
 /** Start time and length (task part 4), and nights for a stay (task part 9). */
-function TimeFields({
+export function TimeFields({
   activity,
   save,
 }: {
-  activity: Activity
-  save: (patch: Omit<UpdateActivityInput, "activityId">) => Promise<boolean>
+  activity: DrawnCard
+  save: (patch: ActivityPatch) => Promise<boolean>
 }) {
   const idBase = `activity-${activity.id}`
+  const plan = useDayPlan()
   const [time, setTime] = React.useState(activity.startTime ?? "")
   const [savedTime, setSavedTime] = React.useState(activity.startTime)
   if (activity.startTime !== savedTime) {
@@ -337,8 +381,7 @@ function TimeFields({
   const hours = activity.durationMinutes === null ? "" : String(Math.floor(activity.durationMinutes / 60))
   const minutes = activity.durationMinutes === null ? "" : String(activity.durationMinutes % 60)
 
-  // An idea is on no day, so it has no end either.
-  const ends = activity.day === null ? null : endsLine(activity.startTime, activity.durationMinutes)
+  const ends = endsLine(activity.startTime, activity.durationMinutes)
 
   // The length last sent, so minutes typed while the hours are still saving are added to them.
   const length = React.useRef(activity.durationMinutes)
@@ -368,13 +411,10 @@ function TimeFields({
       <StartTimeField
         id={`${idBase}-time`}
         value={time}
-        inIdeas={activity.day === null}
+        times={plan.times(activity.day, isRepeatCard(activity) ? activity.repeat.seriesId : activity.id)}
+        hours={plan.hoursOn(activity.day ?? 1)}
         onChange={setTime}
-        onClear={() => {
-          setTime("")
-          void saveTime(null)
-        }}
-        onBlur={() => void saveTime(time || null)}
+        onCommit={(next) => void saveTime(next || null)}
       />
       <div className="grid gap-2">
         <Label htmlFor={`${idBase}-hours`}>Length</Label>

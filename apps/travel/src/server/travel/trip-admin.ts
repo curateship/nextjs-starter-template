@@ -12,6 +12,8 @@ import { travelActivities, travelSavedPlaces, travelTrips } from "@/server/trave
 import { MAX_ACTIVITIES, toActivity, writePositions, type Activity } from "@/server/travel/trips"
 import { copyActivityPhotos } from "@/server/travel/activity-photos"
 import { copiedNotes } from "@/lib/travel/notes"
+import { copyRepeats, purgeOldRepeats, restoreRepeatsOfTrip } from "@/server/travel/repeats"
+import { listRepeatVisits } from "@/server/travel/repeat-visits"
 import { restoreNotesOfTrip } from "@/server/travel/trip-notes"
 import { findPlace } from "@/server/travel/weather"
 
@@ -34,9 +36,10 @@ export async function setTripArchived(userId: string, tripId: string, archived: 
  * Done ticks, ratings, the trip's notes and the calendar link,
  * because those belong to the trip that happened. Each card keeps its row of
  * photos, and a note's Place and Map blocks point at the copied cards
- * (Travel features 3, parts 2, 4 and 5).
+ * (Travel features 3, parts 2, 4 and 5). Its repeats come too, unless left out
+ * (Travel features 9, part 34).
  */
-export async function copyTrip(userId: string, input: { tripId: string; name: string }, database: CustomShellDb = db) {
+export async function copyTrip(userId: string, input: { tripId: string; name: string; repeats?: boolean }, database: CustomShellDb = db) {
   const trip = await requireTrip(userId, input.tripId, database)
   const activities = await database
     .select()
@@ -78,6 +81,7 @@ export async function copyTrip(userId: string, input: { tripId: string; name: st
       )
       await copyActivityPhotos(copies, tx)
     }
+    if (input.repeats !== false) await copyRepeats({ tripId: trip.id, to: id, cards: copies }, tx)
   })
   return { id }
 }
@@ -106,6 +110,7 @@ export async function listBin(userId: string, tripId: string, database: CustomSh
   await database
     .delete(travelActivities)
     .where(and(eq(travelActivities.tripId, trip.id), isNotNull(travelActivities.deletedAt), lt(travelActivities.deletedAt, cutoff)))
+  await purgeOldRepeats(trip.id, cutoff, database)
   const rows = await database
     .select()
     .from(travelActivities)
@@ -145,7 +150,7 @@ export async function restoreFromBin(userId: string, activityId: string, databas
 }
 
 /**
- * Put all back (Travel polish 4, part 26): every activity and note in the trip's bin returns in one go.
+ * Put all back (Travel polish 4, part 26): every activity, repeat and note in the trip's bin returns in one go.
  * Each activity follows a single Put back's rules: to the end of its old day, in the order it had, or to
  * Ideas when that day is gone. It is all of them or none, so past the trip's 500 activities or 200 notes
  * nothing moves.
@@ -166,6 +171,7 @@ export async function restoreAllFromBin(userId: string, tripId: string, database
   if (live.length + binned.length > MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
   await database.transaction(async (tx) => {
     await restoreNotesOfTrip(trip.id, tx)
+    await restoreRepeatsOfTrip(trip.id, tx)
     const order = new Map<number | null, string[]>()
     for (const item of live) order.set(item.day, [...(order.get(item.day) ?? []), item.id])
     const returned = new Set<number | null>()
@@ -236,7 +242,8 @@ const VISITED_PINS_MAX = 2000
  * Every card marked Done that has a place on the map, across all the
  * person's trips, for Places I've been on the Trips map (Travel features 3,
  * part 12; Tyler, 5 Nov 2026: "Small card on the map"), then every saved place
- * ticked Been here that none of those pins already shows. Trips, cards and
+ * ticked Been here that none of those pins already shows. A repeat done on any
+ * day is one pin (Travel features 9, stage 2). Trips, cards and
  * saved places in a bin are left out.
  */
 export async function loadVisitedPins(
@@ -274,6 +281,9 @@ export async function loadVisitedPins(
     pinned.push({ title: row.title, place })
     return [{ ...row, lat: place.lat, lng: place.lng }]
   }
-  const cards = rows.flatMap(pinOf)
+  const repeats = (await listRepeatVisits(userId, database)).flatMap(({ done, id, title, place, rating, tripId, tripName }) =>
+    done ? { activityId: id, title, place, rating, tripId, tripName } : []
+  )
+  const cards = [...rows, ...repeats].flatMap(pinOf)
   return [...cards, ...ticked.flatMap((saved) => (findSamePlace(saved, pinned) ? [] : pinOf(saved)))].slice(0, VISITED_PINS_MAX)
 }

@@ -23,6 +23,12 @@ tiptap editor like in project task").
   header never cuts it off. With no signal it can't be typed in. The code is
   `ActivityTitle` in `src/components/travel/activity-details.tsx`.
 
+**Work has a shorter panel** (Travel features 9, part 147). Place, Rating and Must do
+are left out, and "Show more" brings them back for that activity until the page is
+loaded again. A line with something in it always shows, and one that is emptied stays until the
+activity is opened again. A repeat of type Work does the same. The rule is
+`src/components/travel/use-shorter-panel.ts`.
+
 The notes are always open to write in, in the shell's editor. Clicking a card open puts the
 blinking cursor in them, under "Write something", with no toolbar showing
 until words are selected (task "Misc"; Tyler, 3 Nov 2026: "clicking on task
@@ -170,8 +176,7 @@ The lines, in order:
   rating. It stays beside its name even where other values drop under theirs.
 - **Day:** Ideas or Day N.
 - **Time:** "8:10 AM · 3h", the start, then the length and the nights for a
-  stay in grey. It opens the start time (off in Ideas, where it says "Pick a
-  day first."), the length in hours and minutes, and nights for a stay, up to
+  stay in grey. It opens the start time, the length in hours and minutes, and nights for a stay, up to
   365. With a start and a length, a grey line under them reads "Ends 11:30 AM",
   or "Ends 1:15 AM the next day" past midnight. Nights shows for a Hotel or anything with nights set. Clear, beside a
   start time that is set, takes it off and saves at once. New activity and
@@ -293,7 +298,8 @@ Task "Misc": "Add ability to add a google map link and the app fills all the
 fields automatically including the cover"; Tyler then picked "On an activity".
 
 - **Where:** the Google Maps link field in New activity, where the name may
-  then be left empty, and at the top of the details' Place row with Fill. A link
+  then be left empty, Google Maps link in a Board day's "+", which is that
+  field alone, and at the top of the details' Place row with Fill. A link
   pasted into New activity's Name moves to the link field by itself.
 - **A saved place fills the same way,** from New place on the Trips dashboard
   and from the Google Maps link box on a saved place already made (Travel
@@ -450,8 +456,8 @@ Tyler, 4 Nov 2026: "Rating, reviews, price", and "New fills only".
 
 "+ Add" and each day's + open it, set to the day it was opened from. Closed
 half filled and opened again, it keeps the name typed and nothing else, so one
-day's time or Maps link never lands on another day's activity. In Ideas the
-start time is off and says "Pick a day first.", as it does in Paste a booking.
+day's time or Maps link never lands on another day's activity. An idea can have
+a start time too (Travel features 9, part 64).
 Day and Start time have a line each, because side by side a date such as
 "Day 2 · Sat 19 Dec" ran into the time (Tyler, 19 Dec 2026).
 

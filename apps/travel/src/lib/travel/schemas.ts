@@ -1,20 +1,24 @@
 import { z } from "zod"
 
 import { MAX_COVER_IMAGES } from "@/lib/notes/page-cover"
+import { MAX_TYPES } from "@/lib/travel/activity-types"
+import { MAX_REPEATS, overlapOkSchema } from "@/lib/travel/repeat-rules"
 import {
+  CARD_TIME_PATTERN,
   CURRENCIES,
   DAY_PARTS,
+  dayInfoSchema,
+  hoursSpanSchema,
+  id,
   MAX_TAG_LENGTH,
   MAX_TRIP_DAYS,
-  TIME_PATTERN,
-  TRAVEL_MODES,
-  TRIP_NAME_MAX,
-  TRIP_STATUSES,
-  dayInfoSchema,
-  id,
   openingHoursSchema,
   photoCreditSchema,
   placeSchema,
+  TRAVEL_MODES,
+  TRIP_NAME_MAX,
+  TRIP_STATUSES,
+  tripHoursSchema,
 } from "@/lib/travel/rules"
 
 /**
@@ -58,6 +62,8 @@ export const createTripSchema = z.object({
   currency: z.enum(CURRENCIES),
   startDate: isoDate.nullable(),
   destination: z.string().trim().max(120).nullable().optional(),
+  /** The last trip's repeats to bring along (Travel features 9, part 135). */
+  repeatIds: z.array(id).max(MAX_REPEATS).optional(),
 })
 export type CreateTripInput = z.infer<typeof createTripSchema>
 
@@ -81,6 +87,12 @@ export const updateTripSchema = z.object({
   /** Lock blocks: the description reads only while this is on. */
   descriptionLocked: z.boolean().optional(),
   travelMode: z.enum(TRAVEL_MODES).optional(),
+  /** Only the part of the hours that changed, so two quick picks don't undo each other. */
+  hours: tripHoursSchema.partial().optional(),
+  /** Whether the trip's repeats go to the phone calendar (Travel features 9, part 25). */
+  repeatsOnPhone: z.boolean().optional(),
+  /** The types the phone calendar leaves out, "none" for no type (Travel features 9, part 145). */
+  phoneTypesOff: z.array(z.string().min(1).max(36)).max(MAX_TYPES + 1).optional(),
   tags: z
     .array(tagSchema)
     .max(10, "A trip can have at most 10 tags.")
@@ -88,7 +100,20 @@ export const updateTripSchema = z.object({
 })
 export type UpdateTripInput = z.infer<typeof updateTripSchema>
 
-export const dayInfoInputSchema = dayInfoSchema.extend({ tripId: id, day: days })
+/** A day's description. `only` leaves the other days it is shared with as they are. */
+export const dayInfoInputSchema = dayInfoSchema.pick({ note: true }).extend({ tripId: id, day: days, only: z.boolean().optional() })
+/** The last day a description shows on (Travel features 9, part 104). */
+export const shareDayInfoSchema = z.object({ tripId: id, day: days, last: days })
+
+/** The hours of every day from `first` to `last`, or null to have them as the trip does (Travel features 9, parts 74 and 76). */
+export const dayHoursInputSchema = z.object({
+  tripId: id,
+  first: days,
+  last: days,
+  /** Only From or To, from a pick of one, leaves the other as it is. */
+  hours: hoursSpanSchema.partial().nullable(),
+})
+export type DayHoursInput = z.infer<typeof dayHoursInputSchema>
 
 const title = z
   .string()
@@ -96,7 +121,7 @@ const title = z
   .min(1, "Give the activity a name.")
   .max(200, "An activity's name can be at most 200 characters.")
 
-const startTime = z.string().regex(TIME_PATTERN, "Pick a time.").nullable()
+const startTime = z.string().regex(CARD_TIME_PATTERN, "Pick a time.").nullable()
 
 /** Up to a full day, in minutes. A hotel's stay is its nights, not its length. */
 const duration = z
@@ -113,6 +138,7 @@ export const createActivitySchema = z.object({
   title,
   typeId: id.nullable().optional(),
   startTime: startTime.optional(),
+  durationMinutes: duration.optional(),
   costCents: money.nullable().optional(),
 })
 export type CreateActivityInput = z.infer<typeof createActivitySchema>
@@ -138,10 +164,16 @@ export const updateActivitySchema = z.object({
   rating: z.number().int().min(1).max(5).nullable().optional(),
   goAgain: z.boolean().optional(),
   mustDo: z.boolean().optional(),
+  locked: z.boolean().optional(),
+  overlapOk: overlapOkSchema.nullable().optional(),
   photoUrl: z.string().max(1000).nullable().optional(),
   photoCredit: photoCreditSchema.nullable().optional(),
 })
 export type UpdateActivityInput = z.infer<typeof updateActivitySchema>
+
+/** Cards and the start times they get, saved together. A locked card keeps its own whatever this says. */
+export const cardTimesSchema = z.array(z.object({ activityId: id, startTime })).max(500)
+export type CardTimes = z.infer<typeof cardTimesSchema>
 
 export const moveActivitySchema = z.object({
   activityId: id,
@@ -154,4 +186,22 @@ export const moveActivitySchema = z.object({
   order: z.array(id).max(500),
   /** Every ticked card dragged together, the moved card included, in the order they land. */
   group: z.array(id).max(500).optional(),
+  /** The times it was dropped on, in the same save (Travel features 9, parts 49 and 52). */
+  times: cardTimesSchema.optional(),
 })
+
+/** Two cards made from one: how long the first stays, and when the second is (Travel features 9, part 66). */
+export const splitActivitySchema = z.object({
+  activityId: id,
+  firstMinutes: duration.unwrap(),
+  second: z.object({ startTime: startTime.unwrap(), durationMinutes: duration.unwrap() }),
+})
+export type SplitActivityInput = z.infer<typeof splitActivitySchema>
+
+export const duplicateActivitySchema = z.object({
+  activityId: id,
+  /** When the copy is; left out, it is when its card is. */
+  startTime: startTime.optional(),
+})
+
+export const copyToDaysSchema = z.object({ activityId: id, days: z.array(days).min(1).max(MAX_TRIP_DAYS) })

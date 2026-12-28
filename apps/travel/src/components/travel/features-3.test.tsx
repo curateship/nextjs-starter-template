@@ -19,6 +19,7 @@ import { createIdeas } from "@/lib/api/travel/trip-draft"
 import { saveActivity, type Activity, type TripPage } from "@/lib/api/travel/trips"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { readNotes } from "@/lib/travel/notes"
+import { DEFAULT_TRIP_HOURS } from "@/lib/travel/rules"
 
 // The screens' server calls, answered here; the server side has its own tests.
 vi.mock("@/lib/api/travel/services", () => ({
@@ -85,7 +86,7 @@ function activity(patch: Partial<Activity>): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: new Date().toISOString(),
@@ -112,10 +113,12 @@ function tripPage(activities: Activity[], patch: Partial<TripPage> = {}): TripPa
       description: "",
       descriptionLocked: false,
       travelMode: "walk",
+      hours: DEFAULT_TRIP_HOURS,
       tags: [],
       isSample: false,
       archived: false,
       hasCalendarLink: false,
+      repeatsOnPhone: true, phoneTypesOff: [],
     },
     activities,
     types,
@@ -313,7 +316,7 @@ describe("a card's photos (Travel features 3, parts 5 and 6)", () => {
 })
 
 describe("the board (Travel features 3, parts 8 and 10)", () => {
-  it("draws how full a day is, in the warning colour past 12 hours, with the Done hours in green", () => {
+  it("draws how full a day is, in the warning colour past its hours, with the Done hours in green", () => {
     const column = (planned: number, done = 0) => (
       <TooltipProvider>
         <DndContext>
@@ -322,19 +325,18 @@ describe("the board (Travel features 3, parts 8 and 10)", () => {
               id="day-1"
               day={1}
               date={null}
-              info={{ note: "" }}
               isToday={false}
               folded={false}
               count={0}
               onFold={() => {}}
               onMoveDay={() => {}} onSwapDay={() => {}} rainOn={() => null}
-              onCopyDay={() => {}} dayDone={false} onMarkDone={() => {}}
+              onCopyDay={() => {}} timesShown onToggleTimes={() => {}} dayDone={false} onMarkDone={() => {}}
               onBestOrder={() => {}}
               onFillDay={() => {}}
               onDayAdded={() => {}}
               readOnly
-              planned={{ planned, done }}
-              addButton={null}
+              bar={{ planned, done, room: 720, free: 0, byType: [], overlaps: false, notCounted: [], noLength: 0, noTime: 0 }}
+              addButton={() => null}
             >
               {null}
             </DayColumn>
@@ -347,7 +349,7 @@ describe("the board (Travel features 3, parts 8 and 10)", () => {
     expect(meter?.getAttribute("aria-valuenow")).toBe("360")
     expect(meter?.getAttribute("aria-valuetext")).toBe("6h of 12h planned")
     act(() => root.render(withTrip(tripPage([]), column(13 * 60))))
-    expect(host.querySelector('[role="meter"]')?.getAttribute("aria-valuetext")).toBe("13h of 12h planned, more than 12 hours")
+    expect(host.querySelector('[role="meter"]')?.getAttribute("aria-valuetext")).toBe("13h of 12h planned, more than the day's hours")
     expect(host.querySelector("[data-day-done]")).toBeNull()
     // 6 of 12 hours planned, 3 of them done: the grey reaches halfway and the green a quarter.
     act(() => root.render(withTrip(tripPage([]), column(360, 180))))

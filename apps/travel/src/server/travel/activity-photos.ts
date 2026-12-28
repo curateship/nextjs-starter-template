@@ -1,14 +1,11 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
-import type { PhotoCredit } from "@/lib/travel/rules"
+import { MAX_CARD_PHOTOS, type PhotoCredit } from "@/lib/travel/rules"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { checkPicture, requireActivity, type TravelDb } from "@/server/travel/access"
 import { travelActivities, travelActivityPhotos } from "@/server/travel/schema"
-
-/** The most photos one card holds, its own picture included. */
-export const MAX_CARD_PHOTOS = 30
 
 /** One photo in a card's row. */
 export type CardPhoto = { url: string; credit: PhotoCredit | null }
@@ -19,7 +16,7 @@ export type ActivityPhoto = CardPhoto & { activityId: string }
 /** Every card's photos after its first, for one trip, in each row's order. Cards in the bin are left out. */
 export async function listTripPhotos(tripId: string, database: Pick<CustomShellDb, "select"> = db): Promise<ActivityPhoto[]> {
   return database
-    .select({ activityId: travelActivityPhotos.activityId, url: travelActivityPhotos.url, credit: travelActivityPhotos.credit })
+    .select({ activityId: travelActivities.id, url: travelActivityPhotos.url, credit: travelActivityPhotos.credit })
     .from(travelActivityPhotos)
     .innerJoin(travelActivities, eq(travelActivities.id, travelActivityPhotos.activityId))
     .where(and(eq(travelActivities.tripId, tripId), isNull(travelActivities.deletedAt)))
@@ -74,6 +71,6 @@ export async function copyActivityPhotos(ids: ReadonlyMap<string, string>, datab
   if (!rows.length) return
   const at = now()
   await database.insert(travelActivityPhotos).values(
-    rows.map((row) => ({ ...row, id: uuid(), activityId: ids.get(row.activityId)!, createdAt: at }))
+    rows.map((row) => ({ ...row, id: uuid(), activityId: ids.get(row.activityId!)!, createdAt: at }))
   )
 }

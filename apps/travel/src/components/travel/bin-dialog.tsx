@@ -1,9 +1,9 @@
 import * as React from "react"
 import { Loader2Icon, NotebookPenIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 
-import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDayLabel } from "@/components/travel/use-day-label"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -26,6 +26,7 @@ import {
   type BinEntry,
   type BinNote,
 } from "@/lib/api/travel/trip-admin"
+import { deleteRepeatForGood, putRepeatBack } from "@/lib/api/travel/repeats"
 import { purgeNote, restoreNote } from "@/lib/api/travel/trip-notes"
 import { noteFirstLine } from "@/lib/travel/notes"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -38,10 +39,20 @@ function ago(iso: string) {
   return days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`
 }
 
-/** One row of the bin: a deleted card, or a deleted trip note (Travel features 4, part 6). */
-type BinItem = { kind: "activity"; entry: BinEntry } | { kind: "note"; entry: BinNote }
+/** One row of the bin: a deleted card, a deleted trip note (Travel features 4, part 6), or a deleted repeat, all its days as one (Travel features 9, part 11). */
+type BinItem =
+  | { kind: "activity"; entry: BinEntry }
+  | { kind: "note"; entry: BinNote }
+  | { kind: "repeat"; entry: Awaited<ReturnType<typeof loadBin>>["repeats"][number] }
 
-const itemName = (item: BinItem) => (item.kind === "activity" ? item.entry.title : noteFirstLine(item.entry.body))
+/** Put back and Delete for good, for each kind of row. */
+function runOn({ kind, entry: { id } }: BinItem, how: "restore" | "purge") {
+  if (kind === "activity") return how === "restore" ? restoreActivity(id) : purgeActivity(id)
+  if (kind === "note") return how === "restore" ? restoreNote(id) : purgeNote(id)
+  return how === "restore" ? putRepeatBack(id) : deleteRepeatForGood(id)
+}
+
+const itemName = (item: BinItem) => (item.kind === "note" ? noteFirstLine(item.entry.body) : item.entry.title)
 
 /**
  * The trip's bin (task part 38), copied from Project's: deleted activities
@@ -66,6 +77,7 @@ export function BinDialog({
   /** One activity is back, on this day, or in Ideas when null. */
   onPutBack: (day: number | null) => void
 }) {
+  const dayLabel = useDayLabel()
   const { page, typesById, refresh, openActivity, openTripNote } = useTrip()
   const [entries, setEntries] = React.useState<BinItem[] | null>(null)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
@@ -96,6 +108,7 @@ export function BinDialog({
         const items: BinItem[] = [
           ...loaded.activities.map((entry): BinItem => ({ kind: "activity", entry })),
           ...loaded.notes.map((entry): BinItem => ({ kind: "note", entry })),
+          ...loaded.repeats.map((entry): BinItem => ({ kind: "repeat", entry })),
         ]
         setEntries(items.sort((a, b) => b.entry.deletedAt.localeCompare(a.entry.deletedAt)))
       })
@@ -111,6 +124,7 @@ export function BinDialog({
   const dayBack = (day: number | null) => (day !== null && day <= page.trip.days ? day : null)
   const placeOf = (item: BinItem) => {
     if (item.kind === "note") return "Note"
+    if (item.kind === "repeat") return "Repeat"
     const day = dayBack(item.entry.day)
     return day === null ? "Ideas" : dayLabel(day, page.trip.startDate)
   }
@@ -120,8 +134,7 @@ export function BinDialog({
     setWorking({ id, kind })
     const ok = await run(
       async () => {
-        if (item.kind === "activity") await (kind === "restore" ? restoreActivity(id) : purgeActivity(id))
-        else await (kind === "restore" ? restoreNote(id) : purgeNote(id))
+        await runOn(item, kind)
         await refresh()
       }
     )
@@ -136,7 +149,7 @@ export function BinDialog({
       return
     }
     openActivity(id)
-    onPutBack(dayBack(item.entry.day))
+    if (item.kind === "activity") onPutBack(dayBack(item.entry.day))
   }
 
   const [puttingAll, setPuttingAll] = React.useState(false)
@@ -174,10 +187,10 @@ export function BinDialog({
                 <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
                   {entries.map((item) => (
                     <li key={item.entry.id} className="flex min-w-0 items-center gap-3 py-2">
-                      {item.kind === "activity" ? (
-                        <ActivityTypeIcon type={typeOf(item.entry, typesById)} />
-                      ) : (
+                      {item.kind === "note" ? (
                         <NotebookPenIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                      ) : (
+                        <ActivityTypeIcon type={typeOf(item.entry, typesById)} />
                       )}
                       <span className="grid min-w-0 flex-1">
                         <span className="truncate text-sm font-medium">{itemName(item)}</span>

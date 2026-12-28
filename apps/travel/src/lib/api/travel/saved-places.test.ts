@@ -32,10 +32,19 @@ describe("adding a place to a trip's day", () => {
     ["a saved place", addSavedPlace, addSavedPlaceToTrip],
     ["a Go again place", addGoAgain, addGoAgainToTrip],
   ])("takes %s on any day a trip can have, and no later one", async (_name, add, saved) => {
-    await add(TRIP, PLACE, MAX_TRIP_DAYS)
+    await add(TRIP, PLACE, { day: MAX_TRIP_DAYS })
     expect(saved).toHaveBeenCalledWith("anna", expect.objectContaining({ tripId: TRIP, day: MAX_TRIP_DAYS }))
-    await expect(add(TRIP, PLACE, MAX_TRIP_DAYS + 1)).rejects.toThrow()
+    await expect(add(TRIP, PLACE, { day: MAX_TRIP_DAYS + 1 })).rejects.toThrow()
     expect(saved).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ["a saved place", addSavedPlace, addSavedPlaceToTrip],
+    ["a Go again place", addGoAgain, addGoAgainToTrip],
+  ])("takes %s at a start time, and only a real one (Travel features 9, part 44)", async (_name, add, saved) => {
+    await add(TRIP, PLACE, { day: 2, startTime: "09:30" })
+    expect(saved).toHaveBeenCalledWith("anna", expect.objectContaining({ day: 2, startTime: "09:30" }))
+    await expect(add(TRIP, PLACE, { day: 2, startTime: "9:75" })).rejects.toThrow()
   })
 })
 

@@ -9,8 +9,8 @@ export type PhotoHome = { kind: "card"; activityId: string } | { kind: "note"; n
 
 export type TripPhoto = RowPhoto & { home: PhotoHome; caption: string }
 
-/** One heading of the Photos tab: a day, Ideas, or the trip's own notes. */
-export type TripPhotoGroup = { key: string; day: number | null | "notes"; photos: TripPhoto[] }
+/** One heading of the Photos tab: a day, the repeats, Ideas, or the trip's own notes. */
+export type TripPhotoGroup = { key: string; day: number | null | "repeats" | "notes"; photos: TripPhoto[] }
 
 type PhotoCard = BoardActivity & {
   id: string
@@ -23,28 +23,38 @@ type PhotoCard = BoardActivity & {
 /**
  * Every photo on a trip for its Photos tab (Travel features 3, part 6; Tyler,
  * 5 Nov 2026: "Cards and notes"): each card's row of photos and the pictures
- * in its notes, day by day as the board orders them, then Ideas, then the
- * pictures in the trip's description and notes. Headings with no photo are
+ * in its notes, day by day as the board orders them, then each repeat's once,
+ * then Ideas, then the pictures in the trip's description and notes. Headings with no photo are
  * left out.
  */
 export function tripPhotoGroups(input: {
   days: number
   activities: readonly PhotoCard[]
   photos: readonly (RowPhoto & { activityId: string })[]
+  /** Each repeat once, its own photos with it (Travel features 9, part 30). */
+  repeats?: readonly (PhotoCard & { repeat: { photos: readonly RowPhoto[] } })[]
   description: string
   notes: readonly { id: string; body: string }[]
 }): TripPhotoGroup[] {
   const columns = [...boardColumns(input.days, input.activities).entries()]
-  const ordered = [...columns.slice(1), columns[0]]
-  const groups: TripPhotoGroup[] = ordered.map(([key, cards]) => ({
+  const photosOf = (card: PhotoCard, extra: readonly (RowPhoto & { activityId: string })[]): TripPhoto[] => {
+    const home: PhotoHome = { kind: "card", activityId: card.id }
+    const fromNotes = notePictures(readNotes(card.notes)).map(({ src, credit }) => ({ url: src, credit }))
+    return [...cardPhotos(card, extra), ...fromNotes].map((photo) => ({ ...photo, home, caption: card.title }))
+  }
+  const groupOf = ([key, cards]: [string, PhotoCard[]]) => ({
     key,
     day: dayOfColumn(key),
-    photos: cards.flatMap((card) => {
-      const home: PhotoHome = { kind: "card", activityId: card.id }
-      const fromNotes = notePictures(readNotes(card.notes)).map(({ src, credit }) => ({ url: src, credit }))
-      return [...cardPhotos(card, input.photos), ...fromNotes].map((photo) => ({ ...photo, home, caption: card.title }))
-    }),
-  }))
+    photos: cards.flatMap((card) => photosOf(card, input.photos)),
+  })
+  const repeats = (input.repeats ?? []).flatMap((card) =>
+    photosOf(card, card.repeat.photos.map((photo) => ({ ...photo, activityId: card.id })))
+  )
+  const groups: TripPhotoGroup[] = [
+    ...columns.slice(1).map(groupOf),
+    { key: "repeats", day: "repeats", photos: repeats },
+    groupOf(columns[0]),
+  ]
   const tripNotes: TripPhoto[] = [
     ...notePictures(readNotes(input.description)).map(({ src, credit }) => ({
       url: src,

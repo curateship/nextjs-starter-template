@@ -36,10 +36,10 @@ export function spotsByDay(days: number, cards: readonly DayCard[]): (Spot | nul
 }
 
 /** Days this close to each other, in kilometres, share one forecast. */
-const SAME_AREA_KM = 25
+export const SAME_AREA_KM = 25
 
 /** Straight-line kilometres between two spots. */
-function kilometresBetween(a: Spot, b: Spot) {
+export function kilometresBetween(a: Spot, b: Spot) {
   const radians = (degrees: number) => (degrees * Math.PI) / 180
   const half =
     Math.sin(radians(b.latitude - a.latitude) / 2) ** 2 +

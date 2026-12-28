@@ -2,22 +2,30 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
-import { MAX_TRIP_DAYS, TIME_PATTERN, id } from "@/lib/travel/rules"
+import { DRAFT_DAYS_MAX, FILL_COUNTS } from "@/lib/travel/fill-day"
+import { CARD_TIME_PATTERN, MAX_TRIP_DAYS, id } from "@/lib/travel/rules"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userPost } from "@/server/guards"
 import {
   createDraftActivities,
-  DRAFT_DAYS_MAX,
   draftTripPlan,
   fillTripDay,
   fillTripGaps,
   IDEAS_MAX,
   suggestTripIdeas,
 } from "@/server/travel/trip-draft"
+import { suggestForTime } from "@/server/travel/suggest-time"
 
 import type { DraftItem } from "@/server/travel/trip-draft"
 
 export type { DraftItem, IdeaItem, MadePlan, TripDraft } from "@/server/travel/trip-draft"
+export type { TimeIdea } from "@/server/travel/suggest-time"
+
+const day = z.number().int().min(1).max(MAX_TRIP_DAYS)
+/** The days ticked. The server says why when there are more than one draft plans. */
+const days = z.array(day).max(MAX_TRIP_DAYS)
+/** How many to add on each day, or null for the AI to decide. */
+const count = z.number().int().min(FILL_COUNTS[0]).max(FILL_COUNTS[FILL_COUNTS.length - 1]).nullable()
 
 /** Each plan made can look up 70 places on Google, so one person can only make so many. */
 async function limitPlans(userId: string) {
@@ -32,7 +40,7 @@ async function limitPlans(userId: string) {
 // A POST because it spends AI allowance, even though nothing is saved.
 const draftFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ tripId: id }))
+  .inputValidator(z.object({ tripId: id, days }))
   .handler(async ({ data, context }) => {
     await limitPlans(context.user.id)
     return draftTripPlan(context.user.id, data)
@@ -41,7 +49,7 @@ const draftFn = createServerFn({ method: "POST" })
 // Fill this day (More Travel features part 6): the same allowance as drafting, and nothing saved either.
 const fillDayFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ tripId: id, day: z.number().int().min(1).max(MAX_TRIP_DAYS) }))
+  .inputValidator(z.object({ tripId: id, day, count }))
   .handler(async ({ data, context }) => {
     await limitPlans(context.user.id)
     return fillTripDay(context.user.id, data)
@@ -50,10 +58,19 @@ const fillDayFn = createServerFn({ method: "POST" })
 // Fill every gap (Travel features 4, part 10): the same allowance, and nothing saved either.
 const fillGapsFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ tripId: id }))
+  .inputValidator(z.object({ tripId: id, days, count }))
   .handler(async ({ data, context }) => {
     await limitPlans(context.user.id)
     return fillTripGaps(context.user.id, data)
+  })
+
+// Suggest something for a time (Travel features 9, part 152): the same allowance, and nothing saved either.
+const timeFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ tripId: id, day, startTime: z.string().regex(CARD_TIME_PATTERN), wish: z.string().max(200) }))
+  .handler(async ({ data, context }) => {
+    await limitPlans(context.user.id)
+    return suggestForTime(context.user.id, data)
   })
 
 const createFn = createServerFn({ method: "POST" })
@@ -64,10 +81,10 @@ const createFn = createServerFn({ method: "POST" })
       items: z
         .array(
           z.object({
-            day: z.number().int().min(1).max(MAX_TRIP_DAYS),
+            day,
             title: z.string().trim().min(1, "Give every activity a name, or untick it.").max(200),
             typeId: id.nullable(),
-            startTime: z.string().regex(TIME_PATTERN, "Pick a time.").nullable(),
+            startTime: z.string().regex(CARD_TIME_PATTERN, "Pick a time.").nullable(),
             durationMinutes: z.number().int().min(5).max(24 * 60).nullable(),
           })
         )
@@ -123,18 +140,22 @@ export function createIdeas(tripId: string, items: { title: string; typeId: stri
   return createIdeasFn({ data: { tripId, items } })
 }
 
-/** Asks the AI for a first plan for the trip's empty days (Travel features part 7). Nothing is saved. */
-export function draftPlan(tripId: string) {
-  return draftFn({ data: { tripId } })
+/** Asks the AI for a first plan for some of the trip's empty days (Travel features part 7). Nothing is saved. */
+export function draftPlan(tripId: string, days: number[]) {
+  return draftFn({ data: { tripId, days } })
 }
 
 /** Asks the AI for timed sights and meals in one day's free time (More Travel features part 6). Nothing is saved. */
-export function fillDay(tripId: string, day: number) {
-  return fillDayFn({ data: { tripId, day } })
+export function fillDay(tripId: string, day: number, count: number | null) {
+  return fillDayFn({ data: { tripId, day, count } })
 }
-/** AI ideas for the free time on every day that already has plans (Travel features 4, part 10). */
-export function fillGaps(tripId: string) {
-  return fillGapsFn({ data: { tripId } })
+/** AI ideas for the free time on some of the days that already have plans (Travel features 4, part 10). */
+export function fillGaps(tripId: string, days: number[], count: number | null) {
+  return fillGapsFn({ data: { tripId, days, count } })
+}
+/** Asks the AI for three ideas for a time of a day (Travel features 9, part 152). Nothing is saved. */
+export function suggestAtTime(tripId: string, day: number, startTime: string, wish: string) {
+  return timeFn({ data: { tripId, day, startTime, wish } })
 }
 
 /** Makes the ticked activities of a drafted plan. */

@@ -5,7 +5,7 @@ import type { Placement } from "@/lib/travel/board"
 import type { DayInfo } from "@/lib/travel/rules"
 import { readDayInfo } from "@/lib/travel/trip-days"
 
-/** Where one drop leaves the trip: its cards, and for a dragged day the days' descriptions. */
+/** Where one drop leaves the trip: its cards, and for a dragged day the days' descriptions and hours. */
 type Drop = { cards: Placement; dayInfo?: DayInfo[] }
 
 /**
@@ -26,7 +26,7 @@ export function useDropped(page: TripPage) {
       ),
     [drops, page.activities]
   )
-  const dayInfo = drops.reduce((info, drop) => drop.dayInfo ?? info, readDayInfo(page.trip))
+  const dayInfo = React.useMemo(() => drops.reduce((info, drop) => drop.dayInfo ?? info, readDayInfo(page.trip)), [drops, page.trip])
 
   function hold(drop: Drop, save: () => Promise<unknown>) {
     setDrops((was) => [...was, drop])

@@ -42,13 +42,13 @@ export const DAY_PART_LABEL: Record<DayPart, string> = {
   night: "Night",
 }
 
+/** When each part of the day starts, in minutes after the day's midnight. */
+export const PART_STARTS: Record<DayPart, number> = { morning: 0, afternoon: 12 * 60, evening: 17 * 60, night: 21 * 60 }
+
 /** The part of the day a start time falls in: before 12:00 Morning, to 17:00 Afternoon, to 21:00 Evening, then Night. */
 export function partOfTime(time: string): DayPart {
-  const hour = Number(time.slice(0, 2))
-  if (hour < 12) return "morning"
-  if (hour < 17) return "afternoon"
-  if (hour < 21) return "evening"
-  return "night"
+  const minutes = Number(time.slice(0, 2)) * 60
+  return DAY_PARTS.filter((part) => PART_STARTS[part] <= minutes).at(-1)!
 }
 
 /** A year away fits, and a wrong year picked as the end date is still caught (Tyler, 19 Dec 2026; it was 60). The database holds the same number (migration 0138). */
@@ -130,15 +130,63 @@ export const photoCreditSchema = z.object({
 })
 export type PhotoCredit = z.infer<typeof photoCreditSchema>
 
-/** A day's own text. Days had a city too until 3 Nov 2026; old rows may still hold it and it is ignored. */
+export const hoursSpanSchema = z.object({ from: hhmm, to: hhmm })
+/** The first and last time of a day. "00:00" as the end is midnight, and an end that isn't after the start is the next morning. */
+export type HoursSpan = z.infer<typeof hoursSpanSchema>
+
+/**
+ * A day's own text, and its own hours when they aren't the trip's (Travel
+ * features 9, part 74). Days had a city too until 3 Nov 2026; old rows may
+ * still hold it and it is ignored.
+ */
 export const dayInfoSchema = z.object({
   note: z.string().trim().max(200),
+  hours: hoursSpanSchema.optional(),
+  /** The same on every day one description is shared over (Travel features 9, part 104). */
+  shared: z.string().max(40).optional(),
 })
 export type DayInfo = z.infer<typeof dayInfoSchema>
 
 export const TIME_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
+/**
+ * When an activity starts, counted from its own day's midnight: "24:30" is
+ * half past the next midnight, at the foot of its day (Travel features 9, part
+ * 77). The database holds the same rule (migration 0146).
+ */
+export const CARD_TIME_PATTERN = /^[0-2][0-9]:[0-5][0-9]$/
+/** The latest a day can run, 6:00 AM the next morning, in minutes after its own midnight. */
+export const LATEST_END = 30 * 60
+
+/** The minutes from one of the Board's times to the next (Travel features 9, part 78). */
+export const TIME_STEPS = [15, 30, 60] as const
+/** The minutes that can be kept free between two activities (Travel features 9, part 79). */
+export const TIME_GAPS = [0, 15, 30] as const
+
+/**
+ * The hours of a day a trip plans in (Travel features 9, part 2). An end past
+ * midnight is the next morning, as a place's opening hours already work.
+ */
+export const tripHoursSchema = hoursSpanSchema.extend({
+  /** Saturday's and Sunday's own hours, or null to follow the other days (part 75). */
+  weekend: hoursSpanSchema.nullable(),
+  step: z.literal(TIME_STEPS),
+  gap: z.literal(TIME_GAPS),
+})
+export type TripHours = z.infer<typeof tripHoursSchema>
+
+/** What every trip starts with, and what a value that can't be read counts as. The database holds the same (migration 0142). */
+export const DEFAULT_TRIP_HOURS: TripHours = { from: "08:00", to: "20:00", weekend: null, step: 30, gap: 0 }
+
+/** A trip's hours. A copy of the trip kept in the browser from before 27 Dec 2026 has none. */
+export function readTripHours(trip: { hours?: unknown }): TripHours {
+  const read = tripHoursSchema.safeParse(trip.hours)
+  return read.success ? read.data : DEFAULT_TRIP_HOURS
+}
 
 export const id = z.string().min(1).max(36)
+
+/** The most photos one card holds, its own picture included. */
+export const MAX_CARD_PHOTOS = 30
 
 /** A currency's sign, with the letters some have before it ("CA$"), or its code ("JPY"). */
 const CURRENCY_MARK = `(?:${CURRENCIES.join("|")}|[A-Z]{0,3}\\p{Sc})`

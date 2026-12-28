@@ -6,8 +6,9 @@ import { readNotes } from "@/lib/travel/notes"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { MAX_CARD_PHOTOS, setActivityPhotos } from "@/server/travel/activity-photos"
-import { copyDay, duplicateActivity } from "@/server/travel/days"
+import { MAX_CARD_PHOTOS } from "@/lib/travel/rules"
+import { setActivityPhotos } from "@/server/travel/activity-photos"
+import { copyDays, duplicateActivity } from "@/server/travel/days"
 import { copyTrip } from "@/server/travel/trip-admin"
 import { createActivity, createTrip, loadTripPage, updateActivity, updateTrip } from "@/server/travel/trips"
 
@@ -73,8 +74,8 @@ describe("a card's row of photos (Travel features 3, part 5)", () => {
   it("travels with the card through Duplicate, Copy day and Copy trip", async () => {
     const { tripId, cardId } = await tokyo()
     await setActivityPhotos(anna.id, { activityId: cardId, photos: [photo("a"), photo("b")] }, database)
-    const { id: twin } = await duplicateActivity(anna.id, cardId, database)
-    const { created } = await copyDay(anna.id, { tripId, from: 1, to: 3 }, database)
+    const { id: twin } = await duplicateActivity(anna.id, { activityId: cardId }, database)
+    const { created } = await copyDays(anna.id, { tripId, copies: [{ from: 1, to: 3 }] }, database)
     const page = await loadTripPage(anna.id, tripId, database)
     for (const id of [twin, ...created]) {
       expect(page.photos.filter((each) => each.activityId === id).map((each) => each.url)).toEqual([photo("b").url])

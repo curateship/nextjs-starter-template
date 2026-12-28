@@ -1,18 +1,20 @@
 import * as React from "react"
 import { ImagesIcon } from "lucide-react"
 
-import { dayLabel } from "@/components/travel/new-activity"
 import { CoverImage } from "@/components/travel/cover-image"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDayLabel } from "@/components/travel/use-day-label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { columnKey } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
 import { landingColumn, scrollBoxTo, type DayJump } from "@/lib/travel/landing"
 import { photoHeadingFor, smallPhoto, tripPhotoGroups, type TripPhoto } from "@/lib/travel/trip-photos"
+import { onceEach, type RepeatCard } from "@/lib/travel/repeat-cards"
 import { cn } from "@/lib/utils"
 
+const NO_REPEATS: readonly RepeatCard[] = []
 const PHOTO = "aspect-square w-full rounded-md border bg-muted group-focus-visible/photo:ring-2 group-focus-visible/photo:ring-ring"
 /** The open activity's photos. The gap keeps the line apart from a picture of its own colour. */
 const OPEN_PHOTO = "outline-2 outline-offset-1 outline-foreground"
@@ -26,27 +28,41 @@ const OPEN_PHOTO = "outline-2 outline-offset-1 outline-foreground"
  * and says how many photos they hide (Travel polish 5, part 7). The open
  * activity's photos have an outline (Travel polish 7, part 8). It opens on the
  * day of what was clicked open, or on today, and Jump to a day moves it
- * (Travel polish 8, part 8).
+ * (Travel polish 8, part 8). A repeat's photos are there once, under Repeats
+ * (Travel features 9, part 30).
  */
-export function TripPhotosView({ activities, jump }: { activities: Activity[]; jump: DayJump }) {
-  const { page, typesById, openActivity, openActivityId, openTripNote, landOn } = useTrip()
+export function TripPhotosView({
+  activities,
+  repeats = NO_REPEATS,
+  jump,
+}: {
+  activities: Activity[]
+  repeats?: readonly RepeatCard[]
+  jump: DayJump
+}) {
+  const dayLabel = useDayLabel()
+  const { page, repeats: all, typesById, openActivity, openActivityId, openTripNote, landOn } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
   const typeOfCard = (activityId: string) => {
-    const card = activities.find((activity) => activity.id === activityId)
+    const card = [...activities, ...repeats].find((each) => each.id === activityId)
     return card ? typeOf(card, typesById) : null
   }
-  const groupsOf = (cards: Activity[]) =>
+  const groupsOf = (cards: Activity[], repeated: readonly RepeatCard[]) =>
     tripPhotoGroups({
       days: trip.days,
       activities: cards,
+      repeats: onceEach(repeated, today ?? 1),
       photos: page.photos,
       description: trip.description,
       notes: page.notes,
     })
   const count = (list: ReturnType<typeof groupsOf>) => list.reduce((total, group) => total + group.photos.length, 0)
-  const groups = groupsOf(activities)
-  const hidden = activities.length < page.activities.length ? count(groupsOf(page.activities)) - count(groups) : 0
+  const groups = groupsOf(activities, repeats)
+  const filtered = activities.length < page.activities.length || repeats.length < all.cards.length
+  const hidden = filtered ? count(groupsOf(page.activities, all.cards)) - count(groups) : 0
+  const openSeries = repeats.find((card) => card.id === openActivityId)?.repeat.seriesId
+  const openIds = new Set(openSeries ? repeats.flatMap((card) => (card.repeat.seriesId === openSeries ? card.id : [])) : [openActivityId])
 
   const area = React.useRef<HTMLDivElement>(null)
   const show = React.useEffectEvent((key: string) => {
@@ -93,12 +109,12 @@ export function TripPhotosView({ activities, jump }: { activities: Activity[]; j
         {groups.map((group) => (
           <section key={group.key} className="grid gap-2">
             <h3 data-photos-heading={group.key} className="text-sm font-medium">
-              {group.day === "notes" ? "Trip notes" : group.day === null ? "Ideas" : dayLabel(group.day, trip.startDate, today)}
+              {group.day === "notes" ? "Trip notes" : group.day === "repeats" ? "Repeats" : group.day === null ? "Ideas" : dayLabel(group.day, trip.startDate, today)}
               <span className="ml-2 text-muted-foreground">{group.photos.length}</span>
             </h3>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
               {group.photos.map((photo, index) => {
-                const isOpen = photo.home.kind === "card" && photo.home.activityId === openActivityId
+                const isOpen = photo.home.kind === "card" && openIds.has(photo.home.activityId)
                 const look = cn(PHOTO, isOpen && OPEN_PHOTO)
                 return (
                   <li key={`${photo.url}:${index}`}>

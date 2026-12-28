@@ -21,7 +21,7 @@ import { TripMapView } from "@/components/travel/trip-map-view"
 import { TripsOverview } from "@/components/travel/trips-overview"
 import { TripsTableSection } from "@/components/travel/trips-table-section"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { addTripDay } from "@/lib/api/travel/days"
+import { addTripDays } from "@/lib/api/travel/days"
 import { loadSavedPlaces } from "@/lib/api/travel/saved-places"
 import type { Activity, TripListRow, TripPage } from "@/lib/api/travel/trips"
 import { loadTripsOverviewFigures } from "@/lib/api/travel/trips-dashboard"
@@ -36,9 +36,9 @@ import type { TripsSearch } from "@/lib/travel/trips-search"
 /** Travel polish 8 (Tyler's picks of 27 Dec 2026): the parts that change what a screen does. */
 
 vi.mock("@/lib/api/travel/days", () => ({
-  addTripDay: vi.fn(async () => undefined),
+  addTripDays: vi.fn(async () => undefined),
   moveTripDay: vi.fn(async () => undefined),
-  removeTripDay: vi.fn(async () => undefined),
+  removeTripDays: vi.fn(async () => undefined),
 }))
 vi.mock("@/lib/api/travel/trips", () => ({
   binTripById: vi.fn(async () => undefined),
@@ -117,7 +117,7 @@ vi.mock("@/lib/api/travel/services", () => ({
 }))
 vi.mock("@/lib/api/travel/types", () => ({
   addActivityType: vi.fn(),
-  countActivityTypeUse: vi.fn(async () => 0),
+  countActivityTypeUse: vi.fn(async () => ({ activities: 0, places: 0 })),
   getActivityTypes: vi.fn(async () => []),
   orderActivityTypes: vi.fn(async () => undefined),
   removeActivityType: vi.fn(async () => undefined),
@@ -250,7 +250,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: "2099-01-01T00:00:00.000Z",
@@ -982,14 +982,14 @@ describe("the Board (parts 2, 3, 4 and 7)", () => {
     await settle()
     // The list's rows, 30px each, in the order they show.
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-      const line = this.closest("button, [role=menuitem]")
-      const at = line?.parentElement && this.matches("span.truncate") ? [...line.parentElement.children].indexOf(line) * 30 : 0
+      const line = this.closest("label, button, [role=menuitem]")
+      const at = line?.parentElement && this.matches("span.truncate, label") ? [...line.parentElement.children].indexOf(line) * 30 : 0
       return new DOMRect(0, at, 200, 30)
     })
     const top = async (day: number) => {
       await click(`More for Day ${day}`)
       await click(label)
-      const rows = [...document.body.querySelectorAll<HTMLElement>("button span.truncate")].filter((each) => /^Day \d+/.test(each.textContent ?? ""))
+      const rows = [...document.body.querySelectorAll<HTMLElement>("button span.truncate, label span.truncate")].filter((each) => /^Day \d+/.test(each.textContent ?? ""))
       return rows.at(-1)!.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!.scrollTop
     }
     // Its own day isn't in the list, so Day 4 is the third row.
@@ -1009,14 +1009,14 @@ describe("the Board (parts 2, 3, 4 and 7)", () => {
     await click("More for Day 9")
     await click("Add a day after")
     await settle()
-    expect(addTripDay).toHaveBeenCalled()
+    expect(addTripDays).toHaveBeenCalled()
     expect(now.search.empty).toBeUndefined()
     expect(scrollTo.mock.calls.map(([to]) => to.left)).toEqual([10 * 276 - 12])
   })
 
   it("moves nothing when Add a day after is refused", async () => {
     layOut()
-    vi.mocked(addTripDay).mockRejectedValueOnce(new Error("no"))
+    vi.mocked(addTripDays).mockRejectedValueOnce(new Error("no"))
     const now = middle([card("Far", { day: 9 })], { view: "board", empty: "hide" } as TripSearch)
     await settle()
     scrollTo.mockClear()
@@ -1120,15 +1120,21 @@ describe("Hide past days, in the header's ⋮ (Tyler, 27 Dec 2026)", () => {
     scrollTo.mockClear()
     await pick("Hide past days")
     expect(columns().slice(0, 3)).toEqual(["ideas", "day-9", "day-10"])
-    expect(line("past")).toBe("8 past days hiddenShow")
+    // Nothing under the header says so; the ⋮ has the number (Travel features 9, part 3).
+    expect(line("past")).toBeUndefined()
+    expect(host.textContent).not.toContain("hidden")
     expect(scrollTo.mock.calls.map(([to]) => [to.left, to.behavior])).toEqual([[9 * 276 - 12, "auto"]])
     act(() => root.render(null))
     middle([], { view: "board" }, onNow)
     await settle()
     expect(columns()[1]).toBe("day-9")
-    await click("Show past days")
+    await pick("Show 8 past days")
     expect(columns()[1]).toBe("day-1")
-    expect(line("past")).toBeUndefined()
+    act(() => root.render(null))
+    middle([], { view: "board" }, { startDate: addDays(today(), -1) })
+    await pick("Hide past days")
+    await click("More for this trip")
+    expect(button("Show 1 past day")).toBeDefined()
   })
 
   it("does the same on the List and a phone, counts empty days apart, and leaves the other tabs alone", async () => {
@@ -1137,7 +1143,7 @@ describe("Hide past days, in the header's ⋮ (Tyler, 27 Dec 2026)", () => {
     const now = middle(cards, { view: "list", empty: "hide" }, onNow)
     await settle()
     expect(headings()).toEqual(["day-9", "day-12", "ideas"])
-    expect([line("past"), line("empty")]).toEqual(["8 past days hiddenShow", "20 empty days hiddenShow"])
+    expect([line("past"), line("empty")]).toEqual([undefined, "20 empty days hiddenShow"])
     await show(now, "photos")
     expect(line("past")).toBeUndefined()
     await click("More for this trip")

@@ -10,28 +10,36 @@ Both ways Tyler picked ("Both"):
 
 - **New trip** has a tick box, "Fill it with a first plan, drafted by AI".
   The trip is made as usual and opens with the Draft a plan window already
-  asking. A ticked box needs a destination, and New trip says so before
-  making the trip.
-- **"+ Add" → Draft a plan** on any trip opens the same window.
+  asking for its first 14 days. A ticked box needs a destination, and New trip
+  says so before making the trip.
+- **"+ Add" → Draft a plan** on any trip opens the same window on its list of
+  empty days, and asks once "Draft 3 days" is clicked.
 - **A day's menu → Fill this day** (Tyler, 4 Nov 2026: "Timed, in the gaps")
   opens the same window titled "Fill Day 2", for one day that already has
-  cards. It fills only that day's free time; see "Filling one day" below.
+  cards. It asks how many to add, and fills only that day's free time; see
+  "Filling one day" below.
 - **"+ Add" → Fill every gap** (Tyler, 6 Nov 2026: "+ Add, part-planned
   days") opens the same window titled "Fill every gap", for every day that
   already has cards at once; see "Filling every gap" below.
+- **A time's right-click → Suggest something** names three ideas for that time;
+  see "Suggesting something for a time" below.
 - **"+ Add" → Suggest Ideas** fills the Ideas column instead of any day; see
   "Suggesting Ideas" below.
 
 ## What it plans
 
-- **Only empty days.** A day with any card on it is left alone, so a draft
-  never adds to or removes anything already planned. The window names the
-  days it left, such as "Days 2 and 4 already have plans".
-- **14 days at a time.** A longer trip gets its first 14 empty days, and the
-  window says how many are left to draft again after these are added.
+- **Only empty days.** A day with an activity on it is left alone, so a draft
+  never adds to or removes anything already planned. A day with only
+  [repeats](repeat-activities.md) is an empty one, planned around them.
+- **The days he ticks** (Travel features 9, part 155). See "Picking the days"
+  below.
+- **The day's own hours** (part 151). Each day is planned inside its
+  [hours](the-day-board.md#the-hours-of-a-day) and off its repeats. A card that
+  starts outside them is dropped by the code, whatever the AI was told, and one
+  that runs past them is cut to fit.
 - **What the AI is told:** the destination, the trip's length, and each day
-  to plan with its date when the trip has one, so it can mind what is shut on
-  which weekday. It answers with each place's own name, as Google Maps knows
+  to plan with its free time, and its date when the trip has one, so it can mind
+  what is shut on which weekday. It answers with each place's own name, as Google Maps knows
   it, a kind (sight, food, transport or other), a start time and how long to
   spend there. It is also told every place already on the trip, Must do ones
   first, and never to plan them again (Tyler, 4 Nov 2026: "AI plans around
@@ -43,12 +51,40 @@ Both ways Tyler picked ("Both"):
 - **Types** are the person's own Sight, Food, Transport and Other, whatever
   they renamed them to. One they removed gives no type.
 
+## Picking the days
+
+Draft a plan lists the empty days, and Fill every gap the ones with an activity,
+each with a tick box (Travel features 9, part 155).
+
+- **Ticked at first:** the next 14 from today, or from Day 1 while the trip isn't
+  on. Days before today are listed and not ticked.
+- **14 at a time,** which bounds what one ask costs. With more ticked, the button
+  says "AI plans at most 14 days at a time. Untick 1 to go on." and asks nothing.
+- **A day with no free time** of 45 minutes or more isn't in the list, and a line
+  under it names it, such as "Day 2 has no free time left."
+- **Once there is an answer** the list folds to one line, "12 of 29 ticked". A click
+  opens it again, to tick others and Ask again.
+- **With no day to plan** the window says so and has no button.
+- The window and the server read the days by the same rule, `daysToFill` in
+  `src/lib/travel/fill-day.ts`.
+
+## How many to add
+
+Fill this day asks "How many?" and Fill every gap "How many a day?": Let AI decide,
+1, 2, 3 or 4 (Travel features 9, part 154).
+
+- **Let AI decide** is what it starts on: 1 to 4 a day.
+- **A number** is what the AI is asked for, and the code cuts any extra ones.
+- **When fewer fit** the window says so: "Only 1 of the 3 you asked for fit the free
+  time.", or for several days "Fewer than 3 fit the free time on Days 2 and 4."
+
 ## Asking again
 
 Ask again, at the foot's left in Draft a plan, Fill this day, Fill every gap and
 Suggest Ideas, asks for another list in the same window.
 
-- **It replaces the list,** changes and all, when the new one arrives. The
+- **It replaces the list,** changes and all, when the new one arrives, for the days
+  and the number picked by then. The
   waiting line shows meanwhile, and closing the window then still asks first.
 - **Refused,** by the limit of 20 in 10 minutes or anything else, the list on
   show comes back as it was, and the error says why.
@@ -59,14 +95,19 @@ Suggest Ideas, asks for another list in the same window.
 Fill this day plans a day that already has something on it, around what is
 there.
 
-- **The free time:** every gap of 45 minutes or more between 8:00 AM and
-  10:00 PM, between the day's timed cards. A timed card with no length counts
-  as an hour. A day with no such gap says "That day has no free time of 45
-  minutes or more between 8 AM and 10 PM to fill." and asks the AI nothing.
+- **The free time:** every gap of 45 minutes or more in the day's own hours,
+  between its timed cards (Travel features 9, part 151; it was 8:00 AM to 10:00 PM
+  for every day before). A timed card with no length counts as an hour. A day
+  that runs past midnight is told as "18:00 to 02:00 the next day", and an idea
+  at half past midnight goes at its foot. A day with no such gap says "That day has
+  no free time of 45 minutes or more in its hours to fill." and asks the AI
+  nothing.
 - **What the AI is told:** the day and its date, every card on it with its
   time or part of the day, which are Must do, where the night is spent, the
   free time, and every place already on the trip. Untimed cards are named
-  too, so it leaves room for them. It adds 1 to 4 timed cards.
+  too, so it leaves room for them. It adds as many timed cards as was picked.
+- **[Repeats](repeat-activities.md) are busy time** in every kind of draft. The AI is
+  told of them, and a drafted card that lands on one is dropped.
 - **What is kept:** only cards with a start time and a length. One that
   starts outside the free time is dropped; one that runs past the end of its
   gap is cut to fit, or dropped when under 30 minutes would be left; two
@@ -87,13 +128,9 @@ there.
 Fill every gap is Fill this day for every day that already has something on
 it, in one AI call (Travel features 4, part 10).
 
-- **Which days:** each day with a card on it and free time left, by the same
-  rule as Fill this day: gaps of 45 minutes or more between 8:00 AM and
-  10:00 PM. Empty days are left to Draft a plan. A day with plans but no free
-  time is left alone, and the window names it, such as "Day 3 has no free
-  time left, so it is left as it is."
-- **14 days at a time,** like drafting. Past that the window says how many
-  more days have free time, to fill again after adding these.
+- **Which days:** the ones ticked, out of each day with an activity on it and free
+  time left, by the same rule as Fill this day ("Picking the days" above). Empty
+  days are left to Draft a plan, and so is a day with only repeats.
 - **What the AI is told:** for each day, what it already holds with its times,
   its Must do cards, where the night is spent and its free time, plus every
   place already on the trip. It is asked never to plan one place on two days.
@@ -102,11 +139,39 @@ it, in one AI call (Travel features 4, part 10).
   gets nothing.
 - **When nothing fits** anywhere, the window says "None of the AI's ideas fit
   the free time on those days." With no day to fill, it says "No day with
-  plans has free time of 45 minutes or more between 8 AM and 10 PM. Draft a
-  plan fills the empty days."
+  plans has free time of 45 minutes or more in its hours. Draft a plan fills the
+  empty days."
 - **The same allowance** and the same 20 plans in 10 minutes as drafting.
 - **The code:** `fillTripGaps` in `src/server/travel/trip-draft.ts`, sharing
-  `describeDay` and `fittedItems` with `fillTripDay`.
+  `describeDay` and the fitting with `fillTripDay`.
+
+## Suggesting something for a time
+
+Right-clicking one of the Board's times, or holding it on a phone, has Suggest
+something (Travel features 9, parts 152 and 153). It opens a small window for that
+day and time.
+
+- **"What do you feel like?"** takes a few words, "coffee" or "a museum", and may stay
+  empty. Suggest or Enter asks; opening the window doesn't. Ask again keeps the words.
+- **Three ideas** come back, each with its time, how long it takes and a one-line
+  reason. **Add** on one puts it there, opens it, and closes the window. Nothing is
+  saved before that.
+- **What fits:** from the time clicked to the next thing on that day, or to the end of
+  the day's hours. A time after the hours has until midnight. An idea that takes longer
+  is cut to it.
+- **What the AI is told:** the free time, the day and its date, the activity or repeat
+  on either side with its address, where he stays when there is neither, his words, and
+  every place already on the trip.
+- **A place already on the trip** never shows: the code drops it, whatever the AI was
+  told. The AI is asked for six, so three are left. One that Google turns out to know
+  as a place on the trip says "Kurasu is already on the trip." and adds nothing.
+- **When something is on at that time now,** put there on another device, it says
+  "Something is on at that time now. Pick another one."
+- **It needs** the destination and an AI key like the rest, and counts toward the same
+  20 in 10 minutes.
+- **The code:** `src/server/travel/suggest-time.ts` and
+  `src/components/travel/suggest-time-dialog.tsx`; the free time is `roomFrom` in
+  `src/lib/travel/day-times.ts`.
 
 ## Suggesting Ideas
 
@@ -144,7 +209,7 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
 ## Checking it
 
 The window lists the plan day by day. Each card can be unticked, renamed or
-given another start time. Select all over the list ticks or unticks every
+given another start time, which sits under the name on a phone. Select all over the list ticks or unticks every
 card, and the tick box on a day's heading does the same for that day's cards
 alone; either is half ticked when only some are. During the trip, today's
 heading ends with "Today". A plan for one day has the
@@ -196,5 +261,7 @@ trip were left out." (More Travel features part 3).
 `src/server/travel/trip-draft.ts` drafts and makes the plan, through
 `src/server/travel/ai.ts`, the AI call it shares with
 [Booking emails](booking-emails.md). The window is
-`src/components/travel/draft-plan-dialog.tsx`; the tick box is in
-`new-trip-dialog.tsx`.
+`src/components/travel/draft-plan-dialog.tsx`, with its days and How many in
+`fill-choices.tsx`; the tick box is in `new-trip-dialog.tsx`. Every AI window asks
+through `use-ai-answer.ts`, and shows its waiting line and its errors from
+`ai-window.tsx`.

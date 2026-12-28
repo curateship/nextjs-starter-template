@@ -31,6 +31,7 @@ import { TripsMap } from "@/components/travel/trips-map"
 import { TripsTableSection } from "@/components/travel/trips-table-section"
 import { TripsYearView } from "@/components/travel/trips-year-view"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
+import { closedNewActivity, plainLayout } from "@/components/travel/board-test-support"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { saveActivityPhotos } from "@/lib/api/travel/activity-photos"
@@ -54,9 +55,9 @@ import type { TripsSearch } from "@/lib/travel/trips-search"
 /** Travel polish 6 (Tyler's picks of 22 Dec 2026): the parts that change what a screen does. */
 
 vi.mock("@/lib/api/travel/days", () => ({
-  addTripDay: vi.fn(async () => undefined),
+  addTripDays: vi.fn(async () => undefined),
   moveTripDay: vi.fn(async () => undefined),
-  removeTripDay: vi.fn(async () => undefined),
+  removeTripDays: vi.fn(async () => undefined),
 }))
 vi.mock("@/lib/api/travel/trips", () => ({
   archiveTrip: vi.fn(async () => undefined),
@@ -123,7 +124,7 @@ vi.mock("@/lib/api/travel/services", () => ({
 }))
 vi.mock("@/lib/api/travel/types", () => ({
   addActivityType: vi.fn(),
-  countActivityTypeUse: vi.fn(async () => 0),
+  countActivityTypeUse: vi.fn(async () => ({ activities: 0, places: 0 })),
   getActivityTypes: vi.fn(async () => []),
   orderActivityTypes: vi.fn(async () => undefined),
   removeActivityType: vi.fn(async () => undefined),
@@ -233,7 +234,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: "2099-01-01T00:00:00.000Z",
@@ -295,12 +296,12 @@ function draw(page: TripPage, children: React.ReactNode, patch: Partial<TripCont
   )
 }
 
-const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
+const layout = plainLayout()
 
 const board = (shown: Activity[], actions: Partial<BoardActions> = {}, boardLayout: BoardLayout = layout) => (
   <DayBoard
     activities={shown}
-    newActivity={(_key, _day, trigger) => trigger}
+    newActivity={closedNewActivity}
     actions={actions as BoardActions}
     compact={false}
     selecting={false}
@@ -400,7 +401,7 @@ describe("+ Add and Jump to a day (parts 2 and 31)", () => {
     const list = (jump: { day: number } | null) =>
       draw(
         tripPage(cards, { days: 30 }),
-        <TripListView sort="order" direction="asc" onSort={() => {}} jump={jump} activities={cards} newActivity={() => null} actions={{} as BoardActions} selecting={false} selected={new Set()} onToggleSelected={() => {}} onSelectMany={() => {}} />,
+        <TripListView sort="order" direction="asc" onSort={() => {}} jump={jump} activities={cards} newActivity={closedNewActivity} actions={{} as BoardActions} selecting={false} selected={new Set()} onToggleSelected={() => {}} onSelectMany={() => {}} />,
         { landOn: null }
       )
     const box = () => host.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]")!
@@ -433,11 +434,12 @@ it("Copy day to moves the Board to the day copied to, and stays put when refused
   async function copy() {
     await click("More for Day 1")
     await click("Copy day to")
-    await click("Day 3")
+    await act(async () => [...document.body.querySelectorAll("label")].find((each) => each.textContent === "Day 3")!.click())
+    await click("Copy to 1 day")
     await settle()
   }
   await copy()
-  expect(copyDay).toHaveBeenCalledWith(1, 3)
+  expect(copyDay).toHaveBeenCalledWith(1, [3])
   expect(jumpTo).not.toHaveBeenCalled()
   await copy()
   expect(jumpTo).toHaveBeenCalledWith(3)
@@ -684,7 +686,10 @@ it("Saved places says where a place already is, on both tabs (part 25)", async (
 })
 
 describe("Ask again (part 27)", () => {
-  const plan = (title: string) => ({ items: [{ day: 1, title, typeId: null, startTime: null, durationMinutes: null }], skipped: [], later: 0 })
+  /** Draft a plan lists its days first (Travel features 9, part 155); this is its button to ask. */
+  const askForPlan = () =>
+    act(async () => [...document.body.querySelectorAll("button")].find((each) => /^Draft (\d+|1) days?$/.test(each.textContent ?? ""))?.click())
+  const plan = (title: string) => ({ items: [{ day: 1, title, typeId: null, startTime: null, durationMinutes: null }], days: [1] })
   const ideas = (title: string) => ({ items: [{ title, typeId: null, reason: "" }] })
   it.each([
     ["Draft a plan", draftPlan, plan, DraftPlanDialog],
@@ -696,6 +701,7 @@ describe("Ask again (part 27)", () => {
       .mockRejectedValueOnce(new Error(TRAVEL_ERRORS.draftNeedsDestination))
       .mockResolvedValueOnce(answer("Walk") as never)
     draw(tripPage([]), <Dialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    await askForPlan()
     await settle()
     const name = () => document.body.querySelector<HTMLInputElement>('input[aria-label="Name"]')!
     typeInto(name(), "Tea house")
@@ -922,7 +928,7 @@ describe("icon buttons say their name (part 21)", () => {
   }
 
   it("in the Bin and in Saved places", async () => {
-    vi.mocked(loadBin).mockResolvedValueOnce({ activities: [{ ...card("Tea"), deletedAt: new Date().toISOString() }], notes: [] } as never)
+    vi.mocked(loadBin).mockResolvedValueOnce({ activities: [{ ...card("Tea"), deletedAt: new Date().toISOString() }], notes: [], repeats: [] } as never)
     draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     expect(await hint("Delete Tea for good")).toBe("Delete for good")

@@ -5,7 +5,7 @@ import type { BuiltinType } from "@/lib/travel/activity-types"
 import { formatTime } from "@/lib/travel/board"
 import { staysForDay } from "@/lib/travel/best-order"
 import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
-import { fitIntoWindows, freeWindows, windowText } from "@/lib/travel/fill-day"
+import { daysToFill, DRAFT_DAYS_MAX, fitDayPlan, fitIntoWindows, windowText } from "@/lib/travel/fill-day"
 import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { TIME_PATTERN } from "@/lib/travel/rules"
@@ -15,7 +15,8 @@ import { requireTrip } from "@/server/travel/access"
 import { meteredAi, type AskAi } from "@/server/travel/ai"
 import { autocompletePlaces, googleEnabled, placeDetails, type PlaceDetails } from "@/server/travel/google"
 import { spendGoogleLookup } from "@/server/travel/google-usage"
-import { travelActivities } from "@/server/travel/schema"
+import { planTripRepeats } from "@/server/travel/repeat-plan"
+import { travelActivities, travelRepeats } from "@/server/travel/schema"
 import { blankActivity, MAX_ACTIVITIES } from "@/server/travel/trips"
 import { savedGooglePhoto } from "@/server/travel/place-photo"
 import { builtinTypeId, checkTypeId } from "@/server/travel/types"
@@ -28,12 +29,10 @@ import { builtinTypeId, checkTypeId } from "@/server/travel/types"
  * or unticked, and only what is left ticked is made.
  *
  * A day that already has a card is left alone, so a draft never adds to or
- * removes anything already planned. At most 14 days are drafted at once; a
- * longer trip drafts again for the rest.
+ * removes anything already planned. At most 14 days are drafted at once, the
+ * ones ticked in the window.
  */
 
-/** The most days one draft plans, which keeps the answer, and its cost, bounded. */
-export const DRAFT_DAYS_MAX = 14
 /** The most activities a drafted day keeps. */
 const PER_DAY_MAX = 5
 /** About 45 words a card, 70 cards, with room to spare. */
@@ -41,7 +40,8 @@ const MAX_ANSWER_TOKENS = 6_000
 /** Places looked up on Google at once while making the plan. */
 const AT_ONCE = 4
 
-const KINDS = ["flight", "hotel", "food", "sight", "transport", "other"] as const satisfies readonly BuiltinType[]
+/** Work isn't here: a plan the AI makes never adds any (Travel features 9, part 9). */
+export const KINDS = ["flight", "hotel", "food", "sight", "transport", "other"] as const satisfies readonly BuiltinType[]
 
 export type DraftItem = {
   day: number
@@ -59,10 +59,6 @@ export type TripDraft = {
   items: DraftItem[]
   /** The days planned. */
   days: number[]
-  /** Days left alone because they already had something on them. */
-  skipped: number[]
-  /** Empty days past the 14 drafted, to draft next time. */
-  later: number
 }
 
 /** The shell's metered AI, set for drafting a plan. */
@@ -102,7 +98,7 @@ const SYSTEM_PROMPT = [
  * The JSON object in an answer, with any code fence or stray words around it
  * taken off, read with `schema`. Throws `failed` when there's none to read.
  */
-function readAnswer<T>(text: string, schema: z.ZodType<T>, failed: string): T {
+export function readAnswer<T>(text: string, schema: z.ZodType<T>, failed: string): T {
   const start = text.indexOf("{")
   const end = text.lastIndexOf("}")
   if (start === -1 || end <= start) throw new Error(failed)
@@ -120,117 +116,113 @@ function readAnswer<T>(text: string, schema: z.ZodType<T>, failed: string): T {
 /**
  * The places already on the trip, Must do ones first, so the AI plans around
  * them and never plans one again (More Travel features part 4: "AI plans
- * around it"). Empty when the trip has none.
+ * around it"), its repeats included. Empty when the trip has none.
  */
-async function alreadyOnTrip(tripId: string, database: CustomShellDb) {
+export async function alreadyOnTrip(tripId: string, database: CustomShellDb) {
   const rows = await database
     .select({ title: travelActivities.title, mustDo: travelActivities.mustDo })
     .from(travelActivities)
     .where(and(eq(travelActivities.tripId, tripId), isNull(travelActivities.deletedAt)))
-  if (rows.length === 0) return ""
-  const names = [...rows.filter((row) => row.mustDo), ...rows.filter((row) => !row.mustDo)]
+  const repeats = await repeatPlaces(tripId, database)
+  if (rows.length + repeats.length === 0) return ""
+  const names = [...rows.filter((row) => row.mustDo), ...repeats, ...rows.filter((row) => !row.mustDo)]
     .map((row) => row.title.replace(/\s+/g, " ").slice(0, 80))
     .slice(0, 60)
   return `Already on the trip, so never plan these again: ${names.join("; ")}.`
 }
 
-/** The trip's days with nothing on them, and the ones with something. */
-async function emptyDays(tripId: string, days: number, database: CustomShellDb) {
-  const rows = await database
-    .select({ day: travelActivities.day })
-    .from(travelActivities)
-    .where(and(eq(travelActivities.tripId, tripId), isNull(travelActivities.deletedAt)))
-  const used = new Set(rows.map((row) => row.day).filter((day): day is number => day !== null))
-  const all = Array.from({ length: days }, (_, index) => index + 1)
-  return { empty: all.filter((day) => !used.has(day)), skipped: all.filter((day) => used.has(day)) }
+/** Each repeat's name and place, which are on the trip as much as a card's (Travel features 9, stage 2). */
+export async function repeatPlaces(tripId: string, database: CustomShellDb): Promise<PlaceLike[]> {
+  return database
+    .selectDistinctOn([travelRepeats.seriesId], { title: travelRepeats.title, place: travelRepeats.place })
+    .from(travelRepeats)
+    .where(and(eq(travelRepeats.tripId, tripId), isNull(travelRepeats.deletedAt)))
+}
+
+/** The trip as every draft starts from it: checked, with its destination, its cards and what is free on each of its days. */
+export async function tripToPlan(userId: string, tripId: string, database: CustomShellDb) {
+  const trip = await requireTrip(userId, tripId, database)
+  const destination = trip.destination?.trim()
+  if (!destination) throw new Error(TRAVEL_ERRORS.draftNeedsDestination)
+  const [live, repeats] = await Promise.all([liveCards(trip.id, database), planTripRepeats(trip, database)])
+  return { trip, destination, live, repeats, days: daysToFill(trip, live, repeats) }
+}
+
+/** The days ticked in the window that can still be filled, 14 at most (Travel features 9, part 155). */
+function pickedDays<T extends { day: number; windows: unknown[] }>(open: readonly T[], picked: readonly number[], none: string) {
+  if (new Set(picked).size > DRAFT_DAYS_MAX) throw new Error(TRAVEL_ERRORS.fillTooManyDays)
+  const days = open.filter((day) => picked.includes(day.day) && day.windows.length > 0)
+  if (!days.length) throw new Error(none)
+  return days
 }
 
 /**
- * Asks the AI for a plan for the trip's empty days. The answer is checked
+ * Asks the AI for a plan for the empty days picked. The answer is checked
  * after the AI call has been written down, so a muddled answer still counts
- * as the call it was. Only the days asked for are kept, each with at most 5.
+ * as the call it was. Only the days asked for are kept, each with at most 5,
+ * inside its own hours and off its repeats (Travel features 9, part 151).
  */
 export async function draftTripPlan(
   userId: string,
-  input: { tripId: string },
+  input: { tripId: string; days: number[] },
   { database = db, ask = draftAi(userId) }: { database?: CustomShellDb; ask?: AskAi } = {}
 ): Promise<TripDraft> {
-  const trip = await requireTrip(userId, input.tripId, database)
-  const destination = trip.destination?.trim()
-  if (!destination) throw new Error(TRAVEL_ERRORS.draftNeedsDestination)
-  const { empty, skipped } = await emptyDays(trip.id, trip.days, database)
-  if (empty.length === 0) throw new Error(TRAVEL_ERRORS.draftNoEmptyDays)
-  const days = empty.slice(0, DRAFT_DAYS_MAX)
-
-  const dayLines = days.map((day) => {
+  const { trip, destination, days: all } = await tripToPlan(userId, input.tripId, database)
+  const days = pickedDays(all.filter((day) => !day.planned), input.days, TRAVEL_ERRORS.draftNoEmptyDays)
+  const dayLines = days.map(({ day, windows }) => {
     const date = dateOfDay(trip.startDate, day)
-    return date ? `Day ${day} is ${formatDayDate(date)}.` : `Day ${day}.`
+    return `Day ${day}${date ? ` is ${formatDayDate(date)}` : ""}, free ${windows.map(windowText).join(" and ")}.`
   })
   const prompt = [
     `The trip is ${trip.days} days in ${destination}.`,
     trip.startDate ? `Day 1 is ${trip.startDate}, so mind what is shut on which weekday.` : "It has no dates yet.",
-    `Plan these days, and only these: ${dayLines.join(" ")}`,
+    `Plan these days, and only these, with nothing outside a day's free time: ${dayLines.join(" ")}`,
     await alreadyOnTrip(trip.id, database),
   ]
     .filter(Boolean)
     .join(" ")
   const answer = readAnswer(await ask(SYSTEM_PROMPT, prompt), answerSchema, TRAVEL_ERRORS.draftFailed)
-
-  const wanted = new Set(days)
-  const typeIds = new Map<BuiltinType, string | null>()
-  const typeFor = async (kind: BuiltinType) => {
-    if (!typeIds.has(kind)) typeIds.set(kind, await builtinTypeId(userId, kind, database))
-    return typeIds.get(kind) ?? null
-  }
   const items: DraftItem[] = []
-  const seen = new Set<number>()
-  for (const planned of answer.days) {
-    if (!wanted.has(planned.day) || seen.has(planned.day)) continue
-    seen.add(planned.day)
-    const kept = planned.activities
-      .map((activity) => activitySchema.safeParse(activity))
-      .flatMap((parsed) => (parsed.success ? [parsed.data] : []))
-      .slice(0, PER_DAY_MAX)
-    for (const activity of kept) {
-      items.push({
-        day: planned.day,
-        title: activity.title,
-        typeId: await typeFor(activity.kind),
-        startTime: activity.startTime,
-        durationMinutes: activity.minutes,
-      })
-    }
+  for (const { day, windows } of days) {
+    const ideas = readIdeas(answer.days.find((each) => each.day === day)?.activities ?? [])
+    items.push(...(await asItems(userId, day, fitDayPlan(ideas, windows).slice(0, PER_DAY_MAX), database)))
   }
   if (items.length === 0) throw new Error(TRAVEL_ERRORS.draftFailed)
-  return { items, days, skipped, later: empty.length - days.length }
+  return { items: items.sort((a, b) => a.day - b.day), days: days.map(({ day }) => day) }
 }
+
+/** What the AI is told of how many to add, and how many are kept whatever it sends (Travel features 9, part 154). */
+const howMany = (count: number | null) => ({
+  line: count
+    ? `Add exactly ${count} ${count === 1 ? "activity" : "activities"} a day, fewer only when the free time is too short for ${count === 1 ? "it" : "them"}.`
+    : "Add 1 to 4 activities a day, fewer when the free time is short, with a meal at lunch or dinner time when that time is free.",
+  most: count ?? PER_DAY_MAX,
+})
 
 /**
  * Fill this day (More Travel features part 6; Tyler: "Timed, in the gaps").
- * The AI is told what the day already holds, its free time between 8:00 AM
- * and 10:00 PM, its Must do cards and where the night is spent, and answers
+ * The AI is told what the day already holds, its free time in the day's own
+ * hours, its Must do cards and where the night is spent, and answers
  * with timed sights and meals for the gaps only. Each idea is checked: one
  * outside a gap is dropped, one running past its gap is cut to fit, and none
  * overlap. Nothing is saved here; the same window as Draft a plan shows them.
  */
 export async function fillTripDay(
   userId: string,
-  input: { tripId: string; day: number },
+  input: { tripId: string; day: number; count: number | null },
   { database = db, ask = draftAi(userId) }: { database?: CustomShellDb; ask?: AskAi } = {}
 ): Promise<TripDraft> {
-  const trip = await requireTrip(userId, input.tripId, database)
-  const destination = trip.destination?.trim()
-  if (!destination) throw new Error(TRAVEL_ERRORS.draftNeedsDestination)
-  if (input.day < 1 || input.day > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
-  const live = await liveCards(trip.id, database)
-  const day = describeDay(trip, live, input.day)
+  const { trip, destination, live, days } = await tripToPlan(userId, input.tripId, database)
+  const day = days[input.day - 1]
+  if (!day) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
   if (day.windows.length === 0) throw new Error(TRAVEL_ERRORS.fillNoFreeTime)
+  const { line, most } = howMany(input.count)
   const prompt = [
     `The trip is ${trip.days} days in ${destination}.`,
-    `Plan Day ${input.day} only${day.date ? `, ${formatDayDate(day.date)}` : ""}, and answer with that one day.`,
-    ...day.lines,
+    `Plan ${dayName(trip, day.day)} only, and answer with that one day.`,
+    ...describeDay(live, day),
     "Every activity needs a startTime and minutes that end inside one of those free times.",
-    "Add 1 to 4 activities, fewer when the free time is short, with a meal at lunch or dinner time when that time is free.",
+    line,
     await alreadyOnTrip(trip.id, database),
   ]
     .filter(Boolean)
@@ -238,41 +230,32 @@ export async function fillTripDay(
   const answer = readAnswer(await ask(SYSTEM_PROMPT, prompt), answerSchema, TRAVEL_ERRORS.draftFailed)
   // One day was asked for, so a single day sent back is that day, whatever number the AI put on it.
   const asked = answer.days.find((planned) => planned.day === input.day) ?? (answer.days.length === 1 ? answer.days[0] : undefined)
-  const items = await fittedItems(userId, input.day, asked?.activities ?? [], day.windows, database)
+  const items = await asItems(userId, input.day, fitIntoWindows(readIdeas(asked?.activities ?? []), day.windows).slice(0, most), database)
   if (items.length === 0) throw new Error(TRAVEL_ERRORS.fillNothingFits)
-  return { items, days: [input.day], skipped: [], later: 0 }
+  return { items, days: [input.day] }
 }
 
 /**
  * Fill every gap (Travel features 4, part 10; Tyler, 6 Nov 2026: "+ Add,
- * part-planned days"): Fill this day's rules for every day that already has
- * something on it, in one AI call. Empty days are left to Draft a plan. A day
- * with no free time is left alone and named in `skipped`. At most 14 days go
- * at once; `later` counts the days with free time past them. Each day's ideas
- * are checked against that day's own free time, the same as Fill this day.
+ * part-planned days"): Fill this day's rules for the days picked that already
+ * have an activity, in one AI call. Empty days are left to Draft a plan. Each
+ * day's ideas are checked against that day's own free time, the same as Fill
+ * this day.
  */
 export async function fillTripGaps(
   userId: string,
-  input: { tripId: string },
+  input: { tripId: string; days: number[]; count: number | null },
   { database = db, ask = draftAi(userId) }: { database?: CustomShellDb; ask?: AskAi } = {}
 ): Promise<TripDraft> {
-  const trip = await requireTrip(userId, input.tripId, database)
-  const destination = trip.destination?.trim()
-  if (!destination) throw new Error(TRAVEL_ERRORS.draftNeedsDestination)
-  const live = await liveCards(trip.id, database)
-  const planned = [...new Set(live.map((card) => card.day).filter((day): day is number => day !== null && day <= trip.days))].sort(
-    (a, b) => a - b
-  )
-  const described = planned.map((day) => describeDay(trip, live, day))
-  const open = described.filter((day) => day.windows.length > 0)
-  if (open.length === 0) throw new Error(TRAVEL_ERRORS.fillNoGaps)
-  const asked = open.slice(0, DRAFT_DAYS_MAX)
+  const { trip, destination, live, days } = await tripToPlan(userId, input.tripId, database)
+  const asked = pickedDays(days.filter((day) => day.planned), input.days, TRAVEL_ERRORS.fillNoGaps)
+  const { line, most } = howMany(input.count)
   const prompt = [
     `The trip is ${trip.days} days in ${destination}.`,
     `Plan these days only, and answer with each of them: ${asked.map((day) => day.day).join(", ")}.`,
-    ...asked.map((day) => [`Day ${day.day}${day.date ? `, ${formatDayDate(day.date)}` : ""}:`, ...day.lines].filter(Boolean).join(" ")),
+    ...asked.map((day) => [`${dayName(trip, day.day)}:`, ...describeDay(live, day)].filter(Boolean).join(" ")),
     "Every activity needs a startTime and minutes that end inside its own day's free times.",
-    "Add 1 to 4 activities a day, fewer when the free time is short, with a meal at lunch or dinner time when that time is free.",
+    line,
     "Never plan the same place on two days.",
     await alreadyOnTrip(trip.id, database),
   ]
@@ -280,17 +263,12 @@ export async function fillTripGaps(
     .join(" ")
   const answer = readAnswer(await ask(SYSTEM_PROMPT, prompt), answerSchema, TRAVEL_ERRORS.draftFailed)
   const items: DraftItem[] = []
-  for (const day of asked) {
-    const reply = answer.days.find((each) => each.day === day.day)
-    items.push(...(await fittedItems(userId, day.day, reply?.activities ?? [], day.windows, database)))
+  for (const { day, windows } of asked) {
+    const ideas = readIdeas(answer.days.find((each) => each.day === day)?.activities ?? [])
+    items.push(...(await asItems(userId, day, fitIntoWindows(ideas, windows).slice(0, most), database)))
   }
   if (items.length === 0) throw new Error(TRAVEL_ERRORS.fillNothingFitsAnywhere)
-  return {
-    items,
-    days: asked.map((day) => day.day),
-    skipped: described.filter((day) => day.windows.length === 0).map((day) => day.day),
-    later: open.length - asked.length,
-  }
+  return { items, days: asked.map(({ day }) => day) }
 }
 
 async function liveCards(tripId: string, database: CustomShellDb) {
@@ -300,50 +278,46 @@ async function liveCards(tripId: string, database: CustomShellDb) {
     .where(and(eq(travelActivities.tripId, tripId), isNull(travelActivities.deletedAt)))
 }
 
+/** "Day 3, Wed 4 Nov", as the AI is told it. */
+export function dayName(trip: { startDate: string | null }, day: number) {
+  const date = dateOfDay(trip.startDate, day)
+  return `Day ${day}${date ? `, ${formatDayDate(date)}` : ""}`
+}
+
+/** A card's name on one line, short enough to tell the AI. */
+export const shortName = (title: string) => title.replace(/\s+/g, " ").slice(0, 80)
+
 /** What the AI is told about one day for filling it: what it holds, where the night is, and its free time. */
-function describeDay(trip: { startDate: string | null }, live: Awaited<ReturnType<typeof liveCards>>, day: number) {
-  const cards = live.filter((card) => card.day === day)
-  const windows = freeWindows(cards)
+function describeDay(live: Awaited<ReturnType<typeof liveCards>>, { day, cards, windows }: ReturnType<typeof daysToFill<(typeof live)[number]>>[number]) {
   const planned = cards.map((card) => {
     const when = card.startTime
       ? `at ${formatTime(card.startTime)}${card.durationMinutes ? ` for ${card.durationMinutes} minutes` : ""}`
       : card.dayPart
         ? `some time in the ${card.dayPart}`
         : "at no set time"
-    return `${card.title.replace(/\s+/g, " ").slice(0, 80)} ${when}${card.mustDo ? " (a must do: keep it)" : ""}`
+    return `${shortName(card.title)} ${when}${card.mustDo ? " (a must do: keep it)" : ""}`
   })
   const night = staysForDay(live.filter((card) => card.nights !== null), day).end
-  const lines = [
+  return [
     planned.length ? `Day ${day} already has: ${planned.join("; ")}. Keep all of it as it is.` : "",
     planned.some((line) => line.endsWith("at no set time") || line.includes("some time in")) ?
       "Its cards with no set time still take part of the day, so leave room for them." : "",
     night ? `The night is spent at ${night.title}.` : "",
-    windows.length ? `Add sights and meals only in the free time: ${windows.map(windowText).join(", ")}.` : "",
+    `Add sights and meals only in the free time: ${windows.map(windowText).join(", ")}.`,
   ]
-  return { day, date: dateOfDay(trip.startDate, day), windows, lines }
 }
 
-/** The AI's ideas for a day that fit its free time whole or cut to fit, with no overlaps, at most 5. */
-async function fittedItems(
-  userId: string,
-  day: number,
-  activities: unknown[],
-  windows: ReturnType<typeof freeWindows>,
-  database: CustomShellDb
-) {
-  const ideas = activities
+/** The activities of an answer that can be read. */
+const readIdeas = (activities: unknown[]) =>
+  activities
     .map((activity) => activitySchema.safeParse(activity))
-    .flatMap((parsed) => (parsed.success ? [parsed.data] : []))
-    .map((activity) => ({ ...activity, startTime: activity.startTime, durationMinutes: activity.minutes }))
+    .flatMap((parsed) => (parsed.success ? [{ ...parsed.data, durationMinutes: parsed.data.minutes }] : []))
+
+/** The ideas kept for a day, each with the person's own type for its kind. */
+async function asItems(userId: string, day: number, ideas: ReturnType<typeof readIdeas>, database: CustomShellDb): Promise<DraftItem[]> {
   const items: DraftItem[] = []
-  for (const idea of fitIntoWindows(ideas, windows).slice(0, PER_DAY_MAX)) {
-    items.push({
-      day,
-      title: idea.title,
-      typeId: await builtinTypeId(userId, idea.kind, database),
-      startTime: idea.startTime,
-      durationMinutes: idea.durationMinutes,
-    })
+  for (const { title, kind, startTime, durationMinutes } of ideas) {
+    items.push({ day, title, typeId: await builtinTypeId(userId, kind, database), startTime, durationMinutes })
   }
   return items
 }
@@ -404,7 +378,7 @@ export async function createDraftActivities(
   const photos: (string | null)[] = input.items.map(() => null)
   // A place already on the trip, or twice in the plan, is left out (More Travel features part 3: "Skip it, say
   // where"), checked before its photo is fetched. The AI is told what is on the trip; this catches what it missed.
-  const taken: PlaceLike[] = [...live]
+  const taken: PlaceLike[] = [...live, ...(await repeatPlaces(trip.id, database))]
   const repeated = input.items.map(() => false)
   const claim = (index: number) => {
     const card = { title: input.items[index].title, place: found[index]?.place ?? null }
@@ -524,7 +498,7 @@ export async function suggestTripIdeas(
   if (!ideas.length) throw new Error(TRAVEL_ERRORS.ideasFailed)
 
   // The AI is told what's on the trip; this catches what it missed, and any it named twice.
-  const taken: PlaceLike[] = [...live]
+  const taken: PlaceLike[] = [...live, ...(await repeatPlaces(trip.id, database))]
   const items: IdeaItem[] = []
   for (const idea of ideas) {
     const card = { title: idea.title, place: null }

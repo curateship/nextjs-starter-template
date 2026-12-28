@@ -125,7 +125,7 @@ export async function savedGooglePhoto(userId: string, photoName: string | null,
 }
 
 /** Whether a picked place's photo may go on a record: it has no picture yet, and the photo is of the place it holds. */
-function takesPhoto(record: { photoUrl: string | null; place: { placeId: string | null } | null }, photoName: string) {
+export function takesPhoto(record: { photoUrl: string | null; place: { placeId: string | null } | null }, photoName: string) {
   const placeId = record.place?.placeId
   return !record.photoUrl && Boolean(placeId) && photoName.startsWith(`places/${placeId}/photos/`)
 }

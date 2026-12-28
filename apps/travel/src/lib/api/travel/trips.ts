@@ -5,8 +5,10 @@ import { id } from "@/lib/travel/rules"
 import {
   createActivitySchema,
   createTripSchema,
+  dayHoursInputSchema,
   dayInfoInputSchema,
   moveActivitySchema,
+  shareDayInfoSchema,
   updateActivitySchema,
   updateTripSchema,
 } from "@/lib/travel/schemas"
@@ -30,6 +32,8 @@ import {
   moveActivity,
   purgeTrip,
   restoreTrip,
+  setDayHours,
+  shareDescription,
   setDayInfo,
   updateActivity,
   updateTrip,
@@ -108,6 +112,16 @@ const setDayInfoFn = createServerFn({ method: "POST" })
   .inputValidator(dayInfoInputSchema)
   .handler(async ({ data, context }) => setDayInfo(context.user.id, data))
 
+const shareDayInfoFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(shareDayInfoSchema)
+  .handler(async ({ data, context }) => shareDescription(context.user.id, data))
+
+const setDayHoursFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(dayHoursInputSchema)
+  .handler(async ({ data, context }) => setDayHours(context.user.id, data))
+
 const createActivityFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(createActivitySchema)
@@ -173,6 +187,14 @@ export function purgeTripById(tripId: string) {
 }
 export function saveDayInfo(data: z.input<typeof dayInfoInputSchema>) {
   return setDayInfoFn({ data })
+}
+/** Shows a day's description on every day to `last` (Travel features 9, parts 104 and 105). */
+export function shareDayInfo(data: z.input<typeof shareDayInfoSchema>) {
+  return shareDayInfoFn({ data })
+}
+/** One day's hours, or the same for a stretch of days (Travel features 9, parts 74 and 76). */
+export function saveDayHours(data: z.input<typeof dayHoursInputSchema>) {
+  return setDayHoursFn({ data })
 }
 export function makeActivity(data: z.input<typeof createActivitySchema>) {
   return createActivityFn({ data })

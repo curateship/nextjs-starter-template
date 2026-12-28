@@ -12,6 +12,7 @@ import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { Activity, TripPage } from "@/lib/api/travel/trips"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
+import { DEFAULT_TRIP_HOURS } from "@/lib/travel/rules"
 
 // The screens' server calls, answered here; the server side has its own tests.
 vi.mock("@/lib/api/travel/saved-places", () => ({
@@ -24,12 +25,10 @@ vi.mock("@/lib/api/travel/saved-places", () => ({
   changeSavedPlaceList: vi.fn(),
 }))
 vi.mock("@/lib/api/travel/trip-draft", () => ({
-  draftPlan: vi.fn(async () => ({ items: [], days: [], skipped: [], later: 0 })),
+  draftPlan: vi.fn(async () => ({ items: [], days: [] })),
   fillDay: vi.fn(async (_tripId: string, day: number) => ({
     items: [{ day, title: "Lunch at Okutan", typeId: null, startTime: "12:00", durationMinutes: 60 }],
     days: [day],
-    skipped: [],
-    later: 0,
   })),
   createPlan: vi.fn(),
 }))
@@ -78,7 +77,7 @@ function activity(patch: Partial<Activity>): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: new Date().toISOString(),
@@ -105,10 +104,12 @@ function tripPage(activities: Activity[]): TripPage {
       description: "",
       descriptionLocked: false,
       travelMode: "walk",
+      hours: DEFAULT_TRIP_HOURS,
       tags: [],
       isSample: false,
       archived: false,
       hasCalendarLink: false,
+      repeatsOnPhone: true, phoneTypesOff: [],
     },
     activities,
     types,
@@ -229,8 +230,10 @@ describe("Fill this day (More Travel features part 6)", () => {
       )
     )
     await settle()
-    expect(document.body.textContent).toContain("Fill Day 2")
     expect(document.body.textContent).toContain("free time on Day 2")
+    // It asks once told to (Travel features 9, part 154).
+    await act(async () => [...document.querySelectorAll("button")].find((each) => each.textContent === "Fill Day 2")!.click())
+    await settle()
     expect((document.querySelector('input[aria-label="Name"]') as HTMLInputElement).value).toBe("Lunch at Okutan")
     expect(document.body.textContent).toContain("Create 1 activity")
   })

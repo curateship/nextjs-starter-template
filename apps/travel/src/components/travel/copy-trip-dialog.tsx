@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   DialogBody,
   DialogContent,
@@ -27,12 +28,15 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * Copy trip (task part 39), from the copy button on a Trips row, copied from
  * Project's Copy project. It asks for the new name, starting as "Copy of
  * Tokyo" and selected, so typing replaces it. The copy opens straight away.
+ * A trip with repeats has a tick to bring them, on from the start (Travel
+ * features 9, part 34).
  */
 export function CopyTripDialog({ trip, onClose }: { trip: TripListRow | null; onClose: () => void }) {
   const navigate = useNavigate()
   const closing = useLastValue(trip)
   const shown = trip ?? closing
   const [name, setName] = React.useState("")
+  const [repeats, setRepeats] = React.useState(true)
   // A blank name is marked on the field, as New trip marks it (Travel polish part 22).
   const [invalid, setInvalid] = React.useState(false)
   const nameRef = React.useRef<HTMLInputElement>(null)
@@ -41,6 +45,7 @@ export function CopyTripDialog({ trip, onClose }: { trip: TripListRow | null; on
     setOpenedFor(trip.id)
     setName(`Copy of ${trip.name}`.slice(0, TRIP_NAME_MAX))
     setInvalid(false)
+    setRepeats(true)
   }
   if (!trip && openedFor !== null) setOpenedFor(null)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
@@ -55,7 +60,7 @@ export function CopyTripDialog({ trip, onClose }: { trip: TripListRow | null; on
     }
     let id = ""
     const ok = await run(async () => {
-      id = (await copyTripAs(trip.id, name)).id
+      id = (await copyTripAs(trip.id, name, repeats)).id
     })
     if (!ok) return
     onClose()
@@ -101,6 +106,12 @@ export function CopyTripDialog({ trip, onClose }: { trip: TripListRow | null; on
                       }}
                     />
                   </div>
+                  {shown?.hasRepeats ? (
+                    <div className="flex items-center gap-2">
+                      <Checkbox id="copy-trip-repeats" checked={repeats} onCheckedChange={(checked) => setRepeats(checked === true)} />
+                      <Label htmlFor="copy-trip-repeats">Bring its repeats</Label>
+                    </div>
+                  ) : null}
                 </CardContent>
               </Card>
             </DialogBody>

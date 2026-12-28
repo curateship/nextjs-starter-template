@@ -10,6 +10,7 @@ import {
   MapIcon,
   PiggyBankIcon,
   PlaneTakeoffIcon,
+  RepeatIcon,
   StarIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -38,6 +39,7 @@ export const TRIPS_WIDGETS = [
   { id: "ideas", label: "Ideas", icon: LightbulbIcon },
   { id: "money", label: "Money this year", icon: CoinsIcon },
   { id: "next-money", label: "Next trip's money", icon: PiggyBankIcon },
+  { id: "todays-repeats", label: "Today's repeats", icon: RepeatIcon },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[]
 
 export type TripsWidgetId = (typeof TRIPS_WIDGETS)[number]["id"]

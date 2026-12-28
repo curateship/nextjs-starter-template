@@ -12,7 +12,7 @@ const card = (id: string, patch: Record<string, unknown> = {}) => ({
   startTime: null as string | null,
   dayPart: null as "morning" | "afternoon" | "evening" | "night" | null,
   costCents: null as number | null,
-  mustDo: false,
+  mustDo: false, locked: false, overlapOk: null,
   ...patch,
 })
 

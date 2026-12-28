@@ -195,6 +195,17 @@ describe("adding many saved places to a trip (Travel features 7, part 2)", () =>
     expect(first?.title).toBe("C")
   })
 
+  it("follow each other from a start time, an hour each, none past midnight and none in Ideas (Travel features 9, part 44)", async () => {
+    const times = async () =>
+      new Map((await loadTripPage(anna.id, osaka, database)).activities.map((card) => [card.title, card.startTime]))
+    const at = (savedPlaceIds: string[], day: number | null, startTime: string) =>
+      addSavedPlacesToTrip(anna.id, { tripId: osaka, savedPlaceIds, day, startTime }, database)
+    await at([await make("A"), await make("B"), await make("C")], 1, "22:30")
+    await at([await make("D")], null, "09:00")
+    await addSavedPlaceToTrip(anna.id, { tripId: osaka, savedPlaceId: await make("E"), day: 2, startTime: "09:15" }, database)
+    expect([...(await times())].sort()).toEqual([["A", "22:30"], ["B", "23:30"], ["C", null], ["D", null], ["E", "09:15"]])
+  })
+
   it("skips the ones already there and twins among the ones picked, and says when all are", async () => {
     const [a, twin, b] = [await make("Ramen", fuunji), await make("Noodles", fuunji), await make("B")]
     await add([b])

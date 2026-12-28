@@ -5,7 +5,7 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { removeDay } from "@/server/travel/days"
+import { removeDays } from "@/server/travel/days"
 import { travelTripNotes } from "@/server/travel/schema"
 import { listBin, restoreAllFromBin } from "@/server/travel/trip-admin"
 import { createTripNote, deleteTripNote, listNoteBin } from "@/server/travel/trip-notes"
@@ -52,7 +52,7 @@ describe("Put all back (part 26)", () => {
     const note = (await createTripNote(anna.id, tripId, database)).id
     await binActivities(anna.id, [second, first, late, idea], database)
     await deleteTripNote(anna.id, note, database)
-    await removeDay(anna.id, { tripId, day: 3, activities: "ideas" }, database)
+    await removeDays(anna.id, { tripId, days: [3], activities: "ideas" }, database)
 
     await restoreAllFromBin(anna.id, tripId, database)
 

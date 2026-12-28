@@ -1,6 +1,7 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 
 import { SAVED_VIEW_ERRORS } from "@/lib/saved-views"
+import { pickedIn, readTripFilters } from "@/lib/travel/trip-search"
 import { ALL_TRIPS_VIEW_KIND, isAllTrips, keptTripFilters, TRIP_VIEW_KIND } from "@/lib/travel/trip-views"
 import type { SavedViewScreen } from "@/server/app-options"
 import { requireTrip } from "@/server/travel/access"
@@ -10,13 +11,13 @@ import { travelActivityTypes } from "@/server/travel/schema"
 const tripFilters: Pick<SavedViewScreen, "keep" | "namesOf"> = {
   keep: ({ filters }) => keptTripFilters(filters),
   namesOf: async ({ userId, filters, database }): Promise<Record<string, string>> => {
-    if (typeof filters.type !== "string") return {}
-    const [row] = await database
-      .select({ name: travelActivityTypes.name })
+    const ids = pickedIn(readTripFilters(filters).type)
+    if (!ids.length) return {}
+    const rows = await database
+      .select({ id: travelActivityTypes.id, name: travelActivityTypes.name })
       .from(travelActivityTypes)
-      .where(and(eq(travelActivityTypes.id, filters.type), eq(travelActivityTypes.ownerUserId, userId)))
-      .limit(1)
-    return row ? { type: row.name } : {}
+      .where(and(inArray(travelActivityTypes.id, ids), eq(travelActivityTypes.ownerUserId, userId)))
+    return Object.fromEntries(rows.map(({ id, name }) => [id, name]))
   },
 }
 

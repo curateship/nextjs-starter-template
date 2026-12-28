@@ -117,7 +117,7 @@ function card(title: string, day: number | null, patch: Partial<Activity> = {}):
   return {
     id: title, tripId: "trip-1", day, position: 0, title, typeId: "type-sight", startTime: null, dayPart: null, durationMinutes: null, nights: null,
     place: null, openingHours: null, website: null, menuUrl: null, phone: null, notes: "", costCents: null, done: false, rating: null, goAgain: false,
-    mustDo: false, photoUrl: null, photoCredit: null, updatedAt: "2099-01-01T00:00:00.000Z", ...patch,
+    mustDo: false, locked: false, overlapOk: null, photoUrl: null, photoCredit: null, updatedAt: "2099-01-01T00:00:00.000Z", ...patch,
   } as Activity
 }
 
@@ -213,7 +213,7 @@ describe("Move day to (part 6)", () => {
     expect(moveTripDay).toHaveBeenCalledWith("trip-1", 5, 2)
     expect(pager()).toBe("Day 2")
     expect(cardsOn(2)).toEqual(["E"])
-    expect(heading(2).textContent).toContain("Beach")
+    expect(column(2).textContent).toContain("Beach")
     await click("Day after")
     expect(cardsOn(3)).toEqual(["B"])
     await act(async () => save.refuse(new Error("offline")))
@@ -250,6 +250,8 @@ describe("Move day to (part 6)", () => {
     root = createRoot(host)
     open(five(), {})
     await dayMenu(1, "Move day to")
+    expect(button("Swap with")).toBeUndefined()
+    await click("Move day to")
     await click("Swap with")
     expect(dayRows()).toHaveLength(4)
   })
@@ -266,7 +268,7 @@ describe("Swap with (part 7)", () => {
     await dayMenu(2, "Swap with", "Day 5")
     expect(swapTripDays).toHaveBeenCalledWith("trip-1", 2, 5)
     expect(board(5)).toBe("|hotel park|C|D|museum lunch")
-    expect([heading(2).textContent, heading(5).textContent].map((text) => text!.includes("Hills"))).toEqual([true, false])
+    expect([column(2).textContent, column(5).textContent].map((text) => text!.includes("Hills"))).toEqual([true, false])
     expect(scrollTo).not.toHaveBeenCalled()
     await act(async () => save.refuse(new Error("offline")))
     await settle(20)
@@ -279,6 +281,7 @@ describe("Swap with (part 7)", () => {
     open(days(), { startDate: "2099-01-18" }, {}, [rain(1, 0, 70), rain(2, 0, 10), rain(3, 1, 0), rain(4, 0, null)])
     await dayMenu(1, "Swap with")
     expect(dayRows().map((row) => row.replace(/^(Day \d).*?( · \d+% rain)?$/, "$1$2"))).toEqual(["Day 2 · 10% rain", "Day 3", "Day 4", "Day 5"])
+    await click("Swap with")
     await click("Move day to")
     expect(dayRows().some((row) => row.includes("rain"))).toBe(false)
     await click("More for Day 1")

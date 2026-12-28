@@ -9,13 +9,13 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { saveAsPlace } from "@/lib/api/travel/saved-places"
-import type { Activity } from "@/lib/api/travel/trips"
 import { dayHasPassed } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { isRepeatCard, type DrawnCard } from "@/lib/travel/repeat-cards"
 import { cn } from "@/lib/utils"
 
 /** Whether an activity can be rated yet: it's marked Done, or its day is over (task part 26). */
-export function canRate(activity: Activity, trip: { startDate: string | null; timeZone: string | null }) {
+export function canRate(activity: DrawnCard, trip: { startDate: string | null; timeZone: string | null }) {
   return activity.done || (activity.day !== null && dayHasPassed(trip, activity.day))
 }
 
@@ -25,7 +25,7 @@ export function canRate(activity: Activity, trip: { startDate: string | null; ti
  * on the next trip. The button reads "Saved" while the place is in Saved
  * places, and pressing it then adds nothing (Travel polish 3, part 22). Pressing the star already set clears the rating.
  */
-export function ActivityRatingFields({ activity }: { activity: Activity }) {
+export function ActivityRatingFields({ activity }: { activity: DrawnCard }) {
   const [save] = useSaveActivity(activity.id)
   // Both change on the click (Travel polish 5, part 1).
   const rating = useShownValue(activity.rating, (next) => save({ rating: next }))
@@ -34,7 +34,6 @@ export function ActivityRatingFields({ activity }: { activity: Activity }) {
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const idBase = `activity-${activity.id}`
   const saved = page.savedIds.includes(activity.id)
-  if (!canRate(activity, page.trip)) return null
 
   return (
       <div className="grid gap-3">
@@ -68,7 +67,7 @@ export function ActivityRatingFields({ activity }: { activity: Activity }) {
           />
           <Label htmlFor={`${idBase}-again`}>Would go again</Label>
         </div>
-        <div>
+        {isRepeatCard(activity) ? null : <div>
           <Button
             type="button"
             variant="outline"
@@ -92,7 +91,7 @@ export function ActivityRatingFields({ activity }: { activity: Activity }) {
             )}
             {saved ? "Saved" : "Save to saved places"}
           </Button>
-        </div>
+        </div>}
       </div>
   )
 }

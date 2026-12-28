@@ -51,17 +51,27 @@ function sameClock(one: string, other: string, date: string) {
  * reads the same as the trip's that day is left as the trip's, so a trip
  * round one time zone has one name for it, and a place by a border doesn't
  * take its neighbour's.
+ *
+ * A repeat, given in `repeats`, takes the clock of where it is that day the
+ * same way, and never sets it for the cards after it (Travel features 9,
+ * stage 2: a repeat never says where you are).
  */
-export function cardTimeZones(trip: ZoneTrip, cards: readonly ZoneCard[]): (cardId: string, date: string) => string | null {
+export function cardTimeZones(
+  trip: ZoneTrip,
+  cards: readonly ZoneCard[],
+  repeats: readonly Omit<ZoneCard, "deletedAt">[] = []
+): (cardId: string, date: string) => string | null {
   if (trip.timeZone && !trip.timeZoneGuessed) return () => trip.timeZone
   const live = cards.filter((card) => !card.deletedAt && card.day !== null)
   const stays = sortColumn(live.filter((card) => card.nights && zoneAt(card)))
   const zones = new Map<string, string>()
-  for (const day of new Set(live.map((card) => card.day!))) {
+  const all = [...live, ...repeats]
+  for (const day of new Set(all.map((card) => card.day!))) {
     let zone = zoneAt(staysForDay(stays, day - 1).end)
-    for (const card of sortColumn(live.filter((each) => each.day === day))) {
-      zone = zoneAt(card) ?? zone
-      if (zone) zones.set(card.id, zone)
+    for (const card of sortColumn(all.filter((each) => each.day === day))) {
+      const own = zoneAt(card) ?? zone
+      if (own) zones.set(card.id, own)
+      if ("deletedAt" in card) zone = own
     }
   }
   return (cardId, date) => {

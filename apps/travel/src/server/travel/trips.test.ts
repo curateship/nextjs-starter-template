@@ -6,11 +6,11 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { addDay, copyDay, duplicateActivity, moveActivities, moveDay, removeDay, setTripEnd, swapDays } from "@/server/travel/days"
+import { addDays, copyDays, duplicateActivity, moveActivities, moveDay, removeDays, setTripEnd, swapDays } from "@/server/travel/days"
 import { createTripNote, deleteTripNote, duplicateTripNote, saveTripNote } from "@/server/travel/trip-notes"
 import { giveSampleTrip } from "@/server/travel/sample"
 import { addSavedPlaceToTrip, saveActivityAsPlace } from "@/server/travel/saved-places"
-import { travelActivities, travelTrips } from "@/server/travel/schema"
+import { travelActivities, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
 import { copyTrip, listBin, markEndedTripsDone, restoreFromBin, setTripArchived } from "@/server/travel/trip-admin"
 import { loadCalendarFeed, makeCalendarLink } from "@/server/travel/calendar"
 import {
@@ -28,7 +28,7 @@ import {
   updateActivity,
   updateTrip,
 } from "@/server/travel/trips"
-import { deleteType, listTypes } from "@/server/travel/types"
+import { countTypeUse, deleteType, listTypes } from "@/server/travel/types"
 
 let client: PGlite
 let database: CustomShellDb
@@ -214,7 +214,7 @@ describe("days (parts 7, 10 and 11)", () => {
     const tripId = await trip(4, "2020-01-01")
     await add(tripId, 3, "On day 3")
     await setDayInfo(anna.id, { tripId, day: 3, note: "Kyoto day" }, database)
-    await addDay(anna.id, { tripId, after: 2 }, database)
+    await addDays(anna.id, { tripId, after: 2 }, database)
     const page = await loadTripPage(anna.id, tripId, database)
     expect(page.trip.days).toBe(5)
     expect(await titlesOn(tripId, 4)).toEqual(["On day 3"])
@@ -242,7 +242,8 @@ describe("days (parts 7, 10 and 11)", () => {
     expect((await page()).trip.dayInfo).toHaveLength(5)
     expect(await titlesOn(tripId, 5)).toEqual(["Stays"])
     expect(await titlesOn(tripId, null)).toEqual(["Sixth", "Ninth"])
-    expect((await page()).activities.find((activity) => activity.id === sixth)?.startTime).toBeNull()
+    // An idea keeps its time (Travel features 9, part 64).
+    expect((await page()).activities.find((activity) => activity.id === sixth)?.startTime).toBe("09:00")
 
     const binned = (await page()).activities.filter((activity) => activity.day === 5).map((activity) => activity.id)
     expect(await end("2099-03-04", "bin")).toEqual(binned)
@@ -265,18 +266,18 @@ describe("days (parts 7, 10 and 11)", () => {
     const tripId = await trip(4)
     await add(tripId, 2, "On day 2")
     await add(tripId, 3, "On day 3")
-    expect(await removeDay(anna.id, { tripId, day: 2, activities: "ideas" }, database)).toEqual([])
+    expect(await removeDays(anna.id, { tripId, days: [2], activities: "ideas" }, database)).toEqual([])
     expect((await loadTripPage(anna.id, tripId, database)).trip.days).toBe(3)
     expect(await titlesOn(tripId, null)).toEqual(["On day 2"])
     expect(await titlesOn(tripId, 2)).toEqual(["On day 3"])
     // Deleted instead, it answers with which ones went.
     const [third] = (await loadTripPage(anna.id, tripId, database)).activities.filter((activity) => activity.day === 2)
-    expect(await removeDay(anna.id, { tripId, day: 2, activities: "bin" }, database)).toEqual([third.id])
+    expect(await removeDays(anna.id, { tripId, days: [2], activities: "bin" }, database)).toEqual([third.id])
   })
 
   it("won't remove the last day", async () => {
     const tripId = await trip(1)
-    await expect(removeDay(anna.id, { tripId, day: 1, activities: "ideas" }, database)).rejects.toThrow(
+    await expect(removeDays(anna.id, { tripId, days: [1], activities: "ideas" }, database)).rejects.toThrow(
       TRAVEL_ERRORS.lastDay
     )
   })
@@ -334,7 +335,7 @@ describe("days (parts 7, 10 and 11)", () => {
     const a = await add(tripId, 2, "Beach")
     await updateActivity(anna.id, { activityId: a, done: true, rating: 5 }, database)
     await add(tripId, 4, "Dinner")
-    const { created } = await copyDay(anna.id, { tripId, from: 2, to: 4 }, database)
+    const { created } = await copyDays(anna.id, { tripId, copies: [{ from: 2, to: 4 }] }, database)
     expect(created).toHaveLength(1)
     expect(await titlesOn(tripId, 4)).toEqual(["Dinner", "Beach"])
     const copy = (await loadTripPage(anna.id, tripId, database)).activities.find((activity) => activity.id === created[0])!
@@ -346,7 +347,7 @@ describe("days (parts 7, 10 and 11)", () => {
     const tripId = await trip()
     const a = await add(tripId, 1, "A")
     await add(tripId, 1, "B")
-    await duplicateActivity(anna.id, a, database)
+    await duplicateActivity(anna.id, { activityId: a }, database)
     expect(await titlesOn(tripId, 1)).toEqual(["A", "A", "B"])
   })
 })
@@ -357,8 +358,8 @@ describe("the bin, archive and copy (parts 38 and 39)", () => {
     const a = await add(tripId, 3, "Late")
     await binActivities(anna.id, [a], database)
     expect((await listBin(anna.id, tripId, database)).map((entry) => entry.title)).toEqual(["Late"])
-    await removeDay(anna.id, { tripId, day: 2, activities: "ideas" }, database)
-    await removeDay(anna.id, { tripId, day: 2, activities: "ideas" }, database)
+    await removeDays(anna.id, { tripId, days: [2], activities: "ideas" }, database)
+    await removeDays(anna.id, { tripId, days: [2], activities: "ideas" }, database)
     await restoreFromBin(anna.id, a, database)
     expect(await titlesOn(tripId, null)).toEqual(["Late"])
   })
@@ -418,6 +419,28 @@ describe("types, notes and saved places", () => {
     const card = (await loadTripPage(anna.id, tripId, database)).activities.find((activity) => activity.id === a)!
     expect(card.typeId).toBe(other.id)
     await expect(deleteType(anna.id, other.id, database)).rejects.toThrow(TRAVEL_ERRORS.otherTypeStays)
+  })
+
+  // Travel features 9, part 146.
+  it("moves a removed type's cards and saved places to the type picked, and refuses one that is gone or somebody else's", async () => {
+    const tripId = await trip()
+    const types = await listTypes(anna.id, database)
+    const [food, sight, work] = ["food", "sight", "work"].map((builtin) => types.find((type) => type.builtin === builtin)!)
+    const a = (await createActivity(anna.id, { tripId, day: 1, title: "Ramen", typeId: food.id }, database)).id
+    await saveActivityAsPlace(anna.id, a, database)
+    expect(await countTypeUse(anna.id, food.id, database)).toEqual({ activities: 1, places: 1 })
+    const typeOfA = async () => (await loadTripPage(anna.id, tripId, database)).activities.find((activity) => activity.id === a)!.typeId
+
+    await deleteType(anna.id, work.id, database)
+    const bens = (await listTypes((await insertUser(database)).id, database))[0]
+    for (const gone of [work.id, bens.id]) {
+      await expect(deleteType(anna.id, food.id, database, gone)).rejects.toThrow(TRAVEL_ERRORS.targetTypeGone)
+    }
+    expect(await typeOfA()).toBe(food.id)
+
+    await deleteType(anna.id, food.id, database, sight.id)
+    expect(await typeOfA()).toBe(sight.id)
+    expect((await database.select().from(travelSavedPlaces))[0].typeId).toBe(sight.id)
   })
 
   it("keeps notes as the editor's own document and drops anything else (part 23)", async () => {

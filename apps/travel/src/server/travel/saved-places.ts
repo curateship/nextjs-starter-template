@@ -2,6 +2,9 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt } from "drizz
 
 import type { Place } from "@/lib/travel/rules"
 
+import { minutesOf } from "@/lib/travel/board"
+import { timeOfMinutes } from "@/lib/travel/day-hours"
+import { hoursOfTrip } from "@/lib/travel/day-times"
 import { alreadySavedMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { copiedNotes, savedPlaceNotes } from "@/lib/travel/notes"
@@ -10,6 +13,8 @@ import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { checkPicture, requireActivity, requireTrip, type ActivityRow } from "@/server/travel/access"
 import { heldPlaces } from "@/server/travel/held-places"
+import { requireRepeat } from "@/server/travel/repeats"
+import { listRepeatVisits } from "@/server/travel/repeat-visits"
 import { travelActivities, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
 import { blankActivity, MAX_ACTIVITIES, refuseSamePlace } from "@/server/travel/trips"
 import { checkTypeId } from "@/server/travel/types"
@@ -304,11 +309,12 @@ type CopiedPlace = Pick<
  * A copy of a place at the end of one of the trip's days, or of its Ideas
  * column when `day` is null (the Trips dashboard's Add to a trip; Tyler,
  * 12 Nov 2026). A place already on the trip makes no copy (More Travel
- * features part 3). The copy is the trip's own from then on.
+ * features part 3). The copy is the trip's own from then on. A start time
+ * (Travel features 9, part 44) is dropped in Ideas, which has none.
  */
 async function copyIntoTrip(
   trip: Awaited<ReturnType<typeof requireTrip>>,
-  day: number | null,
+  { day = null, startTime = null }: LandsOn,
   source: CopiedPlace,
   database: CustomShellDb
 ) {
@@ -319,17 +325,21 @@ async function copyIntoTrip(
     .from(travelActivities)
     .where(and(eq(travelActivities.tripId, trip.id), isNull(travelActivities.deletedAt)))
   if (live.length >= MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
-  const card = copiedCard(trip.id, day, live.filter((row) => row.day === day).length, source)
+  const card = copiedCard(trip.id, { day, startTime }, live.filter((row) => row.day === day).length, source)
   await database.insert(travelActivities).values(card)
   return { id: card.id }
 }
 
+/** Where a copy lands: a day, or Ideas when it is null or left out, and the time it starts there. */
+type LandsOn = { day?: number | null; startTime?: string | null }
+
 /** The new card a copy makes, at a position in its column. */
-function copiedCard(tripId: string, day: number | null, position: number, source: CopiedPlace) {
+function copiedCard(tripId: string, { day = null, startTime }: LandsOn, position: number, source: CopiedPlace) {
   return {
     ...blankActivity(tripId, now()),
     id: uuid(),
     day,
+    startTime: day === null ? null : (startTime ?? null),
     position,
     title: source.title,
     typeId: source.typeId,
@@ -346,13 +356,13 @@ function copiedCard(tripId: string, day: number | null, position: number, source
 /** A copy of a saved place on a trip: at the end of `day`, or of Ideas when it is null or left out. */
 export async function addSavedPlaceToTrip(
   userId: string,
-  input: { tripId: string; savedPlaceId: string; day?: number | null },
+  input: { tripId: string; savedPlaceId: string } & LandsOn,
   database: CustomShellDb = db
 ) {
   // The trip is checked first, so someone else's trip says so whatever is being added.
   const trip = await requireTrip(userId, input.tripId, database)
   const saved = await requireSavedPlace(userId, input.savedPlaceId, database)
-  return copyIntoTrip(trip, input.day ?? null, saved, database)
+  return copyIntoTrip(trip, input, saved, database)
 }
 
 /**
@@ -361,11 +371,12 @@ export async function addSavedPlaceToTrip(
  * among the ones picked, is skipped and counted, where the single Add to a
  * trip refuses and says where the first one is. Past the trip's limit nothing
  * is added, rather than some of them. Ids that aren't the person's, or are in
- * the bin, count as gone.
+ * the bin, count as gone. With a start time they follow each other from it, an
+ * hour each, and one that would start past midnight has none.
  */
 export async function addSavedPlacesToTrip(
   userId: string,
-  input: { tripId: string; savedPlaceIds: string[]; day: number | null },
+  input: { tripId: string; savedPlaceIds: string[]; day: number | null; startTime?: string | null },
   database: CustomShellDb = db
 ): Promise<{ firstId: string | null; added: number; already: number; gone: number }> {
   const trip = await requireTrip(userId, input.tripId, database)
@@ -393,7 +404,13 @@ export async function addSavedPlacesToTrip(
   }
   if (fresh.length && onTrip.length > MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
   const start = live.filter((row) => row.day === day).length
-  const cards = fresh.map((place, index) => copiedCard(trip.id, day, start + index, place))
+  // An hour apart, up to midnight, or to the end of a day that runs past it.
+  const lastMinute = Math.max(24 * 60, hoursOfTrip(trip).on(day).end)
+  const startOf = (index: number) => {
+    const minutes = input.startTime ? minutesOf(input.startTime) + index * 60 : null
+    return minutes === null || minutes >= lastMinute ? null : timeOfMinutes(minutes)
+  }
+  const cards = fresh.map((place, index) => copiedCard(trip.id, { day, startTime: startOf(index) }, start + index, place))
   if (cards.length) await database.insert(travelActivities).values(cards)
   return {
     firstId: cards[0]?.id ?? null,
@@ -420,10 +437,11 @@ const GO_AGAIN_MAX = 500
 /**
  * Every place the person ticked "Would go again", on any of their trips not
  * in the bin, newest trip first (Tyler: "Tab in Saved places", "Ticked
- * only"). Cards in a trip's bin are left out.
+ * only"). Cards in a trip's bin are left out. A repeat is here once (Travel
+ * features 9, stage 2).
  */
 export async function listGoAgain(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<GoAgainPlace[]> {
-  return database
+  const cards = await database
     .select({
       id: travelActivities.id,
       title: travelActivities.title,
@@ -445,6 +463,10 @@ export async function listGoAgain(userId: string, database: Pick<CustomShellDb, 
     )
     .orderBy(desc(travelTrips.createdAt), asc(travelActivities.day), asc(travelActivities.position))
     .limit(GO_AGAIN_MAX)
+  const repeats = (await listRepeatVisits(userId, database)).flatMap(({ goAgain, id, title, place, photoUrl, tripId, tripName, day }) =>
+    goAgain ? { id, title, place, photoUrl, tripId, tripName, day } : []
+  )
+  return [...cards, ...repeats].slice(0, GO_AGAIN_MAX)
 }
 
 /**
@@ -453,11 +475,12 @@ export async function listGoAgain(userId: string, database: Pick<CustomShellDb, 
  */
 export async function addGoAgainToTrip(
   userId: string,
-  input: { tripId: string; activityId: string; day?: number | null },
+  input: { tripId: string; activityId: string } & LandsOn,
   database: CustomShellDb = db
 ) {
   const trip = await requireTrip(userId, input.tripId, database)
-  const { activity } = await requireActivity(userId, input.activityId, database)
-  if (!activity.goAgain) throw new Error(TRAVEL_ERRORS.activityNotFound)
-  return copyIntoTrip(trip, input.day ?? null, activity, database)
+  const repeat = await requireRepeat(userId, input.activityId, database).catch(() => null)
+  const source = repeat?.repeat ?? (await requireActivity(userId, input.activityId, database)).activity
+  if (!source.goAgain) throw new Error(TRAVEL_ERRORS.activityNotFound)
+  return copyIntoTrip(trip, input, source, database)
 }

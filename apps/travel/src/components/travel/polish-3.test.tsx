@@ -17,7 +17,6 @@ import { ImageBlockView } from "@/components/travel/note-block-views"
 import { PlacesSection } from "@/components/travel/places-section"
 import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
-import { StartTimeField } from "@/components/travel/start-time-field"
 import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
 import { ZoneChoices } from "@/components/travel/time-zone-select"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
@@ -27,11 +26,11 @@ import { TripNotesList } from "@/components/travel/trip-notes-list"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripsTableSection } from "@/components/travel/trips-table-section"
 import { TripsYearView } from "@/components/travel/trips-year-view"
-import type { BoardLayout } from "@/components/travel/use-board-layout"
+import { closedNewActivity, plainLayout } from "@/components/travel/board-test-support"
 import { SideTogglesProvider } from "@/components/shared/three-panels"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { saveActivityPhotos } from "@/lib/api/travel/activity-photos"
-import { removeTripDay } from "@/lib/api/travel/days"
+import { removeTripDays } from "@/lib/api/travel/days"
 import { addSavedPlace, loadSavedPlaces, saveAsPlace } from "@/lib/api/travel/saved-places"
 import { createIdeas, suggestIdeas } from "@/lib/api/travel/trip-draft"
 import { saveActivity, saveDayInfo, type Activity, type TripListRow, type TripNote, type TripPage } from "@/lib/api/travel/trips"
@@ -44,9 +43,9 @@ import type { TripsSearch } from "@/lib/travel/trips-search"
 /** Travel polish 3 (Tyler's picks of 18 Dec 2026): the parts that change what a screen does. */
 
 vi.mock("@/lib/api/travel/days", () => ({
-  addTripDay: vi.fn(async () => undefined),
+  addTripDays: vi.fn(async () => undefined),
   moveTripDay: vi.fn(async () => undefined),
-  removeTripDay: vi.fn(async () => undefined),
+  removeTripDays: vi.fn(async () => undefined),
 }))
 vi.mock("@/lib/api/travel/trips", () => ({
   placeActivity: vi.fn(async () => undefined),
@@ -72,7 +71,7 @@ vi.mock("@/lib/api/travel/trip-draft", () => ({ createIdeas: vi.fn(async () => (
 vi.mock("@/lib/api/travel/trips-dashboard", () => ({ loadTripPlaces: vi.fn(async () => []) }))
 vi.mock("@/lib/api/travel/types", () => ({
   addActivityType: vi.fn(),
-  countActivityTypeUse: vi.fn(async () => 0),
+  countActivityTypeUse: vi.fn(async () => ({ activities: 0, places: 0 })),
   getActivityTypes: vi.fn(async () => [{ id: "food", name: "Food", icon: "utensils", color: "orange", builtin: "food", position: 0 }]),
   orderActivityTypes: vi.fn(async () => undefined),
   removeActivityType: vi.fn(async () => undefined),
@@ -209,7 +208,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     done: false,
     rating: null,
     goAgain: false,
-    mustDo: false,
+    mustDo: false, locked: false, overlapOk: null,
     photoUrl: null,
     photoCredit: null,
     updatedAt: "2099-01-01T00:00:00.000Z",
@@ -271,18 +270,16 @@ function draw(page: TripPage, children: React.ReactNode, patch: Partial<TripCont
   )
 }
 
-const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
-
-const board = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
+const board = (shown: Activity[], actions: Partial<BoardActions> = {}, timesHidden = false) => (
   <DayBoard
     activities={shown}
-    newActivity={(_key, _day, trigger) => trigger}
+    newActivity={closedNewActivity}
     actions={actions as BoardActions}
     compact={false}
     selecting={false}
     selected={new Set()}
     onToggleSelected={() => {}}
-    layout={layout}
+    layout={plainLayout({ timesHidden })}
     showGaps
     onFillDay={() => {}}
     onDayAdded={() => {}}
@@ -292,7 +289,7 @@ const board = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
 const list = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
   <TripListView sort="order" direction="asc" onSort={() => {}} jump={null}
     activities={shown}
-    newActivity={() => null}
+    newActivity={closedNewActivity}
     actions={actions as BoardActions}
     selecting={false}
     selected={new Set()}
@@ -313,7 +310,7 @@ describe("a day counts the cards a filter hides (parts 1 and 8)", () => {
     expect(button("Copy day to")!.matches(":disabled")).toBe(false)
     await act(async () => button("Remove this day")!.click())
     await settle()
-    expect(removeTripDay).not.toHaveBeenCalled()
+    expect(removeTripDays).not.toHaveBeenCalled()
     expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Day 1 has 3 activities")
   })
 
@@ -322,13 +319,13 @@ describe("a day counts the cards a filter hides (parts 1 and 8)", () => {
     await act(async () => button("More for Day 2")!.click())
     await act(async () => button("Remove this day")!.click())
     await settle()
-    expect(removeTripDay).toHaveBeenCalledWith("trip-1", 2, "ideas")
+    expect(removeTripDays).toHaveBeenCalledWith("trip-1", [2], "ideas")
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it("says how many are hidden on the Board, and Nothing planned on a day with none", () => {
+  it("says how many are hidden on the Board, and Nothing planned on a day with none while the times are hidden", () => {
     const cards = [...three(), card("D", { day: 3 })]
-    draw(tripPage(cards), board([cards[3]]))
+    draw(tripPage(cards), board([cards[3]], {}, true))
     expect(column(1).textContent).toContain("3 hidden by the filter")
     expect(column(2).textContent).toContain("Nothing planned")
     expect(column(3).textContent).not.toContain("hidden by the filter")
@@ -345,7 +342,8 @@ describe("a day counts the cards a filter hides (parts 1 and 8)", () => {
 describe("a day's description (part 4)", () => {
   async function write(text: string) {
     draw(tripPage([]), board([]))
-    act(() => column(1).querySelector<HTMLButtonElement>('[aria-label^="Day 1\'s description"]')!.click())
+    act(() => button("Add to Day 1")!.click())
+    act(() => button("Add a description")!.click())
     // A box that grows with its words (Travel polish 4, part 4).
     const input = column(1).querySelector("textarea")!
     typeInto(input, text)
@@ -440,7 +438,7 @@ describe("press and hold on a phone (part 5)", () => {
     const openActivity = vi.fn()
     const setField = vi.fn()
     const cards = [card("Tea")]
-    draw(tripPage(cards), list(cards, { setField } as never), { openActivity })
+    draw(tripPage(cards), list(cards, { setField, halvesOf: () => null } as never), { openActivity })
     const tick = button("Mark Tea done")!
     touch(tick, "touchstart")
     await settle(600)
@@ -595,18 +593,10 @@ describe("New activity (parts 6 and 20)", () => {
     expect(field("Name").value).toBe("Nishiki Market")
     expect(field("Google Maps link").value).toBe("")
     expect(field("Start time").value).toBe("")
-    expect(field("Start time").disabled).toBe(true)
-    expect(document.body.textContent).toContain("Pick a day first.")
+    // An idea can hold a time (Travel features 9, part 64).
+    expect(field("Start time").disabled).toBe(false)
   })
 
-  it("says why Start time is off, read with the field, only in Ideas", () => {
-    draw(tripPage([]), <StartTimeField id="t" value="" inIdeas onChange={() => {}} />)
-    const input = host.querySelector("input")!
-    expect(document.getElementById(input.getAttribute("aria-describedby")!)?.textContent).toBe("Pick a day first.")
-    draw(tripPage([]), <StartTimeField id="t" value="" inIdeas={false} onChange={() => {}} />)
-    expect(host.textContent).toBe("Start time")
-    expect(host.querySelector("input")!.disabled).toBe(false)
-  })
 })
 
 describe("an activity's photos (parts 12 and 15)", () => {

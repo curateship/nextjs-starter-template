@@ -44,8 +44,8 @@ describe("the trip's search, in the header instead of the ⋮", () => {
   it("is a box that is always there, folded to a magnifying glass only in a narrow header", () => {
     act(() => root.render(<Harness />))
     expect(box()).not.toBeNull()
-    expect(box().parentElement!.className).toContain("@max-2xl:hidden")
-    expect(glass()!.className).toContain("@max-2xl:inline-flex")
+    expect(box().parentElement!.className).toContain("@max-5xl:hidden")
+    expect(glass()!.className).toContain("@max-5xl:inline-flex")
     expect(glass()!.className).toMatch(/(^| )hidden( |$)/)
   })
 
@@ -53,7 +53,7 @@ describe("the trip's search, in the header instead of the ⋮", () => {
     act(() => root.render(<Harness />))
     act(() => glass()!.click())
     expect(document.activeElement).toBe(box())
-    expect(box().parentElement!.className).not.toContain("@max-2xl:hidden")
+    expect(box().parentElement!.className).not.toContain("@max-5xl:hidden")
     type("ramen")
     expect(box().value).toBe("ramen")
     expect(glass()).toBeNull()
@@ -62,8 +62,10 @@ describe("the trip's search, in the header instead of the ⋮", () => {
   })
 
   it("leaves only the bin in the schedule's ⋮, with Search and Mass select in the header", () => {
-    const source = readFileSync(join(process.cwd(), "src/components/travel/schedule-panel.tsx"), "utf8")
-    const menu = source.slice(source.indexOf("function ScheduleMenu"))
+    const read = (file: string) => readFileSync(join(process.cwd(), "src/components/travel", file), "utf8")
+    const source = read("schedule-panel.tsx")
+    const menus = read("schedule-menus.tsx")
+    const menu = menus.slice(menus.indexOf("function ScheduleMenu"))
     expect(menu).toContain("Bin{binCount")
     expect(menu).not.toContain("Search activities")
     expect(menu).not.toContain("Mass select")

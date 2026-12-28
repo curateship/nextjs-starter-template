@@ -13,6 +13,7 @@ import {
   restoreFromBin,
   setTripArchived,
 } from "@/server/travel/trip-admin"
+import { listRepeatBin } from "@/server/travel/repeats"
 import { listNoteBin } from "@/server/travel/trip-notes"
 
 export type { BeforePin, BinEntry, TripPin, VisitedPin } from "@/server/travel/trip-admin"
@@ -33,6 +34,7 @@ const copyFn = createServerFn({ method: "POST" })
         .trim()
         .min(1, "Give the copy a name.")
         .max(TRIP_NAME_MAX, `A trip's name can be at most ${TRIP_NAME_MAX} characters.`),
+      repeats: z.boolean().optional(),
     })
   )
   .handler(async ({ data, context }) => copyTrip(context.user.id, data))
@@ -41,9 +43,13 @@ const binFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .inputValidator(z.object({ tripId: id }))
   .handler(async ({ data, context }) => {
-    // Deleted notes wait in the same bin as deleted cards (Travel features 4, part 6).
-    const [activities, notes] = await Promise.all([listBin(context.user.id, data.tripId), listNoteBin(context.user.id, data.tripId)])
-    return { activities, notes }
+    // Deleted notes and repeats wait in the same bin as deleted cards (Travel features 4, part 6).
+    const [activities, notes, repeats] = await Promise.all([
+      listBin(context.user.id, data.tripId),
+      listNoteBin(context.user.id, data.tripId),
+      listRepeatBin(context.user.id, data.tripId),
+    ])
+    return { activities, notes, repeats }
   })
 
 const restoreFn = createServerFn({ method: "POST" })
@@ -72,8 +78,9 @@ const visitedFn = createServerFn({ method: "GET" })
 export function archiveTrip(tripId: string, archived: boolean) {
   return archiveFn({ data: { tripId, archived } })
 }
-export function copyTripAs(tripId: string, name: string) {
-  return copyFn({ data: { tripId, name } })
+/** Copy trip, its repeats with it unless `repeats` is false. */
+export function copyTripAs(tripId: string, name: string, repeats?: boolean) {
+  return copyFn({ data: { tripId, name, repeats } })
 }
 export function loadBin(tripId: string) {
   return binFn({ data: { tripId } })
@@ -81,7 +88,7 @@ export function loadBin(tripId: string) {
 export function restoreActivity(activityId: string) {
   return restoreFn({ data: { activityId } })
 }
-/** Put all back: every activity and note in the trip's bin, in one request (Travel polish 4, part 26). */
+/** Put all back: every activity, repeat and note in the trip's bin, in one request (Travel polish 4, part 26). */
 export function restoreWholeBin(tripId: string) {
   return restoreAllFn({ data: { tripId } })
 }

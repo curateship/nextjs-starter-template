@@ -16,18 +16,22 @@ import { CoverImage } from "@/components/travel/cover-image"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { PhotoCreditLine, UnsplashPicker } from "@/components/travel/unsplash-picker"
+import { useCardSaving } from "@/components/travel/use-save-activity"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { MediaPicker } from "@/components/media/media-picker"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { saveActivityPhotos, type CardPhoto } from "@/lib/api/travel/activity-photos"
+import type { CardPhoto } from "@/lib/api/travel/activity-photos"
 import { cardPhotos } from "@/lib/travel/card-photos"
-import type { Activity } from "@/lib/api/travel/trips"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { isRepeatCard, type DrawnCard, type RepeatCard } from "@/lib/travel/repeat-cards"
 import { useSwipe } from "@/lib/travel/swipe"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+
+/** A repeat's photos after its first come with it, not in the page's list. */
+const ownPhotos = ({ id, repeat }: RepeatCard) => repeat.photos.map((photo) => ({ ...photo, activityId: id }))
 
 /** The most photos one card holds, its picture included. Matches the server's limit. */
 const MAX_PHOTOS = 30
@@ -46,11 +50,12 @@ const MAX_PHOTOS = 30
  * photos both buttons stay and say why they add no more (Travel polish 6,
  * part 19).
  */
-export function ActivityPhotosRow({ activity }: { activity: Activity }) {
+export function ActivityPhotosRow({ activity }: { activity: DrawnCard }) {
   const { page, typesById, refresh, readOnly } = useTrip()
+  const { savePhotos } = useCardSaving(activity.id)
   // The order a drag left them in, until its save ends, so a dropped photo stays put (Travel polish 5, part 2).
   const [dropped, setDropped] = React.useState<CardPhoto[] | null>(null)
-  const photos = dropped ?? cardPhotos(activity, page.photos)
+  const photos = dropped ?? cardPhotos(activity, isRepeatCard(activity) ? ownPhotos(activity) : page.photos)
   const [viewing, setViewing] = React.useState<number | null>(null)
   const [adding, setAdding] = React.useState(false)
   const [run, busy] = useTripAction(getTravelErrorMessage)
@@ -67,7 +72,7 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
 
   function save(next: CardPhoto[]) {
     return run(async () => {
-      await saveActivityPhotos(activity.id, next)
+      await savePhotos(next)
       await refresh()
     })
   }

@@ -23,16 +23,19 @@ you're back online."
 
 Everything that reads still works: the Board, List, Calendar, Day and Map tabs,
 moving between days on a phone, opening a card to read its notes and its Place
-line, pinning Ideas, Hide past days, the left panel's description, money and
+line, pinning Ideas, Hide past days, Hide times, Date first, What cards show, folding a
+part of a day, the arrows for a week, the left panel's description, money and
 notes, search and Filter.
 
 Every change is off:
 
 - **The board:** no dragging cards or days, no Done tick, no right-click
   menu, no "+" on a day, no day menu, no "+" after the last day, no Move
-  button on a shut day, and a day's description shows without editing.
-- **The header:** no "+ Add", no Mass select, and the ⋮ has only Hide past
-  days.
+  button on a shut day, and a day's description shows without editing or its grip. The
+  day's times are plain words, with no bars to pull for more of them. A day's
+  own hours show without a way to change them. "Overlaps by 30m", which shows with the times hidden, has no buttons.
+- **The header:** no "+ Add", no Mass select, and the ⋮ has only Hide times,
+  Hide past days and Date first.
 - **The panels:** no ⋮ on the trip or the activity, notes and the description
   show faded and can't be typed in, the Budget block's ⋮ has no Budget row, and the trip's
   Notes block has no New note and no right-click menu.

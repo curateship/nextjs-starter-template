@@ -140,6 +140,10 @@ describe("rain at the card's hour (Travel features 4, part 3)", () => {
     expect(cardRainLine({ day: 2, startTime: "14:30", place: park }, forecast)).toBe("40% rain at 2:30 PM")
   })
 
+  it("reads the next day's weather for a card after midnight (Travel features 9, part 77)", () => {
+    expect(cardRainLine({ day: 1, startTime: "24:30", place: park }, [{ day: 2, hourlyRain: [60] }])).toBe("60% rain at 12:30 AM")
+  })
+
   it("shows nothing under 30, with no chance given, indoors, untimed or on a day past the forecast", () => {
     expect(cardRainLine({ day: 2, startTime: "09:00", place: park }, forecast)).toBeNull()
     expect(cardRainLine({ day: 2, startTime: "16:00", place: park }, forecast)).toBeNull()

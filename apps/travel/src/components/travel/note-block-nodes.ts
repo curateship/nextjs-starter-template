@@ -1,7 +1,7 @@
 import type * as React from "react"
 import { Node, mergeAttributes, type Extensions } from "@tiptap/core"
 import { TextSelection } from "@tiptap/pm/state"
-import { TaskItem, TaskList } from "@tiptap/extension-list"
+import { TaskList } from "@tiptap/extension-list"
 import { ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react"
 import {
   ChevronsDownUpIcon,
@@ -32,6 +32,7 @@ import {
   VideoBlockView,
 } from "@/components/travel/note-block-views"
 import { NoteFolds } from "@/components/travel/note-folds"
+import { MarkedLine } from "@/components/travel/note-line-marks"
 
 /**
  * The "/" blocks in a Travel note (Travel features 3, parts 1 to 4): Image
@@ -220,7 +221,7 @@ export const BLOCK_NODES: Extensions = [
   Fold,
   TaskList,
   // A ticked line is only a tick, as in Project ("Tick only").
-  TaskItem.configure({ nested: true }),
+  MarkedLine.configure({ nested: true }),
   NoteFolds,
 ]
 

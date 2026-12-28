@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ActivityPhotosRow } from "@/components/travel/activity-photos-row"
 import { CoverImage } from "@/components/travel/cover-image"
 import type { BoardActions } from "@/components/travel/board-actions"
+import { closedNewActivity } from "@/components/travel/board-test-support"
 import { TripDayView } from "@/components/travel/trip-day-view"
 import { TripListView } from "@/components/travel/trip-list-view"
 import { TripDetailsPanel } from "@/components/travel/trip-details-panel"
@@ -306,7 +307,7 @@ describe("dragging rows on the List (part 6)", () => {
     draw(
       tripPage({ days: 2 }, { activities: rows }),
       <TripListView sort="order" direction="asc" onSort={() => {}} jump={null}
-        activities={rows} newActivity={() => null} actions={{ moveTo, busy: false } as unknown as BoardActions} selecting
+        activities={rows} newActivity={closedNewActivity} actions={{ moveTo, busy: false } as unknown as BoardActions} selecting
         selected={new Set(ticked)} onToggleSelected={() => {}} onSelectMany={() => {}}
       />
     )
@@ -343,7 +344,7 @@ describe("dragging rows on the List (part 6)", () => {
 })
 
 describe("One day by the hour (part 9)", () => {
-  // An hour is 56px tall. The hours start at the top of the page here, with the strip over them.
+  // An hour is 56px tall. The hours start at 8:00 AM, at the top of the page here, with the strip over them.
   const setField = vi.fn(() => new Promise<boolean>(() => {}))
   const cards = [
     card({ id: "Tea", title: "Tea", startTime: "09:00", durationMinutes: 60 }),
@@ -383,7 +384,7 @@ describe("One day by the hour (part 9)", () => {
   it("draws the day's timed cards among the hours, and the rest in the strip", () => {
     open()
     expect([...host.querySelectorAll("[data-activity-id]")].map((each) => each.getAttribute("data-activity-id"))).toEqual(["Tea"])
-    expect([block("Tea")!.style.top, block("Tea")!.style.height]).toEqual(["504px", "56px"])
+    expect([block("Tea")!.style.top, block("Tea")!.style.height]).toEqual(["56px", "56px"])
     // The strip starts with what it is (Travel polish 4, part 24).
     expect([...host.querySelectorAll("li")].map((each) => each.textContent)).toEqual([
       "No time yet.\u00a0Drag one onto the hours.",
@@ -396,7 +397,7 @@ describe("One day by the hour (part 9)", () => {
     open()
     await drag(block("Tea")!.querySelector("button")!, 84)
     expect(setField).toHaveBeenCalledWith(cards[0], { startTime: "10:30" })
-    expect(block("Tea")!.style.top).toBe("588px")
+    expect(block("Tea")!.style.top).toBe("140px")
     expect(block("Tea")!.textContent).toContain("10:30 AM to 11:30 AM")
   })
 
@@ -410,7 +411,7 @@ describe("One day by the hour (part 9)", () => {
   it("gives a card dragged down from the strip the time it lands on", async () => {
     open()
     await drag(host.querySelector("li button")!, 56 * 8)
-    expect(setField).toHaveBeenCalledWith(cards[1], { startTime: "08:00" })
+    expect(setField).toHaveBeenCalledWith(cards[1], { startTime: "16:00" })
     expect(block("Walk")).not.toBeNull()
   })
 

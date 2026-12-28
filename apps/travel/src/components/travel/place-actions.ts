@@ -1,4 +1,4 @@
-import { addGoAgain, addSavedPlace } from "@/lib/api/travel/saved-places"
+import { addGoAgain, addSavedPlace, type LandsOn } from "@/lib/api/travel/saved-places"
 import type { PlaceRow } from "@/lib/travel/trips-lists"
 
 /**
@@ -7,8 +7,8 @@ import type { PlaceRow } from "@/lib/travel/trips-lists"
  * visit is ticked Would go again. The right panel's foot and the row's
  * right-click menu both ask it, so they never differ.
  */
-export function adderOf(row: PlaceRow): ((tripId: string, day: number | null) => Promise<{ id: string }>) | null {
-  if (row.kind === "saved") return row.saved.deletedAt ? null : (tripId, day) => addSavedPlace(tripId, row.saved.id, day)
+export function adderOf(row: PlaceRow): ((tripId: string, on: LandsOn) => Promise<{ id: string }>) | null {
+  if (row.kind === "saved") return row.saved.deletedAt ? null : (tripId, on) => addSavedPlace(tripId, row.saved.id, on)
   const again = row.visits.find((visit) => visit.goAgain)
-  return again ? (tripId, day) => addGoAgain(tripId, again.id, day) : null
+  return again ? (tripId, on) => addGoAgain(tripId, again.id, on) : null
 }

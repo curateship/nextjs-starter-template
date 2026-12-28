@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Input } from "@/components/ui/input"
 import { ErrorRow } from "@/components/ui/error-row"
+import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -47,8 +48,9 @@ let heldTypes: ActivityType[] | null = null
  * Settings → App settings → Activity types (task part 19; Tyler, 2 Nov 2026:
  * each person edits their own). Every change saves itself: a name 700ms after
  * the last letter or when the field is left, an icon, colour or order the
- * moment it's picked. Only removing a type asks first, saying how many
- * activities move to Other. Other itself can't be removed.
+ * moment it's picked. Only removing a type asks first, and with something
+ * using it, which type its activities move to: Other unless another is picked
+ * (Travel features 9, part 146). Other itself can't be removed.
  */
 export default function ActivityTypesSettings() {
   const [types, setTypesState] = React.useState<ActivityType[] | null>(heldTypes)
@@ -57,7 +59,7 @@ export default function ActivityTypesSettings() {
     setTypesState(next)
   }, [])
   const setStatus = useReportedSaveStatus()
-  const [removing, setRemoving] = React.useState<{ type: ActivityType; uses: number } | null>(null)
+  const [removing, setRemoving] = React.useState<{ type: ActivityType; uses: string | null; moveTo: string } | null>(null)
   const [busy, setBusy] = React.useState(false)
   // The type Add type just made, whose row takes the cursor.
   const [madeId, setMadeId] = React.useState<string | null>(null)
@@ -138,19 +140,26 @@ export default function ActivityTypesSettings() {
 
   async function askRemove(type: ActivityType) {
     try {
-      setRemoving({ type, uses: await countActivityTypeUse(type.id) })
+      const { activities, places } = await countActivityTypeUse(type.id)
+      const uses = [
+        activities ? `${activities} ${activities === 1 ? "activity" : "activities"}` : null,
+        places ? `${places} saved ${places === 1 ? "place" : "places"}` : null,
+      ].filter(Boolean)
+      const other = (heldTypes ?? []).find((item) => item.builtin === "other")
+      setRemoving({ type, uses: uses.join(" and ") || null, moveTo: other?.id ?? "" })
     } catch (error) {
       showErrorToast(getTravelErrorMessage(error))
     }
   }
 
-  async function remove(type: ActivityType) {
+  async function remove(type: ActivityType, moveTo: string) {
     setRemoving(null)
-    // Its activities moved to Other on the server, so the list is read again.
-    await saveWith(
+    const removed = await saveWith(
       (heldTypes ?? []).filter((item) => item.id !== type.id),
-      () => removeActivityType(type.id)
+      () => removeActivityType(type.id, moveTo)
     )
+    // Refused because a type went on another device, so the list shows the ones there are.
+    if (!removed) setAsk((was) => was + 1)
   }
 
   return (
@@ -158,8 +167,8 @@ export default function ActivityTypesSettings() {
       <CardHeader>
         <CardTitle>Activity types</CardTitle>
         <CardDescription>
-          The kinds of activity on your trips, each with its own icon and colour on the cards. Other always stays: a
-          removed type's activities move there.
+          The kinds of activity on your trips, each with its own icon and colour on the cards. Removing one asks where
+          its activities go. Other always stays.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-2">
@@ -194,15 +203,34 @@ export default function ActivityTypesSettings() {
         open={removing !== null}
         onOpenChange={(open) => (open ? undefined : setRemoving(null))}
         title={`Remove ${removing?.type.name ?? "this type"}?`}
-        description={
-          removing && removing.uses > 0
-            ? `${removing.uses === 1 ? "1 activity uses" : `${removing.uses} activities use`} it. ${removing.uses === 1 ? "It moves" : "They move"} to Other.`
-            : "No activity uses it."
-        }
+        description={removing?.uses ? "Its activities stay on your trips and take another type." : "No activity uses it."}
         confirmLabel="Remove type"
         destructive
-        onConfirm={() => (removing ? void remove(removing.type) : undefined)}
-      />
+        onConfirm={() => (removing ? void remove(removing.type, removing.moveTo) : undefined)}
+      >
+        {removing?.uses ? (
+          <div className="grid gap-2">
+            <Label htmlFor="remove-type-move-to">Move its {removing.uses} to</Label>
+            <Select value={removing.moveTo} onValueChange={(moveTo) => setRemoving({ ...removing, moveTo })}>
+              <SelectTrigger id="remove-type-move-to" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {types
+                  .filter((type) => type.id !== removing.type.id)
+                  .map((type) => (
+                    <SelectItem key={type.id} value={type.id}>
+                      <span className="flex items-center gap-2">
+                        <IconOf icon={type.icon} color={type.color} />
+                        {type.name}
+                      </span>
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </Card>
   )
 }

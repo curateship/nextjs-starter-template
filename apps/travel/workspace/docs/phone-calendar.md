@@ -64,6 +64,25 @@ calendar next checks the link.
   - With none of them, the time is sent with no zone, and the phone reads it as
     its own local time.
   - Today, the countdown and Past still go by the trip's own time zone.
+- **An activity after midnight is on the next date** (Travel features 9, part 77). A bar
+  visit at 12:30 AM at the foot of Day 8 is half past midnight on Day 9's date.
+- **A repeat is one repeating event** (Travel features 9, part 24), an hour long
+  when it has no length. The file gives it a first day and a number of days, lists
+  the days it is left out of, and carries a day with a time of its own as a change to
+  that day. A repeat with two times a day is two of these.
+  - The left-out days (`EXDATE`) and changed days (`RECURRENCE-ID`) are what Apple and
+    Google write themselves. A plain list of dates isn't used, because Apple Calendar
+    ignores it.
+  - Not checked yet on a real iPhone or in Google Calendar.
+- **Repeats can stay off the phone** (part 25). The window has a Repeats tick, on from
+  the start and only on a trip that has some, kept on the trip (`repeats_on_phone`).
+  Each repeat has its own Phone calendar tick in the right panel. Either one off
+  leaves it out, and the window's count changes at once. The count has a repeat once.
+- **Types can stay off the phone** (Travel features 9, part 145). The window has a tick
+  for each type, all on at first. One that is unticked takes its activities and repeats out,
+  the count changes at once, and the link stays the same. An activity with no type goes with
+  Other. The trip keeps the types that are off (`phone_types_off`, migration 0147), so a type
+  added later starts on. Copy trip copies them.
 - **An event lasts the activity's length**, or an hour when none is set.
 - **The event's title is the activity's name.** Its location is the place's
   name and address.
@@ -80,5 +99,6 @@ calendar next checks the link.
   request, not a promise.
 
 The code is `src/server/travel/calendar.ts`, with the time zones in
-`card-time-zones.ts` beside it, served by
+`card-time-zones.ts` beside it and the repeats from `phoneSeries` in
+`src/lib/travel/phone-calendar.ts`, served by
 `src/routes/api/travel/calendar/$token.ts`.

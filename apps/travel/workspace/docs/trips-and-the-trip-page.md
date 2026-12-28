@@ -77,6 +77,32 @@ Tyler, 6 Nov 2026: "New trip + destination change".
   called by the New trip and Trip settings endpoints in
   `src/lib/api/travel/trips.ts`.
 
+## Available time
+
+Trip settings → Available time, under Time zone, is the hours each day lists on
+the Board (Tyler, 27 Dec 2026: "Set activities available time setting here like
+from 8am - 8pm so that the list of times does not show all 24h").
+
+- **A new trip starts with the hours of the last one you made,** its weekends and the two
+  settings below included. The sample trip doesn't count. A first trip gets 8:00 AM to
+  8:00 PM, and so did every trip made before 27 Dec 2026.
+- **From and To** are in half hours, and 9:00 AM to 5:00 PM lists 16 of them a day. The end can
+  be past midnight, as late as "6:00 AM, next day", and never more than a whole day on.
+- **Weekends have their own** gives Saturdays and Sundays a From and To of their own. It is
+  there only on a trip with dates.
+- **Every** is how far apart the Board's times are: 15 minutes, 30 minutes or 1 hour.
+- **Time between activities** is a row of its own: None, 15 minutes or 30 minutes. With either, a
+  museum ending at 3:00 PM makes 3:30 PM the first free time after it, on half-hour times.
+  Next free time and the pull-down keep the same room. It changes which times are offered
+  and nothing else: cards already close together stay, with no new warning.
+- **One day can have its own hours** ([The hours of a day](the-day-board.md#the-hours-of-a-day)).
+- **It hides nothing.** A card outside the hours still shows on its day.
+- **A copied trip** keeps its hours, and each day's own.
+- They are one checked JSON value, `travel_trips.hours`
+  (`drizzle/0142_travel_trip_hours.sql`, `readTripHours` in
+  `src/lib/travel/rules.ts`). Two quick picks both hold, because each saves only
+  its own part.
+
 ## The Year widget
 
 The year as bars, one per dated trip, is Overview's Year widget on the Trips
@@ -175,7 +201,7 @@ after the day it was made. It is given once, ever:
 - **Rate the trip** is in the trip's ⋮ menu, after the line, and opens from
   nowhere else (Tyler, 5 Nov 2026: "Only from the menu"). It walks through
   every card that can be rated and has no rating yet, one at a time in the board's
-  order with Ideas last. A card can be rated once it is marked Done or its day is
+  order with Ideas last, then each [repeat](repeat-activities.md) once. A card can be rated once it is marked Done or its day is
   over, the same rule as the stars on the activity (`canRate`). Each shows its picture, name and day, 1 to 5 stars and Would go
   again, each saved as it's picked, then Next (Skip before rating) and Back,
   which wait for that save.

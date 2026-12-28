@@ -19,6 +19,13 @@ export const TRIP_VIEW_KEY = "travel-trip-view"
 
 /** The board's Compact cards switch. */
 export const COMPACT_CARDS_KEY = "travel-compact-cards"
+export const SLIM_REPEATS_KEY = "travel-slim-repeats"
+
+/** What the Board's cards leave out, on every trip (Travel features 9, part 99). */
+export const HIDDEN_CARD_PARTS_KEY = "travel-hidden-card-parts"
+
+/** Whether days are named by their date first, on every trip (Travel features 9, part 101). */
+export const DATE_FIRST_KEY = "travel-date-first"
 
 /** The day columns folded shut on a trip. */
 export const foldedDaysKey = (tripId: string) => `travel-folded-days-${tripId}`
@@ -55,6 +62,15 @@ export const pinnedIdeasKey = (tripId: string) => `travel-pinned-ideas-${tripId}
 
 /** Whether a trip's days that have passed are hidden on its Board and List. */
 export const hiddenPastKey = (tripId: string) => `travel-hidden-past-${tripId}`
+
+/** Whether a trip's Board leaves out the half-hour times (Travel features 9, part 1). */
+export const hiddenTimesKey = (tripId: string) => `travel-hidden-times-${tripId}`
+
+/** The days that do the other thing than the rest of a trip's Board with their times (Travel features 9, part 91). */
+export const otherTimesKey = (tripId: string) => `travel-other-times-${tripId}`
+
+/** The parts of the day folded on a trip's Board, on every day or on one (Travel features 9, parts 87 and 88). */
+export const foldedPartsKey = (tripId: string) => `travel-folded-parts-${tripId}`
 
 /** The Money card's By day or By type (More Travel features part 13). */
 export const MONEY_VIEW_KEY = "travel-money-view"

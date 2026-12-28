@@ -4,18 +4,21 @@ import { StarIcon } from "lucide-react"
 import { canRate } from "@/components/travel/activity-rating-fields"
 import { STAR_ON } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
-import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDayLabel } from "@/components/travel/use-day-label"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { saveActivity } from "@/lib/api/travel/trips"
+import { saveRepeat } from "@/lib/api/travel/repeats"
+import { saveActivity, type Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { boardColumns } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { eachRepeat, isRepeatCard, type RepeatCard } from "@/lib/travel/repeat-cards"
+import { kindWords } from "@/lib/travel/repeat-words"
 import { cn } from "@/lib/utils"
 
 /**
@@ -26,38 +29,46 @@ import { cn } from "@/lib/utils"
  * stars, Would go again, then Next, Skip or Back. Each pick saves at once,
  * and Next, Skip and Back wait for it (Travel polish 2, part 5).
  * The cards are the ones unrated when it opened, so a card just rated stays
- * in the walk to come back to.
+ * in the walk to come back to. A repeat comes up once, last, when one of its
+ * days is Done or over, and its rating is for the whole of it (Travel features
+ * 9, part 31).
  */
 export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { page, typesById, refresh } = useTrip()
+  const dayLabel = useDayLabel()
+  const { page, repeats, typesById, refresh } = useTrip()
   const { trip } = page
   const [ids, setIds] = React.useState<string[]>([])
   const [at, setAt] = React.useState(0)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const [wasOpen, setWasOpen] = React.useState(false)
+  // Every one that can be rated now, whether or not it has a rating.
+  const rateable = () => {
+    const columns = [...boardColumns(trip.days, page.activities).entries()]
+    const runs = repeats.cards.filter((card) => canRate(card, trip)).map((card) => card.repeat.seriesId)
+    return [
+      ...[...columns.slice(1), columns[0]].flatMap(([, cards]) => cards).filter((card) => canRate(card, trip)),
+      ...eachRepeat(page).filter((card) => runs.includes(card.repeat.seriesId)),
+    ]
+  }
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      const columns = [...boardColumns(trip.days, page.activities).entries()]
-      setIds(
-        [...columns.slice(1), columns[0]]
-          .flatMap(([, cards]) => cards)
-          .filter((card) => canRate(card, trip) && card.rating === null)
-          .map((card) => card.id)
-      )
+      setIds(rateable().flatMap((card) => (card.rating === null ? card.id : [])))
       setAt(0)
     }
   }
 
-  const card = page.activities.find((activity) => activity.id === ids[at])
+  const all: (Activity | RepeatCard)[] = [...page.activities, ...eachRepeat(page)]
+  const card = all.find((each) => each.id === ids[at])
   const finished = at >= ids.length
-  const rated = page.activities.filter((activity) => ids.includes(activity.id) && activity.rating !== null).length
+  const rated = all.filter((activity) => ids.includes(activity.id) && activity.rating !== null).length
   const skipped = ids.length - rated
 
   function save(patch: { rating?: number | null; goAgain?: boolean }) {
     if (!card) return
     void run(async () => {
-      await saveActivity({ activityId: card.id, ...patch })
+      if (isRepeatCard(card)) await saveRepeat({ repeatId: card.id, fromDay: null, patch })
+      else await saveActivity({ activityId: card.id, ...patch })
       await refresh()
     })
   }
@@ -69,7 +80,7 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
           <DialogTitle>Rate the trip</DialogTitle>
           <DialogDescription>
             {ids.length === 0
-              ? page.activities.some((activity) => canRate(activity, trip))
+              ? rateable().length
                 ? "Every activity that can be rated has a rating."
                 : "Nothing to rate yet. Mark an activity Done, or come back once its day is over."
               : finished
@@ -95,7 +106,7 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
                 <span className="grid min-w-0">
                   <span className="truncate font-medium">{card.title}</span>
                   <span className="truncate text-sm text-muted-foreground">
-                    {card.day === null || card.day > trip.days ? "Ideas" : dayLabel(card.day, trip.startDate, todaysDay(trip))}
+                    {isRepeatCard(card) ? kindWords(card.repeat.rule) : card.day === null || card.day > trip.days ? "Ideas" : dayLabel(card.day, trip.startDate, todaysDay(trip))}
                   </span>
                 </span>
               </div>

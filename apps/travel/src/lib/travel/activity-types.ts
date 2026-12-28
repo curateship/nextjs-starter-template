@@ -1,7 +1,7 @@
 /**
  * Activity types: a name, an icon and a colour each person edits in Settings
  * → App settings (Tyler, 2 Nov 2026: "Each person edits"). Everyone starts
- * with the same six. Other always stays, because a removed type's activities
+ * with the same seven. Other always stays, because a removed type's activities
  * move there.
  */
 
@@ -99,6 +99,11 @@ export const TYPE_ICONS = [
   "dumbbell",
   "tree",
   "star",
+  "briefcase",
+  "laptop",
+  "house",
+  "heart",
+  "cake",
 ] as const
 export type TypeIcon = (typeof TYPE_ICONS)[number]
 
@@ -123,9 +128,14 @@ export const TYPE_ICON_LABEL: Record<TypeIcon, string> = {
   dumbbell: "Sport",
   tree: "Tree",
   star: "Star",
+  briefcase: "Briefcase",
+  laptop: "Laptop",
+  house: "House",
+  heart: "Heart",
+  cake: "Cake",
 }
 
-export type BuiltinType = "flight" | "hotel" | "food" | "sight" | "transport" | "other"
+export type BuiltinType = "flight" | "hotel" | "food" | "sight" | "transport" | "work" | "other"
 
 export const DEFAULT_TYPES: readonly { builtin: BuiltinType; name: string; icon: TypeIcon; color: TypeColor }[] = [
   { builtin: "flight", name: "Flight", icon: "plane", color: "blue" },
@@ -133,6 +143,7 @@ export const DEFAULT_TYPES: readonly { builtin: BuiltinType; name: string; icon:
   { builtin: "food", name: "Food", icon: "utensils", color: "orange" },
   { builtin: "sight", name: "Sight", icon: "landmark", color: "green" },
   { builtin: "transport", name: "Transport", icon: "train", color: "teal" },
+  { builtin: "work", name: "Work", icon: "briefcase", color: "pink" },
   { builtin: "other", name: "Other", icon: "map-pin", color: "slate" },
 ]
 

@@ -4,12 +4,17 @@ import { TextSelection } from "@tiptap/pm/state"
 
 import { NoteBlocksMenu } from "@/components/travel/note-blocks-menu"
 import { NotePhotoWords } from "@/components/travel/note-photo-words"
+import { useDayTicks, type DayTicks } from "@/components/travel/use-day-ticks"
 import { useNoteBlocks } from "@/components/travel/use-note-blocks"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { heldNote, retryNote, saveNoteWords, takeOverNote } from "@/lib/travel/held-notes"
+import { markLines, ticksOf, withTicks } from "@/lib/travel/line-marks"
 import { cleanNoteBody, type NoteNode } from "@/lib/travel/note-blocks"
 import { readNotes, storedNotes } from "@/lib/travel/notes"
 import { cn } from "@/lib/utils"
+
+/** What an empty note opens with. With no line at all the editor shows no placeholder until something is done in it. */
+const EMPTY_LINE: NoteNode = { type: "doc", content: [{ type: "paragraph" }] }
 
 /**
  * The basic blocks' look inside the editor, copied from Project's
@@ -44,7 +49,9 @@ const TYPING_SAVE_MS = 700
  * last letter, when the editor is left, and when it closes. `focus` puts the
  * blinking cursor at the end as soon as it shows. Typing "/" opens the list of
  * blocks: Image, Place, Video and Map (Travel features 3, `note-block-nodes.ts`).
- * A save that was refused is held and sent again (`held-notes.ts`).
+ * A save that was refused is held and sent again (`held-notes.ts`). With
+ * `ticks`, its checklists' ticks are one day's own: they are left out of the
+ * words and saved apart from them.
  */
 export function SavingDocument({
   name,
@@ -57,6 +64,7 @@ export function SavingDocument({
   cards = true,
   tripNotes = false,
   photoWords = "",
+  ticks,
   className,
 }: {
   /** The ids this writing belongs to, such as "<trip> <activity>", which a refused save is held under. */
@@ -82,18 +90,29 @@ export function SavingDocument({
   tripNotes?: boolean
   /** What the Image block's Unsplash search starts with, such as the trip's destination. */
   photoWords?: string
+  ticks?: DayTicks
   className?: string
 }) {
   const readOnly = noSignal || locked
-  const [start] = React.useState(() => readNotes(heldNote(name) ?? value))
+  const split = ticks !== undefined
+  const wordsOf = React.useCallback((note: NoteNode) => JSON.stringify(split ? withTicks(note, []) : note), [split])
+  const box = React.useRef<HTMLDivElement>(null)
+  const draw = React.useCallback((note: (now: NoteNode) => NoteNode) => {
+    const editor = box.current?.querySelector<HTMLElement & { editor?: Editor }>(".tiptap")?.editor
+    if (editor) editor.commands.setContent(note(cleanNoteBody(editor.getJSON())), { emitUpdate: false })
+  }, [])
+  const { save: saveTicks, toggle: tickLocked, wanted: ticked } = useDayTicks(ticks, (on) => draw((now) => withTicks(now, on)))
+  const [start] = React.useState(() => {
+    const note = readNotes(heldNote(name) ?? value)
+    return ticks ? withTicks(markLines(note), ticks.on) : note
+  })
   // What was last sent, so the editor reporting the same words again (as it does when it is
   // locked and unlocked) sends nothing.
-  const sent = React.useRef(JSON.stringify(start))
+  const sent = React.useRef(wordsOf(start))
   // Typed since, and not sent yet.
   const draft = React.useRef<string | null>(null)
-  const blocks = useNoteBlocks({ cards, tripNotes })
+  const blocks = useNoteBlocks({ cards, tripNotes, onLockedTick: split && locked && !noSignal ? tickLocked : undefined })
   const timer = React.useRef(0)
-  const box = React.useRef<HTMLDivElement>(null)
   const saveRef = React.useRef(onSave)
   React.useEffect(() => {
     saveRef.current = onSave
@@ -123,13 +142,13 @@ export function SavingDocument({
   // letter would write over them (Travel polish 8, part 17). Words typed here and not saved yet stay.
   React.useEffect(() => {
     if (draft.current !== null || heldNote(name) !== undefined) return
+    const read = readNotes(value)
+    const next = split ? withTicks(markLines(read), ticked.current) : read
     const stored = (json: string) => storedNotes(json, { tripNotes })
-    if (stored(value) === stored(sent.current)) return
-    const next = readNotes(value)
-    sent.current = JSON.stringify(next)
-    const area = box.current?.querySelector<HTMLElement & { editor?: Editor }>(".tiptap")
-    area?.editor?.commands.setContent(next, { emitUpdate: false })
-  }, [name, tripNotes, value])
+    if (stored(wordsOf(next)) === stored(sent.current)) return
+    sent.current = wordsOf(next)
+    draw(() => next)
+  }, [draw, name, split, ticked, tripNotes, value, wordsOf])
 
   // The editor draws a beat after mounting, so the cursor waits for it.
   React.useEffect(() => {
@@ -140,6 +159,8 @@ export function SavingDocument({
       tries += 1
       if (editable || tries > 40) window.clearInterval(timer)
       if (!editable) return
+      // Already typing somewhere else, such as a card's name that was double-clicked, which its first click opened.
+      if (document.activeElement?.matches("input, textarea, [contenteditable=true]")) return
       // The editor's own focus, at the end: a plain DOM focus on an empty note
       // left the editor with everything selected, and its text toolbar popped
       // up on open (Tyler, 3 Nov 2026).
@@ -209,7 +230,7 @@ export function SavingDocument({
       <style>{BLOCK_STYLES}</style>
       <NotePhotoWords.Provider value={photoWords}>
         <DocumentEditor<NoteNode>
-          value={start}
+          value={start.content?.length ? start : EMPTY_LINE}
           disabled={readOnly}
           placeholder={placeholder}
           extensions={blocks.extensions}
@@ -217,7 +238,8 @@ export function SavingDocument({
           onChange={(body) => {
             // Locked with no signal, nothing typed could be saved.
             if (readOnly) return
-            const json = JSON.stringify(body)
+            if (split) void saveTicks(ticksOf(body))
+            const json = wordsOf(body)
             window.clearTimeout(timer.current)
             draft.current = json === sent.current ? null : json
             if (draft.current !== null) timer.current = window.setTimeout(flush, TYPING_SAVE_MS)

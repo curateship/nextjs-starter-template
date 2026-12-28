@@ -7,11 +7,12 @@ import type { BoardActions } from "@/components/travel/board-actions"
 import { DayBoard } from "@/components/travel/day-board"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
+import { closedNewActivity, plainLayout } from "@/components/travel/board-test-support"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TripPage } from "@/lib/api/travel/trips"
 import { addDays, todayIn } from "@/lib/travel/dates"
 
-vi.mock("@/lib/api/travel/days", () => ({ addTripDay: vi.fn(), moveTripDay: vi.fn(), removeTripDay: vi.fn() }))
+vi.mock("@/lib/api/travel/days", () => ({ addTripDays: vi.fn(), moveTripDay: vi.fn(), removeTripDays: vi.fn() }))
 vi.mock("@/lib/api/travel/trips", () => ({ saveDayInfo: vi.fn() }))
 
 let host: HTMLDivElement
@@ -67,14 +68,14 @@ function draw(startDate: string | null, jump: BoardLayout["jump"] = null, days =
     openTripNote: () => {},
     noteRequest: null,
   }
-  const layout = { folded: new Set(folded), toggleFold: () => {}, ideasHidden: false, jump } as unknown as BoardLayout
+  const layout = plainLayout({ folded: new Set(folded), jump })
   act(() =>
     root.render(
       <TooltipProvider>
         <TripProvider value={value}>
           <DayBoard
             activities={[]}
-            newActivity={(_key, _day, trigger) => trigger}
+            newActivity={closedNewActivity}
             actions={{} as BoardActions}
             compact={false}
             selecting={false}
@@ -173,7 +174,7 @@ describe("the board lists seven days at a time", () => {
   }
   const listed = () => host.querySelectorAll('[data-day-column^="day-"]').length
   const column = (day: number) => host.querySelector<HTMLElement>(`[data-day-column="day-${day}"]`)
-  const add = (day: number) => host.querySelector<HTMLElement>(`[aria-label="Add an activity to Day ${day}"]`)
+  const add = (day: number) => host.querySelector<HTMLElement>(`[aria-label="Add to Day ${day}"]`)
 
   it("lists seven more each time the end comes near, then the + after the last day", () => {
     draw(null, null, 16)

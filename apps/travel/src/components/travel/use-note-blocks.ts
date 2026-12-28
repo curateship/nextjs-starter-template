@@ -25,6 +25,15 @@ class SlashRelay implements SlashBridge {
   listen(listener: Listener) {
     this.listener = listener
   }
+  private ticking: ((mark: string, checked: boolean) => void) | undefined
+  listenForTicks(ticking: ((mark: string, checked: boolean) => void) | undefined) {
+    this.ticking = ticking
+  }
+  /** A line ticked while the words are locked. Answers whether the tick stays. */
+  onLockedTick = (mark: string, checked: boolean) => {
+    this.ticking?.(mark, checked)
+    return this.ticking !== undefined
+  }
   onChange: SlashBridge["onChange"] = (match, editor) => this.listener?.onChange(match, editor)
   onKey: SlashBridge["onKey"] = (event) => this.listener?.onKey(event) ?? false
 }
@@ -112,7 +121,16 @@ function place(editor: Editor, match: SlashMatch, key: BlockKey) {
  * pasted in from a trip's note is dropped rather than drawn without its trip.
  * Notes is the same everywhere but the trip's description (`tripNotes`).
  */
-export function useNoteBlocks({ cards = true, tripNotes = false }: { cards?: boolean; tripNotes?: boolean } = {}) {
+export function useNoteBlocks({
+  cards = true,
+  tripNotes = false,
+  onLockedTick,
+}: {
+  cards?: boolean
+  tripNotes?: boolean
+  /** Lets a line be ticked while the words are locked, for a repeat's notes on one day. */
+  onLockedTick?: (mark: string, checked: boolean) => void
+} = {}) {
   const [relay] = React.useState(() => new SlashRelay())
   // The blocks this note offers: a note away from a trip has no card blocks.
   const [keys] = React.useState(() =>
@@ -120,8 +138,11 @@ export function useNoteBlocks({ cards = true, tripNotes = false }: { cards?: boo
   )
   const [extensions] = React.useState<Extensions>(() => {
     const names = new Set(keys.flatMap((key) => BLOCK_NODE_NAMES[key]))
-    return [noteSlashExtension(relay), ...BLOCK_NODES.filter((node) => names.has(node.name))]
+    const nodes = BLOCK_NODES.filter((node) => names.has(node.name))
+    const ticking = { onReadOnlyChecked: (node: { attrs: { mark?: unknown } }, checked: boolean) => relay.onLockedTick(String(node.attrs.mark), checked) }
+    return [noteSlashExtension(relay), ...nodes.map((node) => (node.name === "taskItem" ? node.configure(ticking) : node))]
   })
+  React.useEffect(() => relay.listenForTicks(onLockedTick))
   const [open, setOpen] = React.useState<OpenSlash | null>(null)
   const [active, setActive] = React.useState(0)
   const [picking, setPicking] = React.useState<PickingCards | null>(null)

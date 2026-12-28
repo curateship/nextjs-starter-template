@@ -5,7 +5,7 @@ import { countryName } from "@/lib/travel/countries"
 import { countryAt } from "@/lib/travel/trips-lists"
 import { FORECAST_DAYS, type DayHoliday, type TypicalDay, type WeatherGaps } from "@/lib/travel/weather"
 import { db, type CustomShellDb } from "@/server/db"
-import { requireTrip, type ActivityRow } from "@/server/travel/access"
+import { requireTrip, type ActivityRow, type TripRow } from "@/server/travel/access"
 import { keep, tripAreas } from "@/server/travel/weather"
 
 /**
@@ -216,6 +216,36 @@ export function countriesByDay(days: number, cards: readonly CountryCard[], dest
   })
 }
 
+/** The public holidays on a trip's dates, with each list it read by "JP|2026", one per country and year however many days share it. */
+async function holidaysOn(dates: readonly string[], countries: readonly (string | null)[], asking: Asking) {
+  const listOf = (index: number) => (countries[index] ? `${countries[index]}|${dates[index].slice(0, 4)}` : null)
+  const wanted = [...new Set(dates.flatMap((_, index) => listOf(index) ?? []))]
+  const lists = new Map(
+    await Promise.all(
+      wanted.map(async (list) => {
+        const [country, year] = list.split("|")
+        return [list, await holidaysIn(country, Number(year), asking)] as const
+      })
+    )
+  )
+  const holidays = dates.flatMap((date, index): DayHoliday[] => {
+    const list = lists.get(listOf(index) ?? "")
+    const name = list instanceof Map ? list.get(date) : undefined
+    return name ? [{ day: index + 1, name }] : []
+  })
+  return { holidays, lists }
+}
+
+const datesOf = (startDate: string, days: number) => Array.from({ length: days }, (_, index) => addDays(startDate, index))
+
+/** A trip's public holidays alone, for the days its repeats leave out (Travel features 9, stage 2). */
+export async function tripHolidays(trip: TripRow, database: CustomShellDb = db, at: Date = new Date()): Promise<DayHoliday[]> {
+  if (!trip.startDate) return []
+  const { destinationCountry, cards } = await tripAreas(trip, at.getTime(), database)
+  const countries = countriesByDay(trip.days, cards, destinationCountry)
+  return (await holidaysOn(datesOf(trip.startDate, trip.days), countries, { nowMs: at.getTime(), again: false })).holidays
+}
+
 /** Each trip day's typical weather past the forecast, and each public holiday on it. Empty for a trip with no dates. */
 export async function loadTripOutlook(
   userId: string,
@@ -230,13 +260,10 @@ export async function loadTripOutlook(
   const asking = { nowMs: at.getTime(), again }
   const { destinationCountry, destinationFailed, cards, areas, areaOfDay } = await tripAreas(trip, at.getTime(), database)
   const today = todayIn(trip.timeZone, at)
-  const dates = Array.from({ length: trip.days }, (_, index) => addDays(trip.startDate!, index))
+  const dates = datesOf(trip.startDate, trip.days)
   const countries = countriesByDay(trip.days, cards, destinationCountry)
-  /** One list per country and year the trip needs, however many days share it. */
-  const listOf = (index: number) => (countries[index] ? `${countries[index]}|${dates[index].slice(0, 4)}` : null)
-  const lists = [...new Set(dates.flatMap((_, index) => listOf(index) ?? []))]
   const pastForecast = (date: string) => daysBetween(today, date) >= FORECAST_DAYS
-  const [typical, holidayLists] = await Promise.all([
+  const [typical, { holidays, lists }] = await Promise.all([
     Promise.all(
       areas.map((area, index) =>
         typicalWeather(
@@ -247,30 +274,21 @@ export async function loadTripOutlook(
         )
       )
     ),
-    Promise.all(
-      lists.map(async (list) => {
-        const [country, year] = list.split("|")
-        return [list, await holidaysIn(country, Number(year), asking)] as const
-      })
-    ).then((read) => new Map(read)),
+    holidaysOn(dates, countries, asking),
   ])
   const typicalDays: TypicalDay[] = []
-  const holidays: DayHoliday[] = []
   dates.forEach((date, index) => {
     const area = areaOfDay[index]
     const usual = area === null ? undefined : typical[area]?.get(date)
     if (usual) typicalDays.push({ day: index + 1, ...usual })
-    const list = holidayLists.get(listOf(index) ?? "")
-    const name = list instanceof Map ? list.get(date) : undefined
-    if (name) holidays.push({ day: index + 1, name })
   })
-  const unlisted = lists.filter((list) => holidayLists.get(list) === "no list").map((list) => countryName(list.split("|")[0]))
+  const unlisted = [...lists].filter(([, list]) => list === "no list").map(([key]) => countryName(key.split("|")[0]))
   return {
     typical: typicalDays,
     holidays,
     gaps: {
       weather: typical.includes(null) || (destinationFailed && dates.some((date, day) => areaOfDay[day] === null && pastForecast(date))),
-      holidays: [...holidayLists.values()].includes(null) || (destinationFailed && countries.includes(null)),
+      holidays: [...lists.values()].includes(null) || (destinationFailed && countries.includes(null)),
       noCountry: !destinationFailed && countries.every((country) => country === null),
       noHolidayList: [...new Set(unlisted)],
     },

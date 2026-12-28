@@ -1,8 +1,10 @@
 import * as React from "react"
 
 import type { Activity, TripPage } from "@/lib/api/travel/trips"
-import type { ActivityType } from "@/lib/travel/activity-types"
+import { readTypeColor, type ActivityType } from "@/lib/travel/activity-types"
 import type { LandOn } from "@/lib/travel/landing"
+import { openOnDay, planTrip, type TripRepeats } from "@/lib/travel/repeat-cards"
+import type { Repeat } from "@/lib/travel/repeats"
 import type { TripWeather } from "@/lib/travel/weather"
 
 /**
@@ -15,8 +17,9 @@ export type TripContextValue = {
   typesById: ReadonlyMap<string, ActivityType>
   /** Reloads the trip after a change was saved. */
   refresh: () => Promise<void>
-  /** Settles once it is open. */
+  /** Settles once it is open. Takes an activity's id, a repeat's, or a repeat's on one day (`runId`). */
   openActivity: (activityId: string) => void | Promise<void>
+  /** The open activity, or the open repeat on its day. */
   openActivityId: string | undefined
   /** What Board, List and Calendar open on. Only the trip page has them, so the Trips dashboard leaves it out. */
   landOn?: LandOn
@@ -42,10 +45,25 @@ export type ShowCosts = {
   day: (day: number) => void
 }
 
-const TripContext = React.createContext<TripContextValue | null>(null)
+/** What the trip's repeats put on each day (Travel features 9, stage 2). */
+type WithRepeats = TripContextValue & { repeats: TripRepeats }
 
+const TripContext = React.createContext<WithRepeats | null>(null)
+
+/**
+ * Works out what the repeats put on each day once, for every panel. A repeat opened from somewhere that isn't one of its
+ * days, such as Trip settings, opens on the nearest day it runs.
+ */
 export function TripProvider({ value, children }: { value: TripContextValue; children: React.ReactNode }) {
-  return <TripContext.Provider value={value}>{children}</TripContext.Provider>
+  const { page, weather, openActivity: open } = value
+  const repeats = React.useMemo(() => planTrip(page, weather), [page, weather])
+  const latest = React.useRef(repeats)
+  React.useEffect(() => {
+    latest.current = repeats
+  }, [repeats])
+  const openActivity = React.useCallback((id: string) => open(openOnDay(latest.current, id)), [open])
+  const whole = React.useMemo<WithRepeats>(() => ({ ...value, openActivity, repeats }), [openActivity, repeats, value])
+  return <TripContext.Provider value={whole}>{children}</TripContext.Provider>
 }
 
 export function useTrip() {
@@ -54,9 +72,14 @@ export function useTrip() {
   return value
 }
 
-export function typeOf(activity: Pick<Activity, "typeId">, typesById: ReadonlyMap<string, ActivityType>) {
-  return activity.typeId ? (typesById.get(activity.typeId) ?? null) : null
+/** The type a card is drawn with: its own, in the repeat's colour when that was given one (Travel features 9, part 132). */
+export function typeOf(activity: Pick<Activity, "typeId"> & { repeat?: Pick<Repeat, "color"> }, typesById: ReadonlyMap<string, ActivityType>) {
+  const type = activity.typeId ? (typesById.get(activity.typeId) ?? null) : null
+  const color = activity.repeat?.color
+  return color ? { ...(type ?? UNTYPED), color: readTypeColor(color) } : type
 }
+
+const UNTYPED: ActivityType = { id: "", name: "No type", icon: "map-pin", color: "slate", builtin: null, position: 0 }
 
 // The activity a person just clicked open, so its notes take the cursor
 // (task "Misc": "Have the label write something and flashing bar on card

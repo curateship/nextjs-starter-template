@@ -20,9 +20,20 @@ function keyOf(from: { lat: number; lng: number }, to: { lat: number; lng: numbe
  * The travel time between two cards on the same day (task part 43), such as
  * "20 min walk", from Google, by the trip's way of getting around. It shows
  * only when both places came from Google and Google answers. When getting
- * there takes longer than the free time between them, it warns.
+ * there takes longer than the free time between them, it warns. `children`
+ * draws the line it goes on, and hears null when there is nothing to say.
  */
-export function RouteTime({ first, next, mode }: { first: Activity; next: Activity; mode: TravelMode }) {
+export function RouteTime({
+  first,
+  next,
+  mode,
+  children,
+}: {
+  first: Activity
+  next: Activity
+  mode: TravelMode
+  children: (time: React.ReactNode) => React.ReactNode
+}) {
   const { google } = useTravelServices()
   const from = first.place?.lat != null && first.place.lng != null ? { lat: first.place.lat, lng: first.place.lng } : null
   const to = next.place?.lat != null && next.place.lng != null ? { lat: next.place.lat, lng: next.place.lng } : null
@@ -47,15 +58,14 @@ export function RouteTime({ first, next, mode }: { first: Activity; next: Activi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [google, key, mode])
 
-  if (!key || answer?.key !== key || answer.minutes === null) return null
+  if (!key || answer?.key !== key || answer.minutes === null) return children(null)
   const free =
     first.startTime && first.durationMinutes && next.startTime
       ? minutesOf(next.startTime) - (minutesOf(first.startTime) + first.durationMinutes)
       : null
   const tooLong = free !== null && answer.minutes > free
-  return (
+  return children(
     <span className={cn("shrink-0", tooLong && "text-destructive")}>
-      {free !== null ? "· " : ""}
       {formatMinutes(answer.minutes)} {MODE_WORD[mode]}
       {tooLong ? ", not enough time" : ""}
     </span>

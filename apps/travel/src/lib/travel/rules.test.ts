@@ -76,6 +76,8 @@ describe("opening hours (part 21)", () => {
   it("warns a museum open 9 to 5 placed at 6 PM, and not at 10 AM", () => {
     expect(hoursWarning(nineToFive, 2, "18:00")).toBe("Closed at 6:00 PM on Tuesdays")
     expect(hoursWarning(nineToFive, 2, "10:00")).toBeNull()
+    // After midnight it is the next day's hours that count (Travel features 9, part 77).
+    expect(hoursWarning(nineToFive, 2, "24:30")).toBe("Closed at 12:30 AM on Wednesdays")
   })
 
   it("reads a closed day and hours past midnight", () => {

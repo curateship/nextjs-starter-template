@@ -204,6 +204,12 @@ scroll.
   address has no comma, or ends at its postcode with no country, is counted as
   having no address, and the widget says
   how many those are. Every city is listed, and the widget scrolls.
+- **Today's repeats** (27 Dec 2026, features 09 part 134): what repeats today on
+  the trip that is on, untimed first and then by the clock, each with its time and length and
+  a tick box that marks today's one Done. A click on the name opens it on the Board. A repeat
+  skipped today isn't listed. Its words when empty say whether no trip is on or nothing
+  repeats today. The list is `listTodaysRepeats` in
+  `src/server/travel/todays-repeats.ts`. It isn't on Overview until it's added.
 - **Ideas:** cards still in the Ideas column of upcoming trips, each with its
   trip's name.
 - **Money this year:** what the trips that started this year came to, one
@@ -318,6 +324,14 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
     still pick another, and trips already made don't change. The rule is
     `usualCurrency` in `src/lib/travel/trips-lists.ts`, read from the trips
     the Trips table already holds, so New trip never waits on the server.
+  - **Repeats from your last trip** (27 Dec 2026, features 09 part 135) is a card under
+    the trip's own, with a tick box per repeat of the trip you made last, none ticked. The
+    card isn't there when that trip has none, and the Tokyo sample doesn't count.
+    What is ticked is copied with its rule, words, photos and checklist, over the whole
+    new trip. Its place, "Only in", its Done ticks, its stars and the days it was changed
+    on stay behind. A repeat on days of its own isn't listed. A cost comes along only when
+    both trips have the same currency. The code is `src/server/travel/repeats-from-last-trip.ts`, and
+    the trip and its repeats are saved together or not at all.
   - Create trip goes straight to the trip.
   - "Fill it with a first plan, drafted by AI" opens the trip on a drafted
     plan ([Drafting a plan with AI](drafting-a-plan.md)).
@@ -356,6 +370,8 @@ over a row of three tabs, and the panel's own text sizes went with it.
   - **Details:** the dates with the countdown under them, such as "in 67 days",
     the status with its dot (blue Planning, amber Booked, green Done), the tags
     and the rating.
+  - **Repeats** come first in the plan, each one once with its days and time
+    ([Repeat activities](repeat-activities.md)).
   - **Itinerary,** with how many days: each day as a 32px tile ("reduce the
     calender icon by 20%", from 40px) with its number, its date with the day's
     own description under it ("add trip discription here"; the words written in
@@ -419,6 +435,7 @@ Tyler, 3 Nov 2026: "A Bin tab".
 - **It asks for a name,** starting as "Copy of Tokyo".
 - **The copy keeps** the days, their descriptions, and every activity in its
   place with its type, times, place, links, notes, cost and picture.
+- **Bring its repeats** is a tick box in the window, ticked, on a trip that has some.
 - **It drops** the dates, Done, ratings, Would go again, the trip's notes and the phone calendar link. The Copy trip window
   says so: "Dates, Done ticks, ratings and the trip's notes stay with Tokyo."
 
@@ -593,6 +610,9 @@ switch on the map, until 12 Nov 2026.
     are the latest visit's.
 - **The foot:**
   - Google Maps opens the place in a new tab.
+  - **Start time** shows in that box once a day is picked (Travel features 9, part 44).
+    It is empty at first, and lists the day's times with the taken ones marked. Several
+    places follow each other from it, an hour each.
   - Add to a trip opens a small box with the trip and the day, upcoming trips
     first, then Add. Each trip has its dates under its name, or "No dates", so
     two trips to Tokyo can be told apart. Today is marked while that trip is on. The place is copied to the end of that day, or into the

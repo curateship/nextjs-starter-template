@@ -2,22 +2,23 @@ import * as React from "react"
 import { ClockIcon, MapIcon, TriangleAlertIcon } from "lucide-react"
 
 import { useBoardActions } from "@/components/travel/board-actions"
-import { dayLabel } from "@/components/travel/new-activity"
 import { HoursList, PlaceLines } from "@/components/travel/place-lines"
 import { LinkField, MapsLinkField, PhoneField } from "@/components/travel/place-link-fields"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { useTrip } from "@/components/travel/trip-context"
-import { useSaveActivity } from "@/components/travel/use-save-activity"
+import { useDayLabel } from "@/components/travel/use-day-label"
+import { useDayPlan } from "@/components/travel/use-day-plan"
+import { useCardSaving, useSaveActivity } from "@/components/travel/use-save-activity"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { fillActivityFromMapsLink } from "@/lib/api/travel/maps-link"
-import { fillPlacePhoto } from "@/lib/api/travel/services"
 import type { Activity } from "@/lib/api/travel/trips"
 import { dateOfDay, weekday } from "@/lib/travel/dates"
 import { alreadyOnTripMessage } from "@/lib/travel/errors"
 import { googleRatingLine } from "@/lib/travel/google-rating"
+import type { DrawnCard } from "@/lib/travel/repeat-cards"
+import { formatTime } from "@/lib/travel/board"
 import { hoursWarning, nearestOpenDay, nextOpening } from "@/lib/travel/hours"
 import { findSamePlace } from "@/lib/travel/same-place"
 import { MAX_DAY_OPENINGS, type OpeningHours } from "@/lib/travel/rules"
@@ -32,7 +33,7 @@ export function mapsLink(place: NonNullable<Activity["place"]>) {
 }
 
 /** Whether Place holds anything its own line doesn't show, so it opens with no signal (Travel polish 8, part 11). */
-export function hasPlaceToRead({ place, openingHours, phone, website, menuUrl }: Activity) {
+export function hasPlaceToRead({ place, openingHours, phone, website, menuUrl }: DrawnCard) {
   return Boolean(place?.address || openingHours || phone || website || menuUrl)
 }
 
@@ -50,7 +51,7 @@ function OpenInGoogleMaps({ place }: { place: NonNullable<Activity["place"]> }) 
 }
 
 /** Where the activity is with no signal: everything saved about the place, and nothing that changes it. */
-export function ActivityPlaceReading({ activity }: { activity: Activity }) {
+export function ActivityPlaceReading({ activity }: { activity: DrawnCard }) {
   const { page } = useTrip()
   const date = activity.day === null ? null : dateOfDay(page.trip.startDate, activity.day)
   const onWeekday = date ? weekday(date) : null
@@ -72,16 +73,20 @@ export function ActivityPlaceReading({ activity }: { activity: Activity }) {
  * hand keeps whatever hours, website and phone were already there. "Open in
  * Google Maps" opens the place in a new tab.
  */
-export function ActivityPlaceFields({ activity }: { activity: Activity }) {
+export function ActivityPlaceFields({ activity }: { activity: DrawnCard }) {
+  const dayLabel = useDayLabel()
   const { page, refresh } = useTrip()
   const [save] = useSaveActivity(activity.id)
+  const { fillFromLink, fillPhoto } = useCardSaving(activity.id)
   const [editingHours, setEditingHours] = React.useState(false)
   const idBase = `activity-${activity.id}`
   const date = activity.day === null ? null : dateOfDay(page.trip.startDate, activity.day)
   const onWeekday = date ? weekday(date) : null
   const warning = hoursWarning(activity.openingHours, onWeekday, activity.startTime)
-  // Shut all day: the nearest day it's open, as on the card (Travel features part 1).
-  const openDay = nearestOpenDay(activity.openingHours, page.trip, activity.day)
+  // Shut all day: the nearest day it's open, as on the card (Travel features part 1). A repeat stays on its days.
+  const movable = page.activities.find((each) => each.id === activity.id)
+  const openDay = movable ? nearestOpenDay(activity.openingHours, page.trip, activity.day, (day) => !plan.isTaken(day, activity)) : null
+  const plan = useDayPlan()
   const actions = useBoardActions()
   // A place typed by hand isn't refused the way a Google pick is, so another card at the same place only
   // gets a line under the address (Travel polish part 17). It warns and never blocks.
@@ -94,7 +99,7 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
         <MapsLinkField
           id={`${idBase}-maps-link`}
           fill={async (link) => {
-            const { missing } = await fillActivityFromMapsLink(activity.id, link)
+            const { missing } = await fillFromLink(link)
             await refresh()
             return missing
           }}
@@ -130,7 +135,7 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
                 // The place's Google photo, only on a card with no picture (More Travel features part 2: "Only fill
                 // if empty"). It lands a moment after the place; a photo that won't come leaves the card as it was.
                 if (!saved || !details.photoName || activity.photoUrl) return
-                void fillPlacePhoto(activity.id, details.photoName)
+                void fillPhoto(details.photoName)
                   .then((result) => (result.photo ? refresh() : undefined))
                   .catch(() => undefined)
               })
@@ -172,15 +177,16 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
                 <TriangleAlertIcon className="mt-0.5 size-3 shrink-0" aria-hidden />
                 {warning}
               </p>
-              {openDay !== null ? (
+              {movable && openDay !== null ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="xs"
                   disabled={actions.busy}
-                  onClick={() => void actions.moveTo(activity, openDay)}
+                  onClick={() => void actions.moveTo(movable, openDay)}
                 >
                   Move to {dayLabel(openDay, page.trip.startDate)}
+                  {plan.isTaken(openDay, movable) ? `, ${formatTime(movable.startTime!)} taken` : ""}
                 </Button>
               ) : null}
             </div>
@@ -324,10 +330,11 @@ function HoursEditor({
                     const name = at === 0 ? dayName : `${dayName}, opening ${at + 1},`
                     return (
                       <div key={at} className="flex flex-wrap items-center gap-1.5">
+                        {/* The browser draws the clock icon, dark on dark without the colour scheme. */}
                         <Input
                           type="time"
                           aria-label={`${name} opens`}
-                          className="w-32 md:w-28"
+                          className="w-32 md:w-28 dark:[color-scheme:dark]"
                           value={span.open}
                           onChange={(event) => setSpan({ open: event.target.value })}
                           onBlur={() => leave(weekdayIndex, at, "open")}
@@ -336,7 +343,7 @@ function HoursEditor({
                         <Input
                           type="time"
                           aria-label={`${name} closes`}
-                          className="w-32 md:w-28"
+                          className="w-32 md:w-28 dark:[color-scheme:dark]"
                           value={span.close}
                           onChange={(event) => setSpan({ close: event.target.value })}
                           onBlur={() => leave(weekdayIndex, at, "close")}

@@ -376,7 +376,7 @@ describe("adding several to a trip (part 2)", () => {
     await pickAll("name")
     expect(field("add-many-to-trip-trip").textContent).toBe("Tokyo")
     await click("Add to trip")
-    expect(addManySavedPlaces).toHaveBeenCalledWith("tokyo", ["Ramen", "Sushi", "Tofu"], null)
+    expect(addManySavedPlaces).toHaveBeenCalledWith("tokyo", ["Ramen", "Sushi", "Tofu"], { day: null, startTime: null })
     expect(navigate).toHaveBeenLastCalledWith({ to: "/trips/$tripId", params: { tripId: "tokyo" }, search: { open: "copy-1" } })
     expect(toast.error).not.toHaveBeenCalled()
     expect(button("3 selected")).toBeUndefined()

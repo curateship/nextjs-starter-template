@@ -13,6 +13,7 @@ import {
 } from "@/server/travel/google"
 import { spendGoogleLookup } from "@/server/travel/google-usage"
 import { fillPickedPlacePhoto, fillSavedPlacePhoto } from "@/server/travel/place-photo"
+import { fillRepeatPhoto } from "@/server/travel/repeat-link"
 import { searchPhotos, trackDownload, unsplashEnabled } from "@/server/travel/unsplash"
 import { id } from "@/lib/travel/rules"
 
@@ -70,6 +71,14 @@ const fillPlacePhotoFn = createServerFn({ method: "POST" })
     return fillPickedPlacePhoto(context.user.id, data)
   })
 
+const fillRepeatPhotoFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ repeatId: id, photoName: z.string().trim().min(1).max(400) }))
+  .handler(async ({ data, context }) => {
+    await limit("place-photo", context.user.id, 120)
+    return fillRepeatPhoto(context.user.id, data)
+  })
+
 const fillSavedPhotoFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ savedPlaceId: id, photoName: z.string().trim().min(1).max(400) }))
@@ -117,6 +126,10 @@ export function loadPlaceDetails(placeId: string, sessionToken: string) {
 /** The picked place's Google photo as the card's picture, when the card has none (More Travel features part 2). */
 export function fillPlacePhoto(activityId: string, photoName: string) {
   return fillPlacePhotoFn({ data: { activityId, photoName } })
+}
+/** The same for a repeat (Travel features 9, stage 2). */
+export function fillRepeatPlacePhoto(repeatId: string, photoName: string) {
+  return fillRepeatPhotoFn({ data: { repeatId, photoName } })
 }
 /** The same for a saved place, answering with the picture's address, or null when it added none (Travel polish 7, part 24). */
 export function fillSavedPhoto(savedPlaceId: string, photoName: string) {

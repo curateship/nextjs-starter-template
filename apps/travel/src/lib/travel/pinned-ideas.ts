@@ -5,6 +5,9 @@ type Targets = Parameters<CollisionDetection>[0]
 /** Marks the Ideas column's place on the Board while it is held at the edge (Travel polish 8, part 3). */
 export const IDEAS_PINNED = "data-ideas-pinned"
 
+/** What a column is called, "ideas" or "day-3", which a card's id never is. */
+const COLUMN_ID = /^(ideas|day-\d+)$/
+
 /** The narrowest board with room for Ideas and a day side by side: two columns and the gaps around them. */
 export const PIN_MIN_WIDTH = 548
 
@@ -43,6 +46,23 @@ export function targetsBesidePin(targets: Targets, ideas: HTMLElement): Targets 
     }
   }
   return { ...targets, droppableContainers, droppableRects }
+}
+
+/**
+ * The column under the pointer, however far down the board it is, or the
+ * nearest one from the gap between two. For days that list their times
+ * (Travel features 9, part 1).
+ */
+export function columnAt({ pointerCoordinates, collisionRect, droppableContainers, droppableRects }: Targets): ReturnType<CollisionDetection> {
+  const x = pointerCoordinates?.x ?? collisionRect.left + collisionRect.width / 2
+  let nearest: { id: Targets["droppableContainers"][number]["id"]; away: number } | null = null
+  for (const { id } of droppableContainers) {
+    const rect = droppableRects.get(id)
+    if (!rect || !COLUMN_ID.test(String(id))) continue
+    const away = Math.max(rect.left - x, x - rect.right, 0)
+    if (!nearest || away < nearest.away) nearest = { id, away }
+  }
+  return nearest ? [{ id: nearest.id }] : []
 }
 
 /** How near the board's left edge a card held over the pinned Ideas makes the board run back to earlier days. */

@@ -1,15 +1,17 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm"
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 
+import { sortColumn } from "@/lib/travel/board"
 import { daysBetween } from "@/lib/travel/dates"
-import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
+import { MAX_TRIP_DAYS, partOfTime } from "@/lib/travel/rules"
+import type { CardTimes, SplitActivityInput } from "@/lib/travel/schemas"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { now, uuid } from "@/server/auth/security"
 import { copyActivityPhotos } from "@/server/travel/activity-photos"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity, requireTrip, type ActivityRow, type TripRow } from "@/server/travel/access"
 import { travelActivities, travelActivityTypes, travelTrips } from "@/server/travel/schema"
-import { dayAfterMove, dayInfoAfterMove, dayInfoAfterSwap, placeSwap, readDayInfo } from "@/lib/travel/trip-days"
-import { MAX_ACTIVITIES, writePositions } from "@/server/travel/trips"
+import { dayInfoAfterSwap, dayInfoInOrder, orderAfterMove, placeSwap, readDayInfo } from "@/lib/travel/trip-days"
+import { blankActivity, MAX_ACTIVITIES, writePositions, writeTimes } from "@/server/travel/trips"
 
 type Tx = Parameters<Parameters<CustomShellDb["transaction"]>[0]>[0]
 
@@ -58,7 +60,8 @@ async function clearDays(tripId: string, going: (day: number) => boolean, cards:
   }
   await tx
     .update(travelActivities)
-    .set({ day: null, startTime: null, dayPart: null, updatedAt: at })
+    // An idea keeps its time (Travel features 9, part 64), and has no part of a day.
+    .set({ day: null, dayPart: null, updatedAt: at })
     .where(inArray(travelActivities.id, ids))
   // Day by day, as they were on the board.
   const ideas = all.filter((activity) => activity.day === null)
@@ -66,50 +69,55 @@ async function clearDays(tripId: string, going: (day: number) => boolean, cards:
   return []
 }
 
-/** Adds an empty day after `after` (0 puts it first). Later days move along by one. */
-export async function addDay(
+/** Adds empty days after `after` (0 puts them first), one unless told. Later days move along. All of them or none. */
+export async function addDays(
   userId: string,
-  input: { tripId: string; after: number },
+  input: { tripId: string; after: number; count?: number },
   database: CustomShellDb = db
 ) {
   const trip = await requireTrip(userId, input.tripId, database)
-  if (trip.days >= MAX_TRIP_DAYS) throw new Error(TRAVEL_ERRORS.tooManyDays)
+  const { count = 1 } = input
+  if (trip.days + count > MAX_TRIP_DAYS) throw new Error(TRAVEL_ERRORS.tooManyDays)
   const after = Math.max(0, Math.min(input.after, trip.days))
   await database.transaction(async (tx) => {
-    await renumberDays(trip, (day) => (day > after ? day + 1 : day), tx)
+    await renumberDays(trip, (day) => (day > after ? day + count : day), tx)
     const dayInfo = readDayInfo(trip)
-    dayInfo.splice(after, 0, { note: "" })
+    // A day put inside a description shared by the days around it has it too (Travel features 9, part 104).
+    const [before, next] = [dayInfo[after - 1], dayInfo[after]]
+    const made = before?.shared && before.shared === next?.shared ? { note: before.note, shared: before.shared } : { note: "" }
+    dayInfo.splice(after, 0, ...Array.from({ length: count }, () => made))
     await tx
       .update(travelTrips)
-      .set({ days: trip.days + 1, dayInfo, updatedAt: now() })
+      .set({ days: trip.days + count, dayInfo, updatedAt: now() })
       .where(eq(travelTrips.id, trip.id))
   })
 }
 
 /**
- * Removes a day. Its activities go to the bin or to Ideas, as asked, and later
- * days move back by one. On a dated trip the end date moves with it, because
- * the end is the start plus the number of days. Answers with the ids binned.
+ * Removes days, all of them or none, leaving the trip at least one. Their
+ * activities go to the bin or to Ideas, as asked, and later days move back. On
+ * a dated trip the end date moves with it, because the end is the start plus
+ * the number of days. Answers with the ids binned.
  */
-export async function removeDay(
+export async function removeDays(
   userId: string,
-  input: { tripId: string; day: number; activities: "bin" | "ideas" },
+  input: { tripId: string; days: number[]; activities: "bin" | "ideas" },
   database: CustomShellDb = db
 ) {
   const trip = await requireTrip(userId, input.tripId, database)
-  if (input.day < 1 || input.day > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
-  if (trip.days <= 1) throw new Error(TRAVEL_ERRORS.lastDay)
+  const going = new Set(input.days)
+  if ([...going].some((day) => day < 1 || day > trip.days)) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
+  if (going.size >= trip.days) throw new Error(TRAVEL_ERRORS.lastDay)
   return database.transaction(async (tx) => {
     const at = now()
-    const binned = await clearDays(trip.id, (day) => day === input.day, input.activities, at, tx)
+    const binned = await clearDays(trip.id, (day) => going.has(day), input.activities, at, tx)
     // Binned cards keep the day they had, so putting one back finds a day
     // that may have moved; the bin puts it on the nearest day that exists.
-    await renumberDays(trip, (day) => (day === input.day ? null : day > input.day ? day - 1 : day), tx)
-    const dayInfo = readDayInfo(trip)
-    dayInfo.splice(input.day - 1, 1)
+    await renumberDays(trip, (day) => (going.has(day) ? null : day - [...going].filter((gone) => gone < day).length), tx)
+    const dayInfo = readDayInfo(trip).filter((_, index) => !going.has(index + 1))
     await tx
       .update(travelTrips)
-      .set({ days: trip.days - 1, dayInfo, updatedAt: at })
+      .set({ days: trip.days - going.size, dayInfo, updatedAt: at })
       .where(eq(travelTrips.id, trip.id))
     return binned
   })
@@ -145,19 +153,28 @@ export async function setTripEnd(
  * Moves a whole day to another place in the trip (task part 10, dragging a
  * column). The days between shift by one to make room, as cards do in a column.
  */
-export async function moveDay(
+export function moveDay(userId: string, { tripId, from, to }: { tripId: string; from: number; to: number }, database: CustomShellDb = db) {
+  return moveDays(userId, { tripId, days: [from], after: to > from ? to : to - 1 }, database)
+}
+
+/** Moves whole days after another one, 0 for the start, in their own order (Travel features 9, part 149). Their cards, hours and descriptions go with them. */
+export async function moveDays(
   userId: string,
-  input: { tripId: string; from: number; to: number },
+  input: { tripId: string; days: number[]; after: number },
   database: CustomShellDb = db
 ) {
   const trip = await requireTrip(userId, input.tripId, database)
-  const { from, to } = input
-  if (from < 1 || from > trip.days || to < 1 || to > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
-  if (from === to) return
+  const moving = [...new Set(input.days)]
+  const isDay = (day: number) => day >= 1 && day <= trip.days
+  if (!moving.every(isDay) || (input.after !== 0 && !isDay(input.after))) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
+  const order = orderAfterMove(trip.days, moving, input.after)
+  if (order.every((day, index) => day === index + 1)) return
   await database.transaction(async (tx) => {
-    await renumberDays(trip, (day) => dayAfterMove(day, from, to), tx)
-    const dayInfo = dayInfoAfterMove(readDayInfo(trip), from, to)
-    await tx.update(travelTrips).set({ dayInfo, updatedAt: now() }).where(eq(travelTrips.id, trip.id))
+    await renumberDays(trip, (day) => order.indexOf(day) + 1 || day, tx)
+    await tx
+      .update(travelTrips)
+      .set({ dayInfo: dayInfoInOrder(readDayInfo(trip), order, moving, uuid), updatedAt: now() })
+      .where(eq(travelTrips.id, trip.id))
   })
 }
 
@@ -212,53 +229,156 @@ export async function swapDays(
 /** What a copy of an activity keeps: everything except Done, the rating and "would go again". */
 function copyOf(activity: ActivityRow, at: Date): Omit<ActivityRow, "id" | "day" | "position"> {
   const { id: _id, day: _day, position: _position, ...rest } = activity
-  return { ...rest, done: false, rating: null, goAgain: false, deletedAt: null, createdAt: at, updatedAt: at }
+  return { ...rest, done: false, rating: null, goAgain: false, overlapOk: null, deletedAt: null, createdAt: at, updatedAt: at }
 }
 
-/** Copies one day's activities onto the end of another day (task part 11). Returns the new ids. */
-export async function copyDay(
+/**
+ * Copies days' activities onto the end of others (task part 11), several pairs
+ * in one save: a day to many (Travel features 9, part 148), or days to as many
+ * others (part 149). The 500 a trip holds is checked for all of them first.
+ * Repeats aren't copied. Returns the new ids.
+ */
+export async function copyDays(
   userId: string,
-  input: { tripId: string; from: number; to: number },
+  input: { tripId: string; copies: { from: number; to: number }[] },
   database: CustomShellDb = db
 ) {
   const trip = await requireTrip(userId, input.tripId, database)
-  const { from, to } = input
-  if (from < 1 || from > trip.days || to < 1 || to > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
+  if (input.copies.some(({ from, to }) => Math.min(from, to) < 1 || Math.max(from, to) > trip.days)) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
   const all = await liveActivities(trip.id, database)
-  const source = all.filter((activity) => activity.day === from)
-  if (all.length + source.length > MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
-  const startAt = all.filter((activity) => activity.day === to).length
   const at = now()
-  const made = source.map((activity, index) => ({
-    ...copyOf(activity, at),
-    id: uuid(),
-    day: to,
-    position: startAt + index,
-  }))
+  const filled = new Map<number, number>()
+  const pairs = input.copies.map(({ from, to }) => {
+    const source = all.filter((activity) => activity.day === from)
+    const startAt = filled.get(to) ?? all.filter((activity) => activity.day === to).length
+    filled.set(to, startAt + source.length)
+    return source.map((activity, index) => ({ from: activity.id, made: { ...copyOf(activity, at), id: uuid(), day: to, position: startAt + index } }))
+  })
+  const made = pairs.flat().map((pair) => pair.made)
+  if (all.length + made.length > MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
   if (made.length) {
     await database.transaction(async (tx) => {
       await tx.insert(travelActivities).values(made)
       // Each copy keeps its card's row of photos (Travel features 3, part 5).
-      await copyActivityPhotos(new Map(source.map((activity, index) => [activity.id, made[index].id])), tx)
+      for (const copied of pairs) await copyActivityPhotos(new Map(copied.map((pair) => [pair.from, pair.made.id])), tx)
     })
   }
   return { created: made.map((activity) => activity.id) }
 }
 
-/** A copy of one activity, right under it in its column (task part 15). */
-export async function duplicateActivity(userId: string, activityId: string, database: CustomShellDb = db) {
+/** A copy of one activity, right under it in its column (task part 15), at the time asked for (Travel features 9, part 67). */
+export async function duplicateActivity(
+  userId: string,
+  { activityId, startTime }: { activityId: string; startTime?: string | null },
+  database: CustomShellDb = db
+) {
   const { activity, trip } = await requireActivity(userId, activityId, database)
   const all = await liveActivities(trip.id, database)
   if (all.length >= MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
   const id = uuid()
   await database.transaction(async (tx) => {
-    await tx.insert(travelActivities).values({ ...copyOf(activity, now()), id, day: activity.day, position: 0 })
+    const copy = copyOf(activity, now())
+    await tx.insert(travelActivities).values({ ...copy, startTime: startTime ?? copy.startTime, id, day: activity.day, position: 0 })
     await copyActivityPhotos(new Map([[activity.id, id]]), tx)
-    const column = all.filter((item) => item.day === activity.day).map((item) => item.id)
-    column.splice(column.indexOf(activity.id) + 1, 0, id)
-    await writePositions(column, tx)
+    await writePositions(withAfter(all, activity, id), tx)
   })
   return { id }
+}
+
+/** A card's column with a new card right under it. */
+function withAfter(all: readonly ActivityRow[], activity: ActivityRow, id: string) {
+  const column = all.filter((item) => item.day === activity.day).map((item) => item.id)
+  column.splice(column.indexOf(activity.id) + 1, 0, id)
+  return column
+}
+
+/**
+ * One card made two (Travel features 9, part 66). Both have the name, the
+ * place and the type. The first keeps the rest, such as the notes, the cost,
+ * the photos and Done, so the cost is never counted twice.
+ */
+export async function splitActivity(userId: string, input: SplitActivityInput, database: CustomShellDb = db) {
+  const { activity, trip } = await requireActivity(userId, input.activityId, database)
+  const all = await liveActivities(trip.id, database)
+  if (all.length >= MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
+  const at = now()
+  const id = uuid()
+  await database.transaction(async (tx) => {
+    await tx.update(travelActivities).set({ durationMinutes: input.firstMinutes, updatedAt: at }).where(eq(travelActivities.id, activity.id))
+    await tx.insert(travelActivities).values({
+      ...blankActivity(trip.id, at),
+      id,
+      day: activity.day,
+      position: 0,
+      title: activity.title,
+      typeId: activity.typeId,
+      place: activity.place,
+      openingHours: activity.openingHours,
+      website: activity.website,
+      menuUrl: activity.menuUrl,
+      phone: activity.phone,
+      ...input.second,
+    })
+    await writePositions(withAfter(all, activity, id), tx)
+  })
+  return { id }
+}
+
+/** A copy of one card at the end of each day picked, at the same time (Travel features 9, part 68). All of them or none. */
+export async function copyToDays(userId: string, input: { activityId: string; days: number[] }, database: CustomShellDb = db) {
+  const { activity, trip } = await requireActivity(userId, input.activityId, database)
+  const to = [...new Set(input.days)]
+  if (to.some((day) => day > trip.days)) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
+  const all = await liveActivities(trip.id, database)
+  if (all.length + to.length > MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
+  const copy = copyOf(activity, now())
+  await database.transaction(async (tx) => {
+    for (const day of to) {
+      const id = uuid()
+      await tx.insert(travelActivities).values({ ...copy, id, day, position: all.filter((item) => item.day === day).length })
+      await copyActivityPhotos(new Map([[activity.id, id]]), tx)
+    }
+  })
+}
+
+/** Gives cards of one trip new start times, all of them or none, such as Swap times (Travel features 9, part 57). */
+export async function setCardTimes(userId: string, input: { tripId: string; times: CardTimes }, database: CustomShellDb = db) {
+  const trip = await requireTrip(userId, input.tripId, database)
+  await database.transaction((tx) => writeTimes(trip.id, input.times, tx))
+}
+
+/** Lock times and Unlock times, for every timed card on a day (Travel features 9, part 63). */
+export async function lockDayTimes(userId: string, input: { tripId: string; day: number; locked: boolean }, database: CustomShellDb = db) {
+  const trip = await requireTrip(userId, input.tripId, database)
+  await database
+    .update(travelActivities)
+    .set({ locked: input.locked, updatedAt: now() })
+    .where(
+      and(
+        eq(travelActivities.tripId, trip.id),
+        eq(travelActivities.day, input.day),
+        isNotNull(travelActivities.startTime),
+        isNull(travelActivities.deletedAt)
+      )
+    )
+}
+
+/**
+ * Clear times (Travel features 9, part 73): every card on the day but the
+ * locked ones loses its start time. Each keeps the part of the day it was in,
+ * which is what keeps the day in the order it had.
+ */
+export async function clearDayTimes(userId: string, input: { tripId: string; day: number }, database: CustomShellDb = db) {
+  const trip = await requireTrip(userId, input.tripId, database)
+  const column = sortColumn((await liveActivities(trip.id, database)).filter((activity) => activity.day === input.day))
+  await database.transaction(async (tx) => {
+    const at = now()
+    for (const { id, startTime, locked } of column) {
+      if (!startTime || locked) continue
+      await tx.update(travelActivities).set({ startTime: null, dayPart: partOfTime(startTime), updatedAt: at }).where(eq(travelActivities.id, id))
+    }
+    await writePositions(column.map((activity) => activity.id), tx)
+  })
 }
 
 /** Moves several activities onto the end of one day, in the order given (task part 14). */
@@ -284,7 +404,6 @@ export async function moveActivities(
         .update(travelActivities)
         .set({
           day: input.day,
-          startTime: input.day === null ? null : activity.startTime,
           dayPart: input.day === null ? null : activity.dayPart,
           updatedAt: at,
         })

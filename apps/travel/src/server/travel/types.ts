@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm"
+import { and, asc, count, countDistinct, eq, inArray } from "drizzle-orm"
 
 import {
   DEFAULT_TYPES,
@@ -13,7 +13,7 @@ import {
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
-import { travelActivities, travelActivityTypes, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
+import { travelActivities, travelActivityTypes, travelRepeats, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
 
 function toType(row: typeof travelActivityTypes.$inferSelect): ActivityType {
   return {
@@ -27,7 +27,7 @@ function toType(row: typeof travelActivityTypes.$inferSelect): ActivityType {
 }
 
 /**
- * The person's activity types, made from the six defaults the first time
+ * The person's activity types, made from the seven defaults the first time
  * they're needed. A person who removed some keeps them removed: the defaults
  * only go in when the list is empty, and Other can never be removed.
  */
@@ -99,39 +99,56 @@ export async function updateType(
   await database.update(travelActivityTypes).set(patch).where(eq(travelActivityTypes.id, typeId))
 }
 
-/** How many activities and saved places use a type, for the confirm before removing it. */
+/** What uses a type, for the question before removing it: its activities, repeats among them, and its saved places. */
 export async function countTypeUse(userId: string, typeId: string, database: CustomShellDb = db) {
   await checkTypeId(userId, typeId, database)
-  const [activities] = await database
-    .select({ value: count() })
-    .from(travelActivities)
-    .where(eq(travelActivities.typeId, typeId))
-  return activities?.value ?? 0
+  const [[activities], [repeats], [places]] = await Promise.all([
+    database.select({ value: count() }).from(travelActivities).where(eq(travelActivities.typeId, typeId)),
+    // Both halves of a repeat cut in two are one repeat.
+    database.select({ value: countDistinct(travelRepeats.seriesId) }).from(travelRepeats).where(eq(travelRepeats.typeId, typeId)),
+    database.select({ value: count() }).from(travelSavedPlaces).where(eq(travelSavedPlaces.typeId, typeId)),
+  ])
+  return { activities: (activities?.value ?? 0) + (repeats?.value ?? 0), places: places?.value ?? 0 }
 }
 
 /**
- * Removing a type moves its activities and saved places to Other first
- * (task part 19), so nothing loses its type silently.
+ * Removing a type moves its activities, repeats and saved places first (task
+ * part 19), so nothing loses its type silently: to the type that was picked
+ * (Travel features 9, part 146), or to Other. One that was removed on another
+ * device meanwhile is refused, and nothing moves.
  */
-export async function deleteType(userId: string, typeId: string, database: CustomShellDb = db) {
+export async function deleteType(userId: string, typeId: string, database: CustomShellDb = db, moveTo?: string) {
   await checkTypeId(userId, typeId, database)
   const types = await listTypes(userId, database)
   const other = types.find((type) => type.builtin === "other")
   if (!other) throw new Error(TRAVEL_ERRORS.typeNotFound)
   if (other.id === typeId) throw new Error(TRAVEL_ERRORS.otherTypeStays)
+  const target = moveTo ?? other.id
+  if (target === typeId) throw new Error(TRAVEL_ERRORS.typeNotFound)
   await database.transaction(async (tx) => {
+    // Held to the end, so it can't be removed while the cards are on their way to it.
+    const [there] = await tx
+      .select({ id: travelActivityTypes.id })
+      .from(travelActivityTypes)
+      .where(and(eq(travelActivityTypes.id, target), eq(travelActivityTypes.ownerUserId, userId)))
+      .for("update")
+    if (!there) throw new Error(TRAVEL_ERRORS.targetTypeGone)
     const tripIds = (
       await tx.select({ id: travelTrips.id }).from(travelTrips).where(eq(travelTrips.ownerUserId, userId))
     ).map((trip) => trip.id)
     if (tripIds.length > 0) {
       await tx
         .update(travelActivities)
-        .set({ typeId: other.id, updatedAt: now() })
+        .set({ typeId: target, updatedAt: now() })
         .where(and(eq(travelActivities.typeId, typeId), inArray(travelActivities.tripId, tripIds)))
+      await tx
+        .update(travelRepeats)
+        .set({ typeId: target, updatedAt: now() })
+        .where(and(eq(travelRepeats.typeId, typeId), inArray(travelRepeats.tripId, tripIds)))
     }
     await tx
       .update(travelSavedPlaces)
-      .set({ typeId: other.id })
+      .set({ typeId: target })
       .where(and(eq(travelSavedPlaces.typeId, typeId), eq(travelSavedPlaces.ownerUserId, userId)))
     await tx.delete(travelActivityTypes).where(eq(travelActivityTypes.id, typeId))
   })

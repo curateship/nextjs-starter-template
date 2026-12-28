@@ -1,5 +1,7 @@
 import * as React from "react"
 
+import { DAY_PART } from "@/components/travel/day-parts"
+
 /** A trip up to this long draws every day at once; each day drawn costs a little on every drag and search. */
 const DRAW_ALL_DAYS = 60
 /** Drawn before anything is measured: more than a wide screen shows. */
@@ -60,7 +62,7 @@ export function useNearDays(
   }
 }
 
-/** Being typed in, or with a menu open, so taking it away would lose something. */
+/** Being typed in, or with a menu open, so taking it away would lose something. An open part of the day is no menu. */
 function inUse(slot: Element) {
-  return slot.contains(document.activeElement) || slot.querySelector('[aria-expanded="true"]') !== null
+  return slot.contains(document.activeElement) || slot.querySelector(`[aria-expanded="true"]:not([${DAY_PART}])`) !== null
 }
