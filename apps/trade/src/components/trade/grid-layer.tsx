@@ -154,9 +154,13 @@ export const GridLayer = React.memo(function GridLayer({
     px: number
   } | null>(null)
 
-  /** How far every preview price is moving while its middle grip is held. */
+  /**
+   * What every preview price is multiplied by while the middle grip is held.
+   * One factor rather than one dollar amount, so the gap between rungs is the
+   * same percent wherever the grid is dropped (Tyler, 28 Dec 2026).
+   */
   const [previewMove, setPreviewMove] = React.useState<{
-    offset: number
+    factor: number
   } | null>(null)
 
   // The preview's range, edge to edge. The named UPPER and LOWER lines sit on
@@ -175,7 +179,7 @@ export const GridLayer = React.memo(function GridLayer({
     const bottomPx = Math.min(...edges)
     return topPx > bottomPx ? { topPx, bottomPx } : null
   })()
-  const previewOffset = previewMove?.offset ?? 0
+  const previewFactor = previewMove?.factor ?? 1
 
   // The preview's band runs only between the rungs people can see. The outer
   // winning edge still exists in `previewEdges` for placing and dragging, but
@@ -189,10 +193,10 @@ export const GridLayer = React.memo(function GridLayer({
     )
     if (inRange.length === 0) return null
     const top = yPinned(
-      Math.max(...inRange.map((one) => one.px + previewOffset))
+      Math.max(...inRange.map((one) => one.px * previewFactor))
     )
     const bottom = yPinned(
-      Math.min(...inRange.map((one) => one.px + previewOffset))
+      Math.min(...inRange.map((one) => one.px * previewFactor))
     )
     if (!top || !bottom || bottom.y <= top.y) return null
     return { top: top.y, height: bottom.y - top.y }
@@ -286,7 +290,7 @@ export const GridLayer = React.memo(function GridLayer({
       window.addEventListener("pointerup", onUp)
     }
 
-  /** Move every preview line by the same price amount, then rebuild once. */
+  /** Move every preview line by the same percent, then rebuild once. */
   const startPreviewGridDrag = (event: React.PointerEvent) => {
     if (!previewEdges || !preview?.onMoveGrid) return
     event.preventDefault()
@@ -294,34 +298,32 @@ export const GridLayer = React.memo(function GridLayer({
     const top = layerRef.current?.getBoundingClientRect().top ?? null
     if (top === null) return
     const from = surface.priceAt(event.clientY - top)
-    if (from === null) return
+    if (from === null || !(from > 0)) return
     let frame = 0
     let lastY = event.clientY
-    const offsetAt = (clientY: number) => {
+    const factorAt = (clientY: number) => {
       const px = surface.priceAt(clientY - top)
-      if (px === null) return null
-      const offset = px - from
-      return previewEdges.bottomPx + offset > 0 ? offset : null
+      return px !== null && px > 0 ? px / from : null
     }
     const onMove = (move: PointerEvent) => {
       lastY = move.clientY
       if (frame) return
       frame = requestAnimationFrame(() => {
         frame = 0
-        const offset = offsetAt(lastY)
-        if (offset !== null) setPreviewMove({ offset })
+        const factor = factorAt(lastY)
+        if (factor !== null) setPreviewMove({ factor })
       })
     }
     const onUp = (up: PointerEvent) => {
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("pointerup", onUp)
       if (frame) cancelAnimationFrame(frame)
-      const offset = offsetAt(up.clientY)
+      const factor = factorAt(up.clientY)
       setPreviewMove(null)
-      if (offset === null || Math.abs(offset) < 1e-9) return
+      if (factor === null || Math.abs(factor - 1) < 1e-9) return
       preview.onMoveGrid?.({
-        topPx: previewEdges.topPx + offset,
-        bottomPx: previewEdges.bottomPx + offset,
+        topPx: previewEdges.topPx * factor,
+        bottomPx: previewEdges.bottomPx * factor,
       })
     }
     window.addEventListener("pointermove", onMove)
@@ -341,13 +343,12 @@ export const GridLayer = React.memo(function GridLayer({
     const y = surface.yOf(middle)
     if (y === null) return
     const moved = surface.priceAt(y + (event.key === "ArrowUp" ? -8 : 8))
-    if (moved === null) return
-    const offset = moved - middle
-    if (!(previewEdges.bottomPx + offset > 0)) return
+    if (moved === null || !(moved > 0)) return
+    const factor = moved / middle
     event.preventDefault()
     preview.onMoveGrid({
-      topPx: previewEdges.topPx + offset,
-      bottomPx: previewEdges.bottomPx + offset,
+      topPx: previewEdges.topPx * factor,
+      bottomPx: previewEdges.bottomPx * factor,
     })
   }
 
@@ -361,7 +362,7 @@ export const GridLayer = React.memo(function GridLayer({
     const drawn = preview.lines.map((line, index) => {
       // The line being dragged follows the pointer; the rest hold still.
       const shownPx = previewMove
-        ? line.px + previewMove.offset
+        ? line.px * previewMove.factor
         : previewDrag !== null && previewDrag.index === index
           ? previewDrag.px
           : line.px
@@ -468,7 +469,7 @@ export const GridLayer = React.memo(function GridLayer({
               tone="plain"
               onPointerDown={startPreviewGridDrag}
               onKeyDown={movePreviewGridFromKey}
-              title="Drag to move the whole grid without changing the range's width."
+              title="Drag to move the whole grid. The gap between rungs stays the same percent."
             />
             <span className="min-w-0 truncate">DRAG GRID</span>
           </span>
@@ -982,12 +983,15 @@ function GridLines({
     const pointerFrom = priceFrom(event.clientY, top)
     if (pointerFrom === null) return
     // The price under the pointer, as the price the dragged line means. The
-    // whole-grid grip moves by offset; a label sitting on a rung hands back
-    // the range EDGE that puts the rung under the hand, via `toEdge`.
+    // whole-grid grip moves by the percent the pointer moved; a label sitting
+    // on a rung hands back the range EDGE that puts the rung under the hand,
+    // via `toEdge`.
     const pxAt = (clientY: number): number | null => {
       const pointedPx = priceFrom(clientY, top)
       if (pointedPx === null) return null
-      if (which === "whole") return from + pointedPx - pointerFrom
+      if (which === "whole") {
+        return pointerFrom > 0 ? (from * pointedPx) / pointerFrom : null
+      }
       return toEdge ? toEdge(pointedPx) : pointedPx
     }
     // Pointer moves arrive faster than the screen repaints, so they are
@@ -1127,9 +1131,9 @@ function GridLines({
       top + knobY + (event.key === "ArrowUp" ? -8 : 8),
       top
     )
-    if (here === null || moved === null) return
+    if (here === null || moved === null || !(here > 0)) return
     const middle = (plan.topPx + plan.bottomPx) / 2
-    const px = middle + moved - here
+    const px = (middle * moved) / here
     if (!gridRangeAfterMove(plan, { end: "whole", px })) return
     event.preventDefault()
     setPending({ end: "whole", px, was: middle })
@@ -1159,7 +1163,7 @@ function GridLines({
 
   // Both exits hang off the range, so both follow it while it moves — the same
   // arithmetic the server does when it saves. A stop dragged to a price is
-  // carried by a whole-grid move too, by the same dollars the two edges moved.
+  // carried by a whole-grid move too, by the same percent the two edges moved.
   const movedStop = plan.lineStop || !rangeMoved
     ? null
     : plan.stopLoss?.mode === "percent" && !plan.stopLoss.base
@@ -1479,7 +1483,7 @@ function GridLines({
         onKeyDown={moveWholeGridFromKey}
         title={
           wholeMovable
-            ? "Drag to move the whole grid without changing the range's width."
+            ? "Drag to move the whole grid. The gap between rungs stays the same percent."
             : "The whole grid can move once it is holding no coin. An open entry stays at the price it actually paid."
         }
       />

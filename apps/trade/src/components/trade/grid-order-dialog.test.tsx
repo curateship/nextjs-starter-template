@@ -213,24 +213,6 @@ describe("the grid window's saved settings", () => {
     expect(host.textContent).not.toContain("This keeps buying as price falls")
   })
 
-  it("explains both level-spacing choices with concrete prices", async () => {
-    vi.mocked(loadSmartGridParams).mockResolvedValue({ params: null })
-    await renderDialog()
-    await openAdvanced()
-
-    await act(async () => {
-      host
-        .querySelector<HTMLButtonElement>(
-          'button[aria-label="About Levels spread"]'
-        )
-        ?.click()
-      await Promise.resolve()
-    })
-
-    expect(document.body.textContent).toContain("$100, $90, $80")
-    expect(document.body.textContent).toContain("$100, $90, $81")
-  })
-
   it("keeps follow settings inside Advanced without a folded summary", async () => {
     vi.mocked(loadSmartGridParams).mockResolvedValue({ params: null })
     await renderDialog()
@@ -398,8 +380,8 @@ describe("the grid window's saved settings", () => {
 
     await act(async () =>
       preview?.onMoveGrid?.({
-        topPx: (topBefore ?? 0) + 10,
-        bottomPx: (lowerBefore ?? 0) + 10,
+        topPx: (topBefore ?? 0) * 1.1,
+        bottomPx: (lowerBefore ?? 0) * 1.1,
       })
     )
 
@@ -407,9 +389,9 @@ describe("the grid window's saved settings", () => {
     const topAfter = preview?.lines.find((one) => one.kind === "edge")?.px
     const upperAfter = preview?.lines.find((one) => one.kind === "upper")?.px
     const lowerAfter = preview?.lines.find((one) => one.kind === "lower")?.px
-    expect(topAfter).toBeCloseTo((topBefore ?? 0) + 10, 9)
-    expect(upperAfter).toBeCloseTo((upperBefore ?? 0) + 10, 9)
-    expect(lowerAfter).toBeCloseTo((lowerBefore ?? 0) + 10, 9)
+    expect(topAfter).toBeCloseTo((topBefore ?? 0) * 1.1, 9)
+    expect(upperAfter).toBeCloseTo((upperBefore ?? 0) * 1.1, 9)
+    expect(lowerAfter).toBeCloseTo((lowerBefore ?? 0) * 1.1, 9)
     expect(host.textContent).toContain("The range is where you dragged it")
 
     const place = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -438,10 +420,10 @@ describe("the grid window's saved settings", () => {
     await act(async () => Promise.resolve())
 
     let preview = last as GridPreview | null
-    // 4 levels 2% apart around $100 is an 8% range, $96 to $104, a $2 step,
-    // rung 1 at $102.
+    // 4 levels 2% apart around $100 is two steps each way, $96.12 to $104.04,
+    // with rung 1 one step over the price at $102.
     expect(preview?.lines.find((one) => one.kind === "edge")?.px).toBeCloseTo(
-      104,
+      104.04,
       9
     )
     expect(preview?.lines.find((one) => one.kind === "upper")?.px).toBeCloseTo(
@@ -449,31 +431,31 @@ describe("the grid window's saved settings", () => {
       9
     )
     expect(preview?.lines.find((one) => one.kind === "lower")?.px).toBeCloseTo(
-      96,
+      100 / 1.0404,
       9
     )
 
     await act(async () => preview?.onMoveLine?.("upper", 110))
     preview = last as GridPreview | null
-    // Rung 1 at 110 with the bottom held at 96: three gaps of $4.67, so the
-    // top is one more step up at $114.67.
+    // Rung 1 at 110 with the bottom held at 96.12: three gaps of 4.6%, so the
+    // top is one more 4.6% step up at $115.06.
     expect(preview?.lines.find((one) => one.kind === "upper")?.px).toBeCloseTo(
       110,
       6
     )
     expect(preview?.lines.find((one) => one.kind === "edge")?.px).toBeCloseTo(
-      114.6667,
+      115.0598,
       3
     )
     expect(preview?.lines.find((one) => one.kind === "lower")?.px).toBeCloseTo(
-      96,
+      100 / 1.0404,
       9
     )
   }, 15_000)
 
   it("works the range's depth out from the gap between rungs", async () => {
     // Tyler, 3 Sep 2026: one box, the percent between rungs. 4 rungs 2%
-    // apart around a $100 price is an 8% range, 4% each side: $96 to $104.
+    // apart around a $100 price is two steps each way: $96.12 to $104.04.
     vi.mocked(loadSmartGridParams).mockResolvedValue({
       params: { ...defaultGridParams(), levels: 4, rungGapPct: 2 },
     })
@@ -487,18 +469,18 @@ describe("the grid window's saved settings", () => {
     expect(host.querySelector("#grid-levels-by")).toBeNull()
     expect(host.querySelector("#grid-click-depth")).toBeNull()
     expect(host.querySelector<HTMLInputElement>("#grid-gap")?.value).toBe("2")
-    expect(host.textContent).toContain("Reaches either side of the price4%")
+    expect(host.textContent).toContain("Around the price−3.88% / +4.04%")
     let preview = last as GridPreview | null
     expect(preview?.lines.find((one) => one.kind === "edge")?.px).toBeCloseTo(
-      104,
+      104.04,
       9
     )
     expect(preview?.lines.find((one) => one.kind === "lower")?.px).toBeCloseTo(
-      96,
+      100 / 1.0404,
       9
     )
 
-    // Doubling the gap doubles the range. The rung count does not move.
+    // A bigger gap makes a bigger range. The rung count does not move.
     const gap = host.querySelector<HTMLInputElement>("#grid-gap")
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(
@@ -511,10 +493,12 @@ describe("the grid window's saved settings", () => {
     preview = last as GridPreview | null
     expect(preview?.levelCount).toBe(4)
     expect(preview?.lines.find((one) => one.kind === "lower")?.px).toBeCloseTo(
-      92,
+      100 / 1.0816,
       9
     )
-    expect(host.textContent).toContain("Reaches either side of the price8%")
+    expect(host.textContent).toContain(
+      "Around the price−7.54% / +8.16%"
+    )
 
     const place = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.textContent?.includes("Place")
@@ -522,13 +506,13 @@ describe("the grid window's saved settings", () => {
     await act(async () => place?.click())
     expect(onPlace).toHaveBeenCalledWith(
       expect.objectContaining({
-        bottomPx: expect.closeTo(92, 6),
-        topPx: expect.closeTo(108, 6),
+        bottomPx: expect.closeTo(100 / 1.0816, 6),
+        topPx: expect.closeTo(108.16, 6),
         params: expect.objectContaining({
           levels: 4,
           rungGapPct: 4,
-          abovePct: 8,
-          rangePct: 8,
+          abovePct: expect.closeTo(8.16, 6),
+          rangePct: expect.closeTo(7.5444, 3),
           takeProfitPct: 4,
           stopLoss: expect.objectContaining({ underPct: 4 }),
         }),
@@ -538,8 +522,8 @@ describe("the grid window's saved settings", () => {
 
   it("hangs the rungs under a click one gap apart", async () => {
     // 3 rungs 4.75% apart under a $80 click: the click is rung 1, so the
-    // deepest rung is 9.5% below it at $72.40, and the range's top sits one
-    // more step above the click.
+    // deepest rung is two steps below it, 80 / 1.0475 / 1.0475 = $72.91, and
+    // the range's top sits one more step above the click.
     vi.mocked(loadSmartGridParams).mockResolvedValue({
       params: {
         ...defaultGridParams(),
@@ -553,14 +537,14 @@ describe("the grid window's saved settings", () => {
       last = preview
     })
     await act(async () => Promise.resolve())
-    expect(host.textContent).toContain("Reaches below your click9.5%")
+    expect(host.textContent).toContain("Reaches below your click8.86%")
     const preview = last as GridPreview | null
     expect(preview?.lines.find((one) => one.kind === "upper")?.px).toBeCloseTo(
       80,
       6
     )
     expect(preview?.lines.find((one) => one.kind === "lower")?.px).toBeCloseTo(
-      72.4,
+      80 / 1.0475 ** 2,
       6
     )
     expect(preview?.lines.find((one) => one.kind === "edge")?.px).toBeCloseTo(
@@ -1197,6 +1181,195 @@ describe("the grid window's saved settings", () => {
       })
     )
   })
+
+  // These save unusual settings, which the window remembers from one test to
+  // the next, so they sit below every test that opens on the defaults.
+  it("puts the typed percent between every rung, whatever spread was saved", async () => {
+    // Tyler, 28 Dec 2026: 12 rungs 15% apart measured 62% between two of them,
+    // because the saved spread was "the same dollars apart".
+    vi.mocked(loadSmartGridParams).mockResolvedValue({
+      params: {
+        ...defaultGridParams(),
+        levels: 12,
+        rungGapPct: 15,
+        spacing: "even",
+      },
+    })
+    const onPlace = vi.fn(async () => false)
+    let last: GridPreview | null = null
+    await renderDialog(onPlace, (preview) => {
+      last = preview
+    })
+    await openAdvanced()
+    expect(host.textContent).not.toContain("Levels spread")
+
+    const preview = last as GridPreview | null
+    const rungs = (preview?.lines ?? [])
+      .filter((one) => ["upper", "level", "lower"].includes(one.kind))
+      .map((one) => one.px)
+      .sort((a, b) => a - b)
+    expect(rungs).toHaveLength(12)
+    for (let index = 1; index < rungs.length; index += 1) {
+      expect(rungs[index] / rungs[index - 1]).toBeCloseTo(1.15, 9)
+    }
+    // Six steps each way: 1 / 1.15^6 is 43.23, and 1.15^6 is 231.31.
+    expect(host.textContent).toContain(
+      "Around the price−56.77% / +131.31%"
+    )
+
+    const place = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent?.includes("Place")
+    )
+    await act(async () => place?.click())
+    expect(onPlace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ spacing: "compounding" }),
+      })
+    )
+  }, 15_000)
+
+  it("counts the gap upward under a click too, so it measures the same", async () => {
+    // Tyler, 28 Dec 2026: 15 means 15 measured up the chart, wherever the range
+    // hangs from. The next rung under the $80 click is 80 / 1.15.
+    vi.mocked(loadSmartGridParams).mockResolvedValue({
+      params: {
+        ...defaultGridParams(),
+        anchor: "click",
+        levels: 6,
+        rungGapPct: 15,
+      },
+    })
+    let last: GridPreview | null = null
+    await renderDialog(undefined, (preview) => {
+      last = preview
+    })
+    await act(async () => Promise.resolve())
+    const rungs = ((last as GridPreview | null)?.lines ?? [])
+      .filter((one) => ["upper", "level", "lower"].includes(one.kind))
+      .map((one) => one.px)
+      .sort((a, b) => b - a)
+    expect(rungs).toHaveLength(6)
+    expect(rungs[0]).toBeCloseTo(80, 9)
+    for (let index = 1; index < rungs.length; index += 1) {
+      expect(rungs[index - 1] / rungs[index]).toBeCloseTo(1.15, 9)
+    }
+  }, 15_000)
+
+  it("says when a typed gap reaches too far to place", async () => {
+    vi.mocked(loadSmartGridParams).mockResolvedValue({
+      params: { ...defaultGridParams(), levels: 20, rungGapPct: 40 },
+    })
+    const onPlace = vi.fn(async () => false)
+    await renderDialog(onPlace)
+    await act(async () => Promise.resolve())
+    const place = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent?.includes("Place")
+    )
+    await act(async () => place?.click())
+    expect(onPlace).not.toHaveBeenCalled()
+    expect(host.textContent).toContain(
+      "20 rungs 40% apart reach too far from the price."
+    )
+  }, 15_000)
+
+  describe("the gap box after the range is dragged", () => {
+    let last: GridPreview | null = null
+    const type = async (selector: string, value: string) => {
+      const box = host.querySelector<HTMLInputElement>(selector)
+      await act(async () => {
+        // Through the native setter, or React's controlled input ignores it.
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value"
+        )?.set?.call(box, value)
+        box?.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    }
+    const gapBox = () => host.querySelector<HTMLInputElement>("#grid-gap")?.value
+    const linePx = (kind: string) =>
+      last?.lines.find((one) => one.kind === kind)?.px ?? 0
+    const open = async (over: Partial<ReturnType<typeof defaultGridParams>>) => {
+      vi.mocked(loadSmartGridParams).mockResolvedValue({
+        params: { ...defaultGridParams(), ...over },
+      })
+      const onPlace = vi.fn(async () => false)
+      await renderDialog(onPlace, (preview) => {
+        last = preview
+      })
+      await act(async () => Promise.resolve())
+      return onPlace
+    }
+    const moveWhole = (factor: number) =>
+      act(async () =>
+        last?.onMoveGrid?.({
+          // A buying grid's top is its unnamed winning edge, a step over rung 1.
+          topPx: linePx("edge") * factor,
+          bottomPx: linePx("lower") * factor,
+        })
+      )
+
+    it("keeps the typed gap when the whole grid is moved", async () => {
+      for (const anchor of ["click", "price"] as const) {
+        await open({ levels: 5, rungGapPct: 16, anchor })
+        expect(gapBox()).toBe("16")
+        await moveWhole(1.5)
+        expect(host.textContent).toContain("The range is where you dragged it")
+        expect(gapBox()).toBe("16")
+        await moveWhole(0.4)
+        expect(gapBox()).toBe("16")
+        expect(host.textContent).toContain("Sits past the range by−16%")
+        await act(async () => root.render(null))
+      }
+    }, 30_000)
+
+    it("shows the new gap when one edge is dragged, and both exits use it", async () => {
+      const onPlace = await open({
+        levels: 5,
+        rungGapPct: 2,
+        anchor: "click",
+      })
+      // The top edge holds at 80 x 1.02 = $81.60 and the bottom goes to $64.
+      // Five even steps up between them are 4.98% each.
+      await act(async () => last?.onMoveLine?.("lower", linePx("upper") * 0.8))
+      expect(gapBox()).toBe("4.98")
+      expect(host.textContent).toContain("Sits past the range by−4.98%")
+      expect(host.textContent).not.toContain("Reaches below your click")
+
+      const place = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent?.includes("Place")
+      )
+      await act(async () => place?.click())
+      expect(onPlace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({
+            rungGapPct: 4.98,
+            takeProfitPct: 4.98,
+            stopLoss: expect.objectContaining({ underPct: 4.98 }),
+          }),
+        })
+      )
+    }, 15_000)
+
+    it("follows the level count after a drag, and typing takes the range back", async () => {
+      await open({ levels: 4, rungGapPct: 2, anchor: "price" })
+      await moveWhole(1.2)
+      expect(gapBox()).toBe("2")
+      // The dragged range stays put, so half the rungs sit two old steps apart:
+      // 1.02 x 1.02 is 4.04%.
+      await type("#grid-levels", "2")
+      expect(gapBox()).toBe("4.04")
+      await type("#grid-gap", "3")
+      expect(gapBox()).toBe("3")
+      expect(host.textContent).not.toContain("The range is where you dragged it")
+    }, 15_000)
+
+    it("keeps the preview when a dragged gap is wider than a stop may sit", async () => {
+      await open({ levels: 2, rungGapPct: 2, anchor: "click" })
+      await act(async () => last?.onMoveLine?.("lower", linePx("upper") * 0.15))
+      expect(last?.lines.length ?? 0).toBeGreaterThan(0)
+      expect(host.textContent).toContain("Sits past the range by−50%")
+    }, 15_000)
+  })
 })
 
 describe("dragging End Grid or the stop before placing", () => {
@@ -1226,22 +1399,23 @@ describe("dragging End Grid or the stop before placing", () => {
       )
     })
     await act(async () => Promise.resolve())
-    // Range $96–$104 around $100. The stop is 2% under $96 = $94.08; drag
-    // it to $91.20, which is 5% under.
+    // Range $96.12 to $104.04 around $100. The stop is 2% under the bottom;
+    // drag it to 5% under.
+    const bottomPx = 100 / 1.0404
     let preview = last as GridPreview | null
     expect(
       preview?.lines.find((one) => one.kind === "stopLoss")?.px
-    ).toBeCloseTo(94.08, 6)
-    await act(async () => preview?.onMoveLine?.("stopLoss", 91.2))
+    ).toBeCloseTo(bottomPx * 0.98, 6)
+    await act(async () => preview?.onMoveLine?.("stopLoss", bottomPx * 0.95))
     preview = last as GridPreview | null
     expect(
       preview?.lines.find((one) => one.kind === "stopLoss")?.px
-    ).toBeCloseTo(91.2, 6)
+    ).toBeCloseTo(bottomPx * 0.95, 6)
     expect(host.textContent).toContain("Sits past the range by−5%")
-    // End Grid is untouched: still one gap above $104.
+    // End Grid is untouched: still one gap above $104.04.
     expect(
       preview?.lines.find((one) => one.kind === "takeProfit")?.px
-    ).toBeCloseTo(106.08, 6)
+    ).toBeCloseTo(104.04 * 1.02, 6)
 
     const place = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.textContent?.includes("Place")

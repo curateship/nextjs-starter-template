@@ -1403,7 +1403,7 @@ describe("moving the range", () => {
     expect(await orders()).toHaveLength(0)
   })
 
-  it("moves the whole placed grid and keeps its width", async () => {
+  it("moves the whole placed grid and keeps the gap between its rungs", async () => {
     await place()
 
     await moveGridRange(userId, wallet, {
@@ -1412,20 +1412,21 @@ describe("moving the range", () => {
       px: 140,
     })
 
+    // The middle went from $100 to $140, up 40%, and so did every rung.
     const grid = await onlyGrid()
-    expect(grid.plan.topPx).toBe(160)
-    expect(grid.plan.bottomPx).toBe(120)
+    expect(grid.plan.topPx).toBe(168)
+    expect(grid.plan.bottomPx).toBe(112)
     expect(grid.plan.levels.map((one) => one.buyPx)).toEqual([
-      120, 130, 140, 150,
+      112, 126, 140, 154,
     ])
     expect(await positions()).toHaveLength(0)
     expect(await orders()).toHaveLength(0)
   })
 
   it("takes a hand-dragged stop with the whole grid", async () => {
-    // The stop was dragged to $70, $10 under the bottom of a 120/80 range.
-    // Moving the grid up $40 has to take it to $110, still $10 under the
-    // bottom. Left behind at $70 it would sit $50 below a range it no longer
+    // The stop was dragged to $70, 12.5% under the bottom of a 120/80 range.
+    // Moving the grid up 40% has to take it to $98, still 12.5% under the
+    // bottom. Left behind at $70 it would sit far below a range it no longer
     // has anything to do with.
     await place({ stopLoss: { underPct: 5, base: null } })
     await moveGridExit(userId, wallet, {
@@ -1441,9 +1442,9 @@ describe("moving the range", () => {
     })
 
     const grid = await onlyGrid()
-    expect(grid.plan.bottomPx).toBe(120)
+    expect(grid.plan.bottomPx).toBe(112)
     expect(grid.plan.stopLoss?.mode).toBe("fixed")
-    expect(gridStopPx(grid.plan)).toBeCloseTo(110, 9)
+    expect(gridStopPx(grid.plan)).toBeCloseTo(98, 9)
   })
 
   it("leaves a hand-dragged stop alone when only one edge is dragged", async () => {

@@ -50,6 +50,7 @@ import {
   DEFAULT_GRID_BELOW_PCT,
   DEFAULT_GRID_RUNG_GAP_PCT,
   gridDepthFromGap,
+  gridGapFromRange,
   gridHalfRangeFromGap,
   defaultGridParams,
   entryWord,
@@ -75,11 +76,9 @@ import {
   GRID_DIRECTION_PICKER_LABELS,
   GRID_DIRECTIONS,
   GRID_PAIR_OUT_HINT,
-  GRID_SPACING_HINT,
-  GRID_SPACING_LABELS,
-  GRID_SPACINGS,
   GRID_STEP_FEE_MULTIPLE,
   MAX_GRID_LEVELS,
+  MAX_GRID_STOP_UNDER_PCT,
   MIN_GRID_LEVELS,
   type GridAnchor,
   type GridDirection,
@@ -101,6 +100,15 @@ import {
  * numbers shown come from the same `gridOrderPlan` the server derives them
  * from, so what is shown is what is placed.
  */
+
+/**
+ * Every grid placed here has the same percent between its rungs, which is what
+ * the gap box says (Tyler, 28 Dec 2026). There used to be a "same dollars"
+ * choice, and on it a 15% gap was 15% of today's price: rungs at $25 and $40
+ * on a $100 coin, 60% apart. Grids already placed that way keep their rungs,
+ * and an automation's Grid step still has the choice.
+ */
+const NEW_GRID_SPACING: GridSpacing = "compounding"
 
 export type GridOrderState = { px: number; x: number; y: number }
 
@@ -173,6 +181,11 @@ let nextRungId = 0
 /** A percent for the card, to two decimals, without a trailing ".00". */
 function pctText(value: number): string {
   return String(Math.round(value * 100) / 100)
+}
+
+/** A range around the price reaches further up than down: +21% but −17.36%. */
+function bothSidesText(depths: { above: number; below: number }): string {
+  return `−${pctText(depths.below)}% / +${pctText(depths.above)}%`
 }
 
 function rungsFrom(pcts: readonly number[]): Rung[] {
@@ -312,9 +325,6 @@ export function GridOrderDialog({
   const [maxOrderVolPct, setMaxOrderVolPct] = React.useState(
     seeded ? String(seeded.maxOrderVolPct) : "0"
   )
-  const [spacing, setSpacing] = React.useState<GridSpacing>(
-    seeded?.spacing ?? "even"
-  )
   const [anchor, setAnchor] = React.useState<GridAnchor>(
     seeded?.anchor ?? "price"
   )
@@ -378,7 +388,6 @@ export function GridOrderDialog({
       )
       setChosenLeverage(String(params.leverage))
       setMaxOrderVolPct(String(params.maxOrderVolPct))
-      setSpacing(params.spacing)
       setAnchor(params.anchor)
       setFollow(params.follow)
       setFollowDown(params.followDown)
@@ -405,7 +414,6 @@ export function GridOrderDialog({
   // The two ends as prices. Worked out here and nowhere else, so what the
   // summary counts, what the chart previews and what the server is sent are the
   // same numbers.
-  const gap = parsed(gapPct)
   const rungCount = rungs.length
   const borrowing = parsed(leverage)
 
@@ -455,13 +463,35 @@ export function GridOrderDialog({
   const levelCount = manualOn ? rungCount : parsed(levels)
 
   /**
+   * The gap between rungs: the typed one, or the real one once the range was
+   * dragged. Read off the dragged prices rather than written on the drop, so
+   * changing the level count or the spread afterwards cannot leave the box
+   * saying a gap the chart does not show. Moving the whole grid keeps the gap,
+   * and dragging one edge changes it (Tyler, 28 Dec 2026).
+   *
+   * Two decimals, because the box shows it, both exits use it and the next
+   * window opens on it. A blank or impossible level count has no gap to read,
+   * so the typed one stands until the count makes sense again.
+   */
+  const draggedGap =
+    draggedRange && levelCount !== null
+      ? gridGapFromRange({
+          ...draggedRange,
+          levels: levelCount,
+          spacing: NEW_GRID_SPACING,
+          direction,
+        })
+      : null
+  const gapText = draggedGap === null ? gapPct : pctText(draggedGap)
+  const gap = parsed(gapText)
+
+  /**
    * The range's size, from the gap and the count.
    *
-   * 9.5% deep with 3 rungs puts rungs at the click, 4.75% below it and 9.5%
-   * below it. The gap box is that arithmetic backwards: 4.75% between 3 rungs
-   * is 9.5% deep, and 5 rungs at the same gap is 19%. Hanging off a click the
-   * click IS rung 1, so the depth is one gap fewer than the rungs. Around
-   * today's price the rungs straddle it, half the range each side.
+   * Every rung is the gap above the one below it, so 3 rungs 10% apart under a
+   * $100 click are $100, $90.91 and $82.64, which is 17.36% deep. Hanging off
+   * a click the click IS rung 1, so the depth is one gap fewer than the rungs.
+   * Around today's price the rungs straddle it, half the steps each side.
    */
   const depths = React.useMemo(() => {
     if (gap === null || levelCount === null || levelCount < 1) return null
@@ -469,7 +499,7 @@ export function GridOrderDialog({
       const depth = gridDepthFromGap({
         gapPct: gap,
         steps: levelCount - 1,
-        spacing,
+        spacing: NEW_GRID_SPACING,
         direction,
       })
       if (depth === null) return null
@@ -477,8 +507,12 @@ export function GridOrderDialog({
         ? { above: DEFAULT_GRID_ABOVE_PCT, below: depth }
         : { above: depth, below: DEFAULT_GRID_BELOW_PCT }
     }
-    return gridHalfRangeFromGap({ gapPct: gap, levels: levelCount, spacing })
-  }, [gap, levelCount, anchor, spacing, direction])
+    return gridHalfRangeFromGap({
+      gapPct: gap,
+      levels: levelCount,
+      spacing: NEW_GRID_SPACING,
+    })
+  }, [gap, levelCount, anchor, direction])
   const above = depths?.above ?? null
   const below = depths?.below ?? null
 
@@ -494,7 +528,7 @@ export function GridOrderDialog({
             clickPx: state.px,
             rangePct: depth,
             levels: levelCount,
-            spacing,
+            spacing: NEW_GRID_SPACING,
             direction,
           })
     }
@@ -509,7 +543,6 @@ export function GridOrderDialog({
     above,
     below,
     levelCount,
-    spacing,
     state.px,
     market.price,
   ])
@@ -527,7 +560,11 @@ export function GridOrderDialog({
   }
 
   const takeProfitPct = tpDragPct ?? gap
-  const stopUnderPct = slDragPct ?? gap
+  // Rungs can sit further apart than a stop is allowed to sit past them. The
+  // stop then takes the furthest it may, and its readout says so, rather than
+  // the whole preview vanishing with nothing left to drag back.
+  const stopUnderPct =
+    slDragPct ?? (gap === null ? null : Math.min(gap, MAX_GRID_STOP_UNDER_PCT))
   // End Grid is measured from the higher of the range's top and today's
   // price (the lower of the two on a selling grid): a line on the wrong side
   // of the price would close the grid the moment it was placed. The readout
@@ -550,7 +587,7 @@ export function GridOrderDialog({
       compound: true,
       leverage: borrowing ?? -1,
       maxOrderVolPct: parsed(maxOrderVolPct) ?? -1,
-      spacing,
+      spacing: NEW_GRID_SPACING,
       sizing: "even",
       manualSizing: manualOn,
       // The card's rows as they stand, so what is remembered is what was on
@@ -569,8 +606,11 @@ export function GridOrderDialog({
       // the click, which is below for a buying grid and above for a selling
       // one. A leftover from a bad typing session in the other field must not
       // block a grid that no longer looks at it.
-      abovePct: above ?? -1,
-      rangePct: below ?? -1,
+      //
+      // A dragged range is placed by its prices, so a depth past what may be
+      // remembered is remembered as the most allowed instead of blocking it.
+      abovePct: draggedRange ? Math.min(above ?? 999, 999) : (above ?? -1),
+      rangePct: draggedRange ? Math.min(below ?? 99, 99) : (below ?? -1),
       baseDetection: baseStopDetection(),
       // One gap past the range, both of them, unless one was dragged.
       takeProfitPct: tpOn ? (takeProfitPct ?? -1) : null,
@@ -596,13 +636,13 @@ export function GridOrderDialog({
     direction,
     levelCount,
     gap,
+    draggedRange,
     potPct,
     manualOn,
     rungPcts,
     rungsUsable,
     borrowing,
     maxOrderVolPct,
-    spacing,
     anchor,
     follow,
     followDown,
@@ -695,7 +735,7 @@ export function GridOrderDialog({
           rungPx,
           farPx,
           levels: levelCount,
-          spacing,
+          spacing: NEW_GRID_SPACING,
           direction,
         })
         return moved === null ? null : winEdge(direction, moved)
@@ -704,8 +744,8 @@ export function GridOrderDialog({
         const edge = direction === "long" ? nearEdge(px, bottom) : px
         if (edge === null || !(edge > bottom)) return
         // One gap cannot say "the top moved and the bottom did not", so a
-        // drop becomes a hand-set range in plain prices. Typing a gap takes
-        // the range back.
+        // drop becomes a hand-set range in plain prices and the gap box reads
+        // the new gap off it. Typing a gap takes the range back.
         touched(setDraggedRange)({ topPx: edge, bottomPx: bottom })
         return
       }
@@ -743,14 +783,13 @@ export function GridOrderDialog({
       top,
       bottom,
       levelCount,
-      spacing,
       touched,
       setDraggedRange,
     ]
   )
 
   /**
-   * The middle grip moves both ends by the same amount. Plain prices are the
+   * The middle grip moves both ends by the same percent. Plain prices are the
    * only honest way to hold that result because a moved range may sit wholly
    * above or below today's price, where the two percent fields cannot describe
    * it. Typing either field takes control back, just like an edge drag.
@@ -925,13 +964,21 @@ export function GridOrderDialog({
     liquidationPx !== null &&
     reachedEntry(direction, stopPx, liquidationPx)
 
+  // A typed gap can compound to a depth past what a grid may be saved with.
+  // Named here, or it would fall through to the refusal that names nothing.
+  const tooFar =
+    !draggedRange &&
+    levelCount !== null &&
+    levelCount >= 1 &&
+    (depths === null || depths.below > 99 || depths.above > 999)
+
   // Every refusal the server would give, in the same order and wording as the
   // server. It appears after a bad field loses focus or Place is pressed.
   const refusal =
     gap === null || !(gap > 0)
       ? "Type the gap between rungs as a percent above zero."
-      : levelCount !== null && depths === null && !draggedRange
-        ? `${levelCount} rungs ${gapPct}% apart reach further than the price can fall. Use a smaller gap or fewer rungs.`
+      : tooFar
+        ? `${levelCount} rungs ${gapPct}% apart reach too far from the price. Use a smaller gap or fewer rungs.`
         : top === null || bottom === null || !(top > 0) || !(bottom > 0)
           ? anchor === "click"
             ? `Set how far ${direction === "long" ? "below" : "above"} your click the grid reaches, and between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} levels.`
@@ -1094,7 +1141,7 @@ export function GridOrderDialog({
                     ? direction === "long"
                       ? `−${pctText(depths.below)}%`
                       : `+${pctText(depths.above)}%`
-                    : `±${pctText(depths.above)}%`
+                    : bothSidesText(depths)
             }
           >
             {/* Which way round the grid runs. The first thing the card asks,
@@ -1160,20 +1207,14 @@ export function GridOrderDialog({
             <div className="grid gap-2">
               <FieldLabel
                 htmlFor="grid-gap"
-                hint={`How far apart the rungs sit, as a percent. 3 rungs 4.75% apart reach 9.5% ${
-                  direction === "long" ? "below" : "above"
-                } your click; 5 rungs at the same gap reach 19%.${
-                  spacing === "even"
-                    ? ""
-                    : " With levels the same percent apart, each step is this percent of the rung before it."
-                }`}
+                hint="How far apart the rungs sit. At 10%, every rung is 10% above the one below it: $100, $110, $121."
               >
                 Gap between rungs %
               </FieldLabel>
               <Input
                 id="grid-gap"
                 inputMode="decimal"
-                value={gapPct}
+                value={gapText}
                 disabled={busy}
                 aria-invalid={showValidation && (gap === null || !(gap > 0))}
                 onChange={(event) =>
@@ -1183,24 +1224,27 @@ export function GridOrderDialog({
                 className="bg-background"
               />
             </div>
-            <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-              <span>
-                {anchor === "click"
-                  ? direction === "long"
-                    ? "Reaches below your click"
-                    : "Reaches above your click"
-                  : "Reaches either side of the price"}
-              </span>
-              <span className="tabular-nums">
-                {depths === null
-                  ? "-"
-                  : anchor === "click"
-                    ? `${pctText(direction === "long" ? depths.below : depths.above)}%`
-                    : `${pctText(depths.above)}%`}
-              </span>
-            </div>
-            {/* Said out loud, or the depth box above reads as the range while
-                the chart shows something else. */}
+            {/* A dragged range no longer hangs off the click or today's price,
+                so how far it reaches from either would be wrong. Its two
+                prices are said instead. */}
+            {draggedRange ? null : (
+              <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                <span>
+                  {anchor === "click"
+                    ? direction === "long"
+                      ? "Reaches below your click"
+                      : "Reaches above your click"
+                    : "Around the price"}
+                </span>
+                <span className="whitespace-nowrap tabular-nums">
+                  {depths === null
+                    ? "-"
+                    : anchor === "click"
+                      ? `${pctText(direction === "long" ? depths.below : depths.above)}%`
+                      : bothSidesText(depths)}
+                </span>
+              </div>
+            )}
             {draggedRange ? (
               <p className="text-xs text-muted-foreground">
                 The range is where you dragged it:{" "}
@@ -1630,32 +1674,6 @@ export function GridOrderDialog({
                     : `Worst pair as drawn: loses ${formatUsd(Math.abs(pairOutWorstUsd))}. Put more of the money on the far rungs in the Rungs card, or leave this off.`}
               </p>
             ) : null}
-            <div className="grid gap-2">
-              <FieldLabel htmlFor="grid-spacing" hint={GRID_SPACING_HINT}>
-                Levels spread
-              </FieldLabel>
-              <Select
-                value={spacing}
-                disabled={busy}
-                onValueChange={touched((next: string) =>
-                  setSpacing(next as GridSpacing)
-                )}
-              >
-                <SelectTrigger
-                  id="grid-spacing"
-                  className="w-full bg-background"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {GRID_SPACINGS.map((one) => (
-                    <SelectItem key={one} value={one}>
-                      {GRID_SPACING_LABELS[one]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
             <div className="grid gap-2">
               <FieldLabel
                 htmlFor="grid-vol-pct"

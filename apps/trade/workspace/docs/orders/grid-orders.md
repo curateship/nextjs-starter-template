@@ -174,8 +174,9 @@ before any money moves:
   the name bars, the same width, in black; on a placed grid the grid's options bar
   takes its place with the grip inside it.
   Dragging
-  the grip shifts the upper and lower prices by the same amount, so the range
-  keeps its width. Every rung redraws inside the moved range. The window holds
+  the grip moves the upper and lower prices by the same percent, so the gap
+  between rungs stays what it was and the range gets taller in dollars as it
+  goes up. Every rung redraws inside the moved range. The window holds
   the result as plain prices because a moved range may sit wholly above or
   below today's price. End Grid and the stop both come along, so the whole
   picture moves together. Typing a range percent takes control back. The grip
@@ -279,9 +280,9 @@ equal-percent spacing, every rung keeps its share of the money, and the open
 level keeps its entry, coins and budget. Its exit moves with the new spacing.
 
 The middle grip remains visible on a placed grid. While the grid holds no coin,
-dragging it moves the full range and every waiting rung together without
-changing the range's width. Once a rung has bought, the grip stays where it is
-but is disabled until the grid is flat again. A price already paid cannot move
+dragging it moves the full range and every waiting rung together by the same
+percent, so the gap between rungs does not change. Once a rung has bought, the
+grip stays where it is but is disabled until the grid is flat again. A price already paid cannot move
 with the waiting rungs without making the trade record untrue.
 
 An edge that is itself the open entry has no grip because moving it would move
@@ -796,6 +797,8 @@ is nine percent of a hundred and ten and almost nothing at eight thousand. Once
 a round trip would no longer clear the trading fee three times over, the grid
 parks instead of following price into trades that lose money slowly. Levels
 spread the same percent apart never thin, so those follow without that limit.
+Every grid placed from the window is spread by percent since 28 Dec 2026, so
+this reaches only grids placed before then and an automation's Grid step.
 
 ## Pairing an old buy out with every sale
 
@@ -1089,7 +1092,9 @@ with buys at $80, $90, $100 and $110, a 9.09% gap off $110.
 - **At 5%:** each step is $5.50, so the buys become $93.50, $99, $104.50 and
   $110. The range runs $93.50 to $115.50.
 - **On a selling grid** rung 1 is the lowest sell, and the rest spread upward.
-- **Percent spacing** reads the gap as the step from one rung to the next.
+- **Percent spacing** reads the gap upward, as how far each rung sits above
+  the one below it. A grid placed with a 15% gap shows 15 here (Tyler, 28 Dec
+  2026).
 - **It locks with the rest of Slices** once any level holds coin.
 - **The server works the new range out itself**, from the grid's own prices,
   through `gridRangeForGap` in `src/lib/trade/grid.ts`. The window only sends
@@ -1157,13 +1162,17 @@ rather than a hand; the paragraph above says why the rule must measure from
 the range's edge.
 
 **Moving the whole grid takes a dragged stop with it.** The DRAG GRID bar
-shifts the top and the bottom by the same dollars, and a stop dragged to a
-price is a plain price, so it shifts by those same dollars too. Take a grid
-running $110 down to $90 with the stop dragged to $85. Moved down to $100 and
-$80, its stop lands at $75, still the $5 under the range that the hand chose.
-A stop left behind at $85 would be sitting inside the moved range, where an
+moves the top and the bottom by the same percent, and a stop dragged to a
+price is a plain price, so it moves by that percent too. Take a grid
+running $110 down to $90 with the stop dragged to $81, 10% under the range.
+Moved down 20% to $88 and $72, its stop lands at $64.80, still 10% under.
+A stop left behind at $81 would be sitting inside the moved range, where an
 ordinary dip closes the grid. The line follows the pointer while the grid is
 being dragged, so what is drawn is what is saved.
+
+Until 28 Dec 2026 the bar moved everything by the same dollars. A grid with a
+16% gap dragged from $37 up to $62 kept its height in dollars, and its real gap
+shrank to about 6%. Tyler chose the percent on that day.
 
 **Dragging one edge does not move the stop.** That drag changes how wide the
 range is rather than where the grid sits, so a stop put somewhere by hand stays
@@ -1334,7 +1343,7 @@ position's blue Entry pill at a glance.
 
 Each card on the window prints its answer on the right of its own title, so a
 folded window still reads as a summary of what will be placed: Range shows the
-depth ("±5%", or "−10%" when the grid hangs under a click), while Stop loss and
+depth ("−4.76% / +5%", or "−10%" when the grid hangs under a click), while Stop loss and
 End Grid show their percentages. A dash means that card's numbers do not make
 sense yet.
 
