@@ -9,13 +9,12 @@ import { DROP_TIME } from "@/components/travel/use-day-times"
 import { useLongPress } from "@/components/travel/use-long-press"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { formatMinutes } from "@/lib/travel/board"
-import type { PartRow } from "@/lib/travel/day-parts"
+import type { PartOfDay, PartRow } from "@/lib/travel/day-parts"
 import { DAY_PART_LABEL, type DayPart } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
 
 /** A part of a day's drag id: "part-drag|3|afternoon". */
 const PART_DRAG = "part-drag|"
-export type PartOfDay = { day: number; part: DayPart }
 const partDragId = ({ day, part }: PartOfDay) => `${PART_DRAG}${day}|${part}`
 
 /** The part of a day being dragged, or null when it is anything else. */

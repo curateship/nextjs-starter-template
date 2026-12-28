@@ -47,6 +47,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { useBrowserChoice } from "@/lib/travel/browser-choice"
 import { readHiddenParts } from "@/lib/travel/card-parts"
+import { partNow } from "@/lib/travel/day-parts"
 import { COMPACT_CARDS_KEY, HIDDEN_CARD_PARTS_KEY, SLIM_REPEATS_KEY, TRIP_VIEW_KEY } from "@/lib/travel/panel-keys"
 import {
   daysDescribed,
@@ -98,7 +99,7 @@ const showToday = tickedRowRef('[data-slot="scroll-area-viewport"]')
  * the UI standard's order: the "N selected" button while cards are ticked,
  * Mass select, the search, Show or hide Ideas, Filter (by type, task part
  * 17), Views, then "+ Add" (New activity, Paste a booking, Add to calendar).
- * The ⋮ after the tabs holds the bin. Compact cards and Fold all days float
+ * The ⋮ after the tabs holds the bin. Compact cards and the fold buttons float
  * at the board's bottom right.
  */
 export function SchedulePanel({
@@ -120,6 +121,7 @@ export function SchedulePanel({
   // The trip's day that is today, which every list of days marks (Travel polish 4, part 5).
   const today = todaysDay(trip)
   const layout = useBoardLayout(trip.id, trip.days, today, landOn ?? null)
+  const listsTimes = Array.from({ length: trip.days }, (_, index) => index + 1).some((day) => layout.showsTimes(day))
   const newActivity = useNewActivity(showLanded)
   // A trip just made with "Fill it with a first plan" opens on its drafted plan (Travel features part 7).
   const [windowOpen, setWindowOpen] = React.useState<"bin" | "saved" | "paste" | "links" | "draft" | "gaps" | "ideas" | "calendar" | null>(
@@ -694,7 +696,7 @@ export function SchedulePanel({
       ) : view === "photos" ? (
         <TripPhotosView activities={shown} repeats={shownRepeats} jump={dayJump} />
       ) : (
-        // The board fills the panel; its two fold buttons float at its bottom right.
+        // The board fills the panel; its fold buttons float at its bottom right.
         <div className="relative flex min-h-0 flex-1 flex-col">
           <DayBoard
             activities={inReach}
@@ -750,6 +752,10 @@ export function SchedulePanel({
             onFoldAll={layout.toggleFoldAll}
             slimRepeats={slimRepeats === "on"}
             onSlimRepeats={repeats.cards.length ? () => setSlimRepeats(slimRepeats === "on" ? "off" : "on") : undefined}
+            tripIsOn={today !== null}
+            timesFolded={layout.isOnlyPartOpen(partNow(trip))}
+            // Which part it is now is read at the click, since the page can have been open since the morning.
+            onFoldTimes={listsTimes ? () => layout.toggleAllPartsBut(partNow(trip)) : undefined}
           />
         </div>
       )}

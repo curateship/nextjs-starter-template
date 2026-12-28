@@ -91,6 +91,50 @@ describe("a heading for each part of a day (parts 87 and 88)", () => {
     expect([rows(1)[0], rows(2)[0], rows(3)[0]]).toEqual(["Morning", "Morning", "Morning"])
   })
 
+  it("folds every part but the one it is now from the Board's corner, and opens them all again (Misc 2)", async () => {
+    const at = (hour: number, minute = 0) => vi.useFakeTimers({ now: new Date(2026, 11, 28, hour, minute), toFake: ["Date"] })
+    at(11, 50)
+    const trip = { ...TEN_TO_TWO, days: 2, startDate: todayIn(null) }
+    openPanel([LUNCH], { trip })
+    await click("Fold all times except now")
+    expect(rows(1)).toEqual(["Morning", "10:00 AM", "11:00 AM", "Afternoon, 1 activity, 1h free"])
+    expect(rows(2)).toEqual(["Morning, 2h free", "Afternoon, 2h free"])
+    // Remembered, and a day added later is folded too.
+    reload()
+    openPanel([LUNCH], { trip: { ...trip, days: 3 } })
+    expect(rows(3)).toEqual(["Morning, 2h free", "Afternoon, 2h free"])
+    // Left open past noon, the page's next click goes by the time it is then.
+    at(12, 5)
+    await click("Unfold all times")
+    expect(rows(1)).toEqual(["Morning, 2h free", "Afternoon", "Lunch", "1:00 PM"])
+    await click("Unfold all times")
+    expect([rows(1), rows(2), rows(3)].map((each) => each.length)).toEqual([6, 6, 6])
+  })
+
+  it("goes by the trip's own clock, and folds every part of a trip that isn't on (Misc 2)", async () => {
+    // 11:00 PM on the 28th in Tokyo.
+    vi.useFakeTimers({ now: new Date("2026-12-28T14:00:00Z"), toFake: ["Date"] })
+    const hours = { ...DEFAULT_TRIP_HOURS, from: "20:00", to: "23:00", step: 60 as const }
+    openPanel([], { trip: { hours, days: 2, startDate: "2026-12-27", timeZone: "Asia/Tokyo" } as never })
+    await click("Fold all times except now")
+    expect(rows(1)).toEqual(["Evening, 1h free", "Night, 2h free"])
+    expect(rows(2)).toEqual(["Evening, 1h free", "Night", "9:00 PM", "10:00 PM"])
+    reload()
+    window.localStorage.clear()
+    openPanel([LUNCH], { trip: TEN_TO_TWO })
+    await click("Fold all times")
+    expect([1, 2, 3].map((day) => rows(day).length)).toEqual([2, 2, 2])
+  })
+
+  it("shows that button on a phone, and only while a day lists its times (Misc 2)", async () => {
+    screenIs.phone = true
+    openPanel([LUNCH], { trip: TEN_TO_TWO })
+    expect(button("Fold all times")).toBeTruthy()
+    await click("More for this trip")
+    await click("Hide times")
+    expect(document.body.querySelector('[aria-label="Fold all times"]')).toBeNull()
+  })
+
   it("counts a repeat, and has no headings with the times hidden", async () => {
     openPanel([LUNCH], { trip: TEN_TO_TWO, page: { repeats: [repeat("Video")] } as never })
     await click("Day 1, Afternoon")

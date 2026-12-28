@@ -400,7 +400,7 @@ second line when they don't fit.
   length alone. It is
   remembered in this browser. Compact cards and Fold all days float together
   at the board's bottom right (Tyler, 3 Nov 2026: "Move the 2 fold icons to
-  the bottom right of the canvas").
+  the bottom right of the canvas"), with Fold all times except now between them.
 - **Mass select** is the Select button right after the search box, on the
   Board and List tabs, and first in a card's right-click menu (Tyler, 16 Nov
   2026: "move the mass select and search outside"; from 6 to 16 Nov it sat in
@@ -627,6 +627,14 @@ this browser, not on the account.
   day's hours with nothing in it has no heading.
   - Right-click it, or press and hold, for Fold every morning and Open every
     morning. A day added later follows it.
+  - **Fold all times except now** is a button at the Board's bottom right (Tyler, 28 Dec
+    2026: "collapse all time toggles except for the currant one"). It folds every part of
+    every day, and leaves open the part of today that it is right now, on the trip's own
+    clock. Another click, now Unfold all times, opens them all.
+    - Which part it is now is read at each click. Nothing folds or opens by itself when
+      morning turns to afternoon; the next click leaves Afternoon open instead.
+    - On a trip that isn't on, it is Fold all times, and none is left open.
+    - It shows on a phone too, and not while every day's times are hidden.
   - A card let go on a folded part takes the first free time in it.
   - Dragging the heading to another day moves that part's cards there (see Moving
     and changing times).
