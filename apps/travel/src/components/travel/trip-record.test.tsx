@@ -64,7 +64,8 @@ describe("the picked trip's cards", () => {
   it("draws each part as a standard card straight in the panel's body, with its count", async () => {
     vi.mocked(loadTrip).mockResolvedValue(page)
     await draw(row())
-    expect(titles()).toEqual(["Details", "Itinerary · 2", "Photos · 1", "Notes · 1"])
+    expect(titles()).toEqual(["Details", "Itinerary", "Photos · 1", "Notes · 1"])
+    expect(cards()[1].textContent).toContain("2 days")
     expect(cards()[0].textContent).toContain("Booked")
     expect(cards()[0].textContent).toContain("family")
     expect(host.querySelector('[role="tab"]')).toBeNull()
@@ -73,7 +74,6 @@ describe("the picked trip's cards", () => {
   it("opens the trip on an activity and on a note", async () => {
     vi.mocked(loadTrip).mockResolvedValue(page)
     await draw(row())
-    press("Day1")
     press("Tea")
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { open: "tea" } }))
     press("Pack light")
@@ -83,11 +83,10 @@ describe("the picked trip's cards", () => {
   it("opens an empty day's plan on that day, and a day with cards on its first card", async () => {
     vi.mocked(loadTrip).mockResolvedValue(page)
     await draw(row())
-    press("Day2")
+    press("Tue20")
     press("Open day plan")
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { day: 2, view: "board" } }))
-    press("Day2")
-    press("Day1")
+    press("Mon19")
     press("Open day plan")
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { day: 1, view: "board", open: "tea" } }))
   })

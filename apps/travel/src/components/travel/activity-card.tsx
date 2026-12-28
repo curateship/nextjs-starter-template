@@ -7,7 +7,7 @@ import type { BlockPlace } from "@/components/travel/time-blocks"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { Input } from "@/components/ui/input"
 import type { ActivityType } from "@/lib/travel/activity-types"
-import { formatMinutes, formatTime, formatTimeRange, formatWhen } from "@/lib/travel/board"
+import { formatMinutes, formatTime, formatTimeRange } from "@/lib/travel/board"
 import { placeLine, type CardPart } from "@/lib/travel/card-parts"
 import { googleRatingLine } from "@/lib/travel/google-rating"
 import { isRepeatCard, type DrawnCard } from "@/lib/travel/repeat-cards"
@@ -87,28 +87,18 @@ export function RenameBox({ title, onSave, onClose }: { title: string; onSave: (
   )
 }
 
-export const CARD_CLASS = "grid w-full gap-1.5 rounded-lg border bg-card p-2.5 text-left text-sm shadow-xs"
+/** White, or the grey a white column gives its cards (`WHITE_FILL` in `day-column.tsx`). */
+export const CARD_CLASS = "grid w-full gap-1.5 rounded-lg border bg-(--day-card,var(--card)) p-2.5 text-left text-sm shadow-xs"
 
 /**
- * The open activity's card: a light grey fill and a stronger shadow (Tyler, 27 Dec 2026: "Replace the black border
- * with light gray bg and stronger shadow and raise it up a bit", then "Change to a lighter gray"). The grey is the
- * text colour mixed into the card, so it stands apart from today's column in both themes. Each screen adds its own lift.
+ * The open activity's card: a stronger shadow, and the lift each screen adds (Tyler, 27 Dec 2026: "stronger shadow and
+ * raise it up a bit"). In light mode it keeps the colour it has while shut (28 Dec 2026: "when selected, dont make gray
+ * go darker"). In dark mode, where a shadow barely shows, it takes a lighter grey.
  */
 export const OPEN_CARD_CLASS =
-  "bg-[color-mix(in_oklab,var(--foreground)_4%,var(--card))] shadow-lg dark:bg-[color-mix(in_oklab,var(--foreground)_18%,var(--card))] dark:shadow-black/60"
+  "shadow-lg dark:bg-[color-mix(in_oklab,var(--foreground)_18%,var(--card))] dark:shadow-black/60"
 
 const NOTHING_HIDDEN: ReadonlySet<CardPart> = new Set()
-
-/**
- * What a card of one line cuts short or leaves off, for the box that pointing
- * at it opens (Travel features 9, part 100): its whole name, its time, place
- * and cost. Null when the line already says all there is.
- */
-export function restOf(card: DrawnCard, currency: string) {
-  const more = [placeLine(card), card.costCents === null ? null : formatMoney(card.costCents, currency)]
-  if (!more.some(Boolean) && !card.durationMinutes) return null
-  return [card.title, formatWhen(card), ...more].filter((line) => line !== null)
-}
 
 /** A card this many of a day's lines tall has room for its photo under one line of words. */
 const PHOTO_LINES = 4

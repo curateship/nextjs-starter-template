@@ -15,4 +15,11 @@
  * `panel-gutter.ts` does.
  */
 export const PANEL_GUTTER = "gap-3.75 px-3.75 pt-0 pb-3.75 [--panel-gutter:0.9375rem]"
+/**
+ * Over an open card's details, whose lines turn grey 7px from the panel's
+ * sides: the same 7px under the header (Tyler, 28 Dec 2026: "should be the same
+ * padding as the sides"). `theme.css` pulls the body up 1px under a header that
+ * draws its line, which one over a picture doesn't.
+ */
+export const linesTop = (overPicture: boolean) => (overPicture ? "pt-1.75" : "pt-2")
 export const PANEL_FOOTER_PADDING = "p-3.75"

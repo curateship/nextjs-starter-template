@@ -522,7 +522,6 @@ export function TripListView({
           startDate={trip.startDate}
           actions={actions}
           massSelect={onMassSelect ? { on: selecting, onToggle: () => onMassSelect(menuActivity.id) } : undefined}
-          onOpen={() => openActivity(menuActivity.id)}
           onClose={() => setMenu(null)}
         />
       ) : null}

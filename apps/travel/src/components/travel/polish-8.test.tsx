@@ -27,7 +27,7 @@ import type { Activity, TripListRow, TripPage } from "@/lib/api/travel/trips"
 import { loadTripsOverviewFigures } from "@/lib/api/travel/trips-dashboard"
 import { getActivityTypes } from "@/lib/api/travel/types"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
-import { addDays, todayIn } from "@/lib/travel/dates"
+import { addDays, formatTripDates, todayIn } from "@/lib/travel/dates"
 import type { LandOn } from "@/lib/travel/landing"
 import { hiddenPastKey, pinnedIdeasKey } from "@/lib/travel/panel-keys"
 import type { TripSearch } from "@/lib/travel/trip-search"
@@ -603,6 +603,18 @@ it("the Trips table keeps each tab's folds in this browser (part 24)", async () 
   expect(names()).toEqual([])
   await click("Open Later")
   expect(names()).toEqual(["Kyoto"])
+})
+
+it("the Trips table has the countdown in a column of its own, beside the dates (Misc 2)", async () => {
+  const start = addDays(todayIn(null), 12)
+  const trips = [tripRow("Kyoto", { startDate: start, days: 3 }), tripRow("Someday", { startDate: null })]
+  inAddress<TripsSearch>({}, (address) => <TripsTableSection trips={trips} search={address} frame={(panels) => <>{panels.middle}</>} />)
+  await settle()
+  const cells = (row: Element) => [...row.children].map((cell) => cell.textContent)
+  expect(cells(host.querySelector("thead tr")!)).toEqual(["Trip", "Dates", "Countdown", "Days", "Status", "Rating"])
+  const rowOf = (name: string) => [...host.querySelectorAll("tbody tr")].find((row) => row.querySelector("[data-row-name]")?.textContent === name)!
+  expect(cells(rowOf("Kyoto")).slice(1, 3)).toEqual([formatTripDates(start, 3), "in 12 days"])
+  expect(cells(rowOf("Someday")).slice(1, 3)).toEqual(["No dates", ""])
 })
 
 describe("picking a card for a note (parts 15 and 25)", () => {

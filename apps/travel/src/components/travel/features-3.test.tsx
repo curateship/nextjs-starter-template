@@ -326,6 +326,7 @@ describe("the board (Travel features 3, parts 8 and 10)", () => {
               day={1}
               date={null}
               isToday={false}
+              upcoming={false}
               folded={false}
               count={0}
               onFold={() => {}}

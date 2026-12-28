@@ -17,11 +17,13 @@ import { NOT_RATED } from "@/components/travel/stars"
 import { canRate, ActivityRatingFields } from "@/components/travel/activity-rating-fields"
 import { ActivityPlaceFields, ActivityPlaceReading, hasPlaceToRead } from "@/components/travel/activity-place-fields"
 import { useBoardActions } from "@/components/travel/board-actions"
+import { OneLine } from "@/components/travel/one-line"
 import { NameInPlace, SavingInput } from "@/components/travel/saving-fields"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon, TypeChip } from "@/components/travel/type-icon"
 import { PickMenuRow, PickRow, PropertyName } from "@/components/travel/pick-rows"
 import { StartTimeField } from "@/components/travel/start-time-field"
+import { TodayChip } from "@/components/travel/today-chip"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDayPlan } from "@/components/travel/use-day-plan"
 import { useSaveActivity, type ActivityPatch } from "@/components/travel/use-save-activity"
@@ -102,17 +104,17 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
           Ideas. The tick box alone says it, with no Yes or No beside it (Tyler, 20 Dec 2026: "the "must do"
           checkmark makes no sense"). The flag, not the drawing's star, as on the card, so it isn't read as a
           rating. The whole line ticks it, and it changes on the click (Travel polish 5, part 24). */}
-      {/* The tick box stays beside its name even where the other lines put the value under it. */}
       {rows.mustDo ? <label
         htmlFor={mustDoId}
-        className={cn(PROPERTY_ROW, "grid-cols-[minmax(0,1fr)_auto] @[15rem]/details:grid-cols-[7rem_minmax(0,1fr)]", !readOnly && "cursor-pointer hover:bg-muted")}
+        className={cn(PROPERTY_ROW, !readOnly && "cursor-pointer hover:bg-muted")}
       >
         <PropertyName icon={<FlagIcon />} label="Must do" />
         <span className="flex items-center">
-          {/* Black, not the site's main colour (Tyler, 20 Dec 2026: "the must do checkbox should be black"). */}
+          {/* Black, not the site's main colour (Tyler, 20 Dec 2026: "the must do checkbox should be black"), and no
+              taller than the words on the other lines (28 Dec 2026: "the checkbox is pussing the items out"). */}
           <Checkbox
             id={mustDoId}
-            className="border-foreground data-checked:border-foreground data-checked:bg-foreground data-checked:text-background dark:data-checked:bg-foreground"
+            className="size-3.5 rounded-[4px] border-foreground data-checked:border-foreground data-checked:bg-foreground data-checked:text-background dark:data-checked:bg-foreground"
             checked={mustDo.value}
             disabled={readOnly}
             onCheckedChange={(checked) => mustDo.set(checked === true)}
@@ -124,7 +126,7 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
         icon={<CalendarIcon />}
         label="Day"
         disabled={readOnly}
-        value={activity.day === null ? "Ideas" : dayLabel(activity.day, trip.startDate, today)}
+        value={activity.day === null ? "Ideas" : <DayValue day={activity.day} />}
         selected={activity.day === null ? IDEAS : String(activity.day)}
         options={[
           { value: IDEAS, label: "Ideas" },
@@ -178,6 +180,19 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
   )
 }
 
+/** The Day line's words. Today has the green chip in place of its date, as on the Board, so it fits on one line. */
+export function DayValue({ day }: { day: number }) {
+  const dayLabel = useDayLabel()
+  const { page } = useTrip()
+  if (day !== todaysDay(page.trip)) return dayLabel(day, page.trip.startDate)
+  return (
+    <span className="flex items-center gap-1.5">
+      Day {day}
+      <TodayChip />
+    </span>
+  )
+}
+
 /** Brings back the lines a Work activity leaves out (Travel features 9, part 147). */
 export function ShowMore({ onClick }: { onClick: () => void }) {
   return (
@@ -201,7 +216,7 @@ export function TypeRow({ activity, disabled }: { activity: DrawnCard; disabled:
       label="Type"
       disabled={disabled}
       empty={!type}
-      value={type ? <TypeChip type={type} /> : "None"}
+      value={type ? <TypeChip type={type} className="max-w-full py-0 align-top" /> : "None"}
       selected={activity.typeId ?? NO_TYPE}
       options={[
         { value: NO_TYPE, label: <span className="text-muted-foreground">No type</span> },
@@ -234,13 +249,15 @@ export function DayRows({ activity }: { activity: DrawnCard }) {
         // Read only: the forecast, or what the day is usually like, then the rain at the card's hour outdoors.
         <div className={PROPERTY_ROW}>
           <PropertyName icon={<WeatherIcon />} label="Weather" />
-          <Value main={<span className="tabular-nums">{outlook.main}</span>} more={[outlook.more, rainAtHour]} />
+          <OneLine>
+            <Value main={<span className="tabular-nums">{outlook.main}</span>} more={[outlook.more, rainAtHour]} />
+          </OneLine>
         </div>
       ) : null}
       {holiday ? (
         <div className={PROPERTY_ROW}>
           <PropertyName icon={<CalendarHeartIcon />} label="Holiday" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{holiday.name}</span>
+          <OneLine>{holiday.name}</OneLine>
         </div>
       ) : null}
     </>

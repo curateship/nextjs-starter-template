@@ -80,7 +80,7 @@ export function TripCalendarView({
   /** The New activity dropdown, opened from a day's "+" already set to it. */
   newActivity: (key: string, day: number | null, trigger: React.ReactNode) => React.ReactNode
 }) {
-  const { page, typesById, openActivity, landOn, readOnly } = useTrip()
+  const { page, typesById, landOn, readOnly } = useTrip()
   const { trip } = page
   const saveTrip = useSaveTrip()
   const actions = useBoardActions()
@@ -272,7 +272,6 @@ export function TripCalendarView({
           days={trip.days}
           startDate={trip.startDate}
           actions={actions}
-          onOpen={() => openActivity(menuActivity.id)}
           onClose={() => setMenu(null)}
         />
       ) : null}

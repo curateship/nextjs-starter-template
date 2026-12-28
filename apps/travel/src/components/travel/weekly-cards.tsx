@@ -11,12 +11,9 @@ import { perWeekWords } from "@/lib/travel/repeat-words"
  */
 export function WeeklyCards({
   cards,
-  quiet,
   onMenu,
 }: {
   cards: readonly RepeatCard[]
-  /** Something is being dragged. */
-  quiet: boolean
   /** Left off with no signal. */
   onMenu?: (card: RepeatCard, at: { x: number; y: number }) => void
 }) {
@@ -28,7 +25,6 @@ export function WeeklyCards({
         <BoardCard
           key={card.id}
           activity={card}
-          quiet={quiet}
           still={readOnly}
           open={card.id === openActivityId}
           onOpen={() => openActivity(card.id)}

@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { beenHereText } from "@/lib/travel/been-here"
-import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/travel/panel-gutter"
+import { linesTop, PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/travel/panel-gutter"
 import { repeatsOf } from "@/lib/travel/repeat-cards"
 import { cn } from "@/lib/utils"
 
@@ -76,7 +76,7 @@ function OpenActivity({ activity }: { activity: Activity }) {
         action={readOnly ? undefined : <ActivityMenu activity={activity} onNotesChanged={() => setNotesRound((was) => was + 1)} />}
       />
       <ScrollArea className="relative min-h-0 flex-1" viewportClassName="h-full">
-        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
+        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, linesTop(banner !== null))}>
           {/* Task "Misc 3": the details as lines above the notes (Tyler, 20 Dec 2026: "Above the notes"), then the
               row of photos at their foot, where the Picture line was. The name is written in place in the header. */}
           <BeenHereLine activityId={activity.id} />
@@ -133,7 +133,8 @@ function BeenHereLine({ activityId }: { activityId: string }) {
   if (!visit) return null
   const [, rest] = beenHereText(visit).split(`Been here: ${visit.tripName}`)
   return (
-    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+    // Words, so they are as far from the header as from the panel's sides.
+    <p className="flex items-start gap-2 pt-2 text-sm text-muted-foreground">
       <HistoryIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
         Been here:{" "}

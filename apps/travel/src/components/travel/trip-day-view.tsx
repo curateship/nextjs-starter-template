@@ -75,7 +75,7 @@ export function TripDayView({
   actions: BoardActions
 }) {
   const dayLabel = useDayLabel()
-  const { page, repeats, typesById, openActivity, readOnly } = useTrip()
+  const { page, repeats, typesById, readOnly } = useTrip()
   const { trip } = page
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   const today = todaysDay(trip)
@@ -255,7 +255,6 @@ export function TripDayView({
           days={trip.days}
           startDate={trip.startDate}
           actions={actions}
-          onOpen={() => openActivity(menuCard.id)}
           onClose={() => setMenu(null)}
         />
       ) : null}

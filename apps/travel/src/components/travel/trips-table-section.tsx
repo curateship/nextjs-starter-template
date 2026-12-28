@@ -62,6 +62,19 @@ const STATUS_RANK = { planning: 0, booked: 1, done: 2 } as const
 
 const TAB_LABELS: Record<TripTab, string> = { upcoming: "Upcoming", past: "Past", archived: "Archived", bin: "Bin" }
 
+/**
+ * The columns after Trip, and from which width each shows, so the table never slides sideways: every one is as wide as
+ * its longest words, over a Trip of 160px. Countdown has a column of its own beside the dates (Tyler, 28 Dec 2026:
+ * "this should be its own col").
+ */
+const COLUMN = {
+  dates: "w-px max-w-none min-w-44",
+  countdown: "w-px max-w-none hidden pl-0 md:hidden @xl:table-cell",
+  status: "hidden md:hidden @2xl:table-cell",
+  days: "hidden md:hidden @min-[47rem]:table-cell",
+  rating: "hidden md:hidden @min-[53rem]:table-cell",
+}
+
 /** What a tab with no match says when another tab has one. */
 const NO_MATCH: Record<TripTab, string> = {
   upcoming: "No upcoming trips match.",
@@ -84,8 +97,8 @@ function InsideFrame({ children }: { children: (rightShut: boolean) => React.Rea
  *   as buttons of their own,
  *   never in a ⋮ (Tyler: "Search and mass select as well as bin is no longer
  *   goes into the dropdown"), and New trip, which opens the New trip window.
- * - **Table:** each trip's cover, name, destination and tags, its dates with
- *   the countdown, days, status and the average of its stars. Upcoming folds
+ * - **Table:** each trip's cover, name, destination and tags, its dates, the
+ *   countdown, days, status and the average of its stars. Upcoming folds
  *   into This month, Next month, Later and No dates, and Past by year
  *   (Travel features 6, part 16) or by country, where a trip through two has a
  *   row under each (Travel features 8, part 2). Pressing the trip
@@ -454,11 +467,13 @@ export function TripsTableSection({
       <CrmTable<Column>
         columns={[
           { key: "name", label: "Trip", column: "main", className: "min-w-40" },
-          // Wide enough for "19 to 23 Jan 2027", so the main column can't squeeze it (Travel polish part 5).
-          { key: "start", label: "Dates", column: "preview", className: "min-w-44" },
-          { key: "days", label: "Days", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-          { key: "status", label: "Status", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-          { key: "rating", label: "Rating", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
+          // As wide as its longest dates, so none is cut short.
+          { key: "start", label: "Dates", column: "preview", className: COLUMN.dates },
+          // Its order is the Dates', so its heading sorts nothing.
+          { key: "countdown", label: "Countdown", column: "preview", sortable: false, className: COLUMN.countdown },
+          { key: "days", label: "Days", column: "meta", className: COLUMN.days },
+          { key: "status", label: "Status", column: "preview", className: COLUMN.status },
+          { key: "rating", label: "Rating", column: "meta", className: COLUMN.rating },
         ]}
         sort={sort}
         direction={direction}
@@ -531,30 +546,29 @@ export function TripsTableSection({
                     >
                       {trip.country ? <CountryFlag code={trip.country} /> : null}
                       {trip.destination ? (
-                        <span className="hidden min-w-0 truncate text-xs text-muted-foreground @lg:inline">{trip.destination}</span>
+                        // Only where it takes nothing from the name.
+                        <span className="hidden min-w-0 truncate text-xs text-muted-foreground @5xl:inline">{trip.destination}</span>
                       ) : null}
                       {trip.tags.map((each) => (
-                        <Chip key={each} muted className="hidden shrink-0 @2xl:inline-flex">
+                        <Chip key={each} muted className="hidden shrink-0 @5xl:inline-flex">
                           {each}
                         </Chip>
                       ))}
                     </MainCell>
-                    <TableCell column="preview" className="min-w-44">
-                      <span className="grid">
-                        <span className="truncate">{formatTripDates(trip.startDate, trip.days) ?? <span className="text-muted-foreground">No dates</span>}</span>
-                        {trip.deletedAt ? (
-                          <span className="text-xs text-muted-foreground"><BinGoesLine deletedAt={trip.deletedAt} /></span>
-                        ) : trip.startDate ? (
-                          <span className={cn("text-xs text-muted-foreground", countdown(trip) === "on now" && "font-medium text-foreground")}>
-                            {countdown(trip)}
-                          </span>
-                        ) : null}
-                      </span>
+                    <TableCell column="preview" className={COLUMN.dates}>
+                      {formatTripDates(trip.startDate, trip.days) ?? "No dates"}
                     </TableCell>
-                    <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @2xl:table-cell">
+                    <TableCell column="preview" className={COLUMN.countdown}>
+                      {trip.deletedAt ? (
+                        <BinGoesLine deletedAt={trip.deletedAt} />
+                      ) : trip.startDate ? (
+                        <span className={cn(countdown(trip) === "on now" && "font-medium text-foreground")}>{countdown(trip)}</span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell column="mutedMeta" className={cn("tabular-nums", COLUMN.days)}>
                       {trip.days}
                     </TableCell>
-                    <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+                    <TableCell column="preview" className={COLUMN.status}>
                       <Chip muted>
                         <span className="inline-flex items-center gap-1.5">
                           <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TRIP_STATUS_DOT[trip.status])} />
@@ -562,7 +576,7 @@ export function TripsTableSection({
                         </span>
                       </Chip>
                     </TableCell>
-                    <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
+                    <TableCell column="mutedMeta" className={COLUMN.rating}>
                       <RatingValue rating={trip.rating} />
                     </TableCell>
                   </CrmTableRow>

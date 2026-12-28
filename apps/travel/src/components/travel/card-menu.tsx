@@ -15,7 +15,6 @@ import {
   ListChecksIcon,
   LockIcon,
   LockOpenIcon,
-  PanelRightOpenIcon,
   RepeatIcon,
   SplitSquareVerticalIcon,
   Trash2Icon,
@@ -69,10 +68,12 @@ const LIST_HEIGHT = "max-h-[min(20rem,calc(var(--radix-dropdown-menu-content-ava
  * `task-right-click.tsx`: Mass select first, as Project's rows start (the
  * Admin 3 panel design, Tyler, 6 Nov 2026). The rows with an arrow open a list
  * of their own in the same menu, with a way back: Copy to days, Move to day,
- * Set a time and Set length (Travel features 9, stage 4). On a phone a long
- * press opens it too, which is how a card moves between days there (task part
- * 46). Delete is under the rows, not among them, so a short window never hides
- * it (Tyler, 27 Dec 2026: "right click is missing delete").
+ * Set a time and Set length (Travel features 9, stage 4). No row opens the
+ * card, which a click does (Tyler, 28 Dec 2026: "remove the open link"). On a
+ * phone a long press opens the menu too, which is how a card moves between
+ * days there (task part 46). Delete is under the rows, not among them, so a
+ * short window never hides it (Tyler, 27 Dec 2026: "right click is missing
+ * delete").
  */
 export function CardMenu({
   at,
@@ -81,7 +82,6 @@ export function CardMenu({
   startDate,
   actions,
   massSelect,
-  onOpen,
   onClose,
 }: {
   at: { x: number; y: number }
@@ -91,7 +91,6 @@ export function CardMenu({
   actions: BoardActions
   /** Turned on from here, this card starts ticked. Only where the board has Mass select. */
   massSelect?: { on: boolean; onToggle: () => void }
-  onOpen: () => void
   onClose: () => void
 }) {
   const { page: trip } = useTrip()
@@ -218,10 +217,6 @@ export function CardMenu({
                     <DropdownMenuSeparator />
                   </>
                 ) : null}
-                <DropdownMenuItem onSelect={onOpen}>
-                  <PanelRightOpenIcon className="size-4" />
-                  Open
-                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void actions.duplicate(activity)}>
                   <CopyIcon className="size-4" />
                   Duplicate

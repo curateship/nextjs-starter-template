@@ -286,13 +286,18 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
       time the dashboard is opened with a signal.
     - A flag shows as two letters, such as "JP", on a computer whose own letters
       have no flags, which is Windows.
-  - Dates, with a countdown under them ("in 12 days", "on now", "ended
-    yesterday"). "No dates" sorts last whichever way. The column is never
+  - Dates, always whole. "No dates" sorts last whichever way. The column is never
     narrower than "19 to 23 Jan 2027".
+  - Countdown, a column of its own (Tyler, 28 Dec 2026: "this should be its own col"):
+    "in 12 days", "on now" or "ended yesterday". It isn't sorted by, since Dates is the
+    same order.
   - Days and Status, which has the same coloured dot as the right panel.
   - Rating: the average of the stars given to the trip's cards, such as 4.3,
     or "Not rated", the same words as the right panel. Every rating in Travel
     draws one yellow star (`stars.tsx`).
+  - The table never slides sideways. As it gets narrower it drops the place and
+    tags beside the name, then Rating, Days, Status and Countdown. A phone shows the
+    trip alone. The widths are in `COLUMN` in `trips-table-section.tsx`.
   - A cover picture whose address no longer loads shows the plane, as the
     right panel does (`cover-image.tsx`).
 - **Pressing a row** shows its trip on the right, and pressing the row already
@@ -372,30 +377,27 @@ over a row of three tabs, and the panel's own text sizes went with it.
     and the rating.
   - **Repeats** come first in the plan, each one once with its days and time
     ([Repeat activities](repeat-activities.md)).
-  - **Itinerary,** with how many days: each day as a 32px tile ("reduce the
-    calender icon by 20%", from 40px) with its number, its date with the day's
-    own description under it ("add trip discription here"; the words written in
-    the day's heading on the board, such as "Asakusa and the bay"), how many
-    activities it has (or Free) in a grey chip beside the date ("move the
-    activities here and style it in a chip"), and an arrow. The date always
-    shows whole; where the panel is too narrow for both, the chip drops under
-    the date rather than cut the date to its first letter. On a trip that is on
-    now, today's day reads "Wed 12 Mar · Today" and starts unfolded.
-    - Pressing a day folds open its activities in place, and pressing it
-      again folds them away (Tyler, 12 Nov 2026: "dont link the days to the
-      trip page. Just open a toggle to show the title of the activities, its
-      icon and time of day").
-    - An open day is a light grey band running to the card's edges, with no
-      margin or rounded corners ("dont make the toggle open into a card with
-      outer paddings like that"), otherwise drawn from his picture ("style it
-      like this"). Its tile turns light blue.
-    - Each activity shows its picture, or its first other photo, or its
-      type's icon when it has neither or the picture no longer loads. Then its name, and its time: a timed
-      card's start, such as 8:10 AM, or its part of the day, such as Morning.
-    - An activity opens on the trip page ("clicking on the activity links to
-      the activity page"). "Open day plan" at the band's foot always opens the
-      Board on that day, through `?day=`, with the day's first card open when it
-      has one.
+  - **Itinerary,** a week at a time, as Tyler drew it on 28 Dec 2026 ("Revamp ui"). It
+    took the place of a list of every day, which was 105 rows on a trip of 105 days.
+    The heading has the number of days at its far right, left off where the panel is
+    too narrow for it. The code is `src/components/travel/trip-itinerary.tsx`.
+    - "Week 1 of 15" has an arrow back and an arrow on. An arrow keeps the weekday,
+      stops at the trip's first and last day, and is greyed out at either end. A trip
+      of one week has no such line.
+    - The week starts on a Monday, as on the Board, with room left for the days before
+      the trip. Each day has its weekday over its date. The picked one is filled in
+      blue, and a dot means the day has an activity. A day with only repeats has none.
+      At the panel's narrowest the weekday is one letter. A trip with no dates reads
+      "Day" over 1, 2, 3.
+    - It opens on today when the trip is on now, and on Day 1 otherwise. Today's date
+      is blue while another day is picked.
+    - Under the week is the picked day: its date and its day number, its own description
+      from the Board, then each activity with its start time or its part of the day. Today
+      reads "Day 2" and the green Today chip in place of its date, as on the Board. A day
+      with none reads "Nothing planned".
+    - An activity opens on the trip page ("clicking on the activity links to the
+      activity page"). "Open day plan" always opens the Board on that day, through
+      `?day=`, with the day's first card open when it has one.
   - **Photos,** with how many: every photo on the trip's cards, each picture once. A photo
     opens the trip on its card.
   - **Notes,** with how many: the trip's notes, pinned first with a pin. A note opens the
@@ -411,7 +413,7 @@ over a row of three tabs, and the panel's own text sizes went with it.
 Tyler, 3 Nov 2026: "A Bin tab".
 
 - **What it holds:** deleted trips, for 30 days, with everything on them.
-  Each reads "Goes for good 3 Dec" under its dates, on the reader's own clock,
+  Each reads "Goes for good 3 Dec" beside its dates, in the Countdown column, on the reader's own clock,
   as a place in Places' Bin does.
 - **Delete** moves a trip there at once, without asking, because the Bin can
   bring it back.

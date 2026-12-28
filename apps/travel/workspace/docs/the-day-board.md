@@ -131,14 +131,12 @@ second line when they don't fit.
   time clears the part. A card moved to Ideas by Mass select, from the bin or
   with its day keeps its time and drops its part; dragging one there keeps
   both.
-- **The open activity's card** has a light grey fill, a stronger shadow and 2px
-  of lift, but for one right beside another card (Tyler, 27 Dec 2026: "Replace the black border with light gray bg and
-  stronger shadow and raise it up a bit", then "Change to a lighter gray"). It
-  moves nothing around it. The grey
-  is the text colour mixed into the card (`OPEN_CARD_CLASS` in
-  `activity-card.tsx`), so it stays apart from a ticked card and from today's
-  column in light and dark. The Day tab's open block looks the same, with 1px
-  of lift, because its blocks touch.
+- **The open activity's card** has a stronger shadow and 2px of lift, but for one right
+  beside another card (Tyler, 27 Dec 2026: "stronger shadow and raise it up a bit"). It
+  moves nothing around it. In light mode it keeps the color it has while shut (Tyler, 28
+  Dec 2026: "when selected, dont make gray go darker"). In dark mode, where a shadow barely
+  shows, it takes a lighter grey (`OPEN_CARD_CLASS` in `activity-card.tsx`). The Day tab's
+  open block looks the same, with 1px of lift, because its blocks touch.
 - **Free time.** With the times hidden (see The times), between two timed cards a line reads "1h 30m free" when the
   first card has a length and the gap is 15 minutes or more. An overlap is said
   there too (see Moving and changing times). With Google on and both places picked from Google, the line
@@ -206,11 +204,12 @@ second line when they don't fit.
   (`src/components/travel/use-trip-refresh.ts`). The Calendar's cards hold the
   same way.
 - **Right-click a card** (or press and hold on a phone) for Mass select first,
-  on the Board tab ("Hide select" while on), then Open, Duplicate, Copy to days,
+  on the Board tab ("Hide select" while on), then Duplicate, Copy to days,
   Move to day, Set a time, Set length, Lock time, Split in two, Mark done, Mark must do ("Mark not must do" on one that has it), Save
   to saved places, and Delete, which stays in sight when a short window makes the
   rows over it scroll (Tyler, 27 Dec 2026: "right click is missing delete"). The cards on the Calendar and Day tabs have the
-  same menu without Mass select, and none with no signal.
+  same menu without Mass select, and none with no signal. No row opens the card,
+  which a click does (Tyler, 28 Dec 2026: "remove the open link").
 - **Move to day** opens its list on the day the card is on, with a tick beside
   it. Clicking that day changes nothing. A day where the card's time is taken says
   "1:00 PM taken", and can still be picked (Travel features 9, part 71).
@@ -432,6 +431,14 @@ second line when they don't fit.
   light one every day has (Tyler, 23 Dec 2026: "replace this border on
   selected date with a shadow bg and raise affect"). The dark border is only
   on the activity that's open.
+- **Today and the days still to come are white** in light mode, and the days gone by are a
+  light grey (Tyler, 28 Dec 2026: "upcomming days bg should be white"). Every day of a
+  trip with no dates is white. Ideas keeps the grey. In dark mode a day keeps
+  its grey once it is over.
+- **Cards on a white day are a very faint grey** in light mode, since white ones were lost
+  on it (Tyler, 28 Dec 2026: "make bg faint gray color", then "card bg should be even
+  lighter"). Ticked, a card is a step darker. Pointed at or open, it isn't.
+  Cards on a grey day are white. Both are `WHITE_FILL` in `day-column.tsx`.
 - **Opening on an activity.** When the trip page loads with an activity open,
   after a click on the Trips dashboard (an Itinerary row, a Must do row, a
   photo or a map pin) or a reload, the board lists that activity's day and
@@ -627,8 +634,12 @@ this browser, not on the account.
   block to fill the time instead"). 4 hours are 8 half-hour lines, and a card with no length
   has an hour's 2. Time past the day's hours counts, up to midnight. A card with more to show
   than its time has room for is taller.
+  - **A card little taller than its words** has them in the middle, with the same room above
+    and below (Tyler, 28 Dec 2026: "why is the bottom padding bigger than top"): a one-line card
+    of up to an hour, and a full one of up to an hour and a half. A longer card has its name at
+    the top, and the room under it is its length.
   - **Cards at the same time sit side by side,** each where its own time is, as on the Day tab.
-    They show the name over the start time, and pointing at one shows the rest. They are under
+    They show the name over the start time, and a click opens the rest. They are under
     the part of the day the first of them starts in.
   - **Pull a card's top or foot** with the mouse to start or end it on another of the day's times
     (Tyler, 27 Dec 2026: "I want to hover over the edge and drag the activity up and down to fill
@@ -659,7 +670,8 @@ this browser, not on the account.
 - **Times on one day only:** a day's ⋮ has Hide times on this day, or Show times on
   this day while they are hidden. Hide times and Show times in the header's ⋮ set
   every day again.
-- **Saturday and Sunday** are a touch darker than the other days, in light and dark mode.
+- **Saturday and Sunday** are a touch darker than the other days: every one in dark mode, and
+  the ones gone by in light mode, where a day still to come is white.
   Today still stands out most. The first grey was too dark (Tyler, 27 Dec 2026: "why does
   these 2 days have dark bg color"), so it is now much closer to the other days'.
 - **A day's name, hours and bar stay at the top** as a long day is scrolled, and the
@@ -688,10 +700,9 @@ this browser, not on the account.
   It holds for every trip in this browser. A card's name, time and warnings always
   show. Place is the place's name, or its address when the card is called after it.
   Compact cards leaves all five off at once, so the button goes while it is on.
-- **Pointing at a one-line card** for half a second, a slim repeat or a compact card,
-  opens a small box with its whole name, time, place and cost. A card whose line already
-  says everything has none. It never opens during a drag, and on a phone a tap opens the
-  activity.
+- **Pointing at a card** shows its Done tick and nothing else (Tyler, 28 Dec 2026: "when
+  hover over remove these ui"). It doesn't turn darker, and no box opens with its name and
+  time. A click opens the activity, which has everything a one-line card leaves off.
 - **Date first** in the header's ⋮ turns "Day 8 · Mon 28 Dec" round to "Mon 28 Dec · Day
   8" in headings and in every list of days. It is off at first and is on every tab, for
   a trip with dates. Today's heading reads "Day 7 [Today]" either way.
@@ -754,7 +765,8 @@ them.
   - The top one says "From 7:00 AM" as it moves, and starts no earlier than midnight. The
     bottom one says "Until 10:00 PM", and goes no further than the next midnight.
   - Letting go saves the day's own hours. At least one time stays.
-  - They show while the day is pointed at.
+  - Nothing is drawn until one is pulled (Tyler, 28 Dec 2026: "when hover over remove these
+    ui"). The pointer turns into an up and down arrow there, as on a card's edges.
   - A phone and the keyboard use Hours.
 - **The code:** which hours a day has is `hoursOfTrip` in `src/lib/travel/day-times.ts`. A
   day's own are in `travel_trips.day_info`, saved by `setDayHours` in

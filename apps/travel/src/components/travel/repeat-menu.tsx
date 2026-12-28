@@ -7,7 +7,6 @@ import {
   CircleCheckIcon,
   LockIcon,
   LockOpenIcon,
-  PanelRightOpenIcon,
   SquareStackIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -69,7 +68,6 @@ function RepeatMenu({
   onDelete: () => void
   onClose: () => void
 }) {
-  const { openActivity } = useTrip()
   const [addingTo, setAddingTo] = React.useState(false)
   const { repeat, run } = card
   const setDay = (patch: Parameters<typeof actions.setDays>[2]) => void (run && actions.setDays(repeat.id, [run], patch))
@@ -95,11 +93,6 @@ function RepeatMenu({
         ) : (
           <>
             <DropdownMenuLabel className="truncate">{card.title}</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => void openActivity(card.id)}>
-              <PanelRightOpenIcon className="size-4" />
-              Open
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
             {run ? (
               <>
                 <DropdownMenuItem onSelect={() => setDay({ done: !card.done })}>

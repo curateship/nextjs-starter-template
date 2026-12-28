@@ -1,7 +1,7 @@
 import * as React from "react"
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
 
-import { ActivityCardContent, restOf } from "@/components/travel/activity-card"
+import { ActivityCardContent } from "@/components/travel/activity-card"
 import { BoardCard } from "@/components/travel/board-card"
 import { TIME_LINE } from "@/components/travel/day-times"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
@@ -41,7 +41,6 @@ export function DoneRepeats({
               activity={card}
               slim
               still
-              rest={restOf(card, page.trip.currency)}
               open={card.id === openActivityId}
               onOpen={() => openActivity(card.id)}
               onMenu={onMenu && ((at) => onMenu(card, at))}
