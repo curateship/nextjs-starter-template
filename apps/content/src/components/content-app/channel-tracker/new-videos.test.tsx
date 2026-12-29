@@ -8,19 +8,22 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 
 const api = vi.hoisted(() => ({
   loadNewVideos: vi.fn(),
+  loadNewVideoFigures: vi.fn(),
   loadNewVideosState: vi.fn(),
   getAllNewVideos: vi.fn(),
   saveDailyNewVideos: vi.fn(),
 }))
 vi.mock("@/lib/api/content-app/channel-tracker", () => ({ ...api, getTrackerErrorMessage: (error: Error) => error.message }))
+vi.mock("@/lib/api/viral/viral-vault", () => ({ saveToVaultFn: vi.fn() }))
 vi.mock("@/lib/api/content-app/ig-tracker", () => ({ getIgTrackerErrorMessage: (error: Error) => error.message }))
 const go = vi.hoisted(() => ({ navigate: vi.fn(), setListSearch: vi.fn(), setOpen: vi.fn() }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => go.navigate }))
 vi.mock("@/lib/nav/list-search", async (original) => ({ ...(await original<object>()), useListSearchNavigate: () => go.setListSearch, useOpenRecord: () => go.setOpen }))
 vi.mock("@/components/content-app/list-header", () => ({
-  ListHeader: ({ tabs, primary }: { tabs: React.ReactNode; primary: React.ReactNode }) => (
+  ListHeader: ({ tabs, filter, primary }: { tabs: React.ReactNode; filter: React.ReactNode; primary: React.ReactNode }) => (
     <header>
       {tabs}
+      {filter}
       {primary}
     </header>
   ),
@@ -28,9 +31,10 @@ vi.mock("@/components/content-app/list-header", () => ({
 vi.mock("@/components/content-app/channel-tracker/tally-screen", () => ({ BackToList: () => <button type="button">Back to projects</button> }))
 vi.mock("@/components/shared/three-panels", () => ({ PanelReopenButton: () => null }))
 vi.mock("@/components/crm/record-frame", () => ({
-  RecordFrame: ({ title, footer }: { title: string; footer: React.ReactNode }) => (
+  RecordFrame: ({ title, body, footer }: { title: string; body: React.ReactNode; footer: React.ReactNode }) => (
     <aside>
       {title}
+      {body}
       {footer}
     </aside>
   ),
@@ -41,10 +45,11 @@ import { NewVideos } from "@/components/content-app/channel-tracker/new-videos"
 import { VideoPopupProvider } from "@/components/content-app/channel-tracker/video-player"
 import { useProjectReads } from "@/components/content-app/channel-tracker/project-reads"
 import { newAtLastRead, minuteOfTimeBox, clockWords, timeBoxValue } from "@/lib/content-app/channel-tracker/new-videos"
-import { readToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { readToolSearch, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 beforeAll(() => {
+  Element.prototype.scrollIntoView ??= () => undefined
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -59,6 +64,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   api.loadNewVideosState.mockResolvedValue({ reading: 0, failed: [], daily: null })
   api.loadNewVideos.mockResolvedValue({ total: 2, videos: [video("a1", "Rain walk", "Alpha"), video("b1", "Night walk", "Beta", "short")] })
+  api.loadNewVideoFigures.mockResolvedValue({ money: { unpaidViews: 200, monetized: true, dollars: 4 }, outlier: 1.4 })
 })
 afterEach(() => {
   act(() => root?.unmount())
@@ -82,12 +88,14 @@ const video = (id: string, title: string, channel: string, kind = "long") => ({
   channel: { tallyId: `t-${channel}`, title: channel, avatarUrl: null, lastReadAt: "2026-12-21T08:00:00.000Z", readBeforeAt: null as string | null },
 })
 
-function Page({ open, q, onRead = () => undefined }: { open?: string; q?: string; onRead?: () => void }) {
+function Page({ open, q, filters, onRead = () => undefined }: { open?: string; q?: string; filters?: Pick<ToolSearch, "channel" | "vkind" | "since">; onRead?: () => void }) {
   const reads = useProjectReads("yt-channel", "walks", onRead)
   return (
     <NewVideos
-      search={{ tool: "yt-channel", project: "walks", feed: "new", open, q }}
+      search={{ tool: "yt-channel", project: "walks", feed: "new", open, q, ...filters }}
       projectId="walks"
+      projects={[]}
+      channels={[{ id: "t-Alpha", title: "Alpha" }, { id: "t-Beta", title: "Beta" }]}
       frame={(({ middle, right }: { middle: React.ReactNode; right: { content: React.ReactNode } }) => [<main key="m">{middle}</main>, <div key="r">{right.content}</div>]) as never}
       reads={reads}
       version={0}
@@ -135,6 +143,107 @@ describe("a project's New videos tab (Misc 10)", () => {
     await mount(<Page />)
     expect(document.querySelector("main")?.textContent).toMatch(/Rain walk.*Alpha.*Night walk.*Beta/)
     expect(go.setListSearch).toHaveBeenCalledWith({ open: "a1" })
+  })
+
+  const figures = () => Object.fromEntries([...document.querySelectorAll("aside dl > div")].map((each) => [each.querySelector("dt")?.textContent, each.querySelector("dd")?.textContent]))
+
+  it("shows a video with the panel its channel's tally has, all eight figures of it (Misc 15)", async () => {
+    await mount(<Page open="a1" />)
+    expect(api.loadNewVideoFigures).toHaveBeenCalledWith("t-Alpha", "a1")
+    expect(figures()).toEqual({ Views: "1.2k", Likes: "1", Comments: "0", Length: "2 minutes", "Against the usual": "1.4x usual", Earned: "$4.00", "Paid views": "1k", "Unpaid views": "200" })
+    expect(document.querySelector("aside")?.textContent).toMatch(/Save to Vault.*Open on YouTube.*Open tally/)
+  })
+
+  it("says why the figures are missing: too few videos, no CPM, or a read that failed and can be tried again", async () => {
+    api.loadNewVideoFigures.mockResolvedValueOnce({ money: { unpaidViews: 0, monetized: true, dollars: null }, outlier: null })
+    await mount(<Page open="a1" />)
+    expect(figures()).toMatchObject({ "Against the usual": "Too few videos to say", Earned: "-" })
+    expect(document.querySelector("aside")?.textContent).toContain("Open the tally and type a CPM")
+    act(() => root?.unmount())
+    host?.remove()
+    api.loadNewVideoFigures.mockRejectedValueOnce(new Error("It broke."))
+    await mount(<Page open="a1" />)
+    expect(figures()).toMatchObject({ Views: "1.2k", "Against the usual": "-", Earned: "-" })
+    expect(document.querySelector("aside")?.textContent).toContain("It broke.")
+    await click([...document.querySelectorAll("aside button")].find((each) => /try again|retry/i.test(each.textContent ?? "")) as HTMLElement)
+    expect(figures()).toMatchObject({ Earned: "$4.00" })
+  })
+
+  const heading = (name: string) => document.querySelector(`main th [aria-label="${name}"]`) as HTMLElement
+  const lastOrder = () => api.loadNewVideos.mock.lastCall?.[1].order
+
+  it("sorts by each heading, keeps the sort in this browser, and leaves the grid newest first (Misc 15)", async () => {
+    localStorage.setItem("content-new-videos-layout", "list")
+    await mount(<Page open="a1" />)
+    expect(lastOrder()).toEqual({ sort: "posted", direction: "desc" })
+    await click(heading("Posted"))
+    expect(lastOrder()).toEqual({ sort: "posted", direction: "asc" })
+    await click(heading("Video"))
+    expect(lastOrder()).toEqual({ sort: "title", direction: "asc" })
+    await click(heading("Length"))
+    expect(lastOrder()).toEqual({ sort: "length", direction: "desc" })
+    await click(heading("Views"))
+    expect(lastOrder()).toEqual({ sort: "views", direction: "desc" })
+    expect(heading("Views").closest("th")?.getAttribute("aria-sort")).toBe("descending")
+    act(() => root?.unmount())
+    host?.remove()
+    await mount(<Page open="a1" />)
+    expect(lastOrder()).toEqual({ sort: "views", direction: "desc" })
+    act(() => root?.unmount())
+    host?.remove()
+    localStorage.setItem("content-new-videos-layout", "grid")
+    await mount(<Page open="a1" />)
+    expect(lastOrder()).toEqual({ sort: "posted", direction: "desc" })
+  })
+
+  it("has the sort in the Filter too, in the list alone, as a narrow table hides Posted, and never counts it", async () => {
+    localStorage.setItem("content-new-videos-layout", "list")
+    localStorage.setItem("content-new-videos-sort", "views")
+    await mount(<Page open="a1" />)
+    await click(named("Filter"))
+    const sortRow = () => document.querySelector<HTMLElement>("#new-videos-sort")
+    expect(sortRow()?.textContent).toBe("Most viewed")
+    await act(async () => sortRow()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    const newest = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((each) => each.textContent === "Newest first")
+    await act(async () => newest?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    expect(lastOrder()).toEqual({ sort: "posted", direction: "desc" })
+    act(() => root?.unmount())
+    host?.remove()
+    localStorage.setItem("content-new-videos-layout", "grid")
+    await mount(<Page open="a1" />)
+    await click(named("Filter"))
+    expect(sortRow()).toBeNull()
+  })
+
+  it("filters from the address, counts the filters set, and Clear takes them off (Misc 15)", async () => {
+    await mount(<Page open="a1" filters={{ channel: "t-Beta", vkind: "short" }} />)
+    expect(api.loadNewVideos.mock.lastCall?.[1].filters).toEqual({ channel: "t-Beta", kind: "short", since: undefined })
+    await click(named("Filter, 2 set"))
+    const popover = document.querySelector("[data-slot=popover-content]")
+    expect(popover?.textContent).toMatch(/Channel.*Beta.*Kind.*Shorts.*Posted.*All time/)
+    await click(row("Clear"))
+    expect(go.setListSearch).toHaveBeenLastCalledWith({ channel: undefined, vkind: undefined, since: undefined })
+  })
+
+  it("says the filters found nothing, and one click takes them and the search off", async () => {
+    api.loadNewVideos.mockResolvedValue({ total: 0, videos: [] })
+    await mount(<Page q="tram" filters={{ since: "month" }} />)
+    expect(document.querySelector("main")?.textContent).not.toContain("No videos yet")
+    await click([...document.querySelectorAll("main button")].find((each) => each.textContent === "Clear search and filters") as HTMLElement)
+    expect(go.setListSearch).toHaveBeenLastCalledWith({ channel: undefined, vkind: undefined, since: undefined, q: undefined })
+  })
+
+  it("says no videos match when only filters are set, and shows a length not known yet as a dash", async () => {
+    localStorage.setItem("content-new-videos-layout", "list")
+    api.loadNewVideos.mockResolvedValueOnce({ total: 0, videos: [] })
+    await mount(<Page filters={{ vkind: "stream" }} />)
+    expect(document.querySelector("main")?.textContent).toContain("No videos match those filters.")
+    act(() => root?.unmount())
+    host?.remove()
+    api.loadNewVideos.mockResolvedValueOnce({ total: 1, videos: [{ ...video("a1", "Rain walk", "Alpha"), durationSeconds: 0 }] })
+    await mount(<Page open="a1" />)
+    expect(document.querySelectorAll("main tbody td")[2].textContent).toBe("-")
+    expect(figures().Length).toBe("-")
   })
 
   it.each(["grid", "list"])("marks only the videos the last read brought as New, in the %s", async (layout) => {
@@ -222,6 +331,13 @@ describe("its address and its times", () => {
     expect(readToolSearch({ tool: "yt-channel", project: "walks", feed: "new" })).toEqual({ tool: "yt-channel", project: "walks", feed: "new" })
     expect(readToolSearch({ tool: "yt-channel", project: "walks", feed: "channels" })).toEqual({ tool: "yt-channel", project: "walks" })
     expect(readToolSearch({ tool: "yt-channel", feed: "new" })).toEqual({ tool: "yt-channel" })
+  })
+
+  it("keeps New videos' filters on that tab alone, and drops ones it does not know", () => {
+    const filters = { channel: "t-1", vkind: "long", since: "month" }
+    expect(readToolSearch({ tool: "yt-channel", project: "walks", feed: "new", ...filters })).toEqual({ tool: "yt-channel", project: "walks", feed: "new", ...filters })
+    expect(readToolSearch({ tool: "yt-channel", project: "walks", ...filters })).toEqual({ tool: "yt-channel", project: "walks", since: "month" })
+    expect(readToolSearch({ tool: "yt-channel", project: "walks", feed: "new", channel: "a b", vkind: "clip", since: "week" })).toEqual({ tool: "yt-channel", project: "walks", feed: "new" })
   })
 
   it("calls a video new when it went up since the read before the last one, or in the last day with the daily read on", () => {

@@ -28,6 +28,7 @@ export function useNewest<Item>({
   errorMessage,
   keys,
   searched,
+  narrowed,
 }: {
   search: ToolSearch
   /** Reads the newest, as many as asked for, whose words hold the search. */
@@ -38,15 +39,27 @@ export function useNewest<Item>({
   keys: readonly unknown[]
   /** What a search looks in, "titles". */
   searched: string
+  /** The tab's own sort and filters, where it has them. */
+  narrowed?: {
+    /** The two in one word, so another choice reads the list again from its first 60. */
+    key: string
+    /** Whether a filter is set. */
+    filtered: boolean
+    /** Sorted another way than newest first. */
+    sorted: boolean
+    /** Takes the search and every filter off. */
+    onClear: () => void
+  }
 }) {
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const words = followedWords(search.tool)
   const q = search.q ?? ""
   // Read again whole with each Load more, so one that arrives meanwhile never shows twice or pushes one out.
-  const [shown, setShown] = React.useState({ q, limit: NEW_VIDEOS_PAGE })
-  const limit = shown.q === q ? shown.limit : NEW_VIDEOS_PAGE
-  const read = useLoad(async () => ({ ...(await load({ q, limit })), q }), errorMessage, { keys: [...keys, q, limit] })
+  const asked = `${q}|${narrowed?.key ?? ""}`
+  const [shown, setShown] = React.useState({ asked, limit: NEW_VIDEOS_PAGE })
+  const limit = shown.asked === asked ? shown.limit : NEW_VIDEOS_PAGE
+  const read = useLoad(async () => ({ ...(await load({ q, limit })), asked }), errorMessage, { keys: [...keys, asked, limit] })
 
   const items = read.data?.items
   const total = read.data?.total ?? 0
@@ -70,26 +83,30 @@ export function useNewest<Item>({
       setPressedId(id)
       setOpen(id)
     },
-    /** Nothing is said while another search's answer is still the one held. */
+    /** Nothing is said while another search's or filter's answer is still the one held. */
     empty:
-      read.data?.q !== q ? null : q ? (
+      read.data?.asked !== asked ? null : narrowed?.filtered ? (
+        <NoMatches words={q} noun={q ? searched : words.posts} clearLabel={q ? "Clear search and filters" : "Clear filters"} onClear={narrowed.onClear} />
+      ) : q ? (
         <NoMatches words={q} noun={searched} clearLabel="Clear search" onClear={() => setListSearch({ q: undefined })} />
       ) : (
         `No ${words.posts} yet. Add ${words.one === "account" ? "an account with Tally an account" : "a channel with Tally a channel"}, and its ${words.posts} list here.`
       ),
     foot: more ? (
       <div className="flex justify-center p-3">
-        <LoadMoreButton loading={!read.error && (items?.length ?? 0) < Math.min(limit, total)} onClick={() => setShown({ q, limit: Math.min(limit + NEW_VIDEOS_PAGE, NEW_VIDEOS_MOST) })} />
+        <LoadMoreButton loading={!read.error && (items?.length ?? 0) < Math.min(limit, total)} onClick={() => setShown({ asked, limit: Math.min(limit + NEW_VIDEOS_PAGE, NEW_VIDEOS_MOST) })} />
       </div>
     ) : total > NEW_VIDEOS_MOST ? (
       <p className="p-3 text-center text-xs text-muted-foreground">
-        The newest {NEW_VIDEOS_MOST.toLocaleString("en-US")} {words.posts}. Open {words.one === "account" ? "an" : "a"} {words.one} for its older ones.
+        {narrowed?.sorted
+          ? `The first ${NEW_VIDEOS_MOST.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${words.posts}. Search or filter to find the rest.`
+          : `The newest ${NEW_VIDEOS_MOST.toLocaleString("en-US")} ${words.posts}. Open ${words.one === "account" ? "an" : "a"} ${words.one} for its older ones.`}
       </p>
     ) : null,
     /** For the page's frame: its rows, and which panel a narrow window shows. */
     panels: {
       ids: items?.map(idOf) ?? [],
-      showMiddleFor: `${q}|new`,
+      showMiddleFor: `${asked}|new`,
       showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
     },
     /** The right panel is waiting for the first to open. */
@@ -106,6 +123,7 @@ export function NewestHeader({
   onLayout,
   showLabel,
   searchBox,
+  filter,
 }: {
   search: ToolSearch
   reads: ProjectReads
@@ -115,6 +133,8 @@ export function NewestHeader({
   /** The button that brings the right panel back, "Show the video". */
   showLabel: string
   searchBox: { name: string; label: string; placeholder: string }
+  /** The tab's Filter button, where it has one. */
+  filter?: React.ReactNode
 }) {
   const setListSearch = useListSearchNavigate()
   return (
@@ -123,6 +143,7 @@ export function NewestHeader({
         tabs={<ProjectHeading search={search} />}
         end={<PanelReopenButton side="right" label={showLabel} />}
         choices={<ContentLayoutSwitch layout={layout} onChange={onLayout} />}
+        filter={filter}
         menuLabel="More for this project"
         search={{ ...searchBox, value: search.q ?? "", onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }) }}
         massSelect={null}

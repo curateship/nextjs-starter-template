@@ -1,12 +1,12 @@
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 
-import type { ChannelReads, DailyTime, ProjectReadsState } from "@/lib/content-app/channel-tracker/new-videos"
-import type { TallyVideo } from "@/lib/content-app/channel-tracker/tally"
+import { NEWEST_FIRST, type ChannelReads, type DailyTime, type NewVideoFilters, type NewVideoSort, type ProjectReadsState } from "@/lib/content-app/channel-tracker/new-videos"
+import { moneyByVideo, videoOutlierTimes, windowStart, type TallyVideo, type VideoMoney } from "@/lib/content-app/channel-tracker/tally"
 import { siteSearchPattern } from "@/lib/pages/site-search"
 import { viralSays } from "@/lib/viral/viral"
 import { now } from "@/server/auth/security"
 import { dailyReadOf, forDueDailyReads, saveDailyRead } from "@/server/content-app/channel-tracker/daily-reads"
-import { ownedProjectId, wantedNewVideosTick } from "@/server/content-app/channel-tracker/tallies"
+import { loadTally, ownedProjectId, wantedNewVideosTick } from "@/server/content-app/channel-tracker/tallies"
 import { contentChannelTallies, contentChannelTallyRuns, contentChannelTallyVideos } from "@/server/content-app/schema"
 import { db, type CustomShellDb } from "@/server/db"
 
@@ -39,17 +39,35 @@ function channelsOf(ownerId: string, projectId: string | null) {
   )
 }
 
-/** The newest videos of every channel in the project, newest first, as many as asked for. `q` is words in the title. */
+/** A heading's sort. A length not known yet, drawn as "-", goes last either way, and equal ones go newest first. */
+function orderOf({ sort, direction }: NewVideoSort) {
+  const by = {
+    title: sql`lower(${contentChannelTallyVideos.title})`,
+    views: sql`${contentChannelTallyVideos.views}`,
+    length: sql`nullif(${contentChannelTallyVideos.durationSeconds}, 0)`,
+    posted: sql`${contentChannelTallyVideos.postedAt}`,
+  }[sort]
+  return [direction === "asc" ? sql`${by} asc nulls last` : sql`${by} desc nulls last`, desc(contentChannelTallyVideos.postedAt), asc(contentChannelTallyVideos.videoId)]
+}
+
+/**
+ * The videos of every channel in the project, newest first unless another heading is picked, as many as asked for.
+ * `q` is words in the title. The sort and the filters are over every video, not only the ones handed out.
+ */
 export async function listNewVideos(
   ownerId: string,
   projectId: string | null,
-  { q, limit }: { q: string; limit: number },
-  database: CustomShellDb = db
+  { q, limit, order = NEWEST_FIRST, filters = {} }: { q: string; limit: number; order?: NewVideoSort; filters?: NewVideoFilters },
+  database: CustomShellDb = db,
+  at: Date = now()
 ): Promise<NewVideosPage> {
   const project = await ownedProjectId(ownerId, projectId, database)
   const words = q.split(/\s+/).filter(Boolean)
   const where = and(
     channelsOf(ownerId, project),
+    filters.channel ? eq(contentChannelTallies.id, filters.channel) : undefined,
+    filters.kind ? eq(contentChannelTallyVideos.kind, filters.kind) : undefined,
+    filters.since ? gte(contentChannelTallyVideos.postedAt, windowStart(filters.since, at)) : undefined,
     ...words.map((word) => ilike(contentChannelTallyVideos.title, siteSearchPattern(word)))
   )
   const [rows, [count]] = await Promise.all([
@@ -58,7 +76,7 @@ export async function listNewVideos(
       .from(contentChannelTallyVideos)
       .innerJoin(contentChannelTallies, eq(contentChannelTallies.id, contentChannelTallyVideos.tallyId))
       .where(where)
-      .orderBy(desc(contentChannelTallyVideos.postedAt), asc(contentChannelTallyVideos.videoId))
+      .orderBy(...orderOf(order))
       .limit(limit),
     database
       .select({ total: sql<number>`count(*)::int` })
@@ -84,6 +102,20 @@ export async function listNewVideos(
       channel: { tallyId, title, avatarUrl, lastReadAt: lastRunAt?.toISOString() ?? null, readBeforeAt: before.get(tallyId)?.toISOString() ?? null },
     })),
   }
+}
+
+/** What a video's panel says that takes its channel's other videos to work out. */
+export type NewVideoFigures = {
+  /** Null once a run has dropped the video. */
+  money: VideoMoney | null
+  /** Its views against its side's usual, or null with too few videos to say. */
+  outlier: number | null
+}
+
+/** One video's money and its views against the usual, the same sums its channel's tally shows. */
+export async function newVideoFigures(ownerId: string, tallyId: string, videoId: string, database: CustomShellDb = db): Promise<NewVideoFigures> {
+  const { videos, money } = await loadTally(ownerId, tallyId, database)
+  return { money: moneyByVideo(videos, money).get(videoId) ?? null, outlier: videoOutlierTimes(videos).get(videoId) ?? null }
 }
 
 /** When each channel was read before its last read; one read only once has none. */

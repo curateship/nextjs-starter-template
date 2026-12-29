@@ -2,7 +2,6 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
-  BookmarkPlusIcon,
   ArrowDownAZIcon,
   CalendarIcon,
   ChartColumnIcon,
@@ -32,9 +31,8 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
 import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
-import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
-import { ChannelAvatar, Figures, NO_CPM_LINE, postedWords, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar } from "@/components/content-app/channel-tracker/tally-parts"
 import {
   MONTH_MEASURE_LABELS,
   MONTH_MEASURES,
@@ -45,8 +43,8 @@ import {
   VideosPane,
   type MonthMeasure,
 } from "@/components/content-app/channel-tracker/tally-panes"
-import { VideoPlayer } from "@/components/content-app/channel-tracker/video-player"
-import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { VideoRecord } from "@/components/content-app/channel-tracker/video-record"
+import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
@@ -79,11 +77,9 @@ import {
   type TallyView,
 } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
-import { saveToVaultFn } from "@/lib/api/viral/viral-vault"
 import {
   DEFAULT_WATCHED_OUT_OF_100,
   kindTotals,
-  lengthWords,
   MONETIZED_WORDS,
   moneyByVideo,
   monetizedGuess,
@@ -97,14 +93,10 @@ import {
   VIDEO_ORDERS,
   videoOutlierTimes,
   videosInWindow,
-  videoUrl,
   type TallyMoneySettings,
-  type TallyVideo,
   type VideoKind,
-  type VideoMoney,
   type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
-import { timesText } from "@/lib/content-app/outliers"
 import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import {
   customRange,
@@ -114,14 +106,12 @@ import {
   type ToolSearch,
 } from "@/lib/content-app/channel-tracker/tools-search"
 import { formatDateTime } from "@/lib/format/format-time"
-import { focusRing } from "@/lib/layout/focus-ring"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { useRememberedTallyTime } from "@/lib/content-app/channel-tracker/remembered-time"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 import { ProjectChoice } from "@/components/content-app/record-picture"
 
@@ -846,110 +836,5 @@ export function OpenTallyButton({ onOpen }: { onOpen: () => void }) {
       <FolderOpenIcon />
       Open tally
     </Button>
-  )
-}
-
-/**
- * One video on the right: the player, one box with its numbers and its money (Tyler, 28 Dec 2026: "move all these
- * stats up here"), Save to Vault (Part 27) and Open on YouTube.
- */
-function VideoRecord({
-  video,
-  tally,
-  projects,
-  money,
-  outlier,
-  onBack,
-}: {
-  video: TallyVideo
-  tally: TallyView
-  projects: ProjectRow[]
-  money: VideoMoney | null
-  /** Its views against its side's usual video, or undefined with too few videos to say. */
-  outlier: number | undefined
-  /** Back to the channel's summary. */
-  onBack: () => void
-}) {
-  const [picking, setPicking] = React.useState(false)
-  const [run, busy] = useAsyncAction(getTrackerErrorMessage)
-  const [savedTo, setSavedTo] = React.useState<string | null>(null)
-  const url = videoUrl(video)
-  const earned = videoMoneyText(money ?? undefined)
-
-  const saveTo = (projectId: string) =>
-    void run(async () => {
-      await saveToVaultFn({ projectId, url, analysisId: null, notes: "" })
-      setSavedTo(projects.find((project) => project.id === projectId)?.name ?? "the project")
-      setPicking(false)
-    })
-  const pressSave = () => {
-    if (tally.isSample) {
-      showErrorToast("This is a sample video, so there is nothing on YouTube to save. Tally a real channel first.")
-      return
-    }
-    if (tally.projectId && projects.some((project) => project.id === tally.projectId)) saveTo(tally.projectId)
-    else setPicking(true)
-  }
-
-  return (
-    <>
-      <RecordFrame
-        avatar={
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" aria-label="Back to the channel" onClick={onBack} className={cn("flex size-6 items-center justify-center rounded-md text-foreground hover:bg-accent", focusRing)}>
-                <ArrowLeftIcon />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Back to the channel</TooltipContent>
-          </Tooltip>
-        }
-        title={video.title}
-        line={`${VIDEO_KIND_LABELS[video.kind]} · ${postedWords(video)}`}
-        hideLabel="Hide the video"
-        body={
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75">
-            <VideoPlayer video={video} sample={tally.isSample} />
-            <Figures
-              items={[
-                { label: "Views", value: formatCount(video.views) },
-                { label: "Likes", value: formatCount(video.likes) },
-                { label: "Comments", value: formatCount(video.comments) },
-                { label: "Length", value: lengthWords(video.durationSeconds) },
-                { label: "Against the usual", value: outlier === undefined ? "Too few videos to say" : timesText(outlier) },
-                { label: "Earned", value: earned?.text ?? "-" },
-                { label: "Paid views", value: money ? formatCount(video.views - money.unpaidViews) : "-" },
-                { label: "Unpaid views", value: money ? formatCount(money.unpaidViews) : "-" },
-              ]}
-            />
-            {money && money.dollars === null ? <DetailNote>{NO_CPM_LINE}</DetailNote> : null}
-            {savedTo ? <p className="text-xs text-muted-foreground">Saved to {savedTo}'s Vault.</p> : null}
-          </div>
-        }
-        footer={
-          <>
-            <Button type="button" variant="outline" disabled={busy} onClick={pressSave}>
-              {busy ? <Loader2Icon className="animate-spin" /> : <BookmarkPlusIcon />}
-              Save to Vault
-            </Button>
-            {tally.isSample ? null : (
-              <Button type="button" asChild>
-                <a href={url} target="_blank" rel="noreferrer noopener">
-                  Open on YouTube
-                </a>
-              </Button>
-            )}
-          </>
-        }
-      />
-      <PickProjectDialog
-        open={picking}
-        title="Save to which project's Vault?"
-        description="This tally is filed under no project, and a Vault belongs to one."
-        projects={projects}
-        onPick={saveTo}
-        onClose={() => setPicking(false)}
-      />
-    </>
   )
 }

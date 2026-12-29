@@ -6,10 +6,12 @@ import {
   dailyNewVideosTick,
   getNewVideosOfProject,
   listNewVideos,
+  newVideoFigures,
   newVideosState,
   setDailyNewVideos,
 } from "@/server/content-app/channel-tracker/new-videos"
-import { wantedNewVideosTick } from "@/server/content-app/channel-tracker/tallies"
+import { moneyByVideo, videoOutlierTimes } from "@/lib/content-app/channel-tracker/tally"
+import { loadTally, wantedNewVideosTick } from "@/server/content-app/channel-tracker/tallies"
 import { contentChannelTallies, contentChannelTallyRuns, contentChannelTallyVideos } from "@/server/content-app/schema"
 import { promoProjects } from "@/server/social/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
@@ -91,6 +93,58 @@ describe("a project's new videos in YT Channel Tracker (Misc 10)", () => {
     const page = await listNewVideos(me, "walks", { q: "", limit: 2 }, db)
     expect(page.videos.map((one) => one.id)).toEqual(["v0", "v1"])
     expect(page.total).toBe(5)
+  })
+
+  it("sorts by any heading over every video, not only the newest handed out, with an unknown length last both ways", async () => {
+    await tally("a")
+    await tally("b")
+    await video("a", "a1", 9, { title: "zebra", views: 900, durationSeconds: 30 })
+    await video("a", "a2", 1, { title: "Apple", views: 5, durationSeconds: 0 })
+    await video("b", "b1", 2, { title: "banana", views: 50, durationSeconds: 600 })
+    const ids = async (sort: "title" | "views" | "length" | "posted", direction: "asc" | "desc", limit = 60) =>
+      (await listNewVideos(me, "walks", { q: "", limit, order: { sort, direction } }, db)).videos.map((one) => one.id)
+    // The most viewed is the oldest, so sorting the newest one alone would miss it.
+    expect(await ids("views", "desc", 1)).toEqual(["a1"])
+    expect(await ids("views", "asc")).toEqual(["a2", "b1", "a1"])
+    expect(await ids("title", "asc")).toEqual(["a2", "b1", "a1"])
+    expect(await ids("title", "desc")).toEqual(["a1", "b1", "a2"])
+    expect(await ids("length", "desc")).toEqual(["b1", "a1", "a2"])
+    expect(await ids("length", "asc")).toEqual(["a1", "b1", "a2"])
+    expect(await ids("posted", "asc")).toEqual(["a1", "b1", "a2"])
+  })
+
+  it("filters by channel, kind and time together, and counts only what is left", async () => {
+    await tally("a")
+    await tally("b")
+    await tally("elsewhere", { projectId: "other" })
+    await video("a", "a1", 1)
+    await video("a", "a2", 2, { kind: "short" })
+    await video("a", "a3", 60, { kind: "short" })
+    await video("b", "b1", 3, { kind: "short" })
+    await video("elsewhere", "e1", 1)
+    const found = async (filters: Parameters<typeof listNewVideos>[2]["filters"], limit = 60) => {
+      const page = await listNewVideos(me, "walks", { q: "", limit, filters }, db, AT)
+      return [page.videos.map((one) => one.id), page.total]
+    }
+    expect(await found({ channel: "a" })).toEqual([["a1", "a2", "a3"], 3])
+    expect(await found({ kind: "short" }, 1)).toEqual([["a2"], 3])
+    expect(await found({ since: "month" })).toEqual([["a1", "a2", "b1"], 3])
+    expect(await found({ channel: "a", kind: "short", since: "month" })).toEqual([["a2"], 1])
+    // Another project's channel shows nothing here.
+    expect(await found({ channel: "elsewhere" })).toEqual([[], 0])
+  })
+
+  it("works out one video's money and its usual as its channel's tally does, for its owner alone", async () => {
+    await tally("a", { longCpm: 4 })
+    for (let n = 0; n < 12; n += 1) await video("a", `v${n}`, n, { views: n === 0 ? 9_000_000 : 1_000_000, durationSeconds: 3600 })
+    const { videos, money } = await loadTally(me, "a", db)
+    const figures = await newVideoFigures(me, "a", "v0", db)
+    expect(figures).toEqual({ money: moneyByVideo(videos, money).get("v0"), outlier: videoOutlierTimes(videos).get("v0") })
+    expect(figures.money?.dollars).toBeGreaterThan(0)
+    expect(figures.outlier).toBeGreaterThan(1)
+    expect(await newVideoFigures(me, "a", "dropped", db)).toEqual({ money: null, outlier: null })
+    const stranger = (await insertUser(db, { role: "admin" })).id
+    await expect(newVideoFigures(stranger, "a", "v0", db)).rejects.toThrow()
   })
 
   it("asks for every channel in the project, and hands them to the read without a key when none is saved", async () => {

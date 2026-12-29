@@ -23,13 +23,16 @@ import {
 import {
   getNewVideosOfProject,
   listNewVideos,
+  newVideoFigures,
   newVideosState,
   setDailyNewVideos,
   type NewVideo,
+  type NewVideoFigures,
   type NewVideosPage,
 } from "@/server/content-app/channel-tracker/new-videos"
 import { DAILY_TIME } from "@/lib/content-app/channel-tracker/daily-time"
-import { NEW_VIDEOS_MOST, type DailyTime, type ProjectReadsState } from "@/lib/content-app/channel-tracker/new-videos"
+import { NEW_VIDEO_COLUMNS, NEW_VIDEOS_MOST, type DailyTime, type NewVideoFilters, type NewVideoSort, type ProjectReadsState } from "@/lib/content-app/channel-tracker/new-videos"
+import { TALLY_WINDOWS, VIDEO_KINDS } from "@/lib/content-app/channel-tracker/tally"
 import { VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
 
@@ -169,12 +172,29 @@ export function loadNewVideosState(projectId: string | null) {
 
 const newListFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(PROJECT.extend({ q: z.string().max(200), limit: z.number().int().min(1).max(NEW_VIDEOS_MOST) }))
+  .inputValidator(
+    PROJECT.extend({
+      q: z.string().max(200),
+      limit: z.number().int().min(1).max(NEW_VIDEOS_MOST),
+      order: z.object({ sort: z.enum(NEW_VIDEO_COLUMNS), direction: z.enum(["asc", "desc"]) }),
+      filters: z.object({ channel: ID.optional(), kind: z.enum(VIDEO_KINDS).optional(), since: z.enum(TALLY_WINDOWS).optional() }),
+    })
+  )
   .handler(async ({ context, data }): Promise<NewVideosPage> => listNewVideos(context.user.id, data.projectId, data))
 
-/** The newest videos of every channel in the project, as many as asked for. */
-export function loadNewVideos(projectId: string | null, page: { q: string; limit: number }) {
+/** The videos of every channel in the project, sorted and filtered, as many as asked for. */
+export function loadNewVideos(projectId: string | null, page: { q: string; limit: number; order: NewVideoSort; filters: NewVideoFilters }) {
   return newListFn({ data: { projectId, ...page } })
+}
+
+const newFiguresFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ tallyId: ID, videoId: z.string().min(1).max(20) }))
+  .handler(async ({ context, data }): Promise<NewVideoFigures> => newVideoFigures(context.user.id, data.tallyId, data.videoId))
+
+/** A video's money and its views against the usual, for the New videos tab, which does not hold the channel's other videos. */
+export function loadNewVideoFigures(tallyId: string, videoId: string) {
+  return newFiguresFn({ data: { tallyId, videoId } })
 }
 
 const newNowFn = createServerFn({ method: "POST" })

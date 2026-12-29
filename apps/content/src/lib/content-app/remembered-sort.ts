@@ -32,5 +32,13 @@ export function useRememberedTableSort<Column extends string>(
     },
     [direction, directionFor, setDirection, setSort, sort]
   )
-  return { sort, direction, toggleSort }
+  /** Picks a column and its direction at once, for a sort dropdown beside the headings. */
+  const pickSort = React.useCallback(
+    (column: Column, next: TableSortDirection) => {
+      setSort(column)
+      setDirection(next)
+    },
+    [setDirection, setSort]
+  )
+  return { sort, direction, toggleSort, pickSort }
 }

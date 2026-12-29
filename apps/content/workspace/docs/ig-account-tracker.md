@@ -177,6 +177,8 @@ differs. Tyler ticked "New posts tab for IG and TikTok" on 25 Dec 2026
   newest first, as a grid or a list. Each says its account and its kind. Every
   picture in the grid is square, since the kinds are mixed. Search is by
   caption. A post two followed accounts put up together shows once for each.
+- **No heading sort and no Filter.** New videos has both since 28 Dec 2026, and
+  these tabs do not.
 - **One click** shows a post on the right with the same cards as an account's
   Posts tab, and Open tally at the foot. Against the usual is worked out for
   the one open.

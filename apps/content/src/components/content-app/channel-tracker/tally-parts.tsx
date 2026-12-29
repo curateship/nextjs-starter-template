@@ -144,6 +144,9 @@ export function SideMoney({ videos, dollars, monetized }: { videos: number; doll
 /** Said in place of money while no CPM is typed. */
 export const NO_CPM_LINE = "Type a CPM for long videos or Shorts in the ⋮, under Money, to see what the channel made."
 
+/** The same, said outside the tally itself, whose ⋮ is not there to point at. */
+export const NO_CPM_LINE_OUTSIDE = "Open the tally and type a CPM in its ⋮, under Money, to see what the channel made."
+
 /** Every side's dollars added up; null while no side has a CPM. */
 export function totalDollars(dollars: Record<VideoKind, number | null>) {
   const known = Object.values(dollars).filter((value): value is number => value !== null)

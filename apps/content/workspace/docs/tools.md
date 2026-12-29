@@ -283,8 +283,24 @@ videos. What the tabs share is in `newest-list.tsx` and `project-reads.tsx`.
   its channel. The sample's made-up videos and a channel not saved yet are left
   out. It shows 60, and Load more adds 60 up to 1,200. Search is by title, and
   one that finds nothing has Clear search under it.
-- **One click** shows a video on the right, with its player, its numbers, Open
-  on YouTube and Open tally. The first one opens by itself.
+- **Every heading sorts** the list layout, Video, Views, Length and Posted (Tyler,
+  28 Dec 2026: "Should be sortable"). A second click turns it round, and the sort is
+  kept in this browser. The server sorts every video of the project, so Most viewed
+  is right even when only 60 show. A length not known yet goes last either way. The
+  grid has no headings to show or undo a sort, so it is always newest first.
+- **Filter,** between the layout switch and Tally a channel (Tyler, 28 Dec 2026: "Add
+  a filter button here"), has Channel, Kind and Posted. They work together and with
+  the search, and stay in the address (`channel`, `vkind`, `since`). The button counts
+  the ones set. Clear takes them off, and so does the button under a list they leave
+  empty. In the list layout it also has Sort, the headings' own sort, because a
+  narrow table hides Posted and Length and would leave no way back to newest first.
+  Sort is never counted, and Clear leaves it alone.
+- **One click** shows a video on the right, in the same panel as its channel's tally
+  (Tyler, 28 Dec 2026: "It should be using the same panel as the channel video right
+  panel"): the player, the eight figures and Save to Vault, with Open tally in place
+  of the way back. Both are `VideoRecord` in `video-record.tsx`. Against the usual and
+  the money need all the channel's videos, so they are read for the one open
+  (`newVideoFigures`) and show "-" until then. The first one opens by itself.
 - **A video read without a key** may only have a rough date ("About Mar 2021"),
   and is placed by it.
 - **The New chip,** green, sits beside the length on a video's picture, and

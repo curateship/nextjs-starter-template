@@ -1,9 +1,50 @@
+import type { TallyWindow, VideoKind } from "@/lib/content-app/channel-tracker/tally"
 import type { TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 
 /** How many videos the New videos tab shows at first, and how many Load more adds. */
 export const NEW_VIDEOS_PAGE = 60
 /** The most it shows: the tab is for what is new, and each channel's own tally holds the rest. */
 export const NEW_VIDEOS_MOST = 1200
+
+/** The New videos table's headings, each one a sort. */
+export const NEW_VIDEO_COLUMNS = ["title", "views", "length", "posted"] as const
+export type NewVideoColumn = (typeof NEW_VIDEO_COLUMNS)[number]
+export type NewVideoSort = { sort: NewVideoColumn; direction: "asc" | "desc" }
+
+/** What the tab opens on. */
+export const NEWEST_FIRST: NewVideoSort = { sort: "posted", direction: "desc" }
+
+/** The Filter's Sort row: every heading both ways but `NEWEST_FIRST`, which is the row's first choice. */
+export const NEW_VIDEO_SORT_LABELS = {
+  "posted:asc": "Oldest first",
+  "views:desc": "Most viewed",
+  "views:asc": "Least viewed",
+  "length:desc": "Longest",
+  "length:asc": "Shortest",
+  "title:asc": "Title, A to Z",
+  "title:desc": "Title, Z to A",
+} as const satisfies Partial<Record<`${NewVideoColumn}:${NewVideoSort["direction"]}`, string>>
+type NewVideoSortKey = keyof typeof NEW_VIDEO_SORT_LABELS
+
+/** A sort as its row's value; none is newest first. */
+export function sortKeyOf({ sort, direction }: NewVideoSort): NewVideoSortKey | undefined {
+  const key = `${sort}:${direction}`
+  return key in NEW_VIDEO_SORT_LABELS ? (key as NewVideoSortKey) : undefined
+}
+
+export function sortOfKey(key: NewVideoSortKey | undefined): NewVideoSort {
+  if (!key) return NEWEST_FIRST
+  const [sort, direction] = key.split(":") as [NewVideoColumn, NewVideoSort["direction"]]
+  return { sort, direction }
+}
+
+/** The tab's Filter; one left out shows every one. */
+export type NewVideoFilters = {
+  /** One channel's tally. */
+  channel?: string
+  kind?: VideoKind
+  since?: TallyWindow
+}
 
 /** The trackers a project has a time each day in, each its own (`drizzle/0325`). */
 export type DailyTracker = "youtube" | TrackerNetwork

@@ -164,6 +164,7 @@ export function TallyList({
   return (
     <OpenProject
       key={inProject}
+      projects={projects}
       tallies={read.data}
       setTallies={read.setData}
       reload={read.retry}
@@ -177,15 +178,27 @@ export function TallyList({
 }
 
 /** One project's page: its Channels tab or its New videos tab, and the reading of all its channels, which both show. */
-function OpenProject({ reload, ...page }: Omit<React.ComponentProps<typeof SavedTallies>, "reads"> & { /** Reads the saved tallies again. */ reload: () => void }) {
-  const { search, project, frame, newTally } = page
+function OpenProject({
+  reload,
+  projects,
+  ...page
+}: Omit<React.ComponentProps<typeof SavedTallies>, "reads"> & {
+  /** Reads the saved tallies again. */
+  reload: () => void
+  projects: ProjectRow[]
+}) {
+  const { tallies, search, project, frame, newTally } = page
   const projectId = project === NO_PROJECT ? null : project
   const [version, setVersion] = React.useState(0)
   const reads = useProjectReads(search.tool, projectId, () => {
     reload()
     setVersion((count) => count + 1)
   })
-  if (search.feed === "new") return <NewVideos search={search} projectId={projectId} frame={frame} reads={reads} version={version} newTally={newTally} />
+  if (search.feed === "new") {
+    // The sample's videos are made up and never on New videos, so it is no choice in the Filter either.
+    const channels = tallies.filter((row) => !row.isSample && tallyProject(row).id === project).map((row) => ({ id: row.id, title: row.title }))
+    return <NewVideos search={search} projectId={projectId} projects={projects} channels={channels} frame={frame} reads={reads} version={version} newTally={newTally} />
+  }
   return <SavedTallies {...page} reads={reads} />
 }
 

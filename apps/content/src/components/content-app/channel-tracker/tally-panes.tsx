@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { pinRowButton } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { usePinMenu } from "@/components/content-app/use-pin-menu"
-import { dollarsText, NO_CPM_LINE, postedWords, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { dollarsText, NO_CPM_LINE, NO_CPM_LINE_OUTSIDE, postedWords, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import { VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
 import { useWatchVideo, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
@@ -100,7 +100,7 @@ export function ChannelSummary({
       ) : null}
       <ChannelGroup title="Earned" value={dollarsText(total)}>
         {total === null ? (
-          <DetailNote>{onList ? "Open the tally and type a CPM in its ⋮, under Money, to see what the channel made." : NO_CPM_LINE}</DetailNote>
+          <DetailNote>{onList ? NO_CPM_LINE_OUTSIDE : NO_CPM_LINE}</DetailNote>
         ) : (
           <DetailRows>
             {shown.map((kind) => (

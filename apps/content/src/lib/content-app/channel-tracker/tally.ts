@@ -144,8 +144,13 @@ export function videosInWindow<V extends Pick<TallyVideo, "postedAt">>(
       return day >= window.from && day <= window.to
     })
   }
-  const from = at.getTime() - WINDOW_DAYS[window] * DAY_MS
+  const from = windowStart(window, at).getTime()
   return videos.filter((video) => Date.parse(video.postedAt) >= from)
+}
+
+/** When a window begins, counted back from now. */
+export function windowStart(window: TallyWindow, at: Date = new Date()): Date {
+  return new Date(at.getTime() - WINDOW_DAYS[window] * DAY_MS)
 }
 
 /** How many videos of each kind, and their views. */

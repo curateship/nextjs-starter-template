@@ -1,7 +1,7 @@
 import { readIgSearch, type IgSearch } from "@/lib/content-app/ig-research"
 import { POST_ORDERS, TRACKER_WORDS, type PostOrder, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
-import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
+import { readDay, TALLY_WINDOWS, VIDEO_KINDS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoKind, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 
 /**
  * Where a tool of the Research block shows: the Projects dashboard, at
@@ -108,6 +108,10 @@ export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   project?: string
   /** A project's New videos or New posts tab, none being Channels or Accounts. */
   feed?: "new"
+  /** New videos' Filter: one channel's tally, none being every channel. Not `tally`, which opens it. */
+  channel?: string
+  /** New videos' Filter: one kind, none being every kind. Not `kind`, where none is Long videos. */
+  vkind?: VideoKind
   /** The tallies compared side by side, ids joined by commas (Part 24). */
   compare?: string
   /** On Runs, the older run compared with the newest. */
@@ -145,7 +149,13 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   }
   const project = search.project === NO_PROJECT ? NO_PROJECT : id(search.project)
   if (project) out.project = project
-  if (project && search.feed === "new") out.feed = "new"
+  if (project && search.feed === "new") {
+    out.feed = "new"
+    const channel = id(search.channel)
+    if (channel) out.channel = channel
+    const vkind = readOneOf(search.vkind, VIDEO_KINDS)
+    if (vkind) out.vkind = vkind
+  }
   const pane = readOneOf(search.pane, TALLY_PANES)
   if (pane) out.pane = pane
   const kind = readOneOf(search.kind, LIST_KINDS)
