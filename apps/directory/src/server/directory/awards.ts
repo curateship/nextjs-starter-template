@@ -784,8 +784,8 @@ export async function settleAward(
 
 /**
  * Whether this visitor may open the Awards pages: "everyone", "members" when
- * kept for members and signed in, or null. The same shape as the Guides
- * page's switch, which every award page follows.
+ * kept for members and signed in, or null. Every award
+ * page follows this switch.
  */
 export async function awardsAccessFor(
   siteId: string,

@@ -11,6 +11,7 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react"
 import { BubbleMenu } from "@tiptap/react/menus"
+import { NodeSelection } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 import {
   BoldIcon,
@@ -26,6 +27,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { PageFinder } from "@/components/posts/page-finder"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { FieldProblem } from "@/components/directory/public/field-problem"
 import { Button } from "@/components/ui/button"
@@ -48,7 +50,10 @@ import {
 import { cn } from "@/lib/utils"
 
 /**
- * The writing box for a post: the shell's page editor plus a listing card.
+ * The writing box for an event's Body: the shell's page editor plus a listing
+ * card. A post had this box too until 29 Dec 2026, when it got its own with
+ * more blocks (`post-document-editor.tsx`), which borrows the floating bar and
+ * the Link box from here. Tyler, that day, on the new blocks: "Posts only".
  *
  * **Why this is a copy and not the shell's `DocumentEditor`.** The shell's
  * editor and its list of allowed blocks are closed, and an app never edits a
@@ -62,10 +67,26 @@ import { cn } from "@/lib/utils"
  * text, and a card is not something you apply to a selection.
  */
 
-/** The listings the open post's cards point at, so each card can be named. */
-const ListingChoicesContext = React.createContext<Map<string, ListingChoice>>(
+/** The listings the cards point at, so each one can be named. */
+export const ListingChoicesContext = React.createContext<Map<string, ListingChoice>>(
   new Map()
 )
+
+/** How words look while they are written, in an event's box and a post's. */
+export const WRITING_STYLES = `
+  .post-rte .tiptap { min-height: 260px; padding: 16px 18px; font-size: 1.0625rem; line-height: 1.7; outline: none; }
+  .post-rte .tiptap p { margin: 0 0 0.8em 0; }
+  .post-rte .tiptap h2 { font-size: 1.45em; font-weight: 700; margin: 0.8em 0 0.3em; }
+  .post-rte .tiptap h3 { font-size: 1.2em; font-weight: 700; margin: 0.8em 0 0.3em; }
+  .post-rte .tiptap h4 { font-size: 1.05em; font-weight: 700; margin: 0.8em 0 0.3em; }
+  .post-rte .tiptap ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.8em 0; }
+  .post-rte .tiptap ol { list-style: decimal; padding-left: 1.4em; margin: 0 0 0.8em 0; }
+  .post-rte .tiptap li { margin: 0.2em 0; }
+  .post-rte .tiptap blockquote { border-left: 3px solid var(--border); padding-left: 0.9em; color: var(--muted-foreground); margin: 0 0 0.8em 0; }
+  .post-rte .tiptap a { color: var(--primary); text-decoration: underline; }
+  .post-rte-flush .tiptap { padding: 0 16px 16px; }
+  .post-rte .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
+`
 
 export function PostEditor({
   value,
@@ -74,7 +95,7 @@ export function PostEditor({
   onListingPicked,
   disabled,
   flush = false,
-  placeholder = "Write the post…",
+  placeholder = "Write…",
 }: {
   value: PostBody
   onChange: (body: PostBody) => void
@@ -87,8 +108,7 @@ export function PostEditor({
    * No box of its own: the text and the Listing card row run to the edges of
    * the panel card around it, as the event's Body card has them (Tyler, 20
    * Nov 2026: "remove the container so the editor is edge to edge"), and the
-   * Listing card row sits under the text. The post window keeps the box, with
-   * the row above.
+   * Listing card row sits under the text.
    */
   flush?: boolean
   /** The grey words in an empty editor. An event's Body says "Write about the event…". */
@@ -133,14 +153,14 @@ export function PostEditor({
         size="sm"
         onPick={(listing) => {
           onListingPicked(listing)
-          editor
-            .chain()
-            .focus()
-            .insertContent({
-              type: LISTING_CARD_NODE,
-              attrs: { listingId: listing.id },
-            })
-            .run()
+          const card = { type: LISTING_CARD_NODE, attrs: { listingId: listing.id } }
+          // A list or a quote can't hold a card, and a save would drop it, so
+          // from inside one it goes under the whole of it.
+          const { $from } = editor.state.selection
+          const under = $from.depth > 1 ? $from.after(1) : null
+          const chain = editor.chain().focus()
+          if (under === null) chain.insertContent(card).run()
+          else chain.insertContentAt(under, card).setNodeSelection(under).run()
           // A placed card is left selected, so the next letter typed
           // would replace it. Move the cursor to the line after the
           // card, making one when there is none.
@@ -165,20 +185,7 @@ export function PostEditor({
         )}
       >
         {/* The shell's page editor sizes, so a post reads like a page. */}
-        <style>{`
-          .post-rte .tiptap { min-height: 260px; padding: 16px 18px; font-size: 1.0625rem; line-height: 1.7; outline: none; }
-          .post-rte .tiptap p { margin: 0 0 0.8em 0; }
-          .post-rte .tiptap h2 { font-size: 1.45em; font-weight: 700; margin: 0.8em 0 0.3em; }
-          .post-rte .tiptap h3 { font-size: 1.2em; font-weight: 700; margin: 0.8em 0 0.3em; }
-          .post-rte .tiptap h4 { font-size: 1.05em; font-weight: 700; margin: 0.8em 0 0.3em; }
-          .post-rte .tiptap ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.8em 0; }
-          .post-rte .tiptap ol { list-style: decimal; padding-left: 1.4em; margin: 0 0 0.8em 0; }
-          .post-rte .tiptap li { margin: 0.2em 0; }
-          .post-rte .tiptap blockquote { border-left: 3px solid var(--border); padding-left: 0.9em; color: var(--muted-foreground); margin: 0 0 0.8em 0; }
-          .post-rte .tiptap a { color: var(--primary); text-decoration: underline; }
-          .post-rte-flush .tiptap { padding: 0 16px 16px; }
-          .post-rte .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
-        `}</style>
+        <style>{WRITING_STYLES}</style>
         {editor && !disabled ? (
           <>
             {flush ? null : cardRow}
@@ -287,8 +294,8 @@ function ListingCardView({
   )
 }
 
-/** Searches this site's listings and hands back the one picked. */
-function ToolbarButton({
+/** One button of a floating bar. */
+export function ToolbarButton({
   label,
   active,
   onClick,
@@ -324,14 +331,14 @@ function ToolbarButton({
  * under the box when what was typed is no address, because a post drops a
  * link it cannot keep without a word (polish/21, Part 12).
  */
-function LinkPopover({ editor, active }: { editor: Editor; active?: boolean }) {
+function LinkPopover({ editor, active, findPages }: { editor: Editor; active?: boolean; findPages: boolean }) {
   const [open, setOpen] = React.useState(false)
   const [url, setUrl] = React.useState("")
   const [refused, setRefused] = React.useState(false)
   const problem = refused && linkAddress(url) === null ? LINK_ADDRESS_PROBLEM : null
 
-  const apply = () => {
-    const href = linkAddress(url)
+  const apply = (address = url) => {
+    const href = linkAddress(address)
     if (href === null) {
       setRefused(true)
       return
@@ -374,17 +381,28 @@ function LinkPopover({ editor, active }: { editor: Editor; active?: boolean }) {
         <div className="grid gap-4">
           <div className="relative grid gap-2">
             <Label htmlFor="post-link-url">Link</Label>
-            <Input
-              id="post-link-url"
-              value={url}
-              placeholder="https://example.com"
-              aria-invalid={Boolean(problem)}
-              aria-describedby={problem ? "post-link-url-problem" : undefined}
-              onChange={(event) => setUrl(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") apply()
-              }}
-            />
+            {findPages ? (
+              <PageFinder
+                id="post-link-url"
+                value={url}
+                problem={problem ? "post-link-url-problem" : undefined}
+                onChange={setUrl}
+                onPick={apply}
+                onEnter={() => apply()}
+              />
+            ) : (
+              <Input
+                id="post-link-url"
+                value={url}
+                placeholder="https://example.com"
+                aria-invalid={Boolean(problem)}
+                aria-describedby={problem ? "post-link-url-problem" : undefined}
+                onChange={(event) => setUrl(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") apply()
+                }}
+              />
+            )}
             <FieldProblem id="post-link-url" problem={problem} />
           </div>
           <div className="flex justify-end gap-2">
@@ -401,7 +419,7 @@ function LinkPopover({ editor, active }: { editor: Editor; active?: boolean }) {
                 Remove
               </Button>
             ) : null}
-            <Button type="button" size="sm" onClick={apply}>
+            <Button type="button" size="sm" onClick={() => apply()}>
               Set link
             </Button>
           </div>
@@ -411,8 +429,11 @@ function LinkPopover({ editor, active }: { editor: Editor; active?: boolean }) {
   )
 }
 
-/** The shell's floating formatting bar, over whatever text is selected. */
-function SelectionToolbar({ editor }: { editor: Editor }) {
+/**
+ * The shell's floating formatting bar, over whatever text is selected.
+ * `findPages` is for a post, whose Link box also takes a page's name.
+ */
+export function SelectionToolbar({ editor, findPages = false }: { editor: Editor; findPages?: boolean }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -434,7 +455,9 @@ function SelectionToolbar({ editor }: { editor: Editor }) {
       // A selected card is a whole block, not text, so there is nothing to
       // format.
       shouldShow={({ editor: current, from, to }) =>
-        from !== to && !current.isActive(LISTING_CARD_NODE)
+        from !== to &&
+        !current.isActive(LISTING_CARD_NODE) &&
+        !(findPages && current.state.selection instanceof NodeSelection)
       }
       options={{ placement: "top", offset: 10, shift: true, flip: true }}
       className="z-20 flex items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-lg backdrop-blur"
@@ -499,11 +522,11 @@ function SelectionToolbar({ editor }: { editor: Editor }) {
         <TextQuoteIcon className="size-4" />
       </ToolbarButton>
       <ToolbarDivider />
-      <LinkPopover editor={editor} active={state?.link} />
+      <LinkPopover editor={editor} active={state?.link} findPages={findPages} />
     </BubbleMenu>
   )
 }
 
-function ToolbarDivider() {
+export function ToolbarDivider() {
   return <div className="mx-1 h-5 w-px bg-border" />
 }

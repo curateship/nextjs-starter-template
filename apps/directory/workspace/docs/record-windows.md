@@ -1,9 +1,9 @@
 # The four record windows
 
-Events, posts and deals each open as a window over their list. A listing has
-opened on the right of the Listings dashboard since 18 Nov 2026, as a record
-that saves itself (`listings-dashboard.md`), rather than as a window. The four
-are separate files, but three things in them are the same thing and are kept
+A deal opens as a window over its list. Listings, events and posts open on the
+right of their own dashboards, as records that save themselves: listings since
+18 Nov 2026 (`listings-dashboard.md`), events since 19 Nov (`events-dashboard.md`)
+and posts since 29 Dec (`posts-dashboard.md`). The four are separate files, but three things in them are the same thing and are kept
 the same on purpose: the link to the public page, the categories field, and
 the cover image. A listing's record is the one the other three follow.
 
@@ -22,8 +22,11 @@ that record's public page in a new tab. Tyler asked for it on 25 Sep 2026.
   is still there and still pressable, and pressing it puts "A draft has no
   public page. Publish the event and the link opens it." in an error toast. It
   is never greyed out, because a greyed-out button cannot explain itself.
+- **A post is different.** Its icon always opens something: the public page, or
+  a page only admins can open when it is a draft or has a change waiting
+  (`posts-dashboard.md`).
 - **A closed listing's icon opens its page**, because a closed listing keeps
-  its page. The guide window has the same icon, for `/guides/<slug>`.
+  its page.
 - **A record being created has no icon at all**, because there is nothing saved
   to look at.
 
@@ -32,7 +35,7 @@ that record's public page in a new tab. Tyler asked for it on 25 Sep 2026.
 Categories are chosen in a combobox: a box holding one chip per chosen
 category, and a list that typing narrows.
 `src/components/directory/category-combobox.tsx` draws it in every window that
-files things under categories, which is the listing, post and event windows and
+files things under categories, which is the listing, post and event records and
 the Set a category window behind the dashboards' Change button. It replaced a
 column of checkboxes on 25 Sep 2026.
 
@@ -59,7 +62,8 @@ column of checkboxes on 25 Sep 2026.
 ## The cover image
 
 Every one of the four windows uploads its picture into a square field, 92px
-across, through the shared `ImageUpload` with `aspect="square"`. Events, posts
+across, through the shared `ImageUpload` with `aspect="square"`. A post's Photo
+row adds a box for the spot every crop keeps in view. Events, posts
 and deals were 16:9 and 240px wide until 25 Sep 2026, so the same picture was
 cropped one way on a listing and another way two windows along.
 

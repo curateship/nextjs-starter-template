@@ -213,7 +213,7 @@ The background job that ends properties also deletes these.
   property still reads "12 enquiries" after the people are gone. The agent's
   window then says "No enquiries are kept for this property."
 - **The dashboard gives the day.** Once a property has ended, each record's
-  footer reads "Deleted on Apr 4, 2027." Before that it says how many days
+  line on top reads "Deleted on Apr 4, 2027." Before that it says how many days
   after the end.
 - **Deleting a property** deletes them all at once.
 - **An admin can delete** an enquiry or an application from its row. A

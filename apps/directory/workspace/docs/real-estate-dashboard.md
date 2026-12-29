@@ -111,7 +111,7 @@ where the rest is filled in.
 - **Fields are lines** in the panel, as a listing's are. Each opens a small
   box. The write-up opens in a window. The title is renamed by clicking the
   name in the header.
-- **It saves itself** 700ms after the last change, and the footer says Saved.
+- **It saves itself** 700ms after the last change, and the line on top says Saved.
   The street address saves when its box is left, never mid-word, because each
   address saved is looked up on the map.
 - **A box that cannot be saved** says why under it, and its line reads "Not

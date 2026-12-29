@@ -3,7 +3,7 @@ import { Loader2Icon, RotateCcwIcon, SendIcon, SettingsIcon } from "lucide-react
 
 import { ActionRow, TextPickRow } from "@/components/crm/crm-record-menu"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { SystemEmailSendsPanel } from "@/components/system-emails/system-email-sends-panel"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
@@ -224,16 +224,14 @@ function OpenSystemEmail({
             onOpenSettings={() => setMenuOpen(true)}
           />
         }
+        state={
+          <span className="text-muted-foreground">Nobody sends this by hand.</span>
+        }
         footer={
-          <>
-            <FooterState>
-              <span className="truncate text-muted-foreground">Nobody sends this by hand.</span>
-            </FooterState>
-            <Button type="button" size="sm" variant="outline" disabled={testing || resetting} onClick={() => void sendTest()}>
-              {testing ? <Loader2Icon className="size-4 animate-spin" /> : <SendIcon className="size-4" />}
-              {testing ? "Sending…" : "Send myself a test"}
-            </Button>
-          </>
+          <Button type="button" size="sm" variant="outline" disabled={testing || resetting} onClick={() => void sendTest()}>
+            {testing ? <Loader2Icon className="size-4 animate-spin" /> : <SendIcon className="size-4" />}
+            {testing ? "Sending…" : "Send myself a test"}
+          </Button>
         }
       />
       <ConfirmDialog

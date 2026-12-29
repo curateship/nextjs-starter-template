@@ -14,7 +14,7 @@ import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
  * 3 panel dashboard. Match design pattern of the shell 1 to 1"). Every page
  * that stood on its own under Listings is a row of its Dashboards block now,
  * and its old address forwards here: `listing-fields`, `listing-submissions`,
- * `listing-claims`, `listing-reports`, `listing-guides`,
+ * `listing-claims`, `listing-reports`,
  * `listing-saves`, `listing-outreach` and `categories`.
  * `src/lib/directory/listings-dashboard-search.ts` says what the address
  * holds.

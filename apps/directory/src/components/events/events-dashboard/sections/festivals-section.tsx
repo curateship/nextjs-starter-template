@@ -61,7 +61,7 @@ const festivalCache = makeRecordCache((id: string) => loadFestivalForEdit(id))
 
 /**
  * The Festivals row (task events/38, Part 1): each festival is one page for
- * many events. It works as the Listings dashboard's Guides row does.
+ * many events.
  *
  * - **Header:** "N selected" (Delete), search, Select, Filter (Status),
  *   New festival.

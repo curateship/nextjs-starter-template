@@ -50,7 +50,7 @@ every image.
 - **"Title photo 2":** each photo in a listing's gallery, so a row of twelve
   is not the same name twelve times.
 - **Empty on purpose:** the "Also nearby" thumbnails at the foot of a listing
-  page, because the name is printed right beside each one. Guide covers, the
+  page, because the name is printed right beside each one. The
   listing badge on a business's own website, and the small previews in admin
   windows stay empty too.
 - **The Media library's own alt text is not used here.** The picker and the

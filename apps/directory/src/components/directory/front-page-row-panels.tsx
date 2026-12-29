@@ -2,6 +2,7 @@ import * as React from "react"
 
 import { CategoryPicker } from "@/components/directory/category-picker"
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { FindPost, PostOrderList } from "@/components/posts/post-order-list"
 import { Checkbox } from "@/components/ui/checkbox"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -13,16 +14,20 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
+import { findPublishedPosts, loadPostRowChoices, type PostChoice } from "@/lib/api/posts/setup"
 import { loadRealEstateKinds } from "@/lib/api/real-estate/kinds"
 import { loadRealEstateNeighbourhoods } from "@/lib/api/real-estate/real-estate"
 import type { AppFrontPageRowEditorProps } from "@/lib/app-options"
 import {
   cleanCategoriesRowSettings,
   cleanDealsRowSettings,
-  cleanGuidesRowSettings,
+  cleanFestivalsRowSettings,
   cleanListingsRowSettings,
   cleanPickedRowSettings,
+  cleanPostsRowSettings,
   cleanPropertiesRowSettings,
+  POSTS_ROW_SHOW_LABELS,
+  POSTS_ROW_SHOWS,
 } from "@/lib/directory/front-page-kinds"
 import {
   DIRECTORY_FRONT_PAGE_COUNT_MAX,
@@ -37,6 +42,7 @@ import {
   PUBLIC_GRID_COLUMNS_AUTO,
   PUBLIC_GRID_COLUMNS_MAX,
 } from "@/lib/layout/grid-columns"
+import { POST_LOOK_LABELS, POST_LOOKS, readPostLook } from "@/lib/posts/post-settings"
 import { DEAL_LABELS, DEALS } from "@/lib/real-estate/real-estate-fields"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -375,8 +381,8 @@ export function CategoriesRowPanel({
 }
 
 /**
- * Events, deals and posts are the same panel with different words: a category
- * or every one of them, and how many.
+ * Events and deals are the same panel with different words: a category or
+ * every one of them, and how many.
  */
 function PickedRowPanel({
   settings,
@@ -475,15 +481,165 @@ export function DealsRowPanel(props: AppFrontPageRowEditorProps) {
   )
 }
 
-export function PostsRowPanel(props: AppFrontPageRowEditorProps) {
+/**
+ * A row of posts (task posts/01, Parts 52, 53 and 56 to 58): the newest, the
+ * most read this week, ones picked by hand, or one series. Then how they look.
+ */
+export function PostsRowPanel({ settings, disabled, onChange }: AppFrontPageRowEditorProps) {
+  const categories = useSiteCategories()
+  const row = cleanPostsRowSettings(settings)
+  const { posts, series, keep } = usePostRowChoices(row.postIds)
+  const byRule = row.show === "newest" || row.show === "most-read"
+
   return (
-    <PickedRowPanel
-      {...props}
-      idPrefix="front-page-row-posts"
-      categoryHint="Only posts filed under this category, not its subcategories."
-      everyLabel="Every post"
-      plural="posts"
-    />
+    <>
+      <PickField
+        id="front-page-row-posts-show"
+        label="Show"
+        value={row.show}
+        options={POSTS_ROW_SHOWS.map((show) => ({ id: show, name: POSTS_ROW_SHOW_LABELS[show] }))}
+        disabled={disabled}
+        onChange={(show) => onChange(cleanPostsRowSettings({ ...row, show }))}
+      />
+      {byRule ? (
+        <CategoryField
+          id="front-page-row-posts-category"
+          value={row.categoryId}
+          categories={categories}
+          disabled={disabled}
+          hint="Only posts filed under this category, not its subcategories."
+          everyLabel="Every post"
+          onChange={(categoryId) => onChange({ ...row, categoryId })}
+        />
+      ) : null}
+      {row.show === "picked" ? (
+        <PickedPosts
+          posts={posts}
+          disabled={disabled}
+          onChange={(next) => {
+            keep(next)
+            onChange({ ...row, postIds: next.map((post) => post.id) })
+          }}
+        />
+      ) : null}
+      {row.show === "series" ? (
+        series.length ? (
+          <PickField
+            id="front-page-row-posts-series"
+            label="Series"
+            value={row.seriesId}
+            options={series.map(({ id, title }) => ({ id, name: title }))}
+            everyLabel="Pick a series"
+            disabled={disabled}
+            onChange={(seriesId) => onChange({ ...row, seriesId })}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">There are no series yet. Make one in Posts, on the Series row.</p>
+        )
+      ) : null}
+      {row.show === "picked" ? null : (
+        <CountField
+          id="front-page-row-posts-count"
+          value={row.count}
+          disabled={disabled}
+          hint={`At most this many posts, between ${DIRECTORY_FRONT_PAGE_COUNT_MIN} and ${DIRECTORY_FRONT_PAGE_COUNT_MAX}.`}
+          onChange={(count) => onChange({ ...row, count })}
+        />
+      )}
+      <PickField
+        id="front-page-row-posts-look"
+        label="How they look"
+        value={row.look}
+        options={POST_LOOKS.map((look) => ({ id: look, name: POST_LOOK_LABELS[look] }))}
+        disabled={disabled}
+        onChange={(look) => onChange({ ...row, look: readPostLook(look) })}
+      />
+      {row.look === "photo" ? (
+        <ColumnsField
+          id="front-page-row-posts-columns"
+          value={row.columns}
+          disabled={disabled}
+          onChange={(columns) => onChange({ ...row, columns })}
+        />
+      ) : null}
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id="front-page-row-posts-lead"
+          checked={row.lead}
+          disabled={disabled}
+          onCheckedChange={(checked) => onChange({ ...row, lead: checked === true })}
+        />
+        <FieldLabel htmlFor="front-page-row-posts-lead">Make the first post large</FieldLabel>
+      </div>
+    </>
+  )
+}
+
+/** The titles behind the picked posts, and the site's series, read once per window. */
+function usePostRowChoices(postIds: string[]) {
+  const [first] = React.useState(postIds)
+  const [posts, setPosts] = React.useState<PostChoice[]>([])
+  const [series, setSeries] = React.useState<{ id: string; title: string }[]>([])
+
+  React.useEffect(() => {
+    let alive = true
+    void loadPostRowChoices(first)
+      .then((loaded) => {
+        if (!alive) return
+        setSeries(loaded.series)
+        // Anything picked before the titles arrived stays.
+        setPosts((now) => (now.length ? now : loaded.posts))
+      })
+      .catch(() => showErrorToast("The posts could not be loaded."))
+    return () => {
+      alive = false
+    }
+  }, [first])
+
+  // The row's own order is the one that counts: a dropped change puts the list back.
+  return { posts: postIds.flatMap((id) => posts.find((post) => post.id === id) ?? []), series, keep: setPosts }
+}
+
+function PickedPosts({
+  posts,
+  disabled,
+  onChange,
+}: {
+  posts: PostChoice[]
+  disabled: boolean
+  onChange: (posts: PostChoice[]) => void
+}) {
+  const [open, setOpen] = React.useState(false)
+  const full = posts.length >= DIRECTORY_FRONT_PAGE_COUNT_MAX
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm font-medium">Posts</p>
+      {posts.length ? (
+        <PostOrderList
+          id="front-page-row-posts"
+          posts={posts}
+          busy={disabled}
+          onOrder={onChange}
+          onRemove={(post) => onChange(posts.filter((each) => each.id !== post.id))}
+          removeLabel={(post) => `Take ${post.title} off the row`}
+        />
+      ) : null}
+      {full ? (
+        <p className="text-sm text-muted-foreground">That is {DIRECTORY_FRONT_PAGE_COUNT_MAX}, the most a row holds.</p>
+      ) : (
+        <FindPost
+          id="front-page-row-posts-search"
+          open={open}
+          onOpenChange={setOpen}
+          busy={disabled}
+          picked={posts.map((post) => post.id)}
+          find={findPublishedPosts}
+          onPick={(post) => onChange([...posts, post])}
+          note={(_post, picked) => (picked ? "Already on the row" : "Published")}
+          nothing="Nothing is published yet."
+        />
+      )}
+    </div>
   )
 }
 
@@ -619,43 +775,13 @@ export function PropertiesRowPanel({
   )
 }
 
-/**
- * The newest guides: how many, and how many on a line. There is no category
- * box, because a guide has no categories.
- */
-export function GuidesRowPanel({
-  settings,
-  disabled,
-  onChange,
-}: AppFrontPageRowEditorProps) {
-  const row = cleanGuidesRowSettings(settings)
-
-  return (
-    <>
-      <CountField
-        id="front-page-row-guides-count"
-        value={row.count}
-        disabled={disabled}
-        hint={`At most this many guides, newest first, between ${DIRECTORY_FRONT_PAGE_COUNT_MIN} and ${DIRECTORY_FRONT_PAGE_COUNT_MAX}.`}
-        onChange={(count) => onChange({ ...row, count })}
-      />
-      <ColumnsField
-        id="front-page-row-guides-columns"
-        value={row.columns}
-        disabled={disabled}
-        onChange={(columns) => onChange({ ...row, columns })}
-      />
-    </>
-  )
-}
-
 /** The festivals on now and coming up: how many, and how many on a line. */
 export function FestivalsRowPanel({
   settings,
   disabled,
   onChange,
 }: AppFrontPageRowEditorProps) {
-  const row = cleanGuidesRowSettings(settings)
+  const row = cleanFestivalsRowSettings(settings)
 
   return (
     <>

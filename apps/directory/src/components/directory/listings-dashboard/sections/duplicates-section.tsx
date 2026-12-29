@@ -5,7 +5,7 @@ import { MergeIcon, StoreIcon, XIcon } from "lucide-react"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingThumbnail } from "@/components/directory/listings-dashboard/listing-thumbnail"
 import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
@@ -217,7 +217,7 @@ const placeWords = (side: DuplicateSide) => (side.address ? `${side.title}, ${si
 /** What a merge does, said before it happens. */
 function mergeWords(keep: DuplicateSide, gone: DuplicateSide) {
   return [
-    `The copy at /${gone.slug} is deleted, and everything that pointed at it moves to ${keep.title}: saves, follows, events, deals, guide entries, reports and its owner, if this one has none.`,
+    `The copy at /${gone.slug} is deleted, and everything that pointed at it moves to ${keep.title}: saves, follows, events, deals, its cards in posts, reports and its owner, if this one has none.`,
     `${keep.title} keeps its own name, photo, hours, write-up and categories.`,
     `The old address /${gone.slug} forwards to /${keep.slug}. Its past views stay counted under the old address.`,
     // Keeping a draft over a published listing takes the place off the public site until the draft is published.
@@ -265,15 +265,13 @@ function PairRecord({
           <SideCard side={pair.second} label="Newer" busy={busy} onKeep={() => onKeep(pair.second, pair.first)} />
         </>
       }
+      state={
+        <span className="text-muted-foreground">Pick the one to keep, or say they are two places.</span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">Pick the one to keep, or say they are two places.</span>
-          </FooterState>
-          <Button type="button" variant="outline" disabled={busy} onClick={onNotDuplicate}>
-            Not a duplicate
-          </Button>
-        </>
+        <Button type="button" variant="outline" disabled={busy} onClick={onNotDuplicate}>
+          Not a duplicate
+        </Button>
       }
     />
   )

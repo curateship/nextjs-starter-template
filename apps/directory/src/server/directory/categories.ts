@@ -18,6 +18,7 @@ import {
 } from "@/server/directory/schema"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { EVENT_CONTENT_TYPE } from "@/server/events/schema"
+import { rewritePendingContent } from "@/server/posts/content"
 import { POST_CONTENT_TYPE } from "@/server/posts/schema"
 
 /**
@@ -422,6 +423,13 @@ export async function deleteCategory(
         and(eq(categories.id, id), eq(categories.workspaceId, workspaceId))
       )
     await forgetAddressesOf(tx, workspaceId, "category", [row.slug])
+    // A change waiting on a published post names its categories in its own
+    // text, with no key for the database to follow.
+    await rewritePendingContent(tx, workspaceId, (pending) =>
+      pending.categoryIds
+        ? { ...pending, categoryIds: pending.categoryIds.filter((categoryId) => categoryId !== id) }
+        : pending
+    )
   })
 
   clearPublicDirectoryCache(workspaceId)

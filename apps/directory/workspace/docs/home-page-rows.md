@@ -24,10 +24,10 @@ built from the shell and are documented once in the repo's `docs/shell/`.
   cards.
 - **Current deals.** The newest deals that are not over yet, with their
   headlines.
-- **Latest posts.** The newest published posts, as post cards.
-- **Latest guides.** The newest published guides, as the cards the Guides
-  page draws: the cover, the title, the start of the intro and how many places
-  each holds.
+- **Latest posts.** Published posts, as post cards. What it shows is Newest,
+  Most read this week, the posts of one series in order, or posts
+  picked by hand in an order set by dragging. "The posts a row shows" below has
+  the rest.
 - **Festivals.** The festivals on now and coming up, soonest first, as the
   cards the Festivals page draws: the cover, the title, the dates and how many
   events. A featured one comes first among those on now, and first among those
@@ -40,14 +40,29 @@ category or "every one of them", how many, 1 to 12, and how many columns.
 The How many box can be emptied and retyped: it saves only a whole number
 from 1 to 12, and anything else turns the box red with "From 1 to 12." under
 it until it is fixed.
-Latest guides and Festivals are how many and how many columns, with no category,
-because a guide and a festival have none.
+Festivals is how many and how many columns, with no category, because a festival
+has none.
 Properties picks For sale or For rent, then a kind or "Every kind", a
 neighbourhood or "Every neighbourhood", how many, and how many columns. The
 Kind box is left out on a site with no kinds, and the Neighbourhood box on a
 site that named no neighbourhood category.
 Listings adds an order and an arrangement; Category cards picks its categories
 instead of filtering by one.
+
+## The posts a row shows
+
+- **Newest and Most read this week** can be narrowed to a category. Most read
+  counts the last 7 days, and the newest fill whatever is left.
+- **A post with "Keep off the home page" on** is left out of every row except one
+  where it was picked by hand. A series row leaves it out too.
+- **Newest keeps featured posts first**, as the Posts page does.
+- **A picked post that is a draft is left out.**
+- **How it looks:** photo cards, rows with a small photo, or titles only, and
+  whether the first one is large. Each row has its own choice, and the Posts
+  page's settings don't change it.
+- **A row saved before 29 Dec 2026** is still Newest, photo cards, none large.
+- **On a copied site** a row of picked posts or of one series becomes Newest,
+  because neither comes across.
 
 ## How many columns
 
@@ -74,8 +89,7 @@ Every one of these rows shows a handful of a longer list, so each carries the
 way to all of it: **Browse directory**, **Browse events**, **Browse deals** and
 **Browse posts**. The shell draws it as the page's main button at the end of the
 row's heading line, and it carries the row's own filter — a row narrowed to
-Cafés opens the browse page on Cafés. Latest guides carries **Browse guides**,
-which opens `/guides`, and Festivals carries **Browse festivals**, which opens
+Cafés opens the browse page on Cafés. Festivals carries **Browse festivals**, which opens
 `/festivals`. Properties carries **Browse properties**, which opens
 the Real estate page on the row's tab with its kind and neighbourhood.
 Category cards have none: every card on that row is already a way in.
@@ -89,14 +103,14 @@ Category cards have none: every card on that row is already a way in.
   empty space. The app answers "nothing" and the shell leaves the row off.
 - **A row follows the page it leads to.** A row of events is left off for a
   visitor who may not see the Events page, and the same goes for deals, posts,
-  guides, festivals and properties. Festivals also need the Events page open
+  festivals and properties. Festivals also need the Events page open
   (`festivals.md`). Every card on those rows leads to that page, so a row that survived
   would be a set of closed doors.
 - **A map row needs a map key.** Without one it draws as a grid of the same
   listings, and the key is read when the page is drawn rather than stored with
   the row.
 - **Each row is read on its own and remembered for two minutes.** Saving a
-  listing, an event, a festival, a deal, a post, a guide or a property clears that memory, so a record published
+  listing, an event, a festival, a deal, a post or a property clears that memory, so a record published
   a minute ago is on the page.
 - **There is no limit on how many rows**, and no sample data: a site with
   nothing to show has no rows, not a row of examples.

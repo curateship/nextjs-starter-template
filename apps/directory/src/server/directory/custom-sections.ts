@@ -24,6 +24,7 @@ import {
 } from "@/server/directory/schema"
 import { siteEvents } from "@/server/events/schema"
 import { siteJobs } from "@/server/jobs/schema"
+import { sitePosts } from "@/server/posts/schema"
 import { siteRealEstate } from "@/server/real-estate/schema"
 
 /**
@@ -74,6 +75,12 @@ function answersOf(kind: CustomSectionKind) {
         // A poster's waiting change repeats its property's answers, so it is not counted.
         onSite: (workspaceId: string) =>
           and(eq(siteRealEstate.workspaceId, workspaceId), isNull(siteRealEstate.changesPropertyId)),
+      }
+    case "post":
+      return {
+        table: sitePosts,
+        values: sitePosts.customValues,
+        onSite: (workspaceId: string) => eq(sitePosts.workspaceId, workspaceId),
       }
     case "event":
       return {
@@ -432,6 +439,13 @@ export async function deleteCustomSection(
           sql`jsonb_exists(${answers.values}, ${section.slug})`
         )
       )
+    if (section.kind === "post") {
+      // A change waiting on a published post holds answers too. Reading it
+      // again drops the ones whose section is gone. Loaded here, because that
+      // file reads the sections from this one.
+      const { rewritePendingContent } = await import("@/server/posts/content")
+      await rewritePendingContent(tx, workspaceId, (pending) => pending)
+    }
   })
 
   clearPublicDirectoryCache(workspaceId)

@@ -1,4 +1,4 @@
-import { postBodyText, type PostBody } from "@/lib/posts/post-body"
+import { postDocumentText, type PostDocument } from "@/lib/posts/post-blocks"
 
 /**
  * How long a post takes to read, in whole minutes, for the "4 min read" chip
@@ -14,7 +14,11 @@ import { postBodyText, type PostBody } from "@/lib/posts/post-body"
  */
 const WORDS_A_MINUTE = 200
 
-export function readMinutes(body: PostBody): number {
-  const words = postBodyText(body).split(/\s+/).filter(Boolean).length
-  return Math.max(1, Math.round(words / WORDS_A_MINUTE))
+/** How many words the post has, its captions, questions, boxes and tables included. Listing cards have none. */
+export function postWordCount(body: PostDocument): number {
+  return postDocumentText(body).split(/\s+/).filter(Boolean).length
+}
+
+export function readMinutes(body: PostDocument): number {
+  return Math.max(1, Math.round(postWordCount(body) / WORDS_A_MINUTE))
 }

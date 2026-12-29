@@ -6,8 +6,9 @@ import { createCategory } from "@/server/directory/categories"
 import { setContentCategories } from "@/server/directory/content-categories"
 import type { VisitorSite } from "@/server/directory/public"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
-import { createPost, updatePost } from "@/server/posts/posts"
+import { createPost } from "@/server/posts/posts"
 import { readPublicPost } from "@/server/posts/public"
+import { setPostsStatus } from "@/server/posts/publishing"
 import { sitePosts, POST_CONTENT_TYPE } from "@/server/posts/schema"
 import {
   createTestDatabase,
@@ -52,13 +53,13 @@ async function post(
   siteId: string = site.id
 ) {
   const created = await createPost(siteId, { title }, database)
-  await updatePost(siteId, created.id, { status: "published" }, database)
+  await setPostsStatus(siteId, [created.id], "published", database)
   await database
     .update(sitePosts)
     .set({ publishedAt: new Date(Date.UTC(2026, 9, day)) })
     .where(eq(sitePosts.id, created.id))
   if (status === "draft") {
-    await updatePost(siteId, created.id, { status }, database)
+    await setPostsStatus(siteId, [created.id], status, database)
   }
   if (categoryIds.length) {
     await setContentCategories(

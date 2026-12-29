@@ -4,7 +4,7 @@ import { BanIcon, SparklesIcon, StoreIcon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
@@ -333,18 +333,16 @@ function PlacementRecord({ placement, actions, busy }: { placement: Placement; a
           </DetailRows>
         </PanelCard>
       }
-      footer={
-        <FooterState>
-          <span className={cn("text-muted-foreground", soon && "text-amber-700 dark:text-amber-300")}>
-            {renews(placement)
-              ? `Renews monthly, next on ${formatDate(placement.paidThrough)}`
-              : placement.status === "active"
-              ? soon
-                ? `Ends ${formatDate(placement.endsAt)}, within a week`
-                : `Running until ${formatDate(placement.endsAt)}`
-              : STATUS_WORDS[placement.status]}
-          </span>
-        </FooterState>
+      state={
+        <span className={cn("text-muted-foreground", soon && "text-amber-700 dark:text-amber-300")}>
+          {renews(placement)
+            ? `Renews monthly, next on ${formatDate(placement.paidThrough)}`
+            : placement.status === "active"
+            ? soon
+              ? `Ends ${formatDate(placement.endsAt)}, within a week`
+              : `Running until ${formatDate(placement.endsAt)}`
+            : STATUS_WORDS[placement.status]}
+        </span>
       }
     />
   )

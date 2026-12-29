@@ -4,7 +4,6 @@ import { loadClaimsScreen, type ClaimsScreen } from "@/lib/api/directory/claims"
 import { loadCustomSectionRows, loadCustomSections } from "@/lib/api/directory/custom-sections"
 import { loadDuplicatesPage, type DuplicatesPage } from "@/lib/api/directory/duplicates"
 import { loadFeaturedAdmin } from "@/lib/api/directory/featured"
-import { loadGuidesPage } from "@/lib/api/directory/guides"
 import { loadListingTypes, type ListingType } from "@/lib/api/directory/listing-types"
 import { loadListingsPage, type ListingsPage } from "@/lib/api/directory/listings"
 import { loadNeedsWorkPage, type NeedsWorkPage } from "@/lib/api/directory/needs-work"
@@ -16,7 +15,6 @@ import { loadPromotionsPage, type PromotionsPage } from "@/lib/api/promotions/pr
 import { loadPromotionRequestsPage, type PromotionRequestsPage } from "@/lib/api/promotions/requests"
 import { AWARD_SORT_COLUMNS } from "@/lib/directory/awards"
 import type { CustomSection } from "@/lib/directory/custom-fields"
-import { GUIDE_SORT_COLUMNS } from "@/lib/directory/guides"
 import { LISTING_SORT_COLUMNS } from "@/lib/directory/listing-sort"
 import { DIRECTORY_LISTING_STATUSES } from "@/lib/directory/listing-status"
 import { PROMOTION_SORT_COLUMNS } from "@/lib/promotions/promotion-sort"
@@ -41,7 +39,6 @@ export type ListingsLoaded =
   | { section: "categories"; categories: Category[] }
   | { section: "types"; types: ListingType[] }
   | { section: "fields"; sections: Awaited<ReturnType<typeof loadCustomSectionRows>> }
-  | { section: "guides"; page: Awaited<ReturnType<typeof loadGuidesPage>> }
   | { section: "promotions"; page: PromotionsPage }
   | { section: "votes"; page: AwardsPage; categories: Category[] }
   | { section: "submissions"; page: Awaited<ReturnType<typeof loadSubmissionsPage>> }
@@ -91,16 +88,6 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
       return { section, types: await loadListingTypes() }
     case "fields":
       return { section, sections: await loadCustomSectionRows("listing") }
-    case "guides":
-      return {
-        section,
-        page: await loadGuidesPage({
-          ...paging,
-          status: pick(search.status, ["draft", "published"] as const),
-          sort: pick(search.sort, GUIDE_SORT_COLUMNS),
-          direction: search.direction,
-        }),
-      }
     case "promotions":
       return {
         section,

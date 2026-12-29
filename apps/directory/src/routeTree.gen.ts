@@ -23,7 +23,6 @@ import { Route as EventsDoticsRouteImport } from './routes/events[.]ics'
 import { Route as FeedDotxmlRouteImport } from './routes/feed[.]xml'
 import { Route as FestivalsRouteImport } from './routes/festivals'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as GuidesRouteImport } from './routes/guides'
 import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
@@ -57,6 +56,7 @@ import { Route as ApiEventSeatRouteImport } from './routes/api/event-seat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiListingUnfollowRouteImport } from './routes/api/listing-unfollow'
 import { Route as ApiMemberDealMailStopRouteImport } from './routes/api/member-deal-mail-stop'
+import { Route as ApiNewsletterConfirmRouteImport } from './routes/api/newsletter-confirm'
 import { Route as ApiRealEstateMailStopRouteImport } from './routes/api/real-estate-mail-stop'
 import { Route as AwardsSlugRouteImport } from './routes/awards_.$slug'
 import { Route as DealsSlugRouteImport } from './routes/deals_.$slug'
@@ -65,9 +65,9 @@ import { Route as DirectorySlugRouteImport } from './routes/directory_.$slug'
 import { Route as EventSitemapsChunkRouteImport } from './routes/event-sitemaps.$chunk'
 import { Route as EventsSlugRouteImport } from './routes/events_.$slug'
 import { Route as FestivalsSlugRouteImport } from './routes/festivals_.$slug'
-import { Route as GuidesSlugRouteImport } from './routes/guides_.$slug'
 import { Route as JobSitemapsChunkRouteImport } from './routes/job-sitemaps.$chunk'
 import { Route as JobsSlugRouteImport } from './routes/jobs_.$slug'
+import { Route as PostPreviewIdRouteImport } from './routes/post-preview.$id'
 import { Route as PostSitemapsChunkRouteImport } from './routes/post-sitemaps.$chunk'
 import { Route as PostsSlugRouteImport } from './routes/posts_.$slug'
 import { Route as ProfileProfileIdRouteImport } from './routes/profile_.$profileId'
@@ -99,7 +99,6 @@ import { Route as AuthenticatedAdminJobsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAdminListingClaimsRouteImport } from './routes/_authenticated/admin/listing-claims'
 import { Route as AuthenticatedAdminListingFeaturedRouteImport } from './routes/_authenticated/admin/listing-featured'
 import { Route as AuthenticatedAdminListingFieldsRouteImport } from './routes/_authenticated/admin/listing-fields'
-import { Route as AuthenticatedAdminListingGuidesRouteImport } from './routes/_authenticated/admin/listing-guides'
 import { Route as AuthenticatedAdminListingOutreachRouteImport } from './routes/_authenticated/admin/listing-outreach'
 import { Route as AuthenticatedAdminListingReportsRouteImport } from './routes/_authenticated/admin/listing-reports'
 import { Route as AuthenticatedAdminListingSavesRouteImport } from './routes/_authenticated/admin/listing-saves'
@@ -134,7 +133,9 @@ import { Route as EventsSlugCalendarDoticsRouteImport } from './routes/events_.$
 import { Route as EventsShareImageSlugRouteImport } from './routes/events_.share-image.$slug'
 import { Route as FestivalsSlugCalendarDoticsRouteImport } from './routes/festivals_.$slug.calendar[.]ics'
 import { Route as FestivalsShareImageSlugRouteImport } from './routes/festivals_.share-image.$slug'
-import { Route as GuidesShareImageSlugRouteImport } from './routes/guides_.share-image.$slug'
+import { Route as PostsKindSlugRouteImport } from './routes/posts_.kind.$slug'
+import { Route as PostsSeriesSlugRouteImport } from './routes/posts_.series.$slug'
+import { Route as PostsShareImageSlugRouteImport } from './routes/posts_.share-image.$slug'
 import { Route as RealEstateSlugOpenHouseDoticsRouteImport } from './routes/real-estate_.$slug.open-house[.]ics'
 import { Route as RealEstateNeighbourhoodSlugRouteImport } from './routes/real-estate_.neighbourhood.$slug'
 import { Route as RealEstateShareImageSlugRouteImport } from './routes/real-estate_.share-image.$slug'
@@ -219,11 +220,6 @@ const FestivalsRoute = FestivalsRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GuidesRoute = GuidesRouteImport.update({
-  id: '/guides',
-  path: '/guides',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JobsRoute = JobsRouteImport.update({
@@ -395,6 +391,11 @@ const ApiMemberDealMailStopRoute = ApiMemberDealMailStopRouteImport.update({
   path: '/api/member-deal-mail-stop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNewsletterConfirmRoute = ApiNewsletterConfirmRouteImport.update({
+  id: '/api/newsletter-confirm',
+  path: '/api/newsletter-confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRealEstateMailStopRoute = ApiRealEstateMailStopRouteImport.update({
   id: '/api/real-estate-mail-stop',
   path: '/api/real-estate-mail-stop',
@@ -435,11 +436,6 @@ const FestivalsSlugRoute = FestivalsSlugRouteImport.update({
   path: '/festivals/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GuidesSlugRoute = GuidesSlugRouteImport.update({
-  id: '/guides_/$slug',
-  path: '/guides/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const JobSitemapsChunkRoute = JobSitemapsChunkRouteImport.update({
   id: '/job-sitemaps/$chunk',
   path: '/job-sitemaps/$chunk',
@@ -448,6 +444,11 @@ const JobSitemapsChunkRoute = JobSitemapsChunkRouteImport.update({
 const JobsSlugRoute = JobsSlugRouteImport.update({
   id: '/jobs_/$slug',
   path: '/jobs/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PostPreviewIdRoute = PostPreviewIdRouteImport.update({
+  id: '/post-preview/$id',
+  path: '/post-preview/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PostSitemapsChunkRoute = PostSitemapsChunkRouteImport.update({
@@ -618,12 +619,6 @@ const AuthenticatedAdminListingFieldsRoute =
   AuthenticatedAdminListingFieldsRouteImport.update({
     id: '/listing-fields',
     path: '/listing-fields',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminListingGuidesRoute =
-  AuthenticatedAdminListingGuidesRouteImport.update({
-    id: '/listing-guides',
-    path: '/listing-guides',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminListingOutreachRoute =
@@ -815,9 +810,19 @@ const FestivalsShareImageSlugRoute = FestivalsShareImageSlugRouteImport.update({
   path: '/festivals/share-image/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GuidesShareImageSlugRoute = GuidesShareImageSlugRouteImport.update({
-  id: '/guides_/share-image/$slug',
-  path: '/guides/share-image/$slug',
+const PostsKindSlugRoute = PostsKindSlugRouteImport.update({
+  id: '/posts_/kind/$slug',
+  path: '/posts/kind/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PostsSeriesSlugRoute = PostsSeriesSlugRouteImport.update({
+  id: '/posts_/series/$slug',
+  path: '/posts/series/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PostsShareImageSlugRoute = PostsShareImageSlugRouteImport.update({
+  id: '/posts_/share-image/$slug',
+  path: '/posts/share-image/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RealEstateSlugOpenHouseDoticsRoute =
@@ -927,7 +932,6 @@ export interface FileRoutesByFullPath {
   '/feed.xml': typeof FeedDotxmlRoute
   '/festivals': typeof FestivalsRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/guides': typeof GuidesRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
@@ -961,6 +965,7 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
   '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards/$slug': typeof AwardsSlugRouteWithChildren
   '/deals/$slug': typeof DealsSlugRoute
@@ -969,9 +974,9 @@ export interface FileRoutesByFullPath {
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events/$slug': typeof EventsSlugRouteWithChildren
   '/festivals/$slug': typeof FestivalsSlugRouteWithChildren
-  '/guides/$slug': typeof GuidesSlugRoute
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs/$slug': typeof JobsSlugRoute
+  '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/profile/$profileId': typeof ProfileProfileIdRoute
@@ -1002,7 +1007,6 @@ export interface FileRoutesByFullPath {
   '/admin/listing-claims': typeof AuthenticatedAdminListingClaimsRoute
   '/admin/listing-featured': typeof AuthenticatedAdminListingFeaturedRoute
   '/admin/listing-fields': typeof AuthenticatedAdminListingFieldsRoute
-  '/admin/listing-guides': typeof AuthenticatedAdminListingGuidesRoute
   '/admin/listing-outreach': typeof AuthenticatedAdminListingOutreachRoute
   '/admin/listing-reports': typeof AuthenticatedAdminListingReportsRoute
   '/admin/listing-saves': typeof AuthenticatedAdminListingSavesRoute
@@ -1037,7 +1041,9 @@ export interface FileRoutesByFullPath {
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals/share-image/$slug': typeof FestivalsShareImageSlugRoute
-  '/guides/share-image/$slug': typeof GuidesShareImageSlugRoute
+  '/posts/kind/$slug': typeof PostsKindSlugRoute
+  '/posts/series/$slug': typeof PostsSeriesSlugRoute
+  '/posts/share-image/$slug': typeof PostsShareImageSlugRoute
   '/real-estate/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
   '/real-estate/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
   '/real-estate/share-image/$slug': typeof RealEstateShareImageSlugRoute
@@ -1070,7 +1076,6 @@ export interface FileRoutesByTo {
   '/feed.xml': typeof FeedDotxmlRoute
   '/festivals': typeof FestivalsRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/guides': typeof GuidesRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
@@ -1103,6 +1108,7 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
   '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards/$slug': typeof AwardsSlugRouteWithChildren
   '/deals/$slug': typeof DealsSlugRoute
@@ -1111,9 +1117,9 @@ export interface FileRoutesByTo {
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events/$slug': typeof EventsSlugRouteWithChildren
   '/festivals/$slug': typeof FestivalsSlugRouteWithChildren
-  '/guides/$slug': typeof GuidesSlugRoute
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs/$slug': typeof JobsSlugRoute
+  '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/profile/$profileId': typeof ProfileProfileIdRoute
@@ -1144,7 +1150,6 @@ export interface FileRoutesByTo {
   '/admin/listing-claims': typeof AuthenticatedAdminListingClaimsRoute
   '/admin/listing-featured': typeof AuthenticatedAdminListingFeaturedRoute
   '/admin/listing-fields': typeof AuthenticatedAdminListingFieldsRoute
-  '/admin/listing-guides': typeof AuthenticatedAdminListingGuidesRoute
   '/admin/listing-outreach': typeof AuthenticatedAdminListingOutreachRoute
   '/admin/listing-reports': typeof AuthenticatedAdminListingReportsRoute
   '/admin/listing-saves': typeof AuthenticatedAdminListingSavesRoute
@@ -1179,7 +1184,9 @@ export interface FileRoutesByTo {
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals/share-image/$slug': typeof FestivalsShareImageSlugRoute
-  '/guides/share-image/$slug': typeof GuidesShareImageSlugRoute
+  '/posts/kind/$slug': typeof PostsKindSlugRoute
+  '/posts/series/$slug': typeof PostsSeriesSlugRoute
+  '/posts/share-image/$slug': typeof PostsShareImageSlugRoute
   '/real-estate/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
   '/real-estate/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
   '/real-estate/share-image/$slug': typeof RealEstateShareImageSlugRoute
@@ -1214,7 +1221,6 @@ export interface FileRoutesById {
   '/feed.xml': typeof FeedDotxmlRoute
   '/festivals': typeof FestivalsRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/guides': typeof GuidesRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
@@ -1248,6 +1254,7 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
   '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards_/$slug': typeof AwardsSlugRouteWithChildren
   '/deals_/$slug': typeof DealsSlugRoute
@@ -1256,9 +1263,9 @@ export interface FileRoutesById {
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events_/$slug': typeof EventsSlugRouteWithChildren
   '/festivals_/$slug': typeof FestivalsSlugRouteWithChildren
-  '/guides_/$slug': typeof GuidesSlugRoute
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs_/$slug': typeof JobsSlugRoute
+  '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts_/$slug': typeof PostsSlugRoute
   '/profile_/$profileId': typeof ProfileProfileIdRoute
@@ -1289,7 +1296,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/listing-claims': typeof AuthenticatedAdminListingClaimsRoute
   '/_authenticated/admin/listing-featured': typeof AuthenticatedAdminListingFeaturedRoute
   '/_authenticated/admin/listing-fields': typeof AuthenticatedAdminListingFieldsRoute
-  '/_authenticated/admin/listing-guides': typeof AuthenticatedAdminListingGuidesRoute
   '/_authenticated/admin/listing-outreach': typeof AuthenticatedAdminListingOutreachRoute
   '/_authenticated/admin/listing-reports': typeof AuthenticatedAdminListingReportsRoute
   '/_authenticated/admin/listing-saves': typeof AuthenticatedAdminListingSavesRoute
@@ -1324,7 +1330,9 @@ export interface FileRoutesById {
   '/events_/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals_/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals_/share-image/$slug': typeof FestivalsShareImageSlugRoute
-  '/guides_/share-image/$slug': typeof GuidesShareImageSlugRoute
+  '/posts_/kind/$slug': typeof PostsKindSlugRoute
+  '/posts_/series/$slug': typeof PostsSeriesSlugRoute
+  '/posts_/share-image/$slug': typeof PostsShareImageSlugRoute
   '/real-estate_/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
   '/real-estate_/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
   '/real-estate_/share-image/$slug': typeof RealEstateShareImageSlugRoute
@@ -1359,7 +1367,6 @@ export interface FileRouteTypes {
     | '/feed.xml'
     | '/festivals'
     | '/forgot-password'
-    | '/guides'
     | '/jobs'
     | '/login'
     | '/maintenance'
@@ -1393,6 +1400,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/listing-unfollow'
     | '/api/member-deal-mail-stop'
+    | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards/$slug'
     | '/deals/$slug'
@@ -1401,9 +1409,9 @@ export interface FileRouteTypes {
     | '/event-sitemaps/$chunk'
     | '/events/$slug'
     | '/festivals/$slug'
-    | '/guides/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs/$slug'
+    | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
     | '/profile/$profileId'
@@ -1434,7 +1442,6 @@ export interface FileRouteTypes {
     | '/admin/listing-claims'
     | '/admin/listing-featured'
     | '/admin/listing-fields'
-    | '/admin/listing-guides'
     | '/admin/listing-outreach'
     | '/admin/listing-reports'
     | '/admin/listing-saves'
@@ -1469,7 +1476,9 @@ export interface FileRouteTypes {
     | '/events/share-image/$slug'
     | '/festivals/$slug/calendar.ics'
     | '/festivals/share-image/$slug'
-    | '/guides/share-image/$slug'
+    | '/posts/kind/$slug'
+    | '/posts/series/$slug'
+    | '/posts/share-image/$slug'
     | '/real-estate/$slug/open-house.ics'
     | '/real-estate/neighbourhood/$slug'
     | '/real-estate/share-image/$slug'
@@ -1502,7 +1511,6 @@ export interface FileRouteTypes {
     | '/feed.xml'
     | '/festivals'
     | '/forgot-password'
-    | '/guides'
     | '/jobs'
     | '/login'
     | '/maintenance'
@@ -1535,6 +1543,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/listing-unfollow'
     | '/api/member-deal-mail-stop'
+    | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards/$slug'
     | '/deals/$slug'
@@ -1543,9 +1552,9 @@ export interface FileRouteTypes {
     | '/event-sitemaps/$chunk'
     | '/events/$slug'
     | '/festivals/$slug'
-    | '/guides/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs/$slug'
+    | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
     | '/profile/$profileId'
@@ -1576,7 +1585,6 @@ export interface FileRouteTypes {
     | '/admin/listing-claims'
     | '/admin/listing-featured'
     | '/admin/listing-fields'
-    | '/admin/listing-guides'
     | '/admin/listing-outreach'
     | '/admin/listing-reports'
     | '/admin/listing-saves'
@@ -1611,7 +1619,9 @@ export interface FileRouteTypes {
     | '/events/share-image/$slug'
     | '/festivals/$slug/calendar.ics'
     | '/festivals/share-image/$slug'
-    | '/guides/share-image/$slug'
+    | '/posts/kind/$slug'
+    | '/posts/series/$slug'
+    | '/posts/share-image/$slug'
     | '/real-estate/$slug/open-house.ics'
     | '/real-estate/neighbourhood/$slug'
     | '/real-estate/share-image/$slug'
@@ -1645,7 +1655,6 @@ export interface FileRouteTypes {
     | '/feed.xml'
     | '/festivals'
     | '/forgot-password'
-    | '/guides'
     | '/jobs'
     | '/login'
     | '/maintenance'
@@ -1679,6 +1688,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/listing-unfollow'
     | '/api/member-deal-mail-stop'
+    | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards_/$slug'
     | '/deals_/$slug'
@@ -1687,9 +1697,9 @@ export interface FileRouteTypes {
     | '/event-sitemaps/$chunk'
     | '/events_/$slug'
     | '/festivals_/$slug'
-    | '/guides_/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs_/$slug'
+    | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts_/$slug'
     | '/profile_/$profileId'
@@ -1720,7 +1730,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/listing-claims'
     | '/_authenticated/admin/listing-featured'
     | '/_authenticated/admin/listing-fields'
-    | '/_authenticated/admin/listing-guides'
     | '/_authenticated/admin/listing-outreach'
     | '/_authenticated/admin/listing-reports'
     | '/_authenticated/admin/listing-saves'
@@ -1755,7 +1764,9 @@ export interface FileRouteTypes {
     | '/events_/share-image/$slug'
     | '/festivals_/$slug/calendar.ics'
     | '/festivals_/share-image/$slug'
-    | '/guides_/share-image/$slug'
+    | '/posts_/kind/$slug'
+    | '/posts_/series/$slug'
+    | '/posts_/share-image/$slug'
     | '/real-estate_/$slug/open-house.ics'
     | '/real-estate_/neighbourhood/$slug'
     | '/real-estate_/share-image/$slug'
@@ -1790,7 +1801,6 @@ export interface RootRouteChildren {
   FeedDotxmlRoute: typeof FeedDotxmlRoute
   FestivalsRoute: typeof FestivalsRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
-  GuidesRoute: typeof GuidesRoute
   JobsRoute: typeof JobsRoute
   LoginRoute: typeof LoginRoute
   MaintenanceRoute: typeof MaintenanceRoute
@@ -1815,6 +1825,7 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiListingUnfollowRoute: typeof ApiListingUnfollowRoute
   ApiMemberDealMailStopRoute: typeof ApiMemberDealMailStopRoute
+  ApiNewsletterConfirmRoute: typeof ApiNewsletterConfirmRoute
   ApiRealEstateMailStopRoute: typeof ApiRealEstateMailStopRoute
   AwardsSlugRoute: typeof AwardsSlugRouteWithChildren
   DealsSlugRoute: typeof DealsSlugRoute
@@ -1823,9 +1834,9 @@ export interface RootRouteChildren {
   EventSitemapsChunkRoute: typeof EventSitemapsChunkRoute
   EventsSlugRoute: typeof EventsSlugRouteWithChildren
   FestivalsSlugRoute: typeof FestivalsSlugRouteWithChildren
-  GuidesSlugRoute: typeof GuidesSlugRoute
   JobSitemapsChunkRoute: typeof JobSitemapsChunkRoute
   JobsSlugRoute: typeof JobsSlugRoute
+  PostPreviewIdRoute: typeof PostPreviewIdRoute
   PostSitemapsChunkRoute: typeof PostSitemapsChunkRoute
   PostsSlugRoute: typeof PostsSlugRoute
   ProfileProfileIdRoute: typeof ProfileProfileIdRoute
@@ -1848,7 +1859,9 @@ export interface RootRouteChildren {
   EmbedListingListingIdRoute: typeof EmbedListingListingIdRoute
   EventsShareImageSlugRoute: typeof EventsShareImageSlugRoute
   FestivalsShareImageSlugRoute: typeof FestivalsShareImageSlugRoute
-  GuidesShareImageSlugRoute: typeof GuidesShareImageSlugRoute
+  PostsKindSlugRoute: typeof PostsKindSlugRoute
+  PostsSeriesSlugRoute: typeof PostsSeriesSlugRoute
+  PostsShareImageSlugRoute: typeof PostsShareImageSlugRoute
   RealEstateNeighbourhoodSlugRoute: typeof RealEstateNeighbourhoodSlugRoute
   RealEstateShareImageSlugRoute: typeof RealEstateShareImageSlugRoute
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
@@ -1959,13 +1972,6 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/guides': {
-      id: '/guides'
-      path: '/guides'
-      fullPath: '/guides'
-      preLoaderRoute: typeof GuidesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/jobs': {
@@ -2199,6 +2205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMemberDealMailStopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/newsletter-confirm': {
+      id: '/api/newsletter-confirm'
+      path: '/api/newsletter-confirm'
+      fullPath: '/api/newsletter-confirm'
+      preLoaderRoute: typeof ApiNewsletterConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/real-estate-mail-stop': {
       id: '/api/real-estate-mail-stop'
       path: '/api/real-estate-mail-stop'
@@ -2255,13 +2268,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FestivalsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/guides_/$slug': {
-      id: '/guides_/$slug'
-      path: '/guides/$slug'
-      fullPath: '/guides/$slug'
-      preLoaderRoute: typeof GuidesSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/job-sitemaps/$chunk': {
       id: '/job-sitemaps/$chunk'
       path: '/job-sitemaps/$chunk'
@@ -2274,6 +2280,13 @@ declare module '@tanstack/react-router' {
       path: '/jobs/$slug'
       fullPath: '/jobs/$slug'
       preLoaderRoute: typeof JobsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/post-preview/$id': {
+      id: '/post-preview/$id'
+      path: '/post-preview/$id'
+      fullPath: '/post-preview/$id'
+      preLoaderRoute: typeof PostPreviewIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/post-sitemaps/$chunk': {
@@ -2491,13 +2504,6 @@ declare module '@tanstack/react-router' {
       path: '/listing-fields'
       fullPath: '/admin/listing-fields'
       preLoaderRoute: typeof AuthenticatedAdminListingFieldsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/listing-guides': {
-      id: '/_authenticated/admin/listing-guides'
-      path: '/listing-guides'
-      fullPath: '/admin/listing-guides'
-      preLoaderRoute: typeof AuthenticatedAdminListingGuidesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/listing-outreach': {
@@ -2738,11 +2744,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FestivalsShareImageSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/guides_/share-image/$slug': {
-      id: '/guides_/share-image/$slug'
-      path: '/guides/share-image/$slug'
-      fullPath: '/guides/share-image/$slug'
-      preLoaderRoute: typeof GuidesShareImageSlugRouteImport
+    '/posts_/kind/$slug': {
+      id: '/posts_/kind/$slug'
+      path: '/posts/kind/$slug'
+      fullPath: '/posts/kind/$slug'
+      preLoaderRoute: typeof PostsKindSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/posts_/series/$slug': {
+      id: '/posts_/series/$slug'
+      path: '/posts/series/$slug'
+      fullPath: '/posts/series/$slug'
+      preLoaderRoute: typeof PostsSeriesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/posts_/share-image/$slug': {
+      id: '/posts_/share-image/$slug'
+      path: '/posts/share-image/$slug'
+      fullPath: '/posts/share-image/$slug'
+      preLoaderRoute: typeof PostsShareImageSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/real-estate_/$slug/open-house.ics': {
@@ -2904,7 +2924,6 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminListingClaimsRoute: typeof AuthenticatedAdminListingClaimsRoute
   AuthenticatedAdminListingFeaturedRoute: typeof AuthenticatedAdminListingFeaturedRoute
   AuthenticatedAdminListingFieldsRoute: typeof AuthenticatedAdminListingFieldsRoute
-  AuthenticatedAdminListingGuidesRoute: typeof AuthenticatedAdminListingGuidesRoute
   AuthenticatedAdminListingOutreachRoute: typeof AuthenticatedAdminListingOutreachRoute
   AuthenticatedAdminListingReportsRoute: typeof AuthenticatedAdminListingReportsRoute
   AuthenticatedAdminListingSavesRoute: typeof AuthenticatedAdminListingSavesRoute
@@ -2952,7 +2971,6 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminListingFeaturedRoute:
     AuthenticatedAdminListingFeaturedRoute,
   AuthenticatedAdminListingFieldsRoute: AuthenticatedAdminListingFieldsRoute,
-  AuthenticatedAdminListingGuidesRoute: AuthenticatedAdminListingGuidesRoute,
   AuthenticatedAdminListingOutreachRoute:
     AuthenticatedAdminListingOutreachRoute,
   AuthenticatedAdminListingReportsRoute: AuthenticatedAdminListingReportsRoute,
@@ -3081,7 +3099,6 @@ const rootRouteChildren: RootRouteChildren = {
   FeedDotxmlRoute: FeedDotxmlRoute,
   FestivalsRoute: FestivalsRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
-  GuidesRoute: GuidesRoute,
   JobsRoute: JobsRoute,
   LoginRoute: LoginRoute,
   MaintenanceRoute: MaintenanceRoute,
@@ -3106,6 +3123,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiListingUnfollowRoute: ApiListingUnfollowRoute,
   ApiMemberDealMailStopRoute: ApiMemberDealMailStopRoute,
+  ApiNewsletterConfirmRoute: ApiNewsletterConfirmRoute,
   ApiRealEstateMailStopRoute: ApiRealEstateMailStopRoute,
   AwardsSlugRoute: AwardsSlugRouteWithChildren,
   DealsSlugRoute: DealsSlugRoute,
@@ -3114,9 +3132,9 @@ const rootRouteChildren: RootRouteChildren = {
   EventSitemapsChunkRoute: EventSitemapsChunkRoute,
   EventsSlugRoute: EventsSlugRouteWithChildren,
   FestivalsSlugRoute: FestivalsSlugRouteWithChildren,
-  GuidesSlugRoute: GuidesSlugRoute,
   JobSitemapsChunkRoute: JobSitemapsChunkRoute,
   JobsSlugRoute: JobsSlugRoute,
+  PostPreviewIdRoute: PostPreviewIdRoute,
   PostSitemapsChunkRoute: PostSitemapsChunkRoute,
   PostsSlugRoute: PostsSlugRoute,
   ProfileProfileIdRoute: ProfileProfileIdRoute,
@@ -3139,7 +3157,9 @@ const rootRouteChildren: RootRouteChildren = {
   EmbedListingListingIdRoute: EmbedListingListingIdRoute,
   EventsShareImageSlugRoute: EventsShareImageSlugRoute,
   FestivalsShareImageSlugRoute: FestivalsShareImageSlugRoute,
-  GuidesShareImageSlugRoute: GuidesShareImageSlugRoute,
+  PostsKindSlugRoute: PostsKindSlugRoute,
+  PostsSeriesSlugRoute: PostsSeriesSlugRoute,
+  PostsShareImageSlugRoute: PostsShareImageSlugRoute,
   RealEstateNeighbourhoodSlugRoute: RealEstateNeighbourhoodSlugRoute,
   RealEstateShareImageSlugRoute: RealEstateShareImageSlugRoute,
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,

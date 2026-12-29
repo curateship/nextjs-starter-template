@@ -1,11 +1,12 @@
 import * as React from "react"
-import { CopyIcon, PaletteIcon, PlusIcon, ShapesIcon, Trash2Icon, type LucideIcon } from "lucide-react"
+import { CopyIcon, ExternalLinkIcon, LinkIcon, PaletteIcon, PlusIcon, ShapesIcon, Trash2Icon, type LucideIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
+import { AddressPartBox, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
   AutoSaveWords,
   NoMatches,
@@ -13,12 +14,20 @@ import {
   useAutoSave,
   useOpenFirstRow,
 } from "@/components/directory/listings-dashboard/section-parts"
-import { PropertyChip, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/directory/property-rows"
+import {
+  PropertyBoxRow,
+  PropertyChip,
+  PropertyFact,
+  PropertyMenuRow,
+  PropertyRows,
+  PropertyText,
+} from "@/components/directory/property-rows"
 import { BoxProblem } from "@/components/shared/box-problem"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { CharacterCount } from "@/components/shared/character-count"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -59,6 +68,17 @@ export type ColorNames<Row extends ColorName> = {
     copy: (id: string) => Promise<{ id: string }>
     remove: (id: string) => Promise<unknown>
     message: (error: unknown) => string
+  }
+  /** Names with a page of their own, such as a post's kinds: its address on the site, with a box to change it. */
+  page?: {
+    /** "/posts/kind/". */
+    under: string
+    slugOf: (row: Row) => string
+    /** Whether the page is up now. */
+    isUp: (row: Row) => boolean
+    /** Said when it isn't, such as "It has a page once a post of this kind is published." */
+    why: string
+    save: (id: string, slug: string) => Promise<string>
   }
 }
 
@@ -312,7 +332,7 @@ function deleteWords<Row extends ColorName>({ many, counted }: ColorNames<Row>, 
 }
 
 function NameRecord<Row extends ColorName>({
-  names: { one, nameMax, counted, api },
+  names: { one, nameMax, counted, api, page },
   row,
   actions,
   onSaved,
@@ -372,6 +392,7 @@ function NameRecord<Row extends ColorName>({
       bodyClassName="pt-2"
       body={
         <PropertyRows>
+          {page ? <PageRow page={page} row={row} message={api.message} onSaved={onSaved} /> : null}
           <PropertyMenuRow
             icon={<PaletteIcon />}
             label="Colour"
@@ -388,12 +409,59 @@ function NameRecord<Row extends ColorName>({
           />
         </PropertyRows>
       }
-      footer={
-        <FooterState>
-          <AutoSaveWords state={auto.state} ready />
-        </FooterState>
+      state={
+        <AutoSaveWords state={auto.state} ready />
       }
     />
+  )
+}
+
+/** Its page's address: a line that opens the box, with a link to the page while it is up. */
+function PageRow<Row extends ColorName>({
+  page,
+  row,
+  message,
+  onSaved,
+}: {
+  page: NonNullable<ColorNames<Row>["page"]>
+  row: Row
+  message: (error: unknown) => string
+  onSaved: () => void
+}) {
+  const part = useAddressPart({
+    id: "name-slug",
+    saved: page.slugOf(row),
+    save: async (slug) => {
+      const now = await page.save(row.id, slug)
+      onSaved()
+      return now
+    },
+    message,
+  })
+  const path = `${page.under}${part.address}`
+  return (
+    <PropertyBoxRow
+      icon={<LinkIcon />}
+      label="Address"
+      value={part.problem ? "Not saved" : <PropertyText>{path}</PropertyText>}
+      tone={part.problem ? "wrong" : "plain"}
+    >
+      <AddressPartBox
+        part={part}
+        title={row.name}
+        hint={`The part after ${page.under} in its page's address. Old links forward to the new one.`}
+      />
+      {page.isUp(row) ? (
+        <Button asChild variant="outline" size="sm" className="justify-self-start">
+          <a href={path} target="_blank" rel="noreferrer">
+            <ExternalLinkIcon className="size-4" />
+            Open the page
+          </a>
+        </Button>
+      ) : (
+        <p className="text-sm text-muted-foreground">{page.why}</p>
+      )}
+    </PropertyBoxRow>
   )
 }
 

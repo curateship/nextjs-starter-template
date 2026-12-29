@@ -101,7 +101,7 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
   it, each opening that automation's canvas. With none, it says to add a Send
   sequence step in Automations.
 - **The sequence's ⋮** has its name, Make a copy and Delete.
-- **The footer** says Ready, with how many people are partway through and how
+- **The line on top** says Ready, with how many people are partway through and how
   many got every email, or Not ready with the first thing to fix, such as
   "Email 2 needs a subject." Test runs are not counted.
 - **Send myself a test**, at the footer's right, sends one email of the
@@ -129,7 +129,7 @@ in `src/server/email/sequences.ts`). Its one setting is which sequence.
   segment or Member registered. A run about nobody in particular stops at the
   step and says so.
 - **It stops, and says why, when the sequence has been deleted** or has an
-  email that is not ready (the footer's Not ready).
+  email that is not ready (Not ready on the line on top).
 - **A retried step cannot start the same person twice.** The sequence's run
   carries a key naming the automation's run and step, and the database
   accepts a key once.

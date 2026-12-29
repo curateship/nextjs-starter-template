@@ -177,7 +177,8 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   loads, or "No templates yet. Save a broadcast as a template first." When
   the email already has blocks, picking one asks first: "Replace this
   email?", with Replace it.
-- **The footer:** the state, the counts, and Review and send, which saves
+- **The line on top** has the state and the counts.
+- **The footer** has Review and send, which saves
   what is typed and then opens the last check (who, how many, when, a test).
 - **Send a test** is a row in the ⋮'s General tab, above Save as a
   template, because test send belongs in the broadcast's ⋮ (Tyler, 7 Nov

@@ -4,7 +4,7 @@ import { CalendarClockIcon, DollarSignIcon, MapIcon, StarIcon, XCircleIcon } fro
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ListPager, NoMatches, useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
 import { PropertyFact, PropertyRows, PropertyText } from "@/components/directory/property-rows"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
@@ -260,14 +260,16 @@ function SpotRecord({ spot, busy, onEnd }: { spot: FeaturedPropertyRow; busy: bo
           />
         </PropertyRows>
       }
+      state={
+        spot.running ? (
+          <span className="text-muted-foreground">
+            {spot.kind === "paid" ? "Ending it refunds nothing." : "An admin's spot costs nothing."}
+          </span>
+        ) : undefined
+      }
       footer={
         spot.running ? (
           <>
-            <FooterState>
-              <span className="text-muted-foreground">
-                {spot.kind === "paid" ? "Ending it refunds nothing." : "An admin's spot costs nothing."}
-              </span>
-            </FooterState>
             <Button type="button" variant="outline" disabled={busy} onClick={onEnd}>
               End the spot
             </Button>

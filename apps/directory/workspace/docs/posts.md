@@ -2,6 +2,8 @@
 
 Each site has a Posts page. An admin writes dated posts in Admin → Posts, and
 visitors read them at `/posts`, with each post at `/posts/<address>`.
+`posts-dashboard.md` covers writing and publishing, and `post-pages.md` covers
+what readers see.
 
 ## Rules Tyler set
 
@@ -16,11 +18,23 @@ visitors read them at `/posts`, with each post at `/posts/<address>`.
   shell's editor only allows its own fixed list of blocks, and an app never
   edits a shell file.
 - **No comments, no author pages, no scheduled publishing** in this version.
+- **Only posts have the new writing tools** (29 Dec 2026: "Posts only"). An event
+  keeps the writing box it had.
+- **Everything readers see waits for Update** on a published post (29 Dec 2026).
+- **Guides are posts** (29 Dec 2026, "Go for 1", to folding Guides into Posts).
+  The Guides row, the Guides page, a guide's own page and the Latest guides row
+  are gone, and a post has the map a guide had (`post-pages.md`).
+  - **Each old guide became a post** of the kind Guides, with its places in the
+    same order (`drizzle/0186_cms_guides_into_posts.sql`). One that was published
+    waits at Ready and a draft at Writing, so none is public until somebody
+    publishes it.
+  - **An old `/guides` address opens nothing** (Tyler: "the old guides are just
+    test, dont need to forward them").
 
 ## What a post is
 
-- **The table:** `posts`, from `drizzle/0080_cms_posts.sql`. A post
-  has a title, an address, a cover image, a summary, a body and a status.
+- **The table:** `posts`, from `drizzle/0080_cms_posts.sql`, with the columns
+  `drizzle/0184_cms_posts_dashboard.sql` adds.
 - **The address:** unique on its own site. Two sites can each have a
   `best-bakeries`. A title typed on a new post writes the address until the
   address is typed in directly, and a clash is numbered, like
@@ -28,44 +42,18 @@ visitors read them at `/posts`, with each post at `/posts/<address>`.
 - **Draft or published:** a new post is a draft. A draft is never readable by
   a visitor, by its address or anywhere else.
 - **The published date:** set the first time a post is published and kept
-  after that. Taking a post down and putting it back does not move it to the
-  top of the Posts page.
+  after that, so taking a post down and putting it back does not move it. An
+  admin can pick an earlier day.
+- **One kind and one series at most**, and as many categories as fit.
 - **Deleting a site** deletes its posts. Deleting a post removes its category
-  tags too. The listings and categories it pointed at stay.
-  Deleting a category removes it from its posts, and the warning before the
-  delete counts those posts separately from the listings.
-
-## Writing a post
-
-- **Where:** Admin → Posts, at `/admin/posts`. The sidebar link is not added
-  automatically. Add it in Settings the same way the Listings link was added.
-- **The list:** search by title or address, filter by status, sort by title,
-  status, published date, views or last change. Drafts have no published date,
-  so they sort last in both directions, and their Published cell reads "Not
-  yet". A search or status filter that finds nothing says so: `No posts match
-  "pasta".`, or "No posts match those filters." for a status alone. "How often a post is read" below
-  covers the Views column.
-- **The window:** title, address, summary, status, the Featured switch, cover
-  image, categories and the body. "Featured posts" below covers the switch.
-- **A post needs a title.** Saving without one says "Give the post a title
-  first." under the box, opens the card if it was folded, and puts the cursor
-  there. Nothing is sent. The title counts its letters up to 200, the number
-  the server checks (`src/lib/posts/post-limits.ts`).
+  tags, its pins and its place in a series. The listings and categories it
+  pointed at stay. Deleting a category removes it from its posts, and from a
+  change waiting for Update. The warning before the delete counts those posts
+  separately from the listings.
 - **A link typed without https:// is given it.** "example.com" becomes
   `https://example.com`, and "joe@diner.com" becomes an email link. Anything
-  else says "That isn't a web address." under the box, where the editor used
-  to throw it away and say nothing. Remove shows only while the cursor is on a
-  link. `linkAddress` in `src/lib/posts/link-address.ts` holds the rule. An
-  event's body uses the same editor, so it behaves the same.
-- **Formatting:** select words and the floating bar offers bold, italic,
-  headings 2 to 4, lists, quote and link. This bar is a copy of the shell's,
-  in `src/components/posts/post-editor.tsx`, so a later change to the shell's
-  bar does not reach posts on its own.
-- **Listing cards:** the "Listing card" button above the text searches this
-  site's listings and places the card where the cursor is. The cursor then
-  moves to the line after the card, so writing carries on below it. It sits above the
-  text rather than in the floating bar, because the floating bar only appears
-  over selected text.
+  else says "That isn't a web address." under the box. `linkAddress` in
+  `src/lib/posts/link-address.ts` holds the rule, for events too.
 
 ## Listing cards
 
@@ -78,202 +66,80 @@ visitors read them at `/posts`, with each post at `/posts/<address>`.
   deleted".
 - **While the directory page is switched off**, posts show no cards, because
   each card links to a listing page that would not open.
-- **Limits:** 50 cards per post. A card sits between paragraphs, never inside
+- **Limits:** 100 cards per post. A card sits between paragraphs, never inside
   a list or a quote.
-- **The rules for the body** live in `src/lib/posts/post-body.ts`. It hands
-  every block that is not a card to the shell's written-page cleaner, so a
-  post can hold nothing a written page cannot, plus cards.
-
-## Reading a post
-
-The page copies the old Directory app's post page: the words on the left with
-nothing drawn around them, and a contents list in a card on the right.
-
-- **The post is not in a card.** The cover image, the title, the date and
-  category line, the summary and the body sit straight on the page, so the
-  words are the only thing on the left. The title is larger here than anywhere
-  else on the site, 30px on a phone and 36px on a wide screen.
-- **The cover image can be turned off.** Settings → Directory → Post pages has
-  one switch, "Show the cover image at the top of a post". It is on for every
-  site, because that is what post pages did before the switch existed. Off, the
-  page starts with the title.
-- **Turning it off takes the picture off this page only.** The post keeps its
-  cover image: the cards on the Posts page, a category page and a home page row
-  all still draw it, and so does the picture a post shows when it is shared or
-  posted on Facebook. The switch is about one page, not about the photo.
-- **The Posts page opens with the dotted title band**, the same as Directory,
-  Guides, Events and Deals (Tyler, 27 Sep 2026, every directory page opens the
-  same way). Add your listing and Suggest an event open with it too.
-- **The contents list is a card on the right**, headed "On this page", one line
-  per heading. It is the narrow column of the same two-column split a listing's
-  page uses, so the two pages line up.
-- **It sticks** while the post scrolls past it, and stops below the header on a
-  site whose header stays on screen. The list itself scrolls when a post has
-  more headings than fit the window.
-- **The line being read is marked** with a bar down its left and darker words.
-  It is the last heading the reader has scrolled past, and at the bottom of the
-  page it is the last heading, so a short closing section is never skipped.
-- **Only the top heading level is listed.** A post's writing bar offers
-  headings 2 to 4; 2 is the one the list holds, because a list that holds all
-  three is an outline and not a way to jump.
-- **A post with no headings has no contents list**, and the words fill the
-  width of the page.
-- **On a phone the contents list sits above the post**, where the old Directory
-  app put it. There is no second column on a phone to put it in.
-
-### The anchors
-
-- **Each heading's address is made from its own words**, so `/posts/best-cafes`
-  becomes `#where-to-start`. A link a reader copied still lands on the same
-  heading after a paragraph is added above it.
-- **The same heading twice is numbered**: the second "Worth the line" is
-  `#worth-the-line-2`.
-- **A heading with no words is left out**, because there is nothing to show in
-  the list or to land on.
-- **The rules live in `src/lib/posts/post-headings.ts`**, and both the contents
-  list and the body read them, so a link always has something to land on.
-
-## More to read
-
-Every post page ends with three more posts under the heading "More to read",
-drawn with the same card as the Posts page. A reader who finishes one article
-about patios is offered a second one instead of a dead end.
-
-- **Picked from the post's own categories first**, newest first. A post in
-  Patios and Brunch can be followed by a post from either.
-- **Topped up with the site's newest posts** when its categories hold fewer
-  than three others. A post in no category gets the three newest posts.
-- **Three or nothing.** A site with only one or two other published posts
-  shows no block at all, rather than one lonely card under every article.
-- **Never the post being read, and never a draft.** Posts on another site are
-  never offered either.
-- **Not worked out from what anybody read.** Same categories, newest first,
-  and nothing else. Featured posts are not lifted here.
-- **Laid out like every other card grid:** three across on a wide screen, two
-  then one on a tablet, one under another on a phone. It runs under both
-  columns, at the page's full width.
-- **It is part of the post page's cached answer.** Saving or deleting any post
-  clears that cache for the site, so a newly published post can show up here
-  on the next read.
-- **The rule lives in `morePostsToRead` in `src/server/posts/public.ts`**, and
-  `MORE_TO_READ_COUNT` in `src/lib/posts/post-sort.ts` holds the three.
+- **A hidden card takes no number**, so readers never see 1, 2, 4.
+- **The rules for the body** are in two files. `src/lib/posts/post-body.ts` is
+  what an event may hold: the shell's written page, plus cards.
+  `src/lib/posts/post-blocks.ts` adds the blocks only a post may hold.
 
 ## Featured posts
 
-A post can be featured with the Featured switch in its window. It is a free
-editorial flag. Featured listings and events are bought through Stripe; a
-featured post is not, and switching it on creates no plan, checkout or paid
-spot.
+Featured is a free editorial switch. Featured listings and events are bought
+through Stripe. A featured post is not, and switching it on creates no plan,
+checkout or paid spot.
 
-- **A featured post goes to the top of `/posts`** and first in a front page
-  row of posts.
-- **Several featured posts go newest first among themselves**, then the rest
-  follow newest first.
-- **With nothing featured, both lists are exactly what they were before.**
-- **A category row stays about its category.** A front page row set to one
-  category puts that category's featured posts first, and a featured post
-  from another category does not join it.
-- **Everywhere else keeps newest first:** category pages, the feed and "More
-  to read". A featured draft appears nowhere, like any draft.
-- **It stays until it is switched off.** There is no end date.
-- **The Posts screen marks it** with a Featured badge beside the status.
+- **A featured post goes to the top of `/posts`** and first in a home page row
+  that picks the newest.
+- **Several go newest first among themselves**, then the rest follow.
+- **A category row stays about its category.** A featured post from another
+  category does not join it.
+- **Everywhere else keeps newest first:** category pages, the feed, More to read
+  and Most read.
+- **How long it lasts:** with no end, through one last day, or between two days
+  every year, which may run over New Year. The days are the site's own.
+- **It is worked out when the page is read**, so nothing has to run at midnight.
+  `isFeaturedOn` in `src/lib/posts/post-featured.ts` and `featuredOnDay` in
+  `src/server/posts/cards.ts` are the same rule, for the browser and the
+  database.
 - **No mark on the public card.** A featured post is moved, not labelled.
-- **Where it lives:** `drizzle/0131_cms_featured_posts.sql` adds `featured` to
-  `posts`. The order is `featuredPostsFirst` in `src/server/posts/cards.ts`.
-  Nothing in `src/server/directory/featured.ts` reads or writes it.
 
 ## How often a post is read
 
-Admin → Posts has a Views column, from the same daily traffic counts the
-Listings and Events screens read. It answers "which posts do people actually
-open". The Traffic screen still owns trends and charts.
-
-- **The ranges are the listings ones:** All, 7 days, 30 days and Year, from the
-  picker beside the status filter. The column heading names the range, such as
-  "30-day views".
-- **Sorting by views sorts the whole list**, on the server, before it is split
-  into pages. The range and the sort are kept in the address, so they survive a
-  reload or a shared link.
-- **A view is one opening of the post's page** at `/posts/<address>`, reported
-  by the same small ping every public page sends. The Posts page itself,
-  `/posts`, is not added to any post.
-- **An admin's own visits are not counted**, and neither are search engines
-  and other robots. Open a post signed out, or in a private window, to see the
-  number move.
-- **A day nobody opened the post has no row.** The counts only add up the days
-  the tracker actually wrote, so nothing is padded with made-up zero days. A
-  post nobody has opened shows 0, the same as an unvisited listing.
-- **Counts follow the post's current address.** Views from before a rename stay
-  with the old address and are not added to the new one.
-- **One site's counts stay on that site**, even when another site has a post
-  at the same address.
-- **A very busy day can lose a post's views to "(other)".** The tracker keeps
-  200 different addresses a day per site, and the rest of that day's addresses
-  are lumped together. That is the shell's tracker and applies to listings
-  and events too.
-- **Where it lives:** `src/server/posts/views.ts`, beside the listing and event
-  readers.
+- **A view is one opening of the post's page**, reported by the same small ping
+  every public page sends. An admin's own visits are not counted, and neither are
+  robots. Open a post signed out to see the number move.
+- **Views follow a post to a new address.** The tracker counts by address and day,
+  so `post_addresses` keeps each address a post has had and the days it held it.
+  When another post takes an old address, the views from before that day stay with
+  the first post. Until 29 Dec 2026 a rename started the count again.
+- **Listings and events keep the old rule.** Their counts stay with the address.
+- **The days are UTC days**, as the tracker writes them. A day nobody opened the
+  post has no row, and none is made up for it.
+- **Every Most read list uses these numbers.** `src/server/posts/addresses.ts`
+  adds them up.
+- **A very busy day can lose a post's views to "(other)".** The tracker keeps 200
+  different addresses a day per site. That is the shell's tracker, and it applies
+  to listings and events too.
 
 ## Where posts appear
 
 A published post appears in all of these and a draft in none of them.
 
-- **`/posts`:** featured posts first, then newest first, 12 per page.
-- **`/posts/<address>`:** the cover image, title, date, category links, summary
-  and body, with a contents list beside them and "More to read" under them. Its tab title, description, share
-  image and search-engine block (`BlogPosting`) come from the post. "Reading a
-  post" below describes the page.
-- **Category pages:** the 6 newest posts filed under a category show below its
-  listings, under "Posts about <category>". A category's listing count does not
-  change, because every listing count reads only listing rows.
-- **The feed** at `/feed.xml`: the newest 20 listings, posts, events,
-  guides and jobs together, newest first. It is called "New listings, posts,
-  events, guides and jobs".
-- **The sitemap:** `/posts` is in the flat part with the site's pages, and
-  every published post is in numbered files at `/post-sitemaps/0` and on.
-  `sitemap-files.md` covers the files.
-- **Whole-site search:** matches the title, summary and body words, labelled
-  "Post".
-- **A home page row:** "Latest posts" in Settings → Public pages → Front page, beside Listings, Category cards, Upcoming events and Current deals. It
-  takes a heading, an introduction, a category or "Every post", and how many,
-  1 to 12. Featured posts come first, then the newest, and the row carries a
-  "See all posts" button.
-  It is left off the page while there are no posts, and while this visitor may
-  not see the Posts page, because every card on it leads there.
-
-## The post card
-
-The same card draws on the Posts page, under a category, in a home page row and
-under "More to read".
-
-- **The photo fills the card** and the title sits in white over the bottom of
-  it, with the site's name on the left and the published date on the right
-  below it. The category is a pill at the top left and the read time a chip
-  at the top right. A shade rises from the bottom of the picture, because a
-  pale photo would otherwise swallow the white words.
-- **The whole card opens the post**, not only the title. The card is one link
-  wrapped around the photo, the chips and the words, so a click anywhere on the
-  picture goes to the post and the keyboard reaches it in one tab stop.
-- **There is no line above the name and the date on a photo card.** Every line
-  on the site follows Settings → Styling → Divider lines, and that setting is a
-  faint tint meant for a flat page background. On a photograph, under white
-  text, it cannot be seen at all, so the line is gone and the space does the
-  separating. Tyler's call on 1 Oct 2026, after seeing it drawn both ways.
-- **The site's name is where a byline would be.** Posts have no author, and
-  Tyler chose the site's name over leaving the line empty on 25 Sep 2026.
-- **A post with no photo** keeps both chips above the title, then its summary,
-  then the same name and date under a hairline. That line is drawn on the card
-  itself rather than on a picture, so it follows Divider lines and is visible.
-  Nothing is lost, it is just not drawn on a photograph.
-- **The photo is offered in three widths**, so a phone downloads the 400-pixel
-  copy rather than the full-size upload.
+- **`/posts`, its own page, and the pages of its kind and series**
+  (`post-pages.md`).
+- **Category pages:** the 6 newest posts filed under a category, under its
+  listings, with "All posts about Pizza" when there are more. Settings can put
+  them above the listings, three of them, so the places stay in sight. A pinned
+  post is first. A category's listing count does not change.
+- **The feed** at `/feed.xml`, mixed with listings, events and jobs,
+  newest first.
+- **The sitemap:** posts are in numbered files (`sitemap-files.md`). Kinds and
+  series are in the flat part.
+- **Whole-site search:** the title, summary and words, captions included, and a
+  series by its title and introduction.
+- **Search suggestions** on the directory (`directory-search-suggestions.md`).
+- **A home page row** (`home-page-rows.md`), unless the post is kept off the home
+  page.
+- **The search-engine block** (`BlogPosting`). Its modified date is the last
+  Update, not the last save.
 
 ## How long a post takes to read
 
 - **"4 min read" is the body's words at 200 a minute**, rounded to the nearest
   minute and never below one, because "0 min read" says nothing and a post with
-  three words still has to be opened. Listing cards inside a post are not
-  counted.
+  three words still has to be opened. Questions, boxes and tables count.
+  Listing cards don't.
 - **It is worked out when the post is saved** and kept in `read_minutes` on
   `posts`, so drawing a page of cards never fetches twelve article bodies to
   print twelve small numbers. The rule is in `src/lib/posts/read-time.ts`.
@@ -310,7 +176,8 @@ members like any other page.
 - **A written page under `/posts/`**, such as `/posts/about`, can still be
   saved, but the post route answers that address first, so it never shows.
   Refusing it would mean editing the shell's written-page check.
-- **Copying a site** ("new site from existing") copies listings, not posts.
+- **Copying a site** ("new site from existing") copies the kinds, post templates, own
+  fields and settings, and no post or series.
 - **Locally**, the feed and the sitemap only answer on a site's own address,
   like `http://my-project.localhost:3015/feed.xml`. Plain `localhost` answers
   404 for both.

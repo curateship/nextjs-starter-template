@@ -200,7 +200,7 @@ export const directoryCustomSections = pgTable(
     slug: varchar("slug", { length: 80 }).notNull(),
     /**
      * Whose fields these are, 'listing', 'event' (from 0158), 'job' (from
-     * 0175) or 'property' (from 0176). Each kind is a list of its own, so a
+     * 0175), 'property' (from 0176) or 'post' (from 0184). Each kind is a list of its own, so a
      * listing's "Cuisine" never shows on an event.
      */
     kind: varchar("kind", { length: 20 }).notNull().default("listing"),
@@ -227,7 +227,7 @@ export const directoryCustomSections = pgTable(
     ),
     check(
       "directory_custom_sections_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'job', 'property')`
+      sql`${table.kind} IN ('listing', 'event', 'job', 'property', 'post')`
     ),
   ]
 )
@@ -1253,8 +1253,8 @@ export const directoryOwnerMessages = pgTable(
 )
 
 /**
- * An address a listing, event, post, deal, guide, job, property, category or
- * festival used to have, and the one it has now. Written by
+ * An address a listing, event, post, deal, job, property, category,
+ * festival, post series or kind of post used to have, and the one it has now. Written by
  * `server/directory/old-addresses.ts` whenever a record's address changes; read
  * by the public pages only after the address they were asked for found nothing.
  * Migration 0129.
@@ -1266,7 +1266,7 @@ export const oldAddresses = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /** 'listing', 'event', 'post', 'promotion', 'guide', 'job', 'property', 'category' or 'festival'. */
+    /** 'listing', 'event', 'post', 'promotion', 'job', 'property', 'category', 'festival', 'series' or 'post-kind'. */
     kind: varchar("kind", { length: 20 }).notNull(),
     oldSlug: varchar("old_slug", { length: 160 }).notNull(),
     /** The record's address today, so every old address is one hop away. */
@@ -1286,85 +1286,12 @@ export const oldAddresses = pgTable(
     ),
     check(
       "old_addresses_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide', 'job', 'property', 'category', 'festival')`
+      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'job', 'property', 'category', 'festival', 'series', 'post-kind')`
     ),
     check(
       "old_addresses_not_itself_check",
       sql`${table.oldSlug} <> ${table.currentSlug}`
     ),
-  ]
-)
-
-/**
- * A guide the site's editor writes: a named, ordered list of listings with a
- * cover and an intro, published at /guides/<address>. Migration 0130.
- */
-export const directoryGuides = pgTable(
-  "directory_guides",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    workspaceId: varchar("workspace_id", { length: 36 })
-      .notNull()
-      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    title: varchar("title", { length: 200 }).notNull(),
-    /** The address part after /guides/, unique per guide on its site. */
-    slug: varchar("slug", { length: 160 }).notNull(),
-    /** A sentence or two under the title. Plain text. */
-    intro: varchar("intro", { length: 1000 }).notNull().default(""),
-    /** A media-library URL, or empty. */
-    coverImage: varchar("cover_image", { length: 600 }).notNull().default(""),
-    /** 'draft' or 'published'. A draft is in no list and has no page. */
-    status: varchar("status", { length: 20 }).notNull().default("draft"),
-    /** The first publish, which the feed orders by. Later ones keep it. */
-    publishedAt: timestamp("published_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    uniqueIndex("ux_directory_guides_workspace_slug").on(
-      table.workspaceId,
-      table.slug
-    ),
-    index("ix_directory_guides_workspace_status").on(
-      table.workspaceId,
-      table.status,
-      table.publishedAt
-    ),
-    check(
-      "directory_guides_status_check",
-      sql`${table.status} IN ('draft', 'published')`
-    ),
-    check(
-      "directory_guides_published_at_check",
-      sql`${table.status} <> 'published' OR ${table.publishedAt} IS NOT NULL`
-    ),
-  ]
-)
-
-/**
- * One listing in a guide, at its place in the guide's order. Deleting the
- * listing deletes the row, so a deleted listing leaves every guide.
- */
-export const directoryGuideItems = pgTable(
-  "directory_guide_items",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    guideId: varchar("guide_id", { length: 36 })
-      .notNull()
-      .references(() => directoryGuides.id, { onDelete: "cascade" }),
-    listingId: varchar("listing_id", { length: 36 })
-      .notNull()
-      .references(() => directoryListings.id, { onDelete: "cascade" }),
-    /** Zero first. The guide's own order, as the editor dragged it. */
-    position: integer("position").notNull(),
-  },
-  (table) => [
-    uniqueIndex("ux_directory_guide_items_guide_listing").on(
-      table.guideId,
-      table.listingId
-    ),
-    index("ix_directory_guide_items_listing").on(table.listingId),
-    check("directory_guide_items_position_check", sql`${table.position} >= 0`),
   ]
 )
 

@@ -5,7 +5,7 @@ import { toast } from "sonner"
 
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
@@ -404,19 +404,19 @@ function DealRequestRecord({ request, note, setNote, onDecided }: { request: Pro
           )}
         </>
       }
-      footer={
+      state={
         decided ? (
-          <FooterState>
-            <span className="text-muted-foreground">
-              {STATUS_LABELS[request.status]}
-              {request.reviewedAt ? ` on ${formatDate(request.reviewedAt)}` : ""}
-            </span>
-          </FooterState>
+          <span className="text-muted-foreground">
+            {STATUS_LABELS[request.status]}
+            {request.reviewedAt ? ` on ${formatDate(request.reviewedAt)}` : ""}
+          </span>
         ) : (
+          <span className="text-muted-foreground">{isChange ? "Approving puts the change live." : "Approving publishes it."}</span>
+        )
+      }
+      footer={
+        decided ? undefined : (
           <>
-            <FooterState>
-              <span className="text-muted-foreground">{isChange ? "Approving puts the change live." : "Approving publishes it."}</span>
-            </FooterState>
             <Button type="button" variant="outline" disabled={busy} onClick={() => askFirst.ask(() => decide("reject"))}>
               Reject
             </Button>

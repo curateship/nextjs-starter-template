@@ -17,12 +17,14 @@ import {
 } from "@/server/directory/content-categories"
 import { categoryRelationships } from "@/server/directory/schema"
 import {
+  countPostsByStage,
   createPost,
   deletePosts,
-  findPost,
+  findPostContent,
   listPosts,
-  updatePost,
+  searchListingChoices,
 } from "@/server/posts/posts"
+import { savePostContent, setPostsStatus } from "@/server/posts/publishing"
 import { sitePosts, POST_CONTENT_TYPE } from "@/server/posts/schema"
 import { customShellWorkspaces } from "@/server/schema"
 import {
@@ -68,10 +70,7 @@ describe("addresses", () => {
     expect(second.slug).toBe("best-bakeries-2")
     expect(elsewhere.slug).toBe("best-bakeries")
     await expect(
-      createPost(alpha, { title: "Other", slug: "best-bakeries" }, database)
-    ).rejects.toThrow("Another post already uses the address best-bakeries")
-    await expect(
-      updatePost(alpha, second.id, { slug: "best-bakeries" }, database)
+      savePostContent(alpha, second.id, { slug: "best-bakeries" }, database)
     ).rejects.toThrow("Another post already uses the address best-bakeries")
   })
 })
@@ -82,30 +81,22 @@ describe("publishing", () => {
     expect(post.status).toBe("draft")
     expect(post.publishedAt).toBeNull()
 
-    const published = await updatePost(
-      alpha,
-      post.id,
-      { status: "published" },
-      database
-    )
-    expect(published.publishedAt).toBeInstanceOf(Date)
+    const publishedAt = async () => (await findPostContent(alpha, post.id, database))?.post.publishedAt
+    await setPostsStatus(alpha, [post.id], "published", database)
+    const first = await publishedAt()
+    expect(first).toBeInstanceOf(Date)
 
-    await updatePost(alpha, post.id, { status: "draft" }, database)
-    const again = await updatePost(
-      alpha,
-      post.id,
-      { status: "published" },
-      database
-    )
-    expect(again.publishedAt?.getTime()).toBe(published.publishedAt?.getTime())
+    await setPostsStatus(alpha, [post.id], "draft", database)
+    await setPostsStatus(alpha, [post.id], "published", database)
+    expect((await publishedAt())?.getTime()).toBe(first?.getTime())
   })
 })
 
 describe("one site's posts", () => {
-  it("lists only this site's posts, with search and the status filter", async () => {
+  it("lists only this site's posts, with search and the stage filter", async () => {
     const draft = await createPost(alpha, { title: "Draft bakeries" }, database)
     const live = await createPost(alpha, { title: "Live cafes" }, database)
-    await updatePost(alpha, live.id, { status: "published" }, database)
+    await setPostsStatus(alpha, [live.id], "published", database)
     await createPost(beta, { title: "Beta bakeries" }, database)
 
     const all = await listPosts(alpha, {}, database)
@@ -119,17 +110,40 @@ describe("one site's posts", () => {
       )
     ).toEqual([draft.id])
     expect(
-      (await listPosts(alpha, { status: "published" }, database)).posts.map(
+      (await listPosts(alpha, { stage: "published" }, database)).posts.map(
         (post) => post.id
       )
     ).toEqual([live.id])
-    expect(await findPost(beta, live.id, database)).toBeNull()
+    expect(await findPostContent(beta, live.id, database)).toBeNull()
+  })
+
+  it("finds a published post by a new title waiting for Update, and by the one readers still see", async () => {
+    const post = await createPost(alpha, { title: "Old patios" }, database)
+    await setPostsStatus(alpha, [post.id], "published", database)
+    await savePostContent(alpha, post.id, { title: "Rooftop bars" }, database)
+
+    for (const search of ["rooftop", "old patios"]) {
+      const { posts, total } = await listPosts(alpha, { search }, database)
+      expect(posts.map((row) => row.title)).toEqual(["Rooftop bars"])
+      expect(total).toBe(1)
+      expect((await countPostsByStage(alpha, { search }, database)).published).toBe(1)
+    }
+  })
+
+  it("reads % and _ in a search as the characters themselves", async () => {
+    const sale = await createPost(alpha, { title: "50% off patios" }, database)
+    await createPost(alpha, { title: "50 best patios" }, database)
+    await createListing(alpha, { title: "Room_9" }, database)
+    await createListing(alpha, { title: "Rooms 9" }, database)
+
+    expect((await listPosts(alpha, { search: "50%" }, database)).posts.map((post) => post.id)).toEqual([sale.id])
+    expect((await searchListingChoices(alpha, "room_", database)).map((listing) => listing.title)).toEqual(["Room_9"])
   })
 
   it("puts drafts last when sorted by published date either way", async () => {
     const draft = await createPost(alpha, { title: "Draft" }, database)
     const live = await createPost(alpha, { title: "Live" }, database)
-    await updatePost(alpha, live.id, { status: "published" }, database)
+    await setPostsStatus(alpha, [live.id], "published", database)
 
     for (const direction of ["asc", "desc"] as const) {
       const { posts } = await listPosts(
@@ -226,6 +240,6 @@ describe("categories", () => {
       done: [],
       kept: [post.id],
     })
-    expect(await findPost(beta, post.id, database)).not.toBeNull()
+    expect(await findPostContent(beta, post.id, database)).not.toBeNull()
   })
 })

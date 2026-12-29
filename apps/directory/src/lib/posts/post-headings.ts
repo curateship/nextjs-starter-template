@@ -2,7 +2,7 @@ import {
   writtenPageText,
   type WrittenPageNode,
 } from "@/lib/pages/written-page-body"
-import { isListingCard, type PostBody } from "@/lib/posts/post-body"
+import { isWrittenBlock, type PostDocument } from "@/lib/posts/post-blocks"
 
 /**
  * The headings a post's contents list is built from, and the anchor ids the
@@ -53,13 +53,12 @@ function headingText(node: WrittenPageNode): string {
 }
 
 /** The post's top-level headings, in the order they are drawn. */
-export function postHeadings(body: PostBody): PostHeading[] {
+export function postHeadings(body: PostDocument): PostHeading[] {
   const used = new Set<string>()
   const headings: PostHeading[] = []
 
   for (const [index, block] of (body.content ?? []).entries()) {
-    if (isListingCard(block)) continue
-    if (block.type !== "heading" || drawnLevel(block) !== 2) continue
+    if (!isWrittenBlock(block) || block.type !== "heading" || drawnLevel(block) !== 2) continue
     const text = headingText(block)
     if (!text) continue
     headings.push({ id: uniqueId(text, used), text, index })

@@ -26,7 +26,6 @@ import { ClaimsSection } from "@/components/directory/listings-dashboard/section
 import { DealRequestsSection } from "@/components/directory/listings-dashboard/sections/deal-requests-section"
 import { DuplicatesSection } from "@/components/directory/listings-dashboard/sections/duplicates-section"
 import { FieldsSection } from "@/components/directory/listings-dashboard/sections/fields-section"
-import { GuidesSection } from "@/components/directory/listings-dashboard/sections/guides-section"
 import { ListingsSection as ListingsRow } from "@/components/directory/listings-dashboard/sections/listings-section"
 import { NeedsWorkSection } from "@/components/directory/listings-dashboard/sections/needs-work-section"
 import { OutreachSection } from "@/components/directory/listings-dashboard/sections/outreach-section"
@@ -98,7 +97,7 @@ const WIDGETS: WidgetStore = {
  * The Listings dashboard (Tyler, 18 Nov 2026: "Cosolidate listings into one
  * 3 panel dashboard. Match design pattern of the shell 1 to 1"). Every
  * Listings page that stood on its own (Listings, Categories, Custom fields,
- * Guides, Submissions, Claims and owner changes, Reports, Featured, Saves and
+ * Submissions, Claims and owner changes, Reports, Featured, Saves and
  * Outreach) is a row of one dashboard, laid out as the shell's Admin, CRM and
  * Automations dashboards are.
  *
@@ -209,7 +208,6 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
       categories: counts?.categories ?? null,
       types: counts?.types ?? null,
       fields: counts?.fields ?? null,
-      guides: counts?.guides ?? null,
       promotions: counts?.promotions ?? null,
       votes: counts?.votes ?? null,
       submissions: counts?.submissions ?? null,
@@ -274,8 +272,6 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
     middle = <TypesSection key="types" {...props} data={loaded.types} />
   } else if (loaded.section === "fields") {
     middle = <FieldsSection key="fields" kind="listing" {...props} data={loaded.sections} />
-  } else if (loaded.section === "guides") {
-    middle = <GuidesSection key="guides" {...props} data={loaded.page} />
   } else if (loaded.section === "promotions") {
     middle = <PromotionsSection key="promotions" {...props} data={loaded.page} />
   } else if (loaded.section === "votes") {

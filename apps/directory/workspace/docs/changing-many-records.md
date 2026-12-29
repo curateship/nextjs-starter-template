@@ -10,10 +10,10 @@ and saved.
 
 ## Where it is
 
-On Events, Posts and Promotions the **Change** button sits in the toolbar,
-to the left of Delete. On the Listings dashboard the same changes are rows of
-the shell's "N selected" menu (Set a category, Set a type, Publish, Unpublish, then Delete),
-since 18 Nov 2026 (`listings-dashboard.md`). Either way they appear the moment
+On Promotions the **Change** button sits in the toolbar, to the left of Delete.
+On the Listings, Events and Posts dashboards the same changes are rows of the
+shell's "N selected" menu, with Delete last (`listings-dashboard.md`,
+`events-dashboard.md`, `posts-dashboard.md`). Either way they appear the moment
 one row is ticked and are gone again when none are, and are never on screen
 greyed out. The questions they ask are `useBulkChangeAsk` in
 `src/components/shared/bulk-change-menu.tsx`, one copy for all four.
@@ -24,7 +24,7 @@ greyed out. The questions they ask are `useBulkChangeAsk` in
 | --- | --- | --- | --- | --- | --- |
 | Listings | yes | yes | yes | no | no |
 | Events | yes | no | yes | yes | yes |
-| Posts | yes | no | yes | no | no |
+| Posts | yes | no | yes | yes | no |
 | Promotions | no | no | yes | no | no |
 
 - **Only listings have a type** (`listing-types.md`). It joined on 21 Dec 2026,
@@ -40,6 +40,15 @@ greyed out. The questions they ask are `useBulkChangeAsk` in
   writes only that column. `src/server/events/events.ts` holds
   `setEventsFeatured`, and its test proves no entitlement row is written.
 
+- **A post's featured switch is free too** (`posts.md`). Feature from the menu
+  has no end date. A post whose last featured day has passed goes back on, and
+  one featured every year keeps its days. Stop featuring clears any dates.
+- **Only posts have a kind here.** Set a kind joined on 29 Dec 2026. One of the
+  choices is no kind.
+- **Publish leaves a post that is already up as it is.** A change waiting on it
+  stays waiting, because that goes up with Update.
+- **A category or a kind set here shows at once**, and goes into a waiting change
+  as well, so Update doesn't put the old one back.
 - **Only events join a festival** (`festivals.md`). It joined on 26 Dec 2026.
   It is a page of the "N selected" menu that lists the site's festivals.
 
@@ -138,8 +147,10 @@ reads its main event's.
   takes the ids and one change object, and each is admin-guarded like every
   other write.
 - **Each door takes only what its screen offers.** The Promotions door accepts a
-  status change and nothing else; Posts accepts status and category;
-  Listings accepts those and a type; only Events accepts featured.
+  status change and nothing else; Posts accepts status, category, kind and
+  featured;
+  Listings accepts status, category and a type; Events accepts status, category,
+  featured and a festival.
 - **Every write is scoped to the site.** An id from another site comes back as
   refused, not changed, and the same holds for a category or a type from another
   site, which refuses the whole action in words.

@@ -4,7 +4,7 @@ import { BookmarkIcon, ExternalLinkIcon, HouseIcon, Trash2Icon, XIcon } from "lu
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import {
@@ -479,16 +479,16 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
           />
         </>
       }
-      footer={
-        <FooterState>
+      state={
+        <>
           <AutoSaveWords state={auto.state} ready={ready} why="Give it a name to save" />
           {/* Each card above counts its own. With both in the list, the one line that fits is the total. */}
           <span className="text-muted-foreground">
             {properties.length
-              ? `· ${items.length + properties.length} in the list`
-              : `· ${items.length} ${plural(items.length, "listing", "listings")}`}
+              ? `${items.length + properties.length} in the list`
+              : `${items.length} ${plural(items.length, "listing", "listings")}`}
           </span>
-        </FooterState>
+        </>
       }
     />
   )

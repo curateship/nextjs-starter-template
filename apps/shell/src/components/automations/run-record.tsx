@@ -15,7 +15,7 @@ import {
 
 import { AutomationDeliveryHistory } from "@/components/automations/automation-delivery-history"
 import { ActionRow } from "@/components/crm/crm-record-menu"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -64,7 +64,7 @@ function RunStatusIcon({ status }: { status: AutomationRunStatus }) {
  *   finished. A run still going or waiting cannot be deleted.
  * - **Body:** what Approve does (while waiting), what started it, then each
  *   step in order with what it did, its emails and the app's own result.
- * - **Footer:** the status and when it started, with Reject and Approve while
+ * - **On top:** the status and when it started. **Footer:** Reject and Approve while
  *   the run waits on a decision.
  *
  * A run that has not finished is read again every 3 seconds, so its steps
@@ -213,31 +213,31 @@ export function RunRecord({
             <RunDetailBody detail={detail} active />
           )
         }
-        footer={
-          <>
-            <FooterState>
-              {shown.is_test ? <Badge variant="outline">Test</Badge> : null}
-              <span className="min-w-0 truncate">
-                {automationRunStatusLabel(shown.status, shown.approval_decision)}
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {formatRelativeTime(shown.started_at, formatDateTime)}
-                </span>
+        state={
+          <span className="flex min-w-0 items-center gap-2">
+            {shown.is_test ? <Badge variant="outline">Test</Badge> : null}
+            <span className="min-w-0 truncate">
+              {automationRunStatusLabel(shown.status, shown.approval_decision)}
+              <span className="text-muted-foreground">
+                {" "}
+                · {formatRelativeTime(shown.started_at, formatDateTime)}
               </span>
-            </FooterState>
-            {waiting ? (
-              <div className="flex shrink-0 gap-2">
-                <Button type="button" variant="outline" disabled={deciding} onClick={() => void decide("rejected")}>
-                  <XIcon className="size-4" />
-                  Reject
-                </Button>
-                <Button type="button" disabled={deciding} onClick={() => void decide("approved")}>
-                  {deciding ? <Loader2Icon className="size-4 animate-spin" /> : <CheckIcon className="size-4" />}
-                  Approve
-                </Button>
-              </div>
-            ) : null}
-          </>
+            </span>
+          </span>
+        }
+        footer={
+          waiting ? (
+            <div className="flex shrink-0 gap-2">
+              <Button type="button" variant="outline" disabled={deciding} onClick={() => void decide("rejected")}>
+                <XIcon className="size-4" />
+                Reject
+              </Button>
+              <Button type="button" disabled={deciding} onClick={() => void decide("approved")}>
+                {deciding ? <Loader2Icon className="size-4 animate-spin" /> : <CheckIcon className="size-4" />}
+                Approve
+              </Button>
+            </div>
+          ) : null
         }
       />
       <ConfirmDialog

@@ -21,10 +21,10 @@ part was a table page of its own, and every record opened in a window.
 
 ## The rows
 
-There are eighteen, in Tyler's order, records first and then the queues.
+There are seventeen, in Tyler's order, records first and then the queues.
 The Dashboards block lists six of them: Overview, Listings, Categories, Types,
 Custom fields and Outreach. Submissions, Claims, Owner
-changes, Reports, Duplicates, Needs work, Guides, Saved lists, Promotions,
+changes, Reports, Duplicates, Needs work, Saved lists, Promotions,
 Awards, Deals from owners and Placements sit in the ⋮ of Listings' header instead
 (see "Listings' header" below).
 
@@ -35,7 +35,6 @@ Awards, Deals from owners and Placements sit in the ⋮ of Listings' header inst
 | Categories | The category tree | Every category |
 | Types | The kinds of place the site lists | Every type |
 | Custom fields | The site's own sections of fields | Every section |
-| Guides | The guides the editor writes | Every guide |
 | Promotions | The site's deals, each at one listing | Every deal |
 | Awards | The site's readers' choice awards | Every award |
 | Submissions | Listings the public asked for | Waiting ones |
@@ -73,7 +72,7 @@ Awards, Deals from owners and Placements sit in the ⋮ of Listings' header inst
 - **Owner changes has a row of its own.** It was the second table on the old
   Claims page, and a row has one header only.
 - **Old addresses forward.** `/admin/listing-fields`, `listing-submissions`,
-  `listing-claims`, `listing-reports`, `listing-guides`,
+  `listing-claims`, `listing-reports`,
   `listing-saves`, `listing-outreach`, `/admin/categories`,
   `/admin/promotions` and `/admin/promotion-requests` each go to their
   row with the same search, filters and open record. `listing-claims?request=`
@@ -85,14 +84,14 @@ Awards, Deals from owners and Placements sit in the ⋮ of Listings' header inst
 
 ## Listings' header
 
-Listings' header shows six tabs, then a ⋮ that holds all fifteen (Tyler, 4 Dec
+Listings' header shows six tabs, then a ⋮ that holds all fourteen (Tyler, 4 Dec
 2026: "All these should be moved from the dashboard links to the listings
 tabs", then "add a 3 vertical dot dropdown and hide the rest in there", and
 21 Dec 2026: "have 6 tabs shown and I want to be able to drag and drop the
 orders").
 
-- **The fifteen:** Published, Draft, Closed, Submissions, Claims, Owner
-  changes, Reports, Duplicates, Needs work, Guides, Saved lists, Promotions,
+- **The fourteen:** Published, Draft, Closed, Submissions, Claims, Owner
+  changes, Reports, Duplicates, Needs work, Saved lists, Promotions,
   Awards, Deals from owners and Placements. A site starts in that order.
 - **The first six are the tabs.** The ⋮ lists every one with a line under the
   sixth. Dragging a row in the ⋮ changes the order, and a row dragged above the
@@ -102,10 +101,11 @@ orders").
   drag only once that page is read, so a save never empties the site's hidden
   and dragged Dashboards rows.
 - **Each has a count** in a grey pill: listings, what is waiting, every pair,
-  every listing that needs work, every guide, saved list, deal and award, and
+  every listing that needs work, every saved list, deal and award, and
   the placements running.
-- **Guides and Saved lists joined on 21 Dec 2026** (Tyler: "move saved list,
-  guides into listings dropdown"). Promotions, Awards, Deals from owners and
+- **Saved lists joined on 21 Dec 2026** (Tyler: "move saved list, guides into
+  listings dropdown"). Guides joined with it, and left on 29 Dec 2026 when
+  guides became posts (`posts.md`). Promotions, Awards, Deals from owners and
   Placements joined the same day (Tyler: "move all these into the dropdown as
   well").
 - **Picking one opens that row**, with its own header, filters and right
@@ -176,14 +176,14 @@ Every row has the same header and table, the shell's `CrmListHeader` and
 - **Every row has a right-click menu** (Tyler, 18 Nov 2026: "Make sure right
   click is enabled for mass select, duplicates and delete"). It starts with
   Mass select, then Duplicate where the admin makes the record (listings,
-  categories, types, custom fields, guides), then Delete in red where a record
+  categories, types, custom fields), then Delete in red where a record
   can be deleted. A row that is a decision rather than a record (a
   submission, claim, owner change, report or placement) offers Mass select
   and its own action where it has one. An outreach row has each invitation
   its listing can still get, and a pair of duplicates has Not a duplicate.
 - **What Select does on each row:**
   - Listings: Set a category, Set a type, Publish, Unpublish and Delete.
-  - Categories, Types, Custom fields, Guides and Saved lists: Delete.
+  - Categories, Types, Custom fields and Saved lists: Delete.
   - Submissions and Claims: Reject.
   - Owner changes: Turn down.
   - Reports: Mark fixed and Dismiss.
@@ -245,16 +245,15 @@ Every row has the same header and table, the shell's `CrmListHeader` and
 - **Only the red buttons throw something away.** Dismiss on a report is red,
   in its ⋮, in Select and in its window. Mark fixed and Send invitation ask
   in the plain style.
-- **A closed report's footer** says what happened and when: "Dismissed on Dec
+- **A closed report's line on top** says what happened and when: "Dismissed on Dec
   3, 2026.", the way the other queues word a decided record.
 - **Waiting time:** Submissions, Claims, Owner changes and Reports show how
   long each record has waited. From three days the chip turns amber (Tyler,
   18 Nov 2026, picked 3 days). Once a record is decided, the same column
   shows the day it was decided, and its status sits in a Status column of
   its own in every queue.
-- **The footer's approve button says "Approve"** in every queue, beside a
-  line that says what approving does ("Approving publishes it straight
-  away"). The right panel opens 172px wide at 1280, and "Approve and publish"
+- **The footer's approve button says "Approve"** in every queue, and the line
+  on top says what approving does ("Approving publishes it straight away"). The right panel opens 172px wide at 1280, and "Approve and publish"
   ran past its edge. The ⋮ keeps the longer words.
 - **A decided submission's ⋮** has no Approve or Reject. It used to show them
   greyed out; with nothing left to do there is no ⋮ at all, unless the
@@ -304,12 +303,12 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   opens the spot in Admin → Real estate → Featured properties.
 - **A saved list's Saved column** counts its listings and its properties. The
   open list has a Properties card when it holds one, with a remove button on
-  each, and its footer then says "10 in the list"
+  each, and its line on top then says "10 in the list"
   (`real-estate-saves-and-alerts.md`).
 - **Outreach** ticks survive paging. Sending to more than 50 owners goes out
   in groups of 50, one after another, and a refused group says how many went
   before it.
-- **Rows open at once.** Listings, Guides and Saved lists read a record
+- **Rows open at once.** Listings and Saved lists read a record
   while the pointer is on its way to the row, so the right panel has nothing
   to wait for. The other rows already hold their records.
 
@@ -319,7 +318,7 @@ Every record opens in the shell's `RecordFrame`: its icon or photo, its name
 and one line, its ⋮, and the collapse button. There is no ×. A first visit
 opens the first row, and after that the dashboard remembers the record.
 
-- **A listing or guide stays open** when it is not on the page in view: one
+- **A listing stays open** when it is not on the page in view: one
   opened from a link in another row, one past the first page or under
   another tab, and one an edit has just moved out of the list (set to Closed,
   or renamed away from the search). A new search, filter, sort, tab or
@@ -327,7 +326,7 @@ opens the first row, and after that the dashboard remembers the record.
   queue rows draw their record from the list, so there the first row opens
   whenever the open one is not in it.
 - **A deleted record leaves the list at once and the first row opens.** This
-  holds on Listings, Needs work, Guides, Awards and Promotions. The dashboard
+  holds on Listings, Needs work, Awards and Promotions. The dashboard
   waits until the list has been read again (`router.invalidate({ sync: true })`),
   and only then opens another record. In the other order the deleted row stayed
   in the list until a reload. Without the wait the right panel opened the
@@ -337,19 +336,19 @@ opens the first row, and after that the dashboard remembers the record.
   category or Set a type on ticked rows that include the open listing reads its record
   again, so the next edit cannot save the old values back.
 
-- **Records save themselves.** A listing, category, type, custom section,
-  guide or saved list saves 700ms after the last change, or at once when
-  another record opens. The footer says Saving or Saved. A field the server
+- **Records save themselves.** A listing, category, type, custom section
+  or saved list saves 700ms after the last change, or at once when
+  another record opens. The line on top says Saving or Saved. A field the server
   would refuse (an empty name, a rating that is not a number, half a map pin)
-  holds the save, and the footer says which field to fix. Leaving the record
+  holds the save, and that line says which field to fix. Leaving the record
   then says its last changes were not saved.
-- **The footer's red words open the box to fix** on a listing, an event and a
+- **The red words on top open the box to fix** on a listing, an event and a
   category: the ⋮ opens on the right tab with the cursor in the box.
 - **An address part saves by itself** when its box is left, never mid-word,
   because it moves the public page. One that is taken or isn't allowed is
   marked, with the reason under it, and everything else on the record keeps
   saving. The header line and the page link keep the saved address until a new
-  one is accepted. Listings, events, deals, guides, categories, awards, jobs
+  one is accepted. Listings, events, deals, categories, awards, jobs
   and properties all work this way (`address-part.tsx`). Until 26 Dec 2026 a
   taken address stopped every other edit from saving.
 - **A number field keeps what is typed.** 1.5, -3, .5 and 1,500 all save as
@@ -364,7 +363,12 @@ opens the first row, and after that the dashboard remembers the record.
   below). Its ⋮ holds Search description, Address part and Display order, then
   Owner, Saved by and Views, then Where it appears, then Duplicate and Delete
   listing.
-- **The footer** holds the record's state and its main button: Publish or
+- **The line under the header** says how the record stands: Saved, what stops a
+  save, or what approving will do. It stays put while the record scrolls. It
+  was in the footer until 29 Dec 2026 (Tyler: "move all the status indicator to
+  the top"). Every record in Listings, Events, Jobs, Real estate and Posts
+  works this way, and so do the shell's panels, such as Broadcasts and Leads.
+- **The footer** holds the record's buttons alone: Publish or
   Unpublish, Approve or Reject, Mark fixed or Dismiss, Send invitation.
 - **Long free text in a card**, such as why a placement was revoked or the
   link a claimant gave, wraps under its label in full instead of being cut
@@ -376,8 +380,8 @@ opens the first row, and after that the dashboard remembers the record.
   owners show "No match. Clear the search to see them here." on the right
   when a search or a filter left nothing, instead of claiming the site has
   none.
-- **Every capped box counts its letters** beside its label: a guide's, deal's
-  and event's title (200), a deal's headline, an event's
+- **Every capped box counts its letters** beside its label: a deal's
+  and an event's title (200), a deal's headline, an event's
   place name and street address, and its tickets link. So do the New listing
   (200), New event (200) and New category (120) names, a category's Name (120)
   and Page description (500), a Type's or job Kind's name, a Custom fields
@@ -389,7 +393,7 @@ opens the first row, and after that the dashboard remembers the record.
 - **A saved list's addresses are cut short** with "…" so a long one never
   pushes the name out. The Duplicates row's address shares the spare width
   with the listings' names, and is cut only when the list has no room left
-  (`src/lib/layout/spare-width-cell.ts`). The × beside a listing in a saved list, a guide, a deal's
+  (`src/lib/layout/spare-width-cell.ts`). The × beside a listing in a saved list, a deal's
   claims and an event's sign-ups is one size everywhere.
 - **A category's ⋮ holds its fields** (Tyler, 24 Nov 2026: "for categories.
   move this into the 3 dot dropdown"). Its General tab is one grey list, The
@@ -534,16 +538,16 @@ and Views ("move these back into the 3 dot dropdown"), and Where it appears.
   charged monthly.
 - **Looks like** names each listing this one is paired with on the Duplicates
   row, and opens the pair. A pair marked Not a duplicate has no line.
-- **A field that stops the save** turns red on its line, and the footer says
-  which one. Clicking the footer's words opens that line's box.
+- **A field that stops the save** turns red on its line, and the line on top
+  says which one. Clicking those words opens that line's box.
 - **The site's own sections** are the same folding card as every other in the
   panel (Tyler, 21 Dec 2026: "should be the standard collapsible card"), with
   their fields as lines inside. A section with no fields is left out.
 - **Claims and reports** lists the owner's claim, waiting claims and open
   reports. The card is left out when there are none.
-- **Where it appears**, in the ⋮, lists the guides it is in, its upcoming events and its
+- **Where it appears**, in the ⋮, lists the posts with its card in, its upcoming events and its
   live deals. An event shows its own day, "Tue, Nov 24", read as a calendar
-  day. Clicking a row opens that guide, event or deal.
+  day. Clicking a row opens that post, event or deal.
 
 The record is `records/listing-record.tsx` in the dashboard's folder. The line
 look is `src/components/directory/property-rows.tsx`, copied from Travel
@@ -584,7 +588,7 @@ widths than the browser did, and React refused to patch the difference.
 1. Open `http://localhost:3015/admin/listings`. The left page shows the
    Dashboards, Needs you and Categories blocks, and the first listing opens on
    the right.
-2. Change a listing's search description and wait a second. The footer says
+2. Change a listing's search description and wait a second. The line on top says
    Saved. Reload and the change is still there.
 3. Right-click a listing row. The menu shows Mass select, Duplicate and
    Delete.

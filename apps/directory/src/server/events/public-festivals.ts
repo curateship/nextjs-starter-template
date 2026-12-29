@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
 import { listingShareImageVersion } from "@/lib/directory/listing-share-image"
 import { DIRECTORY_SUGGESTION_MIN_LENGTH } from "@/lib/directory/public-search"
@@ -42,20 +42,19 @@ async function siteClock(siteId: string, at: Date, database: CustomShellDb) {
 }
 
 /**
- * Whether a festival's page opens at this address. Asked when an old address
+ * Which of these addresses open a festival's page. Asked when an old address
  * is followed, so a forward never lands on a draft.
  */
-export async function festivalPageExists(
+export async function festivalPagesThatExist(
   siteId: string,
-  slug: string,
+  slugs: string[],
   database: CustomShellDb = db
-): Promise<boolean> {
-  const [row] = await database
-    .select({ id: eventFestivals.id })
+): Promise<string[]> {
+  const rows = await database
+    .select({ slug: eventFestivals.slug })
     .from(eventFestivals)
-    .where(and(publishedFestivalsOnSite(siteId), eq(eventFestivals.slug, slug)))
-    .limit(1)
-  return Boolean(row)
+    .where(and(publishedFestivalsOnSite(siteId), inArray(eventFestivals.slug, slugs)))
+  return rows.map((row) => row.slug)
 }
 
 export type PublicFestival = {
@@ -121,7 +120,7 @@ async function festivalAt(siteId: string, slug: string, database: CustomShellDb)
 /**
  * One published festival's page, or null. Null covers no such address, a draft
  * and another site's festival alike. One whose events have all left still
- * opens, with an empty schedule, as a guide with nothing in it does.
+ * opens, with an empty schedule.
  *
  * `today` is the site's own day, which decides whether the dates name a year.
  */

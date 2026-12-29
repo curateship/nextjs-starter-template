@@ -1,5 +1,4 @@
 import { AWARD_SORT_COLUMNS } from "@/lib/directory/awards"
-import { GUIDE_SORT_COLUMNS, type GuideSortColumn } from "@/lib/directory/guides"
 import {
   LISTING_SORT_COLUMNS,
   readListingViewRange,
@@ -24,7 +23,7 @@ import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/li
  * lands on it.
  *
  * The rows, in Tyler's order (records first, then the queues): Overview,
- * Listings, Categories, Types, Custom fields, Guides, Promotions, Votes, Submissions,
+ * Listings, Categories, Types, Custom fields, Promotions, Votes, Submissions,
  * Claims, Owner changes, Deals from owners, Reports, Duplicates, Needs work,
  * Placements, Saved lists, Outreach. Featured plans was a row too, until it
  * moved into General of the left ⋮ on 21 Dec 2026 (Tyler: "move feature plans
@@ -43,7 +42,6 @@ export const LISTINGS_SECTIONS = [
   "categories",
   "types",
   "fields",
-  "guides",
   "promotions",
   "votes",
   "submissions",
@@ -71,7 +69,6 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
   categories: "Categories",
   types: "Types",
   fields: "Custom fields",
-  guides: "Guides",
   promotions: "Promotions",
   // The readers' choice awards. The address keeps `section=votes`; the name
   // says Awards, because the row lists awards and visitors cast the votes
@@ -93,8 +90,8 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
  * The rows that are tabs in the Listings header after Published, Draft and
  * Closed, rather than rows of the Dashboards block (Tyler, 4 Dec 2026: "All
  * these should be moved from the dashboard links to the listings tabs").
- * Guides and Saved lists joined them on 21 Dec 2026 (Tyler: "move saved list,
- * guides into listings dropdown"), and Promotions, Awards, Deals from owners
+ * Saved lists joined them on 21 Dec 2026 (Tyler: "move saved list, guides into
+ * listings dropdown"; Guides became posts on 29 Dec 2026), and Promotions, Awards, Deals from owners
  * and Placements the same day ("move all these into the dropdown as well").
  * Each keeps its own `section` in the address, so its links, filters and
  * open record work as before.
@@ -106,7 +103,6 @@ export const LISTINGS_TAB_SECTIONS = [
   "reports",
   "duplicates",
   "needsWork",
-  "guides",
   "saved",
   "promotions",
   "votes",
@@ -151,7 +147,6 @@ const STATUSES = [
 const SORTS = [
   ...new Set<string>([
     ...LISTING_SORT_COLUMNS,
-    ...GUIDE_SORT_COLUMNS,
     ...PROMOTION_SORT_COLUMNS,
     ...AWARD_SORT_COLUMNS,
     "name",
@@ -176,7 +171,7 @@ export type ListingsSearch = {
   status?: string
   /** Reports: listing, event or deal. */
   kind?: ReportKind
-  sort?: ListingSortColumn | GuideSortColumn | PromotionSortColumn | "name" | "owner" | "visibility" | "listings"
+  sort?: ListingSortColumn | PromotionSortColumn | "name" | "owner" | "visibility" | "listings"
   direction?: "asc" | "desc"
   /** Listings: the range the Views column counts. */
   days?: ListingViewRange
@@ -275,7 +270,7 @@ export const WAITING_STATUS: Partial<Record<ListingsSection, string>> = {
 /**
  * A site's dragged row order with any row it has never seen put back in its
  * own place, after the row it follows in `LISTINGS_SECTIONS`, rather than at
- * the end: Promotions after Guides, Deals from owners after Owner changes.
+ * the end: Promotions after Custom fields, Deals from owners after Owner changes.
  */
 export function withNewRows(saved: readonly ListingsListSection[]): ListingsListSection[] {
   return saved.length === 0 ? [] : withMissing(LISTINGS_LIST_SECTIONS, saved)

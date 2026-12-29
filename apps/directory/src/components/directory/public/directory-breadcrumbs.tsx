@@ -42,7 +42,6 @@ export type Crumb = {
   events?: boolean
   festivals?: boolean
   deals?: boolean
-  guides?: boolean
   awards?: boolean
   jobs?: boolean
   realEstate?: boolean
@@ -142,13 +141,6 @@ function CrumbLink({ crumb }: { crumb: Crumb }) {
   if (crumb.festivals) {
     return (
       <Link to="/festivals" className={className}>
-        {crumb.label}
-      </Link>
-    )
-  }
-  if (crumb.guides) {
-    return (
-      <Link to="/guides" className={className}>
         {crumb.label}
       </Link>
     )

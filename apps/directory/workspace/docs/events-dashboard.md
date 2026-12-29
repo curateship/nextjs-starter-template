@@ -113,15 +113,15 @@ in its header is New event.
 ## The event on the right
 
 `event-record.tsx`, in the shell's record frame. It saves itself 700ms after
-the last change, with "Saved" or what is missing in its footer beside
-Publish or Unpublish. The panel itself shows only Body, under a featured
+the last change, with "Saved" or what is missing on the line on top and
+Publish or Unpublish in its footer. The panel itself shows only Body, under a featured
 spot's card when the Featured events row opened it. Everything else is in its
 header's ⋮ (Tyler, 19 Nov 2026: "Move all these blocks into the right panel
 header 3 dot dropdown"). Body's editor has no box of its own: the text and
 the Listing card button under it run to the card's edges (Tyler, 20 Nov 2026:
 "remove the container so the editor is edge to edge", then "add the listing
-card button below the editor"). The post window keeps its boxed editor, with
-the button above the text. `events.md` says what each field does.
+card button below the editor"). A post's panel is edge to edge too, with its own list
+of blocks (`posts-dashboard.md`). `events.md` says what each field does.
 
 - **General tab:** three grey lists of rows, then Duplicate and Delete when the
   Events row opened it.
@@ -156,7 +156,7 @@ the button above the text. `events.md` says what each field does.
   works the way the Listings dashboard does it, for events and for festivals
   (`listings-dashboard.md`, "The right panel").
 - **No Save button and no window.** A seat count or tickets link the server
-  would refuse holds the save and says why in the footer. Clicking those red
+  would refuse holds the save and says why on the line on top. Clicking those red
   words opens the ⋮ on the right tab with the cursor in the box to fix.
 - **Delete says who loses their place:** "12 people are signed up and won't be
   told." It counts every ticked event and its later dates, but not dates that

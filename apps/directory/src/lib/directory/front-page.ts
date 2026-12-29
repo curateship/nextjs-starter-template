@@ -133,24 +133,6 @@ export function browseSortForFrontPageSort(
 }
 
 /**
- * One post in a home page row, in the shape the Posts page's cards draw.
- * Spelled out here for the same reason as the event and the listing below:
- * the server's own type may not be imported by a browser-side file.
- */
-export type DirectoryFrontPagePost = {
-  id: string
-  title: string
-  slug: string
-  summary: string
-  coverImage: string
-  publishedAt: Date
-  /** "Sep 17, 2026", by the site's own clock. */
-  publishedOn: string
-  readMinutes: number
-  category: { name: string; slug: string } | null
-}
-
-/**
  * One event in a home page row, in the shape the Events page's list draws.
  * Spelled out here for the same reason as the listing below: the server's
  * own type may not be imported by a browser-side file.

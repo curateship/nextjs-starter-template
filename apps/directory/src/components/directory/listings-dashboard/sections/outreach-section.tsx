@@ -5,7 +5,7 @@ import { AtSignIcon, HomeIcon, MailIcon, SendIcon, StoreIcon } from "lucide-reac
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -397,24 +397,26 @@ function OutreachRecord({ row, busy, onSend }: { row: Row; busy: boolean; onSend
           </PanelCard>
         </>
       }
+      state={
+        <span className="text-muted-foreground">Not claimed</span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">Not claimed</span>
-          </FooterState>
-          {readyFor(row, "property") ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => onSend("property")}>
-              <HomeIcon />
-              {KIND_WORDS.property.one}
-            </Button>
-          ) : null}
-          {readyFor(row, "claim") ? (
-            <Button type="button" disabled={busy} onClick={() => onSend("claim")}>
-              <MailIcon />
-              {KIND_WORDS.claim.one}
-            </Button>
-          ) : null}
-        </>
+        readyFor(row, "property") || readyFor(row, "claim") ? (
+          <>
+            {readyFor(row, "property") ? (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => onSend("property")}>
+                <HomeIcon />
+                {KIND_WORDS.property.one}
+              </Button>
+            ) : null}
+            {readyFor(row, "claim") ? (
+              <Button type="button" disabled={busy} onClick={() => onSend("claim")}>
+                <MailIcon />
+                {KIND_WORDS.claim.one}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
       }
     />
   )

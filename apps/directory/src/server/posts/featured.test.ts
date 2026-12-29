@@ -8,8 +8,9 @@ import { readPublicCategory, type VisitorSite } from "@/server/directory/public"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
 import { directoryFeaturedEntitlements } from "@/server/directory/schema"
 import { frontPageRowPosts } from "@/server/posts/cards"
-import { createPost, findPost, updatePost } from "@/server/posts/posts"
-import { readPublicPosts } from "@/server/posts/public"
+import { createPost, findPostContent } from "@/server/posts/posts"
+import { readPublicPosts } from "@/server/posts/public-lists"
+import { setPostsFeatured, setPostsStatus } from "@/server/posts/publishing"
 import { sitePosts, POST_CONTENT_TYPE } from "@/server/posts/schema"
 import {
   createTestDatabase,
@@ -43,7 +44,7 @@ afterEach(async () => {
 /** A published post dated `day` days into October, so the order is known. */
 async function published(title: string, day: number) {
   const created = await createPost(site.id, { title }, database)
-  await updatePost(site.id, created.id, { status: "published" }, database)
+  await setPostsStatus(site.id, [created.id], "published", database)
   await database
     .update(sitePosts)
     .set({ publishedAt: new Date(Date.UTC(2026, 9, day)) })
@@ -52,16 +53,16 @@ async function published(title: string, day: number) {
 }
 
 function feature(id: string, featured = true) {
-  return updatePost(site.id, id, { featured }, database)
+  return setPostsFeatured(site.id, [id], featured, database)
 }
 
 async function postsPage() {
   resetPublicDirectoryCacheForTests()
-  return (await readPublicPosts(site, 1, database)).posts.map((p) => p.title)
+  return (await readPublicPosts(site, {}, database)).posts.map((p) => p.title)
 }
 
 async function row(limit: number, categoryId: string | null = null) {
-  return (await frontPageRowPosts(site.id, limit, categoryId, database)).map(
+  return (await frontPageRowPosts(site.id, limit, { from: "all", order: "newest", categoryId }, database)).map(
     (p) => p.title
   )
 }
@@ -69,10 +70,10 @@ async function row(limit: number, categoryId: string | null = null) {
 describe("a featured post", () => {
   it("is off for a new post and is kept once switched on", async () => {
     const post = await published("Patios", 1)
-    expect((await findPost(site.id, post.id, database))?.featured).toBe(false)
+    expect((await findPostContent(site.id, post.id, database))?.post.featured).toBe(false)
 
     await feature(post.id)
-    expect((await findPost(site.id, post.id, database))?.featured).toBe(true)
+    expect((await findPostContent(site.id, post.id, database))?.post.featured).toBe(true)
   })
 
   it("creates no paid placement", async () => {

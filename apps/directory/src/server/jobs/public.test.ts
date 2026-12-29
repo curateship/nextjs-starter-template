@@ -9,7 +9,7 @@ import { createReport, listReports } from "@/server/directory/reports"
 import { closeJobs, createJob, deleteJobs, updateJob } from "@/server/jobs/jobs"
 import { createJobKind } from "@/server/jobs/kinds"
 import {
-  jobPageExists,
+  jobPagesThatExist,
   jobsAccessFor,
   jobSearchResults,
   jobSitemapFile,
@@ -95,7 +95,7 @@ describe("a job's page", () => {
     const { database, alpha, admin } = world
     await createJob(alpha.id, { title: "Draft", listingId: null, placeName: "X" }, { userId: admin.id, email: admin.email }, database)
     expect(await readPublicJob(alpha, "draft", database, AT)).toBeNull()
-    expect(await jobPageExists(alpha.id, "draft", database)).toBe(false)
+    expect(await jobPagesThatExist(alpha.id, ["draft"], database)).toEqual([])
     const id = await openJob(world)
     await updateJob(alpha.id, id, { slug: "night-cook" }, database)
     expect(await currentAddressFor(alpha.id, "job", "line-cook", database)).toBe("night-cook")

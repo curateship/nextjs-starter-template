@@ -25,6 +25,7 @@ import {
   DEALS_PAGE_SIZE,
   ENDING_SOON_DAYS,
 } from "@/lib/promotions/deals-page"
+import { wallClockAt } from "@/lib/events/event-time"
 import { cleanListingHours } from "@/lib/directory/listing-details"
 import type { DealDays } from "@/lib/promotions/deal-days"
 import { shownHeadline } from "@/lib/promotions/deal-headline"
@@ -156,22 +157,48 @@ function listedDealsOnSite(siteId: string) {
 }
 
 /**
- * Whether a deal's page opens at this address, through the one filter every
+ * Which of these addresses open a deal's page, through the one filter every
  * public read uses. Asked when an old address is followed, so a forward never
  * lands on a draft or on a deal at a draft listing.
  */
-export async function dealPageExists(
+export async function dealPagesThatExist(
   siteId: string,
-  slug: string,
+  slugs: string[],
   database: CustomShellDb = db
-): Promise<boolean> {
-  const [row] = await database
-    .select({ id: sitePromotions.id })
+): Promise<string[]> {
+  const rows = await database
+    .select({ slug: sitePromotions.slug })
     .from(sitePromotions)
     .innerJoin(directoryListings, listingOfPromotion)
-    .where(and(listedDealsOnSite(siteId), eq(sitePromotions.slug, slug)))
-    .limit(1)
-  return Boolean(row)
+    .where(and(listedDealsOnSite(siteId), inArray(sitePromotions.slug, slugs)))
+  return rows.map((row) => row.slug)
+}
+
+/** Deals still on with these words in their name, for the Link box in a post. None while the Deals page is not open to everyone. */
+export async function openDealsByName(
+  siteId: string,
+  query: string,
+  limit: number,
+  database: CustomShellDb = db,
+  at: Date = new Date()
+): Promise<{ type: string; title: string; path: string }[]> {
+  if ((await readPageVisibility(siteId, "/deals", database)) !== "everyone") return []
+  const today = wallClockAt(await siteTimeZone(siteId, database), at).slice(0, 10)
+  const rows = await database
+    .select({ title: sitePromotions.title, slug: sitePromotions.slug })
+    .from(sitePromotions)
+    .innerJoin(directoryListings, listingOfPromotion)
+    .where(
+      and(
+        listedDealsOnSite(siteId),
+        ilike(sitePromotions.title, siteSearchPattern(query)),
+        isNull(sitePromotions.endedAt),
+        or(isNull(sitePromotions.endDate), gte(sitePromotions.endDate, today))
+      )
+    )
+    .orderBy(asc(sitePromotions.title), asc(sitePromotions.id))
+    .limit(limit)
+  return rows.map((row) => ({ type: "Deal", title: row.title, path: `/deals/${row.slug}` }))
 }
 
 const dealCardColumns = {

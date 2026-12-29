@@ -42,9 +42,10 @@ export const CUSTOM_SECTION_LAYOUTS = ["stack", "card", "two-column"] as const
  * Whose fields a section holds. Each kind is a list of its own (Tyler, 19 Nov
  * 2026: "Own row on Events"), so a listing's "Cuisine" never shows on an event,
  * and a job's "Smart Serve needed" never shows on a listing. A property's
- * fields are a fourth list (task real-estate/01, Part 3).
+ * fields are a fourth list (task real-estate/01, Part 3), and a post's a fifth
+ * (task posts/01, Part 5).
  */
-export const CUSTOM_SECTION_KINDS = ["listing", "event", "job", "property"] as const
+export const CUSTOM_SECTION_KINDS = ["listing", "event", "job", "property", "post"] as const
 
 export type CustomSectionKind = (typeof CUSTOM_SECTION_KINDS)[number]
 
@@ -56,8 +57,8 @@ export function isCustomSectionKind(value: unknown): value is CustomSectionKind 
  * Whether a kind's fields can be ticked "Use as a filter": only where a public
  * page filters by them. A listing's can. A property's joins them with the Real
  * estate page's filters (task real-estate/01, Part 15; Tyler, 22 Dec 2026, on
- * property fields as filters: "Yes, a tick per field"). Events and jobs have
- * no page that filters by one.
+ * property fields as filters: "Yes, a tick per field"). Events, jobs and
+ * posts have no page that filters by one.
  */
 export function kindHasFieldFilters(kind: CustomSectionKind): boolean {
   return kind === "listing" || kind === "property"

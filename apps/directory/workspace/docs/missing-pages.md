@@ -18,7 +18,7 @@ thing is missing, and links to that list.
   (`old-addresses.md`).
 - **A list that is switched off** gives the app's plain page-not-found instead.
   A hidden page has to look as if it never existed.
-- **Posts, guides, festivals and categories** keep the plain page-not-found.
+- **Posts, festivals and categories** keep the plain page-not-found.
 
 ## The browser tab
 

@@ -20,6 +20,25 @@ import { cn } from "@/lib/utils"
  * marked while a long section fills the window.
  */
 export function PostContents({ headings }: { headings: PostHeading[] }) {
+  if (headings.length === 0) return null
+  return (
+    <Card>
+      <CardContent className="grid gap-3">
+        <h2 className="text-lg font-semibold">On this page</h2>
+        <nav aria-label="On this page">
+          {/* Capped so a post with twenty headings scrolls its own list
+              instead of pushing Most read, or its own end, off the window. */}
+          <ScrollArea viewportClassName="lg:max-h-[45svh]">
+            <ContentsLinks headings={headings} />
+          </ScrollArea>
+        </nav>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The lines themselves, for the card and for a phone's Contents button. */
+export function ContentsLinks({ headings, onPick }: { headings: PostHeading[]; onPick?: () => void }) {
   const [activeId, setActiveId] = React.useState(headings[0]?.id ?? "")
 
   React.useEffect(() => {
@@ -67,38 +86,24 @@ export function PostContents({ headings }: { headings: PostHeading[] }) {
     }
   }, [headings])
 
-  if (headings.length === 0) return null
-
   return (
-    <Card>
-      <CardContent className="grid gap-3">
-        <h2 className="text-lg font-semibold">On this page</h2>
-        <nav aria-label="On this page">
-          {/* Capped so a post with twenty headings scrolls its own list
-              instead of running off the bottom of the window, which is where
-              a sticky column would otherwise leave it. */}
-          <ScrollArea viewportClassName="lg:max-h-[calc(100svh-12rem)]">
-            <ol className="grid gap-2">
-              {headings.map((heading) => (
-                <li key={heading.id}>
-                  <a
-                    href={`#${heading.id}`}
-                    aria-current={activeId === heading.id ? "true" : undefined}
-                    className={cn(
-                      "block border-l-2 border-transparent pl-3 text-sm leading-snug text-muted-foreground hover:text-foreground",
-                      focusRing,
-                      activeId === heading.id &&
-                        "border-primary font-medium text-foreground"
-                    )}
-                  >
-                    {heading.text}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </ScrollArea>
-        </nav>
-      </CardContent>
-    </Card>
+    <ol className="grid gap-2">
+      {headings.map((heading) => (
+        <li key={heading.id}>
+          <a
+            href={`#${heading.id}`}
+            onClick={onPick}
+            aria-current={activeId === heading.id ? "true" : undefined}
+            className={cn(
+              "block border-l-2 border-transparent pl-3 text-sm leading-snug text-muted-foreground hover:text-foreground",
+              focusRing,
+              activeId === heading.id && "border-primary font-medium text-foreground"
+            )}
+          >
+            {heading.text}
+          </a>
+        </li>
+      ))}
+    </ol>
   )
 }

@@ -11,15 +11,14 @@
  * `DirectoryCategoryCard` is what the category cards draw, and so on.
  */
 
+import type { PostCard } from "@/lib/posts/post-card"
 import type { DirectoryCategoryCard } from "@/lib/directory/category-cards"
 import type {
   DirectoryFrontPageEvent,
   DirectoryFrontPageListing,
-  DirectoryFrontPagePost,
 } from "@/lib/directory/front-page"
 import type { DirectoryFrontPageLayout } from "@/lib/directory/front-page"
 import type { DealCardView } from "@/lib/promotions/deal-content"
-import type { PublicGuideCard } from "@/lib/directory/guides"
 import type { PublicFestivalCard } from "@/lib/events/festivals"
 import type { PublicRealEstateCard } from "@/lib/real-estate/real-estate-card"
 
@@ -61,14 +60,9 @@ export type DealsRowData = {
 
 export type PostsRowData = {
   action: FrontPageRowAction
-  posts: DirectoryFrontPagePost[]
+  posts: PostCard[]
   /** The site's own name, printed under each card where a byline would be. */
   siteName: string
-}
-
-export type GuidesRowData = {
-  action: FrontPageRowAction
-  guides: PublicGuideCard[]
 }
 
 export type PropertiesRowData = {

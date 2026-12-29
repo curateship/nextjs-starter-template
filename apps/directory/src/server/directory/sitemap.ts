@@ -49,7 +49,8 @@ export type NumberedSitemapSource = {
   where: SQL | undefined
   order: readonly AnyPgColumn[]
   slug: AnyPgColumn
-  updatedAt: AnyPgColumn
+  /** When the page last changed. Worked out, for a post: its last Update, or the day it went out. */
+  updatedAt: AnyPgColumn | SQL<Date>
   /** Where file N lives is `${folder}/N`. */
   folder: string
   /** A record's page, from its address part. */

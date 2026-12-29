@@ -4,7 +4,7 @@ import { CopyIcon, CornerDownRightIcon, FolderTreeIcon, PlusIcon, StoreIcon, Tra
 
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmGroupRow, CrmTable, CrmTableRow } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingThumbnail } from "@/components/directory/listings-dashboard/listing-thumbnail"
 import { PickSearchRow, RowText } from "@/components/directory/pick-search-row"
@@ -704,27 +704,27 @@ function CategoryRecord({
         </>
       }
       body={<CategoryListingsCard key={category.id} categoryId={category.id} />}
-      footer={
+      state={
         <>
-          <FooterState>
-            <AutoSaveWords
-              state={address.saving ? "saving" : auto.state}
-              ready={ready && !address.problem}
-              why={ready ? ADDRESS_WHY : "Give it a name to save"}
-              onFix={() => {
-                const box = ready ? address.id : "category-name"
-                openBox({ row: `${box}-row`, box })
-              }}
-            />
-            <span className="text-muted-foreground">
-              · {category.listingCount.toLocaleString()} {plural(category.listingCount, "listing", "listings")}
-            </span>
-          </FooterState>
-          <Button type="button" variant="outline" onClick={onOpenListings}>
-            <StoreIcon />
-            Open its listings
-          </Button>
+          <AutoSaveWords
+            state={address.saving ? "saving" : auto.state}
+            ready={ready && !address.problem}
+            why={ready ? ADDRESS_WHY : "Give it a name to save"}
+            onFix={() => {
+              const box = ready ? address.id : "category-name"
+              openBox({ row: `${box}-row`, box })
+            }}
+          />
+          <span className="text-muted-foreground">
+            {category.listingCount.toLocaleString()} {plural(category.listingCount, "listing", "listings")}
+          </span>
         </>
+      }
+      footer={
+        <Button type="button" variant="outline" onClick={onOpenListings}>
+          <StoreIcon />
+          Open its listings
+        </Button>
       }
     />
   )

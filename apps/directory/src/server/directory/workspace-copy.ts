@@ -14,6 +14,7 @@ import {
 } from "@/server/directory/schema"
 import type { CustomShellDb } from "@/server/db"
 import { jobKinds } from "@/server/jobs/schema"
+import { copyPostSetup } from "@/server/posts/setup-copy"
 import { realEstateKinds } from "@/server/real-estate/schema"
 import { readRealEstateSettings, saveRealEstateSettings } from "@/server/real-estate/settings"
 import { customShellPageBlocks } from "@/server/schema"
@@ -22,6 +23,7 @@ import {
   cleanListingsRowSettings,
   cleanDealsRowSettings,
   cleanPickedRowSettings,
+  cleanPostsRowSettings,
   isCmsFrontPageRowKey,
 } from "@/lib/directory/front-page-kinds"
 
@@ -125,6 +127,10 @@ export async function copyDirectoryWorkspace({
       }))
     )
   }
+
+  // And its kinds of post, its post templates and how its posts look, though
+  // the posts and series themselves stay behind.
+  await copyPostSetup(sourceWorkspaceId, newWorkspaceId, database)
 
   // And its kinds of property, though the properties themselves stay behind.
   const sourcePropertyKinds = await database
@@ -334,6 +340,18 @@ async function repointFrontPageRows(
     } else if (block.appKind === "deals") {
       const cleaned = cleanDealsRowSettings(ownSaved)
       own = { ...cleaned, categoryId: copiedId(cleaned.categoryId) }
+    } else if (block.appKind === "posts") {
+      // No post and no series comes across, so a row of picked ones, or of one
+      // series, starts again as the newest.
+      const cleaned = cleanPostsRowSettings(ownSaved)
+      const comesAcross = cleaned.show === "newest" || cleaned.show === "most-read"
+      own = {
+        ...cleaned,
+        show: comesAcross ? cleaned.show : "newest",
+        postIds: [],
+        seriesId: null,
+        categoryId: copiedId(cleaned.categoryId),
+      }
     } else {
       const cleaned = cleanPickedRowSettings(ownSaved)
       own = { ...cleaned, categoryId: copiedId(cleaned.categoryId) }

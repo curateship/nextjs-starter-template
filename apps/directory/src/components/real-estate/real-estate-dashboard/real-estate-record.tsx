@@ -37,7 +37,7 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingPicker } from "@/components/directory/listing-picker"
@@ -415,13 +415,13 @@ function ChangeRecord({
             )}
           </>
         }
+        state={
+          <span className="text-muted-foreground">
+            {sentAgo(property.submittedAt)}. The property on the site stays as it was, and the change adds no days.
+          </span>
+        }
         footer={
           <>
-            <FooterState>
-              <span className="text-muted-foreground">
-                {sentAgo(property.submittedAt)}. The property on the site stays as it was, and the change adds no days.
-              </span>
-            </FooterState>
             <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
               Don't approve
             </Button>
@@ -1134,58 +1134,56 @@ function RealEstateForm({
             </div>
           </>
         }
+        state={
+          editable ? (
+            <AutoSaveWords
+              state={pagePart.saving ? "saving" : auto.state}
+              ready={!why && !pagePart.problem}
+              why={why ?? ADDRESS_WHY}
+              onFix={why ? undefined : () => openBox({ row: `${pagePart.id}-row`, box: pagePart.id })}
+            />
+          ) : (
+            <span className="text-muted-foreground">
+              {property.status === "waiting" ? sentAgo(property.submittedAt) : REAL_ESTATE_STATUS_LABELS[property.status]}
+            </span>
+          )
+        }
         footer={
-          <>
-            <FooterState>
-              {editable ? (
-                <AutoSaveWords
-                  state={pagePart.saving ? "saving" : auto.state}
-                  ready={!why && !pagePart.problem}
-                  why={why ?? ADDRESS_WHY}
-                  onFix={why ? undefined : () => openBox({ row: `${pagePart.id}-row`, box: pagePart.id })}
-                />
-              ) : (
-                <span className="text-muted-foreground">
-                  {property.status === "waiting" ? sentAgo(property.submittedAt) : REAL_ESTATE_STATUS_LABELS[property.status]}
-                </span>
-              )}
-            </FooterState>
-            {property.status === "waiting" ? (
-              <>
-                <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
-                  Don't approve
-                </Button>
-                <Button type="button" disabled={answer.busy} onClick={answer.approve}>
-                  {property.pays ? "Approve" : "Approve and publish"}
-                </Button>
-              </>
-            ) : property.status === "draft" ? (
-              <Button type="button" disabled={busy} onClick={publish}>
-                Publish
+          property.status === "waiting" ? (
+            <>
+              <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
+                Don't approve
               </Button>
-            ) : property.status === "active" ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setShowAsEnded(false)
-                    setEnding("done")
-                  }}
-                >
-                  Mark as {doneWord.toLowerCase()}
-                </Button>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => setEnding("down")}>
-                  Take it down
-                </Button>
-              </>
-            ) : property.status === "ended" ? (
-              <Button type="button" variant="outline" disabled={busy} onClick={postAgain}>
-                Post again
+              <Button type="button" disabled={answer.busy} onClick={answer.approve}>
+                {property.pays ? "Approve" : "Approve and publish"}
               </Button>
-            ) : null}
-          </>
+            </>
+          ) : property.status === "draft" ? (
+            <Button type="button" disabled={busy} onClick={publish}>
+              Publish
+            </Button>
+          ) : property.status === "active" ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setShowAsEnded(false)
+                  setEnding("done")
+                }}
+              >
+                Mark as {doneWord.toLowerCase()}
+              </Button>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setEnding("down")}>
+                Take it down
+              </Button>
+            </>
+          ) : property.status === "ended" ? (
+            <Button type="button" variant="outline" disabled={busy} onClick={postAgain}>
+              Post again
+            </Button>
+          ) : null
         }
       />
       {answer.window}

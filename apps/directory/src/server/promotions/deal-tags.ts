@@ -5,7 +5,7 @@ import { dealHeadlinesFor, dealsAccessFor } from "@/server/promotions/public"
 
 /**
  * The Deal tag on a listing card, for every public page that draws them: the
- * Directory page, a category, a guide and a festival's "Places taking part".
+ * Directory page, a category and a festival's "Places taking part".
  */
 
 /**

@@ -205,8 +205,8 @@ and the canvas cannot save one. A flow sends one with its Send sequence step
   who it was about; its ⋮ has Open the flow, and Delete run once it has
   finished. The body says what Approve does (while waiting), what started it,
   then each step in order with its summary, its emails and the app's own
-  result, then how it ended. The footer has the status and when it started,
-  and Reject and Approve while it waits. A run still going is read again
+  result, then how it ended. The line on top has the status and when it
+  started, and the footer has Reject and Approve while it waits. A run still going is read again
   every 3 seconds; a finished one is not.
 - **A decision** sends the list round again and opens the next waiting run.
 

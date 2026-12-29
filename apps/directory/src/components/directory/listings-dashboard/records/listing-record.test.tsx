@@ -91,7 +91,7 @@ const FACTS: ListingRecordFacts = {
   saves: 0,
   savedBy: 0,
   views: { week: 38, month: 90, year: 900, all: 1204 },
-  guides: [],
+  posts: [],
   events: [],
   deals: [],
   canInvite: false,
@@ -295,12 +295,12 @@ describe("what the rest of the site knows", () => {
     expect(host.textContent).not.toContain("Claims and reports")
     expect(host.textContent).not.toContain("Looks like")
     expect(host.textContent).not.toContain("Where it appears")
-    expect(line("Guides, events and deals").textContent).toBe("Guides, events and dealsNone")
+    expect(line("Posts, events and deals").textContent).toBe("Posts, events and dealsNone")
   })
 
-  it("opens each guide, event and deal that names it from the ⋮", async () => {
+  it("opens each post, event and deal that names it from the ⋮", async () => {
     await open(record(), {
-      guides: [{ id: "g1", title: "Best ribs", status: "published" }],
+      posts: [{ id: "p1", title: "Best ribs", tab: undefined }, { id: "p2", title: "Smoke", tab: "ready" }],
       events: [{ id: "e1", title: "Rib night", startDate: "2099-09-18" }],
       deals: [{ id: "d1", title: "Two for one", endDate: null }],
     })
@@ -309,7 +309,8 @@ describe("what the rest of the site knows", () => {
       await press(line(label))
       expect(api.navigate).toHaveBeenLastCalledWith({ to, search })
     }
-    await goes("Guide", "/admin/listings", { section: "guides", open: "g1" })
+    await goes("Post", "/admin/posts", { tab: undefined, open: "p1" })
+    await goes("Post, Ready", "/admin/posts", { tab: "ready", open: "p2" })
     // The event's own calendar day, never the day before.
     expect(line("Event").textContent).toBe("Event, Fri, Sep 18Rib night")
     await goes("Event", "/admin/events", { open: "e1" })

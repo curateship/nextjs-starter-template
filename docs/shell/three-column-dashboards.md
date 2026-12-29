@@ -191,6 +191,13 @@ All of them are in `src/components/shared/`.
   2026, after Trade's details panel): `PanelCard`, the automation step
   `InspectorCard` and the shared `InspectorCard` (used by the email and page
   editors) all take `icon`.
+- **A record's state sits on top, never in the footer.** `RecordFrame` takes
+  `state`: Saved, a status, when something was sent. It draws on a line under
+  the header that stays put while the record scrolls, and a second fact, such
+  as a count, goes to its far end. The footer holds buttons alone, at the
+  right, and a record with no buttons has no footer (Tyler, 29 Dec 2026: "move
+  all the status indicator to the top"). `FooterState`, the old left side of
+  the footer, stays only for apps' own panels that have not moved yet.
 - **A record's name in the right panel header can rename it.** `RecordFrame`
   takes `onRename`: a click on the name turns it into a box, Enter or a click
   away saves, and Escape keeps the old name. A refused save keeps the box open

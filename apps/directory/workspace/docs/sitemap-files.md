@@ -14,10 +14,10 @@
   - properties at `/real-estate-sitemaps/0` and on.
 - The ceiling is 50,000 addresses per file, so 5,000 leaves room for a long
   address and never gets near the 50MB limit either.
-- Categories, guides and Real estate's neighbourhood pages stay in the flat
+- Categories, festivals, the pages for a kind or a series of posts, and
+  Real estate's neighbourhood pages stay in the flat
   part at `/sitemap.xml?part=pages` with the shell's own pages. The biggest
-  site here has eighty categories, and guides are written by hand, so none of
-  them will fill a file.
+  site here has eighty categories, so none of them will fill a file.
 - Which records are in the files did not change when events and posts moved
   out of the flat part on 17 Oct 2026. Only how they are split changed.
 - One rule reads every kind: `numberedSitemapFiles` and
@@ -35,7 +35,8 @@
 - **Jobs:** every open job, and none while the Jobs page is not open to
   everyone. A job leaves the file the moment it closes (`jobs.md`).
 - **Posts:** every published post, and none while the Posts page is not open
-  to everyone. A draft is never in any file.
+  to everyone. A draft is never in any file. The page for a kind or a series is
+  in the flat part only while it has a published post (`post-pages.md`).
 - **Properties:** every active property, and none while the Real estate page
   is not open to everyone. A property leaves the file the moment it ends, sold
   or not. A neighbourhood's page is in the flat part only while a property is
@@ -125,7 +126,7 @@ published listing, event or post of one kind.
 5. Ask for `/event-sitemaps/01`, `/post-sitemaps/-1`, and a nineteen digit
    number. All should be 404.
 6. Open `/sitemap.xml?part=pages`. It should hold the site's pages, its
-   category addresses and its guides, and no listing, event or post addresses.
+   category addresses, and no listing, event or post addresses.
 7. Make an event private, or a post a draft, then reload its file. It should
    be gone.
 8. Repeat on a second site. Neither site's records should appear in the

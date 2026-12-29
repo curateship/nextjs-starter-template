@@ -107,6 +107,8 @@ import {
   publicPostsInCategory,
   type PublicPostCard,
 } from "@/server/posts/cards"
+import { readPostSettings } from "@/server/posts/settings"
+import { postsPageName, type PostSettings } from "@/lib/posts/post-settings"
 
 /**
  * What a visitor is allowed to read.
@@ -437,9 +439,13 @@ export type PublicCategoryPage = {
   browseTitle: string
   /**
    * The newest posts filed here, shown under the listings. Empty while the
-   * Posts page is not open to everyone.
+   * Posts page is not open to everyone. The pinned one is first.
    */
   posts: PublicPostCard[]
+  /** Every published post filed here, for "All posts about Pizza". */
+  postTotal: number
+  /** How this site draws its posts, and what it calls its Posts page. */
+  postSettings: Pick<PostSettings, "look" | "abovePlaces"> & { pageName: string }
 }
 
 /**
@@ -1896,7 +1902,7 @@ async function readPublicCategoryUncached(
     featuredCategoryId: category.id,
     neighbourhoodCategoryId: settings.neighbourhoodCategoryId,
   }
-  const [{ listings, total, page }, childCounts, posts, fieldFilters] =
+  const [{ listings, total, page }, childCounts, filed, fieldFilters, postSettings] =
     await Promise.all([
       listingPage(site.id, query, database),
       publishedSubtreeCounts(
@@ -1912,7 +1918,7 @@ async function readPublicCategoryUncached(
               CATEGORY_POST_LIMIT,
               database
             )
-          : []
+          : { posts: [], total: 0 }
       ),
       readFieldFilters(
         site.id,
@@ -1921,6 +1927,7 @@ async function readPublicCategoryUncached(
         options.fields ?? [],
         database
       ),
+      readPostSettings(site.id, database),
     ])
 
   return {
@@ -1943,7 +1950,13 @@ async function readPublicCategoryUncached(
     page,
     pageSize: settings.pageSize,
     browseTitle: settings.browseTitle,
-    posts,
+    posts: filed.posts,
+    postTotal: filed.total,
+    postSettings: {
+      look: postSettings.look,
+      abovePlaces: postSettings.abovePlaces,
+      pageName: postsPageName(postSettings),
+    },
   }
 }
 

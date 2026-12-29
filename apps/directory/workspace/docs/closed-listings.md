@@ -66,7 +66,7 @@ with no refund, and the admin is told before the save.
 
 - **Not in:** the Directory page and its count, site search, the search box's
   suggestions, a category page and its count, front page rows, the map,
-  "Also nearby" under another listing, "Recently viewed", a guide's page, a
+  "Also nearby" under another listing, "Recently viewed", a
   listing card inside a post, a visitor's saved lists, the feed, the deals
   pages, the owner's website badge and outreach emails. Each of these already asked for published listings only.
 - **Still in:** the listing's own page and the sitemap. Tyler chose on 17 Oct
@@ -76,9 +76,8 @@ with no refund, and the admin is told before the save.
   automation email, because the page they point to still opens.
 - **Named on Admin screens:** Admin → Promotions marks a deal "Listing is
   closed", a submission matching a closed listing says "already listed and
-  marked permanently closed.", the listing picker in the post, event, deal and
-  guide windows marks it "Closed", and the guide window says "Closed, so the
-  page leaves it out".
+  marked permanently closed.", the listing picker in the post, event and deal
+  windows marks it "Closed".
 
 ## Where it lives
 

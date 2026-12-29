@@ -21,6 +21,7 @@ import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-br
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
 import { MissingRecord } from "@/components/directory/public/missing-record"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
+import { LinkVideo } from "@/components/directory/public/link-video"
 import { ListingCustomSections } from "@/components/directory/public/listing-custom-sections"
 import { NearbyListings } from "@/components/directory/public/nearby-listings"
 import { ReportProblemButton } from "@/components/directory/public/report-problem-button"
@@ -33,7 +34,7 @@ import { PaymentEstimate } from "@/components/real-estate/public/payment-estimat
 import { RealEstateCards } from "@/components/real-estate/public/real-estate-cards"
 import { CompareBar, CompareTick } from "@/components/real-estate/public/real-estate-compare"
 import { SaveProperty } from "@/components/real-estate/public/save-property"
-import { RealEstatePictures, RealEstateVideo } from "@/components/real-estate/public/real-estate-media"
+import { RealEstatePictures } from "@/components/real-estate/public/real-estate-media"
 import { RecentlyViewedRealEstate } from "@/components/real-estate/public/recently-viewed-real-estate"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -278,7 +279,7 @@ function RealEstateRoute() {
           ) : null}
           {property.video ? (
             <Section title="Video tour">
-              <RealEstateVideo video={property.video} />
+              <LinkVideo video={property.video} name="video tour" play="Play the tour" />
             </Section>
           ) : null}
           <ListingCustomSections sections={longSections} />

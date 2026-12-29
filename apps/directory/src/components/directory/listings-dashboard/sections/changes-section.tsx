@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ChangedValue } from "@/components/directory/edit-request-parts"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
@@ -397,19 +397,19 @@ function ChangeRecord({ change, note, setNote, onDecided }: { change: Change } &
           )}
         </>
       }
-      footer={
+      state={
         decided ? (
-          <FooterState>
-            <span className="text-muted-foreground">
-              {EDIT_REQUEST_STATUS_LABELS[change.status]}
-              {change.reviewedAt ? ` on ${formatDate(change.reviewedAt)}` : ""}
-            </span>
-          </FooterState>
+          <span className="text-muted-foreground">
+            {EDIT_REQUEST_STATUS_LABELS[change.status]}
+            {change.reviewedAt ? ` on ${formatDate(change.reviewedAt)}` : ""}
+          </span>
         ) : (
+          <span className="text-muted-foreground">Approving puts it live at once.</span>
+        )
+      }
+      footer={
+        decided ? undefined : (
           <>
-            <FooterState>
-              <span className="text-muted-foreground">Approving puts it live at once.</span>
-            </FooterState>
             <Button type="button" variant="outline" disabled={busy} onClick={() => askFirst.ask(() => decide("reject"))}>
               Turn down
             </Button>

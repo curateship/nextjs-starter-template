@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
 import { CategoryPicker } from "@/components/directory/category-picker"
+import { PostSettingsCards } from "@/components/posts/post-settings-cards"
 import { RealEstateSettingsCard } from "@/components/real-estate/real-estate-settings-card"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { CollapsibleSettingsSection } from "@/components/directory/collapsible-settings-section"
@@ -663,31 +664,28 @@ export function DirectorySettings() {
         />
       </CollapsibleSettingsCard>
 
-      <CollapsibleSettingsCard
-        storageId="directory-post-pages"
-        title="Post pages"
-        description="The page a visitor sees when they open a post."
-        contentClassName="space-y-6"
-      >
-        <SettingsSwitchRow
-          id="directory-post-cover-image"
-          checked={settings.postCoverImage}
-          disabled={saving}
-          label="Show the cover image at the top of a post"
-          hint="The cards that lead to the post keep their photo either way. Turn this off on a site whose posts open with the headline rather than the picture."
-          onCheckedChange={(postCoverImage) => {
-            const previous = settings.postCoverImage
-            setSettings({ ...settings, postCoverImage })
-            void persistPostCoverImage(postCoverImage).then((saved) => {
-              if (!saved) {
-                setSettings((current) =>
-                  current ? { ...current, postCoverImage: previous } : current
-                )
-              }
-            })
-          }}
-        />
-      </CollapsibleSettingsCard>
+      <PostSettingsCards
+        cover={
+          <SettingsSwitchRow
+            id="directory-post-cover-image"
+            checked={settings.postCoverImage}
+            disabled={saving}
+            label="Show the cover image at the top of a post"
+            hint="A video in the photo's place follows this switch too. The cards that lead to the post keep their photo either way."
+            onCheckedChange={(postCoverImage) => {
+              const previous = settings.postCoverImage
+              setSettings({ ...settings, postCoverImage })
+              void persistPostCoverImage(postCoverImage).then((saved) => {
+                if (!saved) {
+                  setSettings((current) =>
+                    current ? { ...current, postCoverImage: previous } : current
+                  )
+                }
+              })
+            }}
+          />
+        }
+      />
 
       <CollapsibleSettingsCard
         storageId="directory-time-zone"

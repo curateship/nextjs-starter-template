@@ -9,7 +9,6 @@ import {
   readDealsRow,
   readEventsRow,
   readFestivalsRow,
-  readGuidesRow,
   readPropertiesRow,
   readListingsRow,
   readPostsRow,
@@ -41,10 +40,7 @@ import { handleRealEstateStripeEvent } from "@/server/real-estate/decisions"
 import { realEstateMailTick } from "@/server/real-estate/alert-mail"
 import { realEstateTick } from "@/server/real-estate/upkeep"
 import { postSearchResults, postSitemapFiles } from "@/server/posts/public"
-import {
-  guideSearchResults,
-  guideSitemapEntries,
-} from "@/server/directory/guides"
+import { postListSitemapEntries } from "@/server/posts/public-lists"
 import { DRAFT_EVENTS_KIND } from "@/lib/events/draft-events-step"
 import {
   DIRECTORY_EMAIL_KIND,
@@ -94,8 +90,6 @@ export const appServerOptions: AppServerOptions = {
         readEventsRow(workspaceId, settings),
       deals: ({ settings, workspaceId }) => readDealsRow(workspaceId, settings),
       posts: ({ settings, workspaceId }) => readPostsRow(workspaceId, settings),
-      guides: ({ settings, workspaceId }) =>
-        readGuidesRow(workspaceId, settings),
       properties: ({ settings, workspaceId }) =>
         readPropertiesRow(workspaceId, settings),
       festivals: ({ settings, workspaceId }) =>
@@ -116,15 +110,16 @@ export const appServerOptions: AppServerOptions = {
     onCopy: copyDirectoryWorkspace,
   },
   sitemap: {
-    // Category pages, guides, festivals and neighbourhoods with a property, of
+    // Category pages, festivals, series and kinds of post, and
+    // neighbourhoods with a property, of
     // which no site has thousands. Listings, events, posts, open jobs and active
     // properties are in the numbered files below.
     extraEntries: async (workspaceId) =>
       (
         await Promise.all([
           directorySitemapEntries(workspaceId),
-          guideSitemapEntries(workspaceId),
           festivalSitemapEntries(workspaceId),
+          postListSitemapEntries(workspaceId),
           realEstateNeighbourhoodSitemapEntries(workspaceId),
         ])
       ).flat(),
@@ -145,7 +140,6 @@ export const appServerOptions: AppServerOptions = {
       postSearchResults,
       eventSearchResults,
       festivalSearchResults,
-      guideSearchResults,
       jobSearchResults,
       realEstateSearchResults,
     ],

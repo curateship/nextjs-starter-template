@@ -182,7 +182,7 @@ function onceDrawn(then: () => void) {
 }
 
 /**
- * Opens one box inside a record's ⋮ from outside it, so the footer's red
+ * Opens one box inside a record's ⋮ from outside it, so the state line's red
  * words lead to the box that stops the save (task polish/38, Part 14), as a
  * listing's do. Hand `menu` to its `RecordMenu`.
  *
@@ -287,7 +287,7 @@ export function useLeaveWhenGone(leave: () => void) {
  * - **A row that draws its record from the list** (the queues) opens its
  *   first row whenever the open record is not in the list, since it has
  *   nothing else to draw.
- * - **A row whose record reads itself by its id** (Listings, Guides) passes
+ * - **A row whose record reads itself by its id** (Listings) passes
  *   `listKey`, its search, filters, sort and page. It keeps the open record
  *   when the record is not on the page in view: one opened from a link
  *   elsewhere, one past the first page or under a folded heading, and one an
@@ -385,7 +385,14 @@ export function useAutoSave<Value>({
   save: (value: Value) => Promise<unknown>
   message: (error: unknown) => string
   delay?: number
-}): { state: AutoSaveState } {
+}): {
+  state: AutoSaveState
+  /**
+   * Saves what was typed now, before something that must come after it, such
+   * as a post's Update. Answers false when something typed is still not saved.
+   */
+  flush: () => Promise<boolean>
+} {
   const text = JSON.stringify(value)
   const savedText = React.useRef(text)
   const [state, setState] = React.useState<AutoSaveState>("saved")
@@ -431,10 +438,15 @@ export function useAutoSave<Value>({
   // Closing the record, or opening another, saves what was typed.
   React.useEffect(() => () => void flush(true), [flush])
 
-  return { state }
+  const saveNow = React.useCallback(async () => {
+    await flush()
+    return latest.current.text === savedText.current
+  }, [flush])
+
+  return { state, flush: saveNow }
 }
 
-/** The footer's words for a record that saves itself. */
+/** The state line's words for a record that saves itself. */
 export function AutoSaveWords({
   state,
   ready,

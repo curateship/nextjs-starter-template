@@ -1,5 +1,4 @@
 import { CategoryGrid } from "@/components/directory/public/category-grid"
-import { GuideGrid } from "@/components/directory/public/guide-grid"
 import { ListingGrid } from "@/components/directory/public/listing-grid"
 import { ListingMap } from "@/components/directory/public/listing-map"
 import { EventCardGrid } from "@/components/events/public/event-card"
@@ -9,9 +8,10 @@ import { DealGrid } from "@/components/promotions/public/deal-grid"
 import { RealEstateCards } from "@/components/real-estate/public/real-estate-cards"
 import type { AppFrontPageRowProps } from "@/lib/app-options"
 import {
-  cleanGuidesRowSettings,
+  cleanFestivalsRowSettings,
   cleanListingsRowSettings,
   cleanPickedRowSettings,
+  cleanPostsRowSettings,
   cleanPropertiesRowSettings,
 } from "@/lib/directory/front-page-kinds"
 import type {
@@ -19,7 +19,6 @@ import type {
   DealsRowData,
   EventsRowData,
   FestivalsRowData,
-  GuidesRowData,
   ListingsRowData,
   PostsRowData,
   PropertiesRowData,
@@ -119,7 +118,7 @@ export function DealsRowContent({ data, settings }: AppFrontPageRowProps) {
 export function PostsRowContent({ data, settings }: AppFrontPageRowProps) {
   if (noData(data)) return null
   const row = data as PostsRowData
-  const { columns } = cleanPickedRowSettings(settings)
+  const { columns, look, lead, show } = cleanPostsRowSettings(settings)
 
   return (
     <PostGrid
@@ -127,6 +126,9 @@ export function PostsRowContent({ data, settings }: AppFrontPageRowProps) {
       siteName={row.siteName}
       emptyMessage="Nothing has been posted yet."
       columns={columns}
+      look={look}
+      lead={lead}
+      parts={show === "series"}
     />
   )
 }
@@ -139,25 +141,10 @@ export function PropertiesRowContent({ data, settings }: AppFrontPageRowProps) {
   return <RealEstateCards properties={row.properties} columns={columns} />
 }
 
-export function GuidesRowContent({ data, settings }: AppFrontPageRowProps) {
-  if (noData(data)) return null
-  const row = data as GuidesRowData
-  const { columns } = cleanGuidesRowSettings(settings)
-
-  return (
-    <GuideGrid
-      guides={row.guides}
-      // Never seen: a row with no guides is left off the page.
-      emptyMessage="No guides have been published yet."
-      columns={columns}
-    />
-  )
-}
-
 export function FestivalsRowContent({ data, settings }: AppFrontPageRowProps) {
   if (noData(data)) return null
   const row = data as FestivalsRowData
-  const { columns } = cleanGuidesRowSettings(settings)
+  const { columns } = cleanFestivalsRowSettings(settings)
 
   return <FestivalGrid festivals={row.festivals} columns={columns} />
 }

@@ -12,8 +12,10 @@ export function slugFromTitle(title: string): string {
     .replace(/[^a-z0-9\s-]/g, " ")
     .trim()
     .replace(/[\s-]+/g, "-")
-    .replace(/^-|-$/g, "")
+    .replace(/^-/, "")
     .slice(0, 160)
+    // After the cut, which can land on a dash.
+    .replace(/-$/, "")
 }
 
 /** Slugs are plain: lowercase letters, numbers, dashes between them. */

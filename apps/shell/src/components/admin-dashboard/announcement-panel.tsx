@@ -10,7 +10,7 @@ import {
 } from "lucide-react"
 
 import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -64,7 +64,7 @@ function toDateField(value: string | null) {
  * - **Header:** the title and when it runs, then the ⋮: its status and
  *   dates, Retire now and Delete, each asking first.
  * - **Body:** what you want to say, where it shows, and when.
- * - **Footer:** its status, then Save changes, or Create announcement for a
+ * - **On top:** its status. **Footer:** Save changes, or Create announcement for a
  *   new one. Nothing goes live until it is pressed, so a half-written
  *   banner never shows.
  *
@@ -426,18 +426,16 @@ function AnnouncementForm({
               </PanelCard>
             </form>
           }
+          state={
+            <span className="text-muted-foreground">
+              {dirty ? "Unsaved changes" : status ? announcementStatusLabels[status] : "Not saved yet"}
+            </span>
+          }
           footer={
-            <>
-              <FooterState>
-                <span className="truncate text-muted-foreground">
-                  {dirty ? "Unsaved changes" : status ? announcementStatusLabels[status] : "Not saved yet"}
-                </span>
-              </FooterState>
-              <Button type="submit" form={FORM_ID} size="sm" disabled={saving}>
-                {saving ? <Loader2Icon className="animate-spin" /> : null}
-                {announcement ? "Save changes" : "Create announcement"}
-              </Button>
-            </>
+            <Button type="submit" form={FORM_ID} size="sm" disabled={saving}>
+              {saving ? <Loader2Icon className="animate-spin" /> : null}
+              {announcement ? "Save changes" : "Create announcement"}
+            </Button>
           }
         />
       {announcement ? (

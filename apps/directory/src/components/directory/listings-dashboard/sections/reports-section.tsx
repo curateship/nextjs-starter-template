@@ -4,7 +4,7 @@ import { CheckIcon, FlagIcon, XIcon } from "lucide-react"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { ContactLink } from "@/components/directory/contact-link"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
@@ -374,19 +374,19 @@ function ReportRecord({ report, onClosed }: { report: Report; onClosed: () => vo
           </div>
         </PanelCard>
       }
-      footer={
+      state={
         done ? (
-          <FooterState>
-            <span className="text-muted-foreground">
-              {LISTING_REPORT_STATUS_LABELS[report.status]}
-              {report.closedAt ? ` on ${formatDate(report.closedAt)}` : ""}.
-            </span>
-          </FooterState>
+          <span className="text-muted-foreground">
+            {LISTING_REPORT_STATUS_LABELS[report.status]}
+            {report.closedAt ? ` on ${formatDate(report.closedAt)}` : ""}.
+          </span>
         ) : (
+          <span className="text-muted-foreground">Nothing on the page has changed.</span>
+        )
+      }
+      footer={
+        done ? undefined : (
           <>
-            <FooterState>
-              <span className="text-muted-foreground">Nothing on the page has changed.</span>
-            </FooterState>
             <Button type="button" variant="outline" disabled={busy} onClick={() => askFirst.ask(() => decide("dismissed"))}>
               Dismiss
             </Button>

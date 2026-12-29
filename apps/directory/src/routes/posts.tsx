@@ -1,42 +1,31 @@
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
-import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
-import { DirectoryFrame } from "@/components/directory/public/directory-frame"
-import { PublicTitleBand } from "@/components/shared/public-title-band"
-import { DirectoryPagination } from "@/components/directory/public/directory-pagination"
-import { PostGrid } from "@/components/posts/public/post-grid"
+import { PostsListPage } from "@/components/posts/public/posts-list-page"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { loadPosts } from "@/lib/api/posts/public"
-import {
-  directoryDescription,
-  directoryHead,
-  directoryTitle,
-} from "@/lib/directory/public-seo"
-import { readPage } from "@/lib/nav/list-search"
+import { directoryDescription, directoryHead, directoryTitle } from "@/lib/directory/public-seo"
+import { readPublicPostsSearch } from "@/lib/posts/public-posts-search"
 
 /**
- * The Posts page: this site's published posts, newest first, a page at a time.
- * Drafts are never selected, so they are not on any page of it.
+ * The Posts page: this site's published posts, featured ones first and then
+ * the newest, a page at a time. Drafts are never selected, so they are not on
+ * any page of it. The site can call the page something else, such as Stories.
  */
 export const Route = createFileRoute("/posts")({
-  validateSearch: (search: Record<string, unknown>): { page?: number } => ({
-    page: readPage(search.page),
-  }),
+  validateSearch: readPublicPostsSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [, list] = await Promise.all([
-      requirePageVisible("/posts"),
-      loadPosts(deps.page),
-    ])
+    const [, list] = await Promise.all([requirePageVisible("/posts"), loadPosts(deps)])
     if (!list) throw notFound()
     return list
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {}
+    const { pageName, pageLine, site } = loaderData
     return directoryHead(
-      directoryTitle("Posts", loaderData.site.name),
-      directoryDescription(`The latest posts from ${loaderData.site.name}.`)
+      directoryTitle(pageName, site.name),
+      directoryDescription(pageLine, `The latest posts from ${site.name}.`)
     )
   },
   component: PostsRoute,
@@ -45,39 +34,13 @@ export const Route = createFileRoute("/posts")({
 })
 
 function PostsRoute() {
-  const { site, posts, total, page, pageSize } = Route.useLoaderData()
-
+  const navigate = Route.useNavigate()
   return (
-    <DirectoryFrame
-      hero={
-        <PublicTitleBand
-          crumbs={
-            <DirectoryBreadcrumbs
-              crumbs={[{ label: site.name, home: true }, { label: "Posts" }]}
-              inBand
-            />
-          }
-          title="Posts"
-        />
-      }
-    >
-      <PostGrid
-        posts={posts}
-        siteName={site.name}
-        emptyMessage={
-          // Past the last page is not the same as no posts at all.
-          total
-            ? "There are no posts on this page."
-            : "Nothing has been posted yet."
-        }
-      />
-      <DirectoryPagination
-        page={page}
-        pageSize={pageSize}
-        total={total}
-        hrefForPage={(next) => (next > 1 ? `/posts?page=${next}` : "/posts")}
-        label="Post pages"
-      />
-    </DirectoryFrame>
+    <PostsListPage
+      data={Route.useLoaderData()}
+      search={Route.useSearch()}
+      path="/posts"
+      onSearch={(search) => void navigate({ search })}
+    />
   )
 }

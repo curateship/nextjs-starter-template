@@ -43,7 +43,7 @@ All on 26 Dec 2026, for task events/38.
 - **Publish needs an event a visitor can see.** With none, Publish says "Add an
   event that is published and public first." and the festival stays a draft.
   The server refuses the same step. A festival already public stays up when
-  its last event goes, as a guide does.
+  its last event goes.
 - **The Events column** says "9 of 11 shown" when the page leaves some out.
 - **Duplicate** copies the words and the cover for next year. The copy is a
   draft with no events and is not featured.

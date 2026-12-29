@@ -132,14 +132,17 @@ export async function findReportableRealEstate(
   return row ?? null
 }
 
-/** Whether a property has a page at this address, for an old address deciding where to forward. */
-export async function realEstatePageExists(siteId: string, slug: string, database: CustomShellDb = db): Promise<boolean> {
-  const [row] = await database
-    .select({ id: siteRealEstate.id })
+/** Which of these addresses open a property's page, for old addresses deciding where to forward. */
+export async function realEstatePagesThatExist(
+  siteId: string,
+  slugs: string[],
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const rows = await database
+    .select({ slug: siteRealEstate.slug })
     .from(siteRealEstate)
-    .where(and(realEstatePagesOnSite(siteId), eq(siteRealEstate.slug, slug)))
-    .limit(1)
-  return Boolean(row)
+    .where(and(realEstatePagesOnSite(siteId), inArray(siteRealEstate.slug, slugs)))
+  return rows.map((row) => row.slug)
 }
 
 // ---------------------------------------------------------------------------

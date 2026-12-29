@@ -68,6 +68,6 @@ The Types row sits after Categories on the Listings dashboard, at
 1. Open `http://localhost:3015/admin/listings?section=types`, click New type,
    and make Restaurant in red. It opens on the right.
 2. Open `http://localhost:3015/admin/listings` and pick Restaurant on a
-   listing's Type line. The footer says Saved.
+   listing's Type line. The line on top says Saved.
 3. Go back to Types. Restaurant counts 1 listing.
 4. Delete Restaurant. The question says 1 listing goes back to None.

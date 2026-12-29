@@ -13,7 +13,7 @@ import {
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import {
   ListPager,
   NO_MATCH_LINE,
@@ -398,21 +398,19 @@ function SignUpRecord({
           ) : null}
         </PropertyRows>
       }
+      state={
+        <span className="text-muted-foreground">
+          {signUp.over
+            ? "The event is over."
+            : signUp.status === "waiting"
+              ? "Waiting for a seat to come free."
+              : "Removing them frees their seat for the waiting list."}
+        </span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">
-              {signUp.over
-                ? "The event is over."
-                : signUp.status === "waiting"
-                  ? "Waiting for a seat to come free."
-                  : "Removing them frees their seat for the waiting list."}
-            </span>
-          </FooterState>
-          <Button asChild variant="outline">
-            <a href={`mailto:${signUp.email}?subject=${encodeURIComponent(signUp.eventTitle)}`}>Email them</a>
-          </Button>
-        </>
+        <Button asChild variant="outline">
+          <a href={`mailto:${signUp.email}?subject=${encodeURIComponent(signUp.eventTitle)}`}>Email them</a>
+        </Button>
       }
     />
   )

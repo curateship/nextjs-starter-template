@@ -22,11 +22,6 @@ vi.mock("@/lib/api/directory/listings", async (original) => ({
   loadListingDeleteImpact: async () => ({}),
   removeListings: remove,
 }))
-vi.mock("@/lib/api/directory/guides", async (original) => ({
-  ...(await original<object>()),
-  loadGuideForEdit: never,
-  removeGuides: remove,
-}))
 vi.mock("@/lib/api/directory/awards", async (original) => ({
   ...(await original<object>()),
   loadAwardForEdit: never,
@@ -224,7 +219,6 @@ const click = (name: string) =>
 it.each([
   ["Listings", "listings", undefined, "listings", "Delete listing"],
   ["Needs work", "listings", "needsWork", "listings", "Delete listing"],
-  ["Guides", "listings", "guides", "guides", "Delete guide"],
   ["Awards", "listings", "votes", "awards", "Delete award"],
   ["Promotions", "listings", "promotions", "promotions", "Delete deal"],
   ["Events", "events", undefined, "events", "Delete event"],

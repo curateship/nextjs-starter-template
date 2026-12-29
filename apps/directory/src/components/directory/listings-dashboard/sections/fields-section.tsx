@@ -3,7 +3,7 @@ import { ArrowDownIcon, ArrowUpIcon, CopyIcon, ListPlusIcon, PlusIcon, TextCurso
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { FieldRow, newField } from "@/components/directory/custom-section-fields"
 import {
   AutoSaveWords,
@@ -88,6 +88,12 @@ const NOUNS: Record<
     shows: "A property shows only the ones it has filled in.",
     filter: "Visitors can narrow the Real estate page to the properties that gave this answer.",
   },
+  post: {
+    one: "post",
+    many: "posts",
+    page: "a post's page",
+    shows: "A post shows only the ones it has filled in.",
+  },
 }
 
 /** An example name for a new section. */
@@ -96,6 +102,7 @@ const SECTION_EXAMPLES: Record<CustomSectionKind, string> = {
   event: "Good to know",
   job: "Perks",
   property: "The building",
+  post: "Before you go",
 }
 
 /**
@@ -640,16 +647,14 @@ function SectionRecord({
             </PanelCard>
           </>
         }
-        footer={
+        state={
           <>
-            <FooterState>
-              <AutoSaveWords
-                state={auto.state}
-                ready={ready}
-                why={!name.trim() ? "Give it a name to save" : (problem ?? undefined)}
-              />
-            </FooterState>
-            <span className="text-sm text-muted-foreground">
+            <AutoSaveWords
+              state={auto.state}
+              ready={ready}
+              why={!name.trim() ? "Give it a name to save" : (problem ?? undefined)}
+            />
+            <span className="text-muted-foreground">
               Filled in on {section.used.toLocaleString()} {plural(section.used, noun.one, noun.many)}
             </span>
           </>

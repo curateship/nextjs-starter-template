@@ -66,7 +66,7 @@ each can change.
 
 - **The Awards page** (`/awards`) lists every published award: voting now
   first, then coming up, then finished. A card's title is a heading in the
-  site's heading font, as on Guides and Festivals. The page follows the page's own on/off
+  site's heading font, as on Festivals. The page follows the page's own on/off
   switch in Settings → Pages, and so does every award's page.
 - **Before voting opens,** an award's page shows its questions and when voting
   opens, in the site's time zone.
@@ -148,7 +148,7 @@ The open award on the right saves by itself:
 - **The award:** its title, its address part and its intro.
 - **Voting days:** when it opens and closes, in the site's time zone. A close
   that comes before the opening is marked under Closes, "Voting has to close
-  after it opens.", and the footer says the same. Nothing on the award saves
+  after it opens.", and the line on top says the same. Nothing on the award saves
   until it is put right, so voting still ends when it did.
 - **Questions:** each a title and a category, with how many places are on its
   ballot now. A title shows how many letters are left. Publishing needs a

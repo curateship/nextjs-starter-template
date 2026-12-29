@@ -134,8 +134,8 @@ for subscribers. Add a card there ... that show subscriber basic
 informations like: Date added, status, tags, segments and came from. The
 activity should also be in a card"): **Details** reads back Added, Status,
 Tags, Segments and Came from (changed from the ⋮), and **Activity** lists
-what happened to each email they were sent. The footer is their status and
-Take off or Put back. Notes are gone from the panel and the API; the
+what happened to each email they were sent. Their status is on the line on
+top, and the footer is Take off or Put back. Notes are gone from the panel and the API; the
 `contacts.notes` column stays in the database, unread, holding whatever was
 written before. Segments are also a block on
 the CRM's left page; on Subscribers a segment row's ⋯ has Edit and Delete.

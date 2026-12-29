@@ -16,7 +16,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import {
   ListPager,
   NO_MATCH_LINE,
@@ -472,21 +472,19 @@ function ApplicationRecord({
           ) : null}
         </>
       }
+      state={
+        <span className="text-muted-foreground">
+          {application.jobClosedAt
+            ? `Deleted on ${formatDate(applicationDeletedOn(application.jobClosedAt))}, with the résumé.`
+            : `Deleted ${APPLICATION_KEEP_DAYS} days after the job closes, with the résumé.`}
+        </span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">
-              {application.jobClosedAt
-                ? `Deleted on ${formatDate(applicationDeletedOn(application.jobClosedAt))}, with the résumé.`
-                : `Deleted ${APPLICATION_KEEP_DAYS} days after the job closes, with the résumé.`}
-            </span>
-          </FooterState>
-          <Button asChild variant="outline">
-            <a href={`mailto:${application.email}?subject=${encodeURIComponent(`${application.jobTitle} at ${application.placeName}`)}`}>
-              Email them
-            </a>
-          </Button>
-        </>
+        <Button asChild variant="outline">
+          <a href={`mailto:${application.email}?subject=${encodeURIComponent(`${application.jobTitle} at ${application.placeName}`)}`}>
+            Email them
+          </a>
+        </Button>
       }
     />
   )

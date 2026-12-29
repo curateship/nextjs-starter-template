@@ -19,6 +19,7 @@ import {
 } from "@/lib/directory/listings-dashboard-search"
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
+import { readDraftStage } from "@/lib/posts/post-stages"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { duplicatePairCount, duplicatesOfListing } from "@/server/directory/duplicates"
@@ -35,8 +36,6 @@ import {
   directoryClaims,
   directoryCustomSections,
   directoryFeaturedEntitlements,
-  directoryGuideItems,
-  directoryGuides,
   directoryListingPages,
   directoryListingReports,
   directoryListings,
@@ -48,6 +47,7 @@ import {
 } from "@/server/directory/schema"
 import { siteEvents } from "@/server/events/schema"
 import { siteJobs } from "@/server/jobs/schema"
+import { sitePosts } from "@/server/posts/schema"
 import { promotionRequests, sitePromotions } from "@/server/promotions/schema"
 
 /**
@@ -201,7 +201,6 @@ export async function listingsSectionCounts(
     categoryCount,
     types,
     fields,
-    guides,
     promotions,
     votes,
     submissions,
@@ -225,7 +224,6 @@ export async function listingsSectionCounts(
         // The event sections have a row of their own on the Events dashboard.
         .where(and(eq(directoryCustomSections.workspaceId, workspaceId), eq(directoryCustomSections.kind, "listing")))
     ),
-    countOf(database.select({ total }).from(directoryGuides).where(eq(directoryGuides.workspaceId, workspaceId))),
     countOf(database.select({ total }).from(sitePromotions).where(eq(sitePromotions.workspaceId, workspaceId))),
     countOf(database.select({ total }).from(directoryAwards).where(eq(directoryAwards.workspaceId, workspaceId))),
     countOf(
@@ -283,7 +281,6 @@ export async function listingsSectionCounts(
     categories: categoryCount,
     types,
     fields,
-    guides,
     promotions,
     votes,
     submissions,
@@ -420,12 +417,13 @@ export type ListingsOverview = Awaited<ReturnType<typeof listingsOverview>>
  * its owner claim, open reports and save count"); its views ("The listing's
  * right panel gets a card with its views"); and where else it appears ("The
  * listing's right panel names its guides, upcoming events and live deals").
+ * Guides became posts on 29 Dec 2026, so it names the posts with its card in.
  * Since 21 Dec 2026 also whether its owner can be invited from Outreach, its
  * running featured spot, and the listings that look like the same place.
  * Each one opens its own record.
  */
 export async function listingRecordFacts(workspaceId: string, listingId: string, database: CustomShellDb = db) {
-  const [claims, reports, [saveRow], guides, events, deals, canInvite, featured, looksLike, ...views] = await Promise.all([
+  const [claims, reports, [saveRow], posts, events, deals, canInvite, featured, looksLike, ...views] = await Promise.all([
     database
       .select({
         id: directoryClaims.id,
@@ -460,11 +458,10 @@ export async function listingRecordFacts(workspaceId: string, listingId: string,
       .from(directorySaveItems)
       .where(and(eq(directorySaveItems.workspaceId, workspaceId), eq(directorySaveItems.listingId, listingId))),
     database
-      .select({ id: directoryGuides.id, title: directoryGuides.title, status: directoryGuides.status })
-      .from(directoryGuideItems)
-      .innerJoin(directoryGuides, eq(directoryGuides.id, directoryGuideItems.guideId))
-      .where(and(eq(directoryGuides.workspaceId, workspaceId), eq(directoryGuideItems.listingId, listingId)))
-      .orderBy(asc(directoryGuides.title))
+      .select({ id: sitePosts.id, title: sitePosts.title, status: sitePosts.status, stage: sitePosts.stage })
+      .from(sitePosts)
+      .where(and(eq(sitePosts.workspaceId, workspaceId), sql`${sitePosts.listingIds} @> ${JSON.stringify([listingId])}::jsonb`))
+      .orderBy(asc(sitePosts.title))
       .limit(20),
     database
       .select({ id: siteEvents.id, title: siteEvents.title, startDate: siteEvents.startDate })
@@ -508,7 +505,11 @@ export async function listingRecordFacts(workspaceId: string, listingId: string,
     saves: saveRow?.total ?? 0,
     savedBy: saveRow?.people ?? 0,
     views: { week: views[0] ?? 0, month: views[1] ?? 0, year: views[2] ?? 0, all: views[3] ?? 0 },
-    guides,
+    posts: posts.map(({ status, stage, ...post }) => ({
+      ...post,
+      /** Which tab of the Posts dashboard it is in. Published is the one with none in the address. */
+      tab: status === "published" ? undefined : readDraftStage(stage),
+    })),
     events,
     deals,
     /** On the Outreach row: published, unclaimed and with an email. */

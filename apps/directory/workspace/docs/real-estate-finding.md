@@ -156,7 +156,7 @@ Each of these follows the Real estate page's switch in Admin → Pages.
   property in the flat part (`sitemap-files.md`). Only while the page is open
   to everyone. A sold or ended property is in neither.
 - **The feed,** `/feed.xml`: the newest active properties with the listings,
-  posts, events, guides and jobs, each dated by the day it went up. Only while
+  posts, events and jobs, each dated by the day it went up. Only while
   the page is open to everyone.
 - **A home page row, Properties** (`home-page-rows.md`).
 - **A listing's page:** a box headed "For sale and for rent" with the three

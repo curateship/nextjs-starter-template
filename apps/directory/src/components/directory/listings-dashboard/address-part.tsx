@@ -31,9 +31,11 @@ type AddressPart = {
   type: (words: string) => void
   /** The box was left: saves the address, or one made from the title when the box is empty. */
   leave: (title: string) => void
+  /** Waits for every address on its way. False while the one in the box was refused. */
+  settled: () => Promise<boolean>
 }
 
-/** What the footer says while the address in the box was refused. */
+/** What the state line says while the address in the box was refused. */
 export const ADDRESS_WHY = "Fix the address to save it"
 
 export function useAddressPart({
@@ -51,7 +53,13 @@ export function useAddressPart({
 }): AddressPart {
   const [address, setAddress] = React.useState(saved)
   const [typed, setTyped] = React.useState<string | null>(null)
-  const [problem, setProblem] = React.useState<string | null>(null)
+  const [problem, setShownProblem] = React.useState<string | null>(null)
+  /** The same words, for `settled`, which runs before the next draw. */
+  const problemNow = React.useRef<string | null>(null)
+  const setProblem = (words: string | null) => {
+    problemNow.current = words
+    setShownProblem(words)
+  }
   const [saving, setSaving] = React.useState(false)
   // One save at a time, so an earlier address can never land after a later one.
   const queue = React.useRef<Promise<void>>(Promise.resolve())
@@ -108,6 +116,11 @@ export function useAddressPart({
     })
   }
 
+  const settled = React.useCallback(async () => {
+    await queue.current
+    return problemNow.current === null
+  }, [])
+
   return {
     id,
     address,
@@ -119,6 +132,7 @@ export function useAddressPart({
       setProblem(null)
     },
     leave,
+    settled,
   }
 }
 

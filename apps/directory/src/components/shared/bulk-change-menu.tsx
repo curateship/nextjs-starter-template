@@ -78,6 +78,7 @@ export function useBulkChangeAsk({
   busy,
   categories,
   types = [],
+  featuredOn = "the Events page",
   onRun,
 }: {
   /** How many rows are ticked. Nothing renders at zero. */
@@ -95,8 +96,10 @@ export function useBulkChangeAsk({
   categories: Category[] | null
   /** Listings only: the site's types, for the Set a type window. */
   types?: ListingType[]
-  /** Events only: the free featured switch an admin sets by hand. */
+  /** Events and posts: the free featured switch an admin sets by hand. */
   canFeature?: boolean
+  /** Where a featured one is shown first, "the Posts page". */
+  featuredOn?: string
   /** Resolves true when the change went through, which is when a window closes. */
   onRun: (change: BulkRecordChange) => Promise<boolean>
 }) {
@@ -141,8 +144,8 @@ export function useBulkChangeAsk({
     setConfirm({
       title: featured ? `Feature ${these}?` : `Stop featuring ${these}?`,
       description: featured
-        ? `${these} are shown first on the Events page. This is the free switch an admin sets, so nobody is charged and no paid placement is created.`
-        : `${these} stop being shown first on the Events page. This is the free switch an admin sets, so no paid placement is ended and nobody is refunded.`,
+        ? `${these} are shown first on ${featuredOn}. This is the free switch an admin sets, so nobody is charged and no paid placement is created.`
+        : `${these} stop being shown first on ${featuredOn}. This is the free switch an admin sets, so no paid placement is ended and nobody is refunded.`,
       label: featured ? `Feature ${these}` : `Stop featuring ${these}`,
       change: { kind: "featured", featured },
     })

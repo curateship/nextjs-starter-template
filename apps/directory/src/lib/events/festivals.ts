@@ -24,7 +24,7 @@ export const FESTIVAL_STATUS_LABELS: Record<FestivalStatus, string> = {
 
 /**
  * What stops a draft festival from being published, or null. A festival
- * already public stays up when its last event leaves, as a guide does.
+ * already public stays up when its last event leaves.
  */
 export function festivalPublishProblem(shownEvents: number): string | null {
   return shownEvents

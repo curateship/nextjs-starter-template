@@ -137,8 +137,11 @@ published event has its own page at `/events/<address>`.
   `notice` and `notice_number`, and `told_notice` on a sign-up, for
   "Cancelled or postponed" below. `drizzle/0183_cms_event_festivals.sql` adds
   `festival_id`, for the festival an event is part of (`festivals.md`).
-- **The body:** the same writing box as a post, listing cards included. The
-  rules for it live in `src/lib/posts/post-body.ts`. Empty, it says "Write
+- **The body:** the writing box posts had before 29 Dec 2026, listing cards
+  included. Galleries, videos, tables and the other new blocks are for posts
+  alone, and the server drops them from an event. A listing card goes under the
+  list or quote the cursor is in, because neither can hold one. The rules for it live in
+  `src/lib/posts/post-body.ts`. Empty, it says "Write
   about the event…" where a post's says "Write the post…".
 - **The address:** unique on its own site. A title typed on a new event writes
   the address until the address is typed in directly, and a clash is numbered,
@@ -195,7 +198,7 @@ published event has its own page at `/events/<address>`.
   where (start day, start time, end day, end time, place, repeat) and
   Publishing (status, who can find it, featured), with Sign-ups and Later
   dates as tabs of their own. Publish or Unpublish is in its footer. An event with no title, day or
-  start time says so in the footer and waits to save.
+  start time says so on top and waits to save.
 - **A new event** starts from New event's dropdown: a title, a day and a start
   time. It is made a draft and opens under Draft.
 
@@ -1268,9 +1271,9 @@ drawn share card, the same rule posts follow.
   own address. `sitemap-files.md` covers the files.
 - **Its festival,** when it is part of one: the festival's page and calendar
   file (`festivals.md`).
-- **The feed at `/feed.xml`:** mixed in with listings, posts and guides by the
+- **The feed at `/feed.xml`:** mixed in with listings and posts by the
   day it was published, 20 entries in all. The feed is called "New listings,
-  posts, events, festivals, guides, jobs and properties".
+  posts, events, festivals, jobs and properties".
 - **How fast the switch reaches them:** search, the suggestions and the
   sitemap follow a Pages switch change at once. The feed and the share card
   can take up to two minutes, because the public page cache holds them that

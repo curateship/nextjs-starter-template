@@ -79,7 +79,7 @@ function NotHere() {
 export function ListingsSectionsBlock() {
   const blocks = React.useContext(Context)
   const hidden: readonly ListingsSection[] = blocks?.hiddenSections ?? []
-  // Submissions, Guides and the rest of `LISTINGS_TAB_SECTIONS` are tabs of
+  // Submissions, Claims and the rest of `LISTINGS_TAB_SECTIONS` are tabs of
   // the Listings header, not rows here (Tyler, 4 and 21 Dec 2026).
   const ordered = orderSections(LISTINGS_SECTIONS, blocks?.sectionOrder).filter((section) => !isListingsTab(section))
   const change = blocks?.onSectionsChange

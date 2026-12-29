@@ -30,7 +30,6 @@ import {
   type PublicDirectoryMap,
   type PublicListingCard,
   type PublicListingPage,
-  type PublicSite,
 } from "@/server/directory/public"
 import type { DirectoryFrontPageAnswer } from "@/lib/directory/front-page"
 import { RECENTLY_VIEWED_KEPT } from "@/lib/directory/recently-viewed"
@@ -39,12 +38,6 @@ import {
   type DirectoryDealFilter,
 } from "@/lib/directory/listing-map"
 import { answerForRequest } from "@/server/workspaces/host"
-import {
-  readPublicGuide,
-  readPublicGuides,
-  type PublicGuidePage,
-} from "@/server/directory/guides"
-import type { PublicGuideCard } from "@/lib/directory/guides"
 import { geocodeDirectoryPlace } from "@/server/directory/geocode"
 import { requireAppOrigin, requestIp } from "@/server/auth/origin"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
@@ -67,6 +60,7 @@ import {
 import { withFestivalNames } from "@/server/events/open-festivals"
 import { readFestivalSuggestions } from "@/server/events/public-festivals"
 import { readJobSuggestions } from "@/server/jobs/public"
+import { postSuggestions } from "@/server/posts/public"
 import { realEstateAccessFor, type PublicRealEstateCard } from "@/server/real-estate/public"
 import { newestRealEstateCards, readRealEstateSuggestions } from "@/server/real-estate/public-lists"
 
@@ -295,18 +289,19 @@ const readDirectorySuggestionsFn = createServerFn({ method: "GET" })
       return nothing
     }
 
-    const [directory, events, festivals, jobs, properties] = await Promise.all([
+    const [directory, events, festivals, posts, jobs, properties] = await Promise.all([
       readDirectorySuggestions(site.id, data.query),
       readEventSuggestions(site.id, data.query, new Date()),
       readFestivalSuggestions(site.id, data.query, new Date(), DIRECTORY_SUGGESTION_FESTIVAL_LIMIT),
+      postSuggestions(site.id, data.query),
       readJobSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_JOB_LIMIT),
       readRealEstateSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_PROPERTY_LIMIT),
     ])
-    return { ...directory, events, festivals, jobs, properties }
+    return { ...directory, events, festivals, posts, jobs, properties }
   })
 
 /**
- * The few listings, categories, events, festivals, jobs and properties the
+ * The few listings, categories, events, festivals, posts, jobs and properties the
  * search box offers as somebody types.
  */
 export function loadDirectorySuggestions(query: string) {
@@ -630,63 +625,6 @@ const readDirectoryFrontPageFn = createServerFn({ method: "GET" }).handler(
  */
 export function loadDirectoryFrontPage() {
   return readDirectoryFrontPageFn()
-}
-
-/**
- * The visited site, when this visitor may open its Guides page: open to
- * everyone, or kept for members and they are signed in. The route checks the
- * same switch, but anyone can call these doors directly.
- */
-async function siteWithOpenGuides() {
-  const site = await visitorSite()
-  if (!site) return null
-  const visibility = await readPageVisibility(site.id, "/guides")
-  if (visibility === "off") return null
-  if (visibility === "members" && !(await someoneIsSignedIn())) return null
-  return site
-}
-
-const readGuideFn = createServerFn({ method: "GET" })
-  .inputValidator(z.object({ slug: slugInput }))
-  .handler(async ({ data }): Promise<PublicGuidePage | null> => {
-    const site = await siteWithOpenGuides()
-    if (!site) return null
-    const page = await readPublicGuide(site, data.slug)
-    if (!page) return null
-    // Read after the guide's cache, like a category page's: a deal that
-    // started a minute ago tags its card on the next visit.
-    const dealsNow = page.listings.length
-      ? await dealsClockFor(site.id, someoneIsSignedIn)
-      : null
-    // The map's pins carry the same tags, so a pin's deal marker and its
-    // card agree with the list under it.
-    const [listings, pins] = await Promise.all([
-      withDealTags(site.id, page.listings, dealsNow),
-      page.map ? withDealTags(site.id, page.map.pins, dealsNow) : null,
-    ])
-    return {
-      ...page,
-      listings,
-      map: page.map && pins ? { ...page.map, pins } : null,
-    }
-  })
-
-/** One published guide by its address, or null if there is not one. */
-export function loadGuide(slug: string) {
-  return readGuideFn({ data: { slug } })
-}
-
-const readGuidesFn = createServerFn({ method: "GET" }).handler(
-  async (): Promise<{ site: PublicSite; guides: PublicGuideCard[] } | null> => {
-    const site = await siteWithOpenGuides()
-    if (!site) return null
-    return readPublicGuides(site)
-  }
-)
-
-/** Every published guide on the visited site, for the Guides page. */
-export function loadGuides() {
-  return readGuidesFn()
 }
 
 /**

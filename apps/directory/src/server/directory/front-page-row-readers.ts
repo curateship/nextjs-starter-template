@@ -9,23 +9,22 @@ import {
 } from "@/lib/directory/front-page"
 import {
   cleanCategoriesRowSettings,
-  cleanGuidesRowSettings,
+  cleanFestivalsRowSettings,
   cleanPropertiesRowSettings,
   cleanListingsRowSettings,
   cleanDealsRowSettings,
   cleanPickedRowSettings,
+  cleanPostsRowSettings,
 } from "@/lib/directory/front-page-kinds"
 import type {
   CategoriesRowData,
   DealsRowData,
   EventsRowData,
   FestivalsRowData,
-  GuidesRowData,
   PropertiesRowData,
   ListingsRowData,
   PostsRowData,
 } from "@/lib/directory/front-page-row-data"
-import { guidesAccessFor, newestGuideCards } from "@/server/directory/guides"
 import { listedEventsAt, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import { realEstateListHref } from "@/lib/real-estate/real-estate-page"
 import {
@@ -46,6 +45,7 @@ import { eventsAccessFor, readUpcomingEvents } from "@/server/events/public"
 import { readUpcomingFestivals } from "@/server/events/public-festivals"
 import { findCurrentUser } from "@/server/auth/security"
 import { frontPageRowPosts, postsAccessFor } from "@/server/posts/cards"
+import { findPublicSeriesAddress } from "@/server/posts/public-lists"
 import { siteNeighbourhoods } from "@/server/real-estate/neighbourhoods"
 import { realEstateAccessFor } from "@/server/real-estate/public"
 import { newestRealEstateCards } from "@/server/real-estate/public-lists"
@@ -455,23 +455,33 @@ export async function readPostsRow(
   settings: Record<string, unknown>,
   database: CustomShellDb = db
 ): Promise<PostsRowData | null> {
-  const row = cleanPickedRowSettings(settings)
+  const row = cleanPostsRowSettings(settings)
   if ((await postsAccessFor(workspaceId, isSignedIn, database)) === null) {
     return null
   }
   const site = await siteById(workspaceId, database)
   if (!site) return null
 
+  const series =
+    row.show === "series" && row.seriesId ? await findPublicSeriesAddress(workspaceId, row.seriesId, database) : null
+  if (row.show === "series" && !series) return null
+
   const posts = await frontPageRowPosts(
     workspaceId,
     row.count,
-    row.categoryId,
+    series
+      ? { from: "series", seriesId: series.id }
+      : row.show === "picked"
+        ? { from: "picked", postIds: row.postIds }
+        : { from: "all", order: row.show === "most-read" ? "most-read" : "newest", categoryId: row.categoryId },
     database
   )
   if (posts.length === 0) return null
 
   return {
-    action: { label: "Browse posts", href: "/posts" },
+    action: series
+      ? { label: "See the series", href: `/posts/series/${series.slug}` }
+      : { label: "Browse posts", href: row.show === "most-read" ? "/posts?sort=most-read" : "/posts" },
     posts,
     siteName: site.name,
   }
@@ -519,28 +529,6 @@ export async function readPropertiesRow(
   return { action: { label: "Browse properties", href: found.href }, properties: found.cards }
 }
 
-export async function readGuidesRow(
-  workspaceId: string,
-  settings: Record<string, unknown>,
-  database: CustomShellDb = db
-): Promise<GuidesRowData | null> {
-  const row = cleanGuidesRowSettings(settings)
-  // Every card leads to a guide's page, so a visitor who may not open the
-  // Guides page is shown no row rather than a set of closed doors.
-  if ((await guidesAccessFor(workspaceId, isSignedIn, database)) === null) {
-    return null
-  }
-  const guides = await cachedPublicDirectoryRead(
-    workspaceId,
-    "front-page-guides-row",
-    { count: row.count },
-    () => newestGuideCards(workspaceId, row.count, database)
-  )
-  if (guides.length === 0) return null
-
-  return { action: { label: "Browse guides", href: "/guides" }, guides }
-}
-
 /** A row of festivals, the ones on now first and then the soonest (task events/38). */
 export async function readFestivalsRow(
   workspaceId: string,
@@ -549,7 +537,7 @@ export async function readFestivalsRow(
   /** The moment to read "not over yet" against. The tests fix it. */
   at: Date = new Date()
 ): Promise<FestivalsRowData | null> {
-  const row = cleanGuidesRowSettings(settings)
+  const row = cleanFestivalsRowSettings(settings)
   // Every card leads to a festival's page, so a visitor who may not open the
   // Festivals page is shown no row rather than a set of closed doors.
   if (!(await festivalsAccessFor(workspaceId, isSignedIn, database))) return null

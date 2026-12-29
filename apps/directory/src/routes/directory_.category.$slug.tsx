@@ -41,6 +41,8 @@ import {
   toggleDirectoryFieldFilter,
 } from "@/lib/directory/field-filters"
 import { readPage } from "@/lib/nav/list-search"
+import { allPostsText } from "@/lib/posts/post-settings"
+import { POSTS_ABOVE_PLACES } from "@/lib/posts/post-sort"
 
 /** What a category page's address may carry. Every key is optional. */
 type CategorySearch = {
@@ -125,6 +127,8 @@ function CategoryRoute() {
     pageSize,
     browseTitle,
     posts,
+    postTotal,
+    postSettings,
     upcomingEvents,
     categoryDeals,
     moreCategoryDeals,
@@ -150,6 +154,27 @@ function CategoryRoute() {
       replace: true,
     })
   }
+
+  // Under the places, or above them with only three, so the places stay in
+  // sight. One choice for the site, in Settings → Directory.
+  const shownPosts = postSettings.abovePlaces ? posts.slice(0, POSTS_ABOVE_PLACES) : posts
+  const filedPosts = shownPosts.length ? (
+    <section className="grid gap-2 md:gap-3" aria-labelledby="posts">
+      <h2 id="posts" className="text-lg font-semibold">
+        {postSettings.pageName} about {category.name}
+      </h2>
+      <PostGrid posts={shownPosts} siteName={site.name} emptyMessage="" look={postSettings.look} />
+      {postTotal > shownPosts.length ? (
+        <Link
+          to="/posts"
+          search={{ category: category.slug }}
+          className={`w-fit rounded-sm text-sm font-medium hover:underline ${focusRing}`}
+        >
+          {allPostsText(postSettings.pageName)} about {category.name}
+        </Link>
+      ) : null}
+    </section>
+  ) : null
 
   const crumbs: Crumb[] = [
     { label: site.name, home: true },
@@ -224,6 +249,8 @@ function CategoryRoute() {
           ) : null}
         </section>
       ) : null}
+
+      {postSettings.abovePlaces ? filedPosts : null}
 
       {/*
        * A category that only groups others — "Type", holding Bar and Italian
@@ -344,14 +371,7 @@ function CategoryRoute() {
         </section>
       ) : null}
 
-      {posts.length ? (
-        <section className="grid gap-2 md:gap-3" aria-labelledby="posts">
-          <h2 id="posts" className="text-lg font-semibold">
-            Posts about {category.name}
-          </h2>
-          <PostGrid posts={posts} siteName={site.name} emptyMessage="" />
-        </section>
-      ) : null}
+      {postSettings.abovePlaces ? null : filedPosts}
     </DirectoryFrame>
   )
 }

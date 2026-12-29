@@ -11,7 +11,8 @@ import {
 import { currentAddressFor } from "@/server/directory/old-addresses"
 import { oldAddresses } from "@/server/directory/schema"
 import { createEvent, deleteEvents, updateEvent } from "@/server/events/events"
-import { createPost, deletePosts, updatePost } from "@/server/posts/posts"
+import { createPost, deletePosts } from "@/server/posts/posts"
+import { savePostContent, setPostsStatus } from "@/server/posts/publishing"
 import {
   createPromotion,
   deletePromotions,
@@ -28,8 +29,7 @@ import * as schema from "@/server/schema"
 
 /**
  * Old addresses keep working: a renamed listing, event, post or deal can still
- * be reached at the address it had before. A renamed guide's forward is
- * tested in `guides.test.ts`.
+ * be reached at the address it had before.
  */
 
 let client: PGlite
@@ -229,12 +229,8 @@ describe("events, posts and deals", () => {
 
   it("forwards a renamed post, and forgets it when it is deleted", async () => {
     const made = await createPost(alpha, { title: "Best brunch" }, database)
-    await updatePost(
-      alpha,
-      made.id,
-      { slug: "best-brunch-2026", status: "published" },
-      database
-    )
+    await savePostContent(alpha, made.id, { slug: "best-brunch-2026" }, database)
+    await setPostsStatus(alpha, [made.id], "published", database)
     expect(await currentAddressFor(alpha, "post", "best-brunch", database)).toBe(
       "best-brunch-2026"
     )

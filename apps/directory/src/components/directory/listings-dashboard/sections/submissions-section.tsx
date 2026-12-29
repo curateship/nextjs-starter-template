@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ContactLink } from "@/components/directory/contact-link"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
@@ -392,24 +392,24 @@ function SubmissionRecord({
           )}
         </>
       }
-      footer={
+      state={
         decided ? (
-          <FooterState>
-            <span className="text-muted-foreground">
-              {REVIEW_STATUS_LABELS[submission.status]}
-              {submission.reviewedAt ? ` on ${formatDate(submission.reviewedAt)}` : ""}
-            </span>
-          </FooterState>
+          <span className="text-muted-foreground">
+            {REVIEW_STATUS_LABELS[submission.status]}
+            {submission.reviewedAt ? ` on ${formatDate(submission.reviewedAt)}` : ""}
+          </span>
         ) : (
+          <span className="text-muted-foreground">Approving publishes it straight away.</span>
+        )
+      }
+      footer={
+        decided ? undefined : (
           <>
-            <FooterState>
-              <span className="text-muted-foreground">Approving publishes it straight away.</span>
-            </FooterState>
             <Button type="button" variant="outline" disabled={busy} onClick={() => askFirst.ask(() => decide("reject"))}>
               Reject
             </Button>
             <Button type="button" disabled={busy} onClick={() => decide("approve")}>
-              {/* "Approve" alone: the line beside it says what approving
+              {/* "Approve" alone: the line on top says what approving
                   does, and the side panel opens 172px wide, where "Approve and
                   publish" ran 4px past its edge. The ⋮ keeps the long words. */}
               Approve

@@ -3,7 +3,7 @@ import { AwardIcon, CalendarClockIcon, CopyIcon, ListOrderedIcon, PlusIcon, Tras
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
@@ -476,7 +476,7 @@ function categoryNames(categories: Category[]) {
 
 /**
  * One vote on the right: its words, days and questions, saving by themselves;
- * its status in the ⋮ and the footer. While voting is open, a closing time
+ * its status in the ⋮ and Publish in the footer. While voting is open, a closing time
  * that has already gone and Unpublish both ask first. Until the answer, a past
  * closing time stays out of what saves by itself (task polish/21, Part 1).
  */
@@ -858,18 +858,20 @@ function VoteForm({
           </PanelCard>
         </>
       }
+      state={
+        <>
+          <AutoSaveWords
+            state={address.saving ? "saving" : auto.state}
+            ready={ready && !address.problem}
+            why={ready ? ADDRESS_WHY : why}
+          />
+          <span className="text-muted-foreground">
+            {questions.length} {plural(questions.length, "question", "questions")}
+          </span>
+        </>
+      }
       footer={
         <>
-          <FooterState>
-            <AutoSaveWords
-              state={address.saving ? "saving" : auto.state}
-              ready={ready && !address.problem}
-              why={ready ? ADDRESS_WHY : why}
-            />
-            <span className="text-muted-foreground">
-              · {questions.length} {plural(questions.length, "question", "questions")}
-            </span>
-          </FooterState>
           {status === "published" ? (
             <Button type="button" variant="outline" onClick={unpublish}>
               Unpublish

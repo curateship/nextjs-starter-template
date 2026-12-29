@@ -24,7 +24,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
@@ -336,13 +336,13 @@ function ChangeRecord({
             {differences.length ? null : <DetailNote>The live job already says all of this.</DetailNote>}
           </>
         }
+        state={
+          <span className="text-muted-foreground">
+            {sentAgo(job.submittedAt)}. The live job stays as it was, and the change adds no days.
+          </span>
+        }
         footer={
           <>
-            <FooterState>
-              <span className="text-muted-foreground">
-                {sentAgo(job.submittedAt)}. The live job stays as it was, and the change adds no days.
-              </span>
-            </FooterState>
             <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
               Reject
             </Button>
@@ -711,41 +711,39 @@ function JobForm({
             </div>
           </>
         }
+        state={
+          editable ? (
+            <AutoSaveWords
+              state={address.saving ? "saving" : auto.state}
+              ready={!why && !address.problem}
+              why={why ?? ADDRESS_WHY}
+              onFix={why ? undefined : () => openBox({ row: `${address.id}-row`, box: address.id })}
+            />
+          ) : (
+            <span className="text-muted-foreground">
+              {job.status === "waiting" ? sentAgo(job.submittedAt) : JOB_STATUS_LABELS[job.status]}
+            </span>
+          )
+        }
         footer={
-          <>
-            <FooterState>
-              {editable ? (
-                <AutoSaveWords
-                  state={address.saving ? "saving" : auto.state}
-                  ready={!why && !address.problem}
-                  why={why ?? ADDRESS_WHY}
-                  onFix={why ? undefined : () => openBox({ row: `${address.id}-row`, box: address.id })}
-                />
-              ) : (
-                <span className="text-muted-foreground">
-                  {job.status === "waiting" ? sentAgo(job.submittedAt) : JOB_STATUS_LABELS[job.status]}
-                </span>
-              )}
-            </FooterState>
-            {job.status === "waiting" ? (
-              <>
-                <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
-                  Reject
-                </Button>
-                <Button type="button" disabled={answer.busy} onClick={answer.approve}>
-                  Approve and publish
-                </Button>
-              </>
-            ) : job.status === "draft" ? (
-              <Button type="button" disabled={busy} onClick={publish}>
-                Publish
+          job.status === "waiting" ? (
+            <>
+              <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
+                Reject
               </Button>
-            ) : job.status === "open" ? (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setClosing(true)}>
-                Close job
+              <Button type="button" disabled={answer.busy} onClick={answer.approve}>
+                Approve and publish
               </Button>
-            ) : null}
-          </>
+            </>
+          ) : job.status === "draft" ? (
+            <Button type="button" disabled={busy} onClick={publish}>
+              Publish
+            </Button>
+          ) : job.status === "open" ? (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setClosing(true)}>
+              Close job
+            </Button>
+          ) : null
         }
       />
       {answer.window}

@@ -1,9 +1,5 @@
-import * as React from "react"
-import { ExternalLinkIcon, PlayIcon } from "lucide-react"
-
 import { focusRing } from "@/lib/layout/focus-ring"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
-import { VIDEO_SITE_LABEL, type VideoLink } from "@/lib/notes/video-links"
 import { cn } from "@/lib/utils"
 
 /**
@@ -50,63 +46,5 @@ export function RealEstatePictures({
         </li>
       ))}
     </ul>
-  )
-}
-
-/**
- * A property's video tour (Part 5): a still with a play button, and the
- * player only once it is clicked, so the page opens fast and nothing is
- * loaded from the video's site until the visitor asks. The player's address
- * comes from `readVideoLink`, never from what was pasted.
- */
-export function RealEstateVideo({ video }: { video: VideoLink }) {
-  const [playing, setPlaying] = React.useState(false)
-  const site = VIDEO_SITE_LABEL[video.site]
-  // YouTube is wide; TikTok and Instagram are tall.
-  const tall = video.site !== "youtube"
-  const shape = cn("w-full", tall ? "aspect-[9/16]" : "aspect-video")
-  return (
-    <div className={cn("grid w-full gap-2", tall && "max-w-80")}>
-      {playing ? (
-        <iframe
-          src={video.playerUrl}
-          title={`${site} video tour`}
-          className={cn(shape, "rounded-lg border bg-muted")}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
-        />
-      ) : (
-        <button
-          type="button"
-          aria-label={`Play the video tour on ${site}`}
-          className={cn(
-            shape,
-            "relative flex cursor-pointer items-center justify-center overflow-hidden rounded-lg border bg-muted",
-            focusRing
-          )}
-          onClick={() => setPlaying(true)}
-        >
-          {video.stillUrl ? (
-            <img src={video.stillUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-          ) : null}
-          <span className="relative flex items-center gap-2 rounded-full bg-background/90 px-3 py-1.5 text-sm font-medium">
-            <PlayIcon className="size-4" aria-hidden="true" />
-            Play the tour
-          </span>
-        </button>
-      )}
-      {/* A player that will not load still leaves the way to the video. */}
-      <a
-        href={video.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn("inline-flex w-fit items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:underline", focusRing)}
-      >
-        <ExternalLinkIcon className="size-4" aria-hidden="true" />
-        Open on {site}
-      </a>
-    </div>
   )
 }

@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/lib/email/escape-html"
+import { captureDevEmail } from "@/server/email/dev-outbox"
 import { getEmailProvider } from "@/server/email/provider"
 import {
   getAppEmailApiKey,
@@ -108,6 +109,13 @@ export async function sendDirectoryEmail(
       `${DEV_LOG_PREFIX} email not configured. To ${email.to}: ${email.subject}` +
         (email.action ? ` — ${email.action.url}` : "")
     )
+    // Read under CRM, Inbox, Outbox on this machine, so its links can be clicked.
+    captureDevEmail({
+      workspaceId: email.workspaceId,
+      toEmail: email.to,
+      subject: email.subject,
+      html: renderEmail(email),
+    })
     return { delivered: false }
   }
 

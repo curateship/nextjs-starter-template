@@ -12,7 +12,7 @@ import {
 import { useNavigate } from "@tanstack/react-router"
 
 import type { RowMenuItem } from "@/components/crm/crm-row"
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import {
@@ -347,27 +347,27 @@ function FestivalForm({
             </PanelCard>
           </>
         }
-        footer={
+        state={
           <>
-            <FooterState>
-              <AutoSaveWords
-                state={address.saving ? "saving" : auto.state}
-                ready={ready && !address.problem}
-                why={ready ? ADDRESS_WHY : "Give it a title to save"}
-                onFix={() => (ready ? openBox({ row: `${address.id}-row`, box: address.id }) : setTitleOpen(true))}
-              />
-              <span className="text-muted-foreground">· {festivalEventsText(shown.length)}</span>
-            </FooterState>
-            {status === "published" ? (
-              <Button type="button" variant="outline" onClick={() => setStatus("draft")}>
-                Unpublish
-              </Button>
-            ) : (
-              <Button type="button" onClick={publish}>
-                Publish
-              </Button>
-            )}
+            <AutoSaveWords
+              state={address.saving ? "saving" : auto.state}
+              ready={ready && !address.problem}
+              why={ready ? ADDRESS_WHY : "Give it a title to save"}
+              onFix={() => (ready ? openBox({ row: `${address.id}-row`, box: address.id }) : setTitleOpen(true))}
+            />
+            <span className="text-muted-foreground">{festivalEventsText(shown.length)}</span>
           </>
+        }
+        footer={
+          status === "published" ? (
+            <Button type="button" variant="outline" onClick={() => setStatus("draft")}>
+              Unpublish
+            </Button>
+          ) : (
+            <Button type="button" onClick={publish}>
+              Publish
+            </Button>
+          )
         }
       />
       <Dialog open={writing} onOpenChange={setWriting}>

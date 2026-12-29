@@ -17,7 +17,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * still on screen are the ones the message is about; and a run that changed
  * nothing is a failure, not a success toast reading "0 listings published".
  */
-export function useBulkChange({
+export function useBulkChange<Change = BulkRecordChange>({
   one,
   rows,
   send,
@@ -30,7 +30,7 @@ export function useBulkChange({
   /** The rows on screen, for naming a record that was refused. */
   rows: { id: string; title: string }[]
   /** This kind's door: one request for the whole selection. */
-  send: (ids: string[], change: BulkRecordChange) => Promise<BulkChange>
+  send: (ids: string[], change: Change) => Promise<BulkChange>
   /** The feature's own `getXErrorMessage`. */
   describeError: (error: unknown) => string
   /** Refreshes the list, and anything cached with it. */
@@ -46,7 +46,7 @@ export function useBulkChange({
 
   /** Resolves true when the change went through, so a window can close on it. */
   const run = React.useCallback(
-    (ids: string[], change: BulkRecordChange) => {
+    (ids: string[], change: Change) => {
       return act(async () => {
         const result = await send(ids, change)
         await onChanged()

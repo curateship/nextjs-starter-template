@@ -293,8 +293,8 @@ export function mergedSpotNote(keptTitle: string) {
  * changes nothing.
  *
  * The kept listing keeps its own fields. It takes over everything that
- * pointed at the other one: saves, follows, events placed there, deals, jobs, properties, guide
- * entries, reports, owner messages and requests, outreach sent, the
+ * pointed at the other one: saves, follows, events placed there, deals, jobs, properties,
+ * reports, owner messages and requests, outreach sent, the
  * submission it came from, the listing cards in posts, and the owner's claim
  * when the kept one has none. Where both had the same thing (one saved list
  * holding both, one person following both), it is kept once.
@@ -409,7 +409,6 @@ export async function mergeListings(
     const once: [table: string, by: string][] = [
       ["directory_save_items", "collection_id"],
       ["listing_follows", "user_id"],
-      ["directory_guide_items", "guide_id"],
       ["directory_claim_outreach", "to_email"],
     ]
     for (const [table, by] of once) {
@@ -424,10 +423,15 @@ export async function mergeListings(
     }
 
     // A post's listing card holds the listing's id and nothing else, with no
-    // key to follow, so the id is swapped in the post's own text.
+    // key to follow, so the id is swapped in the post's own text: the words
+    // readers see, a change waiting for Update, and the list of its cards.
     await run(sql`
-      UPDATE posts SET body = replace(body::text, ${mergeId}, ${keepId})::jsonb
-      WHERE workspace_id = ${workspaceId} AND body::text LIKE ${`%${mergeId}%`}
+      UPDATE posts SET
+        body = replace(body::text, ${mergeId}, ${keepId})::jsonb,
+        pending = replace(pending::text, ${mergeId}, ${keepId})::jsonb,
+        listing_ids = replace(listing_ids::text, ${mergeId}, ${keepId})::jsonb
+      WHERE workspace_id = ${workspaceId}
+        AND (body::text LIKE ${`%${mergeId}%`} OR pending::text LIKE ${`%${mergeId}%`})
     `)
 
     // The kept listing keeps its own categories.

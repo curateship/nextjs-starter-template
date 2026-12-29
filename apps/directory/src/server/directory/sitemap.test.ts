@@ -11,8 +11,9 @@ import {
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
 import { createEvent, updateEvent } from "@/server/events/events"
 import { eventSitemapFile, eventSitemapFiles } from "@/server/events/public"
-import { createPost, updatePost } from "@/server/posts/posts"
+import { createPost } from "@/server/posts/posts"
 import { postSitemapFile, postSitemapFiles } from "@/server/posts/public"
+import { setPostsStatus } from "@/server/posts/publishing"
 import {
   SITEMAP_CHUNK_SIZE,
   directoryListingChunkEntries,
@@ -276,7 +277,8 @@ describe("events and posts in numbered files", () => {
     status: "draft" | "published"
   ) {
     const created = await createPost(workspaceId, { title }, database)
-    return updatePost(workspaceId, created.id, { status }, database)
+    await setPostsStatus(workspaceId, [created.id], status, database)
+    return created
   }
 
   async function paths(

@@ -603,8 +603,8 @@ Reference: `MyTasksPanel` in `apps/project/src/components/project/my-tasks-panel
 Reference: `SidePanel` in `apps/project/src/components/project/task-side-panel.tsx`
 and the parts built in `task-body.tsx`. In the shell, every record draws in
 one frame, `RecordFrame` (the avatar or icon, name and muted line, its ⋮, the
-collapse button; the body; a footer with its state and main button), and an
-empty panel is `EmptyRecord`. Both draw the left page's cover behind the
+collapse button; its `state` on a line on top; the body; a footer with its
+buttons alone), and an empty panel is `EmptyRecord`. Both draw the left page's cover behind the
 header.
 
 - **No ×, never emptied by hand.** On arrival it shows the record last open, or

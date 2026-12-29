@@ -12,8 +12,8 @@ import {
 import { cn } from "@/lib/utils"
 
 /**
- * The short list of listings, categories, events, festivals, jobs and properties
- * the directory's search box offers while somebody is still typing.
+ * The short list of listings, categories, events, festivals, posts, jobs and
+ * properties the directory's search box offers while somebody is still typing.
  *
  * Two halves that stay apart on purpose. `useDirectorySuggestions` holds the
  * asking, the remembering and the keyboard, and it touches no router, so the
@@ -315,6 +315,8 @@ function SuggestionText({ row }: { row: DirectorySuggestion }) {
       <span className="truncate">{row.title}</span>
       {row.kind === "category" ? (
         <span className="shrink-0 text-xs text-muted-foreground">Category</span>
+      ) : row.kind === "post" ? (
+        <span className="shrink-0 text-xs text-muted-foreground">Post</span>
       ) : row.kind === "job" ? (
         <span className="shrink-0 text-xs text-muted-foreground">Job</span>
       ) : row.kind === "property" ? (
@@ -341,6 +343,8 @@ function linkFor(row: DirectorySuggestion) {
       return { to: "/events/$slug" as const, params }
     case "festival":
       return { to: "/festivals/$slug" as const, params }
+    case "post":
+      return { to: "/posts/$slug" as const, params }
     case "job":
       return { to: "/jobs/$slug" as const, params }
     case "property":

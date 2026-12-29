@@ -16,7 +16,7 @@ import { toast } from "sonner"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { Chip } from "@/components/crm/crm-table"
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { RecordMenu } from "@/components/directory/listings-dashboard/section-parts"
 import { PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/directory/property-rows"
 import { NotGoingAheadDialog } from "@/components/real-estate/not-going-ahead-dialog"
@@ -300,19 +300,17 @@ function RentalApplicationRecord({
           ) : null}
         </>
       }
+      state={
+        <span className="text-muted-foreground">
+          {application.propertyEndedAt
+            ? `Deleted on ${formatDate(rentalApplicationDeletedOn(application.propertyEndedAt))}, with its files.`
+            : `Deleted ${RENTAL_APPLICATION_KEEP_DAYS} days after the property ends, with its files.`}
+        </span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">
-              {application.propertyEndedAt
-                ? `Deleted on ${formatDate(rentalApplicationDeletedOn(application.propertyEndedAt))}, with its files.`
-                : `Deleted ${RENTAL_APPLICATION_KEEP_DAYS} days after the property ends, with its files.`}
-            </span>
-          </FooterState>
-          <Button asChild variant="outline">
-            <a href={`mailto:${application.email}?subject=${encodeURIComponent(application.propertyTitle)}`}>Email them</a>
-          </Button>
-        </>
+        <Button asChild variant="outline">
+          <a href={`mailto:${application.email}?subject=${encodeURIComponent(application.propertyTitle)}`}>Email them</a>
+        </Button>
       }
     />
   )

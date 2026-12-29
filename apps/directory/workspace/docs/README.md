@@ -61,10 +61,6 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   the site's own fields as filters, the Open now chip and the clock it reads, what ticking two boxes means, what a
   day with two services stores, where neighbourhood labels come from, and how the "Also nearby" row
   at the foot of a listing page is filled.
-- `guides.md` — the guides an editor writes in the Guides row of the Listings dashboard: the
-  window and its drag-to-order list, what happens to a listing that is
-  deleted or unpublished, the Guides page and a guide's own page, and where
-  guides appear in the sitemap, the feed, search and a shared link.
 - `site-links.md` — where a site's links in pages and emails point: its own
   domain on the live server, its local copy while the app runs on this
   computer.
@@ -99,10 +95,16 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `image-fields.md` — what happens when an image field is clicked, why the
   picker opens as a window inside an editing window, and the words a screen
   reader hears for each public photo.
-- `posts.md` — each site's Posts page: writing posts, listing cards in a post,
-  how a post's own page is laid out with its contents list, the "More to read"
-  cards under a post, featured posts, the Views column on Admin → Posts, and
-  where posts appear once published.
+- `posts.md`: Tyler's rules for posts, what a post is, listing cards in a post,
+  featured posts, how views are counted across a rename, and where posts appear
+  once published.
+- `posts-dashboard.md`: Admin → Posts as one three-panel dashboard: its Overview,
+  Posts, Series, Kinds, Post templates and Custom fields rows, the four stages,
+  how a change to a published post waits for Update, the blocks a post can
+  hold, and which posts need work.
+- `post-pages.md`: what readers see: the Posts page and its settings, a post's
+  page with its extras, the kind and series pages, the card, More to read, a
+  shared link's picture, and the newsletter sign-up box.
 - `festivals.md` — one page for many events: making a festival, the three ways
   an event joins one, the Festivals page, its one line on the Events page, the
   calendar file, and Tyler's rules for all of it.
@@ -168,10 +170,10 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   keeps and hides, the lists it leaves, why it stays in the sitemap, and how
   closing ends a featured spot with no refund.
 - `changing-many-records.md` — the Change button beside Delete on Listings,
-  Events, Posts and Promotions: which of the five actions each screen offers and
+  Events, Posts and Promotions: which actions each screen offers and
   why, what "add" and "replace" do to a record's categories, how a part-done
   batch is counted and reported, and why featuring a listing is not among them.
-- `old-addresses.md` — why a renamed listing, event, post, deal, guide or category still opens
+- `old-addresses.md` — why a renamed listing, event, post, deal or category still opens
   at its old address: the permanent forward, one hop, reuse, and what deleting
   does to it.
 - `the-root-address.md` — what `/` is on a site's address and on the

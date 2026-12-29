@@ -19,7 +19,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { CategoryCombobox } from "@/components/directory/category-combobox"
 import { MenuLinksFields, SocialLinksFields } from "@/components/directory/contact-links-fields"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
@@ -100,6 +100,7 @@ import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { POST_STAGE_LABELS } from "@/lib/posts/post-stages"
 
 /** Published stands out, closed reads as shut, and a draft stays quiet. */
 const STATUS_CHIPS: Record<ListingStatus, string> = {
@@ -261,7 +262,7 @@ function ListingForm({
   const [primaryCategoryId, setPrimaryCategoryId] = React.useState<string | null>(record.primaryCategoryId)
   const [closing, setClosing] = React.useState(false)
   const [writing, setWriting] = React.useState(false)
-  /** The line the footer's words opened. Every other line opens itself. */
+  /** The line the state line's words opened. Every other line opens itself. */
   const [fixing, setFixing] = React.useState<typeof RATING_LINE | typeof MAP_PIN_LINE | null>(null)
 
   const ratingInvalid = ratingTextIsInvalid(rating)
@@ -365,7 +366,7 @@ function ListingForm({
   const written = hasWords(body)
   const pinned = !mapProblem && Boolean(latitude.trim() && longitude.trim())
 
-  /** The footer's words open the field that stops the save, wherever the panel is scrolled to. */
+  /** The state line's words open the field that stops the save, wherever the panel is scrolled to. */
   const fix = () => {
     const line = ratingInvalid ? RATING_LINE : MAP_PIN_LINE
     document.getElementById(line)?.scrollIntoView({ block: "nearest" })
@@ -647,26 +648,24 @@ function ListingForm({
             </div>
           </>
         }
+        state={
+          <AutoSaveWords
+            state={pagePart.saving ? "saving" : auto.state}
+            ready={ready && !pagePart.problem}
+            why={ratingInvalid ? "Fix the rating to save" : mapProblem ? "Fix the map pin to save" : ADDRESS_WHY}
+            onFix={ready ? () => openBox({ row: `${pagePart.id}-row`, box: pagePart.id }) : fix}
+          />
+        }
         footer={
-          <>
-            <FooterState>
-              <AutoSaveWords
-                state={pagePart.saving ? "saving" : auto.state}
-                ready={ready && !pagePart.problem}
-                why={ratingInvalid ? "Fix the rating to save" : mapProblem ? "Fix the map pin to save" : ADDRESS_WHY}
-                onFix={ready ? () => openBox({ row: `${pagePart.id}-row`, box: pagePart.id }) : fix}
-              />
-            </FooterState>
-            {status === "published" ? (
-              <Button type="button" variant="outline" onClick={() => pickStatus("draft")}>
-                Unpublish
-              </Button>
-            ) : (
-              <Button type="button" onClick={() => pickStatus("published")}>
-                Publish
-              </Button>
-            )}
-          </>
+          status === "published" ? (
+            <Button type="button" variant="outline" onClick={() => pickStatus("draft")}>
+              Unpublish
+            </Button>
+          ) : (
+            <Button type="button" onClick={() => pickStatus("published")}>
+              Publish
+            </Button>
+          )
         }
       />
       {closing ? (
@@ -860,19 +859,25 @@ function FactLines({ facts, title }: { facts: Facts; title: string }) {
   )
 }
 
-/** The guides it is in, its upcoming events and its live deals, in the ⋮. Each row opens its own record. */
+/** The posts with its card in, its upcoming events and its live deals, in the ⋮. Each row opens its own record. */
 function ElsewhereRows({ facts }: { facts: Facts }) {
   const openRecord = useOpenRecordIn()
   const navigate = useNavigate()
   const data = facts.data
-  if (!data) return <RowButton label="Guides, events and deals" value={facts.error ? "Could not be read" : "Reading…"} empty disabled open={false} />
-  if (!data.guides.length && !data.events.length && !data.deals.length) {
-    return <RowButton label="Guides, events and deals" value="None" empty disabled open={false} />
+  if (!data) return <RowButton label="Posts, events and deals" value={facts.error ? "Could not be read" : "Reading…"} empty disabled open={false} />
+  if (!data.posts.length && !data.events.length && !data.deals.length) {
+    return <RowButton label="Posts, events and deals" value="None" empty disabled open={false} />
   }
   return (
     <>
-      {data.guides.map((guide) => (
-        <RowButton key={guide.id} label="Guide" value={<RowText>{guide.title}</RowText>} open={false} onClick={() => openRecord("guides", guide.id)} />
+      {data.posts.map(({ id, title, tab }) => (
+        <RowButton
+          key={id}
+          label={tab ? `Post, ${POST_STAGE_LABELS[tab]}` : "Post"}
+          value={<RowText>{title}</RowText>}
+          open={false}
+          onClick={() => void navigate({ to: "/admin/posts", search: { tab, open: id } })}
+        />
       ))}
       {data.events.map((event) => (
         <RowButton

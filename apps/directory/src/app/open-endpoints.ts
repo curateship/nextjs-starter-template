@@ -48,17 +48,19 @@ export const appOpenEndpoints: Record<string, string> = {
   "directory/saves.ts:readSavedHereFn":
     "The bookmarks on a public page ask this once the page has drawn, to show which listings and properties a signed-in visitor has saved, so it cannot refuse somebody who is not signed in. It takes at most fifty ids, changes nothing, and answers with the ones in the caller's own lists on the visited site. Somebody with no account gets nothing at all, without the database being read.",
   "directory/old-addresses.ts:findCurrentAddressFn":
-    "An address a listing, event, post, deal, job or guide used to have has to keep working for anyone holding the old link, signed in or not. It answers for the visited site only, follows the kind's own page switch (nothing while the page is off, or kept for members and the reader is signed out), and returns an address only when a record with a public page sits there now.",
-  "directory/public.ts:readGuideFn":
-    "A guide's own page is public. It answers with a published guide on the visited site only, so a draft is missing rather than hidden, and returns nothing while the Guides page is switched off, or kept for members and the reader is signed out. The listings in it are the published cards the browse page already shows.",
-  "directory/public.ts:readGuidesFn":
-    "The Guides page is a public page, so its list of published guides has to be readable without an account. It answers for the visited site only, and returns nothing while the Guides page is switched off, or kept for members and the reader is signed out.",
+    "An address a listing, event, post, deal or job used to have has to keep working for anyone holding the old link, signed in or not. It answers for the visited site only, follows the kind's own page switch (nothing while the page is off, or kept for members and the reader is signed out), and returns an address only when a record with a public page sits there now.",
   "directory/public.ts:geocodeDirectoryPlaceFn":
     "A visitor may type a town when browser location is unavailable; this lookup is rate limited, cached, and returns no private site data.",
   "posts/public.ts:readPostsFn":
     "The Posts page is a public page, so its list of published posts has to be readable without an account. It answers for the visited site only, and returns nothing while the site has the Posts page switched off or kept for members and the reader is signed out.",
   "posts/public.ts:readPostFn":
     "A post's own page is public. It answers with a published post on the visited site only, so a draft is missing rather than hidden, and it follows the Posts page's on/off switch before reading anything.",
+  "posts/public.ts:readKindPageFn":
+    "A kind of post has a page of its own, such as News, that anyone can open. It answers with published posts on the visited site only, nothing while the kind has none, and it follows the Posts page's on/off switch before reading anything.",
+  "posts/public.ts:readSeriesPageFn":
+    "A series of posts has a public page. It answers with the published parts on the visited site only, nothing while there are none, and it follows the Posts page's on/off switch before reading anything.",
+  "newsletter/sign-ups.ts:signUpFn":
+    "Anybody may ask for a site's newsletter, so there is no account to check. It insists the request came from the site's own pages, runs the human check, is limited per site and per address, gives the same answer for every address, and puts nobody on the list: only the link in the message it sends does that.",
   "events/public.ts:readEventsPageFn":
     "The Events page is a public page, so its list and month of published events have to be readable without an account. It answers for the visited site only, and returns nothing while the site has the Events page switched off or kept for members and the reader is signed out.",
   "events/public.ts:readEventFn":

@@ -26,6 +26,7 @@ globalThis.ResizeObserver ??= class {
 
 const saveRest = vi.fn()
 const saveAddress = vi.fn()
+let settled: () => Promise<boolean>
 
 function Record() {
   const [title, setTitle] = React.useState("Coffee")
@@ -36,6 +37,9 @@ function Record() {
     save: saveAddress,
     message: (error) => (error as Error).message,
   })
+  React.useEffect(() => {
+    settled = address.settled
+  }, [address.settled])
   const { menu, openBox } = useOpenInMenu()
   return (
     <>
@@ -205,4 +209,33 @@ it("says a refusal of the address on its way when the box was changed and change
   await act(async () => refuse(new Error("Taken.")))
   expect(document.getElementById("thing-slug-problem")!.textContent).toBe("Taken.")
   expect(saveAddress).toHaveBeenCalledTimes(1)
+})
+
+it("is settled again once the old address is put back over a refused one", async () => {
+  saveAddress.mockRejectedValue(new Error("Taken."))
+  await leave("tea")
+  expect(await settled()).toBe(false)
+
+  await act(async () => box().focus())
+  await type(box(), "coffee")
+  await act(async () => box().blur())
+  expect(document.getElementById("thing-slug-problem")).toBeNull()
+  expect(await settled()).toBe(true)
+})
+
+it("is not settled while the box holds a shape no address can have", async () => {
+  await leave("Tea House!")
+  expect(await settled()).toBe(false)
+})
+
+it("waits for the address on its way before it is settled", async () => {
+  let answer: (slug: string) => void = () => undefined
+  saveAddress.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)))
+  await leave("tea")
+  let done: boolean | null = null
+  void settled().then((ok) => (done = ok))
+  await settle()
+  expect(done).toBeNull()
+  await act(async () => answer("tea"))
+  expect(done).toBe(true)
 })

@@ -249,8 +249,8 @@ Public → Navigation until 9 Nov 2026.
 - **Right:** the announcement picked, written and changed in place in three
   cards: What you want to say (Title, Message, Kind), Where it shows
   (banner, tray notice, visitors) and When it shows (Starts on, Ends on).
-  Its ⋮ has its status and dates, Retire now and Delete. The footer says
-  its status, or "Unsaved changes", and has Save changes. Nothing goes live
+  Its ⋮ has its status and dates, Retire now and Delete. The line on top
+  says its status, or "Unsaved changes", and the footer has Save changes. Nothing goes live
   until Save is pressed, so a half-written banner never shows; this is why
   it is not saved as you type, as the CRM's emails are.
 - **New announcement** in the header puts a blank one on the right, with

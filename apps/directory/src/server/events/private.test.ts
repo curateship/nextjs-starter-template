@@ -133,9 +133,9 @@ const everyPublicRead: Record<
   readPublicEvent: {
     notAList: "One event by its address: the link a private event is for.",
   },
-  eventPageExists: {
+  eventPagesThatExist: {
     notAList:
-      "Whether one event's page opens at an address an old link forwards to, the same rule as readPublicEvent.",
+      "Which addresses open an event's page, for an old link or a link in a post, the same rule as readPublicEvent.",
   },
   eventsArePublic: { notAList: "Reads the Events page's switch." },
   findEventPlace: { notAList: "Finds a listing by its address, not events." },
@@ -319,7 +319,7 @@ const everyFestivalRead: Record<
     expect(await on("2026-11-02")).toHaveLength(1)
     expect(await on("2026-11-03")).toEqual([])
   },
-  festivalPageExists: { saysNothingOfEvents: "Whether a festival's page opens at an address." },
+  festivalPagesThatExist: { saysNothingOfEvents: "Which addresses open a festival's page." },
 }
 
 describe("private events in a festival", () => {

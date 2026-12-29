@@ -14,11 +14,11 @@ import {
   LISTING_WEEKDAY_LABELS,
 } from "@/lib/directory/listing-details"
 import { eventShareImageUrl } from "@/lib/events/event-share-image"
-import { guideShareImageUrl } from "@/lib/directory/guides"
 import { realEstateShareImageUrl } from "@/lib/real-estate/real-estate-share-image"
 import { eventMomentText, type EventWhen } from "@/lib/events/event-time"
 import { festivalShareImageUrl } from "@/lib/events/festivals"
 import { currencyOfCountry } from "@/lib/jobs/job-country"
+import { postShareImagePath } from "@/lib/posts/post-paths"
 import type { ApplyBy, JobHours, PayPer } from "@/lib/jobs/job-fields"
 
 /**
@@ -94,16 +94,16 @@ export function listingPageShareImage(input: {
   }
 }
 
-/** A guide's cover first, otherwise its versioned drawn card. */
-export function guidePageShareImage(input: {
-  coverImage: string
+/** A post's cover or its video's still first, otherwise its versioned drawn card. */
+export function postPageShareImage(input: {
+  picture: string
   siteUrl: string
   slug: string
   version: string
 }): DirectoryHeadImage {
-  if (input.coverImage) return input.coverImage
+  if (input.picture) return input.picture
   return {
-    url: guideShareImageUrl(input.siteUrl, input.slug, input.version),
+    url: new URL(postShareImagePath(input.slug, input.version), input.siteUrl).toString(),
     type: LISTING_SHARE_IMAGE_TYPE,
     width: LISTING_SHARE_IMAGE_WIDTH,
     height: LISTING_SHARE_IMAGE_HEIGHT,
@@ -170,7 +170,7 @@ export function directoryHead(
       {
         rel: "alternate",
         type: "application/rss+xml",
-        title: "New listings, posts, events, festivals, guides, jobs and properties",
+        title: "New listings, posts, events, festivals, jobs and properties",
         href: "/feed.xml",
       },
     ],
@@ -327,28 +327,6 @@ export function categoryJsonLd(input: {
   if (input.description) page.description = input.description
 
   return graph([organisationJsonLd(input.siteName, input.siteUrl), page])
-}
-
-/**
- * The same for a guide: the site, and the list this page is, marked up the way
- * a category page is. The listings it holds go in as the list's items, in the
- * guide's order, so a search engine reads the order the editor chose.
- */
-export function guideJsonLd(input: {
-  siteName: string
-  siteUrl: string
-  title: string
-  slug: string
-  intro: string
-  image: string
-  listings: { title: string; slug: string }[]
-}): JsonLdNode {
-  return collectionJsonLd({
-    ...input,
-    path: `/guides/${input.slug}`,
-    description: input.intro,
-    items: input.listings.map((listing) => ({ name: listing.title, path: `/directory/${listing.slug}` })),
-  })
 }
 
 /** The same for a festival, whose list is its events, soonest first. */

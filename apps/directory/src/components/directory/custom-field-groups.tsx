@@ -8,7 +8,7 @@ import {
 } from "@/lib/directory/custom-fields"
 
 /**
- * The site's own fields in an event's ⋮ (task events/07): one
+ * The site's own fields in an event's ⋮ (task events/07), and a post's: one
  * grey list per section, named after it, and one row per field showing its
  * answer. A row opens a small box with the field's control, the same as Title
  * in the list above. Every card of an event lives in its ⋮ (Tyler, 19 Nov
@@ -19,10 +19,13 @@ import {
 export function CustomFieldGroups({
   sections,
   values,
+  page = "the event's page",
   onChange,
 }: {
   sections: CustomSection[]
   values: CustomValues
+  /** Where readers see them: "the post's page". */
+  page?: string
   onChange: (values: CustomValues) => void
 }) {
   return sections
@@ -31,7 +34,7 @@ export function CustomFieldGroups({
       <PickGroup
         key={section.id}
         title={section.name}
-        after={<p className="px-0.5 text-xs text-muted-foreground">Only what is filled in shows on the event's page.</p>}
+        after={<p className="px-0.5 text-xs text-muted-foreground">Only what is filled in shows on {page}.</p>}
       >
         {section.fields.map((field) => {
           const value = values[section.slug]?.[field.key]

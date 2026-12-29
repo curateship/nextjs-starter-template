@@ -121,7 +121,7 @@ export function FestivalEvents({
 /**
  * "Add an event": the site's events by name, each date of a repeat on its own.
  * It stays open for the next one, ticks the ones already in, and a click on a
- * ticked one takes it out, as a guide's list of listings does.
+ * ticked one takes it out.
  */
 function AddAnEvent({
   festivalId,

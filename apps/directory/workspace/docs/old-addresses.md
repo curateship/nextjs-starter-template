@@ -1,6 +1,7 @@
 # Old addresses keep working
 
-When a listing, event, festival, post, deal, job, property, guide or category changes its address, the old
+When a listing, event, festival, post, series of posts, kind of post, deal, job,
+property or category changes its address, the old
 address forwards to the new one. Somebody following last year's link to
 `/directory/joes-diner` lands on `/directory/joes-kitchen`, not on the
 page-not-found page.
@@ -24,9 +25,12 @@ and saving is the whole of it, and the field's tooltip says old links forward.
   listing's deals, jobs and properties are deleted with it, and so are theirs.
 - **Only to a public page.** The forward happens only when a record with a
   public page sits at the new address: a published or closed listing, or a
-  published event, festival, post, deal or guide, an open or closed job, an active or
+  published event, festival, post, or deal, an open or closed job, an active or
   ended property, or any category, since every category has a page. An old address of a record now in
   draft shows the page-not-found page, like the draft's own address.
+- **A published post's new address waits for Update**, so its forward starts
+  then and not while somebody is typing (`posts-dashboard.md`). A series or kind
+  forwards only while its page has a published post.
 - **Per site and per kind.** Two sites can each have once had a `joes-diner`,
   and a listing and a deal can both have once been `joes-diner` without
   touching each other.
@@ -36,9 +40,9 @@ and saving is the whole of it, and the field's tooltip says old links forward.
 
 ## What it costs a page
 
-Nothing, on a page that exists. Each of the nine public pages
+Nothing, on a page that exists. Each of the eleven public pages
 (`/directory/<address>`, `/directory/category/<address>`, `/events/<address>`, `/festivals/<address>`, `/posts/<address>`,
-`/deals/<address>`, `/guides/<address>`, `/jobs/<address>`,
+`/posts/series/<address>`, `/posts/kind/<address>`, `/deals/<address>`, `/jobs/<address>`,
 `/real-estate/<address>`) reads its record as before. Only
 when that read finds nothing does it ask where the address leads, in one indexed query, and then
 either forwards or says what isn't there (`missing-pages.md`).
@@ -48,16 +52,17 @@ either forwards or says what isn't there (`missing-pages.md`).
 - `drizzle/0129_cms_old_addresses.sql`: the `old_addresses` table, one row per
   site, kind and old address. `drizzle/0182_cms_category_old_addresses.sql`
   lets a row be a category's, and `drizzle/0183_cms_event_festivals.sql` a
-  festival's. Both are owed on live until the next deploy runs them.
+  festival's. `drizzle/0184_cms_posts_dashboard.sql` does it for a series and a
+  kind of post. All three are owed on live until the next deploy runs them.
 - `src/server/directory/old-addresses.ts`: writing a row in the same
   transaction as the save, ending a forward when a record takes the address,
   forgetting rows on delete, and the read.
 - `src/lib/api/directory/old-addresses.ts`: the public lookup and the 301,
   used by the page routes.
 - The writes sit in `updateListing`, `updateEvent`, `updatePost`,
-  `updatePromotion`, `updateGuide`, `updateFestival` and `updateCategory`, beside the create, copy and delete of
+  `updatePromotion`, `updateFestival` and `updateCategory`, beside the create, copy and delete of
   each, and in the repeating-event job that makes and clears dates.
 - `src/server/directory/old-addresses.test.ts`: two renames, renaming back,
   reuse, delete, draft and closed, two sites, and listings, events, posts,
-  deals and categories. A guide's forward is tested in `guides.test.ts`, and a
-  festival's in `src/server/events/festivals.test.ts`.
+  deals and categories. A
+  festival's forward is tested in `src/server/events/festivals.test.ts`.

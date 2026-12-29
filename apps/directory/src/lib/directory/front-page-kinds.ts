@@ -16,6 +16,7 @@
  * while both exist.
  */
 
+import { readPostLook, type PostLook } from "@/lib/posts/post-settings"
 import {
   cleanPickedCategoryIds,
   isDirectoryCategorySource,
@@ -33,14 +34,13 @@ import {
 import { cleanPublicGridColumns } from "@/lib/layout/grid-columns"
 import type { Deal } from "@/lib/real-estate/real-estate-fields"
 
-/** The eight keys, as they are stored on a row and read back by the app. */
+/** The seven keys, as they are stored on a row and read back by the app. */
 export const CMS_FRONT_PAGE_ROW_KEYS = [
   "listings",
   "categories",
   "events",
   "deals",
   "posts",
-  "guides",
   "properties",
   "festivals",
 ] as const
@@ -53,7 +53,6 @@ export const CMS_FRONT_PAGE_ROW_LABELS: Record<CmsFrontPageRowKey, string> = {
   events: "Upcoming events",
   deals: "Current deals",
   posts: "Latest posts",
-  guides: "Latest guides",
   properties: "Properties",
   festivals: "Festivals",
 }
@@ -67,9 +66,7 @@ export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
   deals:
     "The newest deals that are not over yet, as cards with their headlines. Left off the page while there are none.",
   posts:
-    "The newest published posts, as cards with their cover photo and how long each takes to read. Left off the page while there are none.",
-  guides:
-    "The newest published guides, as cards with their cover, intro and how many places each holds. Left off the page while there are none.",
+    "Published posts: the newest, the most read this week, ones you pick, or one series. Left off the page while there are none.",
   properties:
     "The newest properties for sale or for rent, as cards with their photo, price and rooms. Left off the page while there are none.",
   festivals:
@@ -101,7 +98,7 @@ export type CategoriesRowSettings = {
   count: number
 }
 
-/** Events, deals and posts are all a category, a count and a column count. */
+/** Events, deals and posts all have a category, a count and a column count. */
 export type PickedRowSettings = {
   /** Null is every one of them. */
   categoryId: string | null
@@ -116,8 +113,30 @@ export type DealsRowSettings = PickedRowSettings & {
   membersOnly: boolean
 }
 
-/** A row of guides or of festivals: how many, and how many on a line. */
-export type GuidesRowSettings = {
+/** What a row of posts shows (task posts/01, Parts 56 to 58). */
+export const POSTS_ROW_SHOWS = ["newest", "most-read", "picked", "series"] as const
+export type PostsRowShow = (typeof POSTS_ROW_SHOWS)[number]
+export const POSTS_ROW_SHOW_LABELS: Record<PostsRowShow, string> = {
+  newest: "Newest",
+  "most-read": "Most read this week",
+  picked: "Posts I pick",
+  series: "One series",
+}
+
+/** A row of posts. A row saved before these choices existed is Newest, photo cards, with no large one: as it always looked. */
+export type PostsRowSettings = PickedRowSettings & {
+  show: PostsRowShow
+  /** Posts I pick, in the order dragged. */
+  postIds: string[]
+  /** One series. Null until one is picked. */
+  seriesId: string | null
+  look: PostLook
+  /** Draw the first post large. */
+  lead: boolean
+}
+
+/** A row of festivals: how many, and how many on a line. */
+export type FestivalsRowSettings = {
   count: number
   /** Cards on one line at full width, 1 to 4. 0 is the grid's own. */
   columns: number
@@ -139,8 +158,9 @@ export type CmsFrontPageRowSettings =
   | ListingsRowSettings
   | CategoriesRowSettings
   | PickedRowSettings
+  | PostsRowSettings
   | DealsRowSettings
-  | GuidesRowSettings
+  | FestivalsRowSettings
   | PropertiesRowSettings
 
 function cleanCount(value: unknown): number {
@@ -201,9 +221,21 @@ export function cleanDealsRowSettings(
   }
 }
 
-export function cleanGuidesRowSettings(
+export function cleanPostsRowSettings(value: Record<string, unknown> | null | undefined): PostsRowSettings {
+  const picked = Array.isArray(value?.postIds) ? value.postIds.flatMap((id) => cleanId(id) ?? []) : []
+  return {
+    ...cleanPickedRowSettings(value),
+    show: POSTS_ROW_SHOWS.find((show) => show === value?.show) ?? "newest",
+    postIds: [...new Set(picked)].slice(0, DIRECTORY_FRONT_PAGE_COUNT_MAX),
+    seriesId: cleanId(value?.seriesId),
+    look: readPostLook(value?.look),
+    lead: value?.lead === true,
+  }
+}
+
+export function cleanFestivalsRowSettings(
   value: Record<string, unknown> | null | undefined
-): GuidesRowSettings {
+): FestivalsRowSettings {
   return {
     count: cleanCount(value?.count),
     columns: cleanPublicGridColumns(value?.columns),
@@ -229,8 +261,9 @@ export function cleanCmsFrontPageRowSettings(
 ): CmsFrontPageRowSettings {
   if (key === "listings") return cleanListingsRowSettings(value)
   if (key === "categories") return cleanCategoriesRowSettings(value)
-  if (key === "guides" || key === "festivals") return cleanGuidesRowSettings(value)
+  if (key === "festivals") return cleanFestivalsRowSettings(value)
   if (key === "deals") return cleanDealsRowSettings(value)
   if (key === "properties") return cleanPropertiesRowSettings(value)
+  if (key === "posts") return cleanPostsRowSettings(value)
   return cleanPickedRowSettings(value)
 }

@@ -5,7 +5,7 @@ import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cac
 import { createRealEstateKind } from "@/server/real-estate/kinds"
 import {
   realEstateAccessFor,
-  realEstatePageExists,
+  realEstatePagesThatExist,
   readOpenRealEstate,
   readPublicRealEstate,
 } from "@/server/real-estate/public"
@@ -226,7 +226,6 @@ describe("a property's page", () => {
     expect(await readPublicRealEstate(alpha, "draft", database, AT)).toBeNull()
     expect(await readPublicRealEstate(alpha, `sent-${sent.slice(0, 8)}`, database, AT)).toBeNull()
     expect(await readPublicRealEstate(alpha, `change-${change}`, database, AT)).toBeNull()
-    expect(await realEstatePageExists(alpha.id, "brick-house", database)).toBe(true)
-    expect(await realEstatePageExists(alpha.id, "draft", database)).toBe(false)
+    expect(await realEstatePagesThatExist(alpha.id, ["brick-house", "draft"], database)).toEqual(["brick-house"])
   })
 })

@@ -1,86 +1,39 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
-import { PostsDashboard } from "@/components/posts/posts-dashboard"
+import { loadPostsSection } from "@/components/posts/posts-dashboard/load-section"
+import { PostsDashboard } from "@/components/posts/posts-dashboard/posts-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { loadCategories } from "@/lib/api/directory/categories"
 import { titleHere } from "@/lib/api/directory/page-title"
-import { getPostErrorMessage, loadPostsPage } from "@/lib/api/posts/posts"
-import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
-import {
-  LISTING_STATUS_FILTERS,
-  readListingViewRange,
-  type ListingStatusFilter,
-  type ListingViewRange,
-} from "@/lib/directory/listing-sort"
-import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
-import {
-  readDirection,
-  readOneOf,
-  readPage,
-  readSearchText,
-} from "@/lib/nav/list-search"
-import { POST_SORT_COLUMNS, type PostSortColumn } from "@/lib/posts/post-sort"
+import { getPostErrorMessage } from "@/lib/api/posts/posts"
+import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
+import { readPostsDashboardSearch, withoutOldPostsAddress } from "@/lib/posts/posts-dashboard-search"
+import { POSTS_PLACE_KEY } from "@/lib/posts/posts-panel-keys"
 
-type PostsSearch = {
-  q?: string
-  status?: ListingStatusFilter
-  sort?: PostSortColumn
-  direction?: "asc" | "desc"
-  /** Which window the Views column counts. All time when left out. */
-  days?: ListingViewRange
-  page?: number
-  size?: number
-  /** Which post's window is open, so a post can be linked to. */
-  open?: string
-}
-
-/** The list's state lives in the address; anything unexpected falls back. */
-function readPostsSearch(search: Record<string, unknown>): PostsSearch {
-  return {
-    q: readSearchText(search.q),
-    status: readOneOf(search.status, LISTING_STATUS_FILTERS),
-    sort: readOneOf(search.sort, POST_SORT_COLUMNS),
-    direction: readDirection(search.direction),
-    days: readListingViewRange(search.days),
-    page: readPage(search.page),
-    size: readOneOf(
-      String(search.size),
-      DASHBOARD_ROWS_PER_PAGE_OPTIONS.map(String)
-    )
-      ? Number(search.size)
-      : undefined,
-    ...readOpenSearch(search),
-  }
-}
-
+/**
+ * The Posts dashboard (task posts/01, Part 1): Admin → Posts as one
+ * three-panel dashboard, as Events is. `?open=<id>` still opens one post, and
+ * `?status=draft` lands on the Writing tab, so links made to the old Posts
+ * page keep working. `src/lib/posts/posts-dashboard-search.ts` says what the
+ * address holds.
+ */
 export const Route = createFileRoute("/_authenticated/admin/posts")({
-  validateSearch: readPostsSearch,
-  // Everything except `open`: opening a post must not refetch the list.
-  loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
-  // The category tree comes with the list, because a new post has no record
-  // to bring it and the window needs it the moment it opens.
-  loader: async ({ deps }) => {
-    const [page, categories] = await Promise.all([
-      loadPostsPage({
-        search: deps.q,
-        status: deps.status,
-        sort: deps.sort,
-        direction: deps.direction,
-        days: deps.days,
-        page: deps.page,
-        limit: deps.size,
-      }),
-      loadCategories(),
-    ])
-    return { page, categories }
+  // Drawn in the browser only, as the Events and Listings dashboards are.
+  ssr: false,
+  beforeLoad: ({ search, location, matches, cause }): void => {
+    const cleaned = withoutOldPostsAddress(search as Record<string, unknown>)
+    if (cleaned) throw redirect({ to: "/admin/posts", search: cleaned, replace: true })
+    restoreDashboardPlace(POSTS_PLACE_KEY, { search, location, matches, cause })
   },
+  validateSearch: readPostsDashboardSearch,
+  // Everything except `open`: a record loads itself, so opening one never
+  // reads the list underneath again.
+  loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
+  loader: ({ deps }) => loadPostsSection(deps),
   head: async ({ matches }) => ({ meta: [await titleHere("Posts", matches)] }),
   component: AdminPostsRoute,
   errorComponent: routeErrorComponent(getPostErrorMessage),
 })
 
 function AdminPostsRoute() {
-  const search = Route.useSearch()
-  const { page, categories } = Route.useLoaderData()
-  return <PostsDashboard data={page} categories={categories} search={search} />
+  return <PostsDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
 }

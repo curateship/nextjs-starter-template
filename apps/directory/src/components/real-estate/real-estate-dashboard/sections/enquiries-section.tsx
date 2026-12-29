@@ -2,7 +2,7 @@ import { CalendarCheckIcon, CalendarIcon, CircleDotIcon, MailIcon, MessageSquare
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { Chip } from "@/components/crm/crm-table"
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { RecordMenu } from "@/components/directory/listings-dashboard/section-parts"
 import { PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/directory/property-rows"
 import type { RealEstateLoaded, RealEstateSectionProps } from "@/components/real-estate/real-estate-dashboard/load-section"
@@ -204,19 +204,17 @@ function EnquiryRecord({
           </section>
         </>
       }
+      state={
+        <span className="text-muted-foreground">
+          {enquiry.propertyEndedAt
+            ? `Deleted on ${formatDate(enquiryDeletedOn(enquiry.propertyEndedAt))}.`
+            : `Deleted ${ENQUIRY_KEEP_DAYS} days after the property ends.`}
+        </span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">
-              {enquiry.propertyEndedAt
-                ? `Deleted on ${formatDate(enquiryDeletedOn(enquiry.propertyEndedAt))}.`
-                : `Deleted ${ENQUIRY_KEEP_DAYS} days after the property ends.`}
-            </span>
-          </FooterState>
-          <Button asChild variant="outline">
-            <a href={`mailto:${enquiry.email}?subject=${encodeURIComponent(enquiry.propertyTitle)}`}>Email them</a>
-          </Button>
-        </>
+        <Button asChild variant="outline">
+          <a href={`mailto:${enquiry.email}?subject=${encodeURIComponent(enquiry.propertyTitle)}`}>Email them</a>
+        </Button>
       }
     />
   )

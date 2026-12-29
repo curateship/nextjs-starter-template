@@ -5,7 +5,6 @@ import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import {
   categories,
-  directoryGuides,
   directoryListings,
   oldAddresses,
 } from "@/server/directory/schema"
@@ -14,10 +13,10 @@ import { sitePosts } from "@/server/posts/schema"
 /**
  * Old addresses keep working.
  *
- * When a listing, event, post, deal, guide, job, property, category or
- * festival changes its address, the address it left is kept with the one it
- * has now. A public page asked for an address nobody has looks here, and only
- * then, and forwards with a permanent redirect.
+ * When a listing, event, post, deal, job, property, category,
+ * festival, post series or kind of post changes its address, the address it
+ * left is kept with the one it has now. A public page asked for an address
+ * nobody has looks here, and only then, and forwards with a permanent redirect.
  *
  * The admin never types a rule. The save that changes an address writes the
  * row, in the same transaction as the save, so a rename can never land without
@@ -40,11 +39,12 @@ export const OLD_ADDRESS_KINDS = [
   "event",
   "post",
   "promotion",
-  "guide",
   "job",
   "property",
   "category",
   "festival",
+  "series",
+  "post-kind",
 ] as const
 
 export type OldAddressKind = (typeof OLD_ADDRESS_KINDS)[number]
@@ -186,83 +186,73 @@ export async function currentAddressFor(
     )
     .limit(1)
   if (!row) return null
-  return (await pageExists(siteId, kind, row.slug, database)) ? row.slug : null
+  return (await pagesThatExist(siteId, kind, [row.slug], database)).length ? row.slug : null
 }
 
 /**
- * Whether a record of this kind has a public page at this address.
+ * Which of these addresses have a public page of this kind.
  *
- * Events, festivals, deals and jobs are asked through their own public file,
- * the one allowed to decide what a visitor may see of them. Loaded when needed,
- * so this file and those modules never load each other.
+ * Asked through each kind's own public file, the one allowed to decide what a
+ * visitor may see of it. Loaded when needed, so this file and those modules
+ * never load each other.
  */
-async function pageExists(
+async function pagesThatExist(
   siteId: string,
   kind: OldAddressKind,
-  slug: string,
-  database: CustomShellDb
-): Promise<boolean> {
-  if (kind === "event") {
-    const { eventPageExists } = await import("@/server/events/public")
-    return eventPageExists(siteId, slug, database)
+  slugs: string[],
+  database: CustomShellDb = db
+): Promise<string[]> {
+  if (!slugs.length) return []
+  switch (kind) {
+    case "event":
+      return (await import("@/server/events/public")).eventPagesThatExist(siteId, slugs, database)
+    case "festival":
+      return (await import("@/server/events/public-festivals")).festivalPagesThatExist(siteId, slugs, database)
+    case "promotion":
+      return (await import("@/server/promotions/public")).dealPagesThatExist(siteId, slugs, database)
+    case "job":
+      return (await import("@/server/jobs/public")).jobPagesThatExist(siteId, slugs, database)
+    case "property":
+      return (await import("@/server/real-estate/public")).realEstatePagesThatExist(siteId, slugs, database)
+    case "series":
+    case "post-kind":
+      return (await import("@/server/posts/public-lists")).postListPagesThatExist(siteId, kind, slugs, database)
   }
-  if (kind === "festival") {
-    const { festivalPageExists } = await import("@/server/events/public-festivals")
-    return festivalPageExists(siteId, slug, database)
-  }
-  if (kind === "promotion") {
-    const { dealPageExists } = await import("@/server/promotions/public")
-    return dealPageExists(siteId, slug, database)
-  }
-  if (kind === "job") {
-    const { jobPageExists } = await import("@/server/jobs/public")
-    return jobPageExists(siteId, slug, database)
-  }
-  if (kind === "property") {
-    const { realEstatePageExists } = await import("@/server/real-estate/public")
-    return realEstatePageExists(siteId, slug, database)
-  }
-  if (kind === "category") {
-    // Every category has a page.
-    const [category] = await database
-      .select({ id: categories.id })
-      .from(categories)
-      .where(and(eq(categories.workspaceId, siteId), eq(categories.slug, slug)))
-      .limit(1)
-    return Boolean(category)
-  }
-  const [found] = await (kind === "listing"
-    ? database
-        .select({ id: directoryListings.id })
-        .from(directoryListings)
-        .where(
-          and(
-            eq(directoryListings.workspaceId, siteId),
-            eq(directoryListings.slug, slug),
-            inArray(directoryListings.status, [...LISTING_PAGE_STATUSES])
-          )
-        )
-    : kind === "post"
-      ? database
-          .select({ id: sitePosts.id })
-          .from(sitePosts)
-          .where(
-            and(
-              eq(sitePosts.workspaceId, siteId),
-              eq(sitePosts.slug, slug),
-              eq(sitePosts.status, "published")
-            )
-          )
-      : database
-          .select({ id: directoryGuides.id })
-          .from(directoryGuides)
-          .where(
-            and(
-              eq(directoryGuides.workspaceId, siteId),
-              eq(directoryGuides.slug, slug),
-              eq(directoryGuides.status, "published")
-            )
-          )
-  ).limit(1)
-  return Boolean(found)
+  const table = { listing: directoryListings, post: sitePosts, category: categories }[kind]
+  const rows = await database
+    .select({ slug: table.slug })
+    .from(table)
+    .where(
+      and(
+        eq(table.workspaceId, siteId),
+        inArray(table.slug, slugs),
+        kind === "listing" ? inArray(directoryListings.status, [...LISTING_PAGE_STATUSES]) : undefined,
+        kind === "post" ? eq(sitePosts.status, "published") : undefined
+        // Every category has a page.
+      )
+    )
+  return rows.map((row) => row.slug)
+}
+
+/** Which of these addresses open: a page there now, or a forward that leads to one. */
+export async function addressesThatOpen(
+  siteId: string,
+  kind: OldAddressKind,
+  slugs: string[],
+  database: CustomShellDb = db
+): Promise<Set<string>> {
+  const open = new Set(await pagesThatExist(siteId, kind, slugs, database))
+  const missing = slugs.filter((slug) => !open.has(slug))
+  if (!missing.length) return open
+  const forwards = await database
+    .select({ from: oldAddresses.oldSlug, to: oldAddresses.currentSlug })
+    .from(oldAddresses)
+    .where(
+      and(eq(oldAddresses.workspaceId, siteId), eq(oldAddresses.kind, kind), inArray(oldAddresses.oldSlug, missing))
+    )
+  const reached = new Set(
+    await pagesThatExist(siteId, kind, [...new Set(forwards.map((row) => row.to))], database)
+  )
+  for (const forward of forwards) if (reached.has(forward.to)) open.add(forward.from)
+  return open
 }

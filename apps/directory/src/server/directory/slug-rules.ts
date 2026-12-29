@@ -40,7 +40,7 @@ export async function firstFreeSlug(
 
   for (let attempt = 2; attempt <= 50; attempt += 1) {
     // Trimmed before the suffix so the result still fits the column.
-    const candidate = `${wanted.slice(0, 150)}-${attempt}`
+    const candidate = `${wanted.slice(0, 150).replace(/-$/, "")}-${attempt}`
     if (!(await isTaken(candidate))) return candidate
   }
 

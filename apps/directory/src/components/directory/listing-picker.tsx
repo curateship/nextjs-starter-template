@@ -35,6 +35,7 @@ export function ListingPicker({
   onPick,
   picked,
   changes = false,
+  defaultOpen = false,
 }: {
   /** The button's words, like "Listing card". */
   label: string
@@ -52,8 +53,10 @@ export function ListingPicker({
   picked?: { ids: string[]; /** Why no more can go in, or null. */ full: string | null }
   /** A pick replaces the listing already there, so the button's icon is not the plus that means "add". */
   changes?: boolean
+  /** Opens the list at once, for a card just added that has no listing yet. */
+  defaultOpen?: boolean
 }) {
-  const [open, setOpen] = React.useState(false)
+  const [open, setOpen] = React.useState(defaultOpen)
   const [query, setQuery] = React.useState("")
   const [results, setResults] = React.useState<ListingChoice[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -92,7 +95,7 @@ export function ListingPicker({
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-3" align="start">
+      <PopoverContent className="w-80 p-3" align="start" collisionPadding={8}>
         <div className="grid gap-2">
           <Label htmlFor={inputId}>Find a listing</Label>
           <Input

@@ -17,15 +17,16 @@ const PAGE_FOR_KIND: Record<OldAddressKind, string> = {
   event: "/events",
   post: "/posts",
   promotion: "/deals",
-  guide: "/guides",
   job: "/jobs",
   property: "/real-estate",
   category: "/directory",
   festival: "/festivals",
+  series: "/posts",
+  "post-kind": "/posts",
 }
 
 /**
- * Where an address a listing, event, post, deal, guide, job, property,
+ * Where an address a listing, event, post, deal, job, property,
  * category or festival used to have leads now.
  *
  * Public, because the old link is in somebody's bookmarks and Google's index.
@@ -89,8 +90,6 @@ export async function forwardOldAddress(
       throw redirect({ to: "/posts/$slug", params, statusCode, headers })
     case "promotion":
       throw redirect({ to: "/deals/$slug", params, statusCode, headers })
-    case "guide":
-      throw redirect({ to: "/guides/$slug", params, statusCode, headers })
     case "job":
       throw redirect({ to: "/jobs/$slug", params, statusCode, headers })
     case "property":
@@ -99,5 +98,9 @@ export async function forwardOldAddress(
       throw redirect({ to: "/directory/category/$slug", params, statusCode, headers })
     case "festival":
       throw redirect({ to: "/festivals/$slug", params, statusCode, headers })
+    case "series":
+      throw redirect({ to: "/posts/series/$slug", params, statusCode, headers })
+    case "post-kind":
+      throw redirect({ to: "/posts/kind/$slug", params, statusCode, headers })
   }
 }

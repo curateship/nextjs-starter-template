@@ -31,7 +31,7 @@ export type PostBlock = WrittenPageNode | ListingCardNode
 export type PostBody = { type: "doc"; content?: PostBlock[] }
 
 /** How many listing cards one post may hold. */
-export const MAX_POST_LISTING_CARDS = 50
+export const MAX_POST_LISTING_CARDS = 100
 
 /** A listing id is a uuid; anything else cannot be one and is dropped. */
 const LISTING_ID = /^[a-zA-Z0-9-]{1,36}$/
@@ -40,7 +40,7 @@ export function emptyPostBody(): PostBody {
   return { type: "doc", content: [] }
 }
 
-export function isListingCard(block: PostBlock): block is ListingCardNode {
+function isListingCard(block: PostBlock): block is ListingCardNode {
   return block.type === LISTING_CARD_NODE
 }
 

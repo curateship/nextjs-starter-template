@@ -27,6 +27,7 @@ import {
 import { createEvent } from "@/server/events/events"
 import { siteEvents } from "@/server/events/schema"
 import { createPost } from "@/server/posts/posts"
+import { savePostContent, setPostsStatus } from "@/server/posts/publishing"
 import { sitePosts } from "@/server/posts/schema"
 import { setFollowing } from "@/server/promotions/follows"
 import { createPromotion } from "@/server/promotions/promotions"
@@ -188,8 +189,17 @@ describe("merging", () => {
     const post = await createPost(site, { title: "Where to eat" }, database)
     await database
       .update(sitePosts)
-      .set({ body: { type: "doc", content: [{ type: "listingCard", attrs: { listingId: gone.id } }] } })
+      .set({ body: { type: "doc", content: [{ type: "listingCard", attrs: { listingId: gone.id } }] }, listingIds: [gone.id] })
       .where(eq(sitePosts.id, post.id))
+    // A change still waiting for Update can hold a card its readers don't see yet.
+    const upPost = await createPost(site, { title: "Where to drink" }, database)
+    await setPostsStatus(site, [upPost.id], "published", database)
+    await savePostContent(
+      site,
+      upPost.id,
+      { body: { type: "doc", content: [{ type: "listingCard", attrs: { listingId: gone.id } }] } },
+      database
+    )
 
     const admin = await insertUser(database)
     await mergeListings(site, { keepId: kept.id, mergeId: gone.id }, admin.id, database)
@@ -207,6 +217,10 @@ describe("merging", () => {
     const [movedPost] = await database.select().from(sitePosts).where(eq(sitePosts.id, post.id))
     expect(JSON.stringify(movedPost!.body)).toContain(kept.id)
     expect(JSON.stringify(movedPost!.body)).not.toContain(gone.id)
+    expect(movedPost!.listingIds).toEqual([kept.id])
+    const [waiting] = await database.select().from(sitePosts).where(eq(sitePosts.id, upPost.id))
+    expect(JSON.stringify(waiting!.pending)).toContain(kept.id)
+    expect(JSON.stringify(waiting!.pending)).not.toContain(gone.id)
     expect(await currentAddressFor(site, "listing", gone.slug, database)).toBe(kept.slug)
     expect(await duplicatePairCount(site, database)).toBe(0)
   })

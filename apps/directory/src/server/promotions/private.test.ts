@@ -131,15 +131,9 @@ const everyPublicRead: Record<
   },
   // The forward from an old address asks this, so it must refuse exactly the
   // deals the deal's own page refuses.
-  dealPageExists: async () => {
-    const found: string[] = []
-    for (const slug of [listed, ...hidden]) {
-      if (await publicReads.dealPageExists(site.id, slug, database)) {
-        found.push(slug)
-      }
-    }
-    return found
-  },
+  dealPagesThatExist: () => publicReads.dealPagesThatExist(site.id, [listed, ...hidden], database),
+  openDealsByName: async () =>
+    (await publicReads.openDealsByName(site.id, "deal", 20, database)).map((deal) => deal.path.replace("/deals/", "")),
   readListingDeals: async () =>
     (
       await Promise.all(

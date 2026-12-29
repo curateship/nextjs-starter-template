@@ -1,7 +1,7 @@
 import { CalendarClockIcon, CalendarIcon, ClockIcon, MailIcon } from "lucide-react"
 
+import { RecordFrame } from "@/components/crm/record-frame"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { PropertyFact, PropertyRows } from "@/components/directory/property-rows"
 import type { RealEstateLoaded, RealEstateSectionProps } from "@/components/real-estate/real-estate-dashboard/load-section"
 import { PeopleSection, PersonPropertyButton } from "@/components/real-estate/real-estate-dashboard/sections/people-section"
@@ -121,21 +121,19 @@ function ViewingRecord({ viewing }: { viewing: RealEstateViewing }) {
           />
         </PropertyRows>
       }
+      state={
+        <span className="text-muted-foreground">
+          {viewing.propertyEndedAt
+            ? `Deleted on ${formatDate(enquiryDeletedOn(viewing.propertyEndedAt))}.`
+            : `Deleted ${ENQUIRY_KEEP_DAYS} days after the property ends.`}
+        </span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">
-              {viewing.propertyEndedAt
-                ? `Deleted on ${formatDate(enquiryDeletedOn(viewing.propertyEndedAt))}.`
-                : `Deleted ${ENQUIRY_KEEP_DAYS} days after the property ends.`}
-            </span>
-          </FooterState>
-          <Button asChild variant="outline">
-            <a href={`mailto:${viewing.email}?subject=${encodeURIComponent(`Viewing of ${viewing.propertyTitle}`)}`}>
-              Email them
-            </a>
-          </Button>
-        </>
+        <Button asChild variant="outline">
+          <a href={`mailto:${viewing.email}?subject=${encodeURIComponent(`Viewing of ${viewing.propertyTitle}`)}`}>
+            Email them
+          </a>
+        </Button>
       }
     />
   )

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 /**
  * The cards on the Festivals page and in a home page row: the cover, the
  * title, the dates, the summary and how many events. The whole card is the
- * link, the way a guide's is.
+ * link.
  */
 export function FestivalGrid({
   festivals,

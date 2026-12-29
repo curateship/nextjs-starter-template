@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ContactLink } from "@/components/directory/contact-link"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
@@ -385,19 +385,19 @@ function ClaimRecord({ claim, note, setNote, onDecided }: { claim: Claim } & Ans
           )}
         </>
       }
-      footer={
+      state={
         decided ? (
-          <FooterState>
-            <span className="text-muted-foreground">
-              {REVIEW_STATUS_LABELS[claim.status]}
-              {claim.reviewedAt ? ` on ${formatDate(claim.reviewedAt)}` : ""}
-            </span>
-          </FooterState>
+          <span className="text-muted-foreground">
+            {REVIEW_STATUS_LABELS[claim.status]}
+            {claim.reviewedAt ? ` on ${formatDate(claim.reviewedAt)}` : ""}
+          </span>
         ) : (
+          <span className="text-muted-foreground">Approving hands this account the listing.</span>
+        )
+      }
+      footer={
+        decided ? undefined : (
           <>
-            <FooterState>
-              <span className="text-muted-foreground">Approving hands this account the listing.</span>
-            </FooterState>
             <Button type="button" variant="outline" disabled={busy} onClick={() => askFirst.ask(() => decide("reject"))}>
               Reject
             </Button>

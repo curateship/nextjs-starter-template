@@ -175,7 +175,25 @@ export function PropertyText({ children }: { children: string }) {
   return <span className="line-clamp-2 min-w-0">{children}</span>
 }
 
-/** A picked value, on a light wash of its colour. */
-export function PropertyChip({ className, children }: { className: string; children: React.ReactNode }) {
-  return <span className={cn("inline-flex max-w-full min-w-0 items-center gap-1 rounded-md px-2 py-0.5 text-sm", className)}>{children}</span>
+/** A picked value, on a light wash of its colour. `small` is for a column of a list. */
+export function PropertyChip({
+  className,
+  small = false,
+  children,
+}: {
+  className: string
+  small?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex max-w-full min-w-0 items-center gap-1",
+        small ? "rounded-sm px-1.5 py-px text-xs" : "rounded-md px-2 py-0.5 text-sm",
+        className
+      )}
+    >
+      {children}
+    </span>
+  )
 }

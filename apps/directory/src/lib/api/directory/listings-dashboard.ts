@@ -157,7 +157,7 @@ const factsFn = createServerFn({ method: "GET" })
       listingRecordFacts(await workspaceIdForRequest(context.user.id), data.id)
   )
 
-/** The listing record's claim, reports, saves, views, guides, events and deals. */
+/** The listing record's claim, reports, saves, views, posts, events and deals. */
 export function loadListingRecordFacts(id: string) {
   return factsFn({ data: { id } })
 }

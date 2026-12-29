@@ -88,12 +88,12 @@ describe("the left page", () => {
       {
         hidden: ["claims", "overview" as never, "nonsense" as never],
         order: ["reports", "reports", "listings"],
-        tabs: ["guides", "published", "guides", "categories" as never],
+        tabs: ["saved", "published", "saved", "categories" as never, "guides" as never],
       },
       database
     )
     const { sections } = await getListingsPage(site, database)
-    expect(sections).toEqual({ hidden: ["claims"], order: ["reports", "listings"], tabs: ["guides", "published"] })
+    expect(sections).toEqual({ hidden: ["claims"], order: ["reports", "listings"], tabs: ["saved", "published"] })
   })
 
   it("starts Overview with five widgets and drops a widget it does not know", async () => {

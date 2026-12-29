@@ -484,10 +484,11 @@ pages.
 - **Listing pages** — the category that names this site's neighbourhoods, which
   is the small label on a listing's card, and whether a listing with an
   approved owner shows "Message the owner" (`message-the-owner.md`).
-- **Post pages** — the page a visitor sees when they open a post: whether it
-  draws its cover image at the top.
-  Off takes the picture off that page alone; every card that leads to the post
-  still has it. `posts.md` describes the page.
+- **Posts page:** its name, one line under it, how posts look, whether the first
+  is large, and whether posts go above the places on a category page
+  (`post-pages.md`).
+- **Post pages:** whether a post's page draws its cover at the top, and a switch
+  for each extra on it, such as the share buttons. `post-pages.md` lists them.
 - **Events and deals pages** — the site's time zone, which is what their times
   are read in and what decides when one is over.
 - **Jobs:** "Pay must be shown", which `jobs.md` explains.

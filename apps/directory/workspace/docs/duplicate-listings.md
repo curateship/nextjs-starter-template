@@ -66,14 +66,14 @@ One database transaction, so a failure halfway changes nothing.
   other one.
 - **Everything that pointed at the other one moves to it**: saves, follows,
   events held there, event suggestions, deals and deal requests, jobs,
-  properties, guide entries, reports, owner messages, owner change requests, claim invitations
+  properties, reports, owner messages, owner change requests, claim invitations
   sent, and the submission it came from.
-- **Held once.** A saved list holding both, a person following both, a guide
-  listing both and an invitation sent to one address about both keep a single
+- **Held once.** A saved list holding both, a person following both
+  and an invitation sent to one address about both keep a single
   copy, on the kept listing.
 - **Listing cards in posts** hold the listing's id and nothing else, so the
-  merge swaps the id in each post's own text. The card then shows the kept
-  listing.
+  merge swaps the id in each post's own text, and in a change still waiting for
+  Update. The card then shows the kept listing.
 - **The owner:**
   - Only the merged listing has an owner: the claim moves to the kept one.
   - Both have the same owner: the kept listing's claim stays, and the other

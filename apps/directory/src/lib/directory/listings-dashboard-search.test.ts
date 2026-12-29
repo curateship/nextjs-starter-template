@@ -22,19 +22,18 @@ describe("an old address forwarded", () => {
   it("keeps a status the link already chose, and adds none without a record", () => {
     expect(forwardedSearch("claims", { open: ID, status: "approved" })).toEqual({ section: "claims", open: ID, status: "approved" })
     expect(forwardedSearch("submissions", {})).toEqual({ section: "submissions" })
-    expect(forwardedSearch("guides", { open: ID })).toEqual({ section: "guides", open: ID })
+    expect(forwardedSearch("saved", { open: ID })).toEqual({ section: "saved", open: ID })
   })
 })
 
 describe("a site's dragged row order", () => {
   it("gets a row it has never seen in that row's own place, not last", () => {
-    expect(withNewRows(["outreach", "listings", "guides", "claims", "changes", "reports"])).toEqual([
+    expect(withNewRows(["outreach", "listings", "fields", "claims", "changes", "reports"])).toEqual([
       "outreach",
       "listings",
       "categories",
       "types",
       "fields",
-      "guides",
       "promotions",
       "votes",
       "submissions",
@@ -57,11 +56,11 @@ describe("a site's dragged row order", () => {
 describe("the Listings header's dragged tabs", () => {
   it("start in the standard order, and keep a dragged one with every other tab still there", () => {
     expect(listingsTabOrder([])).toEqual(LISTINGS_TABS)
-    const order = listingsTabOrder(["needsWork", "published", "guides"])
+    const order = listingsTabOrder(["needsWork", "published", "saved"])
     expect(order).toHaveLength(LISTINGS_TABS.length)
     expect(new Set(order)).toEqual(new Set(LISTINGS_TABS))
     expect(order[0]).toBe("needsWork")
-    expect(order.indexOf("published")).toBeLessThan(order.indexOf("guides"))
+    expect(order.indexOf("published")).toBeLessThan(order.indexOf("saved"))
   })
 })
 

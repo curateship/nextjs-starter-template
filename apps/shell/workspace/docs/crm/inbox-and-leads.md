@@ -147,8 +147,8 @@ and not linked it outside. The Ui is all over the place as well."
     wide as the box.
 - **One right-panel shape** (`RecordFrame` in `record-frame.tsx`): the
   record's avatar, name and muted line, its ⋮ (grouped rows that save
-  themselves), the collapse button; the body; a footer with its state and its
-  main button. A conversation, a contact, a lead, a newsletter, a template, a
+  themselves), the collapse button; its state on a line on top; the body; a
+  footer with its main button. A conversation, a contact, a lead, a newsletter, a template, a
   system email and an outbox email all use it.
 - **The left page is the same on every section.** A block pressed on the
   wrong section goes to the right one: an address or a stage opens Inbox, a

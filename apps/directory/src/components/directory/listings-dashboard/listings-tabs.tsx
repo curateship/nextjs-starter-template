@@ -65,7 +65,7 @@ export function ListingsTabsProvider({ value, children }: { value: ListingsTabsA
  * Listings hands in its own status counts, which follow its search and
  * category. The others show the site's whole counts. A row's own count is the
  * Dashboards block's old pill: what is waiting, every pair, every listing
- * that needs work, every guide, saved list, deal and award, and the
+ * that needs work, every saved list, deal and award, and the
  * placements running.
  */
 export function ListingsTabs({

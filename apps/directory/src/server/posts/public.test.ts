@@ -13,14 +13,15 @@ import { readPublicCategory, type VisitorSite } from "@/server/directory/public"
 import { setContentCategories } from "@/server/directory/content-categories"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
 import { saveDirectoryPostCoverImage } from "@/server/directory/settings"
-import { createPost, updatePost } from "@/server/posts/posts"
+import { createPost } from "@/server/posts/posts"
 import { POST_CONTENT_TYPE } from "@/server/posts/schema"
 import {
   postSearchResults,
   postSitemapFile,
-  readPublicPosts,
   readPublicPost,
 } from "@/server/posts/public"
+import { readPublicPosts } from "@/server/posts/public-lists"
+import { savePostContent, setPostsStatus } from "@/server/posts/publishing"
 import { customShellWorkspaces } from "@/server/schema"
 import {
   createTestDatabase,
@@ -61,12 +62,9 @@ async function post(
   body?: unknown
 ) {
   const created = await createPost(siteId, { title }, database)
-  return updatePost(
-    siteId,
-    created.id,
-    { status, summary: `${title} summary`, body },
-    database
-  )
+  await savePostContent(siteId, created.id, { summary: `${title} summary`, body }, database)
+  await setPostsStatus(siteId, [created.id], status, database)
+  return created
 }
 
 function card(listingId: string) {
@@ -76,7 +74,7 @@ function card(listingId: string) {
 async function everywhere(query: string) {
   resetPublicDirectoryCacheForTests()
   return {
-    list: (await readPublicPosts(site, 1, database)).posts.map((p) => p.slug),
+    list: (await readPublicPosts(site, {}, database)).posts.map((p) => p.slug),
     search: (await postSearchResults(site.id, query, 10, database)).map(
       (result) => result.path
     ),
@@ -107,7 +105,7 @@ describe("a draft", () => {
 
   it("leaves when a published post goes back to draft", async () => {
     const live = await post(site.id, "Short run", "published")
-    await updatePost(site.id, live.id, { status: "draft" }, database)
+    await setPostsStatus(site.id, [live.id], "draft", database)
 
     expect(await everywhere("short")).toEqual({
       list: [],

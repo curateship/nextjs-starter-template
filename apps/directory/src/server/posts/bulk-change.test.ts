@@ -4,12 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { RECORD_IS_GONE } from "@/lib/bulk-change"
 import { createCategory } from "@/server/directory/categories"
 import { categoryIdsFor } from "@/server/directory/content-categories"
-import {
-  createPost,
-  filePostsUnderCategory,
-  findPost,
-  setPostsStatus,
-} from "@/server/posts/posts"
+import { createPost, findPostContent } from "@/server/posts/posts"
+import { filePostsUnderCategory, savePostPlacement, setPostsFeatured, setPostsStatus } from "@/server/posts/publishing"
 import { POST_CONTENT_TYPE } from "@/server/posts/schema"
 import {
   createTestDatabase,
@@ -43,13 +39,13 @@ describe("publishing many posts at once", () => {
     const post = await createPost(site, { title: "Where to eat" }, database)
 
     await setPostsStatus(site, [post.id], "published", database)
-    const firstTime = (await findPost(site, post.id, database))?.publishedAt
+    const firstTime = (await findPostContent(site, post.id, database))?.post.publishedAt
     expect(firstTime).not.toBeNull()
 
     await setPostsStatus(site, [post.id], "draft", database)
     await setPostsStatus(site, [post.id], "published", database)
     expect(
-      (await findPost(site, post.id, database))?.publishedAt?.toISOString()
+      (await findPostContent(site, post.id, database))?.post.publishedAt?.toISOString()
     ).toBe(firstTime?.toISOString())
   })
 
@@ -95,5 +91,20 @@ describe("filing many posts under one category", () => {
     )
     expect(result.same).toEqual([post.id])
     expect(result.done).toEqual([])
+  })
+})
+
+describe("featuring many posts at once", () => {
+  it("puts one whose last day has passed back on, and leaves a yearly one its days", async () => {
+    const [over, yearly, plain] = await Promise.all(
+      ["Over", "Yearly", "Plain"].map((title) => createPost(site, { title }, database))
+    )
+    await savePostPlacement(site, over!.id, { featured: true, featuredUntil: "2020-01-31" }, database)
+    await savePostPlacement(site, yearly!.id, { featured: true, featuredFromDay: "05-01", featuredToDay: "09-30" }, database)
+
+    const result = await setPostsFeatured(site, [over!.id, yearly!.id, plain!.id], true, database)
+    expect(new Set(result.done)).toEqual(new Set([over!.id, plain!.id]))
+    expect((await findPostContent(site, over!.id, database))?.post).toMatchObject({ featured: true, featuredUntil: null })
+    expect((await findPostContent(site, yearly!.id, database))?.post).toMatchObject({ featuredFromDay: "05-01", featuredToDay: "09-30" })
   })
 })

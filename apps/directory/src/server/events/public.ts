@@ -406,21 +406,20 @@ export type PublicEventPage = {
 }
 
 /**
- * Whether an event's page opens at this address, through the same filter the
+ * Which of these addresses open an event's page, through the same filter the
  * page itself uses. Asked when an old address is followed, so a forward never
  * lands on a draft.
  */
-export async function eventPageExists(
+export async function eventPagesThatExist(
   siteId: string,
-  slug: string,
+  slugs: string[],
   database: CustomShellDb = db
-): Promise<boolean> {
-  const [row] = await database
-    .select({ id: siteEvents.id })
+): Promise<string[]> {
+  const rows = await database
+    .select({ slug: siteEvents.slug })
     .from(siteEvents)
-    .where(and(publishedEventsOnSite(siteId), eq(siteEvents.slug, slug)))
-    .limit(1)
-  return Boolean(row)
+    .where(and(publishedEventsOnSite(siteId), inArray(siteEvents.slug, slugs)))
+  return rows.map((row) => row.slug)
 }
 
 /**

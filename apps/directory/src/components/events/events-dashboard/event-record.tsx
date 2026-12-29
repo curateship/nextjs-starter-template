@@ -2,7 +2,7 @@ import * as React from "react"
 import { CalendarIcon, CopyIcon, FileTextIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { CategoryCombobox } from "@/components/directory/category-combobox"
 import { CustomFieldGroups } from "@/components/directory/custom-field-groups"
 import { ListingPicker } from "@/components/directory/listing-picker"
@@ -875,26 +875,24 @@ function EventForm({
             </PanelCard>
           </>
         }
+        state={
+          <AutoSaveWords
+            state={address.saving ? "saving" : auto.state}
+            ready={!stop && !address.problem}
+            why={stop?.why ?? ADDRESS_WHY}
+            onFix={() => openBox(stop ?? { row: `${address.id}-row`, box: address.id })}
+          />
+        }
         footer={
-          <>
-            <FooterState>
-              <AutoSaveWords
-                state={address.saving ? "saving" : auto.state}
-                ready={!stop && !address.problem}
-                why={stop?.why ?? ADDRESS_WHY}
-                onFix={() => openBox(stop ?? { row: `${address.id}-row`, box: address.id })}
-              />
-            </FooterState>
-            {status === "published" ? (
-              <Button type="button" variant="outline" onClick={() => setStatus("draft")}>
-                Unpublish
-              </Button>
-            ) : (
-              <Button type="button" onClick={() => setStatus("published")}>
-                Publish
-              </Button>
-            )}
-          </>
+          status === "published" ? (
+            <Button type="button" variant="outline" onClick={() => setStatus("draft")}>
+              Unpublish
+            </Button>
+          ) : (
+            <Button type="button" onClick={() => setStatus("published")}>
+              Publish
+            </Button>
+          )
         }
       />
       {joining.window}

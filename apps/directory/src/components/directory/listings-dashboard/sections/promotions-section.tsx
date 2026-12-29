@@ -4,7 +4,7 @@ import { CopyIcon, Loader2Icon, PlusIcon, StoreIcon, TagIcon, TimerOffIcon, Tras
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
@@ -896,25 +896,23 @@ function DealForm({
           <DealWordsCard idPrefix="deal" fields={fields} update={update} disabled={false} />
         </DealCardsAsPanels>
       }
+      state={
+        <AutoSaveWords
+          state={address.saving ? "saving" : auto.state}
+          ready={ready && !address.problem}
+          why={why ?? ADDRESS_WHY}
+        />
+      }
       footer={
-        <>
-          <FooterState>
-            <AutoSaveWords
-              state={address.saving ? "saving" : auto.state}
-              ready={ready && !address.problem}
-              why={why ?? ADDRESS_WHY}
-            />
-          </FooterState>
-          {fields.status === "published" ? (
-            <Button type="button" variant="outline" onClick={() => setFields((current) => ({ ...current, status: "draft" }))}>
-              Unpublish
-            </Button>
-          ) : (
-            <Button type="button" onClick={() => setFields((current) => ({ ...current, status: "published" }))}>
-              Publish
-            </Button>
-          )}
-        </>
+        fields.status === "published" ? (
+          <Button type="button" variant="outline" onClick={() => setFields((current) => ({ ...current, status: "draft" }))}>
+            Unpublish
+          </Button>
+        ) : (
+          <Button type="button" onClick={() => setFields((current) => ({ ...current, status: "published" }))}>
+            Publish
+          </Button>
+        )
       }
     />
   )
