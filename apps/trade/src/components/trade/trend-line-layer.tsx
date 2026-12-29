@@ -1,8 +1,12 @@
 import * as React from "react"
 
+import { ChartLineWindow } from "@/components/trade/chart-line-window"
 import { colorOf } from "@/components/trade/indicator-color"
 import type { ChartSurface } from "@/components/trade/price-chart"
-import { TrendLineWindow } from "@/components/trade/trend-line-window"
+import {
+  useChartLineClicks,
+  type ChartPoint as Point,
+} from "@/components/trade/use-chart-line-clicks"
 import type { CandleBar } from "@/lib/protocols/contracts"
 import type { ChartInterval } from "@/lib/trade/chart-interval"
 import { zoneCrosshairLabel } from "@/lib/trade/chart-timezone"
@@ -44,14 +48,6 @@ const DOT_RADIUS = 2.5
 /** How far past the edge a line is still worked out, so its stroke reaches. */
 const OFF_SCREEN = 40
 
-/** How close to a line a click has to land. A finger gets more room. */
-const REACH = { mouse: 7, touch: 14 }
-/** A press that travelled further than this was a pan. */
-const CLICK_SLOP = { mouse: 3, touch: 8 }
-/** A finger held longer than this opens the chart's order menu instead. */
-const TOUCH_HOLD_MS = 500
-
-type Point = { x: number; y: number }
 type LineEnds = Pick<DrawnTrendLine, "from" | "to">
 
 const idOf = ({ pair, side }: Pick<ChartTrendLine, "pair" | "side">) =>
@@ -84,30 +80,6 @@ function pathOf(
 
 const drawn = (points: readonly Point[]) =>
   points.map(({ x, y }) => `${x},${y}`).join(" ")
-
-/** How far a point is from a drawn line, in pixels. */
-function distanceTo(points: readonly Point[], { x, y }: Point): number {
-  let nearest = Number.POSITIVE_INFINITY
-  for (let index = 1; index < points.length; index += 1) {
-    const from = points[index - 1]
-    const to = points[index]
-    const across = to.x - from.x
-    const up = to.y - from.y
-    const along = Math.min(
-      1,
-      Math.max(
-        0,
-        ((x - from.x) * across + (y - from.y) * up) /
-          (across * across + up * up || 1)
-      )
-    )
-    nearest = Math.min(
-      nearest,
-      Math.hypot(from.x + along * across - x, from.y + along * up - y)
-    )
-  }
-  return nearest
-}
 
 export const TrendLineLayer = React.memo(function TrendLineLayer({
   surface,
@@ -196,75 +168,18 @@ export const TrendLineLayer = React.memo(function TrendLineLayer({
   }, [lines, shown, drawings, settings.shade, candles, surface])
 
   const open = React.useCallback(
-    (id: string, at: Point, fromKeyboard: boolean) =>
+    (id: string, at: Point, fromKeyboard = false) =>
       setOpened({ id, at, price: priceNow(), now: Date.now(), fromKeyboard }),
     [priceNow]
   )
 
-  React.useEffect(() => {
-    const svg = svgRef.current
-    const plot = svg?.closest('[data-slot="chart-ready"]')
-    if (!svg || !plot) return
-    let press: (Point & { id: string; time: number }) | null = null
-    let pointed: HTMLElement | null = null
-
-    const read = (event: PointerEvent) => {
-      const box = svg.getBoundingClientRect()
-      return { x: event.clientX - box.left, y: event.clientY - box.top }
-    }
-    const lineUnder = (event: PointerEvent): string | null => {
-      // Only the bare chart. An order, a button or the person's own drawing
-      // over a line takes the press.
-      if (!(event.target instanceof HTMLCanvasElement)) return null
-      const at = read(event)
-      if (at.x > surface.width) return null
-      const reach = event.pointerType === "touch" ? REACH.touch : REACH.mouse
-      const nearest = shown
-        .map(({ id, points }) => ({ id, away: distanceTo(points, at) }))
-        .sort((one, two) => one.away - two.away)[0]
-      return nearest && nearest.away <= reach ? nearest.id : null
-    }
-    const point = (event: Event) => {
-      const pointer = event as PointerEvent
-      if (pointer.pointerType === "touch" || pointer.buttons !== 0) return
-      const id = lineUnder(pointer)
-      setLit(id)
-      pointed?.style.removeProperty("cursor")
-      pointed = id ? (pointer.target as HTMLElement) : null
-      pointed?.style.setProperty("cursor", "pointer")
-    }
-    const down = (event: Event) => {
-      const pointer = event as PointerEvent
-      const id =
-        pointer.button === 0 && pointer.isPrimary ? lineUnder(pointer) : null
-      press = id ? { ...read(pointer), id, time: pointer.timeStamp } : null
-    }
-    const up = (event: Event) => {
-      const pointer = event as PointerEvent
-      const from = press
-      press = null
-      if (!from) return
-      const at = read(pointer)
-      const touch = pointer.pointerType === "touch"
-      const slop = touch ? CLICK_SLOP.touch : CLICK_SLOP.mouse
-      if (Math.hypot(at.x - from.x, at.y - from.y) > slop) return
-      if (touch && pointer.timeStamp - from.time >= TOUCH_HOLD_MS) return
-      open(from.id, from, false)
-    }
-    const leave = () => setLit(null)
-
-    plot.addEventListener("pointermove", point)
-    plot.addEventListener("pointerdown", down)
-    plot.addEventListener("pointerup", up)
-    plot.addEventListener("pointerleave", leave)
-    return () => {
-      pointed?.style.removeProperty("cursor")
-      plot.removeEventListener("pointermove", point)
-      plot.removeEventListener("pointerdown", down)
-      plot.removeEventListener("pointerup", up)
-      plot.removeEventListener("pointerleave", leave)
-    }
-  }, [shown, surface, open])
+  useChartLineClicks({
+    svg: svgRef,
+    width: surface.width,
+    lines: shown,
+    onPoint: setLit,
+    onPick: open,
+  })
 
   const openLine = opened && shown.find(({ id }) => id === opened.id)
   // The line was replaced, was kept or was left out by a setting: its window
@@ -372,7 +287,7 @@ export const TrendLineLayer = React.memo(function TrendLineLayer({
         })}
       </svg>
       {opened && openLine ? (
-        <TrendLineWindow
+        <ChartLineWindow
           title={trendLineName(openLine, interval)}
           facts={[
             { label: "Touches", value: String(openLine.line.touches.length) },
@@ -404,6 +319,7 @@ export const TrendLineLayer = React.memo(function TrendLineLayer({
           record={trendLineRecordWords(lines.record, `${symbol} ${interval}`)}
           canSwap={openLine.canSwap}
           canKeep={drawingsVisible}
+          keepHint="Make it your own trendline"
           svg={svgRef}
           at={opened.at}
           wide={wide}

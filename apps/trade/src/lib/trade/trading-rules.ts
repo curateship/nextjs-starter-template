@@ -7,6 +7,13 @@ import { priceAtTime, type Drawing } from "@/lib/trade/drawings"
 import { formatPrice } from "@/lib/trade/format"
 import { ema } from "@/lib/trade/indicators/ema"
 import type { TradeSide } from "@/lib/trade/paper"
+import type { VwapLineId } from "@/lib/trade/vwap"
+import {
+  describeVwapCard,
+  judgeVwap,
+  vwapCardSchema,
+  type VwapFacts,
+} from "@/lib/trade/vwap-rule"
 
 /**
  * The rules a person builds for themselves before a real-money entry.
@@ -86,6 +93,8 @@ export const ruleCardSchema = z.discriminatedUnion("type", [
     interval: z.enum(CHART_INTERVALS),
     reading: z.enum(EMA_READINGS),
   }),
+  /** Where price sits against VWAP, or which way VWAP is going. */
+  vwapCardSchema,
   /**
    * Price is above, under or within a percent of a line. `line` is a line's
    * name, matched on whichever coin is open, or null for the nearest line.
@@ -162,6 +171,7 @@ export const DEFAULT_TRADING_RULES: TradingRules = { list: [] }
 /** The card types offered in "Add a rule", in the order the menu lists them. */
 export const ADDABLE_CARD_TYPES = [
   "ema",
+  "vwap",
   "line",
   "gridsOnExchange",
   "gridsInWallet",
@@ -176,6 +186,7 @@ export type AddableCardType = (typeof ADDABLE_CARD_TYPES)[number]
 
 export const RULE_CARD_TITLES: Record<RuleCardType, string> = {
   ema: "EMA",
+  vwap: "VWAP",
   line: "Price and a line",
   gridsOnExchange: "Grids on this exchange",
   gridsInWallet: "Grids in this wallet",
@@ -198,6 +209,8 @@ export function newRuleCard(type: AddableCardType): RuleCard {
         interval: "1w",
         reading: "now",
       }
+    case "vwap":
+      return { type, line: "day", check: "above", percent: 1 }
     case "line":
       return { type, line: null, position: "within", percent: 1 }
     case "gridsOnExchange":
@@ -496,6 +509,8 @@ export function describeRuleCard(card: RuleCard): string {
           ? `The last ${word} close is ${card.position} EMA ${card.period}`
           : `The whole last ${word} candle is ${card.position} EMA ${card.period}`
     }
+    case "vwap":
+      return describeVwapCard(card)
     case "line":
       return card.position === "within"
         ? `Price is within ${card.percent}% of ${lineCalled(card.line)}`
@@ -536,6 +551,8 @@ export function ruleCardLabel(card: RuleCard): string {
   switch (card.type) {
     case "ema":
       return `EMA ${card.period} on ${INTERVAL_LABELS[card.interval]} timeframe is ${card.position}${READING_WORDS[card.reading]}`
+    case "vwap":
+      return capitalised(describeVwapCard(card).replace(/^Price is /, ""))
     case "line":
       return card.position === "within"
         ? `Within ${card.percent}% of ${lineCalled(card.line)}`
@@ -615,6 +632,8 @@ export type RuleFacts = {
   gridsOnCoin: number
   positionsOnExchange: number
   candles: (interval: ChartInterval) => RuleBars
+  /** VWAP on this coin, with the chart's own settings. Missing is loading. */
+  vwap?: VwapFacts
   now: number
 }
 
@@ -687,6 +706,16 @@ export function emaCandleNeeds(rules: TradingRules): Map<ChartInterval, number> 
     }
   }
   return needs
+}
+
+/** The VWAP lines the switched-on rules read. Empty asks for no candles. */
+export function vwapRuleLines(rules: TradingRules): VwapLineId[] {
+  const cards = rules.list.filter((rule) => rule.on).flatMap((rule) => rule.cards)
+  return [
+    ...new Set(
+      cards.flatMap((card) => (card.type === "vwap" ? [card.line] : []))
+    ),
+  ]
 }
 
 function relation(price: number, line: number): "above" | "under" | "on" {
@@ -865,6 +894,8 @@ function judgeRuleCard(
   switch (card.type) {
     case "ema":
       return judgeEma(card, facts)
+    case "vwap":
+      return judgeVwap(card, facts.vwap, facts.price, facts.now)
     case "line":
       return judgeLine(card, facts)
     case "gridsOnExchange":

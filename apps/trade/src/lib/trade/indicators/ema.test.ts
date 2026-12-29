@@ -140,14 +140,14 @@ describe("the EMA indicator", () => {
   })
 
   it("asks a replay for enough earlier candles to settle the slow line", () => {
-    expect(emaIndicator.warmupBars?.({})).toBe(600)
+    expect(emaIndicator.warmupBars?.({}, "4h")).toBe(600)
     expect(
       emaIndicator.warmupBars?.({
         period20: 8,
         period50: 13,
         period200: 21,
         signalPair: "fast-medium",
-      })
+      }, "4h")
     ).toBe(39)
   })
 })

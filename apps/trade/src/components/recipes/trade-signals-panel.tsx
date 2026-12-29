@@ -1,7 +1,9 @@
+import * as React from "react"
 import {
   ActivityIcon,
   CandlestickChartIcon,
   CoinsIcon,
+  Loader2Icon,
   ShoppingCartIcon,
 } from "lucide-react"
 import {
@@ -10,6 +12,7 @@ import {
 } from "@/components/automations/inspector-card"
 import { TradeNumberField } from "@/components/recipes/trade-number-field"
 import { IndicatorRow } from "@/components/trade/indicator-fields"
+import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import {
   Select,
@@ -18,6 +21,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  getChartIndicatorsErrorMessage,
+  loadIndicatorSettings,
+} from "@/lib/api/trade/indicators"
 import type { AutomationNodeFieldsProps } from "@/lib/automations/node-descriptor"
 import {
   MAX_SIGNAL_CHASE_PCT,
@@ -39,6 +46,9 @@ import {
   signalIndicatorsOn,
   type IndicatorSettings,
 } from "@/lib/trade/indicators/registry"
+import type { IndicatorParams } from "@/lib/trade/indicators/contract"
+import { VWAP } from "@/lib/trade/indicators/vwap"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * The Signals step's settings.
@@ -48,6 +58,43 @@ import {
  * once. Only the indicators that can actually call a trade are listed: one that
  * merely draws would be a switch here that quietly does nothing.
  */
+
+/** Copies the chart's VWAP settings in once. Later changes there stay there. */
+function CopyChartVwap({ onCopy }: { onCopy: (params: IndicatorParams) => void }) {
+  const [busy, setBusy] = React.useState(false)
+  // Settings changed while the chart's were loading are not put back.
+  const copy = React.useRef(onCopy)
+  React.useEffect(() => {
+    copy.current = onCopy
+  }, [onCopy])
+
+  async function load() {
+    setBusy(true)
+    try {
+      const { indicators } = await loadIndicatorSettings()
+      copy.current(indicators[VWAP].params)
+    } catch (error) {
+      showErrorToast(getChartIndicatorsErrorMessage(error), {
+        label: "Try again",
+        onClick: () => void load(),
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={busy}
+      onClick={() => void load()}
+    >
+      {busy ? <Loader2Icon className="animate-spin" /> : null}
+      Copy my chart&rsquo;s settings
+    </Button>
+  )
+}
 
 export default function TradeSignalsFields({
   node,
@@ -107,7 +154,15 @@ export default function TradeSignalsFields({
             context={{
               zone: DEFAULT_TRADING_ZONE,
               interval: settings.interval,
+              trades: true,
             }}
+            action={
+              module.kind === VWAP ? (
+                <CopyChartVwap
+                  onCopy={(params) => setIndicator(VWAP, { params })}
+                />
+              ) : null
+            }
             idPrefix={`signals-${node.id}`}
             // The library describes what an indicator DRAWS, which is the right
             // sentence on a chart and the wrong one here. What matters on this

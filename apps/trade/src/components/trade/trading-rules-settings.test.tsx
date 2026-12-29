@@ -97,6 +97,30 @@ describe("the Trading rules tab", () => {
     expect(row?.textContent).toContain("Blocks")
   })
 
+  it("edits a VWAP condition, with a percent only when it asks how close", async () => {
+    const rule = (check: "above" | "within"): TradingRule => ({
+      ...GUARD,
+      cards: [{ type: "vwap", line: "week", check, percent: 1.5 }],
+    })
+    const percent = () => document.querySelector('input[id$="-percent"]')
+
+    await draw({ list: [rule("above")] })
+    expect(host.textContent).toContain("Price is above the week's VWAP")
+    await act(async () => button("Edit Weekly trend guard").click())
+    const labels = [...document.querySelectorAll('[role="combobox"]')].map(
+      (one) => one.textContent
+    )
+    expect(labels).toContain("Price is above")
+    expect(labels).toContain("the week's VWAP")
+    expect(percent()).toBeNull()
+
+    await act(async () => root.unmount())
+    root = createRoot(host)
+    await draw({ list: [rule("within")] })
+    await act(async () => button("Edit Weekly trend guard").click())
+    expect(percent()).not.toBeNull()
+  })
+
   it("says what a rule is for when there are none yet", async () => {
     await draw({ list: [] })
     expect(host.textContent).toContain("No rules yet.")

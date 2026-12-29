@@ -148,6 +148,11 @@ const JUST_WAITING: Record<string, string> = {
   // are about ONE coin — so none of them count towards the back-off, for the
   // same reason "no base yet" does not.
   SIGNAL_NONE_YET: "Waiting for an arrow",
+  SIGNAL_VWAP_WAITING: "Waiting for the candles VWAP is built from",
+  SIGNAL_VWAP_SHORT:
+    "This coin's candles don't go back to the start of the VWAP period yet",
+  SIGNAL_VWAP_NO_VOLUME:
+    "This coin has no recorded volume, so VWAP can't make arrows on it",
   SIGNAL_RAN_AWAY: "Price ran away before it could buy",
   EMA_GRID_HISTORY: "Waiting for 100 days of closed 4-hour candles",
   EMA_GRID_NONE: "Waiting for every wick to clear the 4-hour EMA",

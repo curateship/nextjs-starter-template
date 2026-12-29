@@ -597,8 +597,8 @@ describe("the price action indicator", () => {
   })
 
   it("asks a replay for the trend candles plus three", () => {
-    expect(priceActionIndicator.warmupBars?.({})).toBe(6)
-    expect(priceActionIndicator.warmupBars?.({ trendBars: 0 })).toBe(3)
-    expect(priceActionIndicator.warmupBars?.({ trendBars: 10 })).toBe(13)
+    expect(priceActionIndicator.warmupBars?.({}, "4h")).toBe(6)
+    expect(priceActionIndicator.warmupBars?.({ trendBars: 0 }, "4h")).toBe(3)
+    expect(priceActionIndicator.warmupBars?.({ trendBars: 10 }, "4h")).toBe(13)
   })
 })

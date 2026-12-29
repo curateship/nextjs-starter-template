@@ -78,6 +78,16 @@ trading chart that I must check off before I can place a trade".
   (`chart-history.ts` `groupCandles`). The chart reads three times N candles so
   the average has settled, and a coin with fewer than N closed candles says
   so: "EMA 50 needs 50 closed weekly candles. This coin has 30."
+- **VWAP.** Reads the day, week, month or 24-hour VWAP with the chart's own
+  settings, even while VWAP is off on the chart (`../charts/vwap-indicator.md`).
+  - Price is above it, under it, or within X% of it.
+  - Price is inside the near or the far bands, at the sizes set on the chart. As
+    a rule, "inside" is what stops an entry at a stretched price.
+  - It is rising or falling: higher or lower than 4 hours ago for the day and
+    24-hour lines, and than 24 hours ago for the week and month lines.
+  - It can't tell when the coin has no volume, the start of the period isn't
+    loaded, a stock's market is shut, or the line restarted less than those hours
+    ago. The reason is shown, and a Block rule doesn't block on it.
 - **Price and a line.** Price is within X% of the nearest line, or above,
   under or within X% of a line by its name. A name is matched on whichever
   coin is open, so one rule can mean "Weekly support" on BTC and on ETH. A
@@ -293,6 +303,10 @@ week per coin on screen. A week needs the store's older day bars. On a stock
 whose older history is still being filled, the weekly EMA can sit at "still
 loading" until the store answers.
 
+VWAP reads its own 15-minute candles once per coin, shared with the indicator,
+and again when the next one closes. Candles more than 40 minutes old count as
+late, and the condition can't tell.
+
 ## What is recorded
 
 A confirmed Warn entry carries the names of the rules it went against. A Long
@@ -351,7 +365,7 @@ shape over the list. Build rules here after the deploy, not before.
   (`ruleFacts`), runs the check in the three place handlers, and owns the Warn
   and Block windows. `unmet-rules-panel.tsx` is the red panel.
   `rules-watch-panel.tsx` is the Rules box. `use-rule-candles.ts` reads the EMA
-  candles. `last-order-memory.ts` remembers the last order per coin.
+  candles, and `use-chart-vwap.ts` VWAP's. `last-order-memory.ts` remembers the last order per coin.
 - `entry-rules-window.tsx` is the window before an entry: Block, notes to
   tick, and Warn. `rule-note-checklist.tsx` draws the boxes, and
   `note-ticks.ts` remembers the ticks per coin. Rules saved before notes

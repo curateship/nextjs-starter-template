@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { CandleBar } from "@/lib/protocols/contracts"
 import type { BacktestSpec } from "@/lib/trade/backtest/flow"
+import { tradeSignalsNode, type TradeSignalsSettings } from "@/lib/recipes/trade-signals"
 import { defaultDcaParams } from "@/lib/trade/dca"
+import { defaultIndicatorSettings } from "@/lib/trade/indicators/registry"
+import { VWAP } from "@/lib/trade/indicators/vwap"
 import type { CustomShellDb } from "@/server/db"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import { createBacktest } from "@/server/trade/backtest/store"
@@ -50,6 +53,9 @@ function shape(from: number, count: number, floor = 100): CandleBar[] {
   return out
 }
 
+/** The 15-minute candles of a market, for a run that trades on VWAP. */
+let quarters = new Map<string, CandleBar[]>()
+
 /** Markets that keep failing, to prove the worker eventually reports it. */
 const permanentFailures = new Set<string>()
 /** Markets that fail once with a rate limit before answering properly. */
@@ -90,12 +96,13 @@ vi.mock("@/server/protocols/registry", async (importOriginal) => ({
   getProtocol: () => ({
     id: "hyperliquid",
     markets: {
-      intervalMs: () => FOUR_HOURS,
+      intervalMs: (interval: string) =>
+        interval === "15m" ? 900_000 : FOUR_HOURS,
       roundPx: (px: number) => px,
       history: async (
         _network: string,
         marketId: string,
-        _interval: string,
+        interval: string,
         from: number,
         to: number
       ) => {
@@ -117,7 +124,8 @@ vi.mock("@/server/protocols/registry", async (importOriginal) => ({
           // slow down: instant, for every market, until the hold passes.
           throw new Error("EXCHANGE_BUSY")
         }
-        return (history.get(marketId) ?? []).filter(
+        const all = interval === "15m" ? quarters : history
+        return (all.get(marketId) ?? []).filter(
           (bar) => bar.openTime >= from && bar.openTime < to
         )
       },
@@ -136,6 +144,11 @@ vi.mock("@/server/protocols/registry", async (importOriginal) => ({
         ),
     },
   }),
+}))
+
+// VWAP asks it whether a market is a stock.
+vi.mock("@/server/protocols/market-catalog", () => ({
+  loadRawMarketCatalog: async () => ({ rows: [] }),
 }))
 
 vi.mock("@/server/trade/market-rules", () => ({
@@ -197,6 +210,8 @@ function specOf(marketKeys: string[]): BacktestSpec {
   }
 }
 
+const defaultSignals = () => tradeSignalsNode.createSettings() as TradeSignalsSettings
+
 let client: PGlite
 let db: CustomShellDb
 let userId: string
@@ -218,6 +233,7 @@ beforeEach(async () => {
   ;({ client, db } = await createTestDatabase())
   userId = (await insertUser(db)).id
   history = new Map()
+  quarters = new Map()
   permanentFailures.clear()
   rateLimitOnce.clear()
   dukascopyRefuses.clear()
@@ -562,6 +578,72 @@ describe("a run the worker picks up", () => {
     // Thirty days of four-hour candles, and not a bar more.
     expect(equity.length).toBeLessThanOrEqual((30 * 24) / 4)
     expect(equity.length).toBeGreaterThan(100)
+  })
+
+  it("trades on VWAP crosses, and says which coins had candles too late", async () => {
+    const priceAt = (time: number) => 100 + 2 * Math.sin(time / (9 * 3_600_000))
+    const waves = (from: number, step: number): CandleBar[] =>
+      Array.from({ length: Math.floor((START - from) / step) }, (_, index) => {
+        const openTime = from + index * step
+        const open = priceAt(openTime)
+        const close = priceAt(openTime + step)
+        return {
+          openTime,
+          open,
+          high: Math.max(open, close) + 1,
+          low: Math.min(open, close) - 1,
+          close,
+          volume: 1_000,
+        }
+      })
+    const day = 24 * 3_600_000
+    for (const [coin, days] of [["AAA", 40], ["LATE", 5]] as const) {
+      history.set(coin, waves(START - 120 * day, FOUR_HOURS))
+      quarters.set(coin, waves(START - days * day, 900_000))
+    }
+    const spec = specOf(["hyperliquid:mainnet:AAA", "hyperliquid:mainnet:LATE"])
+    const indicators = defaultIndicatorSettings()
+    indicators[VWAP] = {
+      ...indicators[VWAP],
+      on: true,
+      params: { secondClose: false, skipQuiet: false, skipStart: false, byPercent: false },
+    }
+    const { groupId } = await createBacktest(
+      userId,
+      {
+        automationId: "flow-1",
+        automationName: "My strategy",
+        spec: {
+          ...spec,
+          strategy: {
+            kind: "signals" as const,
+            signals: {
+              ...defaultSignals(),
+              indicators,
+            },
+          },
+        },
+        now: START,
+      },
+      db
+    )
+    expect(await tickUntilDone(groupId)).not.toBeNull()
+
+    const [group] = await db
+      .select()
+      .from(tradeBacktestGroups)
+      .where(eq(tradeBacktestGroups.id, groupId))
+    const rows = await db
+      .select()
+      .from(tradeBacktests)
+      .where(eq(tradeBacktests.groupId, groupId))
+    const tradesOf = (symbol: string) =>
+      rows.find((row) => row.symbol === symbol)?.trades?.length ?? 0
+    expect(tradesOf("AAA")).toBeGreaterThan(tradesOf("LATE"))
+    expect(tradesOf("LATE")).toBeGreaterThan(0)
+    expect(group.summary?.warnings.join(" ")).toContain(
+      "1 of 2 coins have 15-minute candles for only part of this window: LATE."
+    )
   })
 
   it("fetches each coin's history once, however many passes it takes", async () => {

@@ -5,6 +5,7 @@ import { IndicatorSettingsCards } from "@/components/trade/indicator-fields"
 import { TrendLineFolders } from "@/components/trade/trend-line-folders"
 import type { ChartIndicators } from "@/components/trade/use-indicators"
 import { useTrendLineFolders } from "@/components/trade/use-trend-line-folders"
+import { useVwapCandles } from "@/components/trade/use-vwap-candles"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -52,6 +53,13 @@ import {
   indicatorsOn,
 } from "@/lib/trade/indicators/registry"
 import { TREND_LINES, trendLinesOffNote } from "@/lib/trade/indicators/trend-lines"
+import {
+  VWAP,
+  VWAP_SETUPS,
+  readVwapSettings,
+  vwapChartLines,
+  vwapNotes,
+} from "@/lib/trade/indicators/vwap"
 
 function IndicatorMark({
   module,
@@ -309,6 +317,65 @@ function TrendLinesDialog({
   )
 }
 
+/** The buttons that fill the whole window in at once. */
+function VwapSetups({
+  onPick,
+}: {
+  onPick: (params: IndicatorParams) => void
+}) {
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>Setups</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Fills in the settings below. Nothing changes on the chart until you
+          save.
+        </p>
+      </CardHeader>
+      <CardContent className="flex flex-wrap gap-2">
+        {VWAP_SETUPS.map((setup) => (
+          <Tooltip key={setup.id}>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onPick(setup.params)}
+              >
+                {setup.label}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">{setup.hint}</TooltipContent>
+          </Tooltip>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** VWAP's settings, with the reason a line that is on isn't on this chart. */
+function VwapDialog({
+  marketKey,
+  ...props
+}: IndicatorDialogProps & { marketKey: MarketKey | null }) {
+  const { interval } = props.context
+  const load = useVwapCandles(marketKey, interval, null)
+  const { on, params: saved } = props.indicators.settings[VWAP]
+  const asked = on
+    ? vwapChartLines(readVwapSettings(saved), interval)
+    : []
+  // With nothing asked for, nothing is loading.
+  const loaded = marketKey && asked.length > 0 ? load : null
+  return (
+    <IndicatorDialog
+      {...props}
+      notesOf={(params) =>
+        vwapNotes(params, interval, loaded, asked)
+      }
+      before={(fill) => <VwapSetups onPick={fill} />}
+    />
+  )
+}
+
 function IndicatorDialog({
   module,
   indicators,
@@ -316,12 +383,15 @@ function IndicatorDialog({
   open,
   onOpenChange,
   notesOf,
+  before,
   after,
   onSave,
   onReset,
 }: IndicatorDialogProps & {
   /** Sentences about these settings, said above the cards. */
   notesOf?: (params: IndicatorParams) => string[]
+  /** A card above the others, which can fill the settings in. */
+  before?: (fill: (params: IndicatorParams) => void) => React.ReactNode
   after?: Record<string, React.ReactNode>
   /** Saves and resets what the settings themselves can't hold. */
   onSave?: () => void
@@ -359,6 +429,9 @@ function IndicatorDialog({
                 {note}
               </p>
             ))}
+            {before?.((params) =>
+              setDraft((current) => ({ ...current, ...params }))
+            )}
             {module.kind === "ema" ? (
               <EmaSettingsCards
                 draft={draft}
@@ -512,6 +585,11 @@ export function IndicatorsMenu({
           context,
           open: true,
           onOpenChange: (open) => setEditing(open ? module.kind : null),
+        }
+        if (module.kind === VWAP) {
+          return (
+            <VwapDialog key={module.kind} {...props} marketKey={marketKey} />
+          )
         }
         return module.kind === TREND_LINES && marketKey ? (
           <TrendLinesDialog

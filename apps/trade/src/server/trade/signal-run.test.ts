@@ -6,6 +6,7 @@ import type { CandleBar } from "@/lib/protocols/contracts"
 import type { TradeFlowRunSpec } from "@/lib/trade/flow-run"
 import { defaultIndicatorSettings } from "@/lib/trade/indicators/registry"
 import type { SignalPlan } from "@/lib/trade/signal-order"
+import { vwapReading, vwapTracks } from "@/lib/trade/vwap"
 import type { TradeWallet } from "@/lib/trade/wallets"
 import { type CustomShellDb } from "@/server/db"
 import {
@@ -76,6 +77,11 @@ vi.mock("@/server/protocols/registry", async (importOriginal) => ({
     },
     account: { fetch: async () => null },
   }),
+}))
+
+const loadVwapForRun = vi.fn()
+vi.mock("@/server/trade/vwap-candles", () => ({
+  loadVwapForRun: (input: unknown) => loadVwapForRun(input),
 }))
 
 const { advanceSignalFlow, resetCandlePacing, workingSignals } =
@@ -342,6 +348,98 @@ describe("acting on an arrow", () => {
     // The same shape, one bar later: now it has closed, and the arrow counts.
     candles = shaped(false)
     expect((await pass()).did).toBe("opened")
+  })
+
+  it("waits and says why while VWAP's candles can't be read", async () => {
+    const strategy = spec().strategy
+    if (strategy.kind !== "signals") throw new Error("Not a signals run")
+    const withVwap = {
+      strategy: {
+        ...strategy,
+        indicators: {
+          ...strategy.indicators,
+          vwap: { ...strategy.indicators.vwap, on: true },
+        },
+      },
+    }
+
+    // The base's buy is a few candles old, and VWAP may have sold since.
+    loadVwapForRun.mockRejectedValueOnce(new Error("EXCHANGE_BUSY"))
+    expect(await pass(withVwap)).toEqual({
+      did: "nothing",
+      marketKey: BTC,
+      reason: "SIGNAL_VWAP_WAITING",
+    })
+    // Candles that end before the newest closed one are late.
+    loadVwapForRun.mockResolvedValueOnce({
+      reading: { through: now - 1 },
+      source: "stored",
+    })
+    expect((await pass(withVwap)).did).toBe("nothing")
+    expect(await signalRows()).toHaveLength(0)
+
+    // A coin with no volume has no VWAP to wait for, so the base trades alone.
+    loadVwapForRun.mockResolvedValueOnce({ reading: null, source: "recorded" })
+    expect((await pass(withVwap)).did).toBe("opened")
+  })
+
+  it("opens a trade on a VWAP cross, stamped with the candle that crossed", async () => {
+    const strategy = spec().strategy
+    if (strategy.kind !== "signals") throw new Error("Not a signals run")
+    const indicators = defaultIndicatorSettings()
+    indicators.vwap = {
+      ...indicators.vwap,
+      on: true,
+      params: {
+        secondClose: false,
+        skipQuiet: false,
+        skipStart: false,
+        byPercent: true,
+      },
+    }
+    // Closes sit under 100 until the newest closed candle, which ends above.
+    candles = Array.from({ length: 6 }, (_, index) => ({
+      openTime: now - (6 - index) * BAR,
+      open: 99,
+      high: 103,
+      low: 98,
+      close: index === 5 ? 102 : 99,
+      volume: 1,
+    }))
+    const quarter = 15 * 60_000
+    const from = now - 3 * 24 * HOUR
+    const base = {
+      bars: Array.from({ length: (now - from) / quarter }, (_, index) => ({
+        openTime: from + index * quarter,
+        high: 100,
+        low: 100,
+        close: 100,
+        volume: 1,
+      })),
+      barMs: quarter,
+      loadedFrom: from,
+      through: now,
+      fine: null,
+      stock: false,
+      source: "stored" as const,
+    }
+    loadVwapForRun.mockImplementationOnce(async ({ opens, settings }) => ({
+      reading: vwapReading(
+        opens,
+        "4h",
+        base,
+        vwapTracks(base, settings.maths, ["day"])
+      ),
+      source: "stored",
+      short: false,
+    }))
+
+    expect(await pass({ strategy: { ...strategy, indicators } })).toEqual({
+      did: "opened",
+      marketKey: BTC,
+      at: now - BAR,
+    })
+    expect((await signalRows())[0].plan).toMatchObject({ signalAt: now - BAR })
   })
 
   it("does nothing at all when no indicator is switched on", async () => {

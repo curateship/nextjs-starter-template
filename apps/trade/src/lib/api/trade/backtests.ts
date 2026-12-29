@@ -5,11 +5,14 @@ import { z } from "zod"
 import {
   CANDLE_INTERVALS,
   parseMarketKey,
+  type CandleBar,
   type MarketCategory,
+  type MarketKey,
   type MarketRow,
 } from "@/lib/protocols/contracts"
 import type {
   BacktestListRow,
+  BacktestSpecSnapshot,
   BacktestTrade,
 } from "@/lib/trade/backtest/result"
 import { emptyTradePanelLayouts } from "@/lib/trade/panel-layout"
@@ -18,6 +21,9 @@ import {
   pairTradesFromStored,
 } from "@/lib/trade/backtest/result"
 import type { BacktestRunTrade } from "@/lib/trade/backtest/graph"
+import { intervalMs } from "@/lib/trade/chart-history"
+import { indicatorWarmupBars } from "@/lib/trade/indicators/registry"
+import { VWAP, readVwapSettings } from "@/lib/trade/indicators/vwap"
 import { userGet, userPost } from "@/server/guards"
 import { db } from "@/server/db"
 import { loadStoredCandles } from "@/server/trade/candle-store"
@@ -30,6 +36,7 @@ import { listBacktests, readBacktestGroup } from "@/server/trade/backtest/store"
 import { getProtocol, listProtocols } from "@/server/protocols/registry"
 import { loadRawMarketCatalog } from "@/server/protocols/market-catalog"
 import { resolveHistorySource } from "@/server/trade/history-source"
+import { backtestVwap } from "@/server/trade/vwap-candles"
 import { tradeBacktestGroups, tradeBacktests } from "@/server/trade/schema"
 
 import { createErrorMessage } from "../error-message"
@@ -292,6 +299,41 @@ async function readRunSpec(userId: string, groupId: string) {
   return group?.spec ?? null
 }
 
+/** VWAP at each candle, for a run that traded on it. */
+async function readRunVwap(
+  spec: BacktestSpecSnapshot,
+  marketKey: string,
+  source: string,
+  bars: readonly CandleBar[]
+) {
+  if (spec.strategy.kind !== "signals") return null
+  const state = spec.strategy.indicators[VWAP]
+  if (!state?.on) return null
+  const back =
+    indicatorWarmupBars(spec.strategy.indicators, spec.interval) *
+    intervalMs(spec.interval)
+  // The run read these before its window too, and its first arrows need them.
+  const before = await loadStoredCandles(
+    source,
+    spec.interval,
+    spec.from - back,
+    spec.from
+  )
+  const found = await backtestVwap({
+    marketKey: marketKey as MarketKey,
+    source: source as MarketKey,
+    interval: spec.interval,
+    bars: [...before, ...bars],
+    settings: readVwapSettings(state.params),
+    to: spec.to,
+  })
+  if (!found) return null
+  return {
+    ...found.reading,
+    before: before.map(({ openTime, close }) => ({ openTime, close })),
+  }
+}
+
 /**
  * One coin's trades and the candles behind them — what the chart draws.
  *
@@ -317,6 +359,14 @@ const readBacktestCoinFn = createServerFn({ method: "GET" })
         )
       )
 
+    const source =
+      (await resolveHistorySource(data.marketKey)) ?? data.marketKey
+    const bars = await loadStoredCandles(
+      source,
+      spec.interval,
+      spec.from,
+      spec.to
+    )
     const matching = spec.strategy.kind === "emaGrid" ? "grid" : "fifo"
     const storedFills = row?.fills ?? []
     return {
@@ -334,12 +384,8 @@ const readBacktestCoinFn = createServerFn({ method: "GET" })
       fills: fillMarksFromStored(storedFills, matching),
       interval: spec.interval,
       // Under the coin's history source, which is where the run read them.
-      bars: await loadStoredCandles(
-        (await resolveHistorySource(data.marketKey)) ?? data.marketKey,
-        spec.interval,
-        spec.from,
-        spec.to
-      ),
+      bars,
+      vwap: await readRunVwap(spec, data.marketKey, source, bars),
     }
   })
 

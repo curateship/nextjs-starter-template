@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm"
 import { performance } from "node:perf_hooks"
 
-import { parseMarketKey } from "@/lib/protocols/contracts"
+import { parseMarketKey, type MarketKey } from "@/lib/protocols/contracts"
 import { historySourceFor } from "@/lib/protocols/history-source"
 import { COIN_LOADED_PROGRESS } from "@/lib/trade/backtest/progress"
 import { firstOpenAtOrAfter } from "@/lib/trade/candle-window"
@@ -33,6 +33,13 @@ import {
   indicatorSettingsSchema,
   indicatorWarmupBars,
 } from "@/lib/trade/indicators/registry"
+import {
+  VWAP,
+  readVwapSettings,
+  type VwapSettings,
+} from "@/lib/trade/indicators/vwap"
+import { VWAP_BASE_INTERVAL } from "@/lib/trade/vwap"
+import { backtestVwap, backtestVwapFrom } from "@/server/trade/vwap-candles"
 import { db } from "@/server/db"
 import { createBarZoom } from "./zoom"
 import {
@@ -170,12 +177,20 @@ async function mapInBatches<Input, Output>(
 function signalWarmupCount(spec: BacktestSpecSnapshot): number {
   if (spec.strategy.kind !== "signals") return 0
   return indicatorWarmupBars(
-    indicatorSettingsSchema.parse(spec.strategy.indicators)
+    indicatorSettingsSchema.parse(spec.strategy.indicators),
+    spec.interval
   )
 }
 
 function signalWarmupFrom(spec: BacktestSpecSnapshot): number {
   return spec.from - signalWarmupCount(spec) * INTERVAL_MS[spec.interval]
+}
+
+/** The run's VWAP settings, or null when VWAP makes none of its trades. */
+function runVwapSettings(spec: BacktestSpecSnapshot): VwapSettings | null {
+  if (spec.strategy.kind !== "signals") return null
+  const state = indicatorSettingsSchema.parse(spec.strategy.indicators)[VWAP]
+  return state?.on ? readVwapSettings(state.params) : null
 }
 
 /** EMA Grid needs the full 600-bar confidence window before the test begins. */
@@ -429,6 +444,15 @@ async function loadOneCoin(
     if (signalFrom < spec.from) {
       await ensureCandleCoverage(source, spec.interval, signalFrom, spec.from)
     }
+    const vwap = runVwapSettings(spec)
+    if (vwap) {
+      await ensureCandleCoverage(
+        source,
+        VWAP_BASE_INTERVAL,
+        backtestVwapFrom(vwap, signalFrom),
+        spec.to
+      )
+    }
     // Stocks have no funding on Dukascopy. The run says so on its result
     // rather than recording a missing stretch nobody could have filled.
     if (sourceHasFunding(source)) {
@@ -531,6 +555,8 @@ async function walkAndSave(claimed: ClaimedGroup): Promise<void> {
   const skipped: BacktestSkip[] = []
   /** Coins whose source settles no funding, so the result can say so. */
   const fundingNotCounted: string[] = []
+  const vwapSettings = runVwapSettings(spec)
+  const vwapNotes: VwapNotes = { broker: [], late: [] }
 
   // The engine's own price rounding and bar clock come from one protocol.
   // Every history source here rounds nothing, so the first coin's is as good
@@ -600,15 +626,34 @@ async function walkAndSave(claimed: ClaimedGroup): Promise<void> {
           }
         }
 
+        const bars =
+          windowBars ?? baseBars.slice(firstOpenAtOrAfter(baseBars, spec.from))
+        const vwap = vwapSettings
+          ? await backtestVwap({
+              marketKey: coin.marketKey as MarketKey,
+              source: source as MarketKey,
+              interval: spec.interval,
+              bars: [...warmupBars, ...bars],
+              settings: vwapSettings,
+              to: spec.to,
+            })
+          : null
+        if (vwap) {
+          if (ref.protocol === "dukascopy") vwapNotes.broker.push(coin.symbol)
+          const testedFrom = bars[0]?.openTime ?? spec.from
+          if (vwap.loadedFrom > testedFrom + DAY_MS) {
+            vwapNotes.late.push(coin.symbol)
+          }
+        }
+
         return {
           coin: {
             marketKey: coin.marketKey,
             symbol: coin.symbol,
             rules,
             warmupBars,
-            bars:
-              windowBars ??
-              baseBars.slice(firstOpenAtOrAfter(baseBars, spec.from)),
+            vwap: vwap?.reading,
+            bars,
             baseBars,
             funding,
           },
@@ -709,8 +754,19 @@ async function walkAndSave(claimed: ClaimedGroup): Promise<void> {
     outcome,
     zoom.coinsWithoutMinutes(),
     preparation,
-    fundingNotCounted.sort()
+    fundingNotCounted.sort(),
+    vwapNotes
   )
+}
+
+const DAY_MS = 86_400_000
+
+/** What the result has to say about the coins VWAP traded, by symbol. */
+type VwapNotes = {
+  /** Read from Dukascopy's candles and volume, not the exchange's. */
+  broker: string[]
+  /** Their 15m candles start after the run does. */
+  late: string[]
 }
 
 type Outcome = Awaited<ReturnType<typeof runBacktest>>
@@ -726,7 +782,8 @@ async function finish(
   withoutMinutes: readonly string[] = [],
   preparation?: BacktestPreparation,
   /** Coins whose history source settles no funding, by symbol. */
-  fundingNotCounted: readonly string[] = []
+  fundingNotCounted: readonly string[] = [],
+  vwapNotes: VwapNotes = { broker: [], late: [] }
 ): Promise<void> {
   const { userId, groupId, spec } = claimed
 
@@ -923,7 +980,8 @@ async function finish(
     coins,
     outcome,
     skipped,
-    withoutMinutes
+    withoutMinutes,
+    vwapNotes
   )
 
   const summary: BacktestSummary = {
@@ -1011,6 +1069,12 @@ async function finish(
   await replaceUnnamedRuns(userId, claimed.automationId, groupId)
 }
 
+/** The first five, then how many more. */
+function namesOf(symbols: readonly string[]): string {
+  const more = symbols.length - 5
+  return `${symbols.slice(0, 5).join(", ")}${more > 0 ? ` and ${more} more` : ""}`
+}
+
 /**
  * What makes this result less believable, in plain words.
  *
@@ -1023,7 +1087,8 @@ async function credibilityWarnings(
   coins: readonly BacktestCoin[],
   outcome: Outcome | null,
   skipped: readonly BacktestSkip[],
-  withoutMinutes: readonly string[] = []
+  withoutMinutes: readonly string[],
+  vwapNotes: VwapNotes
 ): Promise<string[]> {
   const warnings: string[] = []
 
@@ -1077,6 +1142,17 @@ async function credibilityWarnings(
     const names = withoutMinutes.map((marketKey) => marketKey.split(":").pop())
     warnings.push(
       `${withoutMinutes.length} of ${coins.length} coins had no minute prices: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}. Their busy candles were read as one straight move rather than what really happened inside them.`
+    )
+  }
+
+  if (vwapNotes.broker.length > 0) {
+    warnings.push(
+      `VWAP on ${namesOf(vwapNotes.broker)} was built from Dukascopy's candles and volume. The live chart uses the exchange's own, so its line and arrows differ.`
+    )
+  }
+  if (vwapNotes.late.length > 0) {
+    warnings.push(
+      `${vwapNotes.late.length} of ${coins.length} coins have 15-minute candles for only part of this window: ${namesOf(vwapNotes.late)}. VWAP made no trades on them before those candles start.`
     )
   }
 
