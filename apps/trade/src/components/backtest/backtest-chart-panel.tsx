@@ -40,6 +40,7 @@ import { DEFAULT_CHART_OPTIONS } from "@/lib/trade/chart-options"
 import { baseDashes } from "@/lib/trade/indicators/base"
 import { emaIndicator } from "@/lib/trade/indicators/ema"
 import { indicatorPaint } from "@/lib/trade/indicators/registry"
+import type { VwapReading } from "@/lib/trade/vwap"
 import type { ChartToolbarPosition } from "@/lib/trade/panel-layout"
 
 import type { BacktestCoinRow } from "./backtest-run-page"
@@ -65,6 +66,7 @@ export function BacktestChartPanel({
   coins,
   openCoin,
   bars,
+  vwap,
   fills,
   trades,
   focusTrade,
@@ -89,6 +91,8 @@ export function BacktestChartPanel({
   coins: readonly BacktestCoinRow[]
   openCoin: string | null
   bars: readonly CandleBar[]
+  /** VWAP at each candle, when the run traded on it. */
+  vwap: VwapReading | null
   fills: readonly BacktestFillMark[]
   /** Every round trip on this coin — where the picked trade's ladder-mates are found. */
   trades: readonly BacktestTrade[]
@@ -171,6 +175,8 @@ export function BacktestChartPanel({
       return indicatorPaint(spec.strategy.indicators, [...bars], {
         zone: DEFAULT_CHART_OPTIONS.zone,
         interval: spec.interval,
+        vwap,
+        trades: true,
       })
     }
     if (spec.strategy.kind === "emaGrid") {
@@ -199,7 +205,7 @@ export function BacktestChartPanel({
       marks: [],
       boxes: [],
     }
-  }, [bars, spec])
+  }, [bars, spec, vwap])
 
   /**
    * Where the chart sits when a trade is picked: zoomed to that round trip,

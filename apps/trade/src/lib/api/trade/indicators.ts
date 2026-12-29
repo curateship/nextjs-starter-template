@@ -50,3 +50,8 @@ export const getIndicatorsErrorMessage = createErrorMessage(
   {},
   "That indicator setting was not saved. The chart is still showing it, but it will be back to how it was after a reload."
 )
+
+export const getChartIndicatorsErrorMessage = createErrorMessage(
+  {},
+  "Your chart's settings did not load. Nothing here was changed."
+)

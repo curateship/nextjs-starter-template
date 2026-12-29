@@ -38,6 +38,7 @@ import {
   type IndicatorSettings,
 } from "@/lib/trade/indicators/registry"
 import { ascending, lastClosedIndex } from "@/lib/trade/candle-window"
+import type { VwapReading } from "@/lib/trade/vwap"
 import {
   isMarketable,
   liquidationPx,
@@ -415,6 +416,8 @@ export type BacktestCoin = {
    * over a short window, nothing at all, while still printing a result.
    */
   warmupBars?: readonly CandleBar[]
+  /** VWAP at each warm-up and window candle, when the run trades on it. */
+  vwap?: VwapReading | null
   /** Historical settlements inside the run window, oldest first. */
   funding: readonly FundingRate[]
 }
@@ -916,10 +919,11 @@ export async function runBacktest(
       // on the strength of something that happened before it.
       const walked = ascending(coin.bars)
       const first = walked[0]?.openTime ?? input.from
-      const called = indicatorSignals(signals.indicators, [
-        ...ascending(coin.warmupBars ?? []),
-        ...walked,
-      ])
+      const called = indicatorSignals(
+        signals.indicators,
+        [...ascending(coin.warmupBars ?? []), ...walked],
+        coin.vwap
+      )
       signalsPerCoin.set(
         coin.marketKey,
         called.filter((one) => one.time >= first)

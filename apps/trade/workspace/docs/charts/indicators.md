@@ -51,6 +51,8 @@ switched on in a round count.
   picked line and switches off the paint tools until drawings are shown again.
   The bin still appears when hidden drawings exist because clearing and hiding
   are different actions.
+- **Every indicator's arrow is one size,** 14 pixels wide and 12 tall, with a thin
+  outline in the background color so it shows over a candle of the same color.
 - **Switches in the Indicators dropdown take effect at once.** Settings inside
   either window stay in a draft until **Save changes** is pressed. A save that
   does not land is said in a toast and does not undo what is already on the
@@ -59,8 +61,12 @@ switched on in a round count.
   chart underneath still pans, zooms and shows its crosshair straight through
   it, and a drawn line or a stop sitting under a dash is still what the pointer
   finds. It also draws first, so nothing somebody put on the chart themselves
-  ever ends up behind it. Trend lines are the exception. They have a layer of
-  their own, and a click on one opens its window.
+  ever ends up behind it. Trend lines and VWAP's past levels are the exceptions.
+  They have layers of their own, and a click on one opens its window.
+- **A line can carry a name tag** at its right end, with its price. The tag moves
+  up or down when an order's label or another tag is in the way.
+- **A setting that does nothing right now is hidden**, such as VWAP's band sizes
+  while its bands are off.
 - **Levels are worked out from closed candles only.** The bar the feed is still
   filling in cannot confirm a level anyway, and redoing every level on every
   tick would be work for an answer that cannot have changed.
@@ -103,5 +109,6 @@ this one pass.
 `ema-indicator.md`, the opening range is in `opening-range-indicator.md`, and
 Price action, which marks eighteen candle patterns with an arrow each, is in
 `price-action-indicator.md`. Trend lines, which code draws and the server keeps,
-are in `trend-lines-indicator.md`. Base, EMA and Price action can call trades,
-so those three are the ones the automation Signals step offers.
+are in `trend-lines-indicator.md`, and VWAP is in `vwap-indicator.md`. Base, EMA,
+Price action and VWAP can call trades, so those four are the ones the automation
+Signals step offers. VWAP starts off there, because nobody has tested it.

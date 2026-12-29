@@ -44,6 +44,8 @@ const DRAG_SLOP = 3
 const WICK_SNAP_RADIUS = 8
 /** The highs and lows the Trend lines code found pull from further away. */
 const CODE_SNAP_RADIUS = 16
+/** A flat level pulls from above and below only, all the way along it. */
+const LEVEL_SNAP_DISTANCE = 8
 /**
  * A still touch held this long switches snapping off for a drawing in
  * progress, and on a line already there opens its window. The same numbers
@@ -159,6 +161,23 @@ function nearestCodePoint(
     if (distance > away) continue
     nearest = point
     away = distance
+  }
+  return nearest
+}
+
+/** The closest flat level, at the pointer's own time. */
+function nearestFlatLevel(
+  prices: readonly number[],
+  pointer: ScreenPoint,
+  surface: ChartSurface
+): WickTip | null {
+  let nearest: WickTip | null = null
+  let away = LEVEL_SNAP_DISTANCE
+  for (const price of prices) {
+    const y = surface.yOf(price)
+    if (y === null || Math.abs(y - pointer.y) > away) continue
+    away = Math.abs(y - pointer.y)
+    nearest = { time: surface.timeAt(pointer.x), price, x: pointer.x, y }
   }
   return nearest
 }
@@ -597,6 +616,7 @@ function ArmedBell({ at }: { at: ScreenPoint }) {
 }
 
 const NO_POINTS: readonly DrawingPoint[] = []
+const NO_PRICES: readonly number[] = []
 
 export const PaintLayer = React.memo(function PaintLayer({
   surface,
@@ -620,6 +640,7 @@ export const PaintLayer = React.memo(function PaintLayer({
   extendNewLines = true,
   onExtendPreference,
   codePoints = NO_POINTS,
+  snapPrices = NO_PRICES,
 }: {
   surface: ChartSurface
   candles: readonly CandleBar[]
@@ -669,6 +690,8 @@ export const PaintLayer = React.memo(function PaintLayer({
    * in hand. Shown as small dots, and a new line's ends snap to them first.
    */
   codePoints?: readonly DrawingPoint[]
+  /** Flat levels an indicator draws, which a line snaps to before a wick. */
+  snapPrices?: readonly number[]
 }) {
   const svgRef = React.useRef<SVGSVGElement>(null)
   const plotClipId = React.useId()
@@ -765,7 +788,10 @@ export const PaintLayer = React.memo(function PaintLayer({
     const price = surface.priceAt(local.y)
     if (price === null) return null
     const raw = { time: surface.timeAt(local.x), price }
-    const codeTip = skipSnap ? null : nearestCodePoint(codeTips, local)
+    const codeTip = skipSnap
+      ? null
+      : (nearestCodePoint(codeTips, local) ??
+        nearestFlatLevel(snapPrices, local, surface))
     if (codeTip) {
       return {
         local,
@@ -934,7 +960,7 @@ export const PaintLayer = React.memo(function PaintLayer({
     if (!grab.moved && !apart(reading.local, grab.from)) return
     const shape =
       reading.snap && grab.original.kind === "level"
-        ? { kind: "level" as const, price: reading.snap.price }
+        ? { ...grab.original, price: reading.snap.price }
         : dragged(grab, reading.point)
     setSnapTip(reading.snap)
     setGrab({ ...grab, shape, moved: true })
@@ -955,7 +981,7 @@ export const PaintLayer = React.memo(function PaintLayer({
       grab.moved || (reading !== null && apart(reading.local, grab.from))
     const shape = reading
       ? reading.snap && grab.original.kind === "level"
-        ? { kind: "level" as const, price: reading.snap.price }
+        ? { ...grab.original, price: reading.snap.price }
         : dragged(grab, reading.point)
       : grab.shape
     // A press that never travelled was a click to pick the line out, and

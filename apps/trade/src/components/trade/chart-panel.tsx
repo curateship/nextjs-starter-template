@@ -58,6 +58,9 @@ import {
 } from "@/components/trade/entry-rules-window"
 import { clearNoteTicks, noteTicksOf } from "@/components/trade/note-ticks"
 import { TrendLineLayer } from "@/components/trade/trend-line-layer"
+import { VwapLevelLayer } from "@/components/trade/vwap-level-layer"
+import type { ChartTag } from "@/components/trade/chart-tags"
+import { useChartVwap } from "@/components/trade/use-chart-vwap"
 import { useTrendLines } from "@/components/trade/use-trend-lines"
 import { useRuleCandles } from "@/components/trade/use-rule-candles"
 import {
@@ -166,6 +169,7 @@ import {
   checkTradingRules,
   emaCandleNeeds,
   notesToTick,
+  vwapRuleLines,
   type RuleEntry,
   type RuleFacts,
   type TradingRules,
@@ -181,6 +185,7 @@ import {
   readTrendLineSettings,
   TREND_LINES,
 } from "@/lib/trade/indicators/trend-lines"
+import { VWAP } from "@/lib/trade/indicators/vwap"
 import { trendLineTurns } from "@/lib/trade/trend-lines"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -984,6 +989,52 @@ export function ChartPanel({
     ruleCandleNeeds
   )
 
+  // The candles on screen right now: an answer whose tag does not match what
+  // is wanted belongs to a market that was switched away from, and is not one.
+  //
+  // A chart this browser has already drawn stands in until the fresh answer
+  // lands — same render as the click, no shimmer, no settle wait. The live
+  // feed keeps the forming bar moving either way, so the hand-off from
+  // remembered bars to fresh ones is invisible.
+  const fetched = React.useMemo(() => {
+    if (answer && answer.key === wanted) return answer
+    const remembered = wanted ? drawnCharts.get(wanted) : undefined
+    return remembered
+      ? { key: wanted as string, candles: remembered, error: null }
+      : null
+  }, [answer, wanted])
+  useEffectBeforePaint(() => {
+    fetchedBars.current = fetched?.candles ?? []
+  }, [fetched])
+  const current = React.useMemo(
+    () =>
+      fetched && shownKey
+        ? {
+            key: shownKey,
+            candles: groupedAs
+              ? groupCandles(fetched.candles, groupedAs)
+              : fetched.candles,
+            error: fetched.error,
+          }
+        : null,
+    [fetched, shownKey, groupedAs]
+  )
+
+  // VWAP has candles of its own, which the indicator and a rule share.
+  const vwapRules = React.useMemo(
+    () => (rulesApply ? vwapRuleLines(tradingRules) : []),
+    [rulesApply, tradingRules]
+  )
+  const vwap = useChartVwap({
+    marketKey: selectedKey,
+    interval,
+    state: indicators[VWAP],
+    ruleLines: vwapRules,
+    candles: current?.candles ?? NO_CANDLES,
+    drawings: paint.drawings,
+  })
+  const vwapFacts = vwap.facts
+
   /**
    * What the rule conditions read, straight off what is on screen: the lines
    * drawn on this coin, the price, how long the coin has been open, the last
@@ -1022,6 +1073,7 @@ export function ChartPanel({
         ),
         positionsOnExchange: less(livePositions.length, held?.position),
         candles: ruleCandles,
+        vwap: vwapFacts,
         now,
       }
     },
@@ -1030,6 +1082,7 @@ export function ChartPanel({
       paint.drawings,
       seenLastOrderAt,
       ruleCandles,
+      vwapFacts,
       trading.wallet?.id,
       trading.grids,
       trading.positions,
@@ -1831,37 +1884,6 @@ export function ChartPanel({
     [tradingSetGridEnd]
   )
 
-  // The candles on screen right now: an answer whose tag does not match what
-  // is wanted belongs to a market that was switched away from, and is not one.
-  //
-  // A chart this browser has already drawn stands in until the fresh answer
-  // lands — same render as the click, no shimmer, no settle wait. The live
-  // feed keeps the forming bar moving either way, so the hand-off from
-  // remembered bars to fresh ones is invisible.
-  const fetched = React.useMemo(() => {
-    if (answer && answer.key === wanted) return answer
-    const remembered = wanted ? drawnCharts.get(wanted) : undefined
-    return remembered
-      ? { key: wanted as string, candles: remembered, error: null }
-      : null
-  }, [answer, wanted])
-  useEffectBeforePaint(() => {
-    fetchedBars.current = fetched?.candles ?? []
-  }, [fetched])
-  const current = React.useMemo(
-    () =>
-      fetched && shownKey
-        ? {
-            key: shownKey,
-            candles: groupedAs
-              ? groupCandles(fetched.candles, groupedAs)
-              : fetched.candles,
-            error: fetched.error,
-          }
-        : null,
-    [fetched, shownKey, groupedAs]
-  )
-
   const orbCurrent = React.useMemo(() => {
     if (!orbWanted) return null
     if (orbAnswer?.key === orbWanted) return orbAnswer
@@ -1969,6 +1991,7 @@ export function ChartPanel({
         {
           zone: options.zone,
           interval,
+          vwap: vwap.reading,
         },
         orbCurrent
           ? {
@@ -1979,8 +2002,60 @@ export function ChartPanel({
             }
           : undefined
       ),
-    [indicators, current?.candles, options.zone, interval, orbCurrent]
+    [
+      indicators,
+      current?.candles,
+      options.zone,
+      interval,
+      orbCurrent,
+      vwap.reading,
+    ]
   )
+  const { levels: vwapLevels, tags: vwapTagsOn } = vwap
+  const vwapTags = React.useMemo(
+    () =>
+      vwapTagsOn
+        ? vwapLevels.map(
+            ({ id, label, price, color }): ChartTag => ({
+              id,
+              label,
+              price,
+              color,
+              time: null,
+            })
+          )
+        : [],
+    [vwapLevels, vwapTagsOn]
+  )
+  const vwapPrices = React.useMemo(
+    () => vwapLevels.map(({ price }) => price),
+    [vwapLevels]
+  )
+  // Every price with a label at the chart's right edge, which VWAP's name tags
+  // move away from.
+  const labelPrices = React.useMemo(() => {
+    const here = <T extends { marketKey: string }>(all: readonly T[]) =>
+      all.filter((one) => one.marketKey === selectedKey)
+    return [
+      ...here(trading.positions).flatMap((one) => [
+        one.entryPx,
+        one.slPx,
+        ...one.targets.map(({ px }) => px),
+      ]),
+      ...here([...trading.orders, ...trading.watchOrders]).flatMap((one) => [
+        one.px,
+        one.slPx,
+        one.tpPx,
+      ]),
+      ...here(priceAlerts).map(({ price }) => price),
+    ].filter((price): price is number => price !== null)
+  }, [
+    selectedKey,
+    trading.positions,
+    trading.orders,
+    trading.watchOrders,
+    priceAlerts,
+  ])
 
   // Only while the Trendline tool is in hand, because that is when its ends
   // snap to them.
@@ -2273,7 +2348,25 @@ export function ChartPanel({
             chart's own reading of the candles — a drawn line, an order or a
             stop is something somebody put there, and that should never end
             up behind a dash. */}
-        <IndicatorLayer surface={surface} paint={indicatorPainted} />
+        {/* Under the indicator layer, which draws these levels' name tags. */}
+        {vwapLevels.length > 0 ? (
+          <VwapLevelLayer
+            // A window left open belongs to the chart it was opened on.
+            key={`vwap-levels:${shownKey}`}
+            surface={surface}
+            levels={vwapLevels}
+            drawingsVisible={options.drawings}
+            wide={wide}
+            priceNow={priceNow}
+            onKeep={(shape) => createPaintDrawing(shape, priceNow())}
+          />
+        ) : null}
+        <IndicatorLayer
+          surface={surface}
+          paint={indicatorPainted}
+          tags={vwapTags}
+          avoid={labelPrices}
+        />
         {selectedKey && trendLineSettings && trendLines.lines ? (
           <TrendLineLayer
             // A window left open belongs to the chart it was opened on.
@@ -2337,6 +2430,7 @@ export function ChartPanel({
             extendNewLines={options.extendTrendlines}
             onExtendPreference={onExtendPreference}
             codePoints={codePoints}
+            snapPrices={vwapPrices}
           />
         ) : null}
         <SmartLadderLayer
@@ -2470,6 +2564,10 @@ export function ChartPanel({
       menu,
       openMenu,
       indicatorPainted,
+      vwapTags,
+      vwapLevels,
+      vwapPrices,
+      labelPrices,
       trendLines.lines,
       trendLines.keep,
       trendLines.swap,

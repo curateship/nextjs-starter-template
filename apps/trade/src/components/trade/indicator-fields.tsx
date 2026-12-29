@@ -59,11 +59,26 @@ import { cn } from "@/lib/utils"
  */
 function fieldsOn(
   module: IndicatorModule,
-  group: IndicatorGroup
-): IndicatorField[] {
+  group: IndicatorGroup,
+  params: IndicatorParams,
+  context: IndicatorContext
+): { field: IndicatorField; note: string | null }[] {
   return group.keys.flatMap((key) => {
     const field = module.fields.find((one) => one.key === key)
-    return field ? [field] : []
+    if (!field || module.shows?.(key, params, context) === false) return []
+    return [{ field, note: module.fieldNote?.(key, params, context) ?? null }]
+  })
+}
+
+/** The cards with something on them, once settings that do nothing are out. */
+function cardsOf(
+  module: IndicatorModule,
+  params: IndicatorParams,
+  context: IndicatorContext
+) {
+  return module.groups.flatMap(({ title, keys }) => {
+    const fields = fieldsOn(module, { title, keys }, params, context)
+    return fields.length > 0 || keys.length === 0 ? [{ title, fields }] : []
   })
 }
 
@@ -88,17 +103,17 @@ export function IndicatorSettingsCards({
 
   return (
     <>
-      {module.groups.map((group) => (
+      {cardsOf(module, params, context).map(({ title, fields }) => (
         <SettingsCard
-          key={group.title}
-          title={group.title}
+          key={title}
+          title={title}
           open
           foldable={false}
           onOpenChange={() => {}}
-          fields={fieldsOn(module, group)}
+          fields={fields}
           idPrefix={idPrefix}
           params={params}
-          after={after?.[group.title]}
+          after={after?.[title]}
           onSet={onSet}
         />
       ))}
@@ -114,6 +129,7 @@ export function IndicatorRow({
   context,
   idPrefix = "indicator",
   description,
+  action,
   onOpenChange,
   onCardOpenChange,
   onToggle,
@@ -143,6 +159,8 @@ export function IndicatorRow({
    * the library's own words.
    */
   description?: React.ReactNode
+  /** One more button beside Back to the defaults. */
+  action?: React.ReactNode
   onOpenChange: (open: boolean) => void
   onCardOpenChange: (title: string, open: boolean) => void
   onToggle: (on: boolean) => void
@@ -186,13 +204,13 @@ export function IndicatorRow({
         <p className="text-xs text-muted-foreground">
           {description ?? module.description}
         </p>
-        {module.groups.map((group) => (
+        {cardsOf(module, params, context).map(({ title, fields }) => (
           <SettingsCard
-            key={group.title}
-            title={group.title}
-            open={!state.shutCards.includes(group.title)}
-            onOpenChange={(next) => onCardOpenChange(group.title, next)}
-            fields={fieldsOn(module, group)}
+            key={title}
+            title={title}
+            open={!state.shutCards.includes(title)}
+            onOpenChange={(next) => onCardOpenChange(title, next)}
+            fields={fields}
             idPrefix={`${idPrefix}-${module.kind}`}
             params={params}
             onSet={onSet}
@@ -200,14 +218,12 @@ export function IndicatorRow({
         ))}
         {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
         {module.fields.length > 0 ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="justify-self-start"
-            onClick={onReset}
-          >
-            Back to the defaults
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {action}
+            <Button type="button" variant="outline" onClick={onReset}>
+              Back to the defaults
+            </Button>
+          </div>
         ) : null}
       </CollapsibleContent>
     </Collapsible>
@@ -236,7 +252,7 @@ function SettingsCard({
   title: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  fields: IndicatorField[]
+  fields: { field: IndicatorField; note: string | null }[]
   idPrefix: string
   params: IndicatorParams
   after?: React.ReactNode
@@ -276,14 +292,18 @@ function SettingsCard({
         <CardHeader>{heading}</CardHeader>
         <CollapsibleContent asChild>
           <CardContent className="grid gap-4">
-            {fields.map((field) => (
-              <Setting
-                key={field.key}
-                id={`${idPrefix}-${field.key}`}
-                field={field}
-                value={params[field.key]}
-                onSet={(value) => onSet(field.key, value)}
-              />
+            {fields.map(({ field, note }) => (
+              <div key={field.key} className="grid gap-2">
+                <Setting
+                  id={`${idPrefix}-${field.key}`}
+                  field={field}
+                  value={params[field.key]}
+                  onSet={(value) => onSet(field.key, value)}
+                />
+                {note ? (
+                  <p className="text-xs text-muted-foreground">{note}</p>
+                ) : null}
+              </div>
             ))}
             {after}
           </CardContent>

@@ -51,6 +51,7 @@ import {
 import { showErrorToast } from "@/lib/toast/error-toast"
 import type { ChartView } from "@/lib/trade/chart-view"
 import type { TradePanelLayouts } from "@/lib/trade/panel-layout"
+import type { VwapReading } from "@/lib/trade/vwap"
 
 /**
  * One backtest opened on the Bots dashboard: its chart, or the Graph of the
@@ -194,6 +195,7 @@ export function BacktestRunPage({
   const [chart, setChart] = React.useState<{
     key: string
     bars: CandleBar[]
+    vwap: VwapReading | null
     trades: BacktestTrade[]
     fills: BacktestFillMark[]
   } | null>(null)
@@ -226,6 +228,7 @@ export function BacktestRunPage({
         setChart({
           key: activeCoin,
           bars: answer.bars,
+          vwap: answer.vwap,
           trades: answer.trades,
           fills: answer.fills,
         })
@@ -389,6 +392,7 @@ export function BacktestRunPage({
       coins={coins}
       openCoin={activeCoin}
       bars={shown?.bars ?? []}
+      vwap={shown?.vwap ?? null}
       spec={run.spec}
       fills={shown?.fills ?? []}
       trades={shown?.trades ?? []}

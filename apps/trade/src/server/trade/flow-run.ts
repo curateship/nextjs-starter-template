@@ -1402,7 +1402,10 @@ async function advanceSignalRun(
         // Looked at and it said nothing. That IS the strategy waiting, and the
         // entry is what makes the rotation fair — without it the same coin
         // would be "least recently looked at" forever.
-        waiting[outcome.marketKey] = { code: "SIGNAL_NONE_YET", at: now }
+        waiting[outcome.marketKey] = {
+          code: outcome.reason ?? "SIGNAL_NONE_YET",
+          at: now,
+        }
       } else {
         delete waiting[outcome.marketKey]
         // **The arrow's own time, never the clock.** An arrow is only visible

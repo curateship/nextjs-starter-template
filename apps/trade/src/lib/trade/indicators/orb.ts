@@ -18,6 +18,7 @@ import {
   type IndicatorPaint,
   type IndicatorParams,
 } from "@/lib/trade/indicators/contract"
+import { MARKET_SESSIONS } from "@/lib/trade/market-sessions"
 
 /**
  * Opening range: the high and the low of the first stretch of a session, and
@@ -43,10 +44,7 @@ import {
 
 /** When each named session opens and shuts, on the chart's clock. */
 const SESSIONS: Record<string, { start: string; end: string }> = {
-  newYork: { start: "09:30", end: "16:00" },
-  london: { start: "08:00", end: "16:30" },
-  tokyo: { start: "09:00", end: "15:00" },
-  sydney: { start: "10:00", end: "16:00" },
+  ...MARKET_SESSIONS,
   // The whole day: a session that shuts when it opens runs the full 24 hours.
   dayStart: { start: "00:00", end: "00:00" },
 }

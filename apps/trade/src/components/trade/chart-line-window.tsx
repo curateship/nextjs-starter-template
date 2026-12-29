@@ -19,19 +19,20 @@ import {
 } from "@/components/ui/tooltip"
 
 /**
- * The small window a clicked trend line opens: why the line is there, Keep to
- * make it your own, and Swap for the next best one.
+ * The small window a clicked indicator line opens: what the line is, Keep to
+ * make it your own, and for a trend line Swap for the next best one.
  *
  * It hangs off the spot that was clicked and stays there through a swap, so
  * Swap can be pressed again without moving the pointer. Below the 1280-pixel
  * layout it is a bottom sheet, like a drawn line's window.
  */
-export function TrendLineWindow({
+export function ChartLineWindow({
   title,
   facts,
   record,
-  canSwap,
+  canSwap = false,
   canKeep,
+  keepHint,
   svg,
   at,
   wide,
@@ -42,23 +43,27 @@ export function TrendLineWindow({
 }: {
   title: string
   facts: { label: string; value: string }[]
-  record: string
-  canSwap: boolean
+  /** A sentence under the facts. */
+  record?: string
+  canSwap?: boolean
   /** False while drawings are hidden, when a kept line would vanish. */
   canKeep: boolean
+  /** What Keep makes of the line. */
+  keepHint: string
   svg: React.RefObject<SVGSVGElement | null>
   at: { x: number; y: number }
   wide: boolean
   /** Opened from the keyboard, so the keyboard follows it in. */
   autoFocus: boolean
-  onKeep: () => Promise<void>
-  onSwap: () => Promise<void>
+  onKeep: () => Promise<void> | void
+  /** Left out for a line that has nothing to swap with. */
+  onSwap?: () => Promise<void>
   onClose: () => void
 }) {
   const virtualRef = usePointAnchor(svg, at)
   const [busy, setBusy] = React.useState<"keep" | "swap" | null>(null)
 
-  const run = async (what: "keep" | "swap", act: () => Promise<void>) => {
+  const run = async (what: "keep" | "swap", act: () => Promise<void> | void) => {
     setBusy(what)
     await act()
     setBusy(null)
@@ -74,9 +79,13 @@ export function TrendLineWindow({
           </div>
         ))}
       </dl>
-      <p className="text-xs text-muted-foreground">{record}</p>
+      {record ? (
+        <p className="text-xs text-muted-foreground">{record}</p>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
-        {canSwap ? (
+        {!onSwap ? (
+          <span />
+        ) : canSwap ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -115,7 +124,7 @@ export function TrendLineWindow({
                 Keep
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Make it your own trendline</TooltipContent>
+            <TooltipContent>{keepHint}</TooltipContent>
           </Tooltip>
         </DisabledReason>
       </div>

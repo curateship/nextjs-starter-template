@@ -188,6 +188,9 @@ screen: anything not written there has not been agreed yet.
 - `trend-lines-indicator.md` — the top and bottom lines code draws: when a line
   is replaced, what makes one strong, Keep and Swap, which coins send alerts,
   and which candles a stock's lines are drawn from.
+- `vwap-indicator.md` — the average price with busy candles counting for more:
+  where its candles come from, when each line restarts, past levels, the arrows
+  and their checks, and what a live run or backtest does with it.
 
 ## orders/ — placing and protecting orders
 

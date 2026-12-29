@@ -30,8 +30,12 @@ export type DrawingPoint = { time: number; price: number }
 type Named = { name?: string }
 
 export type DrawingShape =
-  /** A price, drawn all the way across. Time means nothing to it. */
-  | ({ kind: "level"; price: number } & Named)
+  /**
+   * A price, drawn all the way across. Time means nothing to it. `vwap` names
+   * the past VWAP levels it was kept from, which the indicator then leaves
+   * out. Deleting the line brings them back.
+   */
+  | ({ kind: "level"; price: number; vwap?: string[] } & Named)
   /**
    * Two points with a line between them. `extendRight` carries the line on
    * past its later point to the right edge of the chart, so the place an
@@ -224,6 +228,7 @@ export const drawingShapeSchema: z.ZodType<DrawingShape> = z.discriminatedUnion(
     z.object({
       kind: z.literal("level"),
       price: z.number().finite(),
+      vwap: z.array(z.string().max(40)).max(20).optional(),
       name: nameSchema,
     }),
     z.object({

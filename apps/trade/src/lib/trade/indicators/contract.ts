@@ -5,6 +5,7 @@ import {
   minutesOfClockTime,
   type TradingZoneId,
 } from "@/lib/trade/chart-timezone"
+import type { VwapReading } from "@/lib/trade/vwap"
 
 /**
  * What an indicator is, in this app.
@@ -59,7 +60,25 @@ export type IndicatorLine = {
   id: string
   color: string
   points: { time: number; price: number }[]
+  /** Drawn in the app's teal or red instead of `color`. */
+  side?: IndicatorSide
+  width?: number
+  dashed?: boolean
+  opacity?: number
+  /** A name shown at the line's right end, with its price. */
+  tag?: string
 }
+
+/** A faint tint between two lines that share the same times. */
+export type IndicatorTint = {
+  id: string
+  color: string
+  opacity: number
+  points: { time: number; high: number; low: number }[]
+}
+
+/** A small dot on one candle. */
+export type IndicatorDot = { time: number; price: number; side: IndicatorSide }
 
 /**
  * A see-through rectangle across a stretch of time.
@@ -94,6 +113,8 @@ export type IndicatorPaint = {
   dashes: IndicatorDash[]
   marks: IndicatorMark[]
   boxes: IndicatorBox[]
+  tints?: IndicatorTint[]
+  dots?: IndicatorDot[]
 }
 
 /**
@@ -178,6 +199,13 @@ export type IndicatorContext = {
   zone: TradingZoneId
   /** How long one candle lasts, so a setting in minutes can be checked. */
   interval: ChartInterval
+  /**
+   * VWAP at each candle, worked out from candles of its own. Missing while
+   * they load, and for every other indicator.
+   */
+  vwap?: VwapReading | null
+  /** These are an automation's settings, where every arrow is a trade. */
+  trades?: boolean
 }
 
 /** One indicator. The registry holds these; nothing else builds one. */
@@ -215,8 +243,11 @@ export type IndicatorModule = {
    */
   signals?(
     candles: IndicatorCandle[],
-    params: IndicatorParams
+    params: IndicatorParams,
+    vwap?: VwapReading | null
   ): IndicatorSignal[]
+  /** It can trade, but a new Signals step leaves it off. */
+  startsOffOnSignals?: true
   /**
    * How many candles of history it needs before its answers can be trusted.
    *
@@ -231,7 +262,15 @@ export type IndicatorModule = {
    * Read by whatever loads candles, so it can fetch this much extra from
    * before the window and then ignore anything the indicator says about it.
    */
-  warmupBars?(params: IndicatorParams): number
+  warmupBars?(params: IndicatorParams, interval: ChartInterval): number
+  /** False for a setting that does nothing right now, which is then hidden. */
+  shows?(key: string, params: IndicatorParams, context: IndicatorContext): boolean
+  /** One line under a setting, when what is picked needs a word. */
+  fieldNote?(
+    key: string,
+    params: IndicatorParams,
+    context: IndicatorContext
+  ): string | null
   /**
    * One line about the settings as they stand, when there is something worth
    * saying — a setting quietly capping another one, most often. Null the rest

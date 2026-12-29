@@ -102,6 +102,7 @@ async function draw({
   extendNewLines,
   onExtendPreference,
   codePoints,
+  snapPrices,
 }: {
   tool: DrawingShape["kind"] | null
   drawings?: Drawing[]
@@ -122,6 +123,7 @@ async function draw({
   extendNewLines?: boolean
   onExtendPreference?: (on: boolean) => void
   codePoints?: { time: number; price: number }[]
+  snapPrices?: number[]
 }) {
   await act(async () => {
     root.render(
@@ -145,6 +147,7 @@ async function draw({
         extendNewLines={extendNewLines}
         onExtendPreference={onExtendPreference}
         codePoints={codePoints}
+        snapPrices={snapPrices}
       /></TooltipProvider>
     )
   })
@@ -268,6 +271,55 @@ describe("the chart paint layer", () => {
         extendRight: true,
       })
     }
+  })
+
+  it("snaps to a VWAP level before a wick, unless Alt is held", async () => {
+    // The high at 101 is 3 pixels from the pointer and the VWAP level is 6.
+    for (const altKey of [false, true]) {
+      const onCreate = vi.fn()
+      const { svg } = await draw({ tool: "level", onCreate, snapPrices: [92] })
+      const sheet = svg.querySelector("rect")!
+      preparePointerTarget(sheet)
+      await act(async () => {
+        sheet.dispatchEvent(pointer("pointermove", 100, 102, { altKey }))
+      })
+      await act(async () => {
+        sheet.dispatchEvent(pointer("pointerup", 100, 102, { altKey }))
+      })
+      expect(onCreate).toHaveBeenCalledWith({
+        kind: "level",
+        price: altKey ? 98 : 92,
+      })
+    }
+  })
+
+  it("keeps a kept VWAP level's name and mark when it is dragged", async () => {
+    const shape: DrawingShape = {
+      kind: "level",
+      price: 60,
+      name: "VWAP 24 Dec",
+      vwap: ["day:1"],
+    }
+    const onMove = vi.fn()
+    await draw({
+      tool: null,
+      drawings: [{ id: "kept", shape, alert: null }],
+      selectedId: "kept",
+      onMove,
+      snapPrices: [92],
+    })
+    const line = lineBody()
+    preparePointerTarget(line)
+    await act(async () => {
+      line.dispatchEvent(pointer("pointerdown", 100, 140))
+    })
+    await act(async () => {
+      line.dispatchEvent(pointer("pointermove", 100, 104))
+    })
+    await act(async () => {
+      line.dispatchEvent(pointer("pointerup", 100, 104))
+    })
+    expect(onMove.mock.calls.at(-1)?.[1]).toEqual({ ...shape, price: 92 })
   })
 
   it("draws exactly under the pointer while Alt is held", async () => {

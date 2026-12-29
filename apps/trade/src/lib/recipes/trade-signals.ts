@@ -65,7 +65,8 @@ export const tradeSignalsSettingsSchema = z.object({
 export type TradeSignalsSettings = z.infer<typeof tradeSignalsSettingsSchema>
 
 /**
- * Every indicator that can call a trade, switched on and at its own defaults.
+ * Every indicator that can call a trade, switched on and at its own defaults,
+ * but for one that asks to start off.
  *
  * A step that started with everything off would be a step that does nothing,
  * drawn on a canvas looking like it does something.
@@ -73,7 +74,10 @@ export type TradeSignalsSettings = z.infer<typeof tradeSignalsSettingsSchema>
 export function defaultSignalIndicators(): IndicatorSettings {
   const settings = defaultIndicatorSettings()
   for (const module of SIGNAL_INDICATORS) {
-    settings[module.kind] = { ...settings[module.kind], on: true }
+    settings[module.kind] = {
+      ...settings[module.kind],
+      on: module.startsOffOnSignals !== true,
+    }
   }
   return settings
 }

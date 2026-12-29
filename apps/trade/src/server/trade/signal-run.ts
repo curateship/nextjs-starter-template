@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto"
 import { and, eq, inArray } from "drizzle-orm"
 
-import { parseMarketKey } from "@/lib/protocols/contracts"
+import { parseMarketKey, type MarketKey } from "@/lib/protocols/contracts"
 import { INTERVAL_MS } from "@/server/trade/smart-engine"
 import { MIN_ORDER_USD, floorSize } from "@/lib/trade/dca"
 import type { TradeFlowRunSpec } from "@/lib/trade/flow-run"
 import { indicatorSignals } from "@/lib/trade/indicators/registry"
+import { VWAP, readVwapSettings } from "@/lib/trade/indicators/vwap"
+import type { VwapReading } from "@/lib/trade/vwap"
 import type { SignalPlan } from "@/lib/trade/signal-order"
 import type { SignalRow } from "@/server/trade/smart-signals"
 import type { TradeWallet } from "@/lib/trade/wallets"
@@ -14,6 +16,7 @@ import { getProtocol } from "@/server/protocols/registry"
 import { assertFlowRunAcceptingPlacements } from "@/server/trade/flow-run-orders"
 import { tradeSmartLadders, tradeWallets } from "@/server/trade/schema"
 import { marketRules } from "@/server/trade/market-rules"
+import { loadVwapForRun } from "@/server/trade/vwap-candles"
 
 /**
  * Deciding what the arrows say, one coin at a time.
@@ -114,11 +117,59 @@ export type SignalPassInput = {
  */
 export type SignalPassOutcome =
   /** Nothing happened — no read was due, or the coin had nothing to say. */
-  | { did: "nothing"; marketKey: string | null; at?: undefined }
+  | {
+      did: "nothing"
+      marketKey: string | null
+      at?: undefined
+      /** Why VWAP had no say on this coin, as a waiting code. */
+      reason?: SignalVwapReason
+    }
   /** A buy arrow started a trade on this coin. */
   | { did: "opened"; marketKey: string; at: number }
   /** A sell arrow told an existing trade to get out. */
   | { did: "closing"; marketKey: string; at: number }
+
+type SignalVwapReason =
+  | "SIGNAL_VWAP_WAITING"
+  | "SIGNAL_VWAP_NO_VOLUME"
+  | "SIGNAL_VWAP_SHORT"
+
+/**
+ * VWAP at each closed candle, or the reason there is none.
+ *
+ * Its candles are its own and can be late or refused. Then VWAP makes no call
+ * and the other indicators carry on.
+ */
+async function vwapFor(
+  spec: TradeFlowRunSpec,
+  marketKey: MarketKey,
+  opens: readonly number[],
+  now: number
+): Promise<{ reading: VwapReading | null; reason?: SignalVwapReason }> {
+  if (spec.strategy.kind !== "signals") return { reading: null }
+  const state = spec.strategy.indicators[VWAP]
+  if (!state?.on) return { reading: null }
+  const { interval } = spec.strategy
+  try {
+    const { reading, source, short } = await loadVwapForRun({
+      marketKey,
+      interval,
+      opens,
+      settings: readVwapSettings(state.params),
+      now,
+    })
+    if (source === "recorded") {
+      return { reading: null, reason: "SIGNAL_VWAP_NO_VOLUME" }
+    }
+    if (reading.through < opens[opens.length - 1] + INTERVAL_MS[interval]) {
+      return { reading: null, reason: "SIGNAL_VWAP_WAITING" }
+    }
+    // With two lines to read, the other one can still make its own arrows.
+    return short ? { reading, reason: "SIGNAL_VWAP_SHORT" } : { reading }
+  } catch {
+    return { reading: null, reason: "SIGNAL_VWAP_WAITING" }
+  }
+}
 
 /**
  * One pass of a signals flow: look at one coin, and act if it said something.
@@ -175,9 +226,16 @@ export async function advanceSignalFlow(
   const closed = bars.filter((bar) => bar.openTime + barMs <= now)
   if (closed.length === 0) return { did: "nothing", marketKey }
 
-  const called = indicatorSignals(spec.strategy.indicators, closed)
+  const { reading, reason } = await vwapFor(
+    spec,
+    marketKey as MarketKey,
+    closed.map((bar) => bar.openTime),
+    now
+  )
+  const nothing = { did: "nothing", marketKey, reason } as const
+  const called = indicatorSignals(spec.strategy.indicators, closed, reading)
   const newest = called.at(-1)
-  if (!newest) return { did: "nothing", marketKey }
+  if (!newest) return nothing
 
   const working = input.working.get(marketKey)
 
@@ -186,12 +244,12 @@ export async function advanceSignalFlow(
     input.acted[marketKey] ?? 0,
     working?.plan.signalAt ?? 0
   )
-  if (newest.time <= actedAt) return { did: "nothing", marketKey }
+  if (newest.time <= actedAt) return nothing
 
   if (working) {
     // Holding it, and the arrow says get out. Nothing is sent from here: the
     // phase change is what tells the engine to start asking for a price.
-    if (newest.side !== "sell") return { did: "nothing", marketKey }
+    if (newest.side !== "sell") return nothing
     return await withWalletPlanWrite(
       input.userId,
       input.wallet.id,
@@ -228,7 +286,16 @@ export async function advanceSignalFlow(
   // Nothing held, so only a buy arrow means anything. A sell arrow on a coin
   // this flow never bought is a true statement about a coin it has no opinion
   // on, and doing nothing about it is the whole of the right answer.
-  if (newest.side !== "buy") return { did: "nothing", marketKey }
+  if (newest.side !== "buy") return nothing
+
+  // While VWAP can't be read, a sell of its own may have come after this buy.
+  // Only a buy on the newest candle has nothing after it.
+  if (
+    reason === "SIGNAL_VWAP_WAITING" &&
+    newest.time < closed[closed.length - 1].openTime
+  ) {
+    return nothing
+  }
 
   await openSignalTrade(input, marketKey, newest.time, database)
   return { did: "opened", marketKey, at: newest.time }

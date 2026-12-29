@@ -28,6 +28,7 @@ import { ALL_GRAPH_OVERLAYS } from "@/lib/trade/backtest/graph"
 import { DEFAULT_CHART_OPTIONS } from "@/lib/trade/chart-options"
 import type { ChartView } from "@/lib/trade/chart-view"
 import type { TradeFlowRunSpec } from "@/lib/trade/flow-run"
+import { useRunVwap } from "@/components/trade/use-chart-vwap"
 import { flowRunIndicatorPaint } from "@/lib/trade/flow-run-indicators"
 import type { ChartToolbarPosition } from "@/lib/trade/panel-layout"
 import type { SmartLadder } from "@/lib/trade/smart-plan"
@@ -117,9 +118,16 @@ export function FlowRunChartPanel({
   // bases a ladder hangs off, the arrows a signals run acts on, or the EMA a
   // Grid run follows. The frozen run settings keep later canvas edits from
   // redrawing what this run used.
+  const vwap = useRunVwap({
+    marketKey: openCoin,
+    interval: spec.strategy.interval,
+    indicators:
+      spec.strategy.kind === "signals" ? spec.strategy.indicators : null,
+    bars,
+  })
   const indicators = React.useMemo(
-    () => flowRunIndicatorPaint(spec, bars),
-    [bars, spec]
+    () => flowRunIndicatorPaint(spec, bars, vwap),
+    [bars, spec, vwap]
   )
 
   useErrorToast(!showGraph || !graphSeries ? error : null, onRetry)

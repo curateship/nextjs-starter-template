@@ -4,16 +4,20 @@ import type { TradeFlowRunSpec } from "@/lib/trade/flow-run"
 import { baseDashes } from "@/lib/trade/indicators/base"
 import { emaIndicator } from "@/lib/trade/indicators/ema"
 import { indicatorPaint } from "@/lib/trade/indicators/registry"
+import type { VwapReading } from "@/lib/trade/vwap"
 
 /** The indicator a run chart draws from the settings frozen at switch-on. */
 export function flowRunIndicatorPaint(
   spec: TradeFlowRunSpec,
-  bars: readonly CandleBar[]
+  bars: readonly CandleBar[],
+  vwap: VwapReading | null = null
 ) {
   if (spec.strategy.kind === "signals") {
     return indicatorPaint(spec.strategy.indicators, [...bars], {
       zone: DEFAULT_CHART_OPTIONS.zone,
       interval: spec.strategy.interval,
+      vwap,
+      trades: true,
     })
   }
   if (spec.strategy.kind === "emaGrid") {

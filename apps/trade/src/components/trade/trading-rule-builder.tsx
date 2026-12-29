@@ -49,6 +49,12 @@ import {
   type RuleLineKind,
   type RuleMatch,
 } from "@/lib/trade/trading-rules"
+import { VWAP_LINES } from "@/lib/trade/vwap"
+import {
+  VWAP_CHECKS,
+  VWAP_RULE_LINES,
+  type VwapCheck,
+} from "@/lib/trade/vwap-rule"
 
 const LINE_KIND_LABELS: Record<RuleLineKind, string> = {
   either: "lines",
@@ -60,6 +66,17 @@ const EMA_READING_LABELS: Record<EmaReading, string> = {
   now: "Price now",
   close: "Last closed candle's close",
   candle: "Whole last closed candle",
+}
+
+/** What comes before the line's name. Rising and falling come after it. */
+const VWAP_CHECK_LABELS: Record<VwapCheck, string> = {
+  above: "Price is above",
+  under: "Price is under",
+  within: "Price is close to",
+  nearBands: "Price is inside the near bands of",
+  farBands: "Price is inside the far bands of",
+  rising: "Rising:",
+  falling: "Falling:",
 }
 
 /**
@@ -259,6 +276,44 @@ function ConditionFields({
             labels={INTERVAL_LABELS}
             onChange={(interval) => onChange({ ...card, interval })}
           />
+        </>
+      )
+    case "vwap":
+      return (
+        <>
+          <Choice
+            id={`${id}-check`}
+            label={`What condition ${number} reads`}
+            value={card.check}
+            options={VWAP_CHECKS}
+            labels={VWAP_CHECK_LABELS}
+            onChange={(check) => onChange({ ...card, check })}
+          />
+          <Choice
+            id={`${id}-line`}
+            label={`Which VWAP, condition ${number}`}
+            value={card.line}
+            options={VWAP_LINES}
+            labels={VWAP_RULE_LINES}
+            onChange={(line) => onChange({ ...card, line })}
+          />
+          {card.check === "within" ? (
+            <>
+              <Words>within</Words>
+              <div className="w-28">
+                <TradeNumberField
+                  id={`${id}-percent`}
+                  label={`Percent for condition ${number}`}
+                  hideLabel
+                  value={card.percent}
+                  min={0.01}
+                  max={50}
+                  suffix="%"
+                  onChange={(percent) => onChange({ ...card, percent })}
+                />
+              </div>
+            </>
+          ) : null}
         </>
       )
     case "line": {
