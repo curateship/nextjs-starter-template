@@ -19,7 +19,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { EventMonth } from "@/components/events/public/event-month"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import type { FestivalDays, PublicEventCard } from "@/lib/api/events/public"
+import type { FestivalDays, ListedEvent } from "@/lib/api/events/public"
 
 /** A festival in the month: one line on each day that holds one of its events (task events/38, Part 4). */
 
@@ -34,7 +34,7 @@ const event = (id: string, startDate: string) =>
     endTime: null,
     scheduleStatus: "scheduled",
     featured: false,
-  }) as unknown as PublicEventCard
+  }) as unknown as ListedEvent
 
 const harbour: FestivalDays = {
   festival: {
@@ -54,7 +54,7 @@ const harbour: FestivalDays = {
   ],
 }
 
-function draw(events: PublicEventCard[], festivals: FestivalDays[] = [harbour]) {
+function draw(events: ListedEvent[], festivals: FestivalDays[] = [harbour]) {
   const host = renderToStaticMarkup(
     <TooltipProvider>
       <EventMonth month={{ year: 2026, month: 7 }} events={events} festivals={festivals} today="2026-07-04" category={null} />

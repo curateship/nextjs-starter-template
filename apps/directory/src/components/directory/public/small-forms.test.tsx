@@ -330,7 +330,7 @@ it("Add your listing draws each category under its group, and a group can still 
   const row = (id: string, parentId: string | null = null) => ({ id, name: id, parentId })
   await draw(<ListingSubmissionForm form={{ siteName: "Alpha", categories: [row("Annex", "Area"), row("Bar", "Type"), row("Area"), row("Type")] }} />)
   const rows = () => [...document.querySelectorAll("label")].filter((each) => each.querySelector("[role=checkbox]"))
-  expect(rows().map((each) => [each.textContent, each.style.paddingLeft])).toEqual([["Area", ""], ["Annex", "1.5rem"], ["Type", ""], ["Bar", "1.5rem"]])
+  expect(rows().map((each) => [each.textContent, each.closest("li")!.style.paddingLeft])).toEqual([["Area", ""], ["Annex", "1.5rem"], ["Type", ""], ["Bar", "1.5rem"]])
   await act(async () => rows()[2]!.querySelector<HTMLElement>("[role=checkbox]")!.click())
   await type("submission-businessName", "Joe's Diner")
   await type("submission-contactEmail", "joe@example.com")

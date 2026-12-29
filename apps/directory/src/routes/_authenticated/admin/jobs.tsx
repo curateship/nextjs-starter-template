@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { JobsDashboard } from "@/components/jobs/jobs-dashboard/jobs-dashboard"
 import { loadJobsSection } from "@/components/jobs/jobs-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { getJobsDashboardErrorMessage } from "@/lib/api/jobs/jobs-dashboard"
 import { readJobsDashboardSearch, withoutUnknownJobsSection } from "@/lib/jobs/jobs-dashboard-search"
 import { JOBS_PLACE_KEY } from "@/lib/jobs/jobs-panel-keys"
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/admin/jobs")({
   // reads the list underneath again.
   loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
   loader: ({ deps }) => loadJobsSection(deps),
+  head: async ({ matches }) => ({ meta: [await titleHere("Jobs", matches)] }),
   component: AdminJobsRoute,
   errorComponent: routeErrorComponent(getJobsDashboardErrorMessage),
 })

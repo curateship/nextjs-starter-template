@@ -37,6 +37,9 @@ export const LISTING_TYPE_COLOR_CHIPS: Record<ListingTypeColor, string> = {
 
 export const LISTING_TYPE_NAME_MAX = 60
 
+/** What a job or a property with no kind is said to have. The same words everywhere: it is a choice, not a missing answer. */
+export const NO_KIND = "No kind"
+
 /** One of a site's types, with how many listings have it. */
 export type ListingType = {
   id: string

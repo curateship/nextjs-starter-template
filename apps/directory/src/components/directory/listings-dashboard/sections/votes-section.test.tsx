@@ -90,7 +90,7 @@ async function open(award: AwardForEdit) {
     root.render(
       <TooltipProvider>
         <VotesSection
-          data={{ awards: [], total: 0, page: 1, pageSize: 50 }}
+          data={{ awards: [], total: 0, page: 1, pageSize: 50, today: "2026-12-29" }}
           categories={[PATIOS] as unknown as React.ComponentProps<typeof VotesSection>["categories"]}
           search={{ open: id } as React.ComponentProps<typeof VotesSection>["search"]}
           frame={(panels) => (

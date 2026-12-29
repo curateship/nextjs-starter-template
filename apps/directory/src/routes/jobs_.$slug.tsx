@@ -12,6 +12,7 @@ import {
 
 import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
+import { MissingRecord } from "@/components/directory/public/missing-record"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { JsonLd } from "@/components/directory/public/json-ld"
 import { ListingCustomSections } from "@/components/directory/public/listing-custom-sections"
@@ -24,6 +25,8 @@ import { forwardOldAddress } from "@/lib/api/directory/old-addresses"
 import { loadPublicJob, type PublicJob } from "@/lib/api/jobs/public"
 import { usePublicHeader } from "@/lib/branding"
 import type { CustomFieldView } from "@/lib/directory/custom-fields"
+import { numberText } from "@/lib/directory/custom-fields"
+import { missingHead } from "@/lib/directory/missing-record"
 import { directoryDescription, directoryHead, directoryTitle, jobJsonLd } from "@/lib/directory/public-seo"
 import { JOB_HOURS_LABELS } from "@/lib/jobs/job-fields"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -45,8 +48,8 @@ export const Route = createFileRoute("/jobs_/$slug")({
     if (!page) return forwardOldAddress("job", params.slug)
     return page
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return {}
+  head: ({ loaderData, match }) => {
+    if (!loaderData) return missingHead(match)
     const { job, site } = loaderData
     return directoryHead(
       directoryTitle(`${job.title} at ${job.placeName}`, site.name),
@@ -57,6 +60,7 @@ export const Route = createFileRoute("/jobs_/$slug")({
   component: JobRoute,
   // A visitor must never be shown the server's own words for a failure.
   errorComponent: DirectoryRouteError,
+  notFoundComponent: MissingRecord,
 })
 
 /** A short answer to one of the site's own fields as one line, or null for one that needs room. */
@@ -64,7 +68,7 @@ function shortAnswer(field: CustomFieldView): string | null {
   const { type, value } = field
   if (type === "toggle") return "Yes"
   if (type === "tags" && Array.isArray(value)) return value.join(", ")
-  if (type === "number" && typeof value === "number") return value.toLocaleString("en-CA")
+  if (type === "number" && typeof value === "number") return numberText(value)
   return (type === "text" || type === "select") && typeof value === "string" ? value : null
 }
 

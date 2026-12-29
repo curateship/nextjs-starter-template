@@ -157,10 +157,11 @@ export function EventSubmissionFields({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <TextField label="Your name (optional)" {...field("submitterName")} />
+          <TextField label="Your name (optional)" autoComplete="name" {...field("submitterName")} />
           <TextField
             label="Your email"
             type="email"
+            autoComplete="email"
             hint="We email you once, when your suggestion has been looked at."
             {...field("submitterEmail")}
           />
@@ -249,6 +250,7 @@ function TextField({
   disabled,
   multiline,
   type = "text",
+  autoComplete,
   className,
   onBlur,
   onChange,
@@ -262,6 +264,8 @@ function TextField({
   disabled: boolean
   multiline?: boolean
   type?: "text" | "email" | "time"
+  /** What a phone may offer to fill in from the visitor's own details. */
+  autoComplete?: string
   className?: string
   onBlur: () => void
   onChange: (value: string) => void
@@ -296,6 +300,7 @@ function TextField({
       ) : (
         <Input
           type={type}
+          autoComplete={autoComplete}
           {...shared}
           {...suggestions?.inputProps}
           onBlur={(event) => {

@@ -23,7 +23,7 @@ cannot open its options or call the radius-change handler.
 1. Open `/directory` without search parameters. Within should show 10 km and
    appear disabled. Hover over the control or Tab to its wrapper to read the
    explanation. Clicking should leave the address unchanged.
-2. Enter a town or postcode and select Search place. If place search is enabled
+2. Enter a town or postal code and select Search place. If place search is enabled
    for the site, Within should become usable once the search succeeds.
 3. Clear location. Select Use my location and allow access. Within should become
    usable immediately after the location arrives. Choose 50 km and check that

@@ -37,7 +37,7 @@ export function HeroPlaceBox({
           id={id}
           value={picker.place}
           onChange={(event) => picker.setPlace(event.target.value)}
-          placeholder="Town, city, or postcode"
+          placeholder="Town, city, or postal code"
           aria-label="Near"
           className="border-0 pl-9 text-base shadow-none focus-visible:ring-0"
         />

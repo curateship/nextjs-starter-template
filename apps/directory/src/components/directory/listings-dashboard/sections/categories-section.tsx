@@ -35,7 +35,6 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -450,6 +449,14 @@ function parentChoicesFor(categories: Category[], category: Category | null) {
   return categoryTreeOrder(categories).filter(({ category: row }) => !blocked.has(row.id))
 }
 
+/** The list "Sits under" opens, the same in New category and on a category: top level first, then the tree. */
+function parentPicks(categories: Category[], category: Category | null) {
+  return [
+    { value: "top", label: "Nothing, it is top level" },
+    ...parentChoicesFor(categories, category).map(({ category: row, depth }) => ({ value: row.id, label: row.name, depth })),
+  ]
+}
+
 /** New category: a name and where it sits, as a dropdown under its button. Right-click's "New category under it" opens it with the parent picked. */
 function NewCategoryDropdown({
   categories,
@@ -465,7 +472,7 @@ function NewCategoryDropdown({
   const [name, setName] = React.useState("")
   const [run, saving] = useAsyncAction(getCategoryErrorMessage)
   const needed = useNeededBoxes({ "new-category-name": name.trim() ? undefined : "Give the category a name." })
-  const choices = parentChoicesFor(categories, null)
+  const parentName = categories.find((each) => each.id === state.parentId)?.name
   return (
     <NewRecordDropdown
       label="New category"
@@ -509,25 +516,18 @@ function NewCategoryDropdown({
         />
         <BoxProblem id="new-category-name" words={needed.words("new-category-name")} />
       </div>
-      <div className="grid gap-2">
-        <FieldLabel htmlFor="new-category-parent">Sits under</FieldLabel>
-        <Select
-          value={state.parentId ?? "top"}
-          onValueChange={(value) => onStateChange({ open: true, parentId: value === "top" ? null : value })}
-        >
-          <SelectTrigger id="new-category-parent" className="h-8 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="top">Nothing, it is top level</SelectItem>
-            {choices.map(({ category, depth }) => (
-              <SelectItem key={category.id} value={category.id}>
-                {" ".repeat(depth * 2)}
-                {category.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      {/* The row an existing category has under its ⋮, in a frame, because here it stands among boxes. */}
+      <div className="overflow-hidden rounded-lg border">
+        <PickSearchRow
+          label="Sits under"
+          value={parentName ?? "Nothing"}
+          empty={!parentName}
+          searchLabel="Search categories"
+          noMatch="No category matches."
+          choices={parentPicks(categories, null)}
+          selected={state.parentId ?? "top"}
+          onPick={(value) => onStateChange({ open: true, parentId: value === "top" ? null : value })}
+        />
       </div>
     </NewRecordDropdown>
   )
@@ -689,14 +689,7 @@ function CategoryRecord({
                   empty={!parentName}
                   searchLabel="Search categories"
                   noMatch="No category matches."
-                  choices={[
-                    { value: "top", label: "Nothing, it is top level" },
-                    ...parentChoicesFor(categories, category).map(({ category: row, depth }) => ({
-                      value: row.id,
-                      label: row.name,
-                      depth,
-                    })),
-                  ]}
+                  choices={parentPicks(categories, category)}
                   selected={parentId ?? "top"}
                   onPick={(value) => setParentId(value === "top" ? null : value)}
                 />

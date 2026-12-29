@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router"
 import { CategoryPill } from "@/components/shared/card-chips"
 import { Card, CardContent } from "@/components/ui/card"
 import type { PublicPostCard } from "@/lib/api/posts/public"
-import { formatUtcDate } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { publicGridColumnsClassName } from "@/lib/layout/grid-columns"
 import { publicCardHover } from "@/lib/layout/card-hover"
@@ -15,8 +14,8 @@ import { cn } from "@/lib/utils"
  * The card grid for posts: the Posts page, the posts under a category, and a
  * home page row.
  *
- * Dates are read in UTC so the server and the browser print the same day and
- * the page never redraws itself after loading.
+ * The server writes each date, by the site's own clock, so the server and the
+ * browser print the same day and the page never redraws itself after loading.
  */
 export function PostGrid({
   posts,
@@ -138,7 +137,7 @@ function PostCard({
             <div className="flex items-baseline justify-between gap-2 pt-3 text-sm text-white/80">
               <span className="min-w-0 truncate">{siteName}</span>
               <time dateTime={post.publishedAt.toISOString()}>
-                {formatUtcDate(post.publishedAt)}
+                {post.publishedOn}
               </time>
             </div>
           </div>
@@ -171,7 +170,7 @@ function PostCard({
           <p className="flex items-baseline justify-between gap-2 border-t pt-3 text-sm text-muted-foreground">
             <span className="min-w-0 truncate">{siteName}</span>
             <time dateTime={post.publishedAt.toISOString()}>
-              {formatUtcDate(post.publishedAt)}
+              {post.publishedOn}
             </time>
           </p>
         </CardContent>

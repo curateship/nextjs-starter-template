@@ -64,10 +64,13 @@ page is 1152px at its widest.
   beside an empty half of the page.
 
 Today's row in Business hours is pulled to the top of the week and drawn in
-black; the other six stay in their usual order in grey. Which day is today
-comes from the reader's clock, so the card draws the plain week on the server
-and moves today up once it is in the browser. A server in one timezone must not
-decide what Thursday means for a reader in another.
+black; the other six stay in their usual order in grey. Which day is today, and
+whether the place is open now, come from **the site's time zone**, the same
+clock the Open now filter reads. The hours are the place's own, so a reader in
+London at 4pm must not be told a Toronto bar is open while it is 11am there.
+The page carries the time zone, and the browser works the line out, so a page
+kept for two minutes never says an old time. Until 29 Dec 2026 the reader's own
+clock decided.
 
 ## The trail at the top of a page
 
@@ -223,6 +226,9 @@ of the site"). Filters turns bold while anything in it is on.
 - **Filters sits beside "Sort by"**, drawn the same way so the two read as a
   pair. It carries how many filters are on, "Filters (3)", and is drawn in full
   contrast while any are.
+- **Small grey words pass 4.5 to 1.** The neighbourhood tags on a card and the
+  counts on tabs are a shade darker than the usual grey in light mode, because
+  they sit on a tint. Dark mode uses the usual grey, which passes already.
 - **The panel's headings come in a fixed order**: the category groups
   ("Neighbourhood", "Cuisine"), then Hours on the browse page only, then
   Rating, then each choice field the site
@@ -431,8 +437,8 @@ of the site"). Filters turns bold while anything in it is on.
 
 A listing page ends with one row of other places, drawn as rows — photo, name,
 description, stars, address, neighbourhood — rather than as cards. Somebody at
-the bottom of a listing is comparing five places, and a row fits each fact on
-one line. The grid of cards stays on the pages where a visitor is looking
+the bottom of a listing is comparing five places, and a row keeps their facts
+together. A long address wraps to a second line and is never cut. The grid of cards stays on the pages where a visitor is looking
 rather than comparing.
 
 - **The row holds four places and the pin fills it first.** Up to four
@@ -473,12 +479,13 @@ pages.
 
 - **Directory page** — this page: its title, its introduction, how many
   listings a page holds, the order they start in, the row of category cards at
-  the top, the map, and the search by town or postcode. The map and the search
+  the top, the map, and the search by town or postal code. The map and the search
   each need their own Google key, and each section says which.
 - **Listing pages** — the category that names this site's neighbourhoods, which
   is the small label on a listing's card, and whether a listing with an
   approved owner shows "Message the owner" (`message-the-owner.md`).
-- **Post pages** — whether a post's own page draws its cover image at the top.
+- **Post pages** — the page a visitor sees when they open a post: whether it
+  draws its cover image at the top.
   Off takes the picture off that page alone; every card that leads to the post
   still has it. `posts.md` describes the page.
 - **Events and deals pages** — the site's time zone, which is what their times

@@ -3,9 +3,10 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 import {
   eventSubmissionProblems,
   OWNER_EVENTS_PER_HOUR,
+  submissionWhen,
   type EventSubmissionValues,
 } from "@/lib/events/event-submission-fields"
-import { wallClockAt } from "@/lib/events/event-time"
+import { DEFAULT_SITE_TIME_ZONE, eventHasEnded, wallClockAt } from "@/lib/events/event-time"
 import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
@@ -13,7 +14,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { featuredEventIds } from "@/server/directory/featured"
 import { directoryClaims, directoryListings } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
-import { eventLinksByIds, seriesDatesOf } from "@/server/events/events"
+import { eventLinksByIds, publishedDatesOf, seriesDatesOf } from "@/server/events/events"
 import { saveEventAndDates } from "@/server/events/repeats"
 import { peopleStillToCome } from "@/server/events/schedule"
 import { eventSignUps, eventSubmissions } from "@/server/events/schema"
@@ -521,6 +522,8 @@ export type OwnerEvent = {
   changeWaiting: boolean
   /** Approved, then taken back to Draft, so it is not on the site. */
   withdrawn: boolean
+  /** Its day has been by the site's clock, and so has every later date of a repeat. */
+  ended: boolean
   /**
    * Who is coming, for a published event that takes sign-ups (Tyler, 19 Nov
    * 2026: "Count, names and emails"). Null otherwise.
@@ -576,6 +579,7 @@ export async function ownerEventsFor(
   // an owner whose listing changed hands stops seeing the people's emails.
   const stillOwned = new Set(claims.map((claim) => claim.listingId))
   const sites: Record<string, OwnerSite> = {}
+  const timeZones = new Map<string, string>()
   const siteIds = [...new Set(claims.map((claim) => claim.workspaceId))]
   await Promise.all(
     siteIds.map(async (workspaceId) => {
@@ -583,6 +587,7 @@ export async function ownerEventsFor(
         readPageVisibility(workspaceId, "/events", database),
         siteTimeZone(workspaceId, database),
       ])
+      timeZones.set(workspaceId, timeZone)
       sites[workspaceId] = {
         eventsOn: visibility !== "off",
         today: wallClockAt(timeZone, at).slice(0, 10),
@@ -604,9 +609,10 @@ export async function ownerEventsFor(
     .limit(500)
 
   const eventIds = rows.map((row) => row.eventId ?? "")
-  const [links, featured, waitingChanges] = await Promise.all([
+  const [links, featured, dates, waitingChanges] = await Promise.all([
     eventLinksByIds(eventIds, database),
     featuredEventIds(eventIds, database),
+    publishedDatesOf(eventIds, database),
     database
       .select({ eventId: eventSubmissions.changesEventId })
       .from(eventSubmissions)
@@ -679,6 +685,16 @@ export async function ownerEventsFor(
     if (list.length >= OWNER_EVENTS_SHOWN) continue
     const link = row.eventId ? links.get(row.eventId) : undefined
     const published = link?.status === "published"
+    // The event's own dates, because an admin can move it or make it repeat.
+    // One the admin has since deleted has only the day the owner sent.
+    const when = dates.get(row.eventId ?? "") ?? [
+      submissionWhen({
+        startDate: row.startDate,
+        startTime: row.startTime.slice(0, 5),
+        endTime: row.endTime?.slice(0, 5) ?? null,
+      }),
+    ]
+    const timeZone = timeZones.get(row.workspaceId) ?? DEFAULT_SITE_TIME_ZONE
     list.push({
       id: row.id,
       status: row.status as EventSubmissionStatus,
@@ -694,6 +710,7 @@ export async function ownerEventsFor(
       featured: published && featured.has(row.eventId ?? ""),
       changeWaiting: changeWaiting.has(row.eventId),
       withdrawn: row.status === "approved" && link?.status === "draft",
+      ended: row.status === "approved" && when.every((date) => eventHasEnded(date, timeZone, at)),
       signUps:
         published &&
         link.takesSignUps &&

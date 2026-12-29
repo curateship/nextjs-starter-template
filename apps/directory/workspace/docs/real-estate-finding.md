@@ -24,7 +24,7 @@ other place a property turns up. Task real-estate/01, Parts 15 to 24, built
 
 - **One box searches the title, the street address, the neighbourhood's name
   and the kind's name.**
-- **"Town, city, or postcode" with a distance** is the directory's own box. It
+- **"Town, city, or postal code" with a distance** is the directory's own box. It
   narrows to properties within that many kilometres and adds **Nearest** to
   Sort by. It needs the site's map key, like the directory's.
 

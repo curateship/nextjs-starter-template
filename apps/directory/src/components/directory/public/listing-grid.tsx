@@ -263,7 +263,7 @@ export function ListingCard({
             <p className="text-xs text-muted-foreground">{distance}</p>
           ) : null}
           {listing.neighbourhood ? (
-            <span className="max-w-full truncate rounded-full bg-foreground/5 px-2.5 py-1 text-xs text-muted-foreground">
+            <span className="max-w-full truncate rounded-full bg-foreground/5 px-2.5 py-1 text-xs text-foreground/70 dark:text-muted-foreground">
               {listing.neighbourhood.name}
             </span>
           ) : null}

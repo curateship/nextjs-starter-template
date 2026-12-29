@@ -98,7 +98,7 @@ function PriceTable({ deal, lines }: { deal: Deal; lines: TypicalPriceLine[] }) 
                       to="/real-estate/neighbourhood/$slug"
                       params={{ slug: line.neighbourhoodSlug }}
                       search={deal === "rent" ? { tab: "rent" } : {}}
-                      className={`rounded-sm hover:underline ${focusRing}`}
+                      className={`-my-1 inline-block rounded-sm py-1 underline underline-offset-4 ${focusRing}`}
                     >
                       {line.neighbourhood}
                     </Link>

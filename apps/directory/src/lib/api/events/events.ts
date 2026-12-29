@@ -88,6 +88,8 @@ export type EventsPage = {
   pageSize: number
   /** How many each of the Events dashboard's tabs holds. */
   tabCounts: Record<EventListTab, number>
+  /** The site's day, "2026-12-29", so a date in another year says so. */
+  today: string
 }
 
 const idInput = z.string().min(1).max(36)
@@ -118,7 +120,7 @@ const loadEventsPageFn = createServerFn({ method: "GET" })
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
-    const { events, total, tabCounts } = await listEvents(site, {
+    const { events, total, tabCounts, today } = await listEvents(site, {
       search: data.search,
       tab: data.tab,
       categoryId: data.categoryId,
@@ -128,7 +130,7 @@ const loadEventsPageFn = createServerFn({ method: "GET" })
       limit: pageSize,
       offset: (page - 1) * pageSize,
     })
-    return { events, total, page, pageSize, tabCounts }
+    return { events, total, page, pageSize, tabCounts, today }
   })
 
 export function loadEventsPage(input: {

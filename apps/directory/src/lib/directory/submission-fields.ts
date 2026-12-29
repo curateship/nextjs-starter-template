@@ -27,6 +27,8 @@ export type SubmissionField = {
   /** Drawn as a growing textarea rather than one line. */
   multiline?: boolean
   type?: "email" | "tel" | "url"
+  /** What a phone may offer to fill in from the visitor's own details. */
+  autoComplete?: string
   /** Only where the label genuinely cannot say it. Most fields have none. */
   hint?: string
 }
@@ -35,6 +37,8 @@ export const SUBMISSION_FIELDS: SubmissionField[] = [
   {
     name: "businessName",
     label: "Business name",
+    // Never `name`: that offers the person's own.
+    autoComplete: "organization",
     required: true,
     maxLength: 200,
   },
@@ -44,6 +48,7 @@ export const SUBMISSION_FIELDS: SubmissionField[] = [
     required: true,
     maxLength: 255,
     type: "email",
+    autoComplete: "email",
     // **Says both things it does, because it does both.** It is where the
     // confirmation link goes, and it becomes the listing's public contact link
     // if this is approved. A hint that mentioned only the first would have
@@ -51,7 +56,7 @@ export const SUBMISSION_FIELDS: SubmissionField[] = [
     hint: "We send one link here to check the address. If your listing is approved, this becomes its public contact address.",
   },
   { name: "address", label: "Address", required: false, maxLength: 300 },
-  { name: "phone", label: "Phone", required: false, maxLength: 60, type: "tel" },
+  { name: "phone", label: "Phone", required: false, maxLength: 60, type: "tel", autoComplete: "tel" },
   {
     name: "website",
     label: "Website",

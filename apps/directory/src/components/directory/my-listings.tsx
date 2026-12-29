@@ -70,6 +70,7 @@ import {
   confirmFeatured,
   getFeaturedErrorMessage,
   loadFeaturedPurchase,
+  type FeaturedOnSale,
   startFeaturedCheckout,
 } from "@/lib/api/directory/featured"
 import { formatDate } from "@/lib/format/format-time"
@@ -92,6 +93,7 @@ export function MyListings({
   ownerDeals,
   ownerJobs,
   ownerProperties,
+  onSale,
   directoryOn,
   checkout,
 }: {
@@ -104,6 +106,8 @@ export function MyListings({
   ownerJobs: OwnerJobs
   /** The properties this account posted at its listings, and which listings may post. */
   ownerProperties: OwnerProperties
+  /** Where a featured spot is on sale. A Feature button shows nowhere else. */
+  onSale: FeaturedOnSale
   /** This address has a directory to look in, so the empty page can link to it. */
   directoryOn: boolean
   checkout?: {
@@ -186,9 +190,21 @@ export function MyListings({
               {listing.title}
             </h2>
           ) : null}
-          <OwnedListingCard listing={listing} onUnsent={markUnsent} />
-          <OwnerEventsCard listing={listing} owner={ownerEvents} />
-          <OwnerDealsCard listing={listing} owner={ownerDeals} />
+          <OwnedListingCard
+            listing={listing}
+            featuredOnSale={onSale.listingIds.includes(listing.listingId)}
+            onUnsent={markUnsent}
+          />
+          <OwnerEventsCard
+            listing={listing}
+            owner={ownerEvents}
+            featuredOnSale={onSale.eventSiteIds.includes(listing.siteId)}
+          />
+          <OwnerDealsCard
+            listing={listing}
+            owner={ownerDeals}
+            featuredOnSale={onSale.dealSiteIds.includes(listing.siteId)}
+          />
           <OwnerJobsCard
             listing={listing}
             owner={ownerJobs}
@@ -199,6 +215,7 @@ export function MyListings({
             <OwnerRealEstateCard
               listing={listing}
               owner={ownerProperties}
+              featuredOnSale={onSale.propertyIds}
               onPeople={(kind, propertyId) => void navigate({ to: "/my-listings", search: { [kind]: propertyId } })}
             />
           ) : null}
@@ -230,9 +247,12 @@ export function MyListings({
 
 export function OwnedListingCard({
   listing,
+  featuredOnSale,
   onUnsent,
 }: {
   listing: OwnedListing
+  /** A featured plan this listing can buy is on sale. */
+  featuredOnSale: boolean
   /** Hears whether the card holds changes that are not sent, so the page can ask before they are lost. */
   onUnsent?: (claimId: string, unsent: boolean) => void
 }) {
@@ -451,21 +471,25 @@ export function OwnedListingCard({
           />
         </div>
 
-        <MenuLinksFields
-          links={contactLinks.menuLinks}
-          disabled={sending}
-          onChange={(menuLinks) =>
-            setContactLinks((was) => ({ ...was, menuLinks }))
-          }
-        />
+        <LinkRows id={`owner-contact-links-${listing.claimId}`} label="Contact links">
+          <MenuLinksFields
+            links={contactLinks.menuLinks}
+            disabled={sending}
+            onChange={(menuLinks) =>
+              setContactLinks((was) => ({ ...was, menuLinks }))
+            }
+          />
+        </LinkRows>
 
-        <SocialLinksFields
-          links={contactLinks.socialLinks}
-          disabled={sending}
-          onChange={(socialLinks) =>
-            setContactLinks((was) => ({ ...was, socialLinks }))
-          }
-        />
+        <LinkRows id={`owner-social-links-${listing.claimId}`} label="Social profiles">
+          <SocialLinksFields
+            links={contactLinks.socialLinks}
+            disabled={sending}
+            onChange={(socialLinks) =>
+              setContactLinks((was) => ({ ...was, socialLinks }))
+            }
+          />
+        </LinkRows>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -540,12 +564,25 @@ export function OwnedListingCard({
           key={`${listing.featured.active}:${listing.featured.endsAt}:${listing.featured.monthly?.renewal}`}
           listingId={listing.listingId}
           featured={listing.featured}
+          onSale={featuredOnSale}
           // Where it stands in its category, beside the button that sells the top spot (Tyler's pick, 24 Nov 2026).
           note={listing.rank ? rankSentence(listing.rank) : null}
         />
         <ListingBadgeBuilder listing={listing} />
       </CardContent>
     </Card>
+  )
+}
+
+/** One of the card's two groups of links, under its name. No one box is "the" links field, as with the hours. */
+function LinkRows({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-2" role="group" aria-labelledby={id}>
+      <Label asChild>
+        <span id={id}>{label}</span>
+      </Label>
+      {children}
+    </div>
   )
 }
 
@@ -566,8 +603,8 @@ function OwnerVotes({ listing }: { listing: OwnedListing }) {
             <div>
               <p className="text-sm font-medium">Vote for us in {vote.awardTitle}</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {listing.title} is on the ballot for {vote.questions.join(", ")}. Voting closes {vote.closesText}. Share this
-                link: it opens {vote.awardTitle} with your place already picked.
+                {listing.title} is on the ballot for {vote.questions.join(", ")}. Voting closes {vote.closesText} {vote.zone}. Share
+                this link: it opens {vote.awardTitle} with your place already picked.
               </p>
             </div>
             <FieldLabel htmlFor={inputId} className="sr-only">
@@ -717,22 +754,31 @@ function ListingBadgeBuilder({ listing }: { listing: OwnedListing }) {
 export function FeaturedPurchase({
   listingId,
   featured,
+  onSale,
   note = null,
 }: {
   listingId: string
   featured: OwnedListing["featured"]
+  /** A plan it can buy is on sale. Without one, only a listing already featured has the button. */
+  onSale: boolean
   /** One line above the button, such as where the listing ranks. */
   note?: string | null
 }) {
+  const button = featured.active || onSale
+  if (!note && !button && !featured.monthly) return null
   return (
-    <div className="border-t pt-4">
-      {note ? <p className="mb-2 text-sm font-medium">{note}</p> : null}
-      <FeaturedPlansPopover
-        featuredNow={featured.active}
-        noun="listing"
-        load={() => loadFeaturedPurchase(listingId)}
-        start={(planId) => startFeaturedCheckout(listingId, planId)}
-      />
+    <div className="grid gap-2 border-t pt-4">
+      {note ? <p className="text-sm font-medium">{note}</p> : null}
+      {button ? (
+        <div>
+          <FeaturedPlansPopover
+            featuredNow={featured.active}
+            noun="listing"
+            load={() => loadFeaturedPurchase(listingId)}
+            start={(planId) => startFeaturedCheckout(listingId, planId)}
+          />
+        </div>
+      ) : null}
       {featured.monthly ? <MonthlyRenewal spot={featured.monthly} /> : null}
     </div>
   )
@@ -761,7 +807,7 @@ function MonthlyRenewal({
         ? `This month's payment hasn't come through yet. Featured until ${formatDate(spot.endsAt)} while Stripe collects it.`
         : `Renews every month. Next payment ${formatDate(spot.paidThrough)}.`
   return (
-    <div className="mt-3 grid gap-2">
+    <div className="grid gap-2 pt-1">
       <p className="text-sm text-muted-foreground">{line}</p>
       {spot.renewal === "on" ? (
         <div>

@@ -26,7 +26,7 @@ import type {
   PostsRowData,
 } from "@/lib/directory/front-page-row-data"
 import { guidesAccessFor, newestGuideCards } from "@/server/directory/guides"
-import { timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
+import { listedEventsAt, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import { realEstateListHref } from "@/lib/real-estate/real-estate-page"
 import {
   readCategoryCardsForChoices,
@@ -388,7 +388,7 @@ export async function readEventsRow(
   )
   const events = await withFestivalNames(
     workspaceId,
-    upcoming.events.slice(0, row.count),
+    listedEventsAt(upcoming.events.slice(0, row.count), timeZone, at),
     isSignedIn,
     database
   )

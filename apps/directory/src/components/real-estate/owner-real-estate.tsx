@@ -76,10 +76,13 @@ import { feeText, UNPAID_DAYS } from "@/lib/real-estate/real-estate-settings"
 export function OwnerRealEstateCard({
   listing,
   owner,
+  featuredOnSale,
   onPeople,
 }: {
   listing: OwnedListing
   owner: OwnerProperties
+  /** The properties with a featured plan they can buy, by id. */
+  featuredOnSale: string[]
   /** Opens one of a property's three lists of people. The page's address holds which. */
   onPeople: (kind: OwnerPeopleKind, propertyId: string) => void
 }) {
@@ -175,6 +178,7 @@ export function OwnerRealEstateCard({
                 property={property}
                 siteUrl={listing.siteUrl}
                 canAct={pageOn}
+                featuredOnSale={featuredOnSale.includes(property.id)}
                 busy={busy}
                 spinning={clicked?.propertyId === property.id ? clicked.button : null}
                 onChange={() => setEditing(property)}
@@ -328,6 +332,7 @@ function OwnerPropertyRow({
   property,
   siteUrl,
   canAct,
+  featuredOnSale,
   busy,
   spinning,
   onChange,
@@ -343,6 +348,8 @@ function OwnerPropertyRow({
   siteUrl: string
   /** The site's Real estate page is on, so there is somewhere for a property to go. */
   canAct: boolean
+  /** A plan it can buy is on sale. Without one, only a property already featured has the button. */
+  featuredOnSale: boolean
   /** Anything on the card is running, so a second click waits. */
   busy: boolean
   /** The button of this row that is running. */
@@ -468,7 +475,7 @@ function OwnerPropertyRow({
               {active ? "Withdraw change" : "Withdraw"}
             </Button>
           ) : null}
-          {active && canAct ? (
+          {active && canAct && (property.featured || featuredOnSale) ? (
             <FeaturedPlansPopover
               featuredNow={property.featured}
               noun="property"
@@ -503,6 +510,7 @@ function OwnerPropertyRow({
                 Mark as {doneWord}
               </Button>
               <Button type="button" variant="ghost" size="sm" aria-label={named("Take it down")} onClick={() => onEnd("down")}>
+                <Trash2Icon />
                 Take it down
               </Button>
             </>

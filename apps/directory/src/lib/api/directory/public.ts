@@ -48,7 +48,7 @@ import type { PublicGuideCard } from "@/lib/directory/guides"
 import { geocodeDirectoryPlace } from "@/server/directory/geocode"
 import { requireAppOrigin, requestIp } from "@/server/auth/origin"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
-import { timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
+import { listedEventsAt, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import { siteTimeZone } from "@/server/directory/settings"
 import { listedDealsAt, type ListedDeal } from "@/server/promotions/deal-view"
 import { isFollowing } from "@/server/promotions/follows"
@@ -62,7 +62,7 @@ import {
   eventsAccessFor,
   readEventSuggestions,
   readUpcomingEvents,
-  type PublicEventCard,
+  type ListedEvent,
 } from "@/server/events/public"
 import { withFestivalNames } from "@/server/events/open-festivals"
 import { readFestivalSuggestions } from "@/server/events/public-festivals"
@@ -385,7 +385,7 @@ const EVENTS_ON_A_LISTING = 3
  * a category, for its page. Null when the visitor may not see the Events page.
  */
 export type ListingEvents = {
-  events: PublicEventCard[]
+  events: ListedEvent[]
   /** Every upcoming event there, for "See all 5 events". */
   total: number
   /** "Eastern Time", the zone the times are in. */
@@ -468,10 +468,11 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
       const access = await eventsAccessFor(site.id, async () => Boolean(viewer))
       if (!access) return { ...page, awards, whatsOn: null, dealsHere, follow, propertiesHere }
       const timeZone = await siteTimeZone(site.id)
+      const at = new Date()
       const upcoming = await readUpcomingEvents(
         site,
         1,
-        wallClockAt(timeZone, new Date()),
+        wallClockAt(timeZone, at),
         undefined,
         { placeId: page.listing.id }
       )
@@ -484,7 +485,7 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
         whatsOn: {
           events: await withFestivalNames(
             site.id,
-            upcoming.events.slice(0, EVENTS_ON_A_LISTING),
+            listedEventsAt(upcoming.events.slice(0, EVENTS_ON_A_LISTING), timeZone, at),
             async () => Boolean(viewer)
           ),
           total: upcoming.total,
@@ -567,10 +568,11 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
       const access = await eventsAccessFor(site.id, someoneIsSignedIn)
       if (!access) return { ...page, upcomingEvents: null }
       const timeZone = await siteTimeZone(site.id)
+      const at = new Date()
       const upcoming = await readUpcomingEvents(
         site,
         1,
-        wallClockAt(timeZone, new Date()),
+        wallClockAt(timeZone, at),
         undefined,
         { categoryId: page.category.id }
       )
@@ -579,7 +581,7 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
         upcomingEvents: {
           events: await withFestivalNames(
             site.id,
-            upcoming.events.slice(0, EVENTS_ON_A_CATEGORY),
+            listedEventsAt(upcoming.events.slice(0, EVENTS_ON_A_CATEGORY), timeZone, at),
             someoneIsSignedIn
           ),
           total: upcoming.total,

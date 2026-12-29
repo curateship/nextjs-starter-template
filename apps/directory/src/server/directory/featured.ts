@@ -912,6 +912,114 @@ export async function featuredPurchaseState(
   }
 }
 
+/**
+ * Whether a plan is on offer to a record in these categories: one for the
+ * whole site is, and one for a category only to a record in it. A plan whose
+ * category has been deleted is for nobody.
+ */
+function planIsFor(plan: FeaturedPlan, categoryIds: ReadonlySet<string>) {
+  return !plan.categoryId || (plan.categoryName !== null && categoryIds.has(plan.categoryId))
+}
+
+/** A property's plans go by its neighbourhood, the one category it has. */
+function neighbourhoodOf(property: { neighbourhoodId: string | null }): ReadonlySet<string> {
+  return new Set(property.neighbourhoodId ? [property.neighbourhoodId] : [])
+}
+
+/** What an account could buy a featured spot for, so My listings offers it only there. */
+export type FeaturedOnSale = {
+  /** Its listings with a plan they can buy, by id. */
+  listingIds: string[]
+  /** Its properties with a plan they can buy, by id. */
+  propertyIds: string[]
+  /**
+   * The sites selling an event plan, and a deal plan. Neither kind ever names
+   * a category, so one on sale is on sale to every event or deal there.
+   */
+  eventSiteIds: string[]
+  dealSiteIds: string[]
+}
+
+/**
+ * Where My listings shows a Feature button: only where the window it opens
+ * has a plan in it. Read once with the page. A plan whose spots are all taken
+ * still counts, because the window lists it as sold out.
+ */
+export async function featuredOnSaleFor(
+  userId: string,
+  database: CustomShellDb = db
+): Promise<FeaturedOnSale> {
+  const listings = await database
+    .select({ id: directoryListings.id, workspaceId: directoryClaims.workspaceId, status: directoryListings.status })
+    .from(directoryClaims)
+    .innerJoin(directoryListings, eq(directoryListings.id, directoryClaims.listingId))
+    .where(and(eq(directoryClaims.userId, userId), eq(directoryClaims.status, "approved")))
+  const siteIds = [...new Set(listings.map((listing) => listing.workspaceId))]
+  const plans = new Map(
+    await Promise.all(
+      siteIds.map(async (id) => [id, await listFeaturedPlans(id, { activeOnly: true }, database)] as const)
+    )
+  )
+  const selling = (siteId: string, kind: FeaturedPlanKind) =>
+    (plans.get(siteId) ?? []).filter((plan) => plan.kind === kind)
+  const sitesSelling = (kind: FeaturedPlanKind) => siteIds.filter((id) => selling(id, kind).length > 0)
+
+  const published = listings.filter(
+    (listing) => listing.status === "published" && selling(listing.workspaceId, "listing").length > 0
+  )
+  const propertySites = sitesSelling("property")
+  const [filedUnder, properties] = await Promise.all([
+    published.length
+      ? database
+          .select({ listingId: categoryRelationships.contentId, categoryId: categoryRelationships.categoryId })
+          .from(categoryRelationships)
+          .where(
+            and(
+              inArray(categoryRelationships.workspaceId, siteIds),
+              eq(categoryRelationships.contentType, LISTING_CONTENT_TYPE),
+              inArray(
+                categoryRelationships.contentId,
+                published.map((listing) => listing.id)
+              )
+            )
+          )
+      : [],
+    propertySites.length
+      ? database
+          .select({
+            id: siteRealEstate.id,
+            workspaceId: siteRealEstate.workspaceId,
+            neighbourhoodId: siteRealEstate.neighbourhoodId,
+          })
+          .from(siteRealEstate)
+          .where(
+            and(
+              eq(siteRealEstate.ownerUserId, userId),
+              inArray(siteRealEstate.workspaceId, propertySites),
+              isNull(siteRealEstate.changesPropertyId)
+            )
+          )
+      : [],
+  ])
+  const categoriesOf = (listingId: string) =>
+    new Set(filedUnder.filter((row) => row.listingId === listingId).map((row) => row.categoryId))
+  return {
+    listingIds: published
+      .filter((listing) => {
+        const categoryIds = categoriesOf(listing.id)
+        return selling(listing.workspaceId, "listing").some((plan) => planIsFor(plan, categoryIds))
+      })
+      .map((listing) => listing.id),
+    propertyIds: properties
+      .filter((property) =>
+        selling(property.workspaceId, "property").some((plan) => planIsFor(plan, neighbourhoodOf(property)))
+      )
+      .map((property) => property.id),
+    eventSiteIds: sitesSelling("event"),
+    dealSiteIds: sitesSelling("deal"),
+  }
+}
+
 /** Which categories a listing is filed under, as a set of ids. */
 async function categoriesOfListing(
   workspaceId: string,
@@ -947,11 +1055,7 @@ async function offersFor(
   listingCategories: ReadonlySet<string>,
   database: CustomShellDb
 ): Promise<FeaturedPlanOffer[]> {
-  const buyable = plans.filter(
-    (plan) =>
-      !plan.categoryId ||
-      (plan.categoryName !== null && listingCategories.has(plan.categoryId))
-  )
+  const buyable = plans.filter((plan) => planIsFor(plan, listingCategories))
   const taken = await categorySpotsTaken(
     workspaceId,
     buyable.flatMap((plan) => (plan.categoryId ? [plan.categoryId] : [])),
@@ -1982,9 +2086,7 @@ export async function propertyFeaturedPurchaseState(
     featuredPropertyIds([propertyId], "any", database),
     propertyFeatureProblem(property, database),
   ])
-  const buyable = plans.filter(
-    (plan) => !plan.categoryId || (plan.categoryName !== null && plan.categoryId === property.neighbourhoodId)
-  )
+  const buyable = plans.filter((plan) => planIsFor(plan, neighbourhoodOf(property)))
   const taken = await neighbourhoodSpotsTaken(
     property.workspaceId,
     buyable.flatMap((plan) => (plan.categoryId ? [plan.categoryId] : [])),

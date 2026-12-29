@@ -48,6 +48,7 @@ export function JobSelect<Value extends string>({
   options,
   disabled,
   notSaid = false,
+  notSaidWords = "Not said",
   spokenLabel,
   onChange,
 }: {
@@ -60,6 +61,8 @@ export function JobSelect<Value extends string>({
   options: readonly { value: Value; label: string }[]
   disabled?: boolean
   notSaid?: boolean
+  /** What leaving it open is called. */
+  notSaidWords?: string
   onChange: (value: Value | null) => void
 }) {
   return (
@@ -76,7 +79,7 @@ export function JobSelect<Value extends string>({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {notSaid || value === null ? <SelectItem value={NOT_SAID}>Not said</SelectItem> : null}
+          {notSaid || value === null ? <SelectItem value={NOT_SAID}>{notSaidWords}</SelectItem> : null}
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}

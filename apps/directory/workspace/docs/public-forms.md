@@ -53,6 +53,23 @@ under its group and a step to the right, in the order the admin's Categories
 row has. The group's own name can be ticked too. A site with no groups shows
 one plain list.
 
+With more than 12 categories there is a search box over the list, and the list
+scrolls in a short box, so Send it in is not under 140 rows.
+
+- **A match keeps its group's name above it**, in grey. "No category matches."
+  shows when nothing does.
+- **What is ticked stands above the search**, each with a × that takes it off,
+  so a search never hides it.
+- **Where it lives:** `src/components/directory/public/category-ticks.tsx`.
+
+## A phone offers the visitor's own details
+
+Each box that asks for a visitor's name, email or phone says so with
+`autoComplete`, so the phone can fill it in: Add your listing, Suggest an
+event, Post a property and the claim window's phone. Business name asks for the
+business (`organization`), never the person. An event's name and place ask for
+nothing.
+
 ## A claim whose email was lost
 
 After Send my request the listing's page says "Check your email for a link".

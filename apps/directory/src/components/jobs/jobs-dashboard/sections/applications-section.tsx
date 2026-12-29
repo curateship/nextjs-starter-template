@@ -49,6 +49,7 @@ import { useSelection } from "@/lib/hooks/use-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { APPLICATION_KEEP_DAYS, applicationDeletedOn, STAGE_LABELS, STAGES, readStage, type Stage } from "@/lib/jobs/application-fields"
 import { resumeHref } from "@/lib/jobs/resume-files"
+import { SPARE_WIDTH_CELL } from "@/lib/layout/spare-width-cell"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Data = Extract<JobsLoaded, { section: "applications" }>
@@ -197,8 +198,8 @@ export function ApplicationsSection({ data, search, frame, onChanged }: JobsSect
       />
       <CrmTable<"person">
         columns={[
-          { key: "person", label: "Person", column: "main", className: "min-w-40", sortable: false },
-          { key: "job", label: "Job", column: "meta", className: "hidden md:hidden @lg:table-cell", sortable: false },
+          { key: "person", label: "Person", column: "main", className: "w-auto min-w-40", sortable: false },
+          { key: "job", label: "Job", column: "meta", className: "hidden w-auto md:hidden @lg:table-cell", sortable: false },
           { key: "stage", label: "Stage", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
           { key: "applied", label: "Applied", column: "meta", className: "hidden md:hidden @2xl:table-cell", sortable: false },
         ]}
@@ -242,7 +243,7 @@ export function ApplicationsSection({ data, search, frame, onChanged }: JobsSect
           >
             <MainCell avatar={{ name: row.name, email: row.email }} name={row.name} line={row.email} />
             <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-              <span className="block max-w-48 truncate">
+              <span className={SPARE_WIDTH_CELL}>
                 {row.jobTitle}, {row.placeName}
               </span>
             </TableCell>

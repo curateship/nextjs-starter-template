@@ -9,6 +9,7 @@ import {
   MAX_CUSTOM_REPEATER_ROWS,
   MAX_CUSTOM_TAGS,
   type CustomSection,
+  numberText,
 } from "@/lib/directory/custom-fields"
 
 /**
@@ -350,4 +351,10 @@ describe("the form's copy of the values", () => {
       { the_wine: { grape: "Merlot", organic: false } }
     )
   })
+})
+
+it("prints a year with no comma, and bigger numbers with one", () => {
+  expect([1912, 1500, 12_000, 999, 9999, 10_000, 4.5, 1912.5].map(numberText)).toEqual([
+    "1912", "1500", "12,000", "999", "9999", "10,000", "4.5", "1,912.5",
+  ])
 })

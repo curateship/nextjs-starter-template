@@ -15,7 +15,7 @@ import { useNearPlace } from "@/components/directory/public/use-near-place"
 import { DIRECTORY_NEAR_RADII_KM } from "@/lib/directory/public-search"
 
 /**
- * Near a place and Within a distance: a typed town or postcode, the browser's
+ * Near a place and Within a distance: a typed town or postal code, the browser's
  * own location, and the distance picker. The Deals page uses this one, and the
  * directory's and the Events page's search bars draw the same three controls
  * inside their bar, so the pages never differ on how a place is found or when
@@ -71,7 +71,7 @@ export function NearPicker({
               id={placeId}
               value={picker.place}
               onChange={(event) => picker.setPlace(event.target.value)}
-              placeholder="Town, city, or postcode"
+              placeholder="Town, city, or postal code"
               className="sm:w-56"
             />
           </div>

@@ -27,6 +27,7 @@ import {
   eventRowText,
   eventWhenLines,
   formatEventClock,
+  listedEventsAt,
   timeZoneLabel,
   wallClockAt,
 } from "@/lib/events/event-time"
@@ -52,9 +53,11 @@ import {
   readEventsPageList,
   readFestivalDays,
   readPublicEvent,
+  readUpcomingEvents,
   type EventCategory,
   type EventNeighbour,
   type FestivalDays,
+  type ListedEvent,
   type PublicEventCard,
   type PublicEventPage,
   type PublicFestivalLine,
@@ -118,8 +121,6 @@ export type EventPin = {
   partOf?: PartOfFestival
 }
 
-/** An event in a list, marked when it is already over. */
-export type ListedEvent = PublicEventCard & { ended: boolean }
 
 /** One row of the list: an event, or a festival standing for its events. */
 export type ListedLine =
@@ -138,6 +139,11 @@ type EventsPageCommon = {
    * everyone, because a calendar app asking for it is never signed in.
    */
   calendarFeedUrl: string | null
+  /**
+   * Whether the site has a Map display key, so Map is offered beside List and
+   * Month. An address that asks for the map still opens it without one.
+   */
+  hasMap: boolean
   /**
    * Whether the "Suggest an event" button shows: only while the Suggest an
    * event page is open to this visitor, so it never leads to a closed page.
@@ -192,7 +198,7 @@ export type EventsPageData = EventsPageCommon &
          * Every event on any day of the grid's weeks, soonest first, less the
          * ones a festival stands for.
          */
-        events: PublicEventCard[]
+        events: ListedEvent[]
         /** The festivals on those days, soonest first. */
         festivals: FestivalDays[]
       }
@@ -237,12 +243,13 @@ const readEventsPageFn = createServerFn({ method: "GET" })
     if (!open) return null
     const { site } = open
 
-    const [timeZone, categories, suggestVisibility, festivalsAccess] =
+    const [timeZone, categories, suggestVisibility, festivalsAccess, mapKey] =
       await Promise.all([
         siteTimeZone(site.id),
         readEventCategories(site.id),
         readPageVisibility(site.id, "/add-event"),
         festivalsAccessFor(site.id, someoneIsSignedIn),
+        directoryMapDisplayKey(site.id),
       ])
     const at = new Date()
     const now = wallClockAt(timeZone, at)
@@ -256,6 +263,7 @@ const readEventsPageFn = createServerFn({ method: "GET" })
       today: now.slice(0, 10),
       calendarFeedUrl:
         open.access === "everyone" ? `${site.url}/events.ics` : null,
+      hasMap: Boolean(mapKey),
       canSuggest:
         suggestVisibility === "everyone" ||
         (suggestVisibility === "members" && (await someoneIsSignedIn())),
@@ -266,10 +274,10 @@ const readEventsPageFn = createServerFn({ method: "GET" })
     // A featured spot ends when the event does, so an event that is over
     // loses its mark. Worked out here, after the cache, like "Ended".
     const mark = (events: PublicEventCard[]): ListedEvent[] =>
-      events.map((event) => {
-        const ended = eventHasEnded(event, timeZone, at)
-        return { ...event, ended, featured: Boolean(event.featured) && !ended }
-      })
+      listedEventsAt(events, timeZone, at).map((event) => ({
+        ...event,
+        featured: Boolean(event.featured) && !event.ended,
+      }))
 
     // With each event's festival on it, for a festival this visitor can open.
     const named = <Card extends { id: string }>(cards: Card[]) =>
@@ -379,13 +387,12 @@ const readEventsPageFn = createServerFn({ method: "GET" })
     }
 
     if (data.view === "map") {
-      const [found, dateCounts, mapKey] = await Promise.all([
+      const [found, dateCounts] = await Promise.all([
         readEventPins(site, now, undefined, {
           ...narrowed,
           ...eventDateWindow(dates, common.today),
         }),
         readCounts(),
-        directoryMapDisplayKey(site.id),
       ])
       return {
         ...common,
@@ -463,6 +470,8 @@ export function loadEventsPage(input: EventsPageSearch) {
 
 type PublicEventView = PublicEventPage & {
   ended: boolean
+  /** Another event is coming up, so an event that is off can point to them. */
+  moreComingUp: boolean
   /**
    * The page's two "when" lines, written here so the server and the browser
    * never name the time zone in two different ways.
@@ -505,15 +514,24 @@ const readEventFn = createServerFn({ method: "GET" })
     if (!page) return null
     // Worked out on every request, after the cache, by the site's clock.
     const at = new Date()
-    const [mapKey, signUps, neighbours, [named]] = await Promise.all([
+    const now = wallClockAt(page.timeZone, at)
+    const ended = eventHasEnded(page.event, page.timeZone, at)
+    const [mapKey, signUps, neighbours, [named], moreComingUp] = await Promise.all([
       page.event.position ? directoryMapDisplayKey(open.site.id) : null,
       signUpBoxFor(open.site.id, page.event.id, page.timeZone, at),
       readEventNeighbours(
         open.site,
         page.event,
-        wallClockAt(page.timeZone, at)
+        now
       ),
       withFestivalNames(open.site.id, [{ id: page.event.id }], someoneIsSignedIn),
+      // Only asked where the page says the event is off or over.
+      ended || page.event.scheduleStatus === "cancelled"
+        ? readUpcomingEvents(open.site, 1, now).then((upcoming) =>
+            // A cancelled event still to come is on that list itself.
+            upcoming.events.some((event) => event.id !== page.event.id)
+          )
+        : false,
     ])
     const asRow = (row: EventNeighbour): EventNeighbourRow => ({
       id: row.id,
@@ -524,7 +542,8 @@ const readEventFn = createServerFn({ method: "GET" })
     })
     return {
       ...page,
-      ended: eventHasEnded(page.event, page.timeZone, at),
+      ended,
+      moreComingUp,
       when: eventWhenLines(page.event, page.timeZone),
       mapKey,
       signUps,
@@ -539,6 +558,11 @@ export function loadEvent(slug: string) {
   return readEventFn({ data: { slug } })
 }
 
-export type { EventCategory, FestivalDays, PublicEventCard, PublicFestivalLine } from "@/server/events/public"
+export type {
+  EventCategory,
+  FestivalDays,
+  ListedEvent,
+  PublicFestivalLine,
+} from "@/server/events/public"
 export type { PartOfFestival } from "@/server/events/open-festivals"
 export type { SignUpBox } from "@/server/events/sign-ups"

@@ -56,7 +56,7 @@ export function MapPinFields({
       <p className="text-sm text-muted-foreground">
         {fromAddress
           ? "The pin fills in from the street address and puts the listing on the site's map. To place it yourself, paste a link from Google Maps."
-          : "The pin puts the listing on the site's map. It fills in from the street address once this site has the Google key in Settings → Directory → Search by town or postcode. Until then, open the place in Google Maps and paste the link from the browser's address bar."}
+          : "The pin puts the listing on the site's map. It fills in from the street address once this site has the Google key in Settings → Directory → Search by town or postal code. Until then, open the place in Google Maps and paste the link from the browser's address bar."}
       </p>
       <div className="grid gap-2">
         <FieldLabel htmlFor="listing-google-maps-url">Google Maps link</FieldLabel>

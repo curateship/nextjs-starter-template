@@ -18,8 +18,7 @@ import { focusRing } from "@/lib/layout/focus-ring"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 import { clearCompare, removeFromCompare } from "@/lib/real-estate/real-estate-browser-lists"
-import { COMPARE_MOST, COMPARE_ROWS, type ComparedRealEstate } from "@/lib/real-estate/real-estate-compare"
-import { DEAL_LABELS } from "@/lib/real-estate/real-estate-fields"
+import { COMPARE_MOST, COMPARE_ROWS, comparedText, type ComparedRealEstate } from "@/lib/real-estate/real-estate-compare"
 import { cn } from "@/lib/utils"
 
 /**
@@ -129,8 +128,7 @@ function CompareRoute() {
         <>
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
-              {properties.length === 1 ? "1 property" : `${properties.length} properties`}{" "}
-              {DEAL_LABELS[properties[0].deal].toLowerCase()}.
+              {comparedText(properties)}.
               {properties.length === 1 ? " Tick one more to see them side by side." : ""}
             </p>
             <div className="flex items-center gap-2">

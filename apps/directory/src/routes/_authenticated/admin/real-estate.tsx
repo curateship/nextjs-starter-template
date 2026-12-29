@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { RealEstateDashboard } from "@/components/real-estate/real-estate-dashboard/real-estate-dashboard"
 import { loadRealEstateSection } from "@/components/real-estate/real-estate-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { getRealEstateDashboardErrorMessage } from "@/lib/api/real-estate/real-estate-dashboard"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 import {
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/_authenticated/admin/real-estate")({
   // reads the list underneath again.
   loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
   loader: ({ deps }) => loadRealEstateSection(deps),
+  head: async ({ matches }) => ({ meta: [await titleHere("Real estate", matches)] }),
   component: AdminRealEstateRoute,
   errorComponent: routeErrorComponent(getRealEstateDashboardErrorMessage),
 })

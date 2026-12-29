@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { EventsDashboard } from "@/components/events/events-dashboard/events-dashboard"
 import { loadEventsSection } from "@/components/events/events-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { getEventsDashboardErrorMessage } from "@/lib/api/events/events-dashboard"
 import { readEventsDashboardSearch, withoutUnknownEventsSection } from "@/lib/events/events-dashboard-search"
 import { EVENTS_PLACE_KEY } from "@/lib/events/events-panel-keys"
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/_authenticated/admin/events")({
   // reads the list underneath again.
   loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
   loader: ({ deps }) => loadEventsSection(deps),
+  head: async ({ matches }) => ({ meta: [await titleHere("Events", matches)] }),
   component: AdminEventsRoute,
   errorComponent: routeErrorComponent(getEventsDashboardErrorMessage),
 })

@@ -27,7 +27,7 @@ export function MyEnquiries({
         <CardTitle>{enquiries.length ? "My enquiries" : "No enquiries yet"}</CardTitle>
         <CardDescription>
           {enquiries.length
-            ? `The properties you asked about while signed in. Each one goes ${ENQUIRY_KEEP_DAYS} days after its property comes off the site, when the enquiry is deleted.`
+            ? `The properties you asked about while signed in. We delete each enquiry ${ENQUIRY_KEEP_DAYS} days after its property comes off the site.`
             : "Ask about a property while you are signed in, and it is listed here."}
         </CardDescription>
       </CardHeader>

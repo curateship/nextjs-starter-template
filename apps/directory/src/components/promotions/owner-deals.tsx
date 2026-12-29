@@ -4,6 +4,7 @@ import {
   Loader2Icon,
   MapPinIcon,
   PlusIcon,
+  ScanLineIcon,
   SettingsIcon,
   TagIcon,
   Trash2Icon,
@@ -71,7 +72,7 @@ import {
   dealContentInput,
   type DealContentFields,
 } from "@/lib/promotions/deal-content"
-import { codesUsedText } from "@/lib/promotions/claim-fields"
+import { codesClaimedText } from "@/lib/promotions/claim-fields"
 import { dealCountsText } from "@/lib/promotions/deal-counts"
 import { dealAdminDaysText } from "@/lib/promotions/deal-days"
 import { shownHeadline } from "@/lib/promotions/deal-headline"
@@ -87,15 +88,19 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  * site's admin, and approving is what puts them on the Deals page. "End now"
  * is the one thing that works at once, because taking a deal down is never
  * the risky direction. A live deal can also be featured, paid for through
- * Stripe the same way as the listing. Whatever still waits can be withdrawn,
+ * Stripe the same way as the listing, while the site has a deal plan on sale.
+ * Whatever still waits can be withdrawn,
  * and a deal that was not approved has Fix, as an owner's job does.
  */
 export function OwnerDealsCard({
   listing,
   owner,
+  featuredOnSale,
 }: {
   listing: OwnedListing
   owner: OwnerDeals
+  /** The site sells featured deals, so there is something behind Feature. */
+  featuredOnSale: boolean
 }) {
   /** The deal being changed or fixed, "new" for a new one, or null while closed. */
   const [editing, setEditing] = React.useState<OwnerDeal | "new" | null>(null)
@@ -110,7 +115,8 @@ export function OwnerDealsCard({
   const [endBusy, setEndBusy] = React.useState(false)
   const router = useRouter()
   const deals = owner.deals[listing.listingId] ?? []
-  const dealsOn = owner.sites[listing.siteId]?.dealsOn ?? false
+  const site = owner.sites[listing.siteId]
+  const dealsOn = site?.dealsOn ?? false
 
   async function endNow() {
     const live = ending?.live
@@ -183,6 +189,7 @@ export function OwnerDealsCard({
                   deal={deal}
                   siteUrl={listing.siteUrl}
                   canAct={dealsOn}
+                  featuredOnSale={featuredOnSale}
                   onChange={() => setEditing(deal)}
                   onEnd={() => setEnding(deal)}
                   onWithdraw={() => setWithdrawing(deal)}
@@ -203,6 +210,7 @@ export function OwnerDealsCard({
         listing={listing}
         deal={lastEditing === "new" ? null : lastEditing}
         sellsMemberships={owner.sellsMemberships}
+        zone={site?.zone ?? "the site's time zone"}
         onClose={() => setEditing(null)}
       />
       <OwnerClaimsDialog
@@ -257,6 +265,7 @@ function OwnerDealRow({
   deal,
   siteUrl,
   canAct,
+  featuredOnSale,
   onChange,
   onEnd,
   onWithdraw,
@@ -266,6 +275,8 @@ function OwnerDealRow({
   siteUrl: string
   /** The site's Deals page is on, so there is somewhere for a deal to go. */
   canAct: boolean
+  /** Without one, only a deal already featured has the button. */
+  featuredOnSale: boolean
   /** Opens the window: a change to a live deal, or a fix to one that was not approved. */
   onChange: () => void
   onEnd: () => void
@@ -336,14 +347,16 @@ function OwnerDealRow({
         <div className="flex flex-wrap gap-2 pt-1">
           {live && !ended && canAct ? (
             <>
-              <FeaturedPlansPopover
-                featuredNow={live.featured}
-                noun="deal"
-                of={deal.title}
-                size="sm"
-                load={() => loadDealFeaturedPurchase(live.id)}
-                start={(planId) => startDealFeaturedCheckout(live.id, planId)}
-              />
+              {live.featured || featuredOnSale ? (
+                <FeaturedPlansPopover
+                  featuredNow={live.featured}
+                  noun="deal"
+                  of={deal.title}
+                  size="sm"
+                  load={() => loadDealFeaturedPurchase(live.id)}
+                  start={(planId) => startDealFeaturedCheckout(live.id, planId)}
+                />
+              ) : null}
               {/* While a change waits, Change is left off: the badge already says why. */}
               {live.changeWaiting ? null : (
                 <Button type="button" variant="outline" size="sm" aria-label={`Change ${deal.title}`} onClick={onChange}>
@@ -359,6 +372,7 @@ function OwnerDealRow({
               </Button>
               {live.content.takesClaims ? (
                 <Button type="button" variant="ghost" size="sm" aria-label={`At the counter for ${deal.title}`} onClick={onClaims}>
+                  <ScanLineIcon />
                   At the counter
                 </Button>
               ) : null}
@@ -399,6 +413,7 @@ function OwnerDealDialog({
   listing,
   deal,
   sellsMemberships,
+  zone,
   onClose,
 }: {
   open: boolean
@@ -407,6 +422,8 @@ function OwnerDealDialog({
   deal: OwnerDeal | null
   /** The site sells a paid plan, so the "Members only" tick shows. */
   sellsMemberships: boolean
+  /** The site's time zone in words, "Eastern Time". */
+  zone: string
   onClose: () => void
 }) {
   const router = useRouter()
@@ -493,7 +510,9 @@ function OwnerDealDialog({
       {(requestClose) => (
         <DialogContent variant="admin">
           <DialogHeader>
-            <DialogTitle>{deal ? `${live ? "Change" : "Fix"} ${deal.title}` : "Add a deal"}</DialogTitle>
+            <DialogTitle>
+              {deal ? <WrappedTitle>{`${live ? "Change" : "Fix"} ${deal.title}`}</WrappedTitle> : "Add a deal"}
+            </DialogTitle>
             <DialogDescription>
               {live
                 ? `It goes to ${listing.siteName}'s admin. The deal stays as it is until the change is approved.`
@@ -568,6 +587,7 @@ function OwnerDealDialog({
               update={update}
               disabled={busy}
               problems={problems}
+              zone={zone}
             />
             <DealTimesCard
               idPrefix="owner-deal"
@@ -678,8 +698,8 @@ function OwnerClaimsDialog({
           <DialogTitle>At the counter</DialogTitle>
           <DialogDescription>
             {claims
-              ? `${codesUsedText(claims)} for ${title}. ${claims.length} claimed${limit ? ` of ${limit}` : ""}, and each code is one person's.`
-              : `For ${title}.`}
+              ? `${title}. ${codesClaimedText(claims, limit)}.`
+              : `${title}.`}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

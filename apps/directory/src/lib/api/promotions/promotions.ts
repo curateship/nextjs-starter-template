@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import type { ListingHours } from "@/lib/directory/listing-details"
 import { LISTING_STATUS_FILTERS } from "@/lib/directory/listing-sort"
+import { timeZoneLabel } from "@/lib/events/event-time"
 import {
   MAX_PROMOTION_CODE,
   MAX_PROMOTION_DESCRIPTION,
@@ -23,6 +24,7 @@ import {
   activeDealSpot,
   prepareFeaturedDealsForDeletion,
 } from "@/server/directory/featured"
+import { siteTimeZone } from "@/server/directory/settings"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   createPromotion,
@@ -146,6 +148,8 @@ export type PromotionWindowData = PromotionForEdit & {
   paidSpot: { endsAt: Date; buyerEmail: string } | null
   /** The site sells a paid plan, so the window shows the "Members only" tick. */
   sellsMemberships: boolean
+  /** The site's time zone in words, "Eastern Time", for the Days card. */
+  zone: string
 }
 
 const loadPromotionForEditFn = createServerFn({ method: "GET" })
@@ -157,14 +161,15 @@ const loadPromotionForEditFn = createServerFn({ method: "GET" })
       context,
     }): Promise<PromotionWindowData | null> => {
       const site = await workspaceIdForRequest(context.user.id)
-      const [found, claims, paidSpot, sells] = await Promise.all([
+      const [found, claims, paidSpot, sells, timeZone] = await Promise.all([
         findPromotion(site, data.id),
         listClaims(site, data.id),
         activeDealSpot(site, data.id),
         sellsMemberships(),
+        siteTimeZone(site),
       ])
       return found
-        ? { ...found, claims, paidSpot, sellsMemberships: sells }
+        ? { ...found, claims, paidSpot, sellsMemberships: sells, zone: timeZoneLabel(timeZone) }
         : null
     }
   )

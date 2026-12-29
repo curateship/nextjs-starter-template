@@ -41,7 +41,7 @@ Nothing, on a page that exists. Each of the nine public pages
 `/deals/<address>`, `/guides/<address>`, `/jobs/<address>`,
 `/real-estate/<address>`) reads its record as before. Only
 when that read finds nothing does it ask where the address leads, in one indexed query, and then
-either forwards or shows the page-not-found page.
+either forwards or says what isn't there (`missing-pages.md`).
 
 ## Where it lives
 

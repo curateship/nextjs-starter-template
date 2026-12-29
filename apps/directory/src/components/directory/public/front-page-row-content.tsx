@@ -100,8 +100,7 @@ export function EventsRowContent({ data, settings }: AppFrontPageRowProps) {
     <div className="grid w-full gap-2 md:gap-3">
       <p className="text-sm text-muted-foreground">All times are {row.zone}.</p>
       <EventCardGrid
-        // Only events still to come reach a row, so none is marked over.
-        events={row.events.map((event) => ({ ...event, ended: false }))}
+        events={row.events}
         emptyMessage="Nothing is coming up yet."
         columns={columns}
       />

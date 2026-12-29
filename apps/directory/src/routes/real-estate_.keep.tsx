@@ -6,6 +6,7 @@ import { DirectoryRouteError } from "@/components/directory/public/directory-err
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { keepPropertyUp, loadKeepLink, type KeepLink } from "@/lib/api/real-estate/public"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/real-estate_/keep")({
   loader: async ({ deps }): Promise<KeepLink> =>
     deps.p && deps.t ? loadKeepLink({ p: deps.p, t: deps.t }) : { state: "used" },
   // Private to whoever holds the email, so it is kept out of search engines.
-  head: () => ({ meta: [{ title: "Keep it up" }, { name: "robots", content: "noindex" }] }),
+  head: async ({ matches }) => ({ meta: [await titleHere("Keep it up", matches), { name: "robots", content: "noindex" }] }),
   component: KeepRoute,
   errorComponent: DirectoryRouteError,
 })

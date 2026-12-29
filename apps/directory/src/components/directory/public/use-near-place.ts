@@ -5,7 +5,7 @@ import { formatDirectoryNearPoint } from "@/lib/directory/public-search"
 
 /**
  * Finding the place a visitor wants to measure from: a typed town or
- * postcode, or the browser's own location.
+ * postal code, or the browser's own location.
  *
  * A hook rather than a component because two things draw these controls now.
  * `NearPicker` draws them as a row of fields, which is what the Deals page
@@ -29,7 +29,7 @@ export function useNearPlace({
   const useMyLocation = () => {
     if (!navigator.geolocation) {
       setMessage(
-        "This browser cannot share your location. Enter a town, city, or postcode instead."
+        "This browser cannot share your location. Enter a town, city, or postal code instead."
       )
       return
     }
@@ -48,8 +48,8 @@ export function useNearPlace({
         setLocating(false)
         setMessage(
           error.code === error.PERMISSION_DENIED
-            ? "Location sharing is off. Turn it on in your browser settings, or enter a town, city, or postcode instead."
-            : "Your location is unavailable. Enter a town, city, or postcode instead."
+            ? "Location sharing is off. Turn it on in your browser settings, or enter a town, city, or postal code instead."
+            : "Your location is unavailable. Enter a town, city, or postal code instead."
         )
       },
       { timeout: 10_000, maximumAge: 300_000 }

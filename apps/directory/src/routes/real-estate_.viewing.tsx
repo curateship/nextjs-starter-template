@@ -6,6 +6,7 @@ import { DirectoryRouteError } from "@/components/directory/public/directory-err
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { cancelViewing, loadViewingCancelLink, type ViewingCancelLink } from "@/lib/api/real-estate/visitor-forms"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/real-estate_/viewing")({
   loader: async ({ deps }): Promise<ViewingCancelLink> =>
     deps.b && deps.t ? loadViewingCancelLink({ b: deps.b, t: deps.t }) : { state: "gone" },
   // Private to whoever holds the email, so it is kept out of search engines.
-  head: () => ({ meta: [{ title: "Your viewing" }, { name: "robots", content: "noindex" }] }),
+  head: async ({ matches }) => ({ meta: [await titleHere("Your viewing", matches), { name: "robots", content: "noindex" }] }),
   component: ViewingRoute,
   errorComponent: DirectoryRouteError,
 })

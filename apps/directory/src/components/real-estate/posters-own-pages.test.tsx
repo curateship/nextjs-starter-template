@@ -119,6 +119,7 @@ describe("the Properties card on My listings", () => {
       <OwnerRealEstateCard
         listing={{ listingId: "l1", siteId: "s1", title: "Harbour Realty", siteName: "Eat Drink Toronto", siteUrl: "" } as OwnedListing}
         owner={{ properties: { l1: properties }, mayPost: [], sites: { s1: { on: true } } }}
+        featuredOnSale={[]}
         onPeople={vi.fn()}
       />
     )

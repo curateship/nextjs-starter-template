@@ -1,4 +1,4 @@
-import type { Deal } from "@/lib/real-estate/real-estate-fields"
+import { DEAL_LABELS, type Deal } from "@/lib/real-estate/real-estate-fields"
 
 /**
  * Compare properties (task real-estate/01, Part 29): what one column of the
@@ -35,6 +35,22 @@ export type ComparedRealEstate = {
   furnished: string
   pets: string
   includes: string
+}
+
+/**
+ * What is being compared, in the line over the columns: "2 properties for
+ * sale", or "3 properties, 1 sold" once one has ended, because a home that is
+ * sold is not for sale. Empty with nothing to compare.
+ */
+export function comparedText(properties: Pick<ComparedRealEstate, "deal" | "ended">[]): string {
+  const [first] = properties
+  if (!first) return ""
+  const count = properties.length === 1 ? "1 property" : `${properties.length} properties`
+  const ended = properties.map((property) => property.ended.toLowerCase()).filter(Boolean)
+  if (!ended.length) return `${count} ${DEAL_LABELS[first.deal].toLowerCase()}`
+  if (properties.length === 1) return `${count}, ${ended[0]}`
+  const each = [...new Set(ended)].map((words) => `${ended.filter((other) => other === words).length} ${words}`)
+  return [count, ...each].join(", ")
 }
 
 /** The answers the page lists down each column, each a line of words. */

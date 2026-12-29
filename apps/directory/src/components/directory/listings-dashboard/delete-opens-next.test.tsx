@@ -192,6 +192,7 @@ function page(list: string) {
     page: 1,
     pageSize: 50,
     now: "2026-12-26T12:00",
+    today: "2026-12-26",
     statusCounts: { published: rows.length, draft: 0, closed: 0 },
     tabCounts: { upcoming: rows.length, past: 0, draft: 0, open: rows.length, waiting: 0, closed: 0 },
   }

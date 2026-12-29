@@ -30,7 +30,8 @@ const PAGE_FOR_KIND: Record<OldAddressKind, string> = {
  *
  * Public, because the old link is in somebody's bookmarks and Google's index.
  * It answers only while the kind's page is open to this visitor, and only with
- * an address whose record has a public page.
+ * an address whose record has a public page. The site's name comes with it,
+ * for the browser tab of the "isn't here" page (`missing-record.tsx`).
  */
 const findCurrentAddressFn = createServerFn({ method: "GET" })
   .inputValidator(
@@ -39,7 +40,7 @@ const findCurrentAddressFn = createServerFn({ method: "GET" })
       slug: z.string().min(1).max(160),
     })
   )
-  .handler(async ({ data }): Promise<string | null> => {
+  .handler(async ({ data }): Promise<{ address: string | null; site: string } | null> => {
     const site = await visitorSite()
     if (!site) return null
     // The same switch the page itself follows. Anybody can call this door,
@@ -53,12 +54,13 @@ const findCurrentAddressFn = createServerFn({ method: "GET" })
     ) {
       return null
     }
-    return currentAddressFor(site.id, data.kind, data.slug)
+    return { address: await currentAddressFor(site.id, data.kind, data.slug), site: site.name }
   })
 
 /**
  * What a public page does when its own read found nothing: forward to where
- * the address leads now, or show the page-not-found page.
+ * the address leads now, or say what isn't here. A page that is switched off
+ * gets the plain page-not-found, so it looks as if it never existed.
  *
  * Called only after the miss, so a page that exists never asks. The forward is
  * a 301, the permanent kind, so a search engine swaps the old address for the
@@ -68,9 +70,10 @@ export async function forwardOldAddress(
   kind: OldAddressKind,
   slug: string
 ): Promise<never> {
-  const current = await findCurrentAddressFn({ data: { kind, slug } })
-  if (!current) throw notFound()
-  const params = { slug: current }
+  const found = await findCurrentAddressFn({ data: { kind, slug } })
+  if (!found) throw notFound()
+  if (!found.address) throw notFound({ data: { missing: kind, site: found.site } })
+  const params = { slug: found.address }
   const statusCode = 301
   // A 301 with no caching rule is kept by a browser for good. Renaming the
   // record back, or deleting it, would then be invisible to anybody who had

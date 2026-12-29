@@ -66,14 +66,16 @@ function AwardsRoute() {
                   <Badge variant="secondary" className="w-fit">
                     {STAGE_WORD[award.stage]}
                   </Badge>
-                  <Link
-                    to="/awards/$slug"
-                    params={{ slug: award.slug }}
-                    search={{}}
-                    className={cn("text-lg font-semibold after:absolute after:inset-0", focusRing)}
-                  >
-                    {award.title}
-                  </Link>
+                  <h2 className="font-heading text-lg leading-snug font-medium wrap-anywhere">
+                    <Link
+                      to="/awards/$slug"
+                      params={{ slug: award.slug }}
+                      search={{}}
+                      className={cn("rounded-sm after:absolute after:inset-0", focusRing)}
+                    >
+                      {award.title}
+                    </Link>
+                  </h2>
                   {award.intro ? <p className="line-clamp-3 text-sm text-muted-foreground">{award.intro}</p> : null}
                   <p className="text-sm text-muted-foreground">{awardStageLine(award)}</p>
                 </CardContent>

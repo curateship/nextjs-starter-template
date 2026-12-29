@@ -63,12 +63,38 @@
   was started and never finished counts, because the server refuses that too.
 - **Delete names the plan** in its question.
 
+## Finishing after signing in
+
+Save, on a listing or a property, and Follow for deals need an account.
+Somebody signed out is sent to sign in, and what they clicked is finished when
+they land back: the Save menu opens by itself for the same place, and Follow is
+on.
+
+- **It is remembered in their own browser tab, never in the address.** A link
+  is shared, and a shared link must not make somebody else follow or save.
+- **It is used once**, on the page and for the thing it was clicked on, and
+  forgotten after 30 minutes. A reload does nothing more. Only the button they
+  can see opens its menu. Somebody already following stays following.
+- **Signing in from an emailed link** opens another tab, which knows nothing of
+  it, so nothing is saved or followed there. They click again.
+- **Where it lives:** `src/lib/directory/after-sign-in.ts`, used by
+  `save-dropdown.tsx` and `follow-button.tsx`.
+
 ## Featured status on My listings
 
 My listings loads each owner's featured status with the card data. The existing
 placement button says "Featured now" immediately for an active placement and
 "Feature this listing" otherwise. Opening the popover is still how owners see
 purchase options.
+
+**With nothing to buy there is no button.** "Feature this listing", "deal",
+"event" and "property" each show only while the site sells a plan that record
+can take. A plan for one category counts only for a listing filed under it, and
+one for a neighbourhood only for a property in it, which is the window's own
+rule. A plan whose spots are all taken still counts, because the window says
+when one frees up. "Featured now" always shows, with the way to cancel a spot
+that renews. `featuredOnSaleFor` in `src/server/directory/featured.ts` reads it
+once for the whole page.
 
 The loader includes the active placement's end date. A placement counts only
 within its start and end dates, with active status and an approved claim that

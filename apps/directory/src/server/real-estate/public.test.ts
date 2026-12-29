@@ -114,8 +114,8 @@ describe("a property's page", () => {
       address: "48 Sample Ave, Toronto, ON M6J 1G3, unit 3",
       kind: { name: "House" },
       facts: [
-        { label: "Bedrooms", text: "3 bedrooms" },
-        { label: "Bathrooms", text: "2.5 bathrooms" },
+        { label: "Bedrooms", text: "3" },
+        { label: "Bathrooms", text: "2.5" },
         { label: "Size", text: "1,450 sq ft" },
       ],
       rentalFacts: [],

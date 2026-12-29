@@ -153,3 +153,18 @@ it("says a new list needs a name under its box, and stays open", async () => {
   expect(document.querySelector("[role=menu]")).not.toBeNull()
   expect(document.body.textContent).not.toContain("Give it a name.")
 })
+
+it("opens the save menu by itself for somebody back from signing in, on the button they can see", async () => {
+  api.loadSavedHere.mockResolvedValue([])
+  api.loadSaveState.mockResolvedValue([])
+  const kept = { kind: "save", id: "joes", page: `${window.location.pathname}${window.location.search}`, at: Date.now() }
+  window.sessionStorage.setItem("directory-after-sign-in", JSON.stringify(kept))
+  // jsdom lays nothing out, so every button is hidden until told otherwise.
+  await draw(listing("joes"))
+  expect(document.querySelector("[role=menu]")).toBeNull()
+  const seen = vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList)
+  await draw(<div>{listing("joes")}</div>)
+  seen.mockRestore()
+  expect(document.querySelector("[role=menu]")).not.toBeNull()
+  expect(window.sessionStorage.getItem("directory-after-sign-in")).toBeNull()
+})

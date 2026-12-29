@@ -39,6 +39,7 @@ import {
 import { initialsFor } from "@/lib/crm/inbox-time"
 import { formatEventShortDay } from "@/lib/events/event-time"
 import { formatDate } from "@/lib/format/format-time"
+import { SPARE_WIDTH_CELL } from "@/lib/layout/spare-width-cell"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import {
   readRentalStage,
@@ -92,14 +93,14 @@ export function RentalApplicationsSection({ data, search, frame, onChanged }: Re
       emptyRecord="Rental applications show here once somebody applies."
       narrowedWords={(title) => `Only people who applied to rent ${title}.`}
       columns={[
-        { key: "property", label: "Property", className: "hidden md:hidden @lg:table-cell" },
+        { key: "property", label: "Property", className: "hidden w-auto md:hidden @lg:table-cell" },
         { key: "stage", label: "Stage", className: "hidden md:hidden @xl:table-cell" },
         { key: "applied", label: "Applied", className: "hidden md:hidden @2xl:table-cell" },
       ]}
       cells={(row) => (
         <>
           <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-            <span className="block max-w-48 truncate">{row.propertyTitle}</span>
+            <span className={SPARE_WIDTH_CELL}>{row.propertyTitle}</span>
           </TableCell>
           <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
             <Chip muted={row.stage !== "new"}>{RENTAL_STAGE_LABELS[row.stage]}</Chip>

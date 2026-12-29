@@ -9,6 +9,7 @@ import {
 
 import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
+import { MissingRecord } from "@/components/directory/public/missing-record"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { ListingCustomSections } from "@/components/directory/public/listing-custom-sections"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
@@ -28,6 +29,7 @@ import { loadEvent } from "@/lib/api/events/public"
 import { forwardOldAddress } from "@/lib/api/directory/old-addresses"
 import { eventDirectionsUrl } from "@/lib/events/directions"
 import { scheduleBannerText } from "@/lib/events/schedule-status"
+import { missingHead } from "@/lib/directory/missing-record"
 import {
   directoryDescription,
   directoryHead,
@@ -54,8 +56,8 @@ export const Route = createFileRoute("/events_/$slug")({
     if (!page) return forwardOldAddress("event", params.slug)
     return page
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return {}
+  head: ({ loaderData, match }) => {
+    if (!loaderData) return missingHead(match)
     const { event, site, shareImageVersion } = loaderData
     const head = directoryHead(
       directoryTitle(event.title, site.name),
@@ -79,6 +81,7 @@ export const Route = createFileRoute("/events_/$slug")({
   component: EventRoute,
   // A visitor must never be shown the server's own words for a failure.
   errorComponent: DirectoryRouteError,
+  notFoundComponent: MissingRecord,
 })
 
 function EventRoute() {
@@ -87,6 +90,7 @@ function EventRoute() {
     event,
     listingCards,
     ended,
+    moreComingUp,
     when,
     timeZone,
     shareImageVersion,
@@ -99,6 +103,8 @@ function EventRoute() {
   // A cancelled or postponed event offers no way to go: no tickets, no
   // calendar entry and no directions (task events/27).
   const off = event.scheduleStatus !== "scheduled"
+  // Not coming back, unlike a postponed one, which is still to come.
+  const over = ended || event.scheduleStatus === "cancelled"
   const banner = scheduleBannerText(event.scheduleStatus, event.rescheduledFrom)
   const directions = ended || off ? null : eventDirectionsUrl(event)
   const shareImage = eventPageShareImage({
@@ -114,6 +120,17 @@ function EventRoute() {
     timeZone,
     image: typeof shareImage === "string" ? shareImage : shareImage.url,
   })
+
+  // The way on from an event nobody can go to, while there is one to go to.
+  const onward =
+    over && moreComingUp ? (
+      <Link
+        to="/events"
+        className={`mt-1 inline-block rounded-sm text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground ${focusRing}`}
+      >
+        See what's coming up
+      </Link>
+    ) : null
 
   return (
     <DirectoryFrame>
@@ -136,6 +153,7 @@ function EventRoute() {
             <p role="status" className="text-sm font-medium">
               {banner}
             </p>
+            {onward}
           </CardContent>
         </Card>
       ) : ended ? (
@@ -144,6 +162,7 @@ function EventRoute() {
             <p role="status" className="text-sm font-medium">
               This event has ended
             </p>
+            {onward}
           </CardContent>
         </Card>
       ) : null}
@@ -261,7 +280,9 @@ function EventRoute() {
             </div>
           )}
 
-          {signUps ? <SignUpBox eventId={event.id} box={signUps} /> : null}
+          {/* The message at the top already says the event is over or off. A
+              postponed one keeps the box, which says sign-ups have closed. */}
+          {signUps && !over ? <SignUpBox eventId={event.id} box={signUps} /> : null}
 
           {postBodyIsEmpty(event.body) ? null : (
             <PostBody body={event.body} listingCards={listingCards} />

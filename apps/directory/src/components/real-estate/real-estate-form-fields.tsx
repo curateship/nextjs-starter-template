@@ -44,6 +44,7 @@ export function RealEstateTextField({
   inputMode,
   maxLength,
   type,
+  autoComplete,
   problem,
   disabled,
   onChange,
@@ -51,6 +52,8 @@ export function RealEstateTextField({
   id: string
   label: string
   hint?: string
+  /** What a phone may offer to fill in from the person's own details. */
+  autoComplete?: string
   value: string
   placeholder?: string
   inputMode?: "decimal" | "numeric" | "email" | "url"
@@ -79,6 +82,7 @@ export function RealEstateTextField({
       <Input
         id={id}
         type={type}
+        autoComplete={autoComplete}
         inputMode={inputMode}
         maxLength={maxLength}
         placeholder={placeholder}

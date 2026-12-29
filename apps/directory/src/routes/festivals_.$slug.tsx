@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
@@ -21,6 +21,7 @@ import {
 } from "@/lib/directory/public-seo"
 import { readFestivalScheduleSearch } from "@/lib/events/festival-schedule"
 import { festivalParagraphs } from "@/lib/events/festivals"
+import { focusRing } from "@/lib/layout/focus-ring"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 
 /**
@@ -64,7 +65,7 @@ export const Route = createFileRoute("/festivals_/$slug")({
 })
 
 function FestivalRoute() {
-  const { site, festival, events, zone, today, ended, places, calendar } = Route.useLoaderData()
+  const { site, festival, events, zone, today, ended, moreComingUp, places, calendar } = Route.useLoaderData()
   // Read again, because the router keeps address words the reader dropped.
   const search = readFestivalScheduleSearch(Route.useSearch())
   const paragraphs = festivalParagraphs(festival.body)
@@ -91,9 +92,12 @@ function FestivalRoute() {
               {events.length ? (
                 <>
                   <p className="text-sm text-muted-foreground">All times are {zone}.</p>
-                  <div className="pt-2">
-                    <FestivalCalendarMenu {...calendar} events={events.length} />
-                  </div>
+                  {/* Nothing to put in a calendar once every event is over, as on an event's page. */}
+                  {ended ? null : (
+                    <div className="pt-2">
+                      <FestivalCalendarMenu {...calendar} events={events.length} />
+                    </div>
+                  )}
                 </>
               ) : null}
             </div>
@@ -118,6 +122,14 @@ function FestivalRoute() {
             <p role="status" className="text-sm font-medium">
               This festival has ended
             </p>
+            {moreComingUp ? (
+              <Link
+                to="/festivals"
+                className={`mt-1 inline-block rounded-sm text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground ${focusRing}`}
+              >
+                See festivals coming up
+              </Link>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}

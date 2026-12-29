@@ -57,7 +57,9 @@ An event is in one festival at a time. There are three ways in:
 - **From the festival:** "Add an event" in its Events card searches the site's
   events by name. The list stays open for the next one, and a click on a ticked
   event takes it out. Each date of a repeating event is its own result. The
-  list stops at 20, the ones to come first, and says so when it does.
+  list stops at 20, the ones to come first, and says so when it does. An empty
+  one says which it is: "Every event on this site is in the festival." or "This
+  site has no events yet." A list that could not be read has Try again.
 - **From the event:** the Festival line in When and where, in the event's ⋮.
 - **Many at once:** Select on the Events row, then "Add to a festival".
 
@@ -108,7 +110,10 @@ What holds for all three:
 - **Places taking part:** one Directory card for each published listing that
   holds one of its events, A to Z, whatever the filters say. A typed place has
   no card. The row is left out when the Directory page is closed to the visitor.
-- **Once it is over** the page stays up and says "This festival has ended".
+- **Once it is over** the page stays up and says "This festival has ended",
+  with a link under it, "See festivals coming up", while there are any. "Add
+  all to calendar" is gone, and stays for as long as one event is still to
+  come.
 
 ## On the Events page
 

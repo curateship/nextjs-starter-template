@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { MyEnquiries } from "@/components/real-estate/my-enquiries"
 import { routeErrorComponent } from "@/components/shell/route-error"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { loadMyEnquiries } from "@/lib/api/real-estate/visitor-forms"
 
 /**
@@ -12,6 +13,7 @@ import { loadMyEnquiries } from "@/lib/api/real-estate/visitor-forms"
  */
 export const Route = createFileRoute("/_authenticated/my-enquiries")({
   loader: loadMyEnquiries,
+  head: async ({ matches }) => ({ meta: [await titleHere("My enquiries", matches)] }),
   component: MyEnquiriesRoute,
   errorComponent: routeErrorComponent(() => "Your enquiries could not be read. Please try again."),
 })

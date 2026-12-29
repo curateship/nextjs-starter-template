@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { eventHasEnded, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
+import { listedEventsAt, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import type { PublicFestivalCard } from "@/lib/events/festivals"
 import { findCurrentUser } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
@@ -13,10 +13,11 @@ import {
 } from "@/server/directory/public"
 import { siteTimeZone } from "@/server/directory/settings"
 import { festivalsAccessFor } from "@/server/events/open-festivals"
-import type { FestivalScheduleEvent } from "@/server/events/public"
+import type { FestivalScheduleEvent, ListedEvent } from "@/server/events/public"
 import {
   readPublicFestival,
   readPublicFestivals,
+  readUpcomingFestivals,
   type PublicFestival,
 } from "@/server/events/public-festivals"
 import { dealsClockFor, withDealTags } from "@/server/promotions/deal-tags"
@@ -54,8 +55,8 @@ export function loadPublicFestivals() {
   return readFestivalsFn()
 }
 
-/** One event on the schedule, marked when it is already over. */
-export type FestivalEventRow = Omit<FestivalScheduleEvent, "listingId"> & { ended: boolean }
+/** One event on the schedule, as this moment finds it. */
+export type FestivalEventRow = ListedEvent & Pick<FestivalScheduleEvent, "categories" | "placeSlug">
 
 export type PublicFestivalView = {
   site: PublicSite
@@ -68,6 +69,8 @@ export type PublicFestivalView = {
   today: string
   /** Its last event is over. */
   ended: boolean
+  /** Another festival is on or coming up, so an ended one can point to them. */
+  moreComingUp: boolean
   /** "Places taking part", A to Z. Empty while the Directory page is closed to this visitor. */
   places: PublicListingCard[]
   /**
@@ -85,21 +88,23 @@ const readFestivalFn = createServerFn({ method: "GET" })
     if (!open) return null
     const { site } = open
     const at = new Date()
-    const today = wallClockAt(await siteTimeZone(site.id), at).slice(0, 10)
+    const now = wallClockAt(await siteTimeZone(site.id), at)
+    const today = now.slice(0, 10)
     const page = await readPublicFestival(site, data.slug, today)
     if (!page) return null
 
     const { events, timeZone, ...rest } = page
-    const rows = events.map(({ listingId: _listingId, ...event }) => ({
-      ...event,
-      ended: eventHasEnded(event, timeZone, at),
-    }))
+    const rows = listedEventsAt(events, timeZone, at).map(
+      ({ listingId: _listingId, ...event }) => event
+    )
+    const ended = rows.length > 0 && rows.every((event) => event.ended)
     return {
       ...rest,
       events: rows,
       zone: timeZoneLabel(timeZone),
       today,
-      ended: rows.length > 0 && rows.every((event) => event.ended),
+      ended,
+      moreComingUp: ended && (await readUpcomingFestivals(site, now, 1)).length > 0,
       places: await placesTakingPart(site.id, events),
       calendar: {
         url: `${site.url}/festivals/${page.festival.slug}/calendar.ics`,

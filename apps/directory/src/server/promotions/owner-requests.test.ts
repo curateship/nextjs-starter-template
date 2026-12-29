@@ -206,6 +206,7 @@ describe("sending a deal", () => {
     ).toBe("refused")
     expect((await ownerDealsFor(ownerId, database, at)).sites[site.id]).toEqual({
       dealsOn: false,
+      zone: "Eastern Time",
     })
   })
 

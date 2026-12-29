@@ -107,7 +107,7 @@ function FilterPanel({
   onDone: () => void
 }) {
   return (
-    <PopoverContent align="end" className="w-72 gap-0 p-0">
+    <PopoverContent align="end" collisionPadding={16} className="w-72 gap-0 p-0">
       {children}
       {/* The line above the footer runs the panel's whole width, which is why
           the panel has no padding of its own and each part carries its own. */}

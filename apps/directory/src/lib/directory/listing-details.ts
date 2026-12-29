@@ -244,10 +244,15 @@ export function wallClockWeekdays(wallClock: string): {
   }
 }
 
-export function listingHoursStatus(hours: ListingHours, now = new Date()) {
-  const dayIndex = (now.getDay() + 6) % 7
-  const day = LISTING_WEEKDAYS[dayIndex]!
-  const minutes = now.getHours() * 60 + now.getMinutes()
+/**
+ * "Open now · closes 10 PM", at the moment a clock on the site's own wall
+ * reads, like "2026-10-20T01:30" from `wallClockAt`. Never the reader's clock:
+ * a visitor in London asks whether the place is open in Toronto.
+ */
+export function listingHoursStatus(hours: ListingHours, wallClock: string) {
+  const { today: day, time } = wallClockWeekdays(wallClock)
+  const dayIndex = LISTING_WEEKDAYS.indexOf(day)
+  const minutes = minutesFor(time)
   // Yesterday's last stretch can still be running: a bar that opens at 8pm and
   // closes at 2am is open at one in the morning on the following day's page.
   const ranPastMidnight = listingDayShifts(

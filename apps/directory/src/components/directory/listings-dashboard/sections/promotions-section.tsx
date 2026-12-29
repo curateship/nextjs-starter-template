@@ -82,7 +82,7 @@ import { useSelection } from "@/lib/hooks/use-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
-import { codesUsedText } from "@/lib/promotions/claim-fields"
+import { codesClaimedText } from "@/lib/promotions/claim-fields"
 import { blankDealContent, dealContentFrom, dealContentInput, type DealContentFields } from "@/lib/promotions/deal-content"
 import { dealAdminDaysText } from "@/lib/promotions/deal-days"
 import { DEAL_TYPE_LABELS, DEAL_TYPES, MAX_DEAL_HEADLINE, type DealType } from "@/lib/promotions/deal-headline"
@@ -525,7 +525,7 @@ function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
         <div className="grid justify-items-start gap-2">
           <Input id="new-deal-listing" readOnly value={listing?.title ?? ""} placeholder="None picked" {...needed.mark("new-deal-listing")} />
           <BoxProblem id="new-deal-listing" words={needed.words("new-deal-listing")} />
-          <ListingPicker label={listing ? "Change the listing" : "Pick a listing"} inputId="new-deal-listing-search" size="sm" disabled={saving} onPick={setListing} />
+          <ListingPicker label={listing ? "Change the listing" : "Pick a listing"} changes={listing !== null} inputId="new-deal-listing-search" size="sm" disabled={saving} onPick={setListing} />
         </div>
       </div>
       <div className="grid gap-2">
@@ -772,6 +772,7 @@ function DealForm({
                   <Input id="deal-listing" readOnly value={picked?.title ?? ""} placeholder="None picked" />
                   <ListingPicker
                     label="Change the listing"
+                    changes
                     inputId="deal-listing-search"
                     size="sm"
                     onPick={(listing) => {
@@ -831,7 +832,7 @@ function DealForm({
             </PanelCard>
           ) : null}
           <DealHeadlineCard idPrefix="deal" fields={fields} update={update} disabled={false} problems={problems} oldDeal={!promotion.dealType} />
-          <DealDaysCard idPrefix="deal" fields={fields} update={update} disabled={false} problems={problems} />
+          <DealDaysCard idPrefix="deal" fields={fields} update={update} disabled={false} problems={problems} zone={record.zone} />
           <DealTimesCard
             idPrefix="deal"
             fields={fields}
@@ -856,9 +857,8 @@ function DealForm({
               <PanelCard storageId="deal-claimed" icon={<UsersIcon />} title="Who claimed" meta={claims.length || undefined}>
                 <div className="grid gap-3">
                   <p className="text-sm text-muted-foreground">
-                    {codesUsedText(claims)}. {claims.length} claimed
-                    {/^[1-9]\d*$/.test(fields.claimLimit.trim()) ? ` of ${fields.claimLimit.trim()}` : ""}. Taking a claim away frees the place, and the same email can
-                    claim again, but a code already used stays.
+                    {codesClaimedText(claims, /^[1-9]\d*$/.test(fields.claimLimit.trim()) ? Number(fields.claimLimit) : null)}. Taking a claim away
+                    frees the place, and the same email can claim again, but a code already used stays.
                   </p>
                   <WhoClaimedList
                     claims={claims}

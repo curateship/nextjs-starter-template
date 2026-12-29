@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { loadManagedProperty, manageMyProperty, type ManageAction, type ManagedProperty } from "@/lib/api/real-estate/posting"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/real-estate_/manage")({
   loaderDeps: ({ search }) => readManageSearch(search),
   loader: async ({ deps }): Promise<ManagedProperty | null> =>
     deps.p && deps.t ? loadManagedProperty({ p: deps.p, t: deps.t }) : null,
-  head: () => ({ meta: [{ title: "Your property" }, { name: "robots", content: "noindex" }] }),
+  head: async ({ matches }) => ({ meta: [await titleHere("Your property", matches), { name: "robots", content: "noindex" }] }),
   component: ManageRoute,
   errorComponent: DirectoryRouteError,
 })

@@ -156,7 +156,8 @@ jobs are not built yet. They are Release 2 in the same task file.
 - **What is accepted:** one PDF or Word file up to 10MB. The server looks at the
   file's first bytes, so a text file renamed to `.pdf` is refused.
 - **Nothing scans for viruses.** The employer's email, the owner's window and the
-  admin's record all say so.
+  admin's record all say so. The window and the record say it only when
+  somebody attached a file.
 - **Deleting:** a database trigger queues the file of every deleted application,
   whether the application, its job, its listing or its site was deleted. The
   background step then deletes it from storage, and tries again each minute if

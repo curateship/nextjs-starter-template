@@ -36,10 +36,13 @@ import { cn } from "@/lib/utils"
 export function DealGrid({
   deals,
   columns,
+  heading = "h3",
 }: {
   deals: DealCardView[]
   /** A home page row's own column count. The Deals page names none. */
   columns?: number
+  /** Which heading each deal's name is: a second-level one where the page's title is the only heading above it. */
+  heading?: "h2" | "h3"
 }) {
   return (
     <ul
@@ -59,14 +62,14 @@ export function DealGrid({
         // feet hold the same two labels, and a ragged row of them reads as a
         // mistake rather than as a design.
         <li key={deal.id} className="flex">
-          <DealCard deal={deal} />
+          <DealCard deal={deal} heading={heading} />
         </li>
       ))}
     </ul>
   )
 }
 
-function DealCard({ deal }: { deal: DealCardView }) {
+function DealCard({ deal, heading: Heading }: { deal: DealCardView; heading: "h2" | "h3" }) {
   const photo = deal.coverImage || deal.listingImage
   const headline = shownHeadline(deal.headline)
   // The place, the part of town it is in, what it is filed under and how far
@@ -127,7 +130,7 @@ function DealCard({ deal }: { deal: DealCardView }) {
           {headline}
         </p>
       ) : null}
-      <h3 className="mt-1 font-heading text-2xl leading-snug wrap-anywhere">
+      <Heading className="mt-1 font-heading text-2xl leading-snug wrap-anywhere">
         {/* The whole card is the link, the same as a post card. */}
         <Link
           to="/deals/$slug"
@@ -136,7 +139,7 @@ function DealCard({ deal }: { deal: DealCardView }) {
         >
           {deal.title}
         </Link>
-      </h3>
+      </Heading>
       {place.length ? (
         <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{place.join(" · ")}</p>
       ) : null}

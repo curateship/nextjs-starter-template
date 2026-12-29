@@ -162,7 +162,8 @@ export function ReportProblemButton({
         className={cn(
           asRow
             ? `${LISTING_ROW_CLASS} w-full text-left text-muted-foreground hover:bg-accent/40`
-            : "rounded-sm text-xs text-muted-foreground underline-offset-4 hover:underline",
+            : // 24 pixels to tap, taken back by the margin, so the lines around it stay where they are.
+              "-my-1 rounded-sm py-1 text-xs text-muted-foreground underline-offset-4 hover:underline",
           focusRing
         )}
         onClick={() => setOpen(true)}
@@ -303,8 +304,7 @@ function ReportProblemDialog({
               <CardHeader>
                 <CardTitle>What is wrong</CardTitle>
                 <CardDescription>
-                  A line about what you found is worth more than anything else
-                  here.
+                  Pick the problem, then say what you saw.
                 </CardDescription>
               </CardHeader>
               {/* The 4px gives the last box's message its full height above the card's edge. */}

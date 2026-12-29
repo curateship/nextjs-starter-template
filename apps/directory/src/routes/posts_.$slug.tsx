@@ -19,7 +19,6 @@ import {
   directoryTitle,
   postJsonLd,
 } from "@/lib/directory/public-seo"
-import { formatUtcDate } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import { postHeadings } from "@/lib/posts/post-headings"
@@ -91,7 +90,7 @@ function PostRoute() {
             own text alignment like the lines around it. */}
         <p className="text-xs text-muted-foreground">
           <time dateTime={post.publishedAt.toISOString()}>
-            {formatUtcDate(post.publishedAt)}
+            {post.publishedOn}
           </time>
           {post.categories.map((category) => (
             <React.Fragment key={category.slug}>

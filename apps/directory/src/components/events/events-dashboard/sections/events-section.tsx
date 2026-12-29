@@ -34,7 +34,7 @@ import {
   eventSortDirection,
   type EventSortColumn,
 } from "@/lib/events/event-sort"
-import { formatWallClock } from "@/lib/events/event-time"
+import { wallClockWithYear } from "@/lib/events/event-time"
 import { peopleNotTold } from "@/lib/events/people-on-the-list"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -331,7 +331,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
           >
             <MainCell lead={<RowThumbnail url={event.coverImage} icon={CalendarIcon} />} name={event.title} line={rowLine(event)} />
             <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-              {formatWallClock(event.nextStart)}
+              {wallClockWithYear(event.nextStart, page.today)}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @2xl:table-cell">
               {event.views.toLocaleString()}

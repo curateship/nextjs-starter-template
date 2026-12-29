@@ -1,8 +1,11 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 
+import { wallClockAt } from "@/lib/events/event-time"
+import { formatUtcDate } from "@/lib/format/format-time"
 import { db, type CustomShellDb } from "@/server/db"
 import { readPageVisibility } from "@/server/content/pages"
 import { categories, categoryRelationships } from "@/server/directory/schema"
+import { siteTimeZone } from "@/server/directory/settings"
 import { sitePosts, POST_CONTENT_TYPE } from "@/server/posts/schema"
 
 /**
@@ -20,6 +23,12 @@ export type PublicPostCard = {
   summary: string
   coverImage: string
   publishedAt: Date
+  /**
+   * "Sep 17, 2026": the day it went out by the site's own clock. Written here
+   * so the server and the browser print the same words, and so a post put out
+   * on a Toronto evening is not dated the next day.
+   */
+  publishedOn: string
   /** Whole minutes, never below one. Counted when the post was last saved. */
   readMinutes: number
   /**
@@ -61,7 +70,7 @@ export const featuredPostsFirst = [
   ...newestPostsFirst,
 ]
 
-export function toPostCard(row: {
+type PostCardRow = {
   id: string
   title: string
   slug: string
@@ -69,28 +78,32 @@ export function toPostCard(row: {
   coverImage: string
   publishedAt: Date | null
   readMinutes: number
-}): PublicPostCard {
+}
+
+export function toPostCard<Row extends PostCardRow>(row: Row, timeZone: string) {
   // The database refuses a published post with no date, so the fallback is
   // never reached; it only satisfies the column's nullable type.
+  const publishedAt = row.publishedAt ?? new Date(0)
   return {
     ...row,
-    publishedAt: row.publishedAt ?? new Date(0),
-    // Filled in by `withCategories`, which every list of cards runs before
-    // handing them out.
+    publishedAt,
+    publishedOn: formatUtcDate(wallClockAt(timeZone, publishedAt).slice(0, 10)),
+    // Filled in by `postCards`. A post's own page lists its categories itself.
     category: null,
   }
 }
 
 /**
- * The category name, added to a whole page of cards in one query rather than
- * one per card.
+ * A list's rows as cards, with the category names read in one query rather
+ * than one per card.
  */
-export async function withCategories(
+export async function postCards(
   siteId: string,
-  cards: PublicPostCard[],
+  posts: PostCardRow[],
   database: CustomShellDb
 ): Promise<PublicPostCard[]> {
-  if (cards.length === 0) return cards
+  if (posts.length === 0) return []
+  const timeZone = await siteTimeZone(siteId, database)
   const rows = await database
     .select({
       contentId: categoryRelationships.contentId,
@@ -105,7 +118,7 @@ export async function withCategories(
         eq(categoryRelationships.contentType, POST_CONTENT_TYPE),
         inArray(
           categoryRelationships.contentId,
-          cards.map((card) => card.id)
+          posts.map((post) => post.id)
         )
       )
     )
@@ -119,9 +132,9 @@ export async function withCategories(
       category.set(row.contentId, { name: row.name, slug: row.slug })
     }
   }
-  return cards.map((card) => ({
-    ...card,
-    category: category.get(card.id) ?? null,
+  return posts.map((post) => ({
+    ...toPostCard(post, timeZone),
+    category: category.get(post.id) ?? null,
   }))
 }
 
@@ -201,7 +214,7 @@ export async function frontPageRowPosts(
     )
     .orderBy(...featuredPostsFirst)
     .limit(limit)
-  return withCategories(siteId, rows.map(toPostCard), database)
+  return postCards(siteId, rows, database)
 }
 
 /** The newest published posts filed under one category, for its page. */
@@ -222,5 +235,5 @@ export async function publicPostsInCategory(
     )
     .orderBy(...newestPostsFirst)
     .limit(limit)
-  return withCategories(siteId, rows.map(toPostCard), database)
+  return postCards(siteId, rows, database)
 }

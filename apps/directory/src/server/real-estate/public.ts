@@ -27,8 +27,7 @@ import { eventDateWindow } from "@/lib/events/events-page"
 import { readVideoLink, type VideoLink } from "@/lib/notes/video-links"
 import {
   addressWithoutNumber,
-  bathroomsText,
-  bedroomsText,
+  bedsText,
   brokerageText,
   dayText,
   freeFromText,
@@ -720,8 +719,9 @@ export async function readPublicRealEstate(
     facts: building
       ? []
       : said([
-          { label: "Bedrooms", text: bedroomsText(property.beds) },
-          { label: "Bathrooms", text: bathroomsText(property.baths) },
+          // The label beside each says what is counted, so these are the bare number.
+          { label: "Bedrooms", text: bedsText(property.beds) },
+          { label: "Bathrooms", text: property.baths === null ? "" : String(property.baths) },
           { label: "Size", text: sizeText(property.sizeSqft) },
         ]),
     rentalFacts: rent

@@ -22,7 +22,7 @@ import {
   stopFeaturingEvent,
   type FeaturedEventRow,
 } from "@/lib/api/events/events-dashboard"
-import { formatWallClock } from "@/lib/events/event-time"
+import { wallClockWithYear } from "@/lib/events/event-time"
 import { formatDate } from "@/lib/format/format-time"
 import { formatMoney } from "@/lib/format/money"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -129,7 +129,7 @@ export function FeaturedSection({ data, search, frame, onChanged }: EventsSectio
             }}
             onRightClick={row.running ? (x, y) => setRightClick({ id: row.id, x, y }) : undefined}
           >
-            <MainCell name={row.eventTitle} line={formatWallClock(row.eventStart)} />
+            <MainCell name={row.eventTitle} line={wallClockWithYear(row.eventStart, page.today)} />
             <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
               <span className="block max-w-48 truncate">
                 {row.kind === "admin" ? "Featured by an admin" : `Paid by ${row.buyerEmail ?? "the owner"}`}

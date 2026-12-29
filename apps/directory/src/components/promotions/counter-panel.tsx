@@ -77,7 +77,7 @@ export function CounterPanel({
     <DealCard
       storageId="deal-counter"
       icon={<ScanLineIcon />}
-      title="At the counter"
+      title="Check a code"
       description={
         <>
           Point a phone camera at the customer&rsquo;s QR and it opens their

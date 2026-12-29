@@ -69,7 +69,7 @@ import {
   type AwardStatus,
 } from "@/lib/directory/awards"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
-import { formatEventClock, formatEventDay, formatEventShortDay, timeZoneLabel } from "@/lib/events/event-time"
+import { formatEventClock, formatEventDay, shortDayWithYear, timeZoneLabel } from "@/lib/events/event-time"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -280,7 +280,7 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
             <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @xl:table-cell">
               {award.questions}
             </TableCell>
-            <TableCell column="mutedMeta">{formatEventShortDay(award.opensDate)}</TableCell>
+            <TableCell column="mutedMeta">{shortDayWithYear(award.opensDate, data.today)}</TableCell>
             <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
               {formatDate(award.updatedAt)}
             </TableCell>

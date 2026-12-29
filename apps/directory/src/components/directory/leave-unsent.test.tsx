@@ -72,6 +72,7 @@ const draw = () =>
             ownerDeals: {},
             ownerJobs: {},
             ownerProperties: { mayPost: [], properties: {} },
+            onSale: { listingIds: [], propertyIds: [], eventSiteIds: [], dealSiteIds: [] },
             directoryOn: true,
           } as unknown as React.ComponentProps<typeof MyListings>)}
         />

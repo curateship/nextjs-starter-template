@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react"
 
 import { CustomFieldControl } from "@/components/directory/listing-custom-fields"
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import {
   JobApplyFields,
   JobExperienceFields,
@@ -41,7 +42,9 @@ import {
   type OwnerJobForm,
 } from "@/lib/api/jobs/owner"
 import { formCustomValues } from "@/lib/directory/custom-fields"
+import { NO_KIND } from "@/lib/directory/listing-types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useFirstBoxFocus } from "@/lib/hooks/use-first-box-focus"
 import { useLoad } from "@/lib/hooks/use-load"
 import { jobDraft, readJobDraft, type JobDraft } from "@/lib/jobs/job-draft"
 import {
@@ -115,6 +118,7 @@ export function OwnerJobDialog({
   }
 
   const form = read.data
+  const startInTitle = useFirstBoxFocus(draft !== null && Boolean(form), "owner-job-title")
   const live = job?.status === "open"
   const update = (patch: Partial<JobDraft>) => setDraft((current) => (current ? { ...current, ...patch } : current))
 
@@ -156,9 +160,11 @@ export function OwnerJobDialog({
   return (
     <FormDialog open={open} dirty={draft !== null && dirty} busy={busy} onClose={onClose}>
       {(requestClose) => (
-        <DialogContent variant="admin">
+        <DialogContent variant="admin" {...startInTitle}>
           <DialogHeader>
-            <DialogTitle>{job ? `${live ? "Change" : "Fix"} ${job.details.title}` : "Add a job"}</DialogTitle>
+            <DialogTitle>
+              {job ? <WrappedTitle>{`${live ? "Change" : "Fix"} ${job.details.title}`}</WrappedTitle> : "Add a job"}
+            </DialogTitle>
             <DialogDescription>
               {live
                 ? `At ${listing.title}. The live job stays as it is until the change is approved.`
@@ -256,6 +262,7 @@ function JobCards({
             options={form.kinds.map((kind) => ({ value: kind.id, label: kind.name }))}
             disabled={disabled}
             notSaid
+            notSaidWords={NO_KIND}
             onChange={(kindId) => update({ kindId })}
           />
         ) : null}

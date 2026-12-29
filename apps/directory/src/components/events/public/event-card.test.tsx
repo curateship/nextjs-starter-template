@@ -40,6 +40,7 @@ const base: ListedEvent = {
   scheduleStatus: "scheduled",
   category: { name: "Festival", slug: "festival" },
   ended: false,
+  signUpsClosed: false,
 }
 
 describe("event card", () => {
@@ -82,6 +83,17 @@ describe("event card", () => {
       expect(markup).not.toContain("RSVP")
       expect(markup).not.toContain("212 going")
     }
+  })
+
+  it("says sign-ups are closed in place of RSVP, and has no footer once the event is over", () => {
+    const closed = renderToStaticMarkup(<EventCard event={{ ...base, signUpsClosed: true }} />)
+    expect(closed).toContain(">Sign-ups closed<")
+    expect(closed).toContain("212 going")
+    expect(closed).not.toContain("RSVP")
+
+    const over = renderToStaticMarkup(<EventCard event={{ ...base, ended: true, signUpsClosed: true, full: true }} />)
+    expect(over).toContain(">Ended<")
+    expect(over).not.toContain('data-slot="card-footer"')
   })
 
   it("says nothing about numbers until somebody has signed up", () => {

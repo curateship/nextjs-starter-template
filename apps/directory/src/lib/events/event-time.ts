@@ -145,10 +145,57 @@ export function signUpsHaveClosed(
   return wallClockAt(timeZone, now) >= signUpsCloseAt(when, closeHours)
 }
 
+/**
+ * The cards of a list as this moment finds them: which are over, and whose
+ * sign-ups have closed. The same two rules the event's own page uses, so a
+ * card never offers an RSVP the page then refuses. Run after the public pages'
+ * cache, by every list that draws the button.
+ */
+export function listedEventsAt<
+  Card extends EventWhen & { signUpsCloseHours: number | null },
+>(
+  cards: Card[],
+  timeZone: string,
+  now: Date
+): (Omit<Card, "signUpsCloseHours"> & { ended: boolean; signUpsClosed: boolean })[] {
+  return cards.map(({ signUpsCloseHours, ...card }) => ({
+    ...card,
+    ended: eventHasEnded(card, timeZone, now),
+    signUpsClosed: signUpsHaveClosed(card, signUpsCloseHours, timeZone, now),
+  }))
+}
+
 /** "Thu, Nov 20, 7:00 PM" from a wall-clock moment, "2026-11-20T19:00". */
 export function formatWallClock(moment: string): string {
   const [day = "", clock = ""] = moment.split("T")
   return `${formatEventShortDay(day)}, ${formatEventClock(clock)}`
+}
+
+/**
+ * "America/Toronto, Eastern Time" for the list a zone is picked from. The
+ * city stays first, because many share one name. A zone whose name in words
+ * is only its own is not said twice.
+ */
+export function zoneChoiceText(timeZone: string): string {
+  const place = timeZone.replaceAll("_", " ")
+  const words = timeZoneLabel(timeZone)
+  return words === place ? place : `${place}, ${words}`
+}
+
+/**
+ * "Fri, Jan 15", with ", 2027" after it when that is not the year of `today`,
+ * the site's own day. For the dashboards' lists, where a row can be from any
+ * year. A visitor's page says the year in its own way.
+ */
+export function shortDayWithYear(date: string, today: string): string {
+  const year = date.slice(0, 4)
+  return year === today.slice(0, 4) ? formatEventShortDay(date) : `${formatEventShortDay(date)}, ${year}`
+}
+
+/** "Fri, Jan 15, 2027, 6:00 PM" from a wall-clock moment, with the year only when it is not this one. */
+export function wallClockWithYear(moment: string, today: string): string {
+  const [day = "", clock = ""] = moment.split("T")
+  return `${shortDayWithYear(day, today)}, ${formatEventClock(clock)}`
 }
 
 /** "18:00:00" from the database, or "18:00" from a form, as "18:00". */

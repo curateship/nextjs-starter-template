@@ -4,6 +4,7 @@ import { DirectoryRouteError } from "@/components/directory/public/directory-err
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { loadPaidPage, type PaidPage } from "@/lib/api/real-estate/posting"
 
 type PaidSearch = { s?: string }
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/real-estate_/paid")({
   validateSearch: readPaidSearch,
   loaderDeps: ({ search }) => readPaidSearch(search),
   loader: async ({ deps }): Promise<PaidPage> => (deps.s ? loadPaidPage(deps.s) : { state: "unknown" }),
-  head: () => ({ meta: [{ title: "Payment" }, { name: "robots", content: "noindex" }] }),
+  head: async ({ matches }) => ({ meta: [await titleHere("Payment", matches), { name: "robots", content: "noindex" }] }),
   component: PaidRoute,
   errorComponent: DirectoryRouteError,
 })

@@ -130,7 +130,7 @@ export function LineTabCount({ children }: { children: React.ReactNode }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex min-w-5 items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs leading-none font-medium text-muted-foreground tabular-nums"
+      className="inline-flex min-w-5 items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs leading-none font-medium text-foreground/70 tabular-nums dark:text-muted-foreground"
     >
       {children}
     </span>

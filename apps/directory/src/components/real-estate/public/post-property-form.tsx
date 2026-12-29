@@ -151,6 +151,7 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
             id="post-property-name"
             label="Your name"
             hint="It shows on the property's page as who listed it."
+            autoComplete="name"
             maxLength={REAL_ESTATE_POSTER_NAME_MAX}
             value={name}
             problem={problems.name}
@@ -162,6 +163,7 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
             label="Your email"
             hint="Visitors never see it. Their questions about the property are sent to it, and so is everything from us."
             type="email"
+            autoComplete="email"
             inputMode="email"
             maxLength={REAL_ESTATE_EMAIL_MAX}
             value={email}

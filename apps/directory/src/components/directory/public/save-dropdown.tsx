@@ -18,6 +18,7 @@ import {
   setSaved,
   type SaveCollectionState,
 } from "@/lib/api/directory/saves"
+import { signInToFinish, takeUnfinished } from "@/lib/directory/after-sign-in"
 import { setSavedMark, useSavedMark } from "@/lib/directory/saved-marks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -27,10 +28,6 @@ function isAuthenticationError(error: unknown) {
   return error instanceof Error && error.message.includes("AUTH_REQUIRED")
 }
 
-function signInForCurrentPage() {
-  const redirect = `${window.location.pathname}${window.location.search}`
-  window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`)
-}
 
 /** A visitor's saved lists for one thing, and a line to say under them. */
 export type SaveMenuState = {
@@ -75,7 +72,8 @@ export function SaveDropdown({
  * The save button and its menu of the visitor's lists, for a listing or a
  * property (task real-estate/01, Part 39). What is saved decides the three
  * calls; the lists themselves are the same ones. The lists are read when the
- * menu is opened, and somebody signed out is sent to sign in.
+ * menu is opened, and somebody signed out is sent to sign in. Back on the
+ * page, the same menu opens by itself.
  *
  * The bookmark is an outline until the thing is in one of the lists, and
  * filled from then on (task polish/21, Part 16). `useSavedMark` asks which it
@@ -113,6 +111,7 @@ export function SaveMenu({
   const [name, setName] = React.useState("")
   const [creating, setCreating] = React.useState(false)
   const [createAttempted, setCreateAttempted] = React.useState(false)
+  const button = React.useRef<HTMLButtonElement>(null)
   const nameId = React.useId()
   const nameProblem = createAttempted && !name.trim() ? "Give it a name." : undefined
 
@@ -128,7 +127,7 @@ export function SaveMenu({
       .then(setState)
       .catch((error) => {
         if (isAuthenticationError(error)) {
-          signInForCurrentPage()
+          signInToFinish("save", id)
           return
         }
         setLoadError(true)
@@ -136,6 +135,22 @@ export function SaveMenu({
       })
       .finally(() => setLoading(false))
   }
+
+  // Back from signing in, the menu that sent the visitor there opens by
+  // itself. It is read first, so nobody still signed out sees it open.
+  const finish = React.useEffectEvent(() => {
+    loadState()
+      .then((next) => {
+        setState(next)
+        setOpen(true)
+      })
+      // Still signed out, or the read failed: the button is there to click again.
+      .catch(() => undefined)
+  })
+  React.useEffect(() => {
+    // A page can draw this button twice and hide one of them.
+    if (button.current?.getClientRects().length && takeUnfinished("save", id)) finish()
+  }, [id])
 
   function changeOpen(next: boolean) {
     setOpen(next)
@@ -150,7 +165,7 @@ export function SaveMenu({
       setState(await set(collection.id, next))
     } catch (error) {
       if (isAuthenticationError(error)) {
-        signInForCurrentPage()
+        signInToFinish("save", id)
         return
       }
       showErrorToast(getSaveErrorMessage(error))
@@ -173,7 +188,7 @@ export function SaveMenu({
       setCreateAttempted(false)
     } catch (error) {
       if (isAuthenticationError(error)) {
-        signInForCurrentPage()
+        signInToFinish("save", id)
         return
       }
       showErrorToast(getSaveErrorMessage(error))
@@ -193,6 +208,7 @@ export function SaveMenu({
       <DropdownMenuTrigger asChild>
         {words ? (
           <Button
+            ref={button}
             type="button"
             variant="outline"
             aria-label={buttonName}
@@ -203,6 +219,7 @@ export function SaveMenu({
           </Button>
         ) : (
           <Button
+            ref={button}
             type="button"
             size="icon"
             variant="ghost"

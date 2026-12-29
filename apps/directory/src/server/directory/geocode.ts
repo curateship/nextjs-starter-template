@@ -36,7 +36,7 @@ export async function geocodeDirectoryPlace(
 ) {
   const normalized = query.replace(/\s+/g, " ").trim().slice(0, 120)
   if (normalized.length < 2) {
-    return { place: null, error: "Enter a town, city, or postcode." }
+    return { place: null, error: "Enter a town, city, or postal code." }
   }
 
   try {
@@ -60,7 +60,7 @@ export async function geocodeDirectoryPlace(
       place: cached.place,
       error: cached.place
         ? null
-        : "We could not find that place. Try a town, city, or postcode.",
+        : "We could not find that place. Try a town, city, or postal code.",
     }
   }
 
@@ -83,7 +83,7 @@ export async function geocodeDirectoryPlace(
       place,
       error: place
         ? null
-        : "We could not find that place. Try a town, city, or postcode.",
+        : "We could not find that place. Try a town, city, or postal code.",
     }
   } catch {
     return { place: null, error: "We could not look up that place. Try again." }

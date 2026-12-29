@@ -4,6 +4,7 @@ import { CalendarIcon, ClockIcon, MapPinIcon, NavigationIcon } from "lucide-reac
 
 import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
+import { MissingRecord } from "@/components/directory/public/missing-record"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 import { ClaimBox } from "@/components/promotions/public/claim-box"
@@ -18,6 +19,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { countDealView, loadDeal } from "@/lib/api/promotions/public"
 import { forwardOldAddress } from "@/lib/api/directory/old-addresses"
+import { missingHead } from "@/lib/directory/missing-record"
 import {
   directoryDescription,
   directoryHead,
@@ -46,8 +48,8 @@ export const Route = createFileRoute("/deals_/$slug")({
     if (!page) return forwardOldAddress("promotion", params.slug)
     return page
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return {}
+  head: ({ loaderData, match }) => {
+    if (!loaderData) return missingHead(match)
     const { deal, site } = loaderData
     return directoryHead(
       directoryTitle(deal.title, site.name),
@@ -61,6 +63,7 @@ export const Route = createFileRoute("/deals_/$slug")({
   component: DealRoute,
   // A visitor must never be shown the server's own words for a failure.
   errorComponent: DirectoryRouteError,
+  notFoundComponent: MissingRecord,
 })
 
 function DealRoute() {

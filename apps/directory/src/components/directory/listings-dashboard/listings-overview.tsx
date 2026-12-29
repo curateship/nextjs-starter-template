@@ -111,13 +111,26 @@ function Row({ title, line, value, onPress }: { title: string; line?: string | n
   )
 }
 
+/**
+ * "$40 CAD". Both dollars can be on this one card, and "CA$40" above "$200"
+ * left the second one unnamed, so every figure here says its currency.
+ */
+function moneyWithCurrency(amount: number, currency: string) {
+  const code = currency.toUpperCase()
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: code, currencyDisplay: "narrowSymbol" })
+  const symbol = money.formatToParts(0).find((part) => part.type === "currency")?.value ?? code
+  // `formatMoney` still decides the decimals. Only its symbol is swapped for the plain one.
+  const plain = formatMoney(amount, currency).replace(/^(-?)[^\d-]+/, `$1${symbol === code ? "" : symbol}`)
+  return `${plain} ${code}`
+}
+
 /** Every featured sale's money, a figure per currency. */
 function IncomeWidget({ data, onPress }: { data: Overview; onPress: () => void }) {
   if (!data.revenue.length) return <Quiet>No featured spot has been bought yet.</Quiet>
   const figures = data.revenue.map((row) => (
     <OverviewFigure
       key={row.currency}
-      value={formatMoney(row.amount, row.currency)}
+      value={moneyWithCurrency(row.amount, row.currency)}
       line={`From ${row.purchases.toLocaleString()} ${plural(row.purchases, "purchase", "purchases")}`}
       onPress={onPress}
     />

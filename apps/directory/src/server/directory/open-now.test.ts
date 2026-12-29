@@ -155,9 +155,6 @@ describe("open now", () => {
     for (let hour = 0; hour < 24; hour += 1) {
       const clock = `2099-10-19T${String(hour).padStart(2, "0")}:30`
       const shown = new Set(slugs((await openAt(clock)).listings))
-      // The page's line reads the device clock, so it is handed a Date whose
-      // own fields say the same Monday and time.
-      const at = new Date(2099, 9, 19, hour, 30)
       for (const [slug, hours] of Object.entries(shapes)) {
         const full = {
           monday: null,
@@ -175,7 +172,7 @@ describe("open now", () => {
         ).toEqual({
           slug,
           clock,
-          open: listingHoursStatus(full, at).startsWith("Open now"),
+          open: listingHoursStatus(full, clock).startsWith("Open now"),
         })
       }
     }

@@ -390,6 +390,7 @@ function ClaimDialog({
                   id="claim-phone"
                   label="Phone (optional)"
                   type="tel"
+                  autoComplete="tel"
                   max={60}
                   value={phone}
                   onChange={set("phone")}

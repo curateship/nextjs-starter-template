@@ -203,7 +203,7 @@ export function PeopleSection<Row extends PersonRow>({
       />
       <CrmTable<string>
         columns={[
-          { key: "person", label: "Person", column: "main", className: "min-w-40", sortable: false },
+          { key: "person", label: "Person", column: "main", className: "w-auto min-w-40", sortable: false },
           ...columns.map((column) => ({ ...column, column: "meta" as const, sortable: false as const })),
         ]}
         sort="person"

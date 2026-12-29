@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import {
   RealEstateEnquiryEmailField,
   RealEstateSelect,
@@ -35,6 +36,7 @@ import {
 import { formCustomValues } from "@/lib/directory/custom-fields"
 import { MAX_REAL_ESTATE_FLOOR_PLANS, MAX_REAL_ESTATE_GALLERY_IMAGES } from "@/lib/directory/listing-details"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useFirstBoxFocus } from "@/lib/hooks/use-first-box-focus"
 import { useLoad } from "@/lib/hooks/use-load"
 import { realEstateDraft, type RealEstateDraft } from "@/lib/real-estate/real-estate-draft"
 import { agentFormProblems, firstAgentBox, readPosterDraft } from "@/lib/real-estate/poster-problems"
@@ -113,6 +115,7 @@ export function OwnerRealEstateDialog({
   }
 
   const form = read.data
+  const startInTitle = useFirstBoxFocus(draft !== null && Boolean(form), "owner-property-title")
   const live = property?.status === "active"
   const update = (patch: Partial<RealEstateDraft>) => setDraft((current) => (current ? { ...current, ...patch } : current))
   const building = draft?.deal === "rent" && units.length > 0
@@ -150,9 +153,15 @@ export function OwnerRealEstateDialog({
     <>
       <FormDialog open={open} dirty={dirty} busy={busy} onClose={onClose}>
         {(requestClose) => (
-          <DialogContent variant="admin">
+          <DialogContent variant="admin" {...startInTitle}>
             <DialogHeader>
-              <DialogTitle>{property ? `${live ? "Change" : "Fix"} ${property.details.title}` : "Add a property"}</DialogTitle>
+              <DialogTitle>
+                {property ? (
+                  <WrappedTitle>{`${live ? "Change" : "Fix"} ${property.details.title}`}</WrappedTitle>
+                ) : (
+                  "Add a property"
+                )}
+              </DialogTitle>
               <DialogDescription>
                 {live
                   ? `Listed by ${listing.title}. The property on the site stays as it is until the change is approved.`

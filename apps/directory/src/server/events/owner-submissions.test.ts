@@ -695,3 +695,29 @@ describe("the duplicate warning", () => {
     })
   })
 })
+
+describe("whether an owner's event is over", () => {
+  it("says Ended once its last date is over, and not while a repeat has dates to come", async () => {
+    const once = await sent()
+    const weekly = await sent({ title: "Weekly open mic" })
+    for (const submission of [once, weekly]) {
+      await reviewEventSubmission(siteId, submission.id, { decision: "approve", reviewerId: adminId }, database)
+    }
+    const mainOf = async (title: string) =>
+      (await database.select().from(siteEvents).where(eq(siteEvents.title, title)))[0]!
+    await saveEventAndDates(
+      siteId,
+      (await mainOf("Weekly open mic")).id,
+      { repeat: { freq: "weekly", weekdays: [5], until: null } },
+      database,
+      at
+    )
+    const ended = async (when: Date) =>
+      Object.fromEntries(
+        (await ownerEventsFor(ownerId, database, when)).events[listingId]!.map((event) => [event.title, event.ended])
+      )
+    expect(await ended(at)).toEqual({ "Friday open mic": false, "Weekly open mic": false })
+    // Saturday, after both had their Friday.
+    expect(await ended(new Date("2026-09-26T16:00:00Z"))).toEqual({ "Friday open mic": true, "Weekly open mic": false })
+  })
+})

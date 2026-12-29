@@ -166,7 +166,7 @@ function readable(check: () => unknown): boolean {
  */
 function mapStatus(address: string, data: EventForEdit): string {
   if (!data.canLocate) {
-    return "No map: this site has no Google Maps API key under Near me search in Settings → Directory."
+    return "No map: this site has no Google Maps API key under Search by town or postal code in Settings → Directory."
   }
   if (address.trim() !== data.event.locatedFor) return "The address is looked up for the map when it saves."
   return data.event.position

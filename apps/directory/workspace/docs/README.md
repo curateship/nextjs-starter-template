@@ -49,6 +49,9 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `public-forms.md`: how the public forms behave alike: the spinner on
   Send, a box's message drawn in the gap under it, the caps, windows that
   start empty, and what to do when a claim's email was lost.
+- `missing-pages.md`: what a wrong address under Events, Jobs, Deals, Real
+  estate or the Directory says, and where a page's browser tab gets the name
+  after the dot.
 - `junk-emails.md`: the error-tracking, placeholder and image-name emails the
   import brought in, the rule that hides them, and the one-off command that
   takes them out of the saved listings (owed on live).

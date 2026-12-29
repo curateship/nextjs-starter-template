@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Badge } from "@/components/ui/badge"
@@ -71,8 +72,9 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  * approving it puts it on the Events page. The place is the listing and
  * cannot be changed, so the window says where it is instead of asking.
  *
- * A published event that has not been and gone has a Feature button, which
- * pays to put it at the top of the Events page until it ends.
+ * A published event that has not been and gone has a Feature button while the
+ * site has an event plan on sale, which pays to put it at the top of the
+ * Events page until it ends.
  *
  * Each event the owner sent can be changed or withdrawn (task events/37,
  * Part 3), one that was not approved has Fix (polish/21, Part 3), and a
@@ -82,9 +84,12 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 export function OwnerEventsCard({
   listing,
   owner,
+  featuredOnSale,
 }: {
   listing: OwnedListing
   owner: OwnerEvents
+  /** The site sells featured events, so there is something behind Feature. */
+  featuredOnSale: boolean
 }) {
   const router = useRouter()
   const [adding, setAdding] = React.useState(false)
@@ -140,7 +145,8 @@ export function OwnerEventsCard({
                   canFeature={
                     eventsOn &&
                     event.eventId !== null &&
-                    event.startDate >= (site?.today ?? "")
+                    event.startDate >= (site?.today ?? "") &&
+                    (event.featured || featuredOnSale)
                   }
                   canChange={eventsOn}
                   canWithdraw={
@@ -213,6 +219,14 @@ export function OwnerEventsCard({
   )
 }
 
+/** What the badge says, and how loudly. Withdrawn wins over a day that has been. */
+function badgeOf(event: OwnerEvent): { words: string; variant: "default" | "secondary" | "outline" } {
+  if (event.withdrawn) return { words: "Withdrawn", variant: "outline" }
+  if (event.status === "approved" && event.ended) return { words: "Ended", variant: "outline" }
+  const variant = event.status === "pending" ? "default" : event.status === "approved" ? "secondary" : "outline"
+  return { words: STATUS_WORDS[event.status], variant }
+}
+
 const STATUS_WORDS: Record<OwnerEvent["status"], string> = {
   pending: "Waiting for approval",
   approved: "Approved",
@@ -237,23 +251,14 @@ function OwnerEventRow({
   onWithdraw: () => void
 }) {
   const eventId = event.eventId
+  const badge = badgeOf(event)
   return (
     <li className="grid gap-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 truncate text-sm font-medium">
           {event.title}
         </span>
-        <Badge
-          variant={
-            event.status === "pending"
-              ? "default"
-              : event.status === "approved" && !event.withdrawn
-                ? "secondary"
-                : "outline"
-          }
-        >
-          {event.withdrawn ? "Withdrawn" : STATUS_WORDS[event.status]}
-        </Badge>
+        <Badge variant={badge.variant}>{badge.words}</Badge>
         {event.changeWaiting ? (
           <Badge variant="outline">Change waiting for approval</Badge>
         ) : null}
@@ -485,7 +490,11 @@ function OwnerEventDialog({
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editing ? `${editing.status === "rejected" ? "Fix" : "Change"} ${editing.title}` : "Add an event"}
+              {editing ? (
+                <WrappedTitle>{`${editing.status === "rejected" ? "Fix" : "Change"} ${editing.title}`}</WrappedTitle>
+              ) : (
+                "Add an event"
+              )}
             </DialogTitle>
             <DialogDescription>
               {editing?.status === "approved"
@@ -518,6 +527,9 @@ function OwnerEventDialog({
                 />
                 <ImageUpload
                   label="Photo (optional)"
+                  aspect="square"
+                  fit="cover"
+                  className="max-w-24"
                   value={coverImage}
                   disabled={busy}
                   onChange={(url) => setCoverImage(url)}

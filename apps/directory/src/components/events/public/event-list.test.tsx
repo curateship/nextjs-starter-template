@@ -39,7 +39,10 @@ const trivia: ListedEvent = {
   scheduleStatus: "scheduled",
   category: { name: "Pub food", slug: "pub-food" },
   ended: false,
+  signUpsClosed: false,
 }
+
+const TODAY = "2026-11-20"
 
 function event(fields: Partial<ListedEvent> = {}): ListedLine {
   return { kind: "event", event: { ...trivia, ...fields } }
@@ -72,6 +75,7 @@ describe("the Events page's list", () => {
   it("puts each month's events under its own heading", () => {
     const markup = renderToStaticMarkup(
       <EventList
+        today={TODAY}
         emptyMessage="Nothing"
         lines={[
           event(),
@@ -93,6 +97,7 @@ describe("the Events page's list", () => {
   it("heads the featured events the server pins to the top Featured", () => {
     const markup = renderToStaticMarkup(
       <EventList
+        today={TODAY}
         emptyMessage="Nothing"
         lines={[
           event({ id: "f", startDate: "2026-12-20", featured: true }),
@@ -107,7 +112,7 @@ describe("the Events page's list", () => {
 
   it("labels a cancelled event and offers no RSVP", () => {
     const markup = renderToStaticMarkup(
-      <EventList emptyMessage="Nothing" lines={[event({ scheduleStatus: "cancelled" })]} />
+      <EventList today={TODAY} emptyMessage="Nothing" lines={[event({ scheduleStatus: "cancelled" })]} />
     )
 
     expect(markup).toContain("Cancelled")
@@ -116,18 +121,50 @@ describe("the Events page's list", () => {
 
   it("says Full in place of RSVP, and the empty line with no events", () => {
     expect(
-      renderToStaticMarkup(<EventList emptyMessage="Nothing" lines={[event({ full: true })]} />)
+      renderToStaticMarkup(<EventList today={TODAY} emptyMessage="Nothing" lines={[event({ full: true })]} />)
     ).toContain(">Full<")
-    expect(renderToStaticMarkup(<EventList emptyMessage="Nothing is on." lines={[]} />)).toContain(
+    expect(renderToStaticMarkup(<EventList today={TODAY} emptyMessage="Nothing is on." lines={[]} />)).toContain(
       "Nothing is on."
     )
+  })
+
+  it("offers no RSVP once sign-ups have closed, and nothing at all once the event is over", () => {
+    const closed = renderToStaticMarkup(
+      <EventList today={TODAY} emptyMessage="Nothing" lines={[event({ signUpsClosed: true, full: true, going: 2 })]} />
+    )
+    expect(closed).toContain(">Sign-ups closed<")
+    expect(closed).not.toContain("RSVP")
+    expect(closed).not.toContain(">Full<")
+
+    const over = renderToStaticMarkup(
+      <EventList
+        today={TODAY}
+        emptyMessage="Nothing"
+        lines={[event({ ended: true, signUpsClosed: true, full: true, going: 2 })]}
+      />
+    )
+    expect(over).toContain(">Ended<")
+    for (const words of ["RSVP", "Full", "Sign-ups closed", "2 going"]) expect(over).not.toContain(words)
+  })
+
+  it("says the date on a row under Featured, and not on one under its month", () => {
+    const words = (lines: ListedLine[]) =>
+      renderToStaticMarkup(<EventList today={TODAY} emptyMessage="Nothing" lines={lines} />)
+        .replace(/<[^>]*>/g, "")
+        .replace(/\s/gu, " ")
+
+    expect(words([event({ featured: true })])).toContain("Nov 26 · 7:00 – 10:00 PM")
+    expect(words([event({ featured: true, startDate: "2027-01-15" })])).toContain("Jan 15, 2027 · 7:00 – 10:00 PM")
+    expect(words([event()])).not.toContain("Nov 26 ·")
+    // Its days are in the line already.
+    expect(words([event({ featured: true, endDate: "2026-11-28" })])).not.toContain("Nov 26 ·")
   })
 })
 
 describe("a festival's row", () => {
   it("is dated by its first event, says its dates and number, and opens the festival", () => {
     const markup = renderToStaticMarkup(
-      <EventList emptyMessage="Nothing" lines={[event(), festival(), event({ id: "3", startDate: "2026-12-03" })]} />
+      <EventList today={TODAY} emptyMessage="Nothing" lines={[event(), festival(), event({ id: "3", startDate: "2026-12-03" })]} />
     )
 
     expect(headings(markup)).toEqual(["November 2026", "December 2026"])
@@ -138,12 +175,13 @@ describe("a festival's row", () => {
   })
 
   it("has no RSVP of its own", () => {
-    expect(renderToStaticMarkup(<EventList emptyMessage="Nothing" lines={[festival()]} />)).not.toContain("RSVP")
+    expect(renderToStaticMarkup(<EventList today={TODAY} emptyMessage="Nothing" lines={[festival()]} />)).not.toContain("RSVP")
   })
 
   it("sits under Featured with the featured events", () => {
     const markup = renderToStaticMarkup(
       <EventList
+        today={TODAY}
         emptyMessage="Nothing"
         lines={[festival({ startDate: "2027-01-08", featured: true }), event({ featured: false })]}
       />
@@ -155,7 +193,7 @@ describe("a festival's row", () => {
 describe("one day's list", () => {
   it("has no month heading, because the day's own heading names it", () => {
     const markup = renderToStaticMarkup(
-      <EventList byMonths={false} emptyMessage="Nothing" lines={[event()]} />
+      <EventList today={TODAY} byMonths={false} emptyMessage="Nothing" lines={[event()]} />
     )
 
     expect(headings(markup)).toEqual([])

@@ -23,6 +23,7 @@ import {
   pendingFeaturedImpactForListings,
   prepareFeaturedListingsForDeletion,
   saveFeaturedPlan,
+  featuredOnSaleFor,
 } from "@/server/directory/featured"
 import { listingsOwnedBy } from "@/server/directory/claims"
 import { readPublicBrowse, readPublicCategory } from "@/server/directory/public"
@@ -1047,5 +1048,34 @@ describe("a featured spot in one category", () => {
         database
       )
     ).rejects.toThrow("between 1 and 100")
+  })
+})
+
+describe("what an owner may be offered to feature", () => {
+  it("is their listing while a plan for listings is on sale, and nothing once none is", async () => {
+    const { site, user, listing, plan } = await ownedListing()
+    const stranger = await insertUser(database)
+    expect(await featuredOnSaleFor(user.id, database)).toEqual({
+      listingIds: [listing.id],
+      propertyIds: [],
+      eventSiteIds: [],
+      dealSiteIds: [],
+    })
+    expect((await featuredOnSaleFor(stranger.id, database)).listingIds).toEqual([])
+    await deleteFeaturedPlan(site.id, plan.id, database)
+    expect((await featuredOnSaleFor(user.id, database)).listingIds).toEqual([])
+  })
+
+  it("leaves out a listing outside the only plan's category, and takes it in once it is filed there", async () => {
+    const { site, user, listing, plan } = await ownedListing()
+    const patios = await createCategory(site.id, { name: "Patios" }, database)
+    await saveFeaturedPlan(
+      site.id,
+      { id: plan.id, name: "Top of Patios", priceCents: 2500, currency: "usd", durationDays: 7, categoryId: patios.id, categorySpots: 3 },
+      database
+    )
+    expect((await featuredOnSaleFor(user.id, database)).listingIds).toEqual([])
+    await setListingCategories(site.id, listing.id, [patios.id], null, database)
+    expect((await featuredOnSaleFor(user.id, database)).listingIds).toEqual([listing.id])
   })
 })

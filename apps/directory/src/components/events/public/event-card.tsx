@@ -16,6 +16,7 @@ import { publicGridColumnsClassName } from "@/lib/layout/grid-columns"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 import { cn } from "@/lib/utils"
+import { RSVP_STATE_LABELS, rsvpState } from "@/lib/events/rsvp"
 import { SCHEDULE_STATUS_LABELS } from "@/lib/events/schedule-status"
 
 /**
@@ -93,6 +94,7 @@ export function EventCard({ event }: { event: ListedEvent }) {
   const where = [event.placeName, distance].filter(Boolean).join(" · ")
   // Cancelled or postponed stays listed with its label (task events/27).
   const off = event.scheduleStatus === "scheduled" ? null : SCHEDULE_STATUS_LABELS[event.scheduleStatus]
+  const rsvp = rsvpState(event)
 
   return (
     <Card
@@ -168,9 +170,10 @@ export function EventCard({ event }: { event: ListedEvent }) {
       </CardContent>
       {/* `mt-auto` pins the footer to the bottom of a card that was stretched
           to match its row, so the RSVP buttons line up across the row. */}
-      {/* A cancelled or postponed card has no footer: its badge above says
-          so, and RSVP and the going count mean nothing while it is off. */}
-      {event.takesSignUps && !off ? (
+      {/* A card for an event that is over, cancelled or postponed has no
+          footer: its badge above says so, and RSVP and the going count mean
+          nothing then. */}
+      {rsvp ? (
         <CardFooter className="mt-auto justify-between gap-2 bg-transparent">
           {/* Nothing where the count goes until somebody has signed up. "0
               going" on an event nobody has found yet argues against itself. */}
@@ -182,12 +185,13 @@ export function EventCard({ event }: { event: ListedEvent }) {
                 : `${event.going} going`}
           </p>
           {/* A full event says so in place of the button (task events/37,
-              Part 12). The card still opens the page, where the waiting list
-              is. Otherwise the button sits above the card-wide click layer,
-              so it is the thing the pointer lands on. It goes to the same
-              page either way; it is there to say sign-ups are open. */}
-          {event.full ? (
-            <span className="flex h-8 items-center text-sm font-medium">Full</span>
+              Part 12), and so does one whose sign-ups have closed. The card
+              still opens the page, where the waiting list is. Otherwise the
+              button sits above the card-wide click layer, so it is the thing
+              the pointer lands on. It goes to the same page either way; it is
+              there to say sign-ups are open. */}
+          {rsvp !== "open" ? (
+            <span className="flex h-8 items-center text-sm font-medium">{RSVP_STATE_LABELS[rsvp]}</span>
           ) : (
             <Button asChild className="relative z-10">
               <Link

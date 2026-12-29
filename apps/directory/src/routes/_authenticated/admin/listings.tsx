@@ -4,6 +4,7 @@ import { ListingsDashboard } from "@/components/directory/listings-dashboard/lis
 import { loadListingsSection } from "@/components/directory/listings-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { getListingsDashboardErrorMessage } from "@/lib/api/directory/listings-dashboard"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { readListingsSearch, withoutUnknownSection } from "@/lib/directory/listings-dashboard-search"
 import { LISTINGS_PLACE_KEY } from "@/lib/directory/listings-panel-keys"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/_authenticated/admin/listings")({
   // one never reads the list underneath again, and nor does opening the ⋮.
   loaderDeps: ({ search: { open: _open, menu: _menu, ...rest } }) => rest,
   loader: ({ deps }) => loadListingsSection(deps),
+  head: async ({ matches }) => ({ meta: [await titleHere("Listings", matches)] }),
   component: AdminListingsRoute,
   errorComponent: routeErrorComponent(getListingsDashboardErrorMessage),
 })

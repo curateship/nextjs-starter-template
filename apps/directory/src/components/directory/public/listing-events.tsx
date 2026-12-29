@@ -76,7 +76,7 @@ export function ListingEventsBox({
           <Link
             to="/events"
             search={{ place: listingSlug }}
-            className={`rounded-sm text-sm font-medium hover:underline ${focusRing}`}
+            className={`-my-1 inline-block rounded-sm py-1 text-sm font-medium hover:underline ${focusRing}`}
           >
             See all {whatsOn.total} events here
           </Link>

@@ -20,6 +20,16 @@ and Apply to rent. A button shows only when its form is on the page. It scrolls
 to the form, stopping below a header that stays on screen. From 1024 wide the
 forms stand beside the property and the buttons are gone.
 
+## The facts and the headings
+
+- **The label says what is counted, so the figure is bare:** "3" over
+  Bedrooms and "2.5" over Bathrooms. A studio says "Studio". Cards, Compare and
+  My listings have no label beside the number, so they still say "3 bedrooms"
+  or "3 bd".
+- **Every heading on the page is the same weight.** The shell's card titles are
+  lighter than "What's nearby" and "Similar properties", so this page makes its
+  own as bold.
+
 ## What's nearby
 
 A row of the site's own listings near the property, closest first, each with
@@ -100,6 +110,9 @@ compare", with Compare and Clear.
   has an answer for is left out, and the rows line up across the columns.
 - **A phone shows two at a time** and scrolls sideways to the rest. The page
   itself never scrolls sideways.
+- **The line over them counts what is still up:** "2 properties for sale". Once
+  one has ended it reads "3 properties, 1 sold", and one on its own "1
+  property, sold", because a sold home is not for sale.
 - **An ended property stays and says so:** Sold, Rented or No longer
   available, with no price. It keeps its photo only if it is shown as sold or
   rented, which is what its own page does.

@@ -5,6 +5,8 @@
  * `lib/events/sign-up-fields.ts`.
  */
 
+import { plural } from "@/lib/format/plural"
+
 /** The most people a deal can be for, the same as the database's check. */
 export const MAX_CLAIM_LIMIT = 100_000
 
@@ -38,12 +40,12 @@ export function claimsLeftText(box: {
 }
 
 /**
- * "12 of 30 codes used", which is what an owner wants to know: how many of
- * the people who claimed actually turned up. Counts claims, not places, so a
- * deal with no limit has a figure too.
+ * "3 of 5 codes claimed, 1 used", or "3 codes claimed, 1 used" with no limit:
+ * how many people have a code, and how many of them actually turned up.
  */
-export function codesUsedText(claims: { usedAt: Date | null }[]): string {
-  const used = claims.filter((claim) => claim.usedAt !== null).length
-  if (claims.length === 0) return "No codes claimed yet"
-  return `${used} of ${claims.length} codes used`
+export function codesClaimedText(claims: { usedAt: Date | null }[], limit: number | null): string {
+  const claimed =
+    limit === null ? `${claims.length} ${plural(claims.length, "code")} claimed` : `${claims.length} of ${limit} codes claimed`
+  if (claims.length === 0) return limit === null ? "No codes claimed yet" : claimed
+  return `${claimed}, ${claims.filter((claim) => claim.usedAt !== null).length} used`
 }

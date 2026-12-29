@@ -18,6 +18,7 @@ import { TableCell } from "@/components/ui/table"
 import { removeEnquiries, saveEnquiriesStage, type RealEstateEnquiry } from "@/lib/api/real-estate/people"
 import { initialsFor } from "@/lib/crm/inbox-time"
 import { formatDate } from "@/lib/format/format-time"
+import { SPARE_WIDTH_CELL } from "@/lib/layout/spare-width-cell"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import {
   askedAboutText,
@@ -68,14 +69,14 @@ export function EnquiriesSection({ data, search, frame, onChanged }: RealEstateS
       emptyRecord="Enquiries show here once somebody asks about a property."
       narrowedWords={(title) => `Only people who asked about ${title}.`}
       columns={[
-        { key: "property", label: "Property", className: "hidden md:hidden @lg:table-cell" },
+        { key: "property", label: "Property", className: "hidden w-auto md:hidden @lg:table-cell" },
         { key: "stage", label: "Stage", className: "hidden md:hidden @xl:table-cell" },
         { key: "asked", label: "Asked", className: "hidden md:hidden @2xl:table-cell" },
       ]}
       cells={(row) => (
         <>
           <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-            <span className="block max-w-48 truncate">{askedAboutText(row)}</span>
+            <span className={SPARE_WIDTH_CELL}>{askedAboutText(row)}</span>
           </TableCell>
           <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
             <Chip muted={row.stage !== "new"}>{ENQUIRY_STAGE_LABELS[row.stage]}</Chip>

@@ -35,7 +35,7 @@ import {
   type VisitorSite,
 } from "@/server/directory/public"
 import { cachedPublicDirectoryRead } from "@/server/directory/public-cache"
-import { sitePostCoverImage } from "@/server/directory/settings"
+import { sitePostCoverImage, siteTimeZone } from "@/server/directory/settings"
 import { categories, categoryRelationships } from "@/server/directory/schema"
 import {
   numberedSitemapChunk,
@@ -47,9 +47,9 @@ import {
   postsArePublic,
   newestPostsFirst,
   postCardColumns,
+  postCards,
   publishedPostsOnSite,
   toPostCard,
-  withCategories,
   type PublicPostCard,
 } from "@/server/posts/cards"
 import { sitePosts, POST_CONTENT_TYPE } from "@/server/posts/schema"
@@ -128,7 +128,7 @@ async function readPublicPostsUncached(
   ])
   return {
     site: { name: site.name, url: site.url },
-    posts: await withCategories(site.id, rows.map(toPostCard), database),
+    posts: await postCards(site.id, rows, database),
     total: countRow?.total ?? 0,
     page,
     pageSize: POSTS_PAGE_SIZE,
@@ -162,7 +162,7 @@ async function readPublicPostUncached(
   if (!row) return null
 
   const body = cleanPostBody(row.body)
-  const [categoryRows, directoryVisibility, showCover, moreToRead] =
+  const [categoryRows, directoryVisibility, showCover, moreToRead, timeZone] =
     await Promise.all([
       database
         .select({ name: categories.name, slug: categories.slug })
@@ -182,6 +182,7 @@ async function readPublicPostUncached(
       readPageVisibility(site.id, "/directory", database),
       sitePostCoverImage(site.id, database),
       morePostsToRead(site.id, row.id, database),
+      siteTimeZone(site.id, database),
     ])
 
   // A card links to the listing's page, so while the directory is not open to
@@ -194,7 +195,7 @@ async function readPublicPostUncached(
   return {
     site: { name: site.name, url: site.url },
     post: {
-      ...toPostCard(row),
+      ...toPostCard(row, timeZone),
       body,
       updatedAt: row.updatedAt,
       categories: categoryRows,
@@ -272,7 +273,7 @@ async function morePostsToRead(
 
   const rows = [...matched, ...topUp]
   if (rows.length < MORE_TO_READ_COUNT) return []
-  return withCategories(siteId, rows.map(toPostCard), database)
+  return postCards(siteId, rows, database)
 }
 
 /** One published post by its address, or null. */
@@ -414,9 +415,9 @@ export async function newestPostsForFeed(
   // The bodies stay beside the cards, because a feed entry falls back to the
   // post's first sentence when it has no summary.
   const bodyFor = new Map(rows.map((row) => [row.id, cleanPostBody(row.body)]))
-  const cards = await withCategories(
+  const cards = await postCards(
     siteId,
-    rows.map(({ body: _body, ...row }) => toPostCard(row)),
+    rows.map(({ body: _body, ...row }) => row),
     database
   )
   return cards.map((card): PostFeedRow => ({

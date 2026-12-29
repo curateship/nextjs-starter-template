@@ -65,7 +65,8 @@ each can change.
 ## The visitor's side
 
 - **The Awards page** (`/awards`) lists every published award: voting now
-  first, then coming up, then finished. It follows the page's own on/off
+  first, then coming up, then finished. A card's title is a heading in the
+  site's heading font, as on Guides and Festivals. The page follows the page's own on/off
   switch in Settings → Pages, and so does every award's page.
 - **Before voting opens,** an award's page shows its questions and when voting
   opens, in the site's time zone.
@@ -77,7 +78,7 @@ each can change.
   - **From an owner's link,** a line above the ballot: "43 Down asked for your
     vote in Best soup. It's already picked below, and you can change it."
   - **One card per question,** listing the places on its ballot A to Z, each
-    with its photo, its name and its neighbourhood (its street address on a
+    with its photo, its whole name and its neighbourhood (its street address on a
     site without neighbourhoods). The first six show with the page; **Show
     more (79 left)** brings 24 more at a time. A ballot longer than six has a
     search box that narrows the list as the visitor types. Tapping a place
@@ -195,7 +196,9 @@ gave.
   it is on the ballot for. The poster is a plain page with "Vote for <place>",
   the questions, a black-on-white QR code of the link and when voting closes,
   so printing it prints nothing else. While the Awards page is switched off,
-  neither shows. Copy link reads "Copied" for two seconds.
+  neither shows. The line on My listings, the poster and the email all name
+  the site's time zone after the closing time, "5:00 PM Eastern Time", as the
+  award's own page does. Copy link reads "Copied" for two seconds.
 - **When voting opens,** every approved owner with a listing on a ballot gets
   one email naming each of their listings, with each one's own link.
 - **When voting closes,** each winner's and finalist's owner gets one email

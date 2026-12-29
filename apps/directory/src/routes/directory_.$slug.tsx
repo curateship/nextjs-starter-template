@@ -6,6 +6,7 @@ import {
   type Crumb,
 } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
+import { MissingRecord } from "@/components/directory/public/missing-record"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { AwardBadge } from "@/components/directory/public/award-badge"
 import { ClosedBadge } from "@/components/directory/public/closed-badge"
@@ -31,6 +32,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { loadDirectoryListing } from "@/lib/api/directory/public"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { forwardOldAddress } from "@/lib/api/directory/old-addresses"
+import { missingHead } from "@/lib/directory/missing-record"
 import {
   directoryDescription,
   directoryHead,
@@ -80,8 +82,8 @@ export const Route = createFileRoute("/directory_/$slug")({
     if (!page) return forwardOldAddress("listing", params.slug)
     return page
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return {}
+  head: ({ loaderData, match }) => {
+    if (!loaderData) return missingHead(match)
     return directoryHead(
       directoryTitle(loaderData.listing.title, loaderData.site.name),
       directoryDescription(
@@ -99,12 +101,14 @@ export const Route = createFileRoute("/directory_/$slug")({
   component: ListingRoute,
   // A visitor must never be shown the server's own words for a failure.
   errorComponent: DirectoryRouteError,
+  notFoundComponent: MissingRecord,
 })
 
 function ListingRoute() {
   const {
     site,
     listing,
+    timeZone,
     categories,
     primaryCategory,
     nearby,
@@ -218,7 +222,7 @@ function ListingRoute() {
         closed={listing.closed}
       />
       {/* A closed place's hours would read as an invitation. */}
-      {listing.closed ? null : <ListingHoursCard hours={listing.hours} />}
+      {listing.closed ? null : <ListingHoursCard hours={listing.hours} timeZone={timeZone} />}
     </>
   )
 

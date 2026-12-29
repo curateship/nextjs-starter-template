@@ -51,7 +51,7 @@ import {
 } from "@/lib/directory/public-search"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
 import type { DirectoryCategorySource } from "@/lib/directory/category-cards"
-import { timeZoneChoices } from "@/lib/events/event-time"
+import { timeZoneChoices, zoneChoiceText } from "@/lib/events/event-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -260,7 +260,7 @@ export function DirectorySettings() {
       <CollapsibleSettingsCard
         storageId="directory-browse"
         title="Directory page"
-        description="The page that lists every place on this website, at /directory: what it is called, how many listings a page holds, the order they come in, the row of category cards at the top, the map, and the search by town or postcode."
+        description="The page that lists every place on this website, at /directory: what it is called, how many listings a page holds, the order they come in, the row of category cards at the top, the map, and the search by town or postal code."
         contentClassName="space-y-6"
       >
         <div className="space-y-4">
@@ -566,7 +566,7 @@ export function DirectorySettings() {
 
         <CollapsibleSettingsSection
           storageId="directory-near-me"
-          title="Search by town or postcode"
+          title="Search by town or postal code"
           description="Lets a visitor find the listings nearest a place they name. The same key fills in a listing's map pin from its street address."
         >
           <div className="space-y-4">
@@ -666,7 +666,7 @@ export function DirectorySettings() {
       <CollapsibleSettingsCard
         storageId="directory-post-pages"
         title="Post pages"
-        description="One post's own page at /posts/<address>."
+        description="The page a visitor sees when they open a post."
         contentClassName="space-y-6"
       >
         <SettingsSwitchRow
@@ -726,7 +726,7 @@ export function DirectorySettings() {
             <SelectContent>
               {timeZoneChoices(settings.timeZone).map((zone) => (
                 <SelectItem key={zone} value={zone}>
-                  {zone.replaceAll("_", " ")}
+                  {zoneChoiceText(zone)}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -13,7 +13,10 @@ import {
   eventListTimesText,
   formatEventClock,
   formatEventShortDay,
+  spansSeveralDays,
 } from "@/lib/events/event-time"
+import { festivalDatesText } from "@/lib/events/festivals"
+import { RSVP_STATE_LABELS, rsvpState } from "@/lib/events/rsvp"
 import { SCHEDULE_STATUS_LABELS } from "@/lib/events/schedule-status"
 import { focusRing } from "@/lib/layout/focus-ring"
 
@@ -37,11 +40,14 @@ import { focusRing } from "@/lib/layout/focus-ring"
  */
 export function EventList({
   lines,
+  today,
   emptyMessage,
   emptyAction,
   byMonths = true,
 }: {
   lines: ListedLine[]
+  /** The site's today, so a featured row says the year when it is another one. */
+  today: string
   emptyMessage: string
   /** Under the empty message: the way back from a list narrowed to nothing. */
   emptyAction?: ReactNode
@@ -83,7 +89,8 @@ export function EventList({
           <ul className="divide-y">
             {month.lines.map((line) => (
               <li key={record(line).id}>
-                <LineRow line={line} />
+                {/* The Featured heading names no month, so its rows do. */}
+                <LineRow line={line} datedFrom={month.key === "featured" ? today : undefined} />
               </li>
             ))}
           </ul>
@@ -98,9 +105,9 @@ function record(line: ListedLine) {
   return line.kind === "event" ? line.event : line.festival
 }
 
-function LineRow({ line }: { line: ListedLine }) {
+function LineRow({ line, datedFrom }: { line: ListedLine; datedFrom?: string }) {
   return line.kind === "event" ? (
-    <EventRow event={line.event} />
+    <EventRow event={line.event} datedFrom={datedFrom} />
   ) : (
     <FestivalRow festival={line.festival} />
   )
@@ -216,17 +223,25 @@ function FestivalRow({ festival }: { festival: PublicFestivalLine }) {
 /**
  * One event's row. `onSchedule` is a festival's own page, where the block at
  * the left shows the time, because the heading over the row says the day.
+ * `datedFrom` is the site's today, given where no heading says the month: the
+ * grey line then starts with the date, as a festival's does. An event over
+ * several days has its days there already.
  */
 export function EventRow({
   event,
   onSchedule = false,
+  datedFrom,
 }: {
   event: ListedEvent
   onSchedule?: boolean
+  datedFrom?: string
 }) {
   // Only while the list is narrowed to a distance, like "2.3 km away".
   const distance = formatDirectoryDistance(event.distanceKm)
   const facts = [
+    datedFrom && !spansSeveralDays(event)
+      ? festivalDatesText({ startDate: event.startDate, endDate: event.startDate }, datedFrom)
+      : null,
     eventListTimesText(event),
     event.placeName,
     event.category?.name,
@@ -237,6 +252,7 @@ export function EventRow({
     event.scheduleStatus === "scheduled"
       ? null
       : SCHEDULE_STATUS_LABELS[event.scheduleStatus]
+  const rsvp = rsvpState(event)
 
   return (
     <div className={rowClass}>
@@ -269,9 +285,9 @@ export function EventRow({
         <PartOfFestivalLink festival={event.partOf} className="mt-1" />
       </div>
 
-      {/* A cancelled or postponed event has no RSVP: its label says so, and
-          RSVP and the going count mean nothing while it is off. */}
-      {event.takesSignUps && !off ? (
+      {/* An event that is over, cancelled or postponed has no RSVP: its label
+          says so, and RSVP and the going count mean nothing then. */}
+      {rsvp ? (
         <div className="relative z-10 flex items-center gap-3">
           {/* Nothing until somebody has signed up. "0 going" on an event
               nobody has found yet argues against itself. */}
@@ -281,10 +297,10 @@ export function EventRow({
             </span>
           ) : null}
           {/* A full event says so in place of the button (task events/37,
-              Part 12). The row still opens the page, where the waiting list
-              is. */}
-          {event.full ? (
-            <span className="flex h-8 items-center text-sm font-medium">Full</span>
+              Part 12), and so does one whose sign-ups have closed. The row
+              still opens the page, where the waiting list is. */}
+          {rsvp !== "open" ? (
+            <span className="flex h-8 items-center text-sm font-medium">{RSVP_STATE_LABELS[rsvp]}</span>
           ) : (
             <Button asChild variant="outline" className="px-4">
               <Link

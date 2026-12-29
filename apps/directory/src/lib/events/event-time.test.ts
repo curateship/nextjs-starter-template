@@ -11,8 +11,12 @@ import {
   eventRowText,
   eventWhenLines,
   isKnownTimeZone,
+  listedEventsAt,
   wallClockAt,
   type EventWhen,
+  shortDayWithYear,
+  wallClockWithYear,
+  zoneChoiceText,
 } from "@/lib/events/event-time"
 
 /**
@@ -103,6 +107,37 @@ describe("whether an event is over", () => {
         new Date("2026-11-08T00:00:00Z")
       )
     ).toBe(true)
+  })
+})
+
+describe("an event in a list", () => {
+  // Trivia at 7 PM in Toronto, which is five hours behind in winter.
+  const trivia = {
+    id: "trivia",
+    startDate: "2026-12-29",
+    startTime: "19:00",
+    endDate: null,
+    endTime: "22:00",
+    signUpsCloseHours: 2,
+  }
+  const at = (toronto: string) =>
+    listedEventsAt([trivia], "America/Toronto", new Date(`${toronto}:00-05:00`))[0]
+
+  it("takes sign-ups until its closing hour, by the site's clock", () => {
+    expect(at("2026-12-29T16:59")).toMatchObject({ ended: false, signUpsClosed: false })
+    expect(at("2026-12-29T17:00")).toMatchObject({ ended: false, signUpsClosed: true })
+    expect(at("2026-12-29T21:59")).toMatchObject({ ended: false, signUpsClosed: true })
+    expect(at("2026-12-29T22:00")).toMatchObject({ ended: true, signUpsClosed: true })
+  })
+
+  it("closes at the start when no hours are set, and keeps the hours to itself", () => {
+    const [open] = listedEventsAt(
+      [{ ...trivia, signUpsCloseHours: null }],
+      "America/Toronto",
+      new Date("2026-12-29T18:59:00-05:00")
+    )
+    expect(open).toMatchObject({ signUpsClosed: false })
+    expect(open).not.toHaveProperty("signUpsCloseHours")
   })
 })
 
@@ -273,5 +308,22 @@ describe("a row in the Events page's grouped list", () => {
     expect(eventListDay("2026-11-26")).toEqual({ weekday: "THU", day: "26" })
     expect(eventListDay("2026-12-01")).toEqual({ weekday: "TUE", day: "1" })
     expect(eventListMonth("2026-11-26")).toBe("November 2026")
+  })
+})
+
+describe("a dashboard's dates", () => {
+  it("say the year only when it is not this one", () => {
+    expect(shortDayWithYear("2026-12-31", "2026-12-29")).toBe("Thu, Dec 31")
+    expect(shortDayWithYear("2027-01-01", "2026-12-29")).toBe("Fri, Jan 1, 2027")
+    expect(wallClockWithYear("2025-06-06T18:00:00", "2026-12-29")).toBe("Fri, Jun 6, 2025, 6:00 PM")
+    expect(wallClockWithYear("2026-12-31T18:00", "2026-12-29")).toBe("Thu, Dec 31, 6:00 PM")
+  })
+})
+
+describe("the list a time zone is picked from", () => {
+  it("says the zone in words after its place, and never the same words twice", () => {
+    expect(zoneChoiceText("America/Toronto")).toBe("America/Toronto, Eastern Time")
+    expect(zoneChoiceText("America/New_York")).toBe("America/New York, Eastern Time")
+    expect(zoneChoiceText("UTC").match(/UTC/g)?.length).toBe(1)
   })
 })

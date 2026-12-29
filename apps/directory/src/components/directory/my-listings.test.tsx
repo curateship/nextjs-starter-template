@@ -60,14 +60,25 @@ describe("an empty page of somebody's own", () => {
 
 describe("owner featured status", () => {
   it.each([true, false])("shows loader status before opening, active=%s", async (active) => {
-    await act(async () => root.render(<FeaturedPurchase listingId="listing" featured={{ active, endsAt: null, monthly: null }} />))
+    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active, endsAt: null, monthly: null }} />))
     expect(host.textContent).toContain(active ? "Featured now" : "Feature this listing")
     expect(loadFeaturedPurchase).not.toHaveBeenCalled()
   })
 
+  it("has no button with nothing on sale, and keeps where it ranks and a spot it already has", async () => {
+    const draw = (active: boolean, note: string | null) =>
+      act(async () => root.render(<FeaturedPurchase listingId="listing" onSale={false} featured={{ active, endsAt: null, monthly: null }} note={note} />))
+    await draw(false, null)
+    expect(host.textContent).toBe("")
+    await draw(false, "2nd most viewed in Soup over the last 30 days.")
+    expect(host.textContent).toBe("2nd most viewed in Soup over the last 30 days.")
+    await draw(true, null)
+    expect(host.textContent).toContain("Featured now")
+  })
+
   it.each([true, false])("updates the label and popover together, active=%s", async (active) => {
     vi.mocked(loadFeaturedPurchase).mockResolvedValue({ active, plans: [] })
-    await act(async () => root.render(<FeaturedPurchase listingId="listing" featured={{ active: !active, endsAt: null, monthly: null }} />))
+    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: !active, endsAt: null, monthly: null }} />))
     await act(async () => host.querySelector("button")!.click())
     expect(host.textContent).toContain(active ? "Featured now" : "Feature this listing")
     expect(document.body.textContent).toContain(active ? "This listing is already featured." : "This site is not offering featured placement yet.")
@@ -76,19 +87,19 @@ describe("owner featured status", () => {
   it("says where the listing ranks above the button, and nothing when there is no rank", async () => {
     await act(async () =>
       root.render(
-        <FeaturedPurchase listingId="listing" featured={{ active: false, endsAt: null, monthly: null }} note="2nd most viewed in Soup over the last 30 days." />
+        <FeaturedPurchase onSale listingId="listing" featured={{ active: false, endsAt: null, monthly: null }} note="2nd most viewed in Soup over the last 30 days." />
       )
     )
     const line = host.querySelector("p")
     expect(line?.textContent).toBe("2nd most viewed in Soup over the last 30 days.")
     expect(line?.nextElementSibling?.textContent).toContain("Feature this listing")
-    await act(async () => root.render(<FeaturedPurchase listingId="listing" featured={{ active: false, endsAt: null, monthly: null }} note={null} />))
+    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: false, endsAt: null, monthly: null }} note={null} />))
     expect(host.querySelector("p")).toBeNull()
   })
 
   it("keeps known status on a load failure and allows retry", async () => {
     vi.mocked(loadFeaturedPurchase).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ active: false, plans: [] })
-    await act(async () => root.render(<FeaturedPurchase listingId="listing" featured={{ active: true, endsAt: null, monthly: null }} />))
+    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: true, endsAt: null, monthly: null }} />))
     await act(async () => host.querySelector("button")!.click())
     expect(host.textContent).toContain("Featured now")
     const retry = Array.from(document.querySelectorAll("button")).find(button => button.textContent === "Try again")!
@@ -101,7 +112,7 @@ describe("owner featured status", () => {
     const paidThrough = new Date(Date.now() + 10 * 86_400_000).toISOString()
     const monthly = { id: "spot", renewal: "on" as const, paidThrough, endsAt: paidThrough }
     vi.mocked(cancelFeaturedMonthly).mockResolvedValue(undefined)
-    await act(async () => root.render(<FeaturedPurchase listingId="listing" featured={{ active: true, endsAt: paidThrough, monthly }} />))
+    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: true, endsAt: paidThrough, monthly }} />))
     expect(host.textContent).toContain("Renews every month. Next payment")
     const cancel = Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "Cancel renewal")!
     await act(async () => cancel.click())
@@ -116,7 +127,7 @@ describe("owner featured status", () => {
   it("says a cancelled monthly spot won't renew and offers no button", async () => {
     const paidThrough = new Date(Date.now() + 10 * 86_400_000).toISOString()
     const monthly = { id: "spot", renewal: "cancelled" as const, paidThrough, endsAt: paidThrough }
-    await act(async () => root.render(<FeaturedPurchase listingId="listing" featured={{ active: true, endsAt: paidThrough, monthly }} />))
+    await act(async () => root.render(<FeaturedPurchase onSale listingId="listing" featured={{ active: true, endsAt: paidThrough, monthly }} />))
     expect(host.textContent).toContain("It won't renew.")
     expect(Array.from(host.querySelectorAll("button")).some((button) => button.textContent === "Cancel renewal")).toBe(false)
   })
@@ -156,7 +167,7 @@ describe("an owner's opening hours", () => {
     act(async () =>
       root.render(
         <TooltipProvider>
-          <OwnedListingCard listing={listing} />
+          <OwnedListingCard listing={listing} featuredOnSale />
         </TooltipProvider>
       )
     )

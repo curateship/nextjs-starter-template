@@ -460,7 +460,7 @@ function PlaceFace({ place }: { place: BallotListing }) {
         </span>
       )}
       <span className="grid min-w-0 flex-1">
-        <span className="truncate text-sm font-medium">{place.title}</span>
+        <span className="text-sm font-medium wrap-anywhere">{place.title}</span>
         {place.area ? <span className="truncate text-xs text-muted-foreground">{place.area}</span> : null}
       </span>
     </>

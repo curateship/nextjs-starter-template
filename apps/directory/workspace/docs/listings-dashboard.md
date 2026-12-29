@@ -387,8 +387,9 @@ opens the first row, and after that the dashboard remembers the record.
   because the panel is narrow. The box stops at the cap, which is
   the same number the server checks.
 - **A saved list's addresses are cut short** with "…" so a long one never
-  pushes the name out. The Duplicates row's address column stops at the same
-  kind of width. The × beside a listing in a saved list, a guide, a deal's
+  pushes the name out. The Duplicates row's address shares the spare width
+  with the listings' names, and is cut only when the list has no room left
+  (`src/lib/layout/spare-width-cell.ts`). The × beside a listing in a saved list, a guide, a deal's
   claims and an event's sign-ups is one size everywhere.
 - **A category's ⋮ holds its fields** (Tyler, 24 Nov 2026: "for categories.
   move this into the 3 dot dropdown"). Its General tab is one grey list, The
@@ -399,7 +400,8 @@ opens the first row, and after that the dashboard remembers the record.
 - **Sits under opens a search box over the categories**, which scroll in a
   ScrollArea rather than the browser's own bar (Tyler, 24 Nov 2026: "this
   should use areascroll"). The tree shows by indent, typing narrows it to
-  the matches, and Enter picks the first. It is `PickSearchRow` in
+  the matches, and Enter picks the first. New category opens the same list,
+  with "Nothing, it is top level" first. It is `PickSearchRow` in
   `src/components/directory/pick-search-row.tsx`, built from the shell's row
   so no shell file changes.
 - **A category's panel lists its listings** ("Add a new block there to list
@@ -479,7 +481,7 @@ and Views ("move these back into the 3 dot dropdown"), and Where it appears.
   address when the listing saves (Tyler, 21 Dec 2026: "why not just have it add
   automatically from site address?").
   - It needs the site's Google key in Settings → Directory → Search by town or
-    postcode, the one events use for theirs. Without it the box says so.
+    postal code, the one events use for theirs. Without it the box says so.
   - Changing the address moves the pin. An address is looked up once, and the
     Street address box saves when it is left, so half an address is never paid
     for. Approving a submission or an owner's change does the same.
@@ -495,7 +497,7 @@ and Views ("move these back into the 3 dot dropdown"), and Where it appears.
     what it would do, and without `--dry-run` it saves. The file is "Address
     Points (Municipal)" on open.toronto.ca. It fills only listings with no pin,
     and leaves one empty when the number or street is not on the list or the
-    place is not in its postcode's area. It covers the city, not Thornhill or
+    place is not in its postal code's area. It covers the city, not Thornhill or
     Markham.
   - Any other listing with an address and no pin gets one the next time it is
     saved, once the site has the key.
@@ -557,7 +559,8 @@ are what used to sit above or beside the old tables:
   page's three cards. Plans offered says it in words under the figure: "2 of 3
   plans on sale.", or "None on sale. 1 plan is switched off." Featured income
   and Running placements open Placements, and Plans offered opens the plans in
-  the ⋮.
+  the ⋮. Featured income names each currency, "$40 CAD" over "$200 USD", on a
+  site that sells in one as well.
 - Most saved listings, from the Saves page. A row opens the listing. Under the
   name is how many people saved it, and the pill on the right says how many
   saves ("3 saves"), so the two numbers never read as one.

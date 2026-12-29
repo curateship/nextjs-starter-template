@@ -326,8 +326,18 @@ export function DealHeadlineCard({
   )
 }
 
-/** The first day and the optional last day. */
-export function DealDaysCard({ idPrefix, fields, update, disabled, problems = {} }: CardProps) {
+/** The first day and the optional last day, by the site's own clock. */
+export function DealDaysCard({
+  idPrefix,
+  fields,
+  update,
+  disabled,
+  problems = {},
+  zone,
+}: CardProps & {
+  /** The site's time zone in words, "Eastern Time". An owner can't open the page that sets it. */
+  zone: string
+}) {
   return (
       <DealCard
         storageId="deal-days"
@@ -335,7 +345,7 @@ export function DealDaysCard({ idPrefix, fields, update, disabled, problems = {}
         title="Days"
         description={
           <>
-            Days on the site's calendar, in the time zone set in Settings → Directory. The deal leaves the Deals page the morning after its end day.
+            Days on the site's calendar, in {zone}. The deal leaves the Deals page the morning after its end day.
           </>
         }
         className="flex flex-col gap-4 @md:flex-row @md:items-start"

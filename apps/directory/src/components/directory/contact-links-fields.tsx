@@ -52,13 +52,14 @@ export function MenuLinksFields({
     onChange(links.map((link) => (link.id === id ? { ...link, ...patch } : link)))
 
   return (
-    // A row lays out by its own box, never the screen. In a listing's
-    // box the kind sits beside ×, and the value beside its label under them.
+    // A row lays out by its own box, never the screen. Where it is narrow the
+    // kind sits beside ×, the value has a line of its own, and the label is
+    // under it: side by side, a phone showed "https://www.43".
     <div className="@container grid gap-4">
       {links.map((link) => (
         <div
           key={link.id}
-          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 @lg:flex @lg:flex-row @lg:items-start @lg:gap-4"
+          className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 @lg:flex @lg:flex-row @lg:items-start @lg:gap-4"
         >
           <Select
             value={link.type}
@@ -68,7 +69,7 @@ export function MenuLinksFields({
             }
           >
             <SelectTrigger
-              className="col-span-2 w-full @lg:w-40 @lg:shrink-0"
+              className="w-full @lg:w-40 @lg:shrink-0"
               aria-label="What kind of link this is"
             >
               <SelectValue />
@@ -81,7 +82,7 @@ export function MenuLinksFields({
               ))}
             </SelectContent>
           </Select>
-          <div className="col-start-1 row-start-2 @lg:flex-1">
+          <div className="col-span-2 row-start-2 @lg:flex-1">
             <Input
               value={link.value}
               placeholder={menuTypePlaceholder(link.type)}
@@ -90,7 +91,7 @@ export function MenuLinksFields({
               onChange={(event) => update(link.id, { value: event.target.value })}
             />
           </div>
-          <div className="col-start-2 row-start-2 @lg:w-40">
+          <div className="col-span-2 row-start-3 @lg:w-40">
             <Input
               value={link.label}
               placeholder="Label (optional)"
@@ -104,7 +105,7 @@ export function MenuLinksFields({
             variant="ghost"
             size="icon"
             disabled={disabled}
-            className="col-start-3 row-start-1"
+            className="col-start-2 row-start-1"
             aria-label="Remove this link"
             onClick={() => onChange(links.filter((row) => row.id !== link.id))}
           >
@@ -139,13 +140,13 @@ export function SocialLinksFields({
     onChange(links.map((link) => (link.id === id ? { ...link, ...patch } : link)))
 
   return (
-    // A row lays out by its own box, never the screen. In a listing's
-    // box the platform, address and × still fit on one line.
+    // Laid out by its own box, as the links above are: where it is narrow the
+    // platform sits beside × and the address has a line of its own.
     <div className="@container grid gap-4">
       {links.map((link) => (
         <div
           key={link.id}
-          className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2 @lg:flex @lg:flex-row @lg:items-start @lg:gap-4"
+          className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 @lg:flex @lg:flex-row @lg:items-start @lg:gap-4"
         >
           <div className="@lg:w-40">
             <Input
@@ -158,7 +159,7 @@ export function SocialLinksFields({
               }
             />
           </div>
-          <div className="@lg:flex-1">
+          <div className="col-span-2 row-start-2 @lg:flex-1">
             <Input
               value={link.url}
               placeholder="instagram.com/joesdiner"
@@ -172,6 +173,7 @@ export function SocialLinksFields({
             variant="ghost"
             size="icon"
             disabled={disabled}
+            className="col-start-2 row-start-1"
             aria-label="Remove this profile"
             onClick={() => onChange(links.filter((row) => row.id !== link.id))}
           >

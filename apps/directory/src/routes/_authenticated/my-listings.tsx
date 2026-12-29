@@ -6,6 +6,8 @@ import {
   getClaimErrorMessage,
   loadMyListings,
 } from "@/lib/api/directory/claims"
+import { loadFeaturedOnSale } from "@/lib/api/directory/featured"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { loadDirectoryIsOn } from "@/lib/api/directory/saves"
 import { loadMyListingEvents } from "@/lib/api/events/submissions"
 import { loadMyListingJobs } from "@/lib/api/jobs/owner"
@@ -55,23 +57,25 @@ export const Route = createFileRoute("/_authenticated/my-listings")({
     applications: readId(search.applications),
   }),
   loader: async () => {
-    const [listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties] = await Promise.all([
+    const [listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale] = await Promise.all([
       loadMyListings(),
       loadMyListingEvents(),
       loadMyListingDeals(),
       loadMyListingJobs(),
       loadMyListingProperties(),
+      loadFeaturedOnSale(),
     ])
     // Only an empty page has a use for the way to the directory.
     const directoryOn = !listings.length && (await loadDirectoryIsOn())
-    return { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, directoryOn }
+    return { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale, directoryOn }
   },
+  head: async ({ matches }) => ({ meta: [await titleHere("My listings", matches)] }),
   component: MyListingsRoute,
   errorComponent: routeErrorComponent(getClaimErrorMessage),
 })
 
 function MyListingsRoute() {
-  const { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, directoryOn } = Route.useLoaderData()
+  const { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale, directoryOn } = Route.useLoaderData()
   return (
     <MyListings
       listings={listings}
@@ -79,6 +83,7 @@ function MyListingsRoute() {
       ownerDeals={ownerDeals}
       ownerJobs={ownerJobs}
       ownerProperties={ownerProperties}
+      onSale={onSale}
       directoryOn={directoryOn}
       checkout={Route.useSearch()}
     />

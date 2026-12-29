@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
 import { cleanListingHours, type ListingHours } from "@/lib/directory/listing-details"
-import { DEFAULT_SITE_TIME_ZONE, wallClockAt } from "@/lib/events/event-time"
+import { DEFAULT_SITE_TIME_ZONE, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import { dealStage } from "@/lib/promotions/deal-times"
 import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
@@ -512,8 +512,11 @@ export type OwnerDeal = {
 export type OwnerDeals = {
   /** By listing id, newest first. */
   deals: Record<string, OwnerDeal[]>
-  /** By site id: whether the Deals page is on, so there is an Add deal button. */
-  sites: Record<string, { dealsOn: boolean }>
+  /**
+   * By site id: whether the Deals page is on, so there is an Add deal button,
+   * and the site's time zone in words, "Eastern Time".
+   */
+  sites: Record<string, { dealsOn: boolean; zone: string }>
   /** The site sells a paid plan, so the window shows the "Members only" tick. */
   sellsMemberships: boolean
 }
@@ -549,7 +552,7 @@ export async function ownerDealsFor(
         readPageVisibility(workspaceId, "/deals", database),
         siteTimeZone(workspaceId, database),
       ])
-      sites[workspaceId] = { dealsOn: visibility !== "off" }
+      sites[workspaceId] = { dealsOn: visibility !== "off", zone: timeZoneLabel(timeZone) }
       clocks.set(workspaceId, wallClockAt(timeZone, at))
     })
   )

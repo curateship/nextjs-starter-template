@@ -1,7 +1,8 @@
 import * as React from "react"
-import { CheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
+import { CheckIcon, Loader2Icon, PlusIcon, ReplaceIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -33,6 +34,7 @@ export function ListingPicker({
   disabled,
   onPick,
   picked,
+  changes = false,
 }: {
   /** The button's words, like "Listing card". */
   label: string
@@ -48,11 +50,15 @@ export function ListingPicker({
    * evrything else disapear"). Left out, one pick closes the list.
    */
   picked?: { ids: string[]; /** Why no more can go in, or null. */ full: string | null }
+  /** A pick replaces the listing already there, so the button's icon is not the plus that means "add". */
+  changes?: boolean
 }) {
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
   const [results, setResults] = React.useState<ListingChoice[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  /** Try again: the same words, looked for once more. */
+  const [tries, setTries] = React.useState(0)
 
   React.useEffect(() => {
     if (!open) return
@@ -76,13 +82,13 @@ export function ListingPicker({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [open, query])
+  }, [open, query, tries])
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" size={size} disabled={disabled}>
-          <PlusIcon className="size-4" />
+          {changes ? <ReplaceIcon className="size-4" /> : <PlusIcon className="size-4" />}
           {label}
         </Button>
       </PopoverTrigger>
@@ -97,7 +103,15 @@ export function ListingPicker({
           />
           {picked?.full ? <p role="status" className="text-sm">{picked.full}</p> : null}
           {error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorRow
+              message={error}
+              className="py-3"
+              onRetry={() => {
+                setError(null)
+                setResults(null)
+                setTries((count) => count + 1)
+              }}
+            />
           ) : results === null ? (
             <div className="flex h-16 items-center justify-center">
               <Loader2Icon className="size-4 animate-spin text-muted-foreground" />

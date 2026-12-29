@@ -299,9 +299,11 @@ members like any other page.
 
 ## Things to know
 
-- **Dates are shown in UTC** on public pages, so the server and the browser
-  print the same day. A post published at 9pm in Toronto shows the next day's
-  date on the Posts page, while Admin → Posts shows the admin's own day.
+- **Dates are the site's own day.** The server works the words out in the
+  site's time zone and sends them finished, so the server and the browser print
+  the same day. A post published at 9pm in Toronto shows that day's date on the
+  Posts page, on its own page and in a home page row, wherever it is read from.
+  Until 29 Dec 2026 these were UTC days.
 - **A written page can no longer be made at `/posts`.** The page check refuses
   any address a coded page answers on. A written page made at `/posts` before
   this existed is hidden behind the Posts page.

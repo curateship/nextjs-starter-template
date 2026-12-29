@@ -34,6 +34,7 @@ import {
   type SiteJob,
 } from "@/lib/api/jobs/jobs"
 import { describeBulkRefusals, type BulkChange } from "@/lib/bulk-change"
+import { NO_KIND } from "@/lib/directory/listing-types"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -228,7 +229,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
                           void changeMany(ticked, () => saveJobsKind(ticked, kind?.id ?? null))
                         }}
                       >
-                        {kind ? <ListingTypeChip type={kind} /> : "No kind"}
+                        {kind ? <ListingTypeChip type={kind} /> : NO_KIND}
                       </SelectedMenuRow>
                     )),
                 },
@@ -331,7 +332,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
               line={[job.changesJobId ? "Change to a live job" : "", job.place.name || "No employer yet"].filter(Boolean).join(" · ")}
             />
             <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
-              {job.kind ? <ListingTypeChip type={job.kind} /> : "None"}
+              {job.kind ? <ListingTypeChip type={job.kind} /> : NO_KIND}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
               {payText(job, { tips: false }) || "None"}

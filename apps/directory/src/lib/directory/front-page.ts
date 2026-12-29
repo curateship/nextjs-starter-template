@@ -144,6 +144,8 @@ export type DirectoryFrontPagePost = {
   summary: string
   coverImage: string
   publishedAt: Date
+  /** "Sep 17, 2026", by the site's own clock. */
+  publishedOn: string
   readMinutes: number
   category: { name: string; slug: string } | null
 }
@@ -164,6 +166,9 @@ export type DirectoryFrontPageEvent = EventWhen & {
   going: number
   /** Every seat is taken, so the card says "Full" in place of RSVP. */
   full: boolean
+  /** Over since the row was read, or still to come with sign-ups closed. */
+  ended: boolean
+  signUpsClosed: boolean
   /** Cancelled or postponed, labelled in place of RSVP (task events/27). */
   scheduleStatus: ScheduleStatus
   category: { name: string; slug: string } | null

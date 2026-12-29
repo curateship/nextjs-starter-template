@@ -4,6 +4,7 @@ import { CheckIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react"
 import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
 import { keepOpenForInnerBoxes } from "@/components/shared/notes/pick-rows"
 import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -135,6 +136,8 @@ function AddAnEvent({
   const [query, setQuery] = React.useState("")
   const [found, setFound] = React.useState<FestivalEventChoice[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  /** Try again: the same words, looked for once more. */
+  const [tries, setTries] = React.useState(0)
   const [run, leaving] = useAsyncAction(getFestivalErrorMessage)
   const { join, busy, window: question } = useJoinFestival({ onJoined: onChanged })
   // The list keeps what it found while events join, so a tick lands under the
@@ -163,7 +166,7 @@ function AddAnEvent({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [open, query, festivalId])
+  }, [open, query, festivalId, tries])
 
   const pick = (event: FestivalEventChoice) => {
     if (busy || leaving) return
@@ -198,17 +201,25 @@ function AddAnEvent({
             onChange={(event) => setQuery(event.target.value)}
           />
           {error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorRow
+              message={error}
+              className="py-3"
+              onRetry={() => {
+                setError(null)
+                setFound(null)
+                setTries((count) => count + 1)
+              }}
+            />
           ) : found === null ? (
             <div className="flex h-16 items-center justify-center">
               <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-label="Looking for events" />
             </div>
           ) : found.length === 0 ? (
             <p className="py-2 text-sm text-muted-foreground">
-              {query.trim() ? "No events match." : "Every event on this site is in the festival, or there are none yet."}
+              {query.trim() ? "No events match." : inIt.length ? "Every event on this site is in the festival." : "This site has no events yet."}
             </p>
           ) : (
-            <ScrollArea className="max-h-72">
+            <ScrollArea viewportClassName="max-h-72">
               <ul className="grid gap-1">
                 {found.map((event) => {
                   const here = ids.has(event.id)

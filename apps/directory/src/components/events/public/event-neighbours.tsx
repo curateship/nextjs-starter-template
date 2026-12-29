@@ -51,7 +51,7 @@ export function EventNeighbours({
             <Link
               to="/events"
               search={{ place: placeListingSlug }}
-              className={`w-fit rounded-sm text-sm font-medium hover:underline ${focusRing}`}
+              className={`-my-0.5 w-fit rounded-sm py-0.5 text-sm font-medium hover:underline ${focusRing}`}
             >
               All events at {placeName}
             </Link>
@@ -86,13 +86,14 @@ function NeighbourList({
       <h2 id={id} className="text-base font-semibold">
         {heading}
       </h2>
-      <ul className="grid gap-1">
+      {/* No gap: each link's own padding is the space between two rows, so it is 24 pixels to tap. */}
+      <ul className="grid">
         {rows.map((row) => (
           <li key={row.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
             <Link
               to="/events/$slug"
               params={{ slug: row.slug }}
-              className={`rounded-sm font-medium hover:underline ${focusRing}`}
+              className={`rounded-sm py-0.5 font-medium hover:underline ${focusRing}`}
             >
               {byTitle ? row.title : row.day}
             </Link>

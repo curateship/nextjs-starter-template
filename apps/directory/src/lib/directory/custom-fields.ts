@@ -713,6 +713,15 @@ function displayValue(
   return option ? option.label : value
 }
 
+/**
+ * A number as people read it: "12,000", but "1912" for a whole number of four
+ * digits, because that is how a year is written. A count of 1,500 reads 1500
+ * too, which Tyler took over every year having a comma (29 Dec 2026).
+ */
+export function numberText(value: number): string {
+  return Number.isInteger(value) && value >= 1000 && value <= 9999 ? String(value) : value.toLocaleString("en-US")
+}
+
 /** The answer as a row or a line shows it, short: the choice's wording, Yes, a number, the words. */
 export function answerText(field: CustomField, value: CustomFieldValue): string {
   if (field.type === "repeater") {
@@ -724,6 +733,6 @@ export function answerText(field: CustomField, value: CustomFieldValue): string 
   if (field.type === "tags" && Array.isArray(value)) return value.join(", ")
   if (field.type === "image") return "A picture"
   if (field.type === "richText") return "Written"
-  if (typeof value === "number") return value.toLocaleString()
+  if (typeof value === "number") return numberText(value)
   return String(value)
 }

@@ -14,8 +14,8 @@ import { mediaImageSrcSet } from "@/lib/media/image-sizes"
  * "Also nearby": the other places under a listing, as rows rather than cards.
  *
  * A row fits the photo, the name, a sentence, the stars, the address and the
- * neighbourhood on one line each, which is what somebody comparing five
- * restaurants wants. The grid of cards stays where it belongs, on the browse
+ * neighbourhood, which is what somebody comparing five restaurants wants. The
+ * address is always whole, on two lines where one is too short. The grid of cards stays where it belongs, on the browse
  * page and the category pages, where the visitor is looking rather than
  * comparing.
  *
@@ -91,28 +91,27 @@ export function NearbyListings({
                     {listing.metaDescription}
                   </p>
                 ) : null}
-                {/* `min-w-0` or the truncating address refuses to shrink: a
-                  flex item's default minimum is its content, so the row grew
-                  past the card on a phone and the address was cut off by the
-                  card's edge instead of by its own ellipsis. */}
+                {/* `min-w-0` or the address refuses to shrink and never
+                  wraps: a flex item's default minimum is its content, so the
+                  row grew past the card on a phone. */}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                   <ListingRating rating={listing.rating} />
                   {/* Only a place found by distance has one to print. The
                     neighbourhood top-up has none. */}
                   {distance ? <span>{distance}</span> : null}
                   {listing.address ? (
-                    <span className="inline-flex min-w-0 items-center gap-1">
+                    <span className="inline-flex min-w-0 items-start gap-1">
                       <MapPinIcon
-                        className="size-3.5 shrink-0 text-foreground"
+                        className="mt-0.75 size-3.5 shrink-0 text-foreground"
                         aria-hidden="true"
                       />
-                      <span className="min-w-0 truncate">
+                      <span className="min-w-0 wrap-anywhere">
                         {listing.address}
                       </span>
                     </span>
                   ) : null}
                   {listing.neighbourhood ? (
-                    <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs">
+                    <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-foreground/70 dark:text-muted-foreground">
                       {listing.neighbourhood.name}
                     </span>
                   ) : null}

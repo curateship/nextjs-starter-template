@@ -36,7 +36,8 @@ import type { SignUpRow } from "@/lib/api/events/events-dashboard"
 import { getSignUpErrorMessage, removeEventSignUp } from "@/lib/api/events/sign-ups"
 import { SIGN_UP_FILTER_LABELS, SIGN_UP_FILTERS } from "@/lib/events/events-dashboard-search"
 import { initialsFor } from "@/lib/crm/inbox-time"
-import { formatWallClock } from "@/lib/events/event-time"
+import { wallClockWithYear } from "@/lib/events/event-time"
+import { SPARE_WIDTH_CELL } from "@/lib/layout/spare-width-cell"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
@@ -167,8 +168,8 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
       />
       <CrmTable<"person">
         columns={[
-          { key: "person", label: "Person", column: "main", className: "min-w-40", sortable: false },
-          { key: "event", label: "Event", column: "meta", className: "hidden md:hidden @lg:table-cell", sortable: false },
+          { key: "person", label: "Person", column: "main", className: "w-auto min-w-40", sortable: false },
+          { key: "event", label: "Event", column: "meta", className: "hidden w-auto md:hidden @lg:table-cell", sortable: false },
           { key: "when", label: "Signed up", column: "meta", className: "hidden md:hidden @2xl:table-cell", sortable: false },
           { key: "status", label: "Status", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
         ]}
@@ -208,10 +209,10 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
             onDelete={() => setConfirm([row])}
             onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
           >
-            <MainCell name={row.name} line={row.answer ? `${row.email} · ${row.answer}` : row.email} />
+            <MainCell avatar={{ name: row.name, email: row.email }} name={row.name} line={row.answer ? `${row.email} · ${row.answer}` : row.email} />
             <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-              <span className="block max-w-48 truncate">
-                {row.eventTitle}, {formatWallClock(row.eventStart)}
+              <span className={SPARE_WIDTH_CELL}>
+                {row.eventTitle}, {wallClockWithYear(row.eventStart, page.today)}
               </span>
             </TableCell>
             <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
@@ -254,6 +255,7 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
       content: openRow ? (
         <SignUpRecord
           signUp={openRow}
+          today={page.today}
           busy={busy}
           onRemove={() => setConfirm([openRow])}
           onOpenEvent={() =>
@@ -331,11 +333,14 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
  */
 function SignUpRecord({
   signUp,
+  today,
   busy,
   onRemove,
   onOpenEvent,
 }: {
   signUp: SignUpRow
+  /** The site's day, so a date in another year says so. */
+  today: string
   busy: boolean
   onRemove: () => void
   onOpenEvent: () => void
@@ -367,7 +372,7 @@ function SignUpRecord({
           <PropertyButton
             icon={<CalendarDaysIcon />}
             label="Event"
-            value={<PropertyText>{`${signUp.eventTitle}, ${formatWallClock(signUp.eventStart)}`}</PropertyText>}
+            value={<PropertyText>{`${signUp.eventTitle}, ${wallClockWithYear(signUp.eventStart, today)}`}</PropertyText>}
             onClick={onOpenEvent}
           />
           <PropertyFact icon={<ClockIcon />} label="Signed up" value={formatDate(signUp.createdAt)} />

@@ -7,12 +7,14 @@ import {
   followListing,
   getFollowErrorMessage,
 } from "@/lib/api/promotions/follows"
+import { signInToFinish, takeUnfinished } from "@/lib/directory/after-sign-in"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * Follow on a listing's page: an email when the listing publishes a new deal,
  * one a day at most. Following needs an account, so a signed-out visitor is
- * sent to sign in and brought back here.
+ * sent to sign in and brought back here, where the follow they asked for is
+ * finished for them.
  */
 export function FollowButton({
   listingId,
@@ -26,16 +28,11 @@ export function FollowButton({
   const [following, setFollowing] = React.useState(start.following)
   const [busy, setBusy] = React.useState(false)
 
-  async function toggle() {
-    if (!start.signedIn) {
-      const back = `${window.location.pathname}${window.location.search}`
-      window.location.assign(`/login?redirect=${encodeURIComponent(back)}`)
-      return
-    }
+  async function follow(next: boolean) {
     dismissErrorToast()
     setBusy(true)
     try {
-      const answer = await followListing({ listingId, following: !following })
+      const answer = await followListing({ listingId, following: next })
       if (!answer.done) {
         showErrorToast(answer.problem)
         return
@@ -48,6 +45,15 @@ export function FollowButton({
     }
   }
 
+  // Only ever on, never the other way: somebody who already followed stays following.
+  const finish = React.useEffectEvent(() => {
+    if (start.signedIn && !start.following) void follow(true)
+  })
+  React.useEffect(() => {
+    // Once the page is drawn, because following turns the button over at once.
+    if (takeUnfinished("follow", listingId)) queueMicrotask(() => finish())
+  }, [listingId])
+
   const Icon = busy ? Loader2Icon : following ? BellRingIcon : BellIcon
   return (
     <Button
@@ -55,7 +61,7 @@ export function FollowButton({
       variant={following ? "secondary" : "outline"}
       aria-pressed={following}
       disabled={busy}
-      onClick={() => void toggle()}
+      onClick={() => (start.signedIn ? void follow(!following) : signInToFinish("follow", listingId))}
       className="w-fit"
     >
       <Icon className={busy ? "animate-spin" : undefined} aria-hidden="true" />

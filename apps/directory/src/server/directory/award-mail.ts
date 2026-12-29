@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm"
 
 import { awardPagePath, awardPlaceLabel, awardStage, awardYear, type AwardPlace } from "@/lib/directory/awards"
+import { timeZoneLabel } from "@/lib/events/event-time"
 import { now } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
@@ -97,6 +98,8 @@ export function openingEmail(input: {
   awardTitle: string
   awardSlug: string
   closesText: string
+  /** The site's time zone in words, "Eastern Time". */
+  zone: string
   listings: { title: string; slug: string; questions: string[] }[]
 }): { subject: string; lines: string[]; action: { label: string; url: string } } {
   const first = input.listings[0]!
@@ -104,7 +107,7 @@ export function openingEmail(input: {
   return {
     subject: `Voting is open in ${input.awardTitle}`,
     lines: [
-      `Readers of ${input.siteName} are voting for their favourites in ${input.awardTitle}, until ${input.closesText}.`,
+      `Readers of ${input.siteName} are voting for their favourites in ${input.awardTitle}, until ${input.closesText} ${input.zone}.`,
       ...input.listings.map(
         (listing) => `${listing.title} is on the ballot for ${listing.questions.join(", ")}. Share this link: ${linkFor(listing)}`
       ),
@@ -166,7 +169,8 @@ export async function runAwardsPass(
   let results = 0
   for (const { award, site } of awards) {
     const siteId = award.workspaceId
-    const stage = awardStage(award, await siteTimeZone(siteId, database), at)
+    const timeZone = await siteTimeZone(siteId, database)
+    const stage = awardStage(award, timeZone, at)
     if (stage === "upcoming") continue
     // While the page is off, the emails wait, so switching it on mid-vote
     // still tells owners.
@@ -174,7 +178,7 @@ export async function runAwardsPass(
     const siteUrl = directorySiteUrl(site)
 
     if (stage === "open" && !award.openingMailAt && (await claim(award.id, "openingMailAt", at, database))) {
-      opening += await sendOpening(award, { id: siteId, name: site.name, url: siteUrl }, database, send)
+      opening += await sendOpening(award, { id: siteId, name: site.name, url: siteUrl }, timeZoneLabel(timeZone), database, send)
     }
 
     if (stage === "closed") {
@@ -193,7 +197,13 @@ export async function runAwardsPass(
 type AwardRow = typeof directoryAwards.$inferSelect
 type Site = { id: string; name: string; url: string }
 
-async function sendOpening(award: AwardRow, site: Site, database: CustomShellDb, send: Send): Promise<number> {
+async function sendOpening(
+  award: AwardRow,
+  site: Site,
+  zone: string,
+  database: CustomShellDb,
+  send: Send
+): Promise<number> {
   const questions = await database
     .select({ title: directoryAwardQuestions.title, categoryId: directoryAwardQuestions.categoryId })
     .from(directoryAwardQuestions)
@@ -217,6 +227,7 @@ async function sendOpening(award: AwardRow, site: Site, database: CustomShellDb,
       awardTitle: award.title,
       awardSlug: award.slug,
       closesText: awardClosesText(award),
+      zone,
       listings: rows.map((row) => ({ title: row.listingTitle, slug: row.listingSlug, questions: onWhich.get(row.listingId) ?? [] })),
     })
     try {

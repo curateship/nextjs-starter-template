@@ -329,8 +329,7 @@ function CategoryRoute() {
             </p>
           </div>
           <EventCardGrid
-            // Only events still to come are read here, so none is over.
-            events={events.map((event) => ({ ...event, ended: false }))}
+            events={events}
             emptyMessage=""
           />
           {upcomingEvents.total > events.length ? (

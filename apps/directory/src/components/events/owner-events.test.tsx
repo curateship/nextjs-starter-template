@@ -70,6 +70,7 @@ function ownerEvent(overrides: Partial<OwnerEvent>): OwnerEvent {
     views: { recent: 12, all: 48 },
     changeWaiting: false,
     withdrawn: false,
+    ended: false,
     signUps: null,
     createdAt: new Date("2026-09-20T12:00:00.000Z"),
     ...overrides,
@@ -100,11 +101,32 @@ afterEach(async () => {
   vi.clearAllMocks()
 })
 
-async function show(events: OwnerEvent[]) {
+async function show(events: OwnerEvent[], featuredOnSale = true) {
   await act(async () =>
-    root.render(<TooltipProvider><OwnerEventsCard listing={listing} owner={owner(events)} /></TooltipProvider>)
+    root.render(<TooltipProvider><OwnerEventsCard listing={listing} owner={owner(events)} featuredOnSale={featuredOnSale} /></TooltipProvider>)
   )
 }
+
+describe("where an owner's event stands", () => {
+  it.each([
+    ["Approved", {}],
+    ["Ended", { ended: true }],
+    ["Withdrawn", { ended: true, withdrawn: true }],
+    ["Waiting for approval", { ended: true, status: "pending" as const }],
+  ])("says %s", async (words, over) => {
+    await show([ownerEvent(over)])
+    expect(host.querySelector("li [data-slot=badge]")?.textContent).toBe(words)
+  })
+
+  it("has a Feature button only with a plan on sale, or a spot it already has", async () => {
+    await show([ownerEvent({})], false)
+    expect(host.textContent).not.toContain("Feature")
+    await show([ownerEvent({ featured: true })], false)
+    expect(host.textContent).toContain("Featured now")
+    await show([ownerEvent({})], true)
+    expect(host.textContent).toContain("Feature this event")
+  })
+})
 
 describe("an owner's view counts", () => {
   it("shows the last 30 days and all time on a published event", async () => {

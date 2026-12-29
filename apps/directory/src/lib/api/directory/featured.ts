@@ -13,6 +13,7 @@ import {
   deleteFeaturedPlan,
   eventFeaturedPurchaseState,
   featuredAdminOverview,
+  featuredOnSaleFor,
   featuredPurchaseState,
   propertyFeaturedPurchaseState,
   revokeFeaturedEntitlement,
@@ -145,6 +146,15 @@ const revokeFeaturedFn = createServerFn({ method: "POST" })
 
 export function revokeFeatured(idValue: string, note = "") {
   return revokeFeaturedFn({ data: { id: idValue, note } })
+}
+
+const loadFeaturedOnSaleFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .handler(({ context }) => featuredOnSaleFor(context.user.id))
+
+/** What this account could buy a featured spot for, read once for My listings. */
+export function loadFeaturedOnSale() {
+  return loadFeaturedOnSaleFn()
 }
 
 const loadFeaturedPurchaseFn = createServerFn({ method: "GET" })
@@ -289,6 +299,7 @@ export function cancelFeaturedMonthly(entitlementId: string) {
 
 export type {
   FeaturedEntitlement,
+  FeaturedOnSale,
   FeaturedPlan,
   FeaturedPlanKind,
   FeaturedPlanOffer,

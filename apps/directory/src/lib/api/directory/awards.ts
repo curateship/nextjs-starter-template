@@ -76,6 +76,8 @@ export type AwardsPage = {
   total: number
   page: number
   pageSize: number
+  /** The site's day, "2026-12-29", so a date in another year says so. */
+  today: string
 }
 
 const loadAwardsPageFn = createServerFn({ method: "GET" })
@@ -94,7 +96,7 @@ const loadAwardsPageFn = createServerFn({ method: "GET" })
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
-    const { awards, total } = await listAwards(site, {
+    const { awards, total, today } = await listAwards(site, {
       search: data.search,
       status: data.status,
       sort: data.sort,
@@ -102,7 +104,7 @@ const loadAwardsPageFn = createServerFn({ method: "GET" })
       limit: pageSize,
       offset: (page - 1) * pageSize,
     })
-    return { awards, total, page, pageSize }
+    return { awards, total, page, pageSize, today }
   })
 
 export function loadAwardsPage(input: {

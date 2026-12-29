@@ -49,6 +49,7 @@ import {
   PropertyText,
   type PropertyTone,
 } from "@/components/directory/property-rows"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import {
   JobApplyFields,
   JobExperienceFields,
@@ -89,6 +90,7 @@ import {
 } from "@/lib/api/jobs/jobs"
 import type { JobKind } from "@/lib/api/jobs/kinds"
 import { formCustomValues } from "@/lib/directory/custom-fields"
+import { NO_KIND } from "@/lib/directory/listing-types"
 import { waitedText } from "@/lib/directory/listings-dashboard-page"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -542,13 +544,13 @@ function JobForm({
                 {
                   icon: <ShapesIcon />,
                   label: "Kind",
-                  value: kind ? <ListingTypeChip type={kind} /> : "None",
+                  value: kind ? <ListingTypeChip type={kind} /> : NO_KIND,
                   tone: kind ? "plain" : "empty",
                 },
                 {
                   options: [
                     ...kinds.map((each) => ({ value: each.id, label: <ListingTypeChip type={each} /> })),
-                    ...(kinds.length ? [{ value: NONE, label: "No kind" }] : []),
+                    ...(kinds.length ? [{ value: NONE, label: NO_KIND }] : []),
                   ],
                   selected: form.kindId ?? NONE,
                   onPick: (next) => update({ kindId: next === NONE ? null : next }),
@@ -759,7 +761,9 @@ function JobForm({
       <Dialog open={writing} onOpenChange={setWriting}>
         <DialogContent variant="admin">
           <DialogHeader>
-            <DialogTitle>{form.title}</DialogTitle>
+            <DialogTitle>
+              <WrappedTitle>{form.title}</WrappedTitle>
+            </DialogTitle>
             <DialogDescription>It saves itself as you type.</DialogDescription>
           </DialogHeader>
           <DialogBody>

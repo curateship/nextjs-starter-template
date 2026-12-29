@@ -423,6 +423,43 @@ export async function seriesDatesOf(
 }
 
 /**
+ * When each of these main events is on: its own day and every date it has
+ * made, by the main event's id, so a caller can tell whether the last of them
+ * is over. Published ones only, because a draft date is not coming up.
+ */
+export async function publishedDatesOf(
+  mainIds: string[],
+  database: CustomShellDb = db
+): Promise<Map<string, EventWhen[]>> {
+  const unique = [...new Set(mainIds)].filter(Boolean)
+  const dates = new Map<string, EventWhen[]>()
+  if (!unique.length) return dates
+  const rows = await database
+    .select({
+      id: siteEvents.id,
+      seriesId: siteEvents.seriesId,
+      startDate: siteEvents.startDate,
+      startTime: siteEvents.startTime,
+      endDate: siteEvents.endDate,
+      endTime: siteEvents.endTime,
+    })
+    .from(siteEvents)
+    .where(
+      and(
+        eq(siteEvents.status, "published"),
+        or(inArray(siteEvents.id, unique), inArray(siteEvents.seriesId, unique))
+      )
+    )
+  for (const { id, seriesId, startTime, endTime, ...days } of rows) {
+    const when = { ...days, startTime: toClock(startTime), endTime: endTime ? toClock(endTime) : null }
+    for (const mainId of [id, seriesId]) {
+      if (mainId && unique.includes(mainId)) dates.set(mainId, [...(dates.get(mainId) ?? []), when])
+    }
+  }
+  return dates
+}
+
+/**
  * What an owner's change would replace, for the review window's before and
  * after (task events/37, Part 3): each event's title, day, times, summary
  * and cover, by id, on this site only. With them, whether it is going ahead
@@ -548,6 +585,8 @@ export async function listEvents(
   total: number
   /** How many each tab holds, with the search and category applied. */
   tabCounts: Record<EventListTab, number>
+  /** The site's day, "2026-12-29". */
+  today: string
 }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
   const offset = Math.max(options.offset ?? 0, 0)
@@ -699,6 +738,7 @@ export async function listEvents(
       past: tabRow?.past ?? 0,
       draft: tabRow?.draft ?? 0,
     },
+    today: siteClock.slice(0, 10),
   }
 }
 

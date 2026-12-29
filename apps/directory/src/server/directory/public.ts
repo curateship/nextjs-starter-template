@@ -397,6 +397,8 @@ export type PublicClaimState = {
 export type PublicListingPage = {
   site: PublicSite
   listing: PublicListing
+  /** The site's zone, like "America/Toronto", which the hours are read in. */
+  timeZone: string
   shareImageVersion: string
   categories: PublicCategoryLink[]
   primaryCategory: PublicCategoryLink | null
@@ -1765,6 +1767,7 @@ async function readPublicListingUncached(
       featured: featured.has(row.id),
       closed,
     },
+    timeZone: settings.timeZone,
     shareImageVersion: listingShareImageVersion({
       title: row.title,
       kicker: primary?.name ?? null,

@@ -27,6 +27,7 @@ import { DIRECTORY_LISTING_STATUS_LABELS, type ListingStatus } from "@/lib/direc
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLastValue } from "@/lib/hooks/use-last-value"
+import { SPARE_WIDTH_CELL } from "@/lib/layout/spare-width-cell"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 /**
@@ -89,8 +90,8 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
       />
       <CrmTable<"name">
         columns={[
-          { key: "name", label: "Listings", column: "main", className: "min-w-40", sortable: false },
-          { key: "address", label: "Address", column: "meta", className: "hidden md:hidden @2xl:table-cell", sortable: false },
+          { key: "name", label: "Listings", column: "main", className: "w-auto min-w-40", sortable: false },
+          { key: "address", label: "Address", column: "meta", className: "hidden w-auto md:hidden @2xl:table-cell", sortable: false },
         ]}
         sort="name"
         direction="asc"
@@ -121,7 +122,7 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
               line={describeListingPairMatch(pair.matched)}
             />
             <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
-              <span className="block max-w-48 truncate">{pair.first.address || pair.second.address || "No address"}</span>
+              <span className={SPARE_WIDTH_CELL}>{pair.first.address || pair.second.address || "No address"}</span>
             </TableCell>
           </CrmTableRow>
         ))}

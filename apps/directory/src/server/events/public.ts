@@ -150,8 +150,14 @@ export type PublicEventCard = EventWhen & {
    * reads, because a featured event is marked there and nowhere else.
    */
   featured?: boolean
-  /** Whether the card offers an RSVP button. */
+  /** Whether the event takes sign-ups at all. */
   takesSignUps: boolean
+  /**
+   * How many hours before the start sign-ups close, or null for at the start.
+   * The hours and never "closed", because this answer is cached and the clock
+   * is read after it, by `listedEventsAt`.
+   */
+  signUpsCloseHours: number | null
   /**
    * How many people have said they are going: confirmed sign-ups only, a
    * cancelled one being a record rather than a seat. Zero for an event that
@@ -182,6 +188,15 @@ export type PublicEventCard = EventWhen & {
   partOf?: PartOfFestival
 }
 
+/**
+ * A card once the clock has been read, by `listedEventsAt`: marked when it is
+ * over and when its sign-ups have closed.
+ */
+export type ListedEvent = Omit<PublicEventCard, "signUpsCloseHours"> & {
+  ended: boolean
+  signUpsClosed: boolean
+}
+
 const eventCardColumns = {
   id: siteEvents.id,
   title: siteEvents.title,
@@ -194,6 +209,7 @@ const eventCardColumns = {
   endDate: siteEvents.endDate,
   endTime: siteEvents.endTime,
   takesSignUps: siteEvents.takesSignUps,
+  signUpsCloseHours: siteEvents.signUpsCloseHours,
   seats: siteEvents.seats,
   scheduleStatus: siteEvents.scheduleStatus,
 }
@@ -210,6 +226,7 @@ function toEventCard(row: {
   endDate: string | null
   endTime: string | null
   takesSignUps: boolean
+  signUpsCloseHours: number | null
   seats: number | null
   scheduleStatus: string
   distanceKm?: number | null

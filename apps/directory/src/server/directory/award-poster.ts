@@ -39,7 +39,7 @@ svg{display:block;width:320px;max-width:100%;height:auto;margin:0 auto}
 <p class="questions">${questions}</p>
 <svg viewBox="0 0 ${qr.size} ${qr.size}" role="img" aria-label="QR code that opens the award's page" shape-rendering="crispEdges"><rect width="${qr.size}" height="${qr.size}" fill="#ffffff"/><path d="${squares.join("")}" fill="#000000"/></svg>
 <p class="scan">Scan to vote. It takes a minute and an email address.</p>
-<p class="closes">Voting closes ${escapeHtml(poster.closesText)}.</p>
+<p class="closes">Voting closes ${escapeHtml(`${poster.closesText} ${poster.zone}`)}.</p>
 <p class="url">${escapeHtml(poster.voteUrl)}</p>
 <button class="print" type="button" onclick="window.print()">Print this poster</button>
 </main></body></html>`

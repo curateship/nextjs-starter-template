@@ -6,8 +6,10 @@ import {
   LISTING_WEEKDAYS,
   LISTING_WEEKDAY_LABELS,
   listingHoursStatus,
+  wallClockWeekdays,
   type ListingHours,
 } from "@/lib/directory/listing-details"
+import { wallClockAt } from "@/lib/events/event-time"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 import { cn } from "@/lib/utils"
 
@@ -57,19 +59,26 @@ export function ListingGallery({
  * Thursday in a list of seven is the whole reason the old site does it this
  * way.
  *
- * Which day is today comes from the reader's own clock, which the server does
- * not have. So the card draws the plain week on the server and moves today to
- * the top once it is in the browser, rather than showing everybody the server's
- * idea of Thursday.
+ * The day and the time are the site's own, wherever the reader is, the same as
+ * the Open now filter. They are still worked out in the browser: the page can
+ * have been drawn a few minutes ago, so the server draws the plain week and
+ * today moves to the top once the page is open.
  */
-export function ListingHoursCard({ hours }: { hours: ListingHours }) {
+export function ListingHoursCard({
+  hours,
+  timeZone,
+}: {
+  hours: ListingHours
+  /** The site's zone, like "America/Toronto". */
+  timeZone: string
+}) {
   const openDays = LISTING_WEEKDAYS.filter((day) => hours[day])
-  const [now, setNow] = React.useState<Date | null>(null)
+  const [now, setNow] = React.useState<string | null>(null)
   React.useEffect(() => {
-    const timer = window.setTimeout(() => setNow(new Date()), 0)
+    const timer = window.setTimeout(() => setNow(wallClockAt(timeZone, new Date())), 0)
     return () => window.clearTimeout(timer)
-  }, [])
-  const today = now ? LISTING_WEEKDAYS[(now.getDay() + 6) % 7]! : null
+  }, [timeZone])
+  const today = now ? wallClockWeekdays(now).today : null
 
   if (!openDays.length) return null
 

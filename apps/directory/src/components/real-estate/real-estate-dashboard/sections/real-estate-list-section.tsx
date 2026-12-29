@@ -45,6 +45,7 @@ import {
   type SiteRealEstate,
 } from "@/lib/api/real-estate/real-estate"
 import { describeBulkRefusals, type BulkChange } from "@/lib/bulk-change"
+import { NO_KIND } from "@/lib/directory/listing-types"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -253,7 +254,7 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
                           void changeMany(ticked, () => saveRealEstateKind(ticked, kind?.id ?? null))
                         }}
                       >
-                        {kind ? <ListingTypeChip type={kind} /> : "No kind"}
+                        {kind ? <ListingTypeChip type={kind} /> : NO_KIND}
                       </SelectedMenuRow>
                     )),
                 },
@@ -404,7 +405,7 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
               {priceText(property) || "None"}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
-              {property.kind ? <ListingTypeChip type={property.kind} /> : "None"}
+              {property.kind ? <ListingTypeChip type={property.kind} /> : NO_KIND}
             </TableCell>
             {whyLabel ? (
               <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">

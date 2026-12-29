@@ -448,7 +448,7 @@ On a phone that opens the maps app, ready for walking directions.
   map would be, and Directions works from the name and address instead of a
   pin.
 - **Which keys:** both are in Settings → Directory. The lookup uses "Google
-  Maps API key" on the Near me search card, and drawing the map uses "Map
+  Maps API key" on the Search by town or postal code card, and drawing the map uses "Map
   display key" on the Map view card. They are the same two keys the
   directory's place search and map use. With no display key there is no map,
   only Directions.
@@ -459,7 +459,8 @@ On a phone that opens the maps app, ready for walking directions.
 - **The record says where it stands.** Under a typed street address, the event
   record says "On the map on the event page", "Google could not find this
   address…", "The address is looked up for the map when it saves" or "No map:
-  this site has no Google Maps API key under Near me search".
+  this site has no Google Maps API key under Search by town or postal code in
+  Settings → Directory."
 - **Directions hides once the event is over,** with "Add to calendar". The map
   stays, as a record of where it was.
 - **A deleted listing** leaves its pin on the event with its address, so the
@@ -513,7 +514,9 @@ by email. It is not a password.
   come from the event.
 - **"This event has ended"** shows at the top once the event is over by the
   site's clock. The page works this out on every visit, after the page cache,
-  so a cached page never says an event is still on.
+  so a cached page never says an event is still on. Under it is a link, "See
+  what's coming up", while the Events page has anything to come. A cancelled
+  event has it too. A postponed one doesn't, because it is still to come.
 - **A draft, another site's event and a made-up address** all answer the same
   not-found page.
 - **"Report a problem"** is a small link at the foot of the event's card.
@@ -695,7 +698,8 @@ over and over tells people once.
   than "This event has ended".
 - **No buttons to go:** Get tickets, Add to calendar and Directions are gone
   while it is off.
-- **Sign-ups close.** The box says "Sign-ups have closed.", and the server
+- **Sign-ups close.** A cancelled event's page has no Sign up box, because the
+  banner has said it. A postponed one's box says "Sign-ups have closed." The server
   refuses a sign-up with "This event is cancelled, so it is not taking
   sign-ups." Everybody already on the list stays on it. The waiting list
   offers no seats. A seat already being offered goes back to the waiting list,
@@ -823,7 +827,7 @@ the buttons, and one bar a visitor searches with. Tyler asked for this shape on
 - **What is in it, top to bottom:** the breadcrumbs, then "Events" with "All
   times are Eastern Time." under it and "Suggest an event" and "Subscribe"
   opposite, then the search bar.
-- **The bar, left to right:** the words to look for, a town or postcode, "Use
+- **The bar, left to right:** the words to look for, a town or postal code, "Use
   my location", Within a distance, and the Search button. The category sat in
   the bar too until Tyler's drawing of 25 Nov 2026 moved it to the row over
   the list.
@@ -956,7 +960,7 @@ opens the same list.
 
 A visitor on a phone can ask for what is on near them tonight. The search bar
 in the band holds the same place controls the directory's bar does: a town or
-postcode, "Use my location", and Within 5, 10, 25 or 50 km, with Search running
+postal code, "Use my location", and Within 5, 10, 25 or 50 km, with Search running
 them. Tapping "Today" after that gives tonight's events within 10 km.
 
 - **The same lookup as listings.** `useNearPlace` in
@@ -991,7 +995,7 @@ them. Tapping "Today" after that gives tonight's events within 10 km.
   longitude drops the filter. A distance the picker does not offer, like
   `radius=7`, is read as 10 km.
 - **Place search needs the site's key.** "Search place" uses "Google Maps API
-  key" under Search by town or postcode, on the Directory page card in
+  key" under Search by town or postal code, on the Directory page card in
   Settings → Directory, the same key the
   directory uses. Without it the page says "Place search is not available on
   this site yet. Use your location instead." "Use my location" works either
@@ -1022,6 +1026,8 @@ looking for last month's food festival presses Past and types "food".
   here yet." when nothing was asked. It has the same "Clear all" button.
 - **Only listed events,** the same as every other list: no drafts, no private
   events.
+- **The browser tab says which list it is:** "Events · Eat Drink Toronto",
+  "Past events · …" on Past, and "January 2027 events · …" on a month.
 - **Where it lives:** `readEventsSearch` and `eventsListHref` in
   `src/lib/events/events-page.ts`, `past` on `readUpcomingEvents` and the past
   count in `readEventDateCounts` in `src/server/events/public.ts`, and the
@@ -1045,9 +1051,10 @@ then Map.
 - **Events with no place on the map** are not drawn, and the line under the
   map counts them: "3 events have no place on the map." A place is on the map
   when it is a listing with a pin, or a typed address Google found.
-- **No key, no map.** A site with no Google Maps key in Settings → Directory
-  says "This site has no map set up yet. Switch back to the list to see every
-  event."
+- **No key, no map.** A site with no Map display key in Settings → Directory
+  has no Map beside List and Month. An old link to `/events?view=map` still
+  opens and says "This site has no map set up yet. Switch back to the list to
+  see every event."
 - **The same map as the directory's.** The map is `PinMap` in
   `src/components/directory/public/pin-map.tsx`, which the directory's own map
   (`listing-map.tsx`) is built on too, each handing it its own card, words
@@ -1078,9 +1085,12 @@ The Events page draws its events as rows rather than cards, as Tyler drew it on
   km away" to the grey line, and a summary shows under it in two lines at most.
 - **Featured events** the server pins to the top of the upcoming list sit
   under their own "Featured" heading, so a December festival never puts
-  December before November.
+  December before November. Each says its date in its grey line, "Fri, Jan 15",
+  because no month heading stands over it.
 - **Cancelled, Postponed and Ended** show as a label beside the title, and a
-  cancelled or postponed event has no RSVP. A full one says "Full" where RSVP
+  cancelled, postponed or ended event has no RSVP. One still to come whose
+  sign-ups have closed says "Sign-ups closed" there, by the same rule as the
+  event's own page (`signUpsHaveClosed`). A full one says "Full" where RSVP
   goes, as on a card.
 - **A page that starts partway through a month** repeats that month's
   heading, so no row is ever without one.
@@ -1142,7 +1152,8 @@ quiz for those two weeks.
   record has none. The next date that is not over sits on top. Once it is
   over, the date after it takes its place.
 - **The owner's button:** each of an owner's approved, published events on My
-  listings has "Feature this event", until its day has been. It opens the
+  listings has "Feature this event", until its day has been, while the site
+  sells a plan for events. It opens the
   site's event plans, and a plan goes straight to Stripe. It says "Featured
   now" once the event is featured, by either kind of spot. It explains itself
   instead of offering plans when the event is private, back to draft, over,
@@ -1570,7 +1581,9 @@ They go into the same queue, and every one is read by an admin.
   The owner is emailed "<title> is on the Events page". Rejecting emails the
   note, the same as a public suggestion.
 - **What the owner sees:** each event with "Waiting for approval", "Approved"
-  with "See its page", or "Not approved" with the admin's note. A published
+  with "See its page", or "Not approved" with the admin's note. An approved one
+  reads "Ended" once its last date is over by the site's clock, and a repeating
+  one with dates to come has not ended. A published
   event also shows its views, as "12 views in 30 days · 48 all time".
   "View counts" below says where those numbers come from.
 - **A refused Send** puts the cursor in the first wrong box from the top, with
@@ -1860,8 +1873,10 @@ buttons and above the body. Its four states:
   and we'll email you if one frees up.", with the same two boxes and a "Join
   the waiting list" button.
 - **Closed:** "Sign-ups have closed." once the event's start time has come by
-  the site's clock, and while it is cancelled or postponed. It stays that way
-  after the event is over.
+  the site's clock, and while it is postponed.
+- **Over or cancelled:** no box. The top of the page has already said so, and
+  a second line about sign-ups adds nothing. Somebody who signed up a moment
+  ago still sees their answer.
 
 After signing up, the box says "You're on the list, Sam." The seats left are
 read on every visit, after the page cache, so the count is never stale.

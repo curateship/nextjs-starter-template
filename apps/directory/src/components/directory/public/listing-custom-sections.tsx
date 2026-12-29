@@ -6,6 +6,7 @@ import {
   type CustomSectionView,
   type CustomSimpleFieldType,
   type CustomSimpleValue,
+  numberText,
 } from "@/lib/directory/custom-fields"
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
@@ -170,7 +171,7 @@ function FieldLine({
   return (
     <p className="text-sm">
       <span className="text-muted-foreground">{label}: </span>
-      {typeof value === "number" ? value.toLocaleString() : String(value ?? "")}
+      {typeof value === "number" ? numberText(value) : String(value ?? "")}
     </p>
   )
 }

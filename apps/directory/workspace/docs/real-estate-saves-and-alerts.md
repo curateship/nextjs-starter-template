@@ -23,7 +23,9 @@ featured properties, the other half of the same slice.
 - **It opens the visitor's own lists,** the same lists their saved listings
   are in. A list holds listings and properties side by side. The menu also
   makes a new list.
-- **Somebody signed out** is sent to sign in, and comes back to the same page.
+- **Somebody signed out** is sent to sign in, and comes back to the same page
+  with the Save menu open ("Finishing after signing in" in
+  `directory-saves-featured-outreach.md`).
 - **Only a property that is up can be saved.** Anything else answers "That
   property is not available to save." Taking a property out of a list works
   for an ended one too.

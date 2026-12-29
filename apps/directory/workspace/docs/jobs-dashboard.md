@@ -37,12 +37,16 @@ Events dashboard is (`events-dashboard.md`). Task jobs/01, Part 1, built 21 Dec
     jobs?" for several.
 - **Applications:** everybody who applied, newest first. Filter shows one stage or
   one job. A job's Applications line opens this row with only its people.
+  - **The person and the job share the spare width**, so the job is cut short
+    only when the list has no room left (`src/lib/layout/spare-width-cell.ts`).
   - **Delete** names the person: "Delete the application from Sam Lee?".
   - **The footer** of an application to a closed job gives the day it goes:
     "Deleted on Mar 21, 2027, with the résumé." That day is 90 days after the
     job closed, the same sum the background step uses.
 - **Kinds:** the site's kinds, each a name and a colour. Deleting one leaves its
-  jobs with no kind, and the question counts them first.
+  jobs with no kind, and the question counts them first. Such a job reads "No
+  kind" everywhere: the list, the right panel, the menu, an owner's window and
+  the two sides of a change.
 - **Custom fields:** the site's own job fields, such as "Smart Serve needed". It
   is the Listings dashboard's Custom fields row with a list of its own. Owners
   fill these in too.

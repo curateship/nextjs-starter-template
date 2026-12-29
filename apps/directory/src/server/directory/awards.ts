@@ -277,7 +277,7 @@ export async function listAwards(
   } = {},
   database: CustomShellDb = db,
   at: Date = new Date()
-): Promise<{ awards: AwardSummary[]; total: number }> {
+): Promise<{ awards: AwardSummary[]; total: number; today: string }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
   const offset = Math.max(options.offset ?? 0, 0)
   const search = options.search?.trim()
@@ -318,6 +318,7 @@ export async function listAwards(
       stage: awardStage(row.award, timeZone, at),
     })),
     total: countRow?.total ?? 0,
+    today: wallClockAt(timeZone, at).slice(0, 10),
   }
 }
 
@@ -843,7 +844,7 @@ function momentText(date: string, clock: string) {
   return `${formatEventDay(date)} at ${formatEventClock(clock)}`
 }
 
-/** When voting closes, in words: "Thursday, December 31, 2026 at 5:00 PM". */
+/** When voting closes, in words: "Thursday, December 31, 2026 at 5:00 PM". Whoever prints it says the zone after it. */
 export function awardClosesText(award: Pick<AwardWhen, "closesDate" | "closesTime">): string {
   return momentText(award.closesDate, award.closesTime)
 }
@@ -1322,6 +1323,8 @@ export type OwnedListingAwards = {
     voteUrl: string
     posterUrl: string
     closesText: string
+    /** The site's time zone in words, "Eastern Time". */
+    zone: string
     questions: string[]
   }[]
   /** Its badges, for the website badge's choice. */
@@ -1366,7 +1369,8 @@ export async function awardsForOwnedListings(
           awardTitle: award.title,
           voteUrl: `${listing.siteUrl}${awardPagePath(award.slug, listing.slug)}`,
           posterUrl: `${listing.siteUrl}${awardPosterPath(award.slug, listing.slug)}`,
-          closesText: momentText(award.closesDate, award.closesTime),
+          closesText: awardClosesText(award),
+          zone: timeZoneLabel(timeZone),
           questions: titles,
         })
       }
@@ -1399,6 +1403,8 @@ export type AwardPoster = {
   listingTitle: string
   questions: string[]
   closesText: string
+  /** The site's time zone in words, "Eastern Time". */
+  zone: string
   voteUrl: string
 }
 
@@ -1425,6 +1431,7 @@ export async function readAwardPoster(
     listingTitle: listing.title,
     questions: questionTitles,
     closesText: page.award.closesText,
+    zone: page.award.zone,
     voteUrl: `${site.url}${awardPagePath(slug, forListing)}`,
   }
 }

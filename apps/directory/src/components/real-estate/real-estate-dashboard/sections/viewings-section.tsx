@@ -11,6 +11,7 @@ import { TableCell } from "@/components/ui/table"
 import type { RealEstateViewing } from "@/lib/api/real-estate/people"
 import { initialsFor } from "@/lib/crm/inbox-time"
 import { formatDate } from "@/lib/format/format-time"
+import { SPARE_WIDTH_CELL } from "@/lib/layout/spare-width-cell"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { ENQUIRY_KEEP_DAYS, enquiryDeletedOn } from "@/lib/real-estate/enquiry-fields"
 
@@ -55,7 +56,7 @@ export function ViewingsSection({ data, search, frame, onChanged }: RealEstateSe
       narrowedWords={(title) => `Only viewings of ${title}.`}
       columns={[
         { key: "when", label: "When", className: "hidden md:hidden @lg:table-cell" },
-        { key: "property", label: "Property", className: "hidden md:hidden @xl:table-cell" },
+        { key: "property", label: "Property", className: "hidden w-auto md:hidden @xl:table-cell" },
         { key: "booked", label: "Booked", className: "hidden md:hidden @2xl:table-cell" },
       ]}
       cells={(row) => (
@@ -64,7 +65,7 @@ export function ViewingsSection({ data, search, frame, onChanged }: RealEstateSe
             {row.when}
           </TableCell>
           <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
-            <span className="block max-w-48 truncate">{row.propertyTitle}</span>
+            <span className={SPARE_WIDTH_CELL}>{row.propertyTitle}</span>
           </TableCell>
           <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
             {formatDate(row.bookedAt)}

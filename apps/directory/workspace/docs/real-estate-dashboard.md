@@ -45,11 +45,15 @@ Tyler's rules and what a property does.
     a waiting change is dropped with the property, and counts them for several.
   - Its pill counts every row on the four tabs.
 - **Kinds:** the site's kinds of property, each a name and a colour, such as
-  House or Condo. Deleting one leaves its properties with no kind, and the
+  House or Condo. A property with none reads "No kind" everywhere, an agent's
+  window included. Deleting one leaves its properties with no kind, and the
   question counts them first.
 - **Custom fields:** the site's own property fields, such as "Year built". It
   is the Listings dashboard's Custom fields row with a list of its own.
 
+- **In Enquiries, Viewings and Rental applications** the person and the
+  property share the spare width, so the property is cut short only when the
+  list has no room left (`src/lib/layout/spare-width-cell.ts`).
 - **Enquiries:** everybody who asked about a property, newest first. The
   right panel has the message, the unit asked about, whether they would like a
   viewing, and the Stage line. Filter by stage. Select: set a stage, Delete.

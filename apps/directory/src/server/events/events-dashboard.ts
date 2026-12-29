@@ -353,7 +353,7 @@ export async function listAllSignUps(
   options: { who: SignUpFilter; search?: string; limit: number; offset: number },
   database: CustomShellDb = db,
   at: Date = now()
-): Promise<{ rows: SignUpRow[]; total: number }> {
+): Promise<{ rows: SignUpRow[]; total: number; /** The site's day, "2026-12-29". */ today: string }> {
   const clock = await siteClock(workspaceId, database, at)
   const statuses =
     options.who === "coming"
@@ -405,6 +405,7 @@ export async function listAllSignUps(
       over: Boolean(over),
     })),
     total: count?.total ?? 0,
+    today: clock.slice(0, 10),
   }
 }
 
@@ -434,7 +435,7 @@ export async function featuredEvents(
   options: { spots: FeaturedFilter; search?: string; limit: number; offset: number },
   database: CustomShellDb = db,
   at: Date = now()
-): Promise<{ rows: FeaturedEventRow[]; total: number }> {
+): Promise<{ rows: FeaturedEventRow[]; total: number; /** The site's day, "2026-12-29". */ today: string }> {
   const clock = await siteClock(workspaceId, database, at)
   // Published and still to come, a repeat while any of its dates is: the
   // Events row's Upcoming rule, so a weekly event stays featured here.
@@ -518,5 +519,9 @@ export async function featuredEvents(
     })),
   ]
   const rows = words ? all.filter((row) => row.eventTitle.toLowerCase().includes(words)) : all
-  return { rows: rows.slice(options.offset, options.offset + options.limit), total: rows.length }
+  return {
+    rows: rows.slice(options.offset, options.offset + options.limit),
+    total: rows.length,
+    today: clock.slice(0, 10),
+  }
 }

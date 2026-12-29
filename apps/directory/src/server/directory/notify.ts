@@ -47,7 +47,7 @@ export async function tellAdminsAboutClaim(
   await notifyAdmins(
     {
       workspaceId,
-      subject: `Somebody claimed ${listingTitle}`,
+      subject: `Claim to review: ${listingTitle}`,
       lines: [
         `A claim on ${listingTitle} has been confirmed by email and is waiting for review.`,
       ],

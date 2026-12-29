@@ -30,6 +30,10 @@ widgets, Sign-ups, Featured events", besides Events itself):
   height, and the gap between two columns is dragged left or right to change the
   columns' widths. Both are saved with the site's layout. The rules are the
   shell's, in `docs/shell/admin-blocks-and-widgets.md`.
+- **Dates say the year when it is not this one:** "Fri, Jan 15, 2027, 6:00 PM",
+  by the site's own calendar. Events, Sign-ups, Featured events and the Opens
+  column of the Listings dashboard's Awards all do. Visitor pages keep their own
+  wording.
 - **Events:** every event, a repeating one once, behind Upcoming, Past and
   Draft tabs in the header, each with its count. Upcoming is published and
   not over; a repeating event stays there while any date is still to come.
@@ -63,8 +67,10 @@ widgets, Sign-ups, Featured events", besides Events itself):
   the same as the bin in the Sign-ups tab of an event's ⋮. Taking several
   off tries every one, reads the list again, and says how far it got ("3 of
   5 removed"), with the ones refused left ticked. It used to stop at the
-  first failure and say nothing. The event column cuts a long name short with
-  "…", and with nobody signed up the row points to the Sign-ups tab of an
+  first failure and say nothing. Each person has their initials. The person
+  and event columns share the spare width, and the event is cut short with
+  "…" only when the list has no room left
+  (`src/lib/layout/spare-width-cell.ts`). With nobody signed up the row points to the Sign-ups tab of an
   event's ⋮, where Take sign-ups is switched on. A search, or "Waiting for a
   seat", that finds nobody shows Clear filters, which drops both.
 - **Featured events:** every event featured now, by an admin's free switch or

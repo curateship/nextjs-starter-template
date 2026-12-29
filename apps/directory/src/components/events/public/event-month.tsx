@@ -12,7 +12,7 @@ import {
 import type {
   EventCategory,
   FestivalDays,
-  PublicEventCard,
+  ListedEvent,
   PublicFestivalLine,
 } from "@/lib/api/events/public"
 import {
@@ -53,7 +53,7 @@ export function EventMonth({
   category,
 }: {
   month: YearMonth
-  events: PublicEventCard[]
+  events: ListedEvent[]
   festivals: FestivalDays[]
   today: string
   /** The category the grid is narrowed to, or null for every event. */
@@ -195,7 +195,7 @@ export function EventMonth({
 
 /** What one day holds: a festival with an event on it, or an event of its own. */
 type DayLine =
-  | { kind: "event"; event: PublicEventCard }
+  | { kind: "event"; event: ListedEvent }
   | { kind: "festival"; festival: PublicFestivalLine }
 
 /** "Taste of Toronto and 2 events", for a phone's day, which shows only a dot. */
@@ -206,7 +206,7 @@ function dayWords(lines: DayLine[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!
 }
 
-function EventChip({ event, firstDay }: { event: PublicEventCard; firstDay: boolean }) {
+function EventChip({ event, firstDay }: { event: ListedEvent; firstDay: boolean }) {
   return (
     <DayChip title={event.title} featured={Boolean(event.featured)}>
       <Link to="/events/$slug" params={{ slug: event.slug }} className={chipClass}>

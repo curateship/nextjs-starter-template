@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { SavedListings } from "@/components/directory/saved-listings"
 import { routeErrorComponent } from "@/components/shell/route-error"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { getSaveErrorMessage, loadDirectoryIsOn, loadMySaved } from "@/lib/api/directory/saves"
 import { loadMyRealEstateMail } from "@/lib/api/real-estate/saves"
 
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/_authenticated/saved-listings")({
     const directoryOn = !saved.length && !mail.length && (await loadDirectoryIsOn())
     return { saved, mail, directoryOn }
   },
+  head: async ({ matches }) => ({ meta: [await titleHere("Saved", matches)] }),
   component: SavedListingsRoute,
   errorComponent: routeErrorComponent(getSaveErrorMessage),
 })

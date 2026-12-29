@@ -23,14 +23,21 @@ const VIEWS: { view: EventView; label: string; Icon: typeof ListIcon }[] = [
  * category filter comes along everywhere. The list and the map share the
  * rest of their filters (the words, the dates, the place and the distance),
  * so switching between those two keeps them; the month drops them.
+ *
+ * Map is left out until the site has a Map display key, as on the Directory
+ * and Real estate pages. An old link to the map still opens, and says there
+ * is none yet.
  */
 export function EventViewSwitch({
   current,
+  hasMap,
   month,
   category,
   filters,
 }: {
   current: EventView
+  /** Whether the site has a map to show. Without one there is no Map. */
+  hasMap: boolean
   /** "2026-10", the month the month view should open on, if not this one. */
   month?: string
   /** The category the page is narrowed to, kept on every view. */
@@ -40,7 +47,7 @@ export function EventViewSwitch({
 }) {
   return (
     <LineTabTrack label="Show events as">
-      {VIEWS.map(({ view, label, Icon }) => (
+      {VIEWS.filter(({ view }) => view !== "map" || hasMap).map(({ view, label, Icon }) => (
         <Link
           key={view}
           to="/events"

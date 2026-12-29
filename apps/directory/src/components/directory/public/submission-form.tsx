@@ -10,9 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
+
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { CharacterCount } from "@/components/shared/character-count"
+import { CategoryTicks } from "@/components/directory/public/category-ticks"
 import { FieldProblem } from "@/components/directory/public/field-problem"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -23,7 +24,7 @@ import {
   resendSubmissionEmail,
   submitListing,
 } from "@/lib/api/directory/submissions"
-import { categoryTreeOrder } from "@/lib/directory/category-tree"
+
 import {
   emptySubmissionValues,
   looksLikeEmail,
@@ -199,6 +200,7 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
                   <Input
                     id={id}
                     type={field.type ?? "text"}
+                    autoComplete={field.autoComplete}
                     maxLength={field.maxLength}
                     value={values[field.name]}
                     disabled={sending}
@@ -230,28 +232,8 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
               Pick as many as fit. Whoever reviews it can change these.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-2">
-            {categoryTreeOrder(form.categories).map(({ category, depth }) => (
-              <label
-                key={category.id}
-                className="flex items-center gap-2 text-sm"
-                // Under its group, a tick box's width further in.
-                style={depth ? { paddingLeft: `${depth * 1.5}rem` } : undefined}
-              >
-                <Checkbox
-                  checked={chosen.includes(category.id)}
-                  disabled={sending}
-                  onCheckedChange={() =>
-                    setChosen((was) =>
-                      was.includes(category.id)
-                        ? was.filter((id) => id !== category.id)
-                        : [...was, category.id]
-                    )
-                  }
-                />
-                {category.name}
-              </label>
-            ))}
+          <CardContent>
+            <CategoryTicks categories={form.categories} chosen={chosen} disabled={sending} onChange={setChosen} />
           </CardContent>
         </Card>
       ) : null}

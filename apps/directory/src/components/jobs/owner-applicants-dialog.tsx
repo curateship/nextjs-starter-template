@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 import { PaperclipIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { JobSelect } from "@/components/jobs/job-form-fields"
 import { NotAFitDialog } from "@/components/jobs/not-a-fit-dialog"
 import { Button } from "@/components/ui/button"
@@ -72,7 +73,9 @@ export function OwnerApplicantsDialog({ jobId, onClose }: { jobId: string | unde
       <Dialog open={Boolean(jobId)} onOpenChange={(open) => !open && close()}>
         <DialogContent variant="admin">
           <DialogHeader>
-            <DialogTitle>{found ? `Applicants for ${found.job.title}` : "Applicants"}</DialogTitle>
+            <DialogTitle>
+              {found ? <WrappedTitle>{`Applicants for ${found.job.title}`}</WrappedTitle> : "Applicants"}
+            </DialogTitle>
             <DialogDescription>Kept until {APPLICATION_KEEP_DAYS} days after the job closes.</DialogDescription>
           </DialogHeader>
           <DialogBody>
@@ -95,8 +98,10 @@ export function OwnerApplicantsDialog({ jobId, onClose }: { jobId: string | unde
                   <p className="text-sm text-muted-foreground">Nobody has applied yet.</p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  People who applied never see these stages. Nothing checks the résumé files for viruses, so open them
-                  with care.
+                  People who applied never see these stages.
+                  {found.applicants.some((application) => application.resume)
+                    ? " Nothing checks the résumé files for viruses, so open them with care."
+                    : null}
                 </p>
               </>
             ) : read.error ? (

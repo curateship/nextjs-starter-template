@@ -30,6 +30,7 @@ import {
   PropertyRows,
   PropertyText,
 } from "@/components/directory/property-rows"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { FestivalEvents } from "@/components/events/events-dashboard/festival-events"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -372,7 +373,9 @@ function FestivalForm({
       <Dialog open={writing} onOpenChange={setWriting}>
         <DialogContent variant="admin">
           <DialogHeader>
-            <DialogTitle>{title.trim() || "Untitled festival"}</DialogTitle>
+            <DialogTitle>
+              <WrappedTitle>{title.trim() || "Untitled festival"}</WrappedTitle>
+            </DialogTitle>
             <DialogDescription>It saves itself as you type.</DialogDescription>
           </DialogHeader>
           <DialogBody>

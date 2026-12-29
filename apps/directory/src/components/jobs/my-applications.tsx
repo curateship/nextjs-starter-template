@@ -27,7 +27,7 @@ export function MyApplications({
         <CardTitle>{applications.length ? "My applications" : "No applications yet"}</CardTitle>
         <CardDescription>
           {applications.length
-            ? `The jobs you applied to while signed in. Each one goes ${APPLICATION_KEEP_DAYS} days after its job closes, when the application is deleted.`
+            ? `The jobs you applied to while signed in. We delete each application ${APPLICATION_KEEP_DAYS} days after its job closes.`
             : "Apply to a job while you are signed in, and it is listed here."}
         </CardDescription>
       </CardHeader>

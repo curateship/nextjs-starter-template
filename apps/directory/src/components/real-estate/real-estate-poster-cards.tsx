@@ -17,6 +17,7 @@ import { RealEstateWriteUpField } from "@/components/real-estate/real-estate-wri
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { CustomSection } from "@/lib/directory/custom-fields"
+import { NO_KIND } from "@/lib/directory/listing-types"
 import { plural } from "@/lib/format/plural"
 import type { PropertyProblems } from "@/lib/real-estate/poster-problems"
 import type { RealEstateDraft } from "@/lib/real-estate/real-estate-draft"
@@ -133,7 +134,7 @@ export function RealEstatePosterCards({
               label="Kind"
               value={draft.kindId}
               options={kinds.map((kind) => ({ value: kind.id, label: kind.name }))}
-              none="Not said"
+              none={NO_KIND}
               disabled={disabled}
               onChange={(kindId) => update({ kindId })}
             />

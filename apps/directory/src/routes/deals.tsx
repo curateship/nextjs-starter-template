@@ -151,7 +151,7 @@ function DealsRoute() {
       </div>
 
       {data.deals.length ? (
-        <DealGrid deals={data.deals} />
+        <DealGrid deals={data.deals} heading="h2" />
       ) : (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-6">

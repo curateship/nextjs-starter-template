@@ -105,7 +105,8 @@ never works out what a visitor saves.
 
 - **Days, not moments.** The start and end are plain days, stored the same way
   events store theirs. The site's time zone (Settings → Directory) says when a
-  day starts and ends.
+  day starts and ends. The Days card names it, "Days on the site's calendar, in
+  Eastern Time.", because an owner can't open Settings.
 - **On through the whole end day.** A deal that ends on 12 Oct is on until
   midnight at the end of 12 Oct, site time, or until its last night closes if
   that night runs past midnight. `dealStage` in
@@ -165,7 +166,7 @@ cards again on 25 Nov 2026.
 - **The band** is `PublicHeroBand`, shared with the directory and the Events
   page, so a change to one reaches all three. It holds the breadcrumbs, "Deals",
   the line "Current offers from places on Eat Drink Toronto.", and the bar.
-- **The bar asks one question in three parts**: words, a town or postcode, and
+- **The bar asks one question in three parts**: words, a town or postal code, and
   how far. Enter searches from whichever box the visitor is in.
 - **One grid, not two groups.** Featured deals come first (see "Featured
   deals" below). Then the deals inside their days, ending soonest first with
@@ -508,7 +509,10 @@ owner points a phone camera at the QR, which opens that same page with a
   open, the same rule the old app's door screen had for events.
 - **Where it is.** The owner's is "At the counter" on each deal in My listings,
   which also holds "Who claimed"; the admin's is the same box in the deal's
-  window in Admin → Promotions. Both say "12 of 30 codes used".
+  window in Admin → Promotions. Both say how many are claimed and how many of
+  those are used: "Free coffee with any cake. 3 of 5 codes claimed, 1 used."
+  With no limit it is "3 codes claimed, 1 used." The box a code is typed in is
+  the card "Check a code", inside the owner's "At the counter" window.
 - **A used claim is never taken away.** Freeing the place would let that email
   claim a second code, so the bin is off with the reason on it, and the
   database holds the rule too
@@ -525,7 +529,8 @@ owner points a phone camera at the QR, which opens that same page with a
 
 Each deal has two numbers: how many people opened its page, and how many of
 them tapped Show code. The owner sees both under each of their deals on My
-listings, as "300 views · 45 tapped Show code". Admin → Promotions has a Views
+listings, as "300 views all time · 45 tapped Show code". It says "all time"
+because an event beside it counts its last 30 days. Admin → Promotions has a Views
 column and a Show code column, and both sort the whole list biggest first.
 
 - **One person counts once per deal per day, for each number.** Reloading the
@@ -569,7 +574,9 @@ A listing's page has a "Follow for deals" button under its name. A follower
 gets an email when that listing publishes a new deal.
 
 - **It needs an account.** Signed out, the button takes the visitor to sign in
-  and back. The email goes to the account's own address, read when the email
+  and back, and follows the listing for them when they land
+  ("Finishing after signing in" in `directory-saves-featured-outreach.md`).
+  The email goes to the account's own address, read when the email
   is sent, so a changed address is used straight away.
 - **The button is right after a reload.** Whether this person follows is read
   with the listing's page, after the page's cache. It says "Following" once on,
@@ -677,7 +684,8 @@ other deal.
   under Status. It is free and works on any deal, an owner's too. The row
   says "Featured" under the title while either kind of spot is on.
 - **The owner's button:** each of an owner's approved, live deals on My
-  listings has "Feature this deal", beside Change and End now. It opens the
+  listings has "Feature this deal", beside Change and End now, while the site
+  sells a plan for deals. It opens the
   site's deal plans, and a plan goes straight to Stripe's checkout, the same
   checkout a listing's spot uses. It says "Featured now" once the deal is
   featured by either kind of spot. Instead of plans it says why not when the

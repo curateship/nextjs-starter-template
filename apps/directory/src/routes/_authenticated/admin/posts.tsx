@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { PostsDashboard } from "@/components/posts/posts-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { loadCategories } from "@/lib/api/directory/categories"
+import { titleHere } from "@/lib/api/directory/page-title"
 import { getPostErrorMessage, loadPostsPage } from "@/lib/api/posts/posts"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import {
@@ -73,6 +74,7 @@ export const Route = createFileRoute("/_authenticated/admin/posts")({
     ])
     return { page, categories }
   },
+  head: async ({ matches }) => ({ meta: [await titleHere("Posts", matches)] }),
   component: AdminPostsRoute,
   errorComponent: routeErrorComponent(getPostErrorMessage),
 })

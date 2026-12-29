@@ -1,4 +1,5 @@
 import { answerText, isBlankValue, type CustomSection } from "@/lib/directory/custom-fields"
+import { NO_KIND } from "@/lib/directory/listing-types"
 import { plural } from "@/lib/format/plural"
 import {
   AGENT_TITLE_LABELS,
@@ -48,7 +49,7 @@ function linesOf(property: WithUnits, kindName: string, areaName: string, sectio
     { label: "Title", text: property.title },
     { label: "Price", text: priceText(property) },
     { label: "Units", text: (property.units ?? []).map(unitText).join("\n") },
-    { label: "Kind", text: kindName },
+    { label: "Kind", text: kindName || NO_KIND },
     { label: "Bedrooms", text: bedsText(property.beds) },
     { label: "Bathrooms", text: property.baths === null ? "" : String(property.baths) },
     { label: "Size", text: sizeText(property.sizeSqft) },

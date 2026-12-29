@@ -87,7 +87,7 @@ afterEach(async () => {
 
 const draw = (node: React.ReactNode) => act(async () => root.render(<TooltipProvider>{node}</TooltipProvider>))
 const show = (one: OwnerDeal, dealsOn = true) =>
-  draw(<OwnerDealsCard listing={listing} owner={{ deals: { l1: [one] }, sites: { s1: { dealsOn } }, sellsMemberships: false }} />)
+  draw(<OwnerDealsCard listing={listing} owner={{ deals: { l1: [one] }, sites: { s1: { dealsOn, zone: "Eastern Time" } }, sellsMemberships: false }} featuredOnSale />)
 const rowButtons = () => [...document.querySelectorAll<HTMLButtonElement>("li button")].map((each) => each.getAttribute("aria-label") ?? each.textContent)
 const click = (name: string, within = "button") =>
   act(async () =>
@@ -146,7 +146,7 @@ it("fixes an event that was not approved the same way", async () => {
     eventId: null,
     eventSlug: null,
   } as unknown as OwnerEvent
-  await draw(<OwnerEventsCard listing={listing} owner={{ events: { l1: [event] }, sites: { s1: { eventsOn: true, today: "2026-12-25" } } }} />)
+  await draw(<OwnerEventsCard listing={listing} owner={{ events: { l1: [event] }, sites: { s1: { eventsOn: true, today: "2026-12-25" } } }} featuredOnSale />)
   expect(rowButtons()).toEqual(["Fix Open mic"])
   await click("Fix Open mic")
   expect(document.body.textContent).toContain("Fix Open mic")

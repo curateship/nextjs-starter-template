@@ -19,6 +19,7 @@ import {
 
 import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
+import { MissingRecord } from "@/components/directory/public/missing-record"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { ListingCustomSections } from "@/components/directory/public/listing-custom-sections"
 import { NearbyListings } from "@/components/directory/public/nearby-listings"
@@ -40,6 +41,7 @@ import { requirePageVisible } from "@/lib/api/content/pages"
 import { forwardOldAddress } from "@/lib/api/directory/old-addresses"
 import { loadPublicRealEstate, type PublicRealEstate, type PublicRealEstatePage } from "@/lib/api/real-estate/public"
 import type { CustomFieldView } from "@/lib/directory/custom-fields"
+import { missingHead } from "@/lib/directory/missing-record"
 import {
   directoryDescription,
   directoryHead,
@@ -77,8 +79,8 @@ export const Route = createFileRoute("/real-estate_/$slug")({
     if (!page) return forwardOldAddress("property", params.slug)
     return page
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return {}
+  head: ({ loaderData, match }) => {
+    if (!loaderData) return missingHead(match)
     const { property, site, shareLine, shareImageVersion } = loaderData
     // The preview's words lead with what the share picture would say: the
     // price, the rooms and the neighbourhood, or that it is sold.
@@ -99,6 +101,7 @@ export const Route = createFileRoute("/real-estate_/$slug")({
   component: RealEstateRoute,
   // A visitor must never be shown the server's own words for a failure.
   errorComponent: DirectoryRouteError,
+  notFoundComponent: MissingRecord,
 })
 
 const STATE_WORDS: Record<Exclude<PublicRealEstatePage["state"], "active">, string> = {
@@ -166,7 +169,11 @@ function RealEstateRoute() {
       <DirectoryBreadcrumbs
         crumbs={[{ label: site.name, home: true }, { label: "Real estate", realEstate: true }, { label: property.title }]}
       />
-      <div className="grid items-start lg:grid-cols-[minmax(0,1.36fr)_minmax(16rem,0.64fr)]" style={{ gap: pageGutter }}>
+      {/* The shell's card titles are lighter than "What's nearby" and "Similar properties" under them, so this page's are as bold. */}
+      <div
+        className="grid items-start lg:grid-cols-[minmax(0,1.36fr)_minmax(16rem,0.64fr)] [&_[data-slot=card-title]]:font-semibold"
+        style={{ gap: pageGutter }}
+      >
         <div className="grid min-w-0" style={{ gap: pageGutter }}>
           <Card className={lead ? "pt-0" : undefined}>
             {lead ? (

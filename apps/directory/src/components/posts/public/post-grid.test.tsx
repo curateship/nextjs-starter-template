@@ -28,7 +28,8 @@ const base: PublicPostCard = {
   slug: "best-sandwich-shops",
   summary: "Where to find the city's best sandwiches.",
   coverImage: "https://media.test/sandwich.jpg",
-  publishedAt: new Date("2026-09-18T12:00:00.000Z"),
+  publishedAt: new Date("2026-09-18T01:00:00.000Z"),
+  publishedOn: "Sep 17, 2026",
   readMinutes: 5,
   category: { name: "Best of", slug: "best-of" },
 }
@@ -46,7 +47,7 @@ describe("post card", () => {
     expect(markup).toContain("Best of")
     expect(markup).toContain("5 min read")
     expect(markup).toContain("Eat Drink Toronto")
-    expect(markup).toContain("Sep 18, 2026")
+    expect(markup).toContain("Sep 17, 2026")
     expect(markup).toContain("/api/v1/media/resized?src=")
   })
 

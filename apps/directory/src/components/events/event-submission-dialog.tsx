@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { CharacterCount } from "@/components/shared/character-count"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -107,7 +108,9 @@ export function EventSubmissionDialog({
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{submission?.title ?? "Suggestion"}</DialogTitle>
+            <DialogTitle>
+              <WrappedTitle>{submission?.title ?? "Suggestion"}</WrappedTitle>
+            </DialogTitle>
             <DialogDescription>
               {decided && submission
                 ? `${DECIDED_LABELS[decided]}${

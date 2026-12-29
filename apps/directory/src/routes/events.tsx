@@ -35,7 +35,7 @@ import {
   directoryTitle,
 } from "@/lib/directory/public-seo"
 import { DEFAULT_DIRECTORY_NEAR_RADIUS_KM } from "@/lib/directory/public-search"
-import { parseYearMonth, toMonthString } from "@/lib/events/calendar-grid"
+import { formatMonthLabel, parseYearMonth, toMonthString } from "@/lib/events/calendar-grid"
 import {
   eventDateFilterText,
   eventNearText,
@@ -69,8 +69,16 @@ export const Route = createFileRoute("/events")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {}
+    // A month and the past list each say which they are, so two tabs or two
+    // bookmarks can be told apart. Every other view is plain "Events".
+    const name =
+      loaderData.view === "month"
+        ? `${formatMonthLabel(loaderData.month)} events`
+        : loaderData.view === "list" && loaderData.past
+          ? "Past events"
+          : "Events"
     return directoryHead(
-      directoryTitle("Events", loaderData.site.name),
+      directoryTitle(name, loaderData.site.name),
       directoryDescription(`What is on at ${loaderData.site.name}.`)
     )
   },
@@ -164,6 +172,7 @@ function EventsRoute() {
   const switcher = (
     <EventViewSwitch
       current={data.view}
+      hasMap={data.hasMap}
       month={
         data.view === "list" && data.day
           ? toMonthString(parseYearMonth(data.day)!)
@@ -301,6 +310,7 @@ function EventsRoute() {
           <EventList
             byMonths={false}
             lines={data.lines}
+            today={data.today}
             emptyMessage={
               categoryName
                 ? `Nothing in ${categoryName} is on that day.`
@@ -338,6 +348,7 @@ function EventsRoute() {
           ) : null}
           <EventList
             lines={data.lines}
+            today={data.today}
             emptyMessage={
               // Past the last page is not the same as nothing coming up.
               data.total

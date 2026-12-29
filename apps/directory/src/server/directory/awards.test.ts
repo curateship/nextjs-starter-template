@@ -736,6 +736,7 @@ describe("the owners' emails", () => {
     expect(await runAwardsPass(database, DURING, send)).toEqual({ opening: 2, results: 0 })
     const unoMail = sent.find((message) => message.to === "uno@example.com")
     expect(unoMail?.subject).toBe("Voting is open in Best of 2026")
+    expect(unoMail?.lines[0]).toMatch(/ at \d+:\d\d [AP]M Eastern Time\.$/)
     expect(unoMail?.lines.join(" ")).toContain("Cafe Uno is on the ballot for Best patio, Best brunch.")
     expect(unoMail?.lines.join(" ")).toContain("/awards/best-of-2026?for=cafe-uno")
     // A second pass sends nothing again.

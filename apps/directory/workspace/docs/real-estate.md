@@ -103,7 +103,10 @@ featured properties, free from an admin or paid for by an agent.
   refused in words.
 - **A neighbourhood and "Hide the exact address"** (`real-estate-finding.md`).
 - **The site's own fields,** such as "Year built" or "Parking". They are a list
-  of their own, kept apart from the fields of listings, events and jobs.
+  of their own, kept apart from the fields of listings, events and jobs. A
+  whole number of four digits prints with no comma on every kind of page, so a
+  year reads 1912. A count of 1,500 reads 1500 for the same reason, which Tyler
+  accepted (29 Dec 2026). Five digits and up keep their comma.
 
 ## A rental's extra answers
 
