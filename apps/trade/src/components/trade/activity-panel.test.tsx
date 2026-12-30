@@ -48,7 +48,7 @@ vi.mock("@/components/trade/close-all-menu", () => ({
 }))
 
 vi.mock("@/components/trade/brackets-dialog", () => ({
-  BracketsDialog: () => null,
+  BracketsView: () => null,
 }))
 
 Object.assign(globalThis, {

@@ -636,6 +636,7 @@ export const PaintLayer = React.memo(function PaintLayer({
   onAlertOpen,
   wide = true,
   lineAlertsPaused = false,
+  onResumeLineAlerts,
   gridStopDrawingIds,
   extendNewLines = true,
   onExtendPreference,
@@ -678,6 +679,7 @@ export const PaintLayer = React.memo(function PaintLayer({
   /** The master switch in Settings is off, which the window says. */
   gridStopDrawingIds?: ReadonlySet<string>
   lineAlertsPaused?: boolean
+  onResumeLineAlerts?: () => void
   /** A newly drawn trendline carries on to the right edge. */
   extendNewLines?: boolean
   /**
@@ -1446,6 +1448,7 @@ export const PaintLayer = React.memo(function PaintLayer({
                 wide={wide}
                 autoFocus={alertOpen.autoFocus}
                 paused={lineAlertsPaused}
+                onResume={onResumeLineAlerts}
                 onOpenChange={closeAlertWindow}
                 // The price is read again at the flip, not at the open: the
                 // window can sit there a while and the direction should come

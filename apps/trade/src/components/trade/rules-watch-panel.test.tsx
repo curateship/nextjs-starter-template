@@ -3,6 +3,11 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}))
 vi.mock("@/lib/trade/live-market", () => ({ useLiveFigures: () => null }))
 
 import { RulesChartCard, RulesWatchPanel } from "./rules-watch-panel"
@@ -47,12 +52,43 @@ it("says why nothing is checked", async () => {
 
   await draw(null)
   expect(host.textContent).toContain("Rules")
-  expect(host.textContent).toContain("No trading rules are switched on")
+  expect(host.textContent).toContain("You have no trading rules yet")
+  expect(host.querySelector("a")?.getAttribute("href")).toBe(
+    "/admin/settings/trading-rules"
+  )
 
   await draw("Rules only check trades in a real-money wallet.")
   expect(host.textContent).toContain(
     "Rules only check trades in a real-money wallet."
   )
+})
+
+it("lists the rules with a switch each while every one is off", async () => {
+  const switchOn = vi.fn()
+  await act(async () =>
+    root.render(
+      <RulesWatchPanel
+        marketKey="hyperliquid:mainnet:BTC"
+        rules={{
+          list: [
+            { ...newTradingRule("a", "Main Grid rule"), on: false },
+            { ...newTradingRule("b", "Second rule"), on: false, then: "block" },
+          ],
+        }}
+        holdings={[]}
+        factsFor={factsFor}
+        onSwitchRuleOn={switchOn}
+      />
+    )
+  )
+  expect(host.textContent).toContain(
+    "A rule you switch on checks your real-money entries straight away."
+  )
+  const label = [...host.querySelectorAll("label")].find(
+    (one) => one.textContent === "Second rule"
+  )!
+  await act(async () => label.click())
+  expect(switchOn).toHaveBeenCalledExactlyOnceWith("b")
 })
 
 /**

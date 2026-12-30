@@ -4,7 +4,7 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ClosePositionDialog } from "@/components/trade/close-position-dialog"
+import { ClosePositionView } from "@/components/trade/close-position-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TradePosition } from "@/lib/trade/paper"
 
@@ -55,7 +55,7 @@ function renderDialog(handlers: {
   return act(async () => {
     root.render(
       <TooltipProvider>
-        <ClosePositionDialog
+        <ClosePositionView
           position={position}
           mark={2_400}
           walletName="Lighter"
@@ -155,7 +155,7 @@ describe("closing a whole position", () => {
       await act(async () => {
         root.render(
           <TooltipProvider>
-            <ClosePositionDialog
+            <ClosePositionView
               position={position}
               mark={mark}
               walletName="Lighter"
@@ -195,7 +195,7 @@ describe("closing a whole position", () => {
     await act(async () => {
       root.render(
         <TooltipProvider>
-          <ClosePositionDialog
+          <ClosePositionView
             position={position}
             mark={2_464.32}
             walletName="Lighter"

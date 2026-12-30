@@ -64,7 +64,7 @@ function PreviewRoute() {
           </Link>
         </Button>
       </div>
-      <PostPage page={page} signUp={page.signUp} preview />
+      <PostPage page={page} signUp={page.signUp} people={page.people} preview />
     </>
   )
 }

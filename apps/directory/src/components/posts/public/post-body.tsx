@@ -1,14 +1,17 @@
 import * as React from "react"
 
+import { PersonRow } from "@/components/directory-people/public/person-cards"
 import { WrittenPageBody } from "@/components/pages/written-page-body"
 import { PostListingCardView, PostOnlyBlockView, type OpenPicture } from "@/components/posts/public/post-blocks"
 import type { PublicListingCard } from "@/lib/api/directory/public"
+import type { PublicPersonCard } from "@/lib/directory-people/person-card"
 import { usePublicHeader } from "@/lib/branding"
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
 import { LISTING_CARD_NODE } from "@/lib/posts/post-body"
 import {
   isWrittenBlock,
   POST_BOX_NODE,
+  POST_PERSON_NODE,
   POST_QUESTION_NODE,
   POST_SIGN_UP_NODE,
   POST_TABLE_NODE,
@@ -39,12 +42,15 @@ const WORDY_BLOCKS: ReadonlySet<string> = new Set([POST_BOX_NODE, POST_QUESTION_
 export function PostBody({
   body,
   listingCards,
+  people,
   onOpenPicture,
   signUp = null,
   wordsClassName,
 }: {
   body: PostDocument
   listingCards: PublicListingCard[]
+  /** The people its cards point at. One who is not here draws nothing. */
+  people?: PublicPersonCard[]
   onOpenPicture?: OpenPicture
   /** The sign-up box, for the block that places it. Nothing draws while the site has none. */
   signUp?: React.ReactNode
@@ -85,6 +91,10 @@ export function PostBody({
         }
         if (block.type === POST_SIGN_UP_NODE) return <React.Fragment key={index}>{signUp}</React.Fragment>
         if (block.type === LISTING_CARD_NODE) return null
+        if (block.type === POST_PERSON_NODE) {
+          const person = people?.find((each) => each.id === block.attrs.personId)
+          return person ? <PersonRow key={index} person={person} showRole boxed /> : null
+        }
         return (
           <div key={index} className={WORDY_BLOCKS.has(block.type) ? wordsClassName : undefined}>
             <PostOnlyBlockView block={block} onOpenPicture={onOpenPicture} />

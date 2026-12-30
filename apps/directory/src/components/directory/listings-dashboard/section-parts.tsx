@@ -4,9 +4,12 @@ import { Loader2Icon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { ActionRow } from "@/components/crm/crm-record-menu"
+import { DotsMenu } from "@/components/directory/listings-dashboard/dots-menu"
 import { DashboardTablePagination } from "@/components/shared/dashboard-table"
+import { MenuAction as MenuActionRow, MenuLine } from "@/components/shared/folding-menu"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import {
+  MenuRedLine,
   TabbedMenu,
   useTabbedMenuState,
   type MySettingsTab,
@@ -99,9 +102,17 @@ export type MenuAction = {
 }
 
 /**
- * A record's ⋮ (the Admin 3 panel design, "The record ⋮"): one General tab
- * of grouped rows, then the action rows, then the red ones under a line.
- * 20.4rem wide.
+ * A record's ⋮, drawn one of two ways by what it holds:
+ *
+ * - **Settings** (`groups` or `tabs`): the Admin 3 panel design's "The record
+ *   ⋮", grouped rows, then the actions, then the red ones under a line. The
+ *   tab bar shows only when there is a second tab to switch to.
+ * - **Actions alone:** the plain ⋮ menu every app has (`DotsMenu`), as wide
+ *   as its longest row (Tyler, 30 Dec 2026, of a page change's ⋮, which was a
+ *   wide settings box with a lone General tab: "look at the damn ui
+ *   inconsiences").
+ *
+ * Nothing to show draws no ⋮.
  */
 export function RecordMenu({
   label,
@@ -128,10 +139,39 @@ export function RecordMenu({
   }
   const plain = actions.filter((action) => !action.destructive)
   const red = actions.filter((action) => action.destructive)
+  if (!groups && !tabs.length) {
+    if (!actions.length) return null
+    const row = (action: MenuAction, close: () => void) => (
+      <MenuActionRow
+        key={action.label}
+        icon={action.icon}
+        destructive={action.destructive}
+        disabled={action.disabled}
+        onClick={() => {
+          close()
+          action.onSelect()
+        }}
+      >
+        {action.label}
+      </MenuActionRow>
+    )
+    return (
+      <DotsMenu label={label} align="end" data-more-button="">
+        {(close) => (
+          <>
+            {plain.map((action) => row(action, close))}
+            {plain.length && red.length ? <MenuLine /> : null}
+            {red.map((action) => row(action, close))}
+          </>
+        )}
+      </DotsMenu>
+    )
+  }
   return (
     <TabbedMenu
       label={label}
       align="end"
+      hideLoneTab
       width="20.4rem"
       open={menu.open}
       onOpenChange={menu.onOpenChange}
@@ -144,14 +184,18 @@ export function RecordMenu({
           content: (
             <div className="grid gap-3 p-3">
               {groups}
-              {plain.length || red.length ? (
+              {plain.length ? (
                 <div className="grid">
                   {plain.map((action) => (
                     <ActionRow key={action.label} icon={action.icon} disabled={action.disabled} onClick={run(action)}>
                       {action.label}
                     </ActionRow>
                   ))}
-                  {red.length ? <div aria-hidden className="-mx-3 my-1.5 border-t" /> : null}
+                </div>
+              ) : null}
+              {red.length && (groups || plain.length) ? <MenuRedLine /> : null}
+              {red.length ? (
+                <div className="grid">
                   {red.map((action) => (
                     <ActionRow
                       key={action.label}

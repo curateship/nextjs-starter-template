@@ -145,7 +145,7 @@ export const MarketRowLine = React.memo(function MarketRowLine({
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {formatCompactUsd(volume24hUsd)}
         </span>
-        {row.caution ? <CautionBadge caution={row.caution} /> : null}
+        {row.caution ? <CautionBadge caution={row.caution} inButton /> : null}
       </span>
       {/* Just the day's move, in a soft pill of its colour — the price
           belongs to the market header. A market with no yesterday price

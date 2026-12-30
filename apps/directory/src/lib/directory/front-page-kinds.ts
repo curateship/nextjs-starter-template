@@ -34,7 +34,7 @@ import {
 import { cleanPublicGridColumns } from "@/lib/layout/grid-columns"
 import type { Deal } from "@/lib/real-estate/real-estate-fields"
 
-/** The seven keys, as they are stored on a row and read back by the app. */
+/** The keys, as they are stored on a row and read back by the app. */
 export const CMS_FRONT_PAGE_ROW_KEYS = [
   "listings",
   "categories",
@@ -43,6 +43,9 @@ export const CMS_FRONT_PAGE_ROW_KEYS = [
   "posts",
   "properties",
   "festivals",
+  "people",
+  "spotlight",
+  "roles",
 ] as const
 
 export type CmsFrontPageRowKey = (typeof CMS_FRONT_PAGE_ROW_KEYS)[number]
@@ -55,6 +58,9 @@ export const CMS_FRONT_PAGE_ROW_LABELS: Record<CmsFrontPageRowKey, string> = {
   posts: "Latest posts",
   properties: "Properties",
   festivals: "Festivals",
+  people: "People",
+  spotlight: "Spotlight",
+  roles: "Role cards",
 }
 
 export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
@@ -71,6 +77,12 @@ export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
     "The newest properties for sale or for rent, as cards with their photo, price and rooms. Left off the page while there are none.",
   festivals:
     "The festivals on now, then the ones coming up, as cards with their cover, dates and how many events each holds. Left off the page while there are none.",
+  people:
+    "Cards for the people on the site, one role or every role, in the order picked below. Left off the page while there are none.",
+  spotlight:
+    "One person, large, with the start of their write-up. Somebody you pick, or somebody new every Monday.",
+  roles:
+    "A card per role, with a photo and how many people hold it. Left off the page while there are none.",
 }
 
 export function isCmsFrontPageRowKey(
@@ -142,6 +154,30 @@ export type FestivalsRowSettings = {
   columns: number
 }
 
+/** The order of a row of people (task people/01, Part 46). */
+export const PEOPLE_ROW_ORDERS = ["newest", "most-viewed", "name"] as const
+export type PeopleRowOrder = (typeof PEOPLE_ROW_ORDERS)[number]
+export const PEOPLE_ROW_ORDER_LABELS: Record<PeopleRowOrder, string> = {
+  newest: "Newest",
+  "most-viewed": "Most viewed this week",
+  name: "By name",
+}
+
+export type PeopleRowSettings = {
+  /** Null is every role. */
+  roleId: string | null
+  order: PeopleRowOrder
+  count: number
+  /** Cards on one line at full width, 1 to 4. 0 is the grid's own. */
+  columns: number
+}
+
+/** The Spotlight row (Part 47). Null changes by itself every Monday. */
+export type SpotlightRowSettings = { personId: string | null }
+
+/** A row of role cards (Part 48). It shows every role with somebody in it, so only the columns are picked. */
+export type RolesRowSettings = { columns: number }
+
 /** A row of properties (task real-estate/01, Part 21): one tab's newest, narrowed by a kind or a neighbourhood. */
 export type PropertiesRowSettings = {
   deal: Deal
@@ -162,6 +198,9 @@ export type CmsFrontPageRowSettings =
   | DealsRowSettings
   | FestivalsRowSettings
   | PropertiesRowSettings
+  | PeopleRowSettings
+  | SpotlightRowSettings
+  | RolesRowSettings
 
 function cleanCount(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value)) {
@@ -254,6 +293,23 @@ export function cleanPropertiesRowSettings(
   }
 }
 
+export function cleanPeopleRowSettings(value: Record<string, unknown> | null | undefined): PeopleRowSettings {
+  return {
+    roleId: cleanId(value?.roleId),
+    order: PEOPLE_ROW_ORDERS.find((order) => order === value?.order) ?? "newest",
+    count: cleanCount(value?.count),
+    columns: cleanPublicGridColumns(value?.columns),
+  }
+}
+
+export function cleanSpotlightRowSettings(value: Record<string, unknown> | null | undefined): SpotlightRowSettings {
+  return { personId: cleanId(value?.personId) }
+}
+
+export function cleanRolesRowSettings(value: Record<string, unknown> | null | undefined): RolesRowSettings {
+  return { columns: cleanPublicGridColumns(value?.columns) }
+}
+
 /** One row's settings, cleaned by the rules of whichever kind it is. */
 export function cleanCmsFrontPageRowSettings(
   key: CmsFrontPageRowKey,
@@ -265,5 +321,8 @@ export function cleanCmsFrontPageRowSettings(
   if (key === "deals") return cleanDealsRowSettings(value)
   if (key === "properties") return cleanPropertiesRowSettings(value)
   if (key === "posts") return cleanPostsRowSettings(value)
+  if (key === "people") return cleanPeopleRowSettings(value)
+  if (key === "spotlight") return cleanSpotlightRowSettings(value)
+  if (key === "roles") return cleanRolesRowSettings(value)
   return cleanPickedRowSettings(value)
 }

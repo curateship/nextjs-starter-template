@@ -16,6 +16,11 @@ Picking one adds a line under the name, such as "Winner, Best patio 2026"
 the line is drawn only when that id is a badge this listing won on this site;
 any other value draws the plain badge.
 
+Somebody who looks after their own page can have a badge too, at
+`/embed/person/<id>`, with a switch of its own in Settings → Directory → People.
+It shows their photo, name and the site's name, and everything below holds for it
+(`people-claims.md`).
+
 The badge address is intentionally allowed to appear inside a frame on any
 website. This exception belongs only to the badge response. It is a static page
 with no app scripts, cookies, or visit recording, and it has a strict browser

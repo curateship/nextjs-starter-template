@@ -61,6 +61,8 @@ it("uses cached wallets only to draw while the real account is loading", async (
     root.render(
       <TooltipProvider>
         <WalletMenuContent
+          tab="active"
+          onTabChange={() => {}}
           account={account}
           cacheScope="person:hyperliquid"
           onAddWallet={() => {}}
@@ -73,7 +75,7 @@ it("uses cached wallets only to draw while the real account is loading", async (
   expect(host.textContent).toContain("Main wallet")
   expect(host.textContent).not.toContain("Reading your wallets")
   expect(
-    host.querySelector<HTMLButtonElement>('[role="checkbox"]')?.disabled
+    host.querySelector<HTMLButtonElement>('button[aria-pressed]')?.disabled
   ).toBe(true)
   const details = host.querySelector<HTMLButtonElement>(
     '[aria-label="Open Main wallet wallet details"]'
@@ -90,7 +92,7 @@ it("uses cached wallets only to draw while the real account is loading", async (
     "These wallets are from last visit. Waiting for a successful read."
   )
   await act(async () => {
-    host.querySelector<HTMLButtonElement>('[role="checkbox"]')?.click()
+    host.querySelector<HTMLButtonElement>('button[aria-pressed]')?.click()
   })
   expect(switchWallet).not.toHaveBeenCalled()
 
@@ -98,6 +100,8 @@ it("uses cached wallets only to draw while the real account is loading", async (
     root.render(
       <TooltipProvider>
         <WalletMenuContent
+          tab="active"
+          onTabChange={() => {}}
           account={{ ...account, loading: false, failed: true }}
           cacheScope="person:hyperliquid"
           onAddWallet={() => {}}
@@ -107,7 +111,7 @@ it("uses cached wallets only to draw while the real account is loading", async (
     )
   })
   expect(
-    host.querySelector<HTMLButtonElement>('[role="checkbox"]')?.disabled
+    host.querySelector<HTMLButtonElement>('button[aria-pressed]')?.disabled
   ).toBe(true)
   expect(host.textContent).toContain("Try again")
 
@@ -115,6 +119,8 @@ it("uses cached wallets only to draw while the real account is loading", async (
     root.render(
       <TooltipProvider>
         <WalletMenuContent
+          tab="active"
+          onTabChange={() => {}}
           account={{
             ...account,
             loading: false,
@@ -127,7 +133,7 @@ it("uses cached wallets only to draw while the real account is loading", async (
       </TooltipProvider>
     )
   )
-  const checkbox = host.querySelector<HTMLButtonElement>('[role="checkbox"]')!
+  const checkbox = host.querySelector<HTMLButtonElement>('button[aria-pressed]')!
   expect(checkbox.disabled).toBe(false)
   expect(
     host.querySelector<HTMLButtonElement>(

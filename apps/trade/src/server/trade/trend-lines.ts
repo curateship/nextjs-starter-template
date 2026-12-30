@@ -380,7 +380,7 @@ function onChart(
 /**
  * One chart's lines, walked up to the newest closed candle. Null when there
  * are none to show: switched off, off on this timeframe, or a coin nobody
- * keeps candles for. The settings window says which.
+ * keeps candles for. The menu's settings say which.
  */
 export async function openTrendLines(
   row: Row,
@@ -622,7 +622,7 @@ async function chartNotes(
   return notes
 }
 
-/** What the settings window shows beside the settings themselves. */
+/** What the menu shows beside the settings themselves. */
 export async function loadTrendLineAlertCoins(
   row: Row,
   now = Date.now()

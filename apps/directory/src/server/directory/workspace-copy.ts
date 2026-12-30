@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm"
 import type { WorkspaceCopyInput } from "@/server/app-options"
 import { now, uuid } from "@/server/auth/security"
 import { cleanPickedCategoryIds } from "@/lib/directory/category-cards"
+import { copyPeopleSetup, fieldsForCopiedRoles } from "@/server/directory-people/workspace-copy"
 import {
   categories,
   categoryRelationships,
@@ -23,7 +24,10 @@ import {
   cleanListingsRowSettings,
   cleanDealsRowSettings,
   cleanPickedRowSettings,
+  cleanPeopleRowSettings,
   cleanPostsRowSettings,
+  cleanPropertiesRowSettings,
+  cleanRolesRowSettings,
   isCmsFrontPageRowKey,
 } from "@/lib/directory/front-page-kinds"
 
@@ -63,6 +67,10 @@ export async function copyDirectoryWorkspace({
     )
   }
 
+  // Its people's roles first, because a person's field can be for some of them.
+  // The people themselves stay behind.
+  const roleIds = await copyPeopleSetup(sourceWorkspaceId, newWorkspaceId, database)
+
   // The invented fields come across whether or not the listings do: they are
   // part of what the site *is*, and a copy made to start a second site from
   // wants the same shape of listing waiting for it.
@@ -75,8 +83,8 @@ export async function copyDirectoryWorkspace({
       sourceSections.map((section) => ({
         id: uuid(),
         workspaceId: newWorkspaceId,
-        // Event, job and property sections come across as what they are,
-        // though the events, jobs and properties themselves never do.
+        // Event, job, property and person sections come across as what they
+        // are, though the events, jobs, properties and people never do.
         kind: section.kind,
         name: section.name,
         // The slug is copied rather than made afresh: it is the key each
@@ -84,7 +92,7 @@ export async function copyDirectoryWorkspace({
         // copy whose listings all point at a section that no longer exists.
         slug: section.slug,
         layout: section.layout,
-        fields: section.fields,
+        fields: fieldsForCopiedRoles(section.fields, roleIds),
         displayOrder: section.displayOrder,
         createdAt: at,
         updatedAt: at,
@@ -167,7 +175,7 @@ export async function copyDirectoryWorkspace({
   // category inside one of its own rows: an id left pointing at the original
   // would filter to a category the copy cannot see, so the row would come back
   // empty and vanish off the page.
-  await repointFrontPageRows(newWorkspaceId, categoryIds, database)
+  await repointFrontPageRows(newWorkspaceId, categoryIds, roleIds, database)
 
   // The browse page's own row of category cards, and which category names a
   // neighbourhood. Only this app's category-shaped columns are carried: the
@@ -298,6 +306,7 @@ export async function copyDirectoryWorkspace({
 async function repointFrontPageRows(
   newWorkspaceId: string,
   categoryIds: Map<string, string>,
+  roleIds: ReadonlyMap<string, string>,
   database: CustomShellDb
 ): Promise<void> {
   const blocks = await database
@@ -352,6 +361,18 @@ async function repointFrontPageRows(
         seriesId: null,
         categoryId: copiedId(cleaned.categoryId),
       }
+    } else if (block.appKind === "properties") {
+      // The site's kinds of property come across under new ids, so the row shows every kind.
+      const cleaned = cleanPropertiesRowSettings(ownSaved)
+      own = { ...cleaned, kindId: null, neighbourhoodId: copiedId(cleaned.neighbourhoodId) }
+    } else if (block.appKind === "people") {
+      const cleaned = cleanPeopleRowSettings(ownSaved)
+      own = { ...cleaned, roleId: cleaned.roleId ? (roleIds.get(cleaned.roleId) ?? null) : null }
+    } else if (block.appKind === "spotlight") {
+      // No person comes across, so it changes by itself.
+      own = { personId: null }
+    } else if (block.appKind === "roles") {
+      own = cleanRolesRowSettings(ownSaved)
     } else {
       const cleaned = cleanPickedRowSettings(ownSaved)
       own = { ...cleaned, categoryId: copiedId(cleaned.categoryId) }

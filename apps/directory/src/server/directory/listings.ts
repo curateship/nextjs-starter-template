@@ -274,7 +274,7 @@ async function categoryNamesFor(
  */
 function listingListWhere(
   workspaceId: string,
-  options: { search?: string; status?: ListingStatus; categoryId?: string }
+  options: { search?: string; status?: ListingStatus; categoryId?: string; nobodyLinked?: boolean }
 ) {
   // The site's own listings, always. This is the whole boundary for the list:
   // take it out and every site's listings appear on every other's screen.
@@ -309,6 +309,12 @@ function listingListWhere(
         and ${categoryRelationships.categoryId} = ${options.categoryId}
     )`)
   }
+  // Somebody whose page is a draft is somebody (task people/01, Part 12).
+  if (options.nobodyLinked) {
+    filters.push(sql`not exists (
+      select 1 from directory_person_places spot where spot.listing_id = ${directoryListings.id}
+    )`)
+  }
   return and(...filters)
 }
 
@@ -319,7 +325,7 @@ function listingListWhere(
  */
 export async function listingStatusCounts(
   workspaceId: string,
-  options: { search?: string; categoryId?: string } = {},
+  options: { search?: string; categoryId?: string; nobodyLinked?: boolean } = {},
   database: CustomShellDb = db
 ): Promise<Record<ListingStatus, number>> {
   const rows = await database
@@ -348,6 +354,8 @@ export async function listListings(
     viewDays?: ListingViewRange
     /** Only listings in this category, picked in the dashboard's Categories block. */
     categoryId?: string
+    /** Only listings with no person linked to them. */
+    nobodyLinked?: boolean
     limit?: number
     offset?: number
   } = {},

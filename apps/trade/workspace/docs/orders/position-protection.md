@@ -62,8 +62,8 @@ back with the position on each read, so cancelling them costs no extra request.
 
 **A read that cannot name the legs refuses the change.** The list is the only
 thing standing between a replacement and a second stop on the same position, so
-an exchange that will not give it gets no replacement: the drag, the x and the
-Stop and exit window all answer "The exchange would not list this position's
+an exchange that will not give it gets no replacement: the drag, the x and
+Stop and exit all answer "The exchange would not list this position's
 stop and exits, so nothing was changed", and the position is left exactly as it
 was. The engine's grid already refused on the same reading. Answering with an
 empty list instead is what let six take-profit orders build up on one Lighter

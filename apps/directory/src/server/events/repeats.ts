@@ -32,6 +32,7 @@ import {
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { categoryRelationships } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
+import { copyEventPeople, setEventPeople } from "@/server/directory-people/event-people"
 import {
   fileEventsUnderCategory,
   firstFreeEventSlug,
@@ -135,6 +136,7 @@ async function makeDate(
       .returning({ id: siteEvents.id })
     if (!made) return false
     await releaseAddress(tx, main.workspaceId, "event", [slug])
+    await copyEventPeople(tx, main.workspaceId, main.id, [made.id])
     if (categoryIds.length) {
       await tx.insert(categoryRelationships).values(
         categoryIds.map((categoryId) => ({
@@ -240,8 +242,8 @@ export async function topUpSeries(
 /**
  * Copies the main event onto its future dates that were not saved by
  * themselves: the content, status, who can find it, times, place (a listing
- * or a typed one, with its map position) and categories. Each keeps its own day, and an event over several days keeps
- * its length.
+ * or a typed one, with its map position), categories and people. Each keeps its
+ * own day, and an event over several days keeps its length.
  */
 async function copyMainToDates(
   main: EventRow,
@@ -285,6 +287,7 @@ async function copyMainToDates(
         tx
       )
     }
+    await copyEventPeople(tx, main.workspaceId, main.id, updated.map((date) => date.id))
   })
   clearPublicDirectoryCache(main.workspaceId)
 }
@@ -387,6 +390,8 @@ async function readRow(
 
 export type EventSave = Parameters<typeof updateEvent>[2] & {
   categoryIds?: string[]
+  /** The people on it, in order (task people/01, Part 43). */
+  peopleIds?: string[]
   /** Null stops repeating; left out keeps the repeat as it is. */
   repeat?: unknown
   /**
@@ -418,7 +423,7 @@ export async function saveEventAndDates(
   keptForSignUps: string[]
   keptForFestivals: string[]
 }> {
-  const { categoryIds, repeat: rawRepeat, tellMovedTo, ...fields } = input
+  const { categoryIds, peopleIds, repeat: rawRepeat, tellMovedTo, ...fields } = input
   const position = await positionForSave(workspaceId, id, fields, database)
   return database.transaction(async (tx) => {
     const before = await readRow(workspaceId, id, tx)
@@ -464,6 +469,7 @@ export async function saveEventAndDates(
         tx
       )
     }
+    if (peopleIds !== undefined) await setEventPeople(tx, workspaceId, id, peopleIds)
     if (newRule) {
       const problem = repeatProblem(newRule, event.startDate)
       if (problem) throw new Error(problem)

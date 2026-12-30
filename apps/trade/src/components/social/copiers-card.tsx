@@ -1,14 +1,8 @@
 import * as React from "react"
 import { Loader2Icon, RotateCcwIcon } from "lucide-react"
 
+import { OptionCard } from "@/components/trade/option-card"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -79,102 +73,109 @@ export function CopiersCard() {
   }
 
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle as="h3">Copiers</CardTitle>
-        <CardDescription>
-          People can copy your trades once your page is public, {LEADERBOARD_MIN_DAYS}{" "}
-          days long and has {LEADERBOARD_MIN_TRADES} closed trades. You earn a
-          share of the fee on each copied real-money trade. You never see who
-          copies you.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {!data ? (
-          <div className="grid justify-items-center gap-3 py-2 text-sm text-muted-foreground">
-            {failed ? (
-              <>
-                <p>Your copier figures could not be read.</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setFailed(false)
-                    setAttempt((count) => count + 1)
-                  }}
-                >
-                  <RotateCcwIcon className="size-4" />
-                  Try again
-                </Button>
-              </>
-            ) : (
-              <Loader2Icon
-                className="size-4 animate-spin"
-                aria-label="Reading your copiers"
-              />
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="copy-allow">Allow copying</Label>
-              <Switch
-                id="copy-allow"
-                checked={data.allowCopying}
-                disabled={busy !== null}
-                onCheckedChange={(allowCopying) => void save({ allowCopying })}
-              />
-            </div>
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-              <Figure label="Following you" value={String(data.followers)} />
-              <Figure label="Copying you" value={String(data.copiers)} />
-              <Figure
-                label="Money copying you"
-                value={`up to ${formatWholeUsd(data.copyingUsd)}`}
-              />
-              <Figure label="Owed to you" value={formatUsd(data.owedUsd)} />
-              <Figure label="Paid to you" value={formatUsd(data.paidUsd)} />
-            </dl>
-            <div className="grid gap-2">
-              <FieldLabel
-                htmlFor="copy-payout"
-                hint="Your share of the fee is paid in USDC to this address. Payouts are sent by hand for now."
+    <OptionCard
+      id="public-profile-copiers"
+      title="Copiers"
+      summary={
+        data
+          ? data.allowCopying
+            ? `Allowed, ${data.copiers} copying`
+            : "Not allowed"
+          : null
+      }
+      defaultOpen={false}
+      problem={failed || invalid}
+    >
+      <p className="text-sm text-muted-foreground">
+        People can copy your trades once your page is public, {LEADERBOARD_MIN_DAYS}{" "}
+        days long and has {LEADERBOARD_MIN_TRADES} closed trades. You earn a
+        share of the fee on each copied real-money trade. You never see who
+        copies you.
+      </p>
+      {!data ? (
+        <div className="grid justify-items-center gap-3 py-2 text-sm text-muted-foreground">
+          {failed ? (
+            <>
+              <p>Your copier figures could not be read.</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setFailed(false)
+                  setAttempt((count) => count + 1)
+                }}
               >
-                Payout address
-              </FieldLabel>
-              <div className="flex gap-2">
-                <Input
-                  id="copy-payout"
-                  value={payout}
-                  placeholder="0x…"
-                  spellCheck={false}
-                  autoCapitalize="none"
-                  aria-invalid={invalid || undefined}
-                  onChange={(event) => setPayout(event.target.value)}
-                  onKeyDown={(event) => {
-                    // Enter saves this address, not the profile form around it.
-                    if (event.key !== "Enter") return
-                    event.preventDefault()
-                    void save({ payoutAddress: payout })
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy !== null}
-                  onClick={() => void save({ payoutAddress: payout })}
-                >
-                  {busy === "payout" ? (
-                    <Loader2Icon className="size-4 animate-spin" />
-                  ) : null}
-                  Save
-                </Button>
-              </div>
+                <RotateCcwIcon className="size-4" />
+                Try again
+              </Button>
+            </>
+          ) : (
+            <Loader2Icon
+              className="size-4 animate-spin"
+              aria-label="Reading your copiers"
+            />
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="copy-allow">Allow copying</Label>
+            <Switch
+              id="copy-allow"
+              checked={data.allowCopying}
+              disabled={busy !== null}
+              onCheckedChange={(allowCopying) => void save({ allowCopying })}
+            />
+          </div>
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+            <Figure label="Following you" value={String(data.followers)} />
+            <Figure label="Copying you" value={String(data.copiers)} />
+            <Figure
+              label="Money copying you"
+              value={`up to ${formatWholeUsd(data.copyingUsd)}`}
+            />
+            <Figure label="Owed to you" value={formatUsd(data.owedUsd)} />
+            <Figure label="Paid to you" value={formatUsd(data.paidUsd)} />
+          </dl>
+          <div className="grid gap-2">
+            <FieldLabel
+              htmlFor="copy-payout"
+              hint="Your share of the fee is paid in USDC to this address. Payouts are sent by hand for now."
+            >
+              Payout address
+            </FieldLabel>
+            <div className="flex gap-2">
+              <Input
+                id="copy-payout"
+                value={payout}
+                placeholder="0x…"
+                spellCheck={false}
+                autoCapitalize="none"
+                aria-invalid={invalid || undefined}
+                onChange={(event) => setPayout(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter saves this address, not the profile form around it.
+                  if (event.key !== "Enter") return
+                  event.preventDefault()
+                  void save({ payoutAddress: payout })
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy !== null}
+                onClick={() => void save({ payoutAddress: payout })}
+              >
+                {busy === "payout" ? (
+                  <Loader2Icon className="size-4 animate-spin" />
+                ) : null}
+                Save
+              </Button>
             </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+          </div>
+        </>
+      )}
+    </OptionCard>
   )
 }
 

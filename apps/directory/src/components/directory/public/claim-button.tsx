@@ -23,14 +23,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { CharacterCount } from "@/components/shared/character-count"
-import { FieldProblem } from "@/components/directory/public/field-problem"
+import { FormTextField } from "@/components/directory/public/form-text-field"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { CLAIM_MESSAGE_MAX } from "@/lib/directory/field-lengths"
 import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
-import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
   getClaimErrorMessage,
@@ -354,7 +353,7 @@ function ClaimDialog({
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4">
-                <ClaimField
+                <FormTextField
                   id="claim-email"
                   label="Business email"
                   type="email"
@@ -366,7 +365,7 @@ function ClaimDialog({
                   problem={problems.email}
                   onBlur={() => boxes.leave("email")}
                 />
-                <ClaimField
+                <FormTextField
                   id="claim-name"
                   label="Your name"
                   autoComplete="name"
@@ -377,7 +376,7 @@ function ClaimDialog({
                   problem={problems.name}
                   onBlur={() => boxes.leave("name")}
                 />
-                <ClaimField
+                <FormTextField
                   id="claim-role"
                   label="Your role at the business (optional)"
                   placeholder="Owner"
@@ -386,7 +385,7 @@ function ClaimDialog({
                   onChange={set("roleTitle")}
                   disabled={sending}
                 />
-                <ClaimField
+                <FormTextField
                   id="claim-phone"
                   label="Phone (optional)"
                   type="tel"
@@ -404,7 +403,7 @@ function ClaimDialog({
                 <CardTitle>Anything that helps</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-4">
-                <ClaimField
+                <FormTextField
                   id="claim-proof"
                   label="Link (optional)"
                   hint="A page naming you, such as your own site's about page or a profile."
@@ -456,58 +455,5 @@ function ClaimDialog({
         </DialogContent>
       )}
     </FormDialog>
-  )
-}
-
-/**
- * One box of the claim window: its label, how much of its cap is used, and
- * what is wrong with it once it has been left. The caps are the server's own
- * (`lib/api/directory/claims.ts`), so a long paste stops at the box instead of
- * coming back as the validator's words.
- */
-function ClaimField({
-  id,
-  label,
-  hint,
-  max,
-  value,
-  onChange,
-  problem = null,
-  onBlur,
-  ...input
-}: {
-  id: string
-  label: string
-  hint?: string
-  max: number
-  value: string
-  onChange: (value: string) => void
-  problem?: string | null
-  onBlur?: () => void
-  type?: string
-  autoComplete?: string
-  placeholder?: string
-  disabled: boolean
-}) {
-  return (
-    <div className="relative grid gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <FieldLabel htmlFor={id} hint={hint}>
-          {label}
-        </FieldLabel>
-        <CharacterCount value={value} max={max} />
-      </div>
-      <Input
-        id={id}
-        maxLength={max}
-        value={value}
-        aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? `${id}-problem` : undefined}
-        onBlur={onBlur}
-        onChange={(event) => onChange(event.target.value)}
-        {...input}
-      />
-      <FieldProblem id={id} problem={problem} />
-    </div>
   )
 }

@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AddEventRouteImport } from './routes/add-event'
 import { Route as AddListingRouteImport } from './routes/add-listing'
+import { Route as AddPersonRouteImport } from './routes/add-person'
 import { Route as AwardsRouteImport } from './routes/awards'
 import { Route as ChangeEmailRouteImport } from './routes/change-email'
 import { Route as DealsRouteImport } from './routes/deals'
@@ -27,6 +28,7 @@ import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
+import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PostAPropertyRouteImport } from './routes/post-a-property'
 import { Route as PostsRouteImport } from './routes/posts'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -67,6 +69,9 @@ import { Route as EventsSlugRouteImport } from './routes/events_.$slug'
 import { Route as FestivalsSlugRouteImport } from './routes/festivals_.$slug'
 import { Route as JobSitemapsChunkRouteImport } from './routes/job-sitemaps.$chunk'
 import { Route as JobsSlugRouteImport } from './routes/jobs_.$slug'
+import { Route as PeopleSitemapsChunkRouteImport } from './routes/people-sitemaps.$chunk'
+import { Route as PeopleSlugRouteImport } from './routes/people_.$slug'
+import { Route as PersonPreviewIdRouteImport } from './routes/person-preview.$id'
 import { Route as PostPreviewIdRouteImport } from './routes/post-preview.$id'
 import { Route as PostSitemapsChunkRouteImport } from './routes/post-sitemaps.$chunk'
 import { Route as PostsSlugRouteImport } from './routes/posts_.$slug'
@@ -109,6 +114,7 @@ import { Route as AuthenticatedAdminMembershipRouteImport } from './routes/_auth
 import { Route as AuthenticatedAdminNewsletterRouteImport } from './routes/_authenticated/admin/newsletter'
 import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin/notifications'
 import { Route as AuthenticatedAdminPagesRouteImport } from './routes/_authenticated/admin/pages'
+import { Route as AuthenticatedAdminPeopleRouteImport } from './routes/_authenticated/admin/people'
 import { Route as AuthenticatedAdminPlansRouteImport } from './routes/_authenticated/admin/plans'
 import { Route as AuthenticatedAdminPostsRouteImport } from './routes/_authenticated/admin/posts'
 import { Route as AuthenticatedAdminPromotionRequestsRouteImport } from './routes/_authenticated/admin/promotion-requests'
@@ -129,10 +135,14 @@ import { Route as DealsCodeCodeRouteImport } from './routes/deals_.code.$code'
 import { Route as DirectoryCategorySlugRouteImport } from './routes/directory_.category.$slug'
 import { Route as DirectoryShareImageSlugRouteImport } from './routes/directory_.share-image.$slug'
 import { Route as EmbedListingListingIdRouteImport } from './routes/embed/listing/$listingId'
+import { Route as EmbedPersonPersonIdRouteImport } from './routes/embed/person/$personId'
 import { Route as EventsSlugCalendarDoticsRouteImport } from './routes/events_.$slug.calendar[.]ics'
 import { Route as EventsShareImageSlugRouteImport } from './routes/events_.share-image.$slug'
 import { Route as FestivalsSlugCalendarDoticsRouteImport } from './routes/festivals_.$slug.calendar[.]ics'
 import { Route as FestivalsShareImageSlugRouteImport } from './routes/festivals_.share-image.$slug'
+import { Route as PeopleContactCardSlugRouteImport } from './routes/people_.contact-card.$slug'
+import { Route as PeopleRoleSlugRouteImport } from './routes/people_.role.$slug'
+import { Route as PeopleShareImageSlugRouteImport } from './routes/people_.share-image.$slug'
 import { Route as PostsKindSlugRouteImport } from './routes/posts_.kind.$slug'
 import { Route as PostsSeriesSlugRouteImport } from './routes/posts_.series.$slug'
 import { Route as PostsShareImageSlugRouteImport } from './routes/posts_.share-image.$slug'
@@ -175,6 +185,11 @@ const AddEventRoute = AddEventRouteImport.update({
 const AddListingRoute = AddListingRouteImport.update({
   id: '/add-listing',
   path: '/add-listing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AddPersonRoute = AddPersonRouteImport.update({
+  id: '/add-person',
+  path: '/add-person',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AwardsRoute = AwardsRouteImport.update({
@@ -240,6 +255,11 @@ const MaintenanceRoute = MaintenanceRouteImport.update({
 const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
   id: '/manifest.webmanifest',
   path: '/manifest.webmanifest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleRoute = PeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PostAPropertyRoute = PostAPropertyRouteImport.update({
@@ -444,6 +464,21 @@ const JobSitemapsChunkRoute = JobSitemapsChunkRouteImport.update({
 const JobsSlugRoute = JobsSlugRouteImport.update({
   id: '/jobs_/$slug',
   path: '/jobs/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleSitemapsChunkRoute = PeopleSitemapsChunkRouteImport.update({
+  id: '/people-sitemaps/$chunk',
+  path: '/people-sitemaps/$chunk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleSlugRoute = PeopleSlugRouteImport.update({
+  id: '/people_/$slug',
+  path: '/people/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PersonPreviewIdRoute = PersonPreviewIdRouteImport.update({
+  id: '/person-preview/$id',
+  path: '/person-preview/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PostPreviewIdRoute = PostPreviewIdRouteImport.update({
@@ -679,6 +714,12 @@ const AuthenticatedAdminPagesRoute = AuthenticatedAdminPagesRouteImport.update({
   path: '/pages',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminPeopleRoute =
+  AuthenticatedAdminPeopleRouteImport.update({
+    id: '/people',
+    path: '/people',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminPlansRoute = AuthenticatedAdminPlansRouteImport.update({
   id: '/plans',
   path: '/plans',
@@ -788,6 +829,11 @@ const EmbedListingListingIdRoute = EmbedListingListingIdRouteImport.update({
   path: '/embed/listing/$listingId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmbedPersonPersonIdRoute = EmbedPersonPersonIdRouteImport.update({
+  id: '/embed/person/$personId',
+  path: '/embed/person/$personId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EventsSlugCalendarDoticsRoute =
   EventsSlugCalendarDoticsRouteImport.update({
     id: '/calendar.ics',
@@ -808,6 +854,21 @@ const FestivalsSlugCalendarDoticsRoute =
 const FestivalsShareImageSlugRoute = FestivalsShareImageSlugRouteImport.update({
   id: '/festivals_/share-image/$slug',
   path: '/festivals/share-image/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleContactCardSlugRoute = PeopleContactCardSlugRouteImport.update({
+  id: '/people_/contact-card/$slug',
+  path: '/people/contact-card/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleRoleSlugRoute = PeopleRoleSlugRouteImport.update({
+  id: '/people_/role/$slug',
+  path: '/people/role/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleShareImageSlugRoute = PeopleShareImageSlugRouteImport.update({
+  id: '/people_/share-image/$slug',
+  path: '/people/share-image/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PostsKindSlugRoute = PostsKindSlugRouteImport.update({
@@ -923,6 +984,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/add-event': typeof AddEventRoute
   '/add-listing': typeof AddListingRoute
+  '/add-person': typeof AddPersonRoute
   '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
   '/deals': typeof DealsRoute
@@ -936,6 +998,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/people': typeof PeopleRoute
   '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
@@ -976,6 +1039,9 @@ export interface FileRoutesByFullPath {
   '/festivals/$slug': typeof FestivalsSlugRouteWithChildren
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs/$slug': typeof JobsSlugRoute
+  '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
+  '/people/$slug': typeof PeopleSlugRoute
+  '/person-preview/$id': typeof PersonPreviewIdRoute
   '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
@@ -1017,6 +1083,7 @@ export interface FileRoutesByFullPath {
   '/admin/newsletter': typeof AuthenticatedAdminNewsletterRoute
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/admin/pages': typeof AuthenticatedAdminPagesRoute
+  '/admin/people': typeof AuthenticatedAdminPeopleRoute
   '/admin/plans': typeof AuthenticatedAdminPlansRoute
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/admin/promotion-requests': typeof AuthenticatedAdminPromotionRequestsRoute
@@ -1037,10 +1104,14 @@ export interface FileRoutesByFullPath {
   '/directory/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory/share-image/$slug': typeof DirectoryShareImageSlugRoute
   '/embed/listing/$listingId': typeof EmbedListingListingIdRoute
+  '/embed/person/$personId': typeof EmbedPersonPersonIdRoute
   '/events/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals/share-image/$slug': typeof FestivalsShareImageSlugRoute
+  '/people/contact-card/$slug': typeof PeopleContactCardSlugRoute
+  '/people/role/$slug': typeof PeopleRoleSlugRoute
+  '/people/share-image/$slug': typeof PeopleShareImageSlugRoute
   '/posts/kind/$slug': typeof PostsKindSlugRoute
   '/posts/series/$slug': typeof PostsSeriesSlugRoute
   '/posts/share-image/$slug': typeof PostsShareImageSlugRoute
@@ -1067,6 +1138,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/add-event': typeof AddEventRoute
   '/add-listing': typeof AddListingRoute
+  '/add-person': typeof AddPersonRoute
   '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
   '/deals': typeof DealsRoute
@@ -1080,6 +1152,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/people': typeof PeopleRoute
   '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
@@ -1119,6 +1192,9 @@ export interface FileRoutesByTo {
   '/festivals/$slug': typeof FestivalsSlugRouteWithChildren
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs/$slug': typeof JobsSlugRoute
+  '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
+  '/people/$slug': typeof PeopleSlugRoute
+  '/person-preview/$id': typeof PersonPreviewIdRoute
   '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
@@ -1160,6 +1236,7 @@ export interface FileRoutesByTo {
   '/admin/newsletter': typeof AuthenticatedAdminNewsletterRoute
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/admin/pages': typeof AuthenticatedAdminPagesRoute
+  '/admin/people': typeof AuthenticatedAdminPeopleRoute
   '/admin/plans': typeof AuthenticatedAdminPlansRoute
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/admin/promotion-requests': typeof AuthenticatedAdminPromotionRequestsRoute
@@ -1180,10 +1257,14 @@ export interface FileRoutesByTo {
   '/directory/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory/share-image/$slug': typeof DirectoryShareImageSlugRoute
   '/embed/listing/$listingId': typeof EmbedListingListingIdRoute
+  '/embed/person/$personId': typeof EmbedPersonPersonIdRoute
   '/events/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals/share-image/$slug': typeof FestivalsShareImageSlugRoute
+  '/people/contact-card/$slug': typeof PeopleContactCardSlugRoute
+  '/people/role/$slug': typeof PeopleRoleSlugRoute
+  '/people/share-image/$slug': typeof PeopleShareImageSlugRoute
   '/posts/kind/$slug': typeof PostsKindSlugRoute
   '/posts/series/$slug': typeof PostsSeriesSlugRoute
   '/posts/share-image/$slug': typeof PostsShareImageSlugRoute
@@ -1212,6 +1293,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/add-event': typeof AddEventRoute
   '/add-listing': typeof AddListingRoute
+  '/add-person': typeof AddPersonRoute
   '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
   '/deals': typeof DealsRoute
@@ -1225,6 +1307,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/people': typeof PeopleRoute
   '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
@@ -1265,6 +1348,9 @@ export interface FileRoutesById {
   '/festivals_/$slug': typeof FestivalsSlugRouteWithChildren
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs_/$slug': typeof JobsSlugRoute
+  '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
+  '/people_/$slug': typeof PeopleSlugRoute
+  '/person-preview/$id': typeof PersonPreviewIdRoute
   '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts_/$slug': typeof PostsSlugRoute
@@ -1306,6 +1392,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/newsletter': typeof AuthenticatedAdminNewsletterRoute
   '/_authenticated/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/_authenticated/admin/pages': typeof AuthenticatedAdminPagesRoute
+  '/_authenticated/admin/people': typeof AuthenticatedAdminPeopleRoute
   '/_authenticated/admin/plans': typeof AuthenticatedAdminPlansRoute
   '/_authenticated/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/_authenticated/admin/promotion-requests': typeof AuthenticatedAdminPromotionRequestsRoute
@@ -1326,10 +1413,14 @@ export interface FileRoutesById {
   '/directory_/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory_/share-image/$slug': typeof DirectoryShareImageSlugRoute
   '/embed/listing/$listingId': typeof EmbedListingListingIdRoute
+  '/embed/person/$personId': typeof EmbedPersonPersonIdRoute
   '/events_/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events_/share-image/$slug': typeof EventsShareImageSlugRoute
   '/festivals_/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
   '/festivals_/share-image/$slug': typeof FestivalsShareImageSlugRoute
+  '/people_/contact-card/$slug': typeof PeopleContactCardSlugRoute
+  '/people_/role/$slug': typeof PeopleRoleSlugRoute
+  '/people_/share-image/$slug': typeof PeopleShareImageSlugRoute
   '/posts_/kind/$slug': typeof PostsKindSlugRoute
   '/posts_/series/$slug': typeof PostsSeriesSlugRoute
   '/posts_/share-image/$slug': typeof PostsShareImageSlugRoute
@@ -1358,6 +1449,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/add-event'
     | '/add-listing'
+    | '/add-person'
     | '/awards'
     | '/change-email'
     | '/deals'
@@ -1371,6 +1463,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/people'
     | '/post-a-property'
     | '/posts'
     | '/pricing'
@@ -1411,6 +1504,9 @@ export interface FileRouteTypes {
     | '/festivals/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs/$slug'
+    | '/people-sitemaps/$chunk'
+    | '/people/$slug'
+    | '/person-preview/$id'
     | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
@@ -1452,6 +1548,7 @@ export interface FileRouteTypes {
     | '/admin/newsletter'
     | '/admin/notifications'
     | '/admin/pages'
+    | '/admin/people'
     | '/admin/plans'
     | '/admin/posts'
     | '/admin/promotion-requests'
@@ -1472,10 +1569,14 @@ export interface FileRouteTypes {
     | '/directory/category/$slug'
     | '/directory/share-image/$slug'
     | '/embed/listing/$listingId'
+    | '/embed/person/$personId'
     | '/events/$slug/calendar.ics'
     | '/events/share-image/$slug'
     | '/festivals/$slug/calendar.ics'
     | '/festivals/share-image/$slug'
+    | '/people/contact-card/$slug'
+    | '/people/role/$slug'
+    | '/people/share-image/$slug'
     | '/posts/kind/$slug'
     | '/posts/series/$slug'
     | '/posts/share-image/$slug'
@@ -1502,6 +1603,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/add-event'
     | '/add-listing'
+    | '/add-person'
     | '/awards'
     | '/change-email'
     | '/deals'
@@ -1515,6 +1617,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/people'
     | '/post-a-property'
     | '/posts'
     | '/pricing'
@@ -1554,6 +1657,9 @@ export interface FileRouteTypes {
     | '/festivals/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs/$slug'
+    | '/people-sitemaps/$chunk'
+    | '/people/$slug'
+    | '/person-preview/$id'
     | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
@@ -1595,6 +1701,7 @@ export interface FileRouteTypes {
     | '/admin/newsletter'
     | '/admin/notifications'
     | '/admin/pages'
+    | '/admin/people'
     | '/admin/plans'
     | '/admin/posts'
     | '/admin/promotion-requests'
@@ -1615,10 +1722,14 @@ export interface FileRouteTypes {
     | '/directory/category/$slug'
     | '/directory/share-image/$slug'
     | '/embed/listing/$listingId'
+    | '/embed/person/$personId'
     | '/events/$slug/calendar.ics'
     | '/events/share-image/$slug'
     | '/festivals/$slug/calendar.ics'
     | '/festivals/share-image/$slug'
+    | '/people/contact-card/$slug'
+    | '/people/role/$slug'
+    | '/people/share-image/$slug'
     | '/posts/kind/$slug'
     | '/posts/series/$slug'
     | '/posts/share-image/$slug'
@@ -1646,6 +1757,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/add-event'
     | '/add-listing'
+    | '/add-person'
     | '/awards'
     | '/change-email'
     | '/deals'
@@ -1659,6 +1771,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/people'
     | '/post-a-property'
     | '/posts'
     | '/pricing'
@@ -1699,6 +1812,9 @@ export interface FileRouteTypes {
     | '/festivals_/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs_/$slug'
+    | '/people-sitemaps/$chunk'
+    | '/people_/$slug'
+    | '/person-preview/$id'
     | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts_/$slug'
@@ -1740,6 +1856,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/newsletter'
     | '/_authenticated/admin/notifications'
     | '/_authenticated/admin/pages'
+    | '/_authenticated/admin/people'
     | '/_authenticated/admin/plans'
     | '/_authenticated/admin/posts'
     | '/_authenticated/admin/promotion-requests'
@@ -1760,10 +1877,14 @@ export interface FileRouteTypes {
     | '/directory_/category/$slug'
     | '/directory_/share-image/$slug'
     | '/embed/listing/$listingId'
+    | '/embed/person/$personId'
     | '/events_/$slug/calendar.ics'
     | '/events_/share-image/$slug'
     | '/festivals_/$slug/calendar.ics'
     | '/festivals_/share-image/$slug'
+    | '/people_/contact-card/$slug'
+    | '/people_/role/$slug'
+    | '/people_/share-image/$slug'
     | '/posts_/kind/$slug'
     | '/posts_/series/$slug'
     | '/posts_/share-image/$slug'
@@ -1792,6 +1913,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   AddEventRoute: typeof AddEventRoute
   AddListingRoute: typeof AddListingRoute
+  AddPersonRoute: typeof AddPersonRoute
   AwardsRoute: typeof AwardsRoute
   ChangeEmailRoute: typeof ChangeEmailRoute
   DealsRoute: typeof DealsRoute
@@ -1805,6 +1927,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MaintenanceRoute: typeof MaintenanceRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
+  PeopleRoute: typeof PeopleRoute
   PostAPropertyRoute: typeof PostAPropertyRoute
   PostsRoute: typeof PostsRoute
   PricingRoute: typeof PricingRoute
@@ -1836,6 +1959,9 @@ export interface RootRouteChildren {
   FestivalsSlugRoute: typeof FestivalsSlugRouteWithChildren
   JobSitemapsChunkRoute: typeof JobSitemapsChunkRoute
   JobsSlugRoute: typeof JobsSlugRoute
+  PeopleSitemapsChunkRoute: typeof PeopleSitemapsChunkRoute
+  PeopleSlugRoute: typeof PeopleSlugRoute
+  PersonPreviewIdRoute: typeof PersonPreviewIdRoute
   PostPreviewIdRoute: typeof PostPreviewIdRoute
   PostSitemapsChunkRoute: typeof PostSitemapsChunkRoute
   PostsSlugRoute: typeof PostsSlugRoute
@@ -1857,8 +1983,12 @@ export interface RootRouteChildren {
   DirectoryCategorySlugRoute: typeof DirectoryCategorySlugRoute
   DirectoryShareImageSlugRoute: typeof DirectoryShareImageSlugRoute
   EmbedListingListingIdRoute: typeof EmbedListingListingIdRoute
+  EmbedPersonPersonIdRoute: typeof EmbedPersonPersonIdRoute
   EventsShareImageSlugRoute: typeof EventsShareImageSlugRoute
   FestivalsShareImageSlugRoute: typeof FestivalsShareImageSlugRoute
+  PeopleContactCardSlugRoute: typeof PeopleContactCardSlugRoute
+  PeopleRoleSlugRoute: typeof PeopleRoleSlugRoute
+  PeopleShareImageSlugRoute: typeof PeopleShareImageSlugRoute
   PostsKindSlugRoute: typeof PostsKindSlugRoute
   PostsSeriesSlugRoute: typeof PostsSeriesSlugRoute
   PostsShareImageSlugRoute: typeof PostsShareImageSlugRoute
@@ -1909,6 +2039,13 @@ declare module '@tanstack/react-router' {
       path: '/add-listing'
       fullPath: '/add-listing'
       preLoaderRoute: typeof AddListingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/add-person': {
+      id: '/add-person'
+      path: '/add-person'
+      fullPath: '/add-person'
+      preLoaderRoute: typeof AddPersonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/awards': {
@@ -2000,6 +2137,13 @@ declare module '@tanstack/react-router' {
       path: '/manifest.webmanifest'
       fullPath: '/manifest.webmanifest'
       preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people': {
+      id: '/people'
+      path: '/people'
+      fullPath: '/people'
+      preLoaderRoute: typeof PeopleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/post-a-property': {
@@ -2280,6 +2424,27 @@ declare module '@tanstack/react-router' {
       path: '/jobs/$slug'
       fullPath: '/jobs/$slug'
       preLoaderRoute: typeof JobsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people-sitemaps/$chunk': {
+      id: '/people-sitemaps/$chunk'
+      path: '/people-sitemaps/$chunk'
+      fullPath: '/people-sitemaps/$chunk'
+      preLoaderRoute: typeof PeopleSitemapsChunkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people_/$slug': {
+      id: '/people_/$slug'
+      path: '/people/$slug'
+      fullPath: '/people/$slug'
+      preLoaderRoute: typeof PeopleSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/person-preview/$id': {
+      id: '/person-preview/$id'
+      path: '/person-preview/$id'
+      fullPath: '/person-preview/$id'
+      preLoaderRoute: typeof PersonPreviewIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/post-preview/$id': {
@@ -2576,6 +2741,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPagesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/people': {
+      id: '/_authenticated/admin/people'
+      path: '/people'
+      fullPath: '/admin/people'
+      preLoaderRoute: typeof AuthenticatedAdminPeopleRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/plans': {
       id: '/_authenticated/admin/plans'
       path: '/plans'
@@ -2716,6 +2888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedListingListingIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/embed/person/$personId': {
+      id: '/embed/person/$personId'
+      path: '/embed/person/$personId'
+      fullPath: '/embed/person/$personId'
+      preLoaderRoute: typeof EmbedPersonPersonIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events_/$slug/calendar.ics': {
       id: '/events_/$slug/calendar.ics'
       path: '/calendar.ics'
@@ -2742,6 +2921,27 @@ declare module '@tanstack/react-router' {
       path: '/festivals/share-image/$slug'
       fullPath: '/festivals/share-image/$slug'
       preLoaderRoute: typeof FestivalsShareImageSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people_/contact-card/$slug': {
+      id: '/people_/contact-card/$slug'
+      path: '/people/contact-card/$slug'
+      fullPath: '/people/contact-card/$slug'
+      preLoaderRoute: typeof PeopleContactCardSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people_/role/$slug': {
+      id: '/people_/role/$slug'
+      path: '/people/role/$slug'
+      fullPath: '/people/role/$slug'
+      preLoaderRoute: typeof PeopleRoleSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people_/share-image/$slug': {
+      id: '/people_/share-image/$slug'
+      path: '/people/share-image/$slug'
+      fullPath: '/people/share-image/$slug'
+      preLoaderRoute: typeof PeopleShareImageSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/posts_/kind/$slug': {
@@ -2934,6 +3134,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminNewsletterRoute: typeof AuthenticatedAdminNewsletterRoute
   AuthenticatedAdminNotificationsRoute: typeof AuthenticatedAdminNotificationsRoute
   AuthenticatedAdminPagesRoute: typeof AuthenticatedAdminPagesRoute
+  AuthenticatedAdminPeopleRoute: typeof AuthenticatedAdminPeopleRoute
   AuthenticatedAdminPlansRoute: typeof AuthenticatedAdminPlansRoute
   AuthenticatedAdminPostsRoute: typeof AuthenticatedAdminPostsRoute
   AuthenticatedAdminPromotionRequestsRoute: typeof AuthenticatedAdminPromotionRequestsRoute
@@ -2983,6 +3184,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminNewsletterRoute: AuthenticatedAdminNewsletterRoute,
   AuthenticatedAdminNotificationsRoute: AuthenticatedAdminNotificationsRoute,
   AuthenticatedAdminPagesRoute: AuthenticatedAdminPagesRoute,
+  AuthenticatedAdminPeopleRoute: AuthenticatedAdminPeopleRoute,
   AuthenticatedAdminPlansRoute: AuthenticatedAdminPlansRoute,
   AuthenticatedAdminPostsRoute: AuthenticatedAdminPostsRoute,
   AuthenticatedAdminPromotionRequestsRoute:
@@ -3090,6 +3292,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   AddEventRoute: AddEventRoute,
   AddListingRoute: AddListingRoute,
+  AddPersonRoute: AddPersonRoute,
   AwardsRoute: AwardsRoute,
   ChangeEmailRoute: ChangeEmailRoute,
   DealsRoute: DealsRoute,
@@ -3103,6 +3306,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MaintenanceRoute: MaintenanceRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
+  PeopleRoute: PeopleRoute,
   PostAPropertyRoute: PostAPropertyRoute,
   PostsRoute: PostsRoute,
   PricingRoute: PricingRoute,
@@ -3134,6 +3338,9 @@ const rootRouteChildren: RootRouteChildren = {
   FestivalsSlugRoute: FestivalsSlugRouteWithChildren,
   JobSitemapsChunkRoute: JobSitemapsChunkRoute,
   JobsSlugRoute: JobsSlugRoute,
+  PeopleSitemapsChunkRoute: PeopleSitemapsChunkRoute,
+  PeopleSlugRoute: PeopleSlugRoute,
+  PersonPreviewIdRoute: PersonPreviewIdRoute,
   PostPreviewIdRoute: PostPreviewIdRoute,
   PostSitemapsChunkRoute: PostSitemapsChunkRoute,
   PostsSlugRoute: PostsSlugRoute,
@@ -3155,8 +3362,12 @@ const rootRouteChildren: RootRouteChildren = {
   DirectoryCategorySlugRoute: DirectoryCategorySlugRoute,
   DirectoryShareImageSlugRoute: DirectoryShareImageSlugRoute,
   EmbedListingListingIdRoute: EmbedListingListingIdRoute,
+  EmbedPersonPersonIdRoute: EmbedPersonPersonIdRoute,
   EventsShareImageSlugRoute: EventsShareImageSlugRoute,
   FestivalsShareImageSlugRoute: FestivalsShareImageSlugRoute,
+  PeopleContactCardSlugRoute: PeopleContactCardSlugRoute,
+  PeopleRoleSlugRoute: PeopleRoleSlugRoute,
+  PeopleShareImageSlugRoute: PeopleShareImageSlugRoute,
   PostsKindSlugRoute: PostsKindSlugRoute,
   PostsSeriesSlugRoute: PostsSeriesSlugRoute,
   PostsShareImageSlugRoute: PostsShareImageSlugRoute,

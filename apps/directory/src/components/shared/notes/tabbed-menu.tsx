@@ -44,13 +44,23 @@ export function MenuFooterButton({
       type="button"
       variant="ghost"
       disabled={disabled}
-      className="w-full justify-start gap-2 px-2 font-normal [&_svg]:size-4"
+      className="w-full justify-start gap-2 px-2 text-[13px] font-normal [&_svg]:size-4"
       onClick={onClick}
     >
       {icon}
       {children}
     </Button>
   )
+}
+
+/**
+ * The line over a menu's red row, edge to edge. It is a child of the tab's
+ * `grid gap-3 p-3`, and so is the red row under it, which leaves 12px over
+ * the line and 12px on all four sides of the row (Tyler, 30 Dec 2026, of
+ * Directory's Delete person: "padding issue").
+ */
+export function MenuRedLine() {
+  return <div aria-hidden className="-mx-3 border-t" />
 }
 
 /**
@@ -171,8 +181,9 @@ export function TabbedMenu({
           </div>
         ) : null}
         <ScrollArea className="min-h-0" viewportClassName="max-h-[min(75vh,44rem)]">
-          {/* Plain rows, no lines between them (Tyler, 6 Nov 2026: "Remove email and dividers"). */}
-          <div className="grid grid-cols-[minmax(0,1fr)] py-1">{shown?.content}</div>
+          {/* Plain rows, no lines between them (Tyler, 6 Nov 2026: "Remove email and dividers"). A tab's content
+              brings its own space, `grid gap-3 p-3`, the same on every side. */}
+          <div className="grid grid-cols-[minmax(0,1fr)]">{shown?.content}</div>
         </ScrollArea>
         {shown?.footer ? <div className="border-t p-1.5">{shown.footer}</div> : null}
       </PopoverContent>

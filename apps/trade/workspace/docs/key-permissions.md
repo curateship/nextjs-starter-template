@@ -3,9 +3,9 @@
 Trade checks whether a saved trading key can withdraw money and warns without stopping trading.
 
 - **Saving a key:** Adding or replacing a key checks permissions before storing the result. Credential verification still runs separately.
-- **Withdrawal warning:** The wallet row and details show an amber warning asking for a trade-only replacement. The save dialog stays open with the warning and a Done button.
+- **Withdrawal warning:** The wallet row and details show an amber warning asking for a trade-only replacement. After a save the warning takes the form's place, with a Done button.
 - **Trade-only:** The exchange must report trading permission and no withdrawal permission. A missing field never proves either permission.
-- **Where the safe answer is said:** "Trade-only key" appears in the wallet windows only — the add, edit, details and key-permission dialogs. The account panel's wallet rows say nothing when a key is safe (Tyler, 13 Sep 2026), so a clean list stays clean. The withdrawal warning and the "could not check" notice still appear on those rows, because both ask for something to be done.
+- **Where the safe answer is said:** "Trade-only key" appears in a wallet's details, in Edit wallet and after a save, never on a row. The account panel's wallet rows say nothing when a key is safe (Tyler, 13 Sep 2026), so a clean list stays clean. The withdrawal warning and the "could not check" notice still appear on those rows, because both ask for something to be done.
 - **Unknown:** Unsupported, malformed, refused, or unavailable reads show "Could not check what this key may do". Unknown checks produce no repeated error toast.
 - **Refresh:** Existing wallets get their first check on the next wallet list or panel read. Panel reads check only the selected protocol. Results refresh after five minutes on the next read.
 - **Inactive wallets:** Their stored keys receive permission checks too. Balance reads and trading remain off.

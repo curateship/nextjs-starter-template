@@ -12,6 +12,7 @@ import {
   SquareIcon,
   StoreIcon,
   TableIcon,
+  UserRoundIcon,
 } from "lucide-react"
 
 import type { BlockDef } from "@/components/shared/notes/note-block-nodes"
@@ -21,6 +22,7 @@ import {
   POST_BUTTON_NODE,
   POST_GALLERY_NODE,
   POST_IMAGE_NODE,
+  POST_PERSON_NODE,
   POST_QUESTION_ANSWER_NODE,
   POST_QUESTION_NODE,
   POST_QUESTION_TITLE_NODE,
@@ -40,6 +42,7 @@ export const POST_ADD_BLOCKS = [
   { key: "gallery", label: "Gallery", icon: ImagesIcon, group: "basic" },
   { key: "video", label: "Video", icon: PlayIcon, group: "basic" },
   { key: "card", label: "Listing card", icon: StoreIcon, group: "basic" },
+  { key: "person", label: "Person card", icon: UserRoundIcon, group: "basic" },
   { key: "heading", label: "Heading", icon: HeadingIcon, group: "basic" },
   { key: "question", label: "Questions and answers", icon: CircleHelpIcon, group: "basic" },
   { key: "box", label: "Highlighted box", icon: SquareIcon, group: "basic" },
@@ -60,6 +63,7 @@ const STARTS: Record<string, JSONContent> = {
   gallery: { type: POST_GALLERY_NODE },
   video: { type: POST_VIDEO_NODE },
   card: { type: LISTING_CARD_NODE },
+  person: { type: POST_PERSON_NODE },
   heading: { type: "heading", attrs: { level: 2 } },
   question: {
     type: POST_QUESTION_NODE,

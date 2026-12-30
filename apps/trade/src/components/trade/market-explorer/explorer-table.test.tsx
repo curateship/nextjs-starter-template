@@ -351,9 +351,16 @@ it("shows both wallet sizes and leaves missing funding at the end of either sort
   }
   await draw([held, missing], { view })
   expect(host.textContent).toContain("Held 5 coins")
-  expect(
-    host.querySelector('[title="One: 2 coins held; Two: 3 coins held"]')
-  ).not.toBeNull()
+  const holding = [...host.querySelectorAll<HTMLElement>("[tabindex]")].find(
+    (one) => one.textContent === "Held 5 coins"
+  )!
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
+    holding.focus()
+  })
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+    "One: 2 coins held; Two: 3 coins held"
+  )
   for (const direction of ["asc", "desc"] as const)
     expect(
       sortExplorerRows([held, missing], { ...view, direction }).at(-1)?.key

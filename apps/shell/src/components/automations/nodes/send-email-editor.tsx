@@ -107,7 +107,7 @@ export function SendEmailEditor({
                   value: "general",
                   label: "General",
                   content: (
-                    <div className="grid gap-4 p-3">
+                    <div className="grid gap-3 p-3">
                       <PickGroup title="Email">
                         <TextPickRow
                           label="Subject"

@@ -4,7 +4,6 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import { TextSelection } from "@tiptap/pm/state"
 import {
   NodeViewContent,
-  NodeViewWrapper,
   ReactNodeViewRenderer,
   useEditorState,
   type ReactNodeViewProps,
@@ -21,6 +20,8 @@ import {
 
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { PageFinder } from "@/components/posts/page-finder"
+import { Block, BlockFoot, Kind, values } from "@/components/posts/post-editor-block"
+import { PersonCardNode } from "@/components/posts/post-person-node"
 import { ListingChoicesContext } from "@/components/posts/post-editor"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -69,75 +70,6 @@ const INSIDE = "(paragraph | bulletList | orderedList | blockquote)+"
 
 /** A listing was picked for a card, so the form can remember its name. */
 export const ListingPickedContext = React.createContext<(listing: ListingChoice) => void>(() => undefined)
-
-/**
- * One of a block's values. It is written into the copied HTML too, so a block
- * that is cut and pasted, or dragged to another tab, keeps what it holds. What
- * comes back is cleaned with everything else when the post saves.
- */
-function kept(name: string, fallback: unknown) {
-  const attribute = `data-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
-  return {
-    default: fallback,
-    parseHTML: (element: HTMLElement) => {
-      try {
-        const value: unknown = JSON.parse(element.getAttribute(attribute) ?? "null")
-        // Only the kind of value this one holds, so a page's own markup can't break the block that draws it.
-        const same = fallback === null || (typeof value === typeof fallback && Array.isArray(value) === Array.isArray(fallback))
-        return value === null || !same ? fallback : value
-      } catch {
-        return fallback
-      }
-    },
-    renderHTML: (attributes: Record<string, unknown>) => ({ [attribute]: JSON.stringify(attributes[name] ?? null) }),
-  }
-}
-
-/** Every value of a block, from what each one starts as. */
-function values(starts: Record<string, unknown>) {
-  return () => Object.fromEntries(Object.entries(starts).map(([name, start]) => [name, kept(name, start)]))
-}
-
-function Block({
-  selected,
-  className,
-  children,
-}: {
-  selected: boolean
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <NodeViewWrapper
-      data-post-block=""
-      data-drag-handle=""
-      className={cn("my-3 overflow-hidden rounded-lg border bg-card text-sm leading-normal", selected && "ring-2 ring-ring", className)}
-    >
-      {children}
-    </NodeViewWrapper>
-  )
-}
-
-/** The grey row at a block's foot: its own controls, and the bin last. */
-function BlockFoot({ label, onRemove, children }: { label: string; onRemove: () => void; children?: React.ReactNode }) {
-  return (
-    <div contentEditable={false} className="flex min-h-10 flex-wrap items-center gap-2 border-t bg-muted/40 px-2 py-1">
-      {children}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" aria-label={label} onClick={onRemove}>
-            <Trash2Icon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-    </div>
-  )
-}
-
-function Kind({ children }: { children: React.ReactNode }) {
-  return <span className="px-1 text-xs text-muted-foreground">{children}</span>
-}
 
 // Listing card
 
@@ -815,6 +747,7 @@ const postTable = [
 
 export const POST_NODES = [
   ListingCard,
+  PersonCardNode,
   PostImage,
   PostGallery,
   PostVideo,

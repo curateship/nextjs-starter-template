@@ -3,11 +3,19 @@ import { and, eq } from "drizzle-orm"
 import {
   parseListingBadgeSize,
   parseListingBadgeTheme,
+  renderBadgeHtml,
   renderListingBadgeHtml,
   type ListingBadgeData,
 } from "@/lib/directory/listing-badge"
+import { personFullName, personInitials } from "@/lib/directory-people/person-fields"
+import { photoFocusStyle } from "@/lib/directory-people/person-photo"
+import { INITIALS_COLORS } from "@/lib/directory-people/person-share-image"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { db, type CustomShellDb } from "@/server/db"
+import { listedPeopleOnSite, peopleArePublic } from "@/server/directory-people/access"
+import { readPeople } from "@/server/directory-people/people"
+import { directoryPeople } from "@/server/directory-people/schema"
+import { readPeopleSettings } from "@/server/directory-people/settings"
 import { awardBadgeLabel } from "@/server/directory/awards"
 import { directoryListings } from "@/server/directory/schema"
 import { directorySettingsFor } from "@/server/directory/settings"
@@ -77,18 +85,40 @@ export async function listingBadgeResponse(input: {
   database?: CustomShellDb
   limit?: typeof enforceRateLimit
 }) {
-  if (!input.site) return notFound()
-
+  const { site } = input
   const database = input.database ?? db
-  const settings = await directorySettingsFor(input.site.id, database)
-  if (!settings.badgesEnabled) return notFound()
+  if (!site || !(await directorySettingsFor(site.id, database)).badgesEnabled) return notFound()
+  return limitedBadge({ ...input, siteId: site.id }, async () => {
+    const listing = await publishedBadgeListing(site.id, input.listingId, database)
+    if (!listing) return null
 
+    const url = new URL(input.request.url)
+    // A Winner or Finalist line, only for a badge this listing really won on
+    // this site; any other value draws the plain badge.
+    const awardId = url.searchParams.get("award")
+    const award =
+      awardId && UUID.test(awardId) ? await awardBadgeLabel(site.id, input.listingId, awardId, database) : null
+    return renderListingBadgeHtml({
+      siteName: site.name,
+      listing,
+      size: parseListingBadgeSize(url.searchParams.get("size")),
+      theme: parseListingBadgeTheme(url.searchParams.get("theme")),
+      award,
+    })
+  })
+}
+
+/** One badge's answer: counted, then drawn, or not found. A person's badge shares the count. */
+async function limitedBadge(
+  input: { siteId: string; requestAddress: string; database?: CustomShellDb; limit?: typeof enforceRateLimit },
+  draw: () => Promise<string | null>
+) {
   const limit = input.limit ?? enforceRateLimit
   try {
     await limit(
-      `directory-listing-badge:${input.site.id}:${input.requestAddress}`,
+      `directory-listing-badge:${input.siteId}:${input.requestAddress}`,
       { maxAttempts: 120, windowSeconds: 60 },
-      database
+      input.database ?? db
     )
   } catch (error) {
     if (error instanceof Error && error.message === "RATE_LIMITED") {
@@ -99,28 +129,42 @@ export async function listingBadgeResponse(input: {
     throw error
   }
 
-  const listing = await publishedBadgeListing(
-    input.site.id,
-    input.listingId,
-    database
-  )
-  if (!listing) return notFound()
+  const html = await draw()
+  return html === null ? notFound() : response(html, 200, LISTING_BADGE_CACHE)
+}
 
-  const url = new URL(input.request.url)
-  // A Winner or Finalist line, only for a badge this listing really won on
-  // this site; any other value draws the plain badge.
-  const awardId = url.searchParams.get("award")
-  const award =
-    awardId && UUID.test(awardId) ? await awardBadgeLabel(input.site.id, input.listingId, awardId, database) : null
-  const html = renderListingBadgeHtml({
-    siteName: input.site.name,
-    listing,
-    size: parseListingBadgeSize(url.searchParams.get("size")),
-    theme: parseListingBadgeTheme(url.searchParams.get("theme")),
-    award,
+/**
+ * A person's badge for their own website (task people/01, Part 56): published
+ * only, while the site offers them and the People page is open to everyone.
+ */
+export async function personBadgeResponse(input: {
+  request: Request
+  site: BadgeSite | null
+  personId: string
+  requestAddress: string
+  database?: CustomShellDb
+  limit?: typeof enforceRateLimit
+}) {
+  const { site, personId } = input
+  const database = input.database ?? db
+  if (!site || !UUID.test(personId)) return notFound()
+  const [settings, open] = await Promise.all([readPeopleSettings(site.id, database), peopleArePublic(site.id, database)])
+  if (!settings.badges || !open) return notFound()
+  return limitedBadge({ ...input, siteId: site.id }, async () => {
+    const [person] = await readPeople(and(listedPeopleOnSite(site.id), eq(directoryPeople.id, personId)), database, { limit: 1 })
+    if (!person) return null
+    const { back, letters } = INITIALS_COLORS[person.roles[0]?.color ?? "slate"]
+    return renderBadgeHtml({
+      siteName: site.name,
+      title: personFullName(person),
+      image: person.photo,
+      imagePosition: photoFocusStyle(person.photoFocus).objectPosition,
+      placeholder: { text: personInitials(person), back, letters },
+      href: `/people/${encodeURIComponent(person.slug)}`,
+      size: "badge",
+      theme: parseListingBadgeTheme(new URL(input.request.url).searchParams.get("theme")),
+    })
   })
-
-  return response(html, 200, LISTING_BADGE_CACHE)
 }
 
 export function listingBadgeUnavailableResponse() {

@@ -82,19 +82,21 @@ export function buildListingBadgeSnippet(input: {
   theme: ListingBadgeTheme
   awardId?: string
 }) {
-  const dimensions = LISTING_BADGE_SIZES[input.size]
-  const origin = input.origin.replace(/\/$/, "")
-  const src = `${origin}${listingBadgePath(input.listingId, input.size, input.theme, input.awardId)}`
-
-  return `<iframe src="${escapeHtml(src)}" width="${dimensions.width}" height="${dimensions.height}" style="border:0;overflow:hidden" loading="lazy" title="${escapeHtml(`${input.listingTitle} on ${input.siteName}`)}"></iframe>`
+  return badgeSnippet({
+    origin: input.origin,
+    path: listingBadgePath(input.listingId, input.size, input.theme, input.awardId),
+    title: `${input.listingTitle} on ${input.siteName}`,
+    size: input.size,
+  })
 }
 
-/**
- * A complete document with no script, font, cookie or tracking request.
- *
- * Ratings are deliberately absent: the ratings task has not shipped in this
- * app, so there is no honest value to show yet.
- */
+/** The code somebody pastes into their own website, for a listing's badge and for a person's. */
+export function badgeSnippet(input: { origin: string; path: string; title: string; size: ListingBadgeSize }) {
+  const { width, height } = LISTING_BADGE_SIZES[input.size]
+  const src = `${input.origin.replace(/\/$/, "")}${input.path}`
+  return `<iframe src="${escapeHtml(src)}" width="${width}" height="${height}" style="border:0;overflow:hidden" loading="lazy" title="${escapeHtml(input.title)}"></iframe>`
+}
+
 export function renderListingBadgeHtml(input: {
   siteName: string
   listing: ListingBadgeData
@@ -103,14 +105,43 @@ export function renderListingBadgeHtml(input: {
   /** "Winner, Best patio 2026", a line between the name and the site's. */
   award?: string | null
 }) {
-  const { listing, siteName, size } = input
+  const { listing, ...rest } = input
+  return renderBadgeHtml({
+    ...rest,
+    title: listing.title,
+    image: listing.featuredImage,
+    href: `/directory/${encodeURIComponent(listing.slug)}`,
+  })
+}
+
+/**
+ * A complete document with no script, font, cookie or tracking request.
+ *
+ * Ratings are deliberately absent: the ratings task has not shipped in this
+ * app, so there is no honest value to show yet.
+ */
+export function renderBadgeHtml(input: {
+  siteName: string
+  title: string
+  image: string
+  /** Which part of the picture stays in view, as `object-position` says it. The middle when left out. */
+  imagePosition?: string
+  /** What stands there with no picture: a person's initials on their role's colour. The title's first letter when left out. */
+  placeholder?: { text: string; back: string; letters: string }
+  /** The page it opens, on this site. */
+  href: string
+  size: ListingBadgeSize
+  theme: ListingBadgeTheme
+  award?: string | null
+}) {
+  const { siteName, size, href } = input
   const colours = BADGE_THEMES[input.theme]
-  const safeTitle = escapeHtml(listing.title)
+  const safeTitle = escapeHtml(input.title)
   const safeSite = escapeHtml(siteName)
-  const href = `/directory/${encodeURIComponent(listing.slug)}`
-  const photo = listing.featuredImage
-    ? `<img class="photo" src="${escapeHtml(listing.featuredImage)}" alt="">`
-    : `<span class="photo placeholder" aria-hidden="true">${escapeHtml(listing.title.slice(0, 1).toUpperCase())}</span>`
+  const stand = input.placeholder
+  const photo = input.image
+    ? `<img class="photo" src="${escapeHtml(input.image)}" alt=""${input.imagePosition ? ` style="object-position:${escapeHtml(input.imagePosition)}"` : ""}>`
+    : `<span class="photo placeholder" aria-hidden="true"${stand ? ` style="background:${stand.back};color:${stand.letters}"` : ""}>${escapeHtml(stand?.text ?? input.title.slice(0, 1).toUpperCase())}</span>`
 
   return `<!doctype html>
 <html lang="en">

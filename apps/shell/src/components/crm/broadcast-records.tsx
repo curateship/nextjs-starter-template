@@ -16,7 +16,7 @@ import { ActionRow, TextPickRow } from "@/components/crm/crm-record-menu"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickMenuRow, RowButton } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -274,7 +274,7 @@ function OpenBroadcast({
                 value: "general",
                 label: "General",
                 content: (
-                  <div className="grid gap-4 p-3">
+                  <div className="grid gap-3 p-3">
                     {editable ? (
                       <PickGroup title="Email">
                         <TextPickRow
@@ -360,18 +360,18 @@ function OpenBroadcast({
                       >
                         Make a copy
                       </ActionRow>
-                      <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                      <ActionRow
-                        destructive
-                        icon={<Trash2Icon className="size-4" />}
-                        onClick={() => {
-                          setMenuOpen(false)
-                          onDelete(broadcast)
-                        }}
-                      >
-                        Delete
-                      </ActionRow>
                     </div>
+                    <MenuRedLine />
+                    <ActionRow
+                      destructive
+                      icon={<Trash2Icon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onDelete(broadcast)
+                      }}
+                    >
+                      Delete
+                    </ActionRow>
                   </div>
                 ),
               },
@@ -573,7 +573,7 @@ export function TemplateRecord({
               value: "general",
               label: "General",
               content: (
-                <div className="grid gap-4 p-3">
+                <div className="grid gap-3 p-3">
                   <PickGroup title="Template">
                     <TextPickRow label="Name" value={name} onCommit={(next) => void rename(next)} />
                   </PickGroup>
@@ -592,18 +592,18 @@ export function TemplateRecord({
                     >
                       {template.isDefault ? "Stop being the default" : "Make default"}
                     </ActionRow>
-                    <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                    <ActionRow
-                      destructive
-                      icon={<Trash2Icon className="size-4" />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onDelete()
-                      }}
-                    >
-                      Delete
-                    </ActionRow>
                   </div>
+                  <MenuRedLine />
+                  <ActionRow
+                    destructive
+                    icon={<Trash2Icon className="size-4" />}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onDelete()
+                    }}
+                  >
+                    Delete
+                  </ActionRow>
                 </div>
               ),
             },

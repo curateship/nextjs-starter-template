@@ -24,6 +24,7 @@ import {
   collapseStorageKey,
   useRememberedCollapse,
 } from "@/lib/remembered-choice"
+import { dotsMenuLook } from "@/lib/layout/dots-menu-look"
 import { cn } from "@/lib/utils"
 
 /**
@@ -314,7 +315,7 @@ export function BlockCard({
                   <EllipsisVerticalIcon className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuContent align="end" className={cn(dotsMenuLook, "w-max max-w-72 min-w-44")}>
                 {reorder && menu?.some((item) => item.sortKey) ? (
                   <SortableMenuRows items={menu.filter((item) => item.sortKey)} onReorder={reorder} />
                 ) : null}

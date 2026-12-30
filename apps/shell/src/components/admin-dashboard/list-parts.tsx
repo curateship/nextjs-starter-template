@@ -61,7 +61,7 @@ export function MenuActionRow({
       variant="ghost"
       disabled={disabled}
       className={cn(
-        "w-full justify-start gap-2 px-2 font-normal [&_svg]:size-4",
+        "w-full justify-start gap-2 px-2 text-[13px] font-normal [&_svg]:size-4",
         destructive && "text-destructive hover:text-destructive"
       )}
       onClick={onClick}

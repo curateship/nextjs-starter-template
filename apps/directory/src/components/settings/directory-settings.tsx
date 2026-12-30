@@ -3,6 +3,7 @@ import { Loader2Icon } from "lucide-react"
 
 import { CategoryPicker } from "@/components/directory/category-picker"
 import { PostSettingsCards } from "@/components/posts/post-settings-cards"
+import { PeopleSettingsCard } from "@/components/directory-people/people-settings-card"
 import { RealEstateSettingsCard } from "@/components/real-estate/real-estate-settings-card"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { CollapsibleSettingsSection } from "@/components/directory/collapsible-settings-section"
@@ -758,12 +759,14 @@ export function DirectorySettings() {
         />
       </CollapsibleSettingsCard>
 
+      <PeopleSettingsCard />
+
       <RealEstateSettingsCard />
 
       <CollapsibleSettingsCard
         storageId="directory-cache"
         title="Every public page"
-        description="This site's public pages are remembered for two minutes at a time so a busy page is not rebuilt for every visitor. Saving a listing, an event, a deal, a job, a post or a home page row already forgets them."
+        description="This site's public pages are remembered for two minutes at a time so a busy page is not rebuilt for every visitor. Saving a listing, a person, an event, a deal, a job, a post or a home page row already forgets them."
       >
         <Button
           type="button"

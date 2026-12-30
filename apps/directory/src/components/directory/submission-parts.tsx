@@ -96,8 +96,8 @@ export function SubmissionDetail({
   contact?: boolean
 }) {
   return (
-    <div className="grid gap-1">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+    <div className="grid gap-0.5">
+      <span className="text-sm text-muted-foreground">{label}</span>
       {multiline || !value ? (
         <p
           className={`text-sm ${multiline ? "whitespace-pre-wrap" : "truncate"} ${

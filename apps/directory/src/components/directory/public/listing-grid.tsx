@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import { MapPinIcon, TagIcon } from "lucide-react"
 
+import { ListingFaces } from "@/components/directory-people/public/listing-faces"
 import { ClaimedBadge } from "@/components/directory/public/claimed-badge"
 import { FeaturedBadge } from "@/components/directory/public/featured-badge"
 import { SaveDropdown } from "@/components/directory/public/save-dropdown"
@@ -247,6 +248,9 @@ export function ListingCard({
             {listing.metaDescription}
           </p>
         ) : null}
+        {/* Why this place is in a search for a person's name. */}
+        {listing.worksHere ? <p className="text-sm font-medium wrap-break-word">{listing.worksHere}</p> : null}
+        {listing.faces?.length ? <ListingFaces faces={listing.faces} more={listing.morePeople ?? 0} /> : null}
       </CardContent>
       {hasFooter ? (
         <CardFooter className="flex-col items-start gap-2 bg-transparent">

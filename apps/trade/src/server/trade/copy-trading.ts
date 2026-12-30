@@ -838,7 +838,13 @@ export async function loadCopyAdmin(): Promise<CopyAdmin> {
   return { config: await loadCopyConfig(), builderAddress: builderAddress(), traders }
 }
 
-export async function saveCopyConfig(input: CopyConfig): Promise<void> {
+/**
+ * Without `realMoney` the switch stays as it is saved. A page left open since
+ * before somebody switched it off must not switch it on with a new fee.
+ */
+export async function saveCopyConfig(
+  input: Omit<CopyConfig, "realMoney"> & { realMoney?: boolean }
+): Promise<void> {
   if (
     !Number.isFinite(input.feeRate) ||
     input.feeRate < 0 ||

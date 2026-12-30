@@ -67,7 +67,13 @@ function PostRoute() {
         })}
       />
       {/* Keyed, so going from one post to the next starts at its own state. */}
-      <PostPage key={post.id} page={page} signUp={page.signUp} editButton={<EditPostButton href={page.editUrl} />} />
+      <PostPage
+        key={post.id}
+        page={page}
+        signUp={page.signUp}
+        people={page.people}
+        editButton={<EditPostButton href={page.editUrl} />}
+      />
     </>
   )
 }

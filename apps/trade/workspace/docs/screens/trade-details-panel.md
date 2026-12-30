@@ -136,11 +136,12 @@ to the trader's page.
 ## The buttons
 
 - **A position's footer:** two buttons and nothing else, Close trade (the
-  row's own close window; Sell all for a coin owned outright) and Close all
+  same close dropdown as the row's X; Sell all for a coin owned outright) and Close all
   trades (the same Close all list as the middle header's ⋮), side by side with
   room and one under the other without (Tyler, 11 Nov 2026: "The footer should
   only have 2 buttons with icon [Close trade] [Close all trades]"). Add to
-  position, Stop and target and Share as a picture are in the ⋮.
+  position, Stop and exit and Share as a picture are in the ⋮. Stop and exit
+  opens as a dropdown under the ⋮.
 - **A greyed button says why.** One order at a time goes to the exchange, so
   while one is on its way the footer buttons, the header's icon buttons and
   the ⋮ rows are greyed. Hovering one, or reaching it with Tab, says "Waiting

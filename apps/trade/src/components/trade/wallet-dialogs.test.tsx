@@ -4,10 +4,10 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
-  AddWalletDialog,
-  WalletSettingsDialog,
+  AddWalletView,
+  EditWalletView,
 } from "@/components/trade/wallet-dialogs"
-import { createWallet, updateWallet } from "@/lib/api/trade/wallets"
+import { createWallet, deleteWallet, updateWallet } from "@/lib/api/trade/wallets"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import type { TradeWallet } from "@/lib/trade/wallets"
 
@@ -70,6 +70,7 @@ let root: Root
 let host: HTMLDivElement
 const onClose = vi.fn()
 const onChanged = vi.fn()
+const onDeleted = vi.fn()
 beforeEach(() => {
   ;(
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -88,10 +89,11 @@ async function render(current = wallet) {
   await act(async () =>
     root.render(
       <TooltipProvider>
-        <WalletSettingsDialog
+        <EditWalletView
           wallet={current}
           active
           onClose={onClose}
+          onDeleted={onDeleted}
           onChanged={onChanged}
           onUse={vi.fn()}
         />
@@ -160,7 +162,7 @@ it.each([
   expect(showErrorToast).toHaveBeenCalledOnce()
   expect(onClose).not.toHaveBeenCalled()
 })
-it("preserves the fields and keeps the window open after a failed save", async () => {
+it("preserves the fields and stays on the view after a failed save", async () => {
   vi.mocked(updateWallet).mockRejectedValueOnce(new Error("offline"))
   await render()
   await enter("wallet-warning-usd", "50")
@@ -206,7 +208,7 @@ it("keeps the withdrawal warning visible after replacing a key, without exposing
 })
 
 it.each(["can-withdraw", "unknown"] as const)(
-  "shows the saved %s result in the add dialog",
+  "shows the saved %s result after adding a wallet",
   async (keyPermission) => {
     const added = vi.fn()
     vi.mocked(createWallet).mockResolvedValue({
@@ -221,9 +223,8 @@ it.each(["can-withdraw", "unknown"] as const)(
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <AddWalletDialog
+          <AddWalletView
             protocol="kucoin"
-            open
             onClose={onClose}
             onAdded={added}
           />
@@ -251,3 +252,21 @@ it.each(["can-withdraw", "unknown"] as const)(
     expect(createWallet).toHaveBeenCalledOnce()
   }
 )
+
+it("asks in its own window before deleting, then leaves for the list", async () => {
+  vi.mocked(deleteWallet).mockResolvedValue({ deleted: true } as never)
+  await render()
+  const click = (text: string) =>
+    act(async () =>
+      [...document.querySelectorAll("button")]
+        .find((button) => button.textContent === text)!
+        .click()
+    )
+  await click("Delete")
+  expect(deleteWallet).not.toHaveBeenCalled()
+  expect(document.body.textContent).toContain('Delete "Practice"?')
+  await click("Delete wallet")
+  expect(deleteWallet).toHaveBeenCalledWith("paper")
+  expect(onDeleted).toHaveBeenCalledOnce()
+  expect(onClose).not.toHaveBeenCalled()
+})

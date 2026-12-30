@@ -7,11 +7,14 @@ import type * as React from "react"
  * how shell does it"). The shell keeps its own private; these are copied
  * from Promo's (`apps/promo/src/components/dashboard-page/detail-rows.tsx`)
  * for the Listings dashboard's records, never an edit of the shell's file.
+ * A value is plain weight, as a record's own lines are, where the shell's is
+ * a little heavier (Tyler, 30 Dec 2026: "the spacing and font is all
+ * different size").
  */
 
 /** A card's list of facts. */
 export function DetailRows({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-2">{children}</div>
+  return <div className="@container/details grid gap-2">{children}</div>
 }
 
 /** A line of muted words in a card. */
@@ -21,8 +24,8 @@ export function DetailNote({ children }: { children: React.ReactNode }) {
 
 /**
  * A label and its value on one line, the way a spec sheet reads. The panel
- * opens narrow, so a value with no room beside its label goes under it
- * rather than past the panel's edge.
+ * opens narrow, and there every value sits under its label from the left, as a
+ * record's own lines do (`property-rows.tsx`, at the same width).
  *
  * `multiline` is for free text somebody wrote, such as why a placement was
  * revoked or the link a claimant gave: it goes under the label and wraps in
@@ -38,12 +41,12 @@ export function DetailRow({
   multiline?: boolean
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
+    <div className="grid min-w-0 gap-x-4 gap-y-0.5 @[17.5rem]/details:flex @[17.5rem]/details:flex-wrap @[17.5rem]/details:items-center @[17.5rem]/details:justify-between">
       <span className="min-w-0 text-sm text-muted-foreground">{label}</span>
       {multiline ? (
-        <span className="min-w-0 basis-full text-sm font-medium whitespace-pre-wrap wrap-anywhere">{value}</span>
+        <span className="min-w-0 basis-full text-sm whitespace-pre-wrap wrap-anywhere">{value}</span>
       ) : (
-        <span className="ml-auto min-w-0 max-w-full truncate text-right text-sm font-medium">{value}</span>
+        <span className="min-w-0 max-w-full truncate text-sm @[17.5rem]/details:ml-auto @[17.5rem]/details:text-right">{value}</span>
       )}
     </div>
   )

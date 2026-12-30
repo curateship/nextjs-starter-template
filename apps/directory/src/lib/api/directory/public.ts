@@ -5,6 +5,7 @@ import {
   DIRECTORY_SORTS,
   DIRECTORY_SUGGESTION_FESTIVAL_LIMIT,
   DIRECTORY_SUGGESTION_JOB_LIMIT,
+  DIRECTORY_SUGGESTION_PEOPLE_LIMIT,
   DIRECTORY_SUGGESTION_PROPERTY_LIMIT,
   type DirectorySort,
   type DirectorySuggestions,
@@ -32,6 +33,7 @@ import {
   type PublicListingPage,
 } from "@/server/directory/public"
 import type { DirectoryFrontPageAnswer } from "@/lib/directory/front-page"
+import { linkNames } from "@/lib/directory-people/name-links"
 import { RECENTLY_VIEWED_KEPT } from "@/lib/directory/recently-viewed"
 import {
   DIRECTORY_DEAL_FILTERS,
@@ -64,7 +66,20 @@ import { postSuggestions } from "@/server/posts/public"
 import { realEstateAccessFor, type PublicRealEstateCard } from "@/server/real-estate/public"
 import { newestRealEstateCards, readRealEstateSuggestions } from "@/server/real-estate/public-lists"
 
+import { peopleViewFor } from "@/server/directory-people/access"
+import {
+  namesAtListing,
+  peopleAtListing,
+  peopleInCategory,
+  readPeopleSuggestions,
+  type PeopleRow,
+  type StyledPeople,
+} from "@/server/directory-people/public-lists"
+import { withPeopleOnCards, type PersonFace } from "@/server/directory-people/works-here"
+
 import { createErrorMessage } from "../error-message"
+
+export type { PeopleRow, PersonFace }
 
 /**
  * The visitor-facing directory's three doors.
@@ -142,8 +157,10 @@ const readDirectoryBrowseFn = createServerFn({ method: "GET" })
     const site = await visitorSite()
     if (!site) return null
 
+    const people = Boolean(await peopleViewFor(site.id, someoneIsSignedIn))
     const browse = await readPublicBrowse(site, {
       search: data.search,
+      people,
       // Read again on the server rather than trusted from the address: this
       // endpoint is a door of its own and anybody may knock on it.
       categories: readDirectoryCategories(data.category),
@@ -161,9 +178,13 @@ const readDirectoryBrowseFn = createServerFn({ method: "GET" })
     const dealsNow = browse.listings.length
       ? await dealsClockFor(site.id, someoneIsSignedIn)
       : null
+    const [tagged, listings] = await Promise.all([
+      withDealTags(site.id, browse.listings, dealsNow),
+      withPeopleOnCards(site.id, browse.listings, { open: people, faces: true, search: data.search }),
+    ])
     return {
       ...browse,
-      listings: await withDealTags(site.id, browse.listings, dealsNow),
+      listings: listings.map((listing, index) => ({ ...listing, dealHeadline: tagged[index]!.dealHeadline })),
     }
   })
 
@@ -221,8 +242,10 @@ const readDirectoryMapFn = createServerFn({ method: "GET" })
     // map, which is the same map that address showed before deals existed.
     const dealsNow = await dealsClockFor(site.id, someoneIsSignedIn)
 
+    const people = Boolean(await peopleViewFor(site.id, someoneIsSignedIn))
     const map = await readDirectoryMap(site, {
       search: data.search,
+      people,
       categories: readDirectoryCategories(data.category),
       minRating: readDirectoryMinRating(data.minRating),
       fields: readDirectoryFieldFilters(data.filter),
@@ -240,7 +263,11 @@ const readDirectoryMapFn = createServerFn({ method: "GET" })
     return {
       ...map,
       dealsSwitch: Boolean(dealsNow),
-      pins: await withDealTags(site.id, map.pins, dealsNow),
+      pins: await withPeopleOnCards(site.id, await withDealTags(site.id, map.pins, dealsNow), {
+        open: people && Boolean(data.search),
+        faces: false,
+        search: data.search,
+      }),
     }
   })
 
@@ -289,19 +316,21 @@ const readDirectorySuggestionsFn = createServerFn({ method: "GET" })
       return nothing
     }
 
-    const [directory, events, festivals, posts, jobs, properties] = await Promise.all([
-      readDirectorySuggestions(site.id, data.query),
+    const withPeople = Boolean(await peopleViewFor(site.id, someoneIsSignedIn))
+    const [directory, people, events, festivals, posts, jobs, properties] = await Promise.all([
+      readDirectorySuggestions(site.id, data.query, undefined, withPeople),
+      withPeople ? readPeopleSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_PEOPLE_LIMIT) : [],
       readEventSuggestions(site.id, data.query, new Date()),
       readFestivalSuggestions(site.id, data.query, new Date(), DIRECTORY_SUGGESTION_FESTIVAL_LIMIT),
       postSuggestions(site.id, data.query),
       readJobSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_JOB_LIMIT),
       readRealEstateSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_PROPERTY_LIMIT),
     ])
-    return { ...directory, events, festivals, posts, jobs, properties }
+    return { ...directory, people, events, festivals, posts, jobs, properties }
   })
 
 /**
- * The few listings, categories, events, festivals, posts, jobs and properties the
+ * The few listings, categories, people, events, festivals, posts, jobs and properties the
  * search box offers as somebody types.
  */
 export function loadDirectorySuggestions(query: string) {
@@ -409,6 +438,8 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
           awards: ListingAwardBadge[]
           /** "For sale and for rent": its newest properties, or null while Real estate is closed to this visitor. */
           propertiesHere: ListingRealEstate | null
+          /** "People": who is there, or null while the People page is closed to this visitor. */
+          peopleHere: PeopleRow | null
         })
       | null
     > => {
@@ -421,10 +452,21 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
       // with nothing personal in it.
       const viewer = await findCurrentUser().catch(() => null)
 
-      const page = await readPublicListing(site, data.slug, {
+      const found = await readPublicListing(site, data.slug, {
         viewerId: viewer?.id ?? null,
       })
-      if (!page) return null
+      if (!found) return null
+      // Who is there, and their names in the write-up as links (task
+      // people/01, Parts 8 and 42), read after the listing's cache because the
+      // People page has a switch of its own.
+      const peopleView = await peopleViewFor(site.id, async () => Boolean(viewer))
+      const [peopleHere, names] = peopleView
+        ? await Promise.all([
+            peopleAtListing(site.id, found.listing.id, peopleView),
+            namesAtListing(site.id, found.listing.id),
+          ])
+        : [null, []]
+      const page = { ...found, peopleHere, listing: { ...found.listing, body: linkNames(found.listing.body, names) } }
       // Read after the listing's cache, so a badge shows the moment voting
       // closes rather than when the cache runs out.
       const awards = await listingAwardBadges(site.id, page.listing.id)
@@ -521,6 +563,8 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
           categoryDeals: ListedDeal[]
           /** More are live than the page shows, so it links to the rest. */
           moreCategoryDeals: boolean
+          /** Who is at its listings, on its first page only. Null while the People page is closed to this visitor. */
+          peopleHere: (PeopleRow & StyledPeople) | null
         })
       | null
     > => {
@@ -550,9 +594,18 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
             categoryDealsNow
           )
         : []
+      const peopleView = await peopleViewFor(site.id, someoneIsSignedIn)
+      const [listings, peopleHere] = await Promise.all([
+        withPeopleOnCards(site.id, await withDealTags(site.id, cached.listings, dealsNow), {
+          open: Boolean(peopleView),
+          faces: true,
+        }),
+        peopleView && (data.page ?? 1) === 1 ? peopleInCategory(site.id, cached.category.id, peopleView) : null,
+      ])
       const page = {
         ...cached,
-        listings: await withDealTags(site.id, cached.listings, dealsNow),
+        listings,
+        peopleHere,
         categoryDeals: dealsRead.slice(0, DEALS_ON_A_CATEGORY),
         moreCategoryDeals: dealsRead.length > DEALS_ON_A_CATEGORY,
       }

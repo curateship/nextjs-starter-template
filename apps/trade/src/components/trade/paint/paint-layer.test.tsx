@@ -92,6 +92,7 @@ async function draw({
   gridStopDrawingIds,
   wide = true,
   lineAlertsPaused = false,
+  onResumeLineAlerts,
   onCreate = vi.fn<(shape: DrawingShape) => void>(),
   onMove = vi.fn<
     (id: string, shape: DrawingShape, currentPrice: number | null) => void
@@ -111,6 +112,7 @@ async function draw({
   watchLiveBars?: (onBar: (bar: (typeof candles)[number]) => void) => () => void
   wide?: boolean
   lineAlertsPaused?: boolean
+  onResumeLineAlerts?: () => void
   onCreate?: (shape: DrawingShape) => void
   onMove?: (
     id: string,
@@ -144,6 +146,7 @@ async function draw({
         onAlertOpen={onAlertOpen}
         wide={wide}
         lineAlertsPaused={lineAlertsPaused}
+        onResumeLineAlerts={onResumeLineAlerts}
         extendNewLines={extendNewLines}
         onExtendPreference={onExtendPreference}
         codePoints={codePoints}
@@ -1307,6 +1310,13 @@ describe("the break buffer on a line's alert", () => {
     await act(async () => typeInto(field, "abc"))
     expect(field.getAttribute("aria-invalid")).toBe("true")
     expect(readout()).toBe("")
+    // Its card can't be folded over it.
+    await act(async () =>
+      document
+        .querySelector<HTMLElement>('[aria-label="Hide When it fires"]')!
+        .click()
+    )
+    expect(field.isConnected).toBe(true)
 
     await act(async () => {
       field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
@@ -1333,23 +1343,30 @@ describe("the master switch in Settings", () => {
     alert: null,
   }
 
-  it("says the alerts are paused, over the line's own switch", async () => {
+  it("offers the switch for every line, over the line's own", async () => {
+    const resume = vi.fn()
     await draw({
       tool: null,
       drawings: [line],
       selectedId: line.id,
       onSetAlert: vi.fn(),
       lineAlertsPaused: true,
+      onResumeLineAlerts: resume,
     })
     await act(async () => {
       lineBody().dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
     })
-    expect(document.body.textContent).toContain("Paused in Settings")
+    const every = document.getElementById("line-alert-line-1-every")!
+    expect(document.querySelector(`label[for="${every.id}"]`)?.textContent).toBe(
+      "Line alerts, every line"
+    )
+    await act(async () => every.click())
+    expect(resume).toHaveBeenCalledOnce()
     // The line's own switch still works; pausing is not switching off.
     expect(document.getElementById("line-alert-line-1")).not.toBeNull()
   })
 
-  it("says nothing about Settings while the alerts are watched", async () => {
+  it("leaves that switch out while the alerts are watched", async () => {
     await draw({
       tool: null,
       drawings: [line],
@@ -1359,7 +1376,7 @@ describe("the master switch in Settings", () => {
     await act(async () => {
       lineBody().dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
     })
-    expect(document.body.textContent).not.toContain("Paused in Settings")
+    expect(document.getElementById("line-alert-line-1-every")).toBeNull()
   })
 })
 

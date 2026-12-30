@@ -186,8 +186,8 @@ describe("the Solana list", () => {
     expect(text).toContain("Suspicious")
     expect(text).toContain("Unverified")
     // One badge per warned coin, none on the verified ones.
-    const badges = [...host.querySelectorAll("span[title]")].filter((one) =>
-      /vouched|audit/.test(one.getAttribute("title") ?? "")
+    const badges = [...host.querySelectorAll(".sr-only")].filter((one) =>
+      /vouched|audit/.test(one.textContent ?? "")
     )
     expect(badges).toHaveLength(
       rows.filter((row) => row.caution !== null).length

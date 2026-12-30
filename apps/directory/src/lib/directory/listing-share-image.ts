@@ -24,7 +24,7 @@ type ListingShareImageVersionInput = ListingShareImageInput & {
   updatedAt: Date | string
 }
 
-function cleanText(value: string): string {
+export function shareImageText(value: string): string {
   return Array.from(value, (character) => {
     const code = character.codePointAt(0) ?? 0
     return code < 32 || code === 127 ? " " : character
@@ -34,7 +34,7 @@ function cleanText(value: string): string {
     .trim()
 }
 
-function escapeXml(value: string): string {
+export function escapeXml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -59,7 +59,7 @@ function shorten(line: string, maximum: number): string {
 
 function wrapText(text: string, fontSize: number, maximumLines: number) {
   const maximum = maximumCharacters(fontSize)
-  const words = cleanText(text)
+  const words = shareImageText(text)
     .split(" ")
     .flatMap((word) => {
       if (word.length <= maximum) return [word]
@@ -95,10 +95,10 @@ function wrapText(text: string, fontSize: number, maximumLines: number) {
 
 /** A fixed 1200 × 630 share card, built from text only. */
 export function renderListingShareImage(input: ListingShareImageInput): string {
-  const siteName = cleanText(input.siteName)
+  const siteName = shareImageText(input.siteName)
   const siteLabel = shorten(siteName, maximumCharacters(SITE_NAME_FONT_SIZE))
-  const title = cleanText(input.title) || siteName
-  const kicker = cleanText(input.kicker ?? "")
+  const title = shareImageText(input.title) || siteName
+  const kicker = shareImageText(input.kicker ?? "")
   const accent = /^#[0-9a-f]{6}$/i.test(input.accentColor)
     ? input.accentColor
     : "#2563eb"

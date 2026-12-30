@@ -19,7 +19,13 @@ import {
   ChartTakeProfit,
   type ChartTakeProfitState,
 } from "@/components/trade/chart-take-profit"
-import { ClosePositionDialog } from "@/components/trade/close-position-dialog"
+import { ClosePositionView } from "@/components/trade/close-position-dialog"
+import { DropdownAt } from "@/components/trade/dropdown-view"
+import {
+  useDropdownAt,
+  type ShownAt,
+  type ShownView,
+} from "@/components/trade/use-dropdown-at"
 import { IndicatorLayer } from "@/components/trade/indicator-layer"
 import { MeasureLayer } from "@/components/trade/measure-layer"
 import { OrderEditWindow } from "@/components/trade/order-edit-window"
@@ -498,6 +504,7 @@ export function ChartPanel({
   initialDrawings,
   onDrawingAlertChange,
   lineAlertsPaused = false,
+  onResumeLineAlerts,
   onExtendPreference,
   onBufferPreference,
   onAlertPreference,
@@ -527,6 +534,7 @@ export function ChartPanel({
   rulesSlots = NO_RULES_SLOTS,
   rulesCard = false,
   onEditRule,
+  onSwitchRuleOn,
 }: {
   selectedKey: string | null
   /**
@@ -561,6 +569,8 @@ export function ChartPanel({
   onDrawingAlertChange?: () => void
   /** The master switch in Settings is off, which the line's window says. */
   lineAlertsPaused?: boolean
+  /** The Line alerts switch in that window: every line is watched again. */
+  onResumeLineAlerts?: () => void
   /** The Continuous line switch was flipped: remember it for the next line. */
   onExtendPreference?: (on: boolean) => void
   /** A break buffer saved on one line: remember it for the next line. */
@@ -655,6 +665,8 @@ export function ChartPanel({
   rulesCard?: boolean
   /** The Rules box's cog: opens that rule's settings window. */
   onEditRule?: (ruleId: string) => void
+  /** The Rules block's switches, shown while every rule is off. */
+  onSwitchRuleOn?: (ruleId: string) => void
 }) {
   const wide = useWideScreen()
   const barInterval = chartSourceInterval(interval)
@@ -884,12 +896,20 @@ export function ChartPanel({
     chartOpenedAtRef.current = Date.now()
   }, [selectedKey])
   // The position whose × on the Entry line was pressed. Closing costs real
-  // money, so it opens the same window the Positions table opens: how much to
+  // money, so it opens the same dropdown the Positions table opens: how much to
   // sell, and whether it goes at market or rests as a limit that follows the
   // price. The × used to raise a yes-or-no question that always sold all of
   // it at market (Tyler, 3 Oct 2026).
-  const [closingPosition, setClosingPosition] =
-    React.useState<TradePosition | null>(null)
+  const {
+    shown: closing,
+    show: showClosing,
+    viewRef: closingRef,
+  } = useDropdownAt<string>()
+  const askToClose = React.useCallback(
+    (position: TradePosition, button: Element) =>
+      showClosing(position.id, button),
+    [showClosing]
+  )
   const [arrowMenu, setArrowMenu] = React.useState<
     (ChartArrowMenuState & { history: RemovableTradeHistory }) | null
   >(null)
@@ -2427,6 +2447,7 @@ export function ChartPanel({
             onAlertOpen={onAlertOpen}
             wide={wide}
             lineAlertsPaused={lineAlertsPaused}
+            onResumeLineAlerts={onResumeLineAlerts}
             extendNewLines={options.extendTrendlines}
             onExtendPreference={onExtendPreference}
             codePoints={codePoints}
@@ -2491,7 +2512,7 @@ export function ChartPanel({
           positions={linePositions}
           alerts={priceAlerts}
           feesPaidFor={feesPaidForPosition}
-          onClosePosition={setClosingPosition}
+          onClosePosition={askToClose}
           orders={looseOrders}
           walletName={walletNameOf}
           onMoveOrder={onMoveOrder}
@@ -2595,6 +2616,7 @@ export function ChartPanel({
       paintTool,
       onAlertOpen,
       lineAlertsPaused,
+      onResumeLineAlerts,
       options.extendTrendlines,
       onExtendPreference,
       wide,
@@ -2619,6 +2641,7 @@ export function ChartPanel({
       onClearOrderStop,
       onClearOrderTarget,
       onEditOrder,
+      askToClose,
       entryBadgeOf,
       dragBrackets,
       readSurface,
@@ -2789,6 +2812,7 @@ export function ChartPanel({
               holdings={ruleHoldings}
               factsFor={ruleFacts}
               onEditRule={onEditRule}
+              onSwitchRuleOn={onSwitchRuleOn}
               idleNote={rulesIdleNote}
               // The slot is the dashboard's Rules block, whose heading names it.
               bare
@@ -3219,27 +3243,22 @@ export function ChartPanel({
       {/* The × is only drawn on a position whose coin the chart is showing,
           so today's price is this chart's own: the live tick first, then the
           catalogue's price, then what it was bought at — the same chain the
-          Positions table walks, because the window turns that price into the
+          Positions table walks, because the dropdown turns that price into the
           dollars it offers to sell. */}
-      <ClosePositionDialog
-        position={closingPosition}
-        mark={
-          closingPosition
-            ? (liveMarkOf(closingPosition.marketKey) ??
-              (market?.key === closingPosition.marketKey
-                ? market.price
-                : null) ??
-              closingPosition.entryPx)
-            : 0
-        }
-        walletName={
-          closingPosition ? walletNameOf(closingPosition.walletId) : ""
-        }
-        busy={trading.busy}
-        onCloseAll={(position) => void trading.close(position)}
-        onClosePart={(position, ask) => void trading.closePart(position, ask)}
-        onDismiss={() => setClosingPosition(null)}
-      />
+      {closing ? (
+        <CloseFromChart
+          key={closing.nth}
+          closing={closing}
+          viewRef={closingRef}
+          trading={trading}
+          priceOf={(position) =>
+            liveMarkOf(position.marketKey) ??
+            (market?.key === position.marketKey ? market.price : null) ??
+            position.entryPx
+          }
+          walletNameOf={walletNameOf}
+        />
+      ) : null}
       <ConfirmDialog
         open={cancelGridFor !== null}
         onOpenChange={(open) => {
@@ -3357,4 +3376,42 @@ function barIndexAt(candles: readonly CandleBar[], at: number): number {
     else high = middle - 1
   }
   return low
+}
+
+/** The X on an Entry pill: the same dropdown as the X on a Positions row. */
+function CloseFromChart({
+  closing,
+  viewRef,
+  trading,
+  priceOf,
+  walletNameOf,
+}: {
+  closing: ShownAt<string>
+  viewRef: React.RefObject<ShownView | null>
+  trading: Trading
+  priceOf: (position: TradePosition) => number
+  walletNameOf: (walletId: string) => string
+}) {
+  // Read afresh every render, so a position its own stop has just closed takes
+  // the dropdown with it.
+  const position = trading.positions.find((one) => one.id === closing.what)
+  if (!position) return null
+  return (
+    <DropdownAt
+      spot={closing.spot}
+      viewRef={viewRef}
+      label={`${marketSymbol(position.marketKey)} position`}
+      onClose={closing.close}
+    >
+      <ClosePositionView
+        position={position}
+        mark={priceOf(position)}
+        walletName={walletNameOf(position.walletId)}
+        busy={trading.busy}
+        onCloseAll={(one) => void trading.close(one)}
+        onClosePart={(one, ask) => void trading.closePart(one, ask)}
+        onDismiss={closing.close}
+      />
+    </DropdownAt>
+  )
 }

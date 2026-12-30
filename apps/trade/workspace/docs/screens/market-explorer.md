@@ -19,7 +19,8 @@ Markets at `/admin/markets` compares mainnet markets across exchanges.
   your own amount shows only under Custom. It starts at the amount already set,
   so picking Custom changes no rows until a number is typed. A saved view with
   an amount of its own opens on Custom.
-- **Naming a view.** Save view ends with Create view, and Rename view with Save
+- **Naming a view.** Save view and Rename view open inside the View dropdown,
+  with a back arrow. Save view ends with Create view, and Rename view with Save
   changes. Enter does the same as either button. An empty name says "Type a
   name for the view." and a repeated one says "You already have a view with
   that name." The box stays red until the name changes.
@@ -30,9 +31,9 @@ Markets at `/admin/markets` compares mainnet markets across exchanges.
   not changed, and a view with Price switched off still has no price. The words
   beside a market move under its name, and a long exchange name takes a second
   line, because a phone has no hover to read the rest of it.
-- **The arrows beside each column in View** move it past the next column in the
-  list. The arrow that has nowhere to go is grey. The keyboard stays on the
-  same column after a move, also when its arrow has just turned grey.
+- **Columns are put in order by dragging the grip** beside each one in View.
+  For the keyboard, Space picks a column up, the arrows move it, Space drops it
+  and Escape puts it back.
 - **Lighter's markets show no kind.** Lighter does not say what any of its
   markets is, so Trade files them all as other. Its own protocol file says so,
   through `marketKinds: false`, and the page never checks the name. Ticking
@@ -40,8 +41,8 @@ Markets at `/admin/markets` compares mainnet markets across exchanges.
   gives no kind for its markets. Tick other to see them."
 - The header uses the same shared toolbar as Newsletter. The icon, title and
   count sit left; search, Filters and View sit right. Exchanges live in Filters.
-  View contains saved views, Table/Map, columns, grouping, live sorting,
-  arrival settings and feed status. Pin actions appear only after selecting
+  View has four cards that fold: Status, Saved views, Layout and Columns. Columns
+  starts shut because it is the longest. Pin actions appear only after selecting
   rows. The arrival strip appears only when it has arrivals to show.
 - Header and row checkboxes use the shared table's matching left inset.
 - The footer pages through 25, 50 or 100 results, starting at 50. Filters and
@@ -59,6 +60,14 @@ Markets at `/admin/markets` compares mainnet markets across exchanges.
 - A row opens the chart route supplied by the protocol contract. Venues without
   a chart route currently have a name without a link. The folder star uses the
   existing exchange-specific Fav and folder save paths.
+
+- **Status, in View,** holds what used to stand in the page: how many markets
+  are hidden and why, each exchange's feed, and Try again for one that failed.
+  Its heading and the View button are marked when an exchange needs a look.
+- **The smallest daily volume can be changed in Status.** It is the same account
+  setting as in Settings, Markets. Saving it loads every exchange again.
+- **Headings and badges explain themselves on hover and on keyboard focus**, in
+  the app's own tooltip.
 
 ## How the 5-second figures are worked out and why they are estimates
 

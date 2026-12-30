@@ -984,7 +984,7 @@ function vwapPaint(
   return paint
 }
 
-// --- The settings window -----------------------------------------------------
+// --- The settings in the menu ------------------------------------------------
 
 const DAY_KEYS = new Set(["dayStart", "startTime", "startZone", "stopAtClose"])
 /** What an automation's step lists. */
@@ -1159,10 +1159,8 @@ export function vwapNotes(
   loaded:
     | { status: "loading" }
     | { status: "failed" }
-    | { status: "ready"; candles: VwapCandles }
-    | null,
-  /** The lines the chart has already asked for candles for. */
-  asked: readonly VwapLineId[]
+    | { status: "ready"; candles: VwapCandles; from: number }
+    | null
 ): string[] {
   if (!TIMEFRAMES_WITH_VWAP.includes(interval)) {
     return [`VWAP isn't drawn on ${TIMEFRAME_NAMES[interval]} candles.`]
@@ -1200,9 +1198,6 @@ export function vwapNotes(
   }
   for (const line of on) {
     if (line === "rolling" || !vwapLineFits(settings, line, interval)) continue
-    // Saved candles only go back as far as the saved settings needed.
-    const saved = candles.source === "stored"
-    if (saved && !asked.includes(line)) continue
     const period = vwapPeriodAt(
       line,
       candles.through,
@@ -1210,6 +1205,12 @@ export function vwapNotes(
       candles.stock
     )
     if (period.start >= candles.loadedFrom) continue
+    // Just switched on, and its older candles are still on their way.
+    if (period.start < loaded.from) {
+      notes.push(`The ${names[line]} line's candles are still loading.`)
+      continue
+    }
+    const saved = candles.source === "stored"
     notes.push(
       `The ${names[line]} line can't be drawn yet: the first candle of this ${line} isn't loaded. ${saved ? "This market's candles start after it." : "This market has about 10 days of 15-minute candles."}`
     )

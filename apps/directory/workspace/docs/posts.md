@@ -73,6 +73,22 @@ what readers see.
   what an event may hold: the shell's written page, plus cards.
   `src/lib/posts/post-blocks.ts` adds the blocks only a post may hold.
 
+## Person cards
+
+"/" in the words has Person card, for somebody on the People page (Tyler's pick,
+29 Dec 2026).
+
+- **What is stored:** only the person's id. The card draws their photo, name and
+  role as they are when the page is read.
+- **When it is skipped:** a draft, somebody off the lists or deleted, or while the
+  People page is closed to the visitor. The editor says so on the card.
+- **On their page,** "Posts about Anna Lee" shows up to six published posts that
+  hold their card, newest first. `directory_post_people` keeps who is in each
+  post, so their page never opens every post's words. A change waiting for Update
+  doesn't count until it is updated.
+- **A template keeps no person cards,** as it keeps no listing cards.
+- **The link box** finds people and roles by name too.
+
 ## Featured posts
 
 Featured is a free editorial switch. Featured listings and events are bought

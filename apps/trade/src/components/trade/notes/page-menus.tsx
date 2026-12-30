@@ -1,12 +1,12 @@
 import * as React from "react"
 import {
   CheckIcon,
-  FolderIcon,
   PinIcon,
   PlusIcon,
 } from "lucide-react"
 
 import { WidgetSettings } from "@/components/shared/widgets/widget-menus"
+import { DropdownView } from "@/components/trade/dropdown-view"
 import { MenuRow } from "@/components/trade/middle-menu"
 import { PickGroup, PickMenuRow } from "@/components/trade/notes/pick-rows"
 import {
@@ -17,18 +17,12 @@ import {
 } from "@/components/shared/notes/page-rows"
 import { TabbedMenu, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import type {
-  MarketFolder,
-  MarketFolderActions,
+import {
+  foldersInOrder,
+  type MarketFolder,
+  type MarketFolderActions,
 } from "@/lib/trade/market-folders"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { TRADING_WIDGET_OFFER } from "@/lib/trade/dashboard/widgets"
@@ -144,36 +138,26 @@ export function DashboardPageMenu({
 }
 
 /**
- * Folders, as a row of the chart header's ⋮ (Tyler, 8 Nov 2026: no right
- * panel, so the market's Folders and Pin to top moved here): the market's
- * folders ticked, and one press adds the market to a folder or takes it out,
- * leaving the list open for the next. "New folder" at the foot names a folder
- * that starts with this market in it.
+ * What the Folders row of the chart header's ⋮ opens (Tyler, 8 Nov 2026: no
+ * right panel, so the market's Folders and Pin to top moved here): every
+ * folder, ticked where the market is in it. One click adds the market or
+ * takes it out, and the list stays for the next one. "New folder" at the foot
+ * names a folder that starts with this market in it.
  */
-export function FoldersMenuRow({
+export function FoldersView({
   marketKey,
   folders,
   actions,
+  onBack,
 }: {
   marketKey: string
   folders: readonly MarketFolder[]
   actions: MarketFolderActions
+  onBack: () => void
 }) {
   const [name, setName] = React.useState("")
-  const ordered = React.useMemo(
-    () =>
-      [...folders].sort(
-        (left, right) =>
-          Number(right.isFav) - Number(left.isFav) ||
-          left.position - right.position
-      ),
-    [folders]
-  )
-  const holding = ordered.filter((folder) =>
-    folder.marketKeys.includes(marketKey)
-  )
-  async function create(event: React.FormEvent) {
-    event.preventDefault()
+  const ordered = React.useMemo(() => foldersInOrder(folders), [folders])
+  async function create() {
     const trimmed = name.trim()
     if (actions.busy) return
     if (!trimmed) {
@@ -183,71 +167,60 @@ export function FoldersMenuRow({
     if (await actions.create(marketKey, trimmed)) setName("")
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <MenuRow
-          icon={<FolderIcon />}
-          label="Folders"
-          detail="None"
-          chips={holding.map((folder) => folder.name)}
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="left"
-        align="start"
-        collisionPadding={16}
-        className="max-h-[min(60vh,24rem)] w-60"
-      >
-        {ordered.map((folder) => {
-          const saved = folder.marketKeys.includes(marketKey)
-          return (
-            <DropdownMenuItem
-              key={folder.id}
-              // The list stays open, so a market can go into several folders.
-              onSelect={(event) => {
-                event.preventDefault()
-                void actions.toggle(marketKey, folder.id, !saved)
-              }}
-            >
-              <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-              {saved ? (
-                <CheckIcon className="ml-auto size-4" aria-label="In it" />
-              ) : null}
-            </DropdownMenuItem>
-          )
-        })}
-        {ordered.length ? <DropdownMenuSeparator /> : null}
-        <form
-          className="flex gap-1.5 p-1"
-          data-own-escape=""
-          onSubmit={(event) => void create(event)}
-        >
+    <DropdownView
+      title="Folders"
+      label="Back from folders"
+      dirty={name.trim() !== ""}
+      onLeave={onBack}
+      onSubmit={() => void create()}
+      footer={
+        <>
           <Input
             aria-label="New folder name"
             placeholder="New folder"
             value={name}
             maxLength={80}
             disabled={actions.busy}
-            // The menu's own keys (letters jump to a row) stay out of the box.
-            onKeyDown={(event) => event.stopPropagation()}
             onChange={(event) => setName(event.target.value)}
-            className="h-8"
+            className="min-w-0 flex-1"
           />
           <Button
             type="submit"
-            size="icon-sm"
+            size="icon"
             variant="outline"
             aria-label="Create folder"
             // Never greyed for an empty box: the click says what is missing.
             disabled={actions.busy}
             aria-disabled={actions.busy || !name.trim()}
-            className="size-8"
           >
             <PlusIcon className="size-4" />
           </Button>
-        </form>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </>
+      }
+    >
+      {ordered.length ? (
+        <div className="-m-2 grid gap-0.5">
+          {ordered.map((folder) => {
+            const saved = folder.marketKeys.includes(marketKey)
+            return (
+              <MenuRow
+                key={folder.id}
+                icon={saved ? <CheckIcon /> : null}
+                label={folder.name}
+                aria-pressed={saved}
+                onClick={() =>
+                  void actions.toggle(marketKey, folder.id, !saved)
+                }
+              />
+            )
+          })}
+        </div>
+      ) : (
+        <p className="text-muted-foreground">
+          No folders yet. Name one below and this market starts in it.
+        </p>
+      )}
+    </DropdownView>
   )
 }
 

@@ -70,8 +70,8 @@ This covers every box on the card, not only the hours.
 
 - **Admin → Listings → Owner changes** lists the change with "Opening hours"
   among the fields the owner touched.
-- **The Before and after card shows two weeks**: the seven days the listing
-  has now, then the seven days asked for. Each day reads the way the public
+- **The Opening hours line shows two weeks**: the seven days the listing has
+  now, crossed out, then the seven days asked for. Each day reads the way the public
   page prints it, such as "9 AM–5 PM", "Open 24 hours" or "Closed".
 - **Approve puts the hours on the listing at once.** The public page's
   Business hours card and the Open now chip read them from there.
@@ -113,7 +113,8 @@ reads is what would go live.
 2. Tick Monday in Opening hours and click "Send these changes for approval".
    The "A change is waiting to be read" badge appears and nothing pops up.
 3. Open `http://localhost:3015/admin/listings?section=changes`. The change
-   shows Monday as Closed under Now and 9 AM–5 PM under Asked for.
+   shows Monday as Closed in the crossed-out week, and 9 AM–5 PM in the one
+   under it.
 4. Click Approve, then open
    `http://eat-drink-toronto.localhost:3015/directory/43-down`. Business hours
    shows Monday 9 AM–5 PM.

@@ -36,6 +36,7 @@ names and two controls made one setting look like two. Tyler chose "Leverage"
 and the slider on 23 Sep 2026.
 
 Stored settings keep their field name, `leverage`, so saved grids, ladders and
-remembered quick-order choices read the same as before. The margin window on an
-open position still uses a typed box. It is not an order window, and it already
-says "Leverage".
+remembered quick-order choices read the same as before. Leverage and margin on an
+open position still uses a typed box. It is a dropdown beside its button on the
+row, with one card for the leverage and one for the money behind the trade. It
+is not an order window, and it already says "Leverage".

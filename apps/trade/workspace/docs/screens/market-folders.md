@@ -41,7 +41,8 @@ its full height.
 
 **The + is never greyed.** Clicked with an empty box it says "Type the
 folder's name first.", in the ⋮ and in the Folders block alike. A greyed +
-gave no reason, and the box beside it looked ready.
+gave no reason, and the box beside it looked ready. The star's own New folder box
+says the same.
 
 **A new folder shows at once** (Tyler, 8 Nov 2026: "i cant create folders").
 Saving one takes a few seconds, and nothing on screen moved meanwhile, so a
@@ -72,6 +73,12 @@ light theme and white in the dark theme. The same marker appears in saved
 folders and All markets.
 
 ## Manage folders
+
+New folder, Order and Hidden markets are cards that fold. Hidden markets starts
+shut, with its count on the heading. A folder name typed and not created yet is
+kept when its card is folded or the dropdown closes.
+
+On a phone it opens under the block, because there is no room beside it.
 
 The Order card lists Fav, each named folder, and All markets.
 

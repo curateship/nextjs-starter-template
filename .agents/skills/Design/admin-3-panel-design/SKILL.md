@@ -668,7 +668,8 @@ header.
       Promo, Plan).
     - **Under the groups,** the action rows as ghost buttons with icons: a
       review tick box, lock, duplicate, move, then Delete in
-      red under a line of its own.
+      red under a line of its own (`MenuRedLine`), with 12px on all four
+      sides of it.
   - **Versions:** the notes' earlier versions listed in the tab, with Bring
     back (`NoteVersionsList bare`).
   - There is **no History tab**, and no text toolbar row.
@@ -715,6 +716,9 @@ Reference: `TabbedMenu` and `MySettingsMenu` in
   left, 32px apart (`[&_[role=tablist]]:gap-8`), in a row `h-12 border-b px-4`.
   It opens on its first tab every time. Under the tabs, one `ScrollArea`
   capped at `min(75vh, 44rem)`.
+- **Space and words:** a tab's content is one `grid gap-3 p-3`, so 12px on
+  every side and 12px between its parts. The box adds no space of its own.
+  Every word in the menu is 13px, and an action row is 32px tall.
 - **Saving:** every field saves itself. There is no Save button. Closing blurs
   the field being typed in first, so its save lands.
 - **Escape:** a box inside that uses Escape itself carries `data-own-escape`,

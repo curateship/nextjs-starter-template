@@ -42,19 +42,22 @@ import type { WrittenPageNode } from "@/lib/pages/written-page-body"
  * (`custom-field-groups.tsx`).
  */
 export function CustomFieldControl({
+  idPrefix = "custom",
   section,
   field,
   value,
   disabled,
   onChange,
 }: {
+  /** Its own on a page that holds two sets of fields. */
+  idPrefix?: string
   section: CustomSection
   field: CustomField
   value: CustomFieldValue | undefined
   disabled: boolean
   onChange: (value: CustomFieldValue) => void
 }) {
-  const id = `custom-${section.slug}-${field.key || field.id}`
+  const id = `${idPrefix}-${section.slug}-${field.key || field.id}`
   const current = value === undefined ? blankCustomValue(field) : value
 
   if (field.type === "repeater") {

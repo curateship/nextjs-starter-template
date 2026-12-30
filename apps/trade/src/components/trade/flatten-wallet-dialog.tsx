@@ -1,15 +1,8 @@
+import { DropdownView } from "@/components/trade/dropdown-view"
+import { onSingleClick } from "@/components/trade/on-single-click"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Loader2Icon } from "lucide-react"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { formatUsd } from "@/lib/trade/format"
 import { useLiveMarks } from "@/lib/trade/live-market"
 import { positionValue, type TradePosition } from "@/lib/trade/paper"
@@ -32,11 +25,17 @@ import type { TradeWallet } from "@/lib/trade/wallets"
  * the price rather than a market order, so the press does not mean "out this
  * second" — "Close all" in the bottom panel still means that.
  *
- * Its own component, so `useLiveMarks` only subscribes while the window is
+ * **It asks inside the wallet dropdown, not in a confirm window.** Tyler picked
+ * that on 30 Dec 2026, against the UI standard's rule for destructive actions.
+ * What the window guarded still holds: the red button is on a second view, it
+ * never has the keyboard when that view opens, and the second click of a
+ * double-click on Empty wallet does not count.
+ *
+ * Its own component, so `useLiveMarks` only subscribes while the question is
  * open. Subscribed from the wallet panel it would redraw every card on every
  * tick of every coin the wallet holds.
  */
-export function FlattenWalletDialog({
+export function FlattenWalletView({
   wallet,
   positions,
   smartOrders,
@@ -44,8 +43,7 @@ export function FlattenWalletDialog({
   onConfirm,
   onDismiss,
 }: {
-  /** Null keeps the window closed. */
-  wallet: TradeWallet | null
+  wallet: TradeWallet
   /** Every position on every wallet — this one's are picked out here. */
   positions: readonly TradePosition[]
   smartOrders: readonly SmartOrder[]
@@ -53,39 +51,19 @@ export function FlattenWalletDialog({
   onConfirm: (wallet: TradeWallet) => void
   onDismiss: () => void
 }) {
-  const mine = positions.filter((one) => one.walletId === wallet?.id)
+  const mine = positions.filter((one) => one.walletId === wallet.id)
   const working = laddersAndGridsYouPlaced(smartOrders).filter(
-    (one) => one.walletId === wallet?.id
+    (one) => one.walletId === wallet.id
   )
   const empty = mine.length === 0 && working.length === 0
-  const emptyReason = `${wallet?.label ?? "This wallet"} holds nothing and has nothing waiting, so there is nothing to empty.`
+  const emptyReason = `${wallet.label} holds nothing and has nothing waiting, so there is nothing to empty.`
   return (
-    <Dialog
-      open={wallet !== null}
-      onOpenChange={(open) => {
-        if (!open && !busy) onDismiss()
-      }}
-    >
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>
-            {wallet ? `Empty ${wallet.label}?` : "Empty this wallet?"}
-          </DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <DialogDescription>
-            {empty ? (
-              emptyReason
-            ) : wallet ? (
-              <FlattenWording
-                wallet={wallet}
-                positions={mine}
-                smartOrders={working}
-              />
-            ) : null}
-          </DialogDescription>
-        </DialogBody>
-        <DialogFooter>
+    <DropdownView
+      title={`Empty ${wallet.label}?`}
+      label={`Back to ${wallet.label} without emptying it`}
+      onLeave={onDismiss}
+      footer={
+        <>
           <Button
             type="button"
             variant="outline"
@@ -99,17 +77,27 @@ export function FlattenWalletDialog({
               type="button"
               variant="destructive"
               disabled={busy || empty}
-              onClick={() => {
-                if (wallet && !busy && !empty) onConfirm(wallet)
-              }}
+              onClick={onSingleClick(() => onConfirm(wallet))}
             >
               {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
               Empty the wallet
             </Button>
           </DisabledReason>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <p className="text-muted-foreground">
+        {empty ? (
+          emptyReason
+        ) : (
+          <FlattenWording
+            wallet={wallet}
+            positions={mine}
+            smartOrders={working}
+          />
+        )}
+      </p>
+    </DropdownView>
   )
 }
 

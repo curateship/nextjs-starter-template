@@ -167,7 +167,7 @@ print.
 ## Where it is
 
 - **On the chart:** open the Indicators menu above the chart and switch on
-  **Price action**. Its settings window has four cards: Buy patterns, Sell
+  **Price action**. Its settings have four cards: Buy patterns, Sell
   patterns, What counts and Signals.
 - **Starting switches:** only bullish engulfing and bearish engulfing are on.
   All eighteen at once would cover the chart in arrows.

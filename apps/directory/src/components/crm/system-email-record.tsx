@@ -6,7 +6,7 @@ import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { SystemEmailSendsPanel } from "@/components/system-emails/system-email-sends-panel"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
@@ -159,7 +159,7 @@ function OpenSystemEmail({
                 value: "general",
                 label: "General",
                 content: (
-                  <div className="grid gap-4 p-3">
+                  <div className="grid gap-3 p-3">
                     <PickGroup
                       title="Email"
                       after={<p className="px-0.5 text-xs text-muted-foreground">{meta.whenSent}</p>}
@@ -184,8 +184,8 @@ function OpenSystemEmail({
                     {/* Only once it has been changed: with the built-in wording
                         on screen there is nothing to put back. */}
                     {edited ? (
-                      <div className="grid">
-                        <div aria-hidden className="-mx-3 mb-1.5 border-t" />
+                      <>
+                        <MenuRedLine />
                         <ActionRow
                           destructive
                           icon={<RotateCcwIcon className="size-4" />}
@@ -196,7 +196,7 @@ function OpenSystemEmail({
                         >
                           Reset to the built-in wording
                         </ActionRow>
-                      </div>
+                      </>
                     ) : null}
                   </div>
                 ),

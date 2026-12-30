@@ -32,13 +32,13 @@ export function photoContentProblem(photo: UploadedPhoto): string | null {
 }
 
 /** Stores the photos, all or none: a failure takes back the ones already stored. */
-export async function storeUploads(photos: UploadedPhoto[]): Promise<RealEstateUpload[]> {
+export async function storeUploads(photos: UploadedPhoto[], folder = FOLDER): Promise<RealEstateUpload[]> {
   const stored: RealEstateUpload[] = []
   try {
     for (const photo of photos) {
       // Cleaned the way the media library cleans a name, so "../x.png" keeps only its last part.
       const name = cleanOriginalName(photo.name)
-      const path = `${FOLDER}/${storedFilename(name, photo.type)}`
+      const path = `${folder}/${storedFilename(name, photo.type)}`
       await uploadToR2(path, photo.bytes, photo.type)
       stored.push({ path, url: await getPublicMediaUrl(path), name, type: photo.type, size: photo.bytes.byteLength })
     }

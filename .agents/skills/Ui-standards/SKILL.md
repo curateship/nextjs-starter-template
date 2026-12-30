@@ -576,6 +576,11 @@ draw a menu any other way on this pattern.
   library, Unsplash) don't close the menu.
 - **Delete asks first** in a `ConfirmDialog` when it can't be undone. When it
   goes to a bin it can be brought back from, it doesn't ask.
+- **A ⋮ that isn't a `FoldingMenu` has the same sizes.** One made of a
+  `DropdownMenu` wears `dotsMenuLook`. A settings ⋮ (`TabbedMenu`) has 13px
+  words, 12px around its content (`grid gap-3 p-3`), and its red row under
+  `MenuRedLine`, with 12px on all four sides (Tyler, 30 Dec 2026: "the spacing
+  and font is all different size").
 
 ### Where this guide and the older rules disagree
 

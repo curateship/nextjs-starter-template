@@ -9,7 +9,6 @@ import {
   CopyIcon,
   GripVerticalIcon,
   PlusIcon,
-  SettingsIcon,
   ShieldCheckIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -22,6 +21,13 @@ import {
   SortableTableHeader,
   type SortableColumn,
 } from "@/components/shared/sortable-table-header"
+import { PageCardFolds } from "@/components/trade/card-folds"
+import { DropdownNameView } from "@/components/trade/dropdown-name-view"
+import {
+  DropdownViews,
+  DropdownViewsContent,
+} from "@/components/trade/dropdown-view"
+import { OptionCard } from "@/components/trade/option-card"
 import {
   EmptyTableWords,
   ScreenWideTable,
@@ -31,14 +37,7 @@ import { TradingRuleBuilder } from "@/components/trade/trading-rule-builder"
 import { useTradingRules } from "@/components/trade/use-trading-rules"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   createShellId,
@@ -60,6 +59,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -219,7 +219,11 @@ export default function TradingRulesSettings() {
     )
   }
 
-  return <TradingRulesTable initial={loaded} />
+  return (
+    <PageCardFolds>
+      <TradingRulesTable initial={loaded} />
+    </PageCardFolds>
+  )
 }
 
 function TradingRulesTable({ initial }: { initial: TradingRules }) {
@@ -279,22 +283,13 @@ function TradingRulesTable({ initial }: { initial: TradingRules }) {
                   Delete ({selectedIds.length})
                 </DashboardToolbarButton>
               ) : null}
-              <DisabledReason
-                disabled={full}
-                reason={`You can keep up to ${MAX_TRADING_RULES} rules.`}
-              >
-                <DashboardToolbarButton
-                  type="button"
-                  disabled={full}
-                  onClick={() => {
-                    const rule = addRule()
-                    if (rule) setOpenId(rule.id)
-                  }}
-                >
-                  <PlusIcon className="size-4" />
-                  New rule
-                </DashboardToolbarButton>
-              </DisabledReason>
+              <NewRule
+                full={full}
+                onCreate={(name) => {
+                  const rule = addRule(name)
+                  if (rule) setOpenId(rule.id)
+                }}
+              />
             </>
           }
           header={
@@ -374,13 +369,6 @@ function TradingRulesTable({ initial }: { initial: TradingRules }) {
                   }}
                 >
                   <CopyIcon className="size-4" />
-                </RowButton>
-                <RowButton
-                  label={`Edit ${rule.name}`}
-                  tip="Rule settings"
-                  onClick={() => setOpenId(rule.id)}
-                >
-                  <SettingsIcon className="size-4" />
                 </RowButton>
                 <RowButton
                   label={`Delete ${rule.name}`}
@@ -487,6 +475,65 @@ export function TradingRuleEditor({
   )
 }
 
+const BAD_RULE_NAME =
+  "A rule name needs 1 to 40 letters, with no comma or full stop."
+
+/** Asks for the name first, so nothing is saved for a rule thought better of. */
+function NewRule({
+  full,
+  onCreate,
+}: {
+  full: boolean
+  onCreate: (name: string) => void
+}) {
+  const [open, setOpen] = React.useState(false)
+  /** The rule's window takes the keyboard, so the button must not. */
+  const createdRef = React.useRef(false)
+  return (
+    <DropdownViews
+      open={open}
+      onOpenChange={(next) => {
+        createdRef.current = false
+        setOpen(next)
+      }}
+    >
+      <DisabledReason
+        disabled={full}
+        reason={`You can keep up to ${MAX_TRADING_RULES} rules.`}
+      >
+        <PopoverTrigger asChild>
+          <DashboardToolbarButton type="button" disabled={full}>
+            <PlusIcon className="size-4" />
+            New rule
+          </DashboardToolbarButton>
+        </PopoverTrigger>
+      </DisabledReason>
+      <DropdownViewsContent
+        align="end"
+        aria-label="New rule"
+        onCloseAutoFocus={(event) => {
+          if (createdRef.current) event.preventDefault()
+        }}
+      >
+        <DropdownNameView
+          title="New rule"
+          label="Rule name"
+          submitLabel="Create rule"
+          back={false}
+          onLeave={() => setOpen(false)}
+          onSave={(name) => {
+            if (!ruleNameSchema.safeParse(name).success) return BAD_RULE_NAME
+            createdRef.current = true
+            setOpen(false)
+            onCreate(name)
+            return null
+          }}
+        />
+      </DropdownViewsContent>
+    </DropdownViews>
+  )
+}
+
 function RowButton({
   label,
   tip,
@@ -534,6 +581,8 @@ function TradingRuleDialog({
   onDelete: () => void
   onClose: () => void
 }) {
+  /** The box holds a name the rule can't have, so its card can't be folded. */
+  const [badName, setBadName] = React.useState(false)
   return (
     <Dialog
       open={rule !== null}
@@ -551,13 +600,21 @@ function TradingRuleDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>This rule</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-4">
+            <OptionCard
+              id="rule-itself"
+              title="This rule"
+              summary={
+                rule.on
+                  ? rule.then === "block"
+                    ? "On, blocks"
+                    : "On, warns"
+                  : "Off"
+              }
+              problem={badName || rule.places.length === 0}
+            >
                 <RuleNameField
                   value={rule.name}
+                  onBad={setBadName}
                   onChange={(name) => onChange((current) => ({ ...current, name }))}
                 />
                 <div className="flex items-center gap-2">
@@ -655,8 +712,7 @@ function TradingRuleDialog({
                     </SelectContent>
                   </Select>
                 </div>
-              </CardContent>
-            </Card>
+            </OptionCard>
             <TradingRuleBuilder
               idPrefix="rule-condition"
               cards={rule.cards}
@@ -727,34 +783,13 @@ function RuleNotesCard({
     change(arrayMove(notes, from, to), arrayMove(rowIds, from, to))
   }
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Notes to tick</CardTitle>
-        <CardDescription>
-          Your own bullet points. Each one is a box on the chart you tick before
-          an entry this rule covers can go out. Drag the grip to change their
-          order.
-        </CardDescription>
-        <CardAction>
-          <DisabledReason
-            disabled={full}
-            reason={`A rule can hold up to ${MAX_RULE_NOTES} notes.`}
-          >
-            <Button
-              type="button"
-              variant="outline"
-              disabled={full}
-              onClick={() =>
-                change([...notes, ""], [...rowIds, createShellId("note")])
-              }
-            >
-              <PlusIcon className="size-4" />
-              Add a note
-            </Button>
-          </DisabledReason>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="grid gap-2">
+    <OptionCard
+      id="rule-notes"
+      title="Notes to tick"
+      hint="Your own bullet points. Each one is a box on the chart you tick before an entry this rule covers can go out. Drag the grip to change their order."
+      summary={notes.length === 0 ? "None" : String(notes.length)}
+    >
+      <div className="grid gap-2">
         {notes.length === 0 ? (
           <span className="text-sm text-muted-foreground">
             No notes yet, so nothing needs ticking.
@@ -792,8 +827,26 @@ function RuleNotesCard({
             ))}
           </SortableContext>
         </DndContext>
-      </CardContent>
-    </Card>
+      </div>
+      <DisabledReason
+        disabled={full}
+        reason={`A rule can hold up to ${MAX_RULE_NOTES} notes.`}
+      >
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="justify-self-start"
+          disabled={full}
+          onClick={() =>
+            change([...notes, ""], [...rowIds, createShellId("note")])
+          }
+        >
+          <PlusIcon className="size-4" />
+          Add a note
+        </Button>
+      </DisabledReason>
+    </OptionCard>
   )
 }
 
@@ -855,9 +908,11 @@ function SortableNoteRow({
  */
 function RuleNameField({
   value,
+  onBad,
   onChange,
 }: {
   value: string
+  onBad: (bad: boolean) => void
   onChange: (name: string) => void
 }) {
   const [text, setText] = React.useState(value)
@@ -883,12 +938,14 @@ function RuleNameField({
         onChange={(event) => {
           const next = event.target.value
           setText(next)
-          if (ruleNameSchema.safeParse(next).success) onChange(next)
+          const fits = ruleNameSchema.safeParse(next).success
+          onBad(!fits)
+          if (fits) onChange(next)
         }}
         onBlur={() => {
           if (valid) return
           showErrorToast(
-            "A rule name needs 1 to 40 letters, with no comma or full stop. The rule keeps its last name until this one fits."
+            `${BAD_RULE_NAME} The rule keeps its last name until this one fits.`
           )
         }}
       />

@@ -371,6 +371,8 @@ describe("the events table", () => {
    * skip the private filter in `public.ts`, so it has to live there instead.
    */
   const allowed = [
+    "server/directory-people/event-people.ts", // A person's events, through the one filter, and the admin's own ids of who is on an event.
+    "server/directory-people/schema.ts", // The column an event's people point at.
     "server/directory/custom-sections.ts", // Admin: counts and clears events' answers to the site's own event fields, never lists events.
     "server/directory/featured.ts", // Featured spots: an owner's own events and the admin's placements.
     "server/directory/listings-dashboard.ts", // Admin: a listing's events and the reports queue on the Listings dashboard.

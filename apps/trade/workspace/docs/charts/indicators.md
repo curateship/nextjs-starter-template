@@ -7,27 +7,35 @@ wallet (Tyler, 7 Nov 2026: "move the view options and indicatior buttons
 outside of the dropdown"). It opens the indicator list and shows the number
 switched on in a round count.
 
-- **Each indicator has three separate controls.** Its switch turns the drawing
-  on or off. A small mark previews its line colours. The settings button opens
-  its window without changing whether the indicator is on.
+- **A click on an indicator's row opens its settings** without changing whether
+  it is on (Tyler, 30 Dec 2026: "remove the cog icon and make the row
+  clickable"). Only the switch at the row's left turns the drawing on or off. A
+  small mark at the right previews its line colours.
 - **The switches here are a tenth smaller than everywhere else**, 40 by 22
   instead of 44 by 24. This is the one place in the app that is not the shared
   size. Everywhere else a switch is the biggest thing on a settings row; here it
   sits in a 32px strip beside a 12px label and a colour chip, and at full size
   it was the loudest thing in a menu that is mostly words.
-- **Indicator settings open in a window, not inside the dropdown.** Every
-  indicator uses the same header, card, field and footer layout. The cards keep
-  each indicator's own groups, such as **Settings** and **Visibility** for Base
-  or **The session** and **Visibility** for Opening range.
-- **The cards in that window are the shared `Card`, the same one every modal
-  uses** — not a hand-drawn grey block. The EMA window's cards were already
-  the shared one, and one window holding two kinds of card is what got this
-  fixed. The same cards draw the indicator settings on the automation canvas's
-  Signals step, white against the panel's grey.
+- **Indicator settings open inside the dropdown, not in a window** (Tyler, 30
+  Dec 2026: "instead of opening a modal, open it in its own dropdown with a back
+  button"). They take the list's place. The arrow beside the indicator's name
+  goes back to the list, and so does Escape. A click outside closes the menu,
+  and the next opening starts on the list.
+- **Every group of settings is a card that folds** (Tyler, the same day: "All
+  the cards that was in the model should now be a collapsible card"). They are
+  the `OptionCard` the order windows use. The first card starts open and the
+  rest start folded, because VWAP with every card open was 2,326 pixels tall.
+  VWAP starts with two open, Setups and Lines. How each card was left is
+  remembered for the account.
+- **The name, the back arrow and Reset to defaults stay in place** while the
+  cards scroll between them.
+- **The automation canvas's Signals step** draws the same settings in white
+  cards of its own.
 - Every setting explains itself through the info icon beside its label.
-  **Reset to defaults** resets the open indicator's draft. **Cancel** throws the
-  draft away, and **Save changes** applies it to the chart and remembers it.
-  Enter in a box does the same as **Save changes**.
+- **A change is on the chart as it is made,** the same as in View options, so
+  there is no Save or Cancel. It is saved to the account once nothing has
+  changed for 0.8 seconds, or on going to another page. **Reset to defaults** puts
+  the open indicator's settings back at once and leaves its switch alone.
 - **Reset all** at the bottom of the dropdown switches every indicator off and
   puts every setting back at its default.
 - **Which indicators are on is remembered against the account**, not the market
@@ -37,8 +45,10 @@ switched on in a round count.
 - **The labeled View options row opens the View options dropdown.** It
   was a window with Save and Cancel buttons until 29 Aug 2026; now it is a
   small dropdown like the Indicators menu, and every change lands as it is
-  made. Chart, Your activity and Timezone are its three sections. The five
-  checkboxes show or hide the chart grid, volume bars, crosshair, order arrows
+  made. Chart, Your activity and Timezone are cards that fold (Tyler, 30 Dec
+  2026). Chart starts open, and each stays how it was left. Reset to defaults
+  stays at the foot. The five
+  switches show or hide the chart grid, volume bars, crosshair, order arrows
   and your drawings. The Chart section also chooses candles, a line through
   the real closing prices, or Heikin-Ashi candles. Candles are the default.
   The choice follows the account just like the five visibility choices.
@@ -53,10 +63,8 @@ switched on in a round count.
   are different actions.
 - **Every indicator's arrow is one size,** 14 pixels wide and 12 tall, with a thin
   outline in the background color so it shows over a candle of the same color.
-- **Switches in the Indicators dropdown take effect at once.** Settings inside
-  either window stay in a draft until **Save changes** is pressed. A save that
-  does not land is said in a toast and does not undo what is already on the
-  chart.
+- **A save that does not land** is said in a toast and does not undo what is
+  already on the chart.
 - **The layer takes no clicks.** An indicator is something to look at: the
   chart underneath still pans, zooms and shows its crosshair straight through
   it, and a drawn line or a stop sitting under a dash is still what the pointer

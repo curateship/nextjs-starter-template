@@ -1,7 +1,7 @@
 # Sweeping leftovers
 
 A real Solana or BNB Chain wallet has a **Sweep leftovers** button in its
-details window. It swaps every small coin balance back into the wallet's dollar
+details. It swaps every small coin balance back into the wallet's dollar
 coin, one coin at a time, after showing what each swap would cost.
 
 ```
@@ -13,8 +13,9 @@ Skipped: a coin worth $0.30 whose fee is $0.22
 
 ## Where it is
 
-Open a wallet from the chart header and press its three-dot button. The
-details window's foot reads Empty wallet, Sweep leftovers, Edit wallet, Done.
+Open Wallet from the chart header's ⋮ and click a wallet's three-dot button.
+The foot of its details reads Empty wallet, Sweep leftovers, Edit wallet. Sweep
+leftovers opens as the next view in the same dropdown.
 Sweep leftovers only shows on a real wallet on Solana or BNB Chain mainnet.
 Practice wallets and futures exchanges do not have it.
 
@@ -27,7 +28,7 @@ Practice wallets and futures exchanges do not have it.
 
 ## What counts as a leftover
 
-- **A coin worth less than the limit.** The limit is $25 when the window
+- **A coin worth less than the limit.** The limit is $25 when it
   opens and can be set from $1 to $1,000. The list reloads half a second after
   the number changes.
 - **Worth is the wallet's own price for the coin**, the same price the wallet
@@ -62,11 +63,11 @@ before it is sold, with a fresh quote. A coin whose price moved so that it now
 fails the rule, or is no longer under the limit, is skipped at that moment and
 nothing is sent for it.
 
-## What the window shows
+## What it shows
 
-One row per leftover, smallest first: the coin, its worth, the fee, the
-dollars quoted back, and a result. Before the sweep the result says Will swap,
-or Skipped with the reason in a sentence. Under the table one line adds it up:
+Two lines per leftover, smallest first. The first has the coin and its worth.
+The second has a result, then the fee and the dollars quoted back. Before the sweep the result says Will swap,
+or Skipped with the reason in a sentence. Under the list one line adds it up:
 "2 coins worth $10.50 would bring back about $10.46 USDC. 1 skipped."
 
 ## Running the sweep
@@ -79,8 +80,8 @@ or Skipped with the reason in a sentence. Under the table one line adds it up:
   every refusal reads the same as it would from the positions table.
 - **A refused coin never stops the others.** Its row says Refused and why, and
   the next coin goes ahead.
-- **The window stays open while it runs.** Escape, clicking outside and the
-  close button do nothing until the last coin is done.
+- **The dropdown stays open while it runs.** Escape, the back arrow and a click
+  outside do nothing until the last coin is done.
 - **The line at the bottom compares what came back to what was quoted:**
   "Swept 1 of 2. $7.37 USDC came back, against $7.38 quoted." The two should
   differ by no more than the 0.5% price limit. When the chain has not reported
@@ -90,8 +91,9 @@ or Skipped with the reason in a sentence. Under the table one line adds it up:
 ## Real money
 
 Nothing is sent unless both real-money switches are on: the server's
-`TRADE_ENABLE_MAINNET` lock and the switch in Settings. The window reads both
-when it opens. With either off it says so above the table, and pressing Sweep
+`TRADE_ENABLE_MAINNET` lock and the switch in Settings. It reads both
+when it opens. With either off it says so above the list, with a link to
+Settings, Trading engine. The link never flips the switch. Clicking Sweep
 shows the same sentence in the error message and sends nothing. The close path
 also checks both switches again just before signing, so a switch turned off
 mid-sweep stops the coins that have not gone yet.
@@ -121,6 +123,6 @@ sweep, or with real money off, explains why in the error message.
 - `src/lib/trade/dust-sweep.ts`: the leftover rule and the fee rule.
 - `src/server/trade/dust-sweep.ts`: the preview read and the one-coin sale.
 - `src/lib/api/trade/dust-sweep.ts`: the two server functions.
-- `src/components/trade/dust-sweep-dialog.tsx`: the window.
+- `src/components/trade/dust-sweep-dialog.tsx`: the view.
 - `SwapQuote.networkFeeUsd` in `src/lib/protocols/contracts.ts`: the chain fee
   each quote now carries.

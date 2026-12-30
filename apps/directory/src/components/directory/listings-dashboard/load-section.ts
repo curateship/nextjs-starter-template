@@ -75,6 +75,7 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
           direction: search.direction,
           days: search.days,
           categoryId: search.category,
+          nobodyLinked: search.people === "none" || undefined,
         }),
         loadCategories(),
         loadListingTypes(),

@@ -2,6 +2,7 @@ import * as React from "react"
 
 import { useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import { useAutoSave } from "@/components/directory/listings-dashboard/section-parts"
+import type { PickedPerson } from "@/lib/api/directory-people/listing-people"
 import {
   getPostErrorMessage,
   savePost,
@@ -47,6 +48,7 @@ export function usePostForm(data: PostForEdit, onSaved: () => void) {
     return { ...working, customValues: formCustomValues(data.sections, working.customValues) }
   })
   const [listings, setListings] = React.useState(() => new Map(data.listings.map((listing) => [listing.id, listing])))
+  const [people, setPeople] = React.useState(() => new Map(data.people.map((person) => [person.id, person])))
   const [waiting, setWaiting] = React.useState(data.waiting)
   const [unreachable, setUnreachable] = React.useState(data.unreachable)
   const [pins, setPins] = React.useState<PostPinChoice[]>(data.pins)
@@ -147,6 +149,11 @@ export function usePostForm(data: PostForEdit, onSaved: () => void) {
     listings,
     rememberListing: React.useCallback(
       (listing: ListingChoice) => setListings((was) => new Map(was).set(listing.id, listing)),
+      []
+    ),
+    people,
+    rememberPerson: React.useCallback(
+      (person: PickedPerson) => setPeople((was) => new Map(was).set(person.id, person)),
       []
     ),
     placeIds: postDocumentListingIds(draft.body),

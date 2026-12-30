@@ -11,7 +11,7 @@ import { LISTING_CARD_NODE, MAX_POST_LISTING_CARDS } from "@/lib/posts/post-body
 /**
  * What a post's words may hold (task posts/01, Parts 12 to 17): everything an
  * event's body may (`post-body.ts`), plus pictures, galleries, videos,
- * questions, highlighted boxes, buttons, tables and the sign-up box.
+ * questions, highlighted boxes, buttons, tables, the sign-up box and people.
  *
  * **Posts only.** Tyler, 29 Dec 2026, on the new writing tools: "Posts only".
  * An event is cleaned by `cleanPostBody`, which knows none of these blocks and
@@ -34,6 +34,7 @@ export const POST_BOX_NODE = "postBox"
 export const POST_BUTTON_NODE = "postButton"
 export const POST_TABLE_NODE = "table"
 export const POST_SIGN_UP_NODE = "postSignUp"
+export const POST_PERSON_NODE = "postPerson"
 
 export const GALLERY_MIN = 2
 export const GALLERY_MAX = 12
@@ -78,6 +79,8 @@ export type PostTableCell = { type: "tableHeader" | "tableCell"; content: Writte
 export type PostTableRow = { type: "tableRow"; content: PostTableCell[] }
 export type PostTableBlock = { type: typeof POST_TABLE_NODE; content: PostTableRow[] }
 export type PostSignUpBlock = { type: typeof POST_SIGN_UP_NODE }
+/** Somebody from the People page (task people/01, Part 45). It holds the id alone, as a listing card does. */
+export type PostPersonBlock = { type: typeof POST_PERSON_NODE; attrs: { personId: string } }
 
 /** The blocks only a post may hold. An event's cleaner drops every one. */
 export type PostOnlyBlock =
@@ -89,6 +92,7 @@ export type PostOnlyBlock =
   | PostButtonBlock
   | PostTableBlock
   | PostSignUpBlock
+  | PostPersonBlock
 
 export type PostDocumentBlock = WrittenPageNode | PostListingCard | PostOnlyBlock
 export type PostDocument = { type: "doc"; content?: PostDocumentBlock[] }
@@ -102,6 +106,7 @@ const POST_ONLY_NODES: readonly string[] = [
   POST_BUTTON_NODE,
   POST_TABLE_NODE,
   POST_SIGN_UP_NODE,
+  POST_PERSON_NODE,
 ]
 
 /** Whether a block is words the shell's own renderer draws: a paragraph, a heading, a list or a quote. */
@@ -113,8 +118,8 @@ export function emptyPostDocument(): PostDocument {
   return { type: "doc", content: [] }
 }
 
-/** A listing id is a uuid; anything else cannot be one and is dropped. */
-const LISTING_ID = /^[a-zA-Z0-9-]{1,36}$/
+/** A listing's id and a person's are uuids; anything else cannot be one and is dropped. */
+const RECORD_ID = /^[a-zA-Z0-9-]{1,36}$/
 
 type Raw = { type?: unknown; attrs?: Record<string, unknown>; content?: unknown }
 
@@ -245,6 +250,10 @@ function cleanPostOnlyBlock(node: Raw): PostOnlyBlock | null {
       return cleanTable(node)
     case POST_SIGN_UP_NODE:
       return { type: POST_SIGN_UP_NODE }
+    case POST_PERSON_NODE: {
+      const id = attrs.personId
+      return typeof id === "string" && RECORD_ID.test(id) ? { type: POST_PERSON_NODE, attrs: { personId: id } } : null
+    }
     default:
       return null
   }
@@ -252,7 +261,7 @@ function cleanPostOnlyBlock(node: Raw): PostOnlyBlock | null {
 
 function cleanCard(node: Raw): PostListingCard | null {
   const id = node.attrs?.listingId
-  if (node.type !== LISTING_CARD_NODE || typeof id !== "string" || !LISTING_ID.test(id)) return null
+  if (node.type !== LISTING_CARD_NODE || typeof id !== "string" || !RECORD_ID.test(id)) return null
   return {
     type: LISTING_CARD_NODE,
     attrs: {
@@ -302,7 +311,14 @@ export function postDocumentListingIds(body: PostDocument): string[] {
   return [...new Set(ids)]
 }
 
-/** One block's words. A picture's are its caption, a button's its label, and a listing card has none. */
+/** Everybody whose card is in the post, in order, once each. */
+export function postDocumentPeopleIds(body: PostDocument): string[] {
+  return [
+    ...new Set((body.content ?? []).flatMap((block) => (block.type === POST_PERSON_NODE ? [block.attrs.personId] : []))),
+  ]
+}
+
+/** One block's words. A picture's are its caption, a button's its label, and a card has none. */
 function postBlockText(block: PostDocumentBlock): string {
   if (isWrittenBlock(block)) return writtenPageText(block)
   switch (block.type) {

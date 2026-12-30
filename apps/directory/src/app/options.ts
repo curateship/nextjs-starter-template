@@ -2,11 +2,14 @@ import { redirect } from "@tanstack/react-router"
 import {
   HouseIcon,
   CalendarDaysIcon,
+  IdCardIcon,
   NewspaperIcon,
   ShapesIcon,
+  SparklesIcon,
   StoreIcon,
   TagIcon,
   TentIcon,
+  UsersRoundIcon,
 } from "lucide-react"
 
 import {
@@ -87,6 +90,9 @@ const ROW_PANELS = {
   posts: "PostsRowPanel",
   properties: "PropertiesRowPanel",
   festivals: "FestivalsRowPanel",
+  people: "PeopleRowPanel",
+  spotlight: "SpotlightRowPanel",
+  roles: "RolesRowPanel",
 } as const
 
 /** The picture on each kind's card in the shell's Add row window. */
@@ -98,6 +104,9 @@ const ROW_ICONS = {
   posts: NewspaperIcon,
   properties: HouseIcon,
   festivals: TentIcon,
+  people: UsersRoundIcon,
+  spotlight: SparklesIcon,
+  roles: IdCardIcon,
 } as const
 
 const ROW_CONTENT = {
@@ -108,6 +117,9 @@ const ROW_CONTENT = {
   posts: "PostsRowContent",
   properties: "PropertiesRowContent",
   festivals: "FestivalsRowContent",
+  people: "PeopleRowContent",
+  spotlight: "SpotlightRowContent",
+  roles: "RolesRowContent",
 } as const
 
 /**
@@ -131,9 +143,9 @@ export const appOptions: AppOptions = {
   pages: {
     catchAll: directoryFrontPage,
     /**
-     * The seven kinds of row this app adds to the shell's front page builder:
-     * its listings, its category cards, its events, its deals, its posts, its
-     * properties and its festivals.
+     * The kinds of row this app adds to the shell's front page builder: its
+     * listings, its category cards, its events, its deals, its posts, its
+     * properties, its festivals, its people, one of them large, and its roles.
      *
      * Each one is a label, a line saying what it shows, the panel that edits
      * its own fields and the component that draws it. What fills one is the

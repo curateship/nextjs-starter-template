@@ -1,8 +1,9 @@
 import * as React from "react"
-import { CalendarIcon, CopyIcon, FileTextIcon, Trash2Icon } from "lucide-react"
+import { CalendarIcon, CopyIcon, FileTextIcon, Trash2Icon, UsersRoundIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { RecordFrame } from "@/components/crm/record-frame"
+import { PickedPeople } from "@/components/directory-people/picked-people"
 import { CategoryCombobox } from "@/components/directory/category-combobox"
 import { CustomFieldGroups } from "@/components/directory/custom-field-groups"
 import { ListingPicker } from "@/components/directory/listing-picker"
@@ -36,6 +37,7 @@ import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Textarea } from "@/components/ui/textarea"
 import type { Category } from "@/lib/api/directory/categories"
+import type { PickedPerson } from "@/lib/api/directory-people/listing-people"
 import {
   getEventErrorMessage,
   loadEventForEdit,
@@ -44,6 +46,7 @@ import {
   type EventSignUp,
   type EventWaitingPerson,
 } from "@/lib/api/events/events"
+import { EVENT_PEOPLE_MAX } from "@/lib/directory-people/person-fields"
 import { getFestivalErrorMessage, leaveFestival } from "@/lib/api/events/festivals"
 import type { ListingChoice } from "@/lib/api/posts/posts"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
@@ -262,6 +265,7 @@ function EventForm({
   const [listings, setListings] = React.useState<Map<string, ListingChoice>>(
     () => new Map(data.listings.map((row) => [row.id, row]))
   )
+  const [people, setPeople] = React.useState<PickedPerson[]>(data.people)
   /** Who is coming and who is waiting. Removing or adding somebody changes them at once. */
   const [signUps, setSignUps] = React.useState<EventSignUp[]>(data.signUps)
   const [waitingList, setWaitingList] = React.useState<EventWaitingPerson[]>(data.waitingList)
@@ -333,6 +337,7 @@ function EventForm({
     signUpQuestion: question,
     signUpQuestionRequired: questionRequired,
     categoryIds,
+    peopleIds: people.map((person) => person.id),
     body,
     customValues,
   }
@@ -871,6 +876,18 @@ function EventForm({
                 listings={listings}
                 onChange={setBody}
                 onListingPicked={(listing) => setListings((current) => new Map(current).set(listing.id, listing))}
+              />
+            </PanelCard>
+            <PanelCard storageId="event-people" icon={<UsersRoundIcon />} title="People" meta={people.length || undefined}>
+              <PickedPeople
+                id="event-people"
+                people={people}
+                most={EVENT_PEOPLE_MAX}
+                nothing="Nobody yet. The people here show on the event's page, and the event on theirs."
+                removeLabel={(name) => `Take ${name} off this event`}
+                onOrder={setPeople}
+                onPick={(person) => setPeople((current) => [...current, person])}
+                onRemove={(id) => setPeople((current) => current.filter((person) => person.id !== id))}
               />
             </PanelCard>
           </>

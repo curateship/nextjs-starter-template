@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Link } from "@tanstack/react-router"
 import {
   ChevronDownIcon,
   SettingsIcon,
@@ -12,6 +13,7 @@ import { RuleConditionLine } from "@/components/trade/rule-condition-line"
 import { RuleNoteChecklist } from "@/components/trade/rule-note-checklist"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Select,
@@ -20,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { useLiveFigures } from "@/lib/trade/live-market"
 import {
   LOST_MONEY,
@@ -107,6 +110,7 @@ export function RulesWatchPanel({
   factsFor,
   idleNote = null,
   onEditRule,
+  onSwitchRuleOn,
   bare = false,
 }: {
   /**
@@ -116,6 +120,8 @@ export function RulesWatchPanel({
   bare?: boolean
   /** Opens the rule's settings window. Without it there is no cog. */
   onEditRule?: (ruleId: string) => void
+  /** Switches a rule on and saves it, offered while every rule is off. */
+  onSwitchRuleOn?: (ruleId: string) => void
   marketKey: string
   rules: TradingRules
   holdings: readonly RuleHolding[]
@@ -146,10 +152,18 @@ export function RulesWatchPanel({
             <span className="font-semibold">Rules</span>
           </div>
         )}
-        <p className={cn("px-4 py-3 text-xs text-muted-foreground", !bare && "border-t")}>
-          {idleNote ??
-            "No trading rules are switched on. Turn one on in Settings, Trading rules."}
-        </p>
+        {idleNote ? (
+          <p className={cn("px-4 py-3 text-xs text-muted-foreground", !bare && "border-t")}>
+            {idleNote}
+          </p>
+        ) : null}
+        {switchedOn.length === 0 ? (
+          <RulesToSwitchOn
+            rules={rules.list}
+            onSwitchOn={onSwitchRuleOn}
+            divided={!bare || idleNote !== null}
+          />
+        ) : null}
       </div>
     )
   }
@@ -230,6 +244,61 @@ export function RulesWatchPanel({
           others={othersNeedingLook}
         />
       </ScrollArea>
+    </div>
+  )
+}
+
+/** With every rule off: each one with its switch, or the way to make one. */
+function RulesToSwitchOn({
+  rules,
+  onSwitchOn,
+  divided,
+}: {
+  rules: readonly TradingRule[]
+  onSwitchOn?: (ruleId: string) => void
+  divided: boolean
+}) {
+  const id = React.useId()
+  return (
+    <div className={cn("grid min-h-0 gap-3 px-4 py-3", divided && "border-t")}>
+      <p className="text-xs text-muted-foreground">
+        {rules.length === 0 ? (
+          <>
+            You have no trading rules yet. Make one in{" "}
+            <Link
+              to="/admin/settings/trading-rules"
+              className="underline underline-offset-2"
+            >
+              Settings, Trading rules
+            </Link>
+            .
+          </>
+        ) : (
+          "No trading rules are switched on. A rule you switch on checks your real-money entries straight away."
+        )}
+      </p>
+      {rules.length > 0 ? (
+        <ul className="grid gap-2">
+          {rules.map((rule) => (
+            <li key={rule.id} className="flex items-center gap-2">
+              <Switch
+                id={`${id}-${rule.id}`}
+                checked={rule.on}
+                onCheckedChange={() => onSwitchOn?.(rule.id)}
+              />
+              <Label
+                htmlFor={`${id}-${rule.id}`}
+                className="min-w-0 flex-1 font-normal wrap-anywhere"
+              >
+                {rule.name}
+              </Label>
+              <Badge variant={rule.then === "block" ? "destructive" : "outline"}>
+                {rule.then === "block" ? "Blocks" : "Warns"}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }

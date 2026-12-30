@@ -17,7 +17,7 @@ import { ContactTagsBox } from "@/components/broadcasts/contact-tags-box"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import {
@@ -207,7 +207,7 @@ function OpenContact({
                 value: "general",
                 label: "General",
                 content: (
-                  <div className="grid gap-4 p-3">
+                  <div className="grid gap-3 p-3">
                     <PickGroup title="Person">
                       <PickRow label="Email" value={contact.email} disabled>
                         {null}
@@ -264,21 +264,19 @@ function OpenContact({
                         />
                       </PickRow>
                     </PickGroup>
-                    <div className="grid">
-                      <div aria-hidden className="-mx-3 mb-1.5 border-t" />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="w-full justify-start gap-2 px-2 font-normal text-destructive hover:text-destructive"
-                        onClick={() => {
-                          setMenuOpen(false)
-                          setDeleteAsk(true)
-                        }}
-                      >
-                        <Trash2Icon className="size-4" />
-                        Delete contact
-                      </Button>
-                    </div>
+                    <MenuRedLine />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="w-full justify-start gap-2 px-2 text-[13px] font-normal text-destructive hover:text-destructive"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setDeleteAsk(true)
+                      }}
+                    >
+                      <Trash2Icon className="size-4" />
+                      Delete contact
+                    </Button>
                   </div>
                 ),
               },

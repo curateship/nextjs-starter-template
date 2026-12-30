@@ -2,15 +2,17 @@ import * as React from "react"
 import { EyeIcon } from "lucide-react"
 
 import type { ChartOptionsControl } from "@/components/trade/use-chart-options"
+import {
+  DropdownView,
+  DropdownViews,
+  DropdownViewsContent,
+} from "@/components/trade/dropdown-view"
+import { OptionCard } from "@/components/trade/option-card"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+import { PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -55,7 +57,7 @@ function ToggleRow({
   return (
     <label
       htmlFor={id}
-      className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-muted/60"
+      className="-mx-2 flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-muted/60"
     >
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
       {label}
@@ -83,14 +85,6 @@ function ToggleRows({
           onChange={(checked) => onChange(key, checked)}
         />
       ))}
-    </div>
-  )
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="px-2 pt-4 pb-1 text-xs font-medium text-muted-foreground first:pt-2">
-      {children}
     </div>
   )
 }
@@ -141,7 +135,7 @@ export function ChartOptionsMenu({
   }
 
   return (
-    <Popover open={open} onOpenChange={openMenu}>
+    <DropdownViews open={open} onOpenChange={openMenu}>
         <Tooltip>
           <TooltipTrigger asChild>
             <PopoverTrigger asChild>
@@ -159,116 +153,121 @@ export function ChartOptionsMenu({
           </TooltipTrigger>
           <TooltipContent>View options</TooltipContent>
         </Tooltip>
-      <PopoverContent
-        side="bottom"
-        align="end"
-        sideOffset={4}
-        className="w-72 gap-0 p-2"
-      >
-        <SectionLabel>Chart</SectionLabel>
-        <div className="grid gap-2 px-2 pb-2">
-          <FieldLabel htmlFor="chart-option-type">Chart type</FieldLabel>
-          <Select
-            value={control.options.chartType}
-            onValueChange={(chartType) =>
-              control.replace({
-                ...control.options,
-                chartType: readChartType(chartType),
-              })
-            }
+      <DropdownViewsContent align="end" aria-label="View options">
+        <DropdownView
+          title="View options"
+          back={false}
+          onLeave={() => setOpen(false)}
+          footer={
+            <Button type="button" variant="ghost" size="sm" onClick={reset}>
+              Reset to defaults
+            </Button>
+          }
+        >
+          <OptionCard id="chart-option-card-chart" title="Chart">
+            <div className="grid gap-2">
+              <FieldLabel htmlFor="chart-option-type">Chart type</FieldLabel>
+              <Select
+                value={control.options.chartType}
+                onValueChange={(chartType) =>
+                  control.replace({
+                    ...control.options,
+                    chartType: readChartType(chartType),
+                  })
+                }
+              >
+                <SelectTrigger id="chart-option-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="candles">Candles</SelectItem>
+                  <SelectItem value="line">Line</SelectItem>
+                  <SelectItem value="heikin-ashi">Heikin-Ashi</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid">
+              <ToggleRows
+                options={CHART_OPTIONS}
+                values={control.options}
+                onChange={setToggle}
+              />
+              {trendLines ? (
+                <ToggleRow
+                  id="chart-option-trend-lines"
+                  label="Trend lines and their alerts"
+                  checked={trendLines.on}
+                  onChange={trendLines.onToggle}
+                />
+              ) : null}
+            </div>
+          </OptionCard>
+          <OptionCard
+            id="chart-option-card-activity"
+            title="Your activity"
+            defaultOpen={false}
+            problem={control.options.orderArrows && tradesInvalid}
           >
-            <SelectTrigger id="chart-option-type" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="candles">Candles</SelectItem>
-              <SelectItem value="line">Line</SelectItem>
-              <SelectItem value="heikin-ashi">Heikin-Ashi</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <ToggleRows
-          options={CHART_OPTIONS}
-          values={control.options}
-          onChange={setToggle}
-        />
-        {trendLines ? (
-          <ToggleRow
-            id="chart-option-trend-lines"
-            label="Trend lines and their alerts"
-            checked={trendLines.on}
-            onChange={trendLines.onToggle}
-          />
-        ) : null}
-        <SectionLabel>Your activity</SectionLabel>
-        <ToggleRows
-          options={ACTIVITY_OPTIONS}
-          values={control.options}
-          onChange={setToggle}
-        />
-        {control.options.orderArrows ? (
-          <div className="grid gap-2 px-2 pt-4">
-            <FieldLabel
-              htmlFor="chart-option-order-arrow-trades"
-              hint="Enter how many of the newest finished trades should keep their arrows. Leave this empty to show every finished trade."
-            >
-              Previous trades
-            </FieldLabel>
-            <Input
-              id="chart-option-order-arrow-trades"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              placeholder="All"
-              value={trades}
-              aria-invalid={tradesInvalid}
-              onChange={(event) => setTradesValue(event.target.value)}
+            <ToggleRows
+              options={ACTIVITY_OPTIONS}
+              values={control.options}
+              onChange={setToggle}
             />
-          </div>
-        ) : null}
-        <SectionLabel>
-          <FieldLabel
-            htmlFor="chart-option-zone"
+            {control.options.orderArrows ? (
+              <div className="grid gap-2">
+                <FieldLabel
+                  htmlFor="chart-option-order-arrow-trades"
+                  hint="Enter how many of the newest finished trades should keep their arrows. Leave this empty to show every finished trade."
+                >
+                  Previous trades
+                </FieldLabel>
+                <Input
+                  id="chart-option-order-arrow-trades"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={1}
+                  placeholder="All"
+                  value={trades}
+                  aria-invalid={tradesInvalid}
+                  onChange={(event) => setTradesValue(event.target.value)}
+                />
+              </div>
+            ) : null}
+          </OptionCard>
+          <OptionCard
+            id="chart-option-card-timezone"
+            title="Timezone"
             hint="Every time on the chart uses this clock, including the axis and session starts."
+            defaultOpen={false}
           >
-            Timezone
-          </FieldLabel>
-        </SectionLabel>
-        <div className="px-2">
-          <Select
-            value={control.options.zone}
-            onValueChange={(zone) =>
-              control.replace({
-                ...control.options,
-                zone: readTradingZone(zone),
-              })
-            }
-          >
-            <SelectTrigger id="chart-option-zone" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TRADING_ZONES.map((zone) => (
-                <SelectItem key={zone.id} value={zone.id}>
-                  {zone.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="-mx-2 mt-2 border-t px-2 pt-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start"
-            onClick={reset}
-          >
-            Reset to defaults
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+            <Select
+              value={control.options.zone}
+              onValueChange={(zone) =>
+                control.replace({
+                  ...control.options,
+                  zone: readTradingZone(zone),
+                })
+              }
+            >
+              <SelectTrigger
+                id="chart-option-zone"
+                aria-label="Timezone"
+                className="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TRADING_ZONES.map((zone) => (
+                  <SelectItem key={zone.id} value={zone.id}>
+                    {zone.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </OptionCard>
+        </DropdownView>
+      </DropdownViewsContent>
+    </DropdownViews>
   )
 }

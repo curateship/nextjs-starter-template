@@ -1,7 +1,7 @@
 # Emptying one wallet
 
-Open a wallet from the chart header and press its three-dot button. The details
-window has two actions at its foot: Edit wallet and **Empty wallet**. Emptying
+Open Wallet from the chart header's ⋮ and click a wallet's three-dot button. Its
+details have two buttons at the foot: Edit wallet and **Empty wallet**. Emptying
 it calls off everything that wallet has waiting and then sells everything it
 holds.
 
@@ -52,7 +52,22 @@ answer is a list of what was **started**, not a list of what sold:
 Each position gets its own attempt, so one coin the exchange refuses never
 stops the other three. What did not start is named and its row stays on screen.
 
-## What the confirm counts
+## Where it asks
+
+**The question opens inside the wallet dropdown, under a back arrow, not in a
+confirm window.** Tyler picked this on 30 Dec 2026. It is one of two exceptions
+to the UI standard's rule that a destructive action asks in the shared confirm
+window. The other is in `../social/copy-a-trader.md`.
+
+What the window guarded still holds:
+
+- **Never on the first click.** Empty wallet only opens the question.
+- **A double-click does not answer it.** The second click of a double-click on
+  the red button is ignored, and the red button is not drawn where Empty wallet
+  was.
+- **The keyboard starts on the back arrow**, so a held Enter goes back.
+
+## What it counts
 
 - **How many positions and what they are worth**, in dollars, at today's price.
 - **How many ladders and grids** come off first, and that they lose their plan.
@@ -62,11 +77,10 @@ stops the other three. What did not start is named and its row stays on screen.
 A wallet with no positions and no ladders or grids to cancel says it holds
 nothing and has nothing waiting. Empty the wallet is disabled. Hovering over
 the button or reaching its wrapper with Tab shows the same reason. Cancel
-still closes the window. Holdings in another wallet do not enable the button.
+and the back arrow return to the wallet's details. Holdings in another wallet do not enable the button.
 
-The app uses the shared dialog slots and DisabledReason for this confirmation
-because ConfirmDialog does not offer a wrapper for its confirm button. Busy
-actions still block Cancel, Escape and the close button.
+After Empty the wallet is clicked the dropdown goes back to the wallet's
+details. While any trade is being sent, the red button waits.
 
 ## Calling one off after the press
 
@@ -83,8 +97,8 @@ has its own × on the chart and in Open orders. Close all can take them off.
 
 ## Wallet details actions
 
-The details window ends with Empty wallet on the left, then Edit wallet and
-Done on the right. A real Solana or BNB Chain wallet also has Sweep leftovers
-just before Edit wallet, described in `dust-sweeper.md`. Empty wallet uses a crossed-list icon because the action
-closes positions and cancels orders. Empty wallet does not delete the wallet.
-Edit wallet is an outline button. Done closes the details window.
+The details end with Empty wallet on the left and Edit wallet on the right. A
+real Solana or BNB Chain wallet also has Sweep leftovers just before Edit
+wallet, described in `dust-sweeper.md`. Empty wallet uses a crossed-list icon
+because the action closes positions and cancels orders. Empty wallet does not
+delete the wallet. Each button opens the next view in the same dropdown.

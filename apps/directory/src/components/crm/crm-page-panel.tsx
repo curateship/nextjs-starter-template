@@ -291,7 +291,7 @@ export function CrmPagePanel({
                                     setMenuOpen(false)
                                     blocks.onAddress(picked ? "" : lowered)
                                   }}
-                                  className={cn("grid min-w-0 flex-1 px-3 py-2 text-left text-sm hover:bg-muted", focusRingInset)}
+                                  className={cn("grid min-w-0 flex-1 px-3 py-2 text-left text-[13px] hover:bg-muted", focusRingInset)}
                                 >
                                   <span className="truncate">{email.label || email.address}</span>
                                   {email.label ? (
@@ -325,7 +325,7 @@ export function CrmPagePanel({
                           sending settings to the 3 dot dropdown"). In this
                           tab rather than a fourth one, which would not fit. */}
                       <section className="grid gap-2" aria-label="How fast newsletters go out">
-                        <h3 className="px-0.5 text-sm font-medium text-muted-foreground">How fast newsletters go out</h3>
+                        <h3 className="px-0.5 text-[13px] font-medium text-muted-foreground">How fast newsletters go out</h3>
                         <NewsletterPaceSettings />
                       </section>
                     </div>

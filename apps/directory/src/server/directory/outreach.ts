@@ -389,6 +389,16 @@ export function buildOutreachOptOutUrl(origin: string, email: string) {
   return `${origin}/api/directory-outreach-unsubscribe?${params.toString()}`
 }
 
+/** Whether this address asked never to be invited again. One list for listings and people, on every site. */
+export async function hasOptedOutOfOutreach(email: string, database: CustomShellDb = db): Promise<boolean> {
+  const [row] = await database
+    .select({ id: directoryClaimOutreachOptOuts.id })
+    .from(directoryClaimOutreachOptOuts)
+    .where(sql`lower(${directoryClaimOutreachOptOuts.email}) = ${email.toLowerCase()}`)
+    .limit(1)
+  return Boolean(row)
+}
+
 export type OutreachSendResult = {
   sent: string[]
   skipped: string[]
@@ -468,12 +478,7 @@ export async function sendClaimOutreach(
       continue
     }
 
-    const [optedOut] = await database
-      .select({ id: directoryClaimOutreachOptOuts.id })
-      .from(directoryClaimOutreachOptOuts)
-      .where(sql`lower(${directoryClaimOutreachOptOuts.email}) = ${email}`)
-      .limit(1)
-    if (optedOut) {
+    if (await hasOptedOutOfOutreach(email, database)) {
       result.skipped.push(listingId)
       continue
     }
@@ -502,12 +507,7 @@ export async function sendClaimOutreach(
 
     // Opt-out is checked again after the send row is claimed. If it arrived in
     // the meantime, it wins and this permanent row prevents a later retry.
-    const [lateOptOut] = await database
-      .select({ id: directoryClaimOutreachOptOuts.id })
-      .from(directoryClaimOutreachOptOuts)
-      .where(sql`lower(${directoryClaimOutreachOptOuts.email}) = ${email}`)
-      .limit(1)
-    if (lateOptOut) {
+    if (await hasOptedOutOfOutreach(email, database)) {
       await database
         .update(directoryClaimOutreach)
         .set({ status: "failed", error: "The address opted out.", updatedAt: now() })

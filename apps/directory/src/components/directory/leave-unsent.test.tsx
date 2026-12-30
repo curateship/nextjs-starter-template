@@ -68,6 +68,7 @@ const draw = () =>
         <MyListings
           {...({
             listings: [owned("diner", "Joe's Diner"), owned("bar", "Joe's Bar", { pendingRequestId: "r1", pendingChanges: { title: "Joe's Wine Bar" } })],
+            people: { pages: [], claimable: [] },
             ownerEvents: {},
             ownerDeals: {},
             ownerJobs: {},

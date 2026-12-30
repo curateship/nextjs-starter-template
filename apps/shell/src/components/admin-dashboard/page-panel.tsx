@@ -14,7 +14,7 @@ import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { useShellConfigPatch } from "@/components/settings/use-shell-config-patch"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
@@ -106,7 +106,7 @@ export function PagePanel({
               value: "general",
               label: "General",
               content: (
-                <div className="grid gap-4 p-3">
+                <div className="grid gap-3 p-3">
                   <PickGroup title="Page">
                     <PickRow label="Address" value={page.path} disabled>
                       {null}
@@ -115,17 +115,18 @@ export function PagePanel({
                       {null}
                     </PickRow>
                   </PickGroup>
-                  <div className="grid">
-                    <MenuActionRow
-                      icon={<ExternalLinkIcon />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        window.open(href, "_blank", "noreferrer")
-                      }}
-                    >
-                      Open in a new tab
-                    </MenuActionRow>
-                    {page.writtenPageId ? (
+                  <MenuActionRow
+                    icon={<ExternalLinkIcon />}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      window.open(href, "_blank", "noreferrer")
+                    }}
+                  >
+                    Open in a new tab
+                  </MenuActionRow>
+                  {page.writtenPageId ? (
+                    <>
+                      <MenuRedLine />
                       <MenuActionRow
                         icon={<Trash2Icon />}
                         destructive
@@ -136,8 +137,8 @@ export function PagePanel({
                       >
                         Delete page
                       </MenuActionRow>
-                    ) : null}
-                  </div>
+                    </>
+                  ) : null}
                 </div>
               ),
             },

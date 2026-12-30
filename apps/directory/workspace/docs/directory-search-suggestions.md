@@ -1,7 +1,7 @@
 # Search suggestions on the directory
 
 The search box above a site's listings offers a few matches while somebody is
-still typing: categories, listings,
+still typing: categories, listings, people,
 events and festivals that are not over yet, open jobs, posts, and properties for sale or for rent. Picking one goes straight to that
 page. Ignoring them and
 pressing Enter runs the ordinary search, exactly as the box did before the list
@@ -12,11 +12,16 @@ existed.
 - **Two letters before anything is asked.** One letter would match most of the
   directory and tell the visitor nothing.
 - **Up to three categories, then up to five listings, then up to three
-  events, then up to three festivals, then up to three open jobs, then up to
+  people, then up to three events, then up to three festivals, then up to three open jobs, then up to
   three posts.** Categories are first because a category is a page of results and a
   listing is one shop. Somebody typing "pizz" usually wants Pizza before any
   single pizzeria. Events and jobs are
   last because Enter searches listings.
+- **People show their photo and main role.** They match on their names and other
+  names, and only while the People page is open to everyone. Somebody off the
+  lists is never offered.
+- **A listing is found by who works there too**, and its row then says "Dr. Anna
+  Lee works here" (`people-pages.md`).
 - **Events show their start day on the right**, like "Sat, Sep 26", and only
   events not over yet by the site's clock are offered, soonest first. They
   match on title and summary, and only while the Events page is open to

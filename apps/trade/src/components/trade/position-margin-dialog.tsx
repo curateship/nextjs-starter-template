@@ -1,22 +1,15 @@
 import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
+import { DropdownView } from "@/components/trade/dropdown-view"
+import { OptionCard } from "@/components/trade/option-card"
 import { OrderRefusal } from "@/components/trade/order-refusal"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Input } from "@/components/ui/input"
 import { marketSymbol } from "@/lib/protocols/contracts"
+import { onSingleClick } from "@/components/trade/on-single-click"
 import { formatPrice, formatUsd } from "@/lib/trade/format"
 import { marginOf } from "@/lib/trade/margin-health"
 import { liquidationPx, type TradePosition } from "@/lib/trade/paper"
@@ -53,24 +46,24 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * open so the second is not sent behind it.
  */
 
-export function PositionMarginDialog({
+export function PositionMarginView({
   position,
-  /** The most this market allows, from the catalogue. Null when unstated. */
   maxLeverage,
   walletName,
-  /** Whether the exchange allows each change, and its reason when it does not. */
   canChangeLeverage: canLeverage,
   leverageRefusal,
-  canAdjustMargin: canMargin,
-  marginRefusal,
+  canAdjustMargin,
+  marginRefusal: marginRefusedHere,
   busy,
   onSetLeverage,
   onAdjustMargin,
   onDismiss,
 }: {
-  position: TradePosition | null
+  position: TradePosition
+  /** The most this market allows, from the catalogue. Null when unstated. */
   maxLeverage: number | null
   walletName: string
+  /** Whether the exchange allows each change, and its reason when it does not. */
   canChangeLeverage: boolean
   leverageRefusal: string | null
   canAdjustMargin: boolean
@@ -81,64 +74,9 @@ export function PositionMarginDialog({
   onAdjustMargin: (position: TradePosition, dollars: number) => Promise<boolean>
   onDismiss: () => void
 }) {
-  return (
-    <Dialog
-      open={position !== null}
-      onOpenChange={(open) => {
-        if (!open && !busy) onDismiss()
-      }}
-    >
-      <DialogContent variant="admin" className="sm:max-w-lg">
-        {position ? (
-          <MarginForm
-            // Keyed by the position, so opening a different row starts from
-            // its own figures rather than the last one's.
-            key={position.id}
-            position={position}
-            maxLeverage={maxLeverage}
-            walletName={walletName}
-            canLeverage={canLeverage}
-            leverageRefusal={leverageRefusal}
-            canMargin={canMargin && !position.live?.marginLimits?.refusal}
-            marginRefusal={
-              position.live?.marginLimits?.refusal ?? marginRefusal
-            }
-            busy={busy}
-            onSetLeverage={onSetLeverage}
-            onAdjustMargin={onAdjustMargin}
-            onDismiss={onDismiss}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function MarginForm({
-  position,
-  maxLeverage,
-  walletName,
-  canLeverage,
-  leverageRefusal,
-  canMargin,
-  marginRefusal,
-  busy,
-  onSetLeverage,
-  onAdjustMargin,
-  onDismiss,
-}: {
-  position: TradePosition
-  maxLeverage: number | null
-  walletName: string
-  canLeverage: boolean
-  leverageRefusal: string | null
-  canMargin: boolean
-  marginRefusal: string | null
-  busy: boolean
-  onSetLeverage: (position: TradePosition, leverage: number) => Promise<boolean>
-  onAdjustMargin: (position: TradePosition, dollars: number) => Promise<boolean>
-  onDismiss: () => void
-}) {
+  const positionRefusal = position.live?.marginLimits?.refusal
+  const canMargin = canAdjustMargin && !positionRefusal
+  const marginRefusal = positionRefusal ?? marginRefusedHere
   const symbol = marketSymbol(position.marketKey)
   const practice = position.live === undefined
   const notional = Math.abs(position.szi) * position.entryPx
@@ -156,7 +94,7 @@ function MarginForm({
 
   const typedLeverage = Number(leverage.trim())
   // An empty box means "leave it as it is", the same way an empty percent box
-  // in the stop-and-target window means "no target". It is not a mistake to
+  // in the Stop and exit dropdown means "no target". It is not a mistake to
   // point at, so it draws no refusal and the button simply has nothing to do.
   const leverageBlank = leverage.trim() === ""
   const leverageOk =
@@ -314,29 +252,50 @@ function MarginForm({
   }
 
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>
-          Leverage and margin on {symbol} in {walletName}
-        </DialogTitle>
-        <DialogDescription>
-          {position.szi > 0 ? "Long" : "Short"} {formatUsd(notional)} at{" "}
-          {formatPrice(position.entryPx)}. {formatUsd(marginNow)} of your own
-          cash is behind it, at {leverageNow}×
-          {liquidationNow !== null
-            ? `, and the exchange takes it at ${formatPrice(liquidationNow)}`
-            : ""}
-          .
-        </DialogDescription>
-      </DialogHeader>
+    <DropdownView
+      title={`Leverage and margin on ${symbol} in ${walletName}`}
+      back={false}
+      dirty={leveragePending || leverageBlank || marginPending}
+      busy={busy}
+      onLeave={onDismiss}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={onDismiss}
+          >
+            Cancel
+          </Button>
+          {/* Named after what it sends, so "Done" never quietly means "close
+              without doing what was typed". */}
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy}
+            onClick={onSingleClick(() => void apply())}
+          >
+            {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            {buttonWords}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-xs text-muted-foreground">
+        {position.szi > 0 ? "Long" : "Short"} {formatUsd(notional)} at{" "}
+        {formatPrice(position.entryPx)}. {formatUsd(marginNow)} of your own cash
+        is behind it, at {leverageNow}×
+        {liquidationNow !== null
+          ? `, and the exchange takes it at ${formatPrice(liquidationNow)}`
+          : ""}
+        .
+      </p>
 
-      <DialogBody>
         {practice ? (
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Not on a practice wallet</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <div className="grid gap-2 rounded-lg border bg-muted/30 p-3">
+              <h3 className="text-sm font-medium">Not on a practice wallet</h3>
               <p className="text-xs text-muted-foreground">
                 The practice engine has no lender to renegotiate with. A
                 practice position&rsquo;s leverage decides how big the order was
@@ -344,15 +303,16 @@ function MarginForm({
                 move afterwards. Close it and open again at the leverage you
                 want.
               </p>
-            </CardContent>
-          </Card>
+          </div>
         ) : (
           <>
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Leverage</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-2">
+            <OptionCard
+              id="position-margin-leverage"
+              title="Leverage"
+              summary={`${leverageNow}×`}
+              problem={shownLeverageRefusal !== null}
+            >
+              <div className="grid gap-2">
                 {canLeverage ? (
                   <>
                     <FieldLabel
@@ -403,14 +363,16 @@ function MarginForm({
                     className="py-3 text-xs"
                   />
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </OptionCard>
 
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Cash behind it</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-2">
+            <OptionCard
+              id="position-margin-cash"
+              title="Cash behind it"
+              summary={formatUsd(marginNow)}
+              problem={shownMarginRefusal !== null}
+            >
+              <div className="grid gap-2">
                 {canMargin ? (
                   <>
                     <FieldLabel
@@ -462,34 +424,10 @@ function MarginForm({
                     className="py-3 text-xs"
                   />
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </OptionCard>
           </>
         )}
-      </DialogBody>
-
-      <DialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={onDismiss}
-        >
-          Cancel
-        </Button>
-        {/* Named after what it sends, so "Done" never quietly means "close
-            without doing what was typed". */}
-        <Button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            void apply()
-          }}
-        >
-          {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-          {buttonWords}
-        </Button>
-      </DialogFooter>
-    </>
+    </DropdownView>
   )
 }

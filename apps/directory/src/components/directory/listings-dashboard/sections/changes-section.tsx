@@ -1,6 +1,21 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CheckIcon, MessageSquareTextIcon, PencilRulerIcon, ReplyIcon, StoreIcon, XIcon } from "lucide-react"
+import {
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  FileTextIcon,
+  ImageIcon,
+  MapIcon,
+  MessageSquareTextIcon,
+  PencilRulerIcon,
+  QuoteIcon,
+  ReplyIcon,
+  StoreIcon,
+  TypeIcon,
+  UserRoundIcon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
@@ -11,6 +26,7 @@ import { ChangedValue } from "@/components/directory/edit-request-parts"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
 import { NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { PropertyChange, PropertyFact, PropertyRows } from "@/components/directory/property-rows"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -21,12 +37,13 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { TableCell } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { capitalise } from "@/lib/app-options"
 import { decideEditRequest, getClaimErrorMessage, type ClaimsScreen } from "@/lib/api/directory/claims"
 import { getListingErrorMessage } from "@/lib/api/directory/listings"
 import { forgetListings, getListing } from "@/lib/directory/listing-cache"
-import { waitedText } from "@/lib/directory/listings-dashboard-page"
+import { waitingWords } from "@/lib/directory/listings-dashboard-page"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
-import { EDIT_REQUEST_STATUS_LABELS, EDIT_REQUEST_STATUSES, OWNER_EDITABLE_FIELDS } from "@/lib/directory/review-status"
+import { EDIT_REQUEST_STATUS_LABELS, EDIT_REQUEST_STATUSES, OWNER_EDITABLE_FIELDS, type OwnerEditableField } from "@/lib/directory/review-status"
 import { editRequestDecisionMessage } from "@/lib/directory/submission-decision-message"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -39,6 +56,16 @@ import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Change = ClaimsScreen["requests"][number]
 
+/** Each field's icon, the one the listing's own line has. */
+const CHANGE_ICONS: Record<OwnerEditableField, React.ReactNode> = {
+  title: <TypeIcon />,
+  metaDescription: <QuoteIcon />,
+  featuredImage: <ImageIcon />,
+  contactLinks: <MapIcon />,
+  body: <FileTextIcon />,
+  hours: <ClockIcon />,
+}
+
 /**
  * The Owner changes row: what listing owners have asked to change, opening
  * on the ones waiting. It was the second table of the Claims page; a row of
@@ -46,8 +73,8 @@ type Change = ClaimsScreen["requests"][number]
  *
  * - **Header:** "N selected" (Turn down), search, Select, Filter (Status).
  * - **Rows:** how long each has waited, amber from three days.
- * - **Right:** each field they touched, what the listing says now above
- *   what they asked for (Tyler's polish pick, 18 Nov 2026: "An owner's edit
+ * - **Right:** each field they touched, what the listing says now crossed
+ *   out above what they asked for (Tyler's polish pick, 18 Nov 2026: "An owner's edit
  *   request shows the listing's current value beside the requested one"),
  *   a note back, and Turn down or Apply the changes.
  *
@@ -318,7 +345,7 @@ function ChangeRecord({ change, note, setNote, onDecided }: { change: Change } &
     <RecordFrame
       avatar={<PencilRulerIcon aria-hidden />}
       title={change.listingTitle}
-      line={decided ? EDIT_REQUEST_STATUS_LABELS[change.status] : `Waiting ${waitedText(change.createdAt)}`}
+      line={decided ? EDIT_REQUEST_STATUS_LABELS[change.status] : capitalise(waitingWords(change.createdAt))}
       hideLabel="Hide the change"
       actions={
         <RecordMenu
@@ -334,49 +361,49 @@ function ChangeRecord({ change, note, setNote, onDecided }: { change: Change } &
           ]}
         />
       }
+      bodyClassName="gap-3 pt-2"
       body={
         <>
           {askFirst.dialog}
-          <PanelCard storageId="owner-change-fields" icon={<PencilRulerIcon />} title="Before and after" meta={touched.length || undefined}>
-            {touched.length ? (
-              <div className="grid gap-4">
-                <p className="text-sm text-muted-foreground">
-                  Asked for by {change.ownerName} on {formatDate(change.createdAt)}.
-                </p>
-                {touched.map((field) => (
-                  <div key={field.key} className="grid gap-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">{field.label}</span>
-                    <div className="grid gap-1 rounded-md border bg-background p-2">
-                      <span className="text-xs text-muted-foreground">Now</span>
-                      {now ? (
-                        <div className="opacity-70">
-                          <ChangedValue
-                            field={field.key}
-                            changes={{
-                              title: now.title,
-                              metaDescription: now.metaDescription,
-                              featuredImage: now.featuredImage,
-                              contactLinks: now.contactLinks,
-                              body: now.body,
-                              hours: now.hours,
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">{current.error ? "Could not read the listing." : "Reading…"}</p>
-                      )}
-                    </div>
-                    <div className="grid gap-1 rounded-md border bg-background p-2">
-                      <span className="text-xs text-muted-foreground">Asked for</span>
-                      <ChangedValue field={field.key} changes={change.changes} />
-                    </div>
+          <PropertyRows>
+            <PropertyFact icon={<UserRoundIcon />} label="Asked for by" value={change.ownerName || "The owner"} />
+            <PropertyFact icon={<CalendarIcon />} label="Asked on" value={formatDate(change.createdAt)} />
+            {touched.map((field) => (
+              <PropertyChange
+                key={field.key}
+                icon={CHANGE_ICONS[field.key]}
+                label={field.label}
+                was={
+                  now && (field.key === "metaDescription" || field.key === "featuredImage") && !now[field.key] ? (
+                    "None"
+                  ) : now ? (
+                    <ChangedValue
+                      field={field.key}
+                      changes={{
+                        title: now.title,
+                        metaDescription: now.metaDescription,
+                        featuredImage: now.featuredImage,
+                        contactLinks: now.contactLinks,
+                        body: now.body,
+                        hours: now.hours,
+                      }}
+                    />
+                  ) : current.error ? (
+                    "Could not read the listing."
+                  ) : (
+                    "Reading…"
+                  )
+                }
+                now={
+                  // A whole week under a whole week needs a gap between them.
+                  <div className={field.key === "hours" ? "pt-2" : undefined}>
+                    <ChangedValue field={field.key} changes={change.changes} />
                   </div>
-                ))}
-              </div>
-            ) : (
-              <DetailNote>Nothing was changed.</DetailNote>
-            )}
-          </PanelCard>
+                }
+              />
+            ))}
+          </PropertyRows>
+          {touched.length ? null : <DetailNote>Nothing was changed.</DetailNote>}
           {decided ? (
             change.reviewNote ? (
               <PanelCard storageId="owner-change-decided" icon={<MessageSquareTextIcon />} title="The note that was sent">

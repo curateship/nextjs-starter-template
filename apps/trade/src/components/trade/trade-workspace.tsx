@@ -3,12 +3,7 @@ import { getRouteApi } from "@tanstack/react-router"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
 import type { DashboardBootstrap } from "@/lib/api/trade/dashboard"
-import {
-  WalletDetailsDialog,
-  WalletManagement,
-} from "@/components/trade/account-panel"
-import { DustSweepDialog } from "@/components/trade/dust-sweep-dialog"
-import { FlattenWalletDialog } from "@/components/trade/flatten-wallet-dialog"
+import { WalletMenu } from "@/components/trade/wallet-menu"
 import {
   allowed,
   refusalOf,
@@ -25,10 +20,6 @@ import {
 import { ManualOrdersPanel } from "@/components/trade/manual-orders-panel"
 import { useTrading } from "@/components/trade/use-trading"
 import { useTradeAccount } from "@/components/trade/use-trade-account"
-import {
-  AddWalletDialog,
-  WalletSettingsDialog,
-} from "@/components/trade/wallet-dialogs"
 import { ChartFullscreenButton } from "@/components/trade/chart-fullscreen-button"
 import { ChartInvertButton } from "@/components/trade/chart-invert-button"
 import {
@@ -84,6 +75,10 @@ import {
   loadFolders as reloadFolders,
   setFolderMarket,
 } from "@/lib/api/trade/market-folders"
+import {
+  getTradingRulesSaveErrorMessage,
+  saveTradingRulesSettings,
+} from "@/lib/api/trade/trading-rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   marketSymbol,
@@ -120,6 +115,7 @@ import { sidePanelWidthsKey } from "@/lib/layout/panel-layout"
 import type { QuickOrderPrefs } from "@/lib/trade/quick-order"
 import {
   favFolder,
+  foldersInOrder,
   type MarketFolder,
   type MarketFolderActions,
   type MarketPanelRows,
@@ -133,7 +129,7 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { cn } from "@/lib/utils"
 import {
-  FoldersMenuRow,
+  FoldersView,
   PinMenuRow,
 } from "@/components/trade/notes/page-menus"
 import {
@@ -156,6 +152,8 @@ import {
   PanelLeftCloseIcon,
   PanelLeftDashedIcon,
   ChartCandlestickIcon,
+  FolderIcon,
+  WalletIcon,
 } from "lucide-react"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { typingTarget } from "@/lib/trade/typing-target"
@@ -464,34 +462,6 @@ export function TradeWorkspace({
   // What this exchange allows beyond placing an order — read from the server's
   // own table rather than decided here, which the protocol fence forbids.
   const abilities = useProtocolAbilities(protocol)
-  const [addingWallet, setAddingWallet] = React.useState(false)
-  const walletButtonRef = React.useRef<HTMLButtonElement>(null)
-  const [walletDetailsId, setWalletDetailsId] = React.useState<string | null>(
-    null
-  )
-  const [editingWalletId, setEditingWalletId] = React.useState<string | null>(
-    null
-  )
-  /**
-   * The wallet whose "Empty wallet" press is being asked about.
-   *
-   * Held by id, and resolved against the live list on every render, so a wallet
-   * deleted or switched off in another tab closes its own question instead of
-   * emptying a ghost.
-   */
-  const [flatteningId, setFlatteningId] = React.useState<string | null>(null)
-  // Resolved against the live list on every render, so a wallet deleted in
-  // another tab closes its own window instead of editing a ghost.
-  const editingWallet =
-    account.wallets.find((wallet) => wallet.id === editingWalletId) ?? null
-  const walletDetails =
-    account.wallets.find((wallet) => wallet.id === walletDetailsId) ?? null
-  const flattening =
-    account.wallets.find((wallet) => wallet.id === flatteningId) ?? null
-  const [sweepingId, setSweepingId] = React.useState<string | null>(null)
-  const sweeping =
-    account.wallets.find((wallet) => wallet.id === sweepingId) ?? null
-
   // ----- Trading: one owner for the chart's lines and the panel ------------
   // Practice and real wallets flow through the same hook; it is the wallet a
   // row belongs to that decides which road an action takes.
@@ -957,6 +927,25 @@ export function TradeWorkspace({
   // The rules as edited from the Rules box's cog, so the box and the entry
   // check follow an edit at once rather than after a reload.
   const [tradingRules, setTradingRules] = React.useState(initialTradingRules)
+  // From the Rules block, which lists the rules while every one is off. It says
+  // on at once, and goes back to off when the save fails.
+  const switchRuleOn = React.useCallback(
+    (ruleId: string) => {
+      const turned = (rules: TradingRules, on: boolean): TradingRules => ({
+        ...rules,
+        list: rules.list.map((rule) =>
+          rule.id === ruleId ? { ...rule, on } : rule
+        ),
+      })
+      const next = turned(tradingRules, true)
+      setTradingRules(next)
+      saveTradingRulesSettings(next).catch((error: unknown) => {
+        setTradingRules((rules) => turned(rules, false))
+        showErrorToast(getTradingRulesSaveErrorMessage(error))
+      })
+    },
+    [tradingRules]
+  )
   const [editingRuleId, setEditingRuleId] = React.useState<string | null>(null)
 
   // Memoised for the same reason: a new array here re-sorted the whole
@@ -1265,6 +1254,7 @@ export function TradeWorkspace({
             initialDrawings={initialDrawings}
             onDrawingAlertChange={lineAlerts.refresh}
             lineAlertsPaused={lineAlerts.paused}
+            onResumeLineAlerts={lineAlerts.resume}
             onExtendPreference={chartOptions.setExtendTrendlines}
             onBufferPreference={chartOptions.setLineAlertBuffer}
             onAlertPreference={chartOptions.setLineAlertsOn}
@@ -1279,6 +1269,7 @@ export function TradeWorkspace({
             options={chartOptions.options}
             tradingRules={tradingRules}
             onEditRule={setEditingRuleId}
+            onSwitchRuleOn={switchRuleOn}
             indicators={indicators.settings}
             savedTrendLines={indicators.saved[TREND_LINES]}
             market={selection.kind === "market" ? selection.row : null}
@@ -1431,33 +1422,54 @@ export function TradeWorkspace({
               </Tooltip>
             ) : null
           }
+          menuViews={[
+            {
+              id: "wallet",
+              icon: <WalletIcon />,
+              label: "Wallet",
+              detail: account.activeWallet?.label,
+              content: (onBack) => (
+                <WalletMenu
+                  account={account}
+                  protocol={protocol}
+                  cacheScope={dashboardCacheScope}
+                  trading={trading}
+                  fallbackMarks={fallbackMarks}
+                  markets={marketsByKey}
+                  onBack={onBack}
+                />
+              ),
+            },
+            ...(selection.kind === "market"
+              ? [
+                  {
+                    id: "folders",
+                    icon: <FolderIcon />,
+                    label: "Folders",
+                    detail: "None",
+                    chips: foldersInOrder(folders)
+                      .filter((one) =>
+                        one.marketKeys.includes(selection.row.key)
+                      )
+                      .map((one) => one.name),
+                    content: (onBack: () => void) => (
+                      <FoldersView
+                        marketKey={selection.row.key}
+                        folders={folders}
+                        actions={folderActions}
+                        onBack={onBack}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
           menuRows={
             selection.kind === "market" ? (
-              <>
-                <FoldersMenuRow
-                  marketKey={selection.row.key}
-                  folders={folders}
-                  actions={folderActions}
-                />
-                <PinMenuRow marketKey={selection.row.key} />
-              </>
+              <PinMenuRow marketKey={selection.row.key} />
             ) : null
           }
           controls={chartControls}
-          wallet={{
-            name: account.activeWallet?.label ?? null,
-            menu: (trigger) => (
-              <WalletManagement
-                walletButtonRef={walletButtonRef}
-                account={account}
-                cacheScope={dashboardCacheScope}
-                detailsOpen={walletDetails !== null}
-                onAddWallet={() => setAddingWallet(true)}
-                onOpenWalletDetails={(wallet) => setWalletDetailsId(wallet.id)}
-                trigger={trigger}
-              />
-            ),
-          }}
         />
     </WorkspacePanel>
   )
@@ -1659,55 +1671,6 @@ export function TradeWorkspace({
           />
         ) : null}
 
-        {/* One instance of each wallet window beside the shared account state. */}
-        <AddWalletDialog
-          protocol={protocol}
-          open={addingWallet}
-          onClose={() => setAddingWallet(false)}
-          onAdded={(wallet) => {
-            // Only when nothing was being traded with yet. Adding a second
-            // wallet must never move the one an order would go to — that is a
-            // switch, and switching is its own deliberate act.
-            if (!account.activeWallet) account.switchWallet(wallet.id)
-            void account.refresh()
-          }}
-        />
-        <FlattenWalletDialog
-          wallet={flattening}
-          positions={trading.positions}
-          smartOrders={trading.smartOrders}
-          busy={trading.busy}
-          onConfirm={(wallet) => {
-            void trading.flattenWallet(wallet.id)
-            setFlatteningId(null)
-          }}
-          onDismiss={() => setFlatteningId(null)}
-        />
-        <WalletDetailsDialog
-          walletButtonRef={walletButtonRef}
-          wallet={walletDetails}
-          summary={walletDetails ? account.summaryOf(walletDetails.id) : null}
-          positions={trading.positions}
-          fallbackMarks={fallbackMarks}
-          onClose={() => setWalletDetailsId(null)}
-          onOpenWallet={(wallet) => setEditingWalletId(wallet.id)}
-          onFlattenWallet={(wallet) => setFlatteningId(wallet.id)}
-          onSweepLeftovers={(wallet) => setSweepingId(wallet.id)}
-          onRetry={() => void account.refresh()}
-        />
-        <DustSweepDialog
-          wallet={sweeping}
-          markets={marketsByKey}
-          onClose={() => setSweepingId(null)}
-          onSwept={() => void account.refresh()}
-        />
-        <WalletSettingsDialog
-          wallet={editingWallet}
-          active={editingWallet?.id === account.activeWallet?.id}
-          onClose={() => setEditingWalletId(null)}
-          onChanged={() => void account.refresh()}
-          onUse={account.switchWallet}
-        />
         </div>
       </TradeBlocksProvider>
     </CardFolds>

@@ -9,6 +9,7 @@ import {
 } from "@/components/directory/contact-links-fields"
 import { BrowseDirectoryButton } from "@/components/directory/browse-directory-button"
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
+import { OwnPersonPageCards, PeopleAtMyListings } from "@/components/directory-people/own-person-page"
 import { LeaveUnsentQuestion } from "@/components/directory/leave-unsent-question"
 import { ListingViewsPanel } from "@/components/directory/listing-views-panel"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
@@ -51,6 +52,7 @@ import {
   withdrawMyListingChange,
   type OwnedListing,
 } from "@/lib/api/directory/claims"
+import type { MyPersonPages } from "@/lib/api/directory-people/claims"
 import type { OwnerEvents } from "@/lib/api/events/submissions"
 import type { OwnerJobs } from "@/lib/api/jobs/owner"
 import type { OwnerDeals } from "@/lib/api/promotions/owner"
@@ -77,7 +79,7 @@ import { formatDate } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * The listings this account looks after, on every site.
+ * The listings and the people's pages this account looks after, on every site.
  *
  * **Nothing on this screen changes a public page.** Saving files a request that
  * an admin reads, which the words on the button say out loud — an owner who
@@ -93,6 +95,7 @@ export function MyListings({
   ownerDeals,
   ownerJobs,
   ownerProperties,
+  people,
   onSale,
   directoryOn,
   checkout,
@@ -106,6 +109,8 @@ export function MyListings({
   ownerJobs: OwnerJobs
   /** The properties this account posted at its listings, and which listings may post. */
   ownerProperties: OwnerProperties
+  /** The people whose pages this account looks after, and who at its listings it can say "This is me" about. */
+  people: MyPersonPages
   /** Where a featured spot is on sale. A Feature button shows nowhere else. */
   onSale: FeaturedOnSale
   /** This address has a directory to look in, so the empty page can link to it. */
@@ -123,7 +128,7 @@ export function MyListings({
   const navigate = useNavigate()
   const router = useRouter()
   const handled = React.useRef<string | null>(null)
-  /** The listings with changes typed into their card and not sent, by claim. */
+  /** The listings and pages with changes typed into their card and not sent, by claim. */
   const [unsent, setUnsent] = React.useState<ReadonlySet<string>>(new Set())
   const markUnsent = React.useCallback(
     (claimId: string, is: boolean) =>
@@ -158,7 +163,7 @@ export function MyListings({
     void navigate({ to: ".", search: {} as never, replace: true })
   }, [checkout?.featured_checkout, navigate])
 
-  if (listings.length === 0) {
+  if (listings.length + people.pages.length + people.claimable.length === 0) {
     return (
       <Card>
         <CardHeader>
@@ -175,7 +180,21 @@ export function MyListings({
 
   return (
     <div className="grid gap-2 md:gap-3">
-      <LeaveUnsentQuestion titles={listings.filter((listing) => unsent.has(listing.claimId)).map((listing) => listing.title)} />
+      <LeaveUnsentQuestion
+        titles={[
+          ...people.pages.filter((page) => unsent.has(page.claimId)).map((page) => `${page.name}'s page`),
+          ...listings.filter((listing) => unsent.has(listing.claimId)).map((listing) => listing.title),
+        ]}
+      />
+      {people.pages.map((page) => (
+        <OwnPersonPageCards
+          key={page.claimId}
+          page={page}
+          featuredOnSale={onSale.personIds.includes(page.personId)}
+          onUnsent={markUnsent}
+        />
+      ))}
+      <PeopleAtMyListings people={people.claimable} />
       {listings.map((listing) => (
         <section
           key={listing.claimId}
@@ -183,9 +202,9 @@ export function MyListings({
           className="grid gap-2 md:gap-3"
         >
           {/* With more than one listing the cards of each ran into the
-              next listing's with nothing between them. One listing needs no
-              heading: its own card already opens with the name. */}
-          {listings.length > 1 ? (
+              next listing's with nothing between them. One listing on
+              its own needs no heading: its card already opens with the name. */}
+          {listings.length > 1 || people.pages.length ? (
             <h2 className="pt-2 text-lg font-semibold first:pt-0">
               {listing.title}
             </h2>

@@ -22,6 +22,10 @@ vi.mock("@/lib/api/directory/listings-dashboard", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadListingRecordFacts: api.loadListingRecordFacts,
 }))
+vi.mock("@/lib/api/directory-people/listing-people", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadPeopleOfListing: async () => [],
+}))
 vi.mock("@/lib/toast/error-toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   showErrorToast: api.showErrorToast,

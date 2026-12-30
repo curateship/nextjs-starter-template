@@ -41,7 +41,7 @@ export function PostWindow({
   onFixAddress: () => void
   foot: React.ReactNode
 }) {
-  const { draft, set, listings, rememberListing } = form
+  const { draft, set, listings, rememberListing, people, rememberPerson } = form
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -96,7 +96,13 @@ export function PostWindow({
                 className="[&_textarea]:text-3xl"
                 onChange={(title) => set({ title })}
               />
-              <PostEditorWords handle={handle} listings={listings} onListingPicked={rememberListing} />
+              <PostEditorWords
+                handle={handle}
+                listings={listings}
+                onListingPicked={rememberListing}
+                people={people}
+                onPersonPicked={rememberPerson}
+              />
             </div>
           </ScrollArea>
         </div>

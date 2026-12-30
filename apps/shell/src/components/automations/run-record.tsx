@@ -16,7 +16,7 @@ import {
 import { AutomationDeliveryHistory } from "@/components/automations/automation-delivery-history"
 import { ActionRow } from "@/components/crm/crm-record-menu"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -175,7 +175,7 @@ export function RunRecord({
                   value: "general",
                   label: "General",
                   content: (
-                    <div className="grid gap-1 p-1.5">
+                    <div className="grid gap-3 p-3">
                       {onOpenFlow ? (
                         <ActionRow
                           icon={<WorkflowIcon className="size-4" />}
@@ -187,20 +187,21 @@ export function RunRecord({
                           Open {shown.automation_name}
                         </ActionRow>
                       ) : null}
+                      {onOpenFlow && finished ? <MenuRedLine /> : null}
+                      {finished ? (
+                        <ActionRow
+                          destructive
+                          icon={<Trash2Icon className="size-4" />}
+                          onClick={() => {
+                            setMenuOpen(false)
+                            setAskDelete(true)
+                          }}
+                        >
+                          Delete run
+                        </ActionRow>
+                      ) : null}
                     </div>
                   ),
-                  footer: finished ? (
-                    <ActionRow
-                      destructive
-                      icon={<Trash2Icon className="size-4" />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        setAskDelete(true)
-                      }}
-                    >
-                      Delete run
-                    </ActionRow>
-                  ) : undefined,
                 },
               ]}
             />

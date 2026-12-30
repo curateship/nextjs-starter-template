@@ -146,7 +146,7 @@ function PostSheet({
   const router = useRouter()
   const navigate = useNavigate()
   const form = usePostForm(data, onSaved)
-  const { post, draft, set, flush, listings, rememberListing } = form
+  const { post, draft, set, flush, listings, rememberListing, people, rememberPerson } = form
   const [run, running] = useAsyncAction(getPostErrorMessage)
   const [ask, setAsk] = React.useState<Ask | null>(null)
   // Held through the window's closing fade, so its words stay.
@@ -290,7 +290,13 @@ function PostSheet({
                     disabled={locked}
                     onChange={(title) => set({ title })}
                   />
-                  <PostEditorWords handle={handle} listings={listings} onListingPicked={rememberListing} />
+                  <PostEditorWords
+                    handle={handle}
+                    listings={listings}
+                    onListingPicked={rememberListing}
+                    people={people}
+                    onPersonPicked={rememberPerson}
+                  />
                 </>
               )}
             </ScrollArea>

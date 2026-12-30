@@ -3,6 +3,7 @@ import {
   isWrittenBlock,
   POST_GALLERY_NODE,
   POST_IMAGE_NODE,
+  POST_PERSON_NODE,
   POST_VIDEO_NODE,
   type PostDocument,
 } from "@/lib/posts/post-blocks"
@@ -15,9 +16,9 @@ export type PostTemplate = {
   updatedAt: Date
 }
 
-const LEFT_OUT: readonly string[] = [LISTING_CARD_NODE, POST_IMAGE_NODE, POST_GALLERY_NODE, POST_VIDEO_NODE]
+const LEFT_OUT: readonly string[] = [LISTING_CARD_NODE, POST_PERSON_NODE, POST_IMAGE_NODE, POST_GALLERY_NODE, POST_VIDEO_NODE]
 
-/** What "Save as a template" keeps of a post: everything but its listing cards, photos and videos. */
+/** What "Save as a template" keeps of a post: everything but its cards, photos and videos. */
 export function templateBody(body: PostDocument): PostDocument {
   return { type: "doc", content: (body.content ?? []).filter((block) => !LEFT_OUT.includes(block.type)) }
 }
