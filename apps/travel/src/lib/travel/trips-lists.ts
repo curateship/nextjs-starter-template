@@ -1,9 +1,11 @@
 import type { SavedPlace } from "@/lib/api/travel/saved-places"
 import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import type { TripListRow } from "@/lib/api/travel/trips"
-import { countryCodeOf, countryName, flagAndName, type CountryMark } from "@/lib/travel/countries"
+import { cityRecordOf, whereIs, type Country } from "@/lib/travel/city"
+import { countryName, flagAndName, type CountryMark } from "@/lib/travel/countries"
 import { addDays, countdown, daysBetween, todayIn, tripHasEnded } from "@/lib/travel/dates"
 import { CURRENCIES, type Currency } from "@/lib/travel/rules"
+import { placeNoteLine } from "@/lib/travel/notes"
 import { placeNameKey, samePlace } from "@/lib/travel/same-place"
 import type { TripTab } from "@/lib/travel/trips-search"
 
@@ -129,67 +131,6 @@ export function dayOfTripLine(trip: Pick<TripListRow, "startDate" | "days" | "ti
 }
 
 /**
- * The town in one part of an address, without the postcode or the state
- * around it: "75001 Paris", "Tokyo 111-0032", "London SW1A 1AA" and "Sydney
- * NSW 2000" keep their town, and "ON M5V 3L9" or "603-8361" has none.
- */
-function townOf(part: string) {
-  const words = part.split(/\s+/)
-  const hasDigit = (word: string | undefined) => word !== undefined && /\d/.test(word)
-  const isCode = (word: string | undefined) => word !== undefined && /^[A-Z]{2,3}$/.test(word)
-  while (hasDigit(words.at(-1))) words.pop()
-  if (isCode(words.at(-1))) words.pop()
-  if (words.at(-1) === "-") words.pop()
-  if (hasDigit(words[0])) {
-    while (hasDigit(words[0])) words.shift()
-    // The Dutch "1012 AB Amsterdam".
-    if (words.length > 1 && isCode(words[0])) words.shift()
-  }
-  return words.join(" ") || null
-}
-
-/**
- * Where an address is, read from its end: "1-1 Asakusa, Taito City, Tokyo,
- * Japan" is Japan, in Tokyo. Google writes the country last, except in the
- * Japanese order, where it is first and a 〒 postcode follows. A place typed
- * with no commas, or none at all, says nothing, and the Countries widget
- * says how many those are rather than guessing.
- */
-export function whereFromAddress(address: string | null | undefined): { country: string; city: string | null } | null {
-  const parts = (address ?? "")
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean)
-  if (parts.length < 2) return null
-  if (parts[1].startsWith("〒")) return { country: parts[0], city: townOf(parts[1]) }
-  const last = parts[parts.length - 1]
-  // "Singapore 018956": the country is the city too.
-  const country = last.replace(/\s+\d+$/, "")
-  // "ON M5V 3L9", "NY 10001" or "10117 Berlin": Google left the country off.
-  if (/\d/.test(country) || (country !== last && /\b[A-Z]{2,3}$/.test(country))) return null
-  if (country !== last) return { country, city: null }
-  const beside = townOf(parts[parts.length - 2])
-  if (beside) return { country, city: beside }
-  // A postcode or a state on its own: the town is the part before, unless that is a street with its number.
-  const before = parts[parts.length - 3]
-  return { country, city: before && !/\d/.test(before) ? townOf(before) : null }
-}
-
-/** A country as an address names it: its code, or null for a name no country has, and its name to show. */
-export type Country = { code: string | null; name: string }
-
-/**
- * The country and city of an address, "日本" and "Japan" being one country
- * (Travel features 8, part 1). A name no country has keeps its spelling.
- */
-export function countryAt(address: string | null | undefined): (Country & { city: string | null }) | null {
-  const where = whereFromAddress(address)
-  if (!where) return null
-  const code = countryCodeOf(where.country)
-  return { code, name: code ? countryName(code) : where.country, city: where.city }
-}
-
-/**
  * The row to open once some leave a list (Travel polish 7, part 18): the one
  * after the last of them, or the one before it when none follows. `order` is
  * every row as listed; one in a shut fold isn't in `shown` and is passed over.
@@ -211,7 +152,7 @@ export type PlaceRow =
       card: TripPlace
       /** Every visit to the place, the latest first, this one included. */
       visits: TripPlace[]
-      /** The same place in Saved places, ticked Been here: one more visit, from before Travel (Travel features 7, part 4). */
+      /** The same place in Places, ticked Been here: one more visit, from before Travel (Travel features 7, part 4). */
       before?: SavedPlace
     }
 
@@ -307,17 +248,31 @@ export function visitLine(card: TripPlace, visits = 1) {
   return [visits > 1 ? `${visits} visits` : null, card.tripName, card.day === null ? "Ideas" : `Day ${card.day}`].filter(Boolean).join(" · ")
 }
 
+/** Why it was saved: the first line of its notes, under its name (Travel features 11, part 18). */
+export const noteLine = (row: PlaceRow) => (row.kind === "saved" ? placeNoteLine(row.saved.notes) : (row.visits.find((visit) => visit.line)?.line ?? null))
+
+/** "Went in March 2025", by the day of the trip it was on, or "Went on Kyoto" for a trip with no dates (Travel features 11, part 19). */
+export function wentLine({ tripStart, tripName, day }: Pick<TripPlace, "tripStart" | "tripName" | "day">) {
+  if (!tripStart) return `Went on ${tripName}`
+  const month = new Date(`${addDays(tripStart, (day ?? 1) - 1)}T00:00:00Z`)
+  return `Went in ${month.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}`
+}
+
 /** What every place has, whichever kind it is. */
 export function placeFacts(row: PlaceRow) {
   const source = row.kind === "saved" ? row.saved : row.card
   // A visit typed by hand may have no address or picture where an earlier one has.
   const visits = row.kind === "trip" ? [...row.visits, ...(row.before ? [row.before] : [])] : []
+  const pictured = source.photoUrl ? source : visits.find((visit) => visit.photoUrl)
   const placed = typeof source.place?.lat === "number" ? null : visits.find((visit) => typeof visit.place?.lat === "number")
+  const at = placed ?? source
   return {
     title: source.title,
     typeId: source.typeId,
-    place: placed?.place ?? source.place,
-    photoUrl: source.photoUrl ?? visits.find((visit) => visit.photoUrl)?.photoUrl ?? null,
+    place: at.place,
+    ...cityRecordOf(at),
+    photoUrl: pictured?.photoUrl ?? null,
+    photoCredit: pictured?.photoCredit ?? null,
     website: source.website,
     phone: source.phone,
     menuUrl: source.menuUrl,
@@ -343,17 +298,15 @@ export function beenCountriesOf(
 ): { countries: BeenCountry[]; unknown: number } {
   const kept = new Set(trips.filter((trip) => tabOf(trip) !== "bin").map((trip) => trip.id))
   const cards = places.filter((place) => place.done && !place.flight && kept.has(place.tripId))
-  const addresses = [
-    ...cards.map((card) => card.place?.address),
+  const been = [
+    ...cards,
     // One also visited on a trip adds only an address, so it is never a second place with none.
-    ...saved
-      .filter((place) => place.been && (whereFromAddress(place.place?.address) || !cards.some((card) => wasAt(card, place))))
-      .map((place) => place.place?.address),
+    ...saved.filter((place) => place.been && (whereIs(place) || !cards.some((card) => wasAt(card, place)))),
   ]
   const countries = new Map<string, Country & { cities: Set<string>; places: number }>()
   let unknown = 0
-  for (const address of addresses) {
-    const where = countryAt(address)
+  for (const place of been) {
+    const where = whereIs(place)
     if (!where) {
       unknown += 1
       continue
@@ -418,13 +371,13 @@ export type CountryGroup = { country: Country | null; cities: { city: string | n
 /**
  * Places' By country (Travel features 7, part 5; Tyler, 23 Dec 2026:
  * "Country, cities inside"): countries A to Z, the cities inside each A to Z,
- * and the ones an address doesn't say last. It reads an address as the
+ * and the ones an address doesn't say last. It reads a place's city as the
  * Countries widget does, so the two always agree. The rows keep their order.
  */
 export function countryGroupsOf(rows: readonly PlaceRow[]): CountryGroup[] {
   const countries = new Map<string, { country: Country | null; cities: Map<string | null, PlaceRow[]> }>()
   for (const row of rows) {
-    const where = countryAt(placeFacts(row).place?.address)
+    const where = whereIs(placeFacts(row))
     // By its shown name, which one country's every spelling shares.
     const key = where?.name ?? ""
     const held = countries.get(key) ?? { country: where && { code: where.code, name: where.name }, cities: new Map<string | null, PlaceRow[]>() }
@@ -452,7 +405,7 @@ export function addedToTripLine({ added, already, gone }: { added: number; alrea
   return [
     `${added} added.`,
     already ? `${already} ${already === 1 ? "was" : "were"} already on ${tripName}.` : null,
-    gone ? `${gone} ${gone === 1 ? "is" : "are"} no longer in Saved places.` : null,
+    gone ? `${gone} ${gone === 1 ? "is" : "are"} no longer in Places.` : null,
   ]
     .filter(Boolean)
     .join(" ")

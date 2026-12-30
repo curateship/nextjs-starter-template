@@ -9,18 +9,24 @@ import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { missingLine } from "@/lib/travel/maps-fill"
+import { phoneLink } from "@/lib/travel/phone-link"
 import { webAddress } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /**
  * A place's web addresses, phone and Google Maps link, as an activity on a
  * trip and a saved place (Travel features 7, part 3) both show them.
  */
 
+/** For a field whose own line already names it: its label is then for a screen reader alone (Tyler, 4 Nov 2026: "Remove all these duplicate labels"). */
+type LabelHidden = { labelHidden?: boolean }
+
 /** A web address that saves itself, with a button to open it in a new tab. */
 export function LinkField({
   id,
   label,
+  labelHidden = false,
   value,
   onSave,
 }: {
@@ -28,10 +34,12 @@ export function LinkField({
   label: string
   value: string | null
   onSave: (next: string | null) => Promise<boolean>
-}) {
+} & LabelHidden) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
+        {label}
+      </Label>
       <div className="flex gap-2">
         <SavingInput
           id={id}
@@ -69,19 +77,35 @@ export function LinkField({
   )
 }
 
+/** The city a saved place is in, which its address gives by itself (Travel features 11, part 2). */
+export function CityField({ id, value, onSave }: { id: string; value: string; onSave: (next: string) => Promise<boolean> }) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id} className="sr-only">
+        City
+      </Label>
+      <SavingInput id={id} value={value} maxLength={120} placeholder="Kyoto" onSave={(next) => onSave(next.trim())} />
+      <p className="text-xs text-muted-foreground">Empty it to read the city from the address again.</p>
+    </div>
+  )
+}
+
 /** A phone number that saves itself, with a button to call it. */
 export function PhoneField({
   id,
+  labelHidden = false,
   value,
   onSave,
 }: {
   id: string
   value: string | null
   onSave: (next: string | null) => Promise<boolean>
-}) {
+} & LabelHidden) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>Phone</Label>
+      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
+        Phone
+      </Label>
       <div className="flex gap-2">
         <SavingInput
           id={id}
@@ -95,7 +119,7 @@ export function PhoneField({
           <Tooltip>
             <TooltipTrigger asChild>
               <Button asChild type="button" variant="outline" size="icon" aria-label={`Call ${value}`}>
-                <a href={`tel:${value.replace(/[^\d+]/g, "")}`}>
+                <a href={phoneLink(value)}>
                   <PhoneIcon className="size-4" />
                 </a>
               </Button>
@@ -115,12 +139,13 @@ export function PhoneField({
  */
 export function MapsLinkField({
   id,
+  labelHidden = false,
   fill,
 }: {
   id: string
   /** Fills from the link, shows the result, and answers with what the link couldn't give. */
   fill: (link: string) => Promise<string[]>
-}) {
+} & LabelHidden) {
   const [link, setLink] = React.useState("")
   const [run, busy] = useTripAction(getTravelErrorMessage)
 
@@ -147,7 +172,9 @@ export function MapsLinkField({
         void submit()
       }}
     >
-      <Label htmlFor={id}>Google Maps link</Label>
+      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
+        Google Maps link
+      </Label>
       <div className="flex gap-2">
         <Input
           id={id}

@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm"
 
+import { cityFromParts, type AddressPart, type City } from "@/lib/travel/city"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import {
   openingHoursSchema,
@@ -39,6 +40,8 @@ const DETAIL_FIELDS = [
   "primaryType",
   "types",
   "photos",
+  // The address in pieces, for the city (Travel features 11, part 2).
+  "addressComponents",
 ].join(",")
 
 const ROUTE_MODE: Record<TravelMode, string> = {
@@ -57,6 +60,8 @@ export type PlaceSuggestion = {
 
 export type PlaceDetails = {
   place: Place
+  /** The city Google says it is in. Left out for a typed place, whose address is read instead. */
+  city?: City | null
   openingHours: OpeningHours | null
   website: string | null
   phone: string | null
@@ -185,6 +190,7 @@ export async function placeDetails(placeId: string, sessionToken: string, spend:
       placeId: (body.id ?? placeId).slice(0, 300),
       ...placeExtras(body),
     },
+    city: cityFromParts(body.addressComponents),
     openingHours: toOpeningHours(body.regularOpeningHours?.periods),
     website: body.websiteUri?.startsWith("http") ? body.websiteUri.slice(0, 2000) : null,
     phone: body.internationalPhoneNumber ? body.internationalPhoneNumber.slice(0, 40) : null,
@@ -349,6 +355,7 @@ type GooglePlace = GoogleExtras & {
   id?: string
   displayName?: GoogleText
   formattedAddress?: string
+  addressComponents?: AddressPart[]
   location?: { latitude?: number; longitude?: number }
   regularOpeningHours?: { periods?: GooglePeriod[] }
   websiteUri?: string

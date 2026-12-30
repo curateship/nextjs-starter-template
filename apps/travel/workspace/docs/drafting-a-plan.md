@@ -40,15 +40,26 @@ Both ways Tyler picked ("Both"):
 - **What the AI is told:** the destination, the trip's length, and each day
   to plan with its free time, and its date when the trip has one, so it can mind
   what is shut on which weekday. It answers with each place's own name, as Google Maps knows
-  it, a kind (sight, food, transport or other), a start time and how long to
+  it, a kind (sight, food, cafe, transport or other), a start time and how long to
   spend there. It is also told every place already on the trip, Must do ones
   first, and never to plan them again (Tyler, 4 Nov 2026: "AI plans around
   it").
+- **Your saved places come first** (Travel features 11, part 37). The AI is told up to 60 saved
+  places in the cities of the days it plans, some from each city, and to use them before naming
+  others.
+  - It gets their names, types and cities, and never their notes. Hotels, flights, transport and
+    work are left out, and so are the ones on the trip.
+  - An idea that names one says "From your Places" in the list to check. Creating it copies the
+    saved place whole, with its address, links, photo and notes, and asks Google nothing.
+    Renamed in the list, it is made like any other.
+  - One in another city than the day's is dropped, and so is a second go at the same one.
+  - Fill this day and Fill every gap do the same. The rule is
+    `src/server/travel/plan-places.ts`.
 - **What is kept:** only the days asked for, at most 5 cards a day. A card
   with no name is dropped, and a time, length or kind the AI got wrong is
   left empty or made Other, rather than failing the plan. An answer with no
   usable plan at all says "The AI didn't send back a plan it could use".
-- **Types** are the person's own Sight, Food, Transport and Other, whatever
+- **Types** are the person's own Sight, Restaurant, Cafe, Transport and Other, whatever
   they renamed them to. One they removed gives no type.
 
 ## Picking the days
@@ -205,6 +216,23 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
 - **The same allowance** as drafting: it counts against the shell's AI
   allowance, and the rate limit of 20 plans in 10 minutes covers asking and
   adding (`suggestTripIdeas` in `src/server/travel/trip-draft.ts`).
+
+## Suggest more with AI
+
+In the ⋮ of one type's list on a trip (Travel features 11, part 38). From Cafes it names up to
+five cafes in a city, each with a reason and a tick.
+
+- **The city** is the one picked in Filter, or the trip's only one. With several and none picked
+  it asks which first.
+- **A place he already has** is never offered: saved, on this trip or visited on another. The AI
+  is told the ones in that list, and the code drops any it names again.
+- **The ticked ones are saved to Places** with that type and city, and nothing goes on a day. A
+  failed answer saves nothing.
+- The window says AI can name a place that has closed.
+- It isn't on All places, flights, transport or work, nor with no signal.
+- It counts toward the same allowance and the same 20 in 10 minutes. The code is
+  `src/server/travel/suggest-places.ts` and `suggest-places-dialog.tsx`, which shares its rows
+  with Suggest Ideas (`idea-rows.tsx`).
 
 ## Checking it
 

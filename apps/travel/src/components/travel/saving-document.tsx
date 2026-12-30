@@ -10,7 +10,7 @@ import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { heldNote, retryNote, saveNoteWords, takeOverNote } from "@/lib/travel/held-notes"
 import { markLines, ticksOf, withTicks } from "@/lib/travel/line-marks"
 import { cleanNoteBody, type NoteNode } from "@/lib/travel/note-blocks"
-import { readNotes, storedNotes } from "@/lib/travel/notes"
+import { readNotes, storedNotes, withPlacesBlock } from "@/lib/travel/notes"
 import { cn } from "@/lib/utils"
 
 /** What an empty note opens with. With no line at all the editor shows no placeholder until something is done in it. */
@@ -41,6 +41,13 @@ const BLOCK_STYLES = `
 
 /** A pause in typing this long saves (UI standard, "Settings"). */
 const TYPING_SAVE_MS = 700
+
+/** The blocks a note now has after everything it was last saved with, or none when anything else changed too. */
+function addedAfter(was: string, now: NoteNode) {
+  const before = readNotes(was).content ?? []
+  const after = now.content ?? []
+  return after.length > before.length && JSON.stringify(after.slice(0, before.length)) === JSON.stringify(before) ? after.slice(before.length) : []
+}
 
 /**
  * Writing that saves itself, in the shell's editor with its toolbar over
@@ -86,7 +93,7 @@ export function SavingDocument({
   locked?: boolean
   /** Offer the Place and Map blocks, which point at the open trip's cards. Off for a note that belongs to no trip. */
   cards?: boolean
-  /** Offer the Notes block, the trip's list of notes. For the trip's description alone. */
+  /** For the trip's description alone: offers the Notes block, the trip's list of notes, and always has the Places block. */
   tripNotes?: boolean
   /** What the Image block's Unsplash search starts with, such as the trip's destination. */
   photoWords?: string
@@ -97,13 +104,14 @@ export function SavingDocument({
   const split = ticks !== undefined
   const wordsOf = React.useCallback((note: NoteNode) => JSON.stringify(split ? withTicks(note, []) : note), [split])
   const box = React.useRef<HTMLDivElement>(null)
+  const read = React.useCallback((json: string) => (tripNotes ? withPlacesBlock(readNotes(json)) : readNotes(json)), [tripNotes])
   const draw = React.useCallback((note: (now: NoteNode) => NoteNode) => {
     const editor = box.current?.querySelector<HTMLElement & { editor?: Editor }>(".tiptap")?.editor
     if (editor) editor.commands.setContent(note(cleanNoteBody(editor.getJSON())), { emitUpdate: false })
   }, [])
   const { save: saveTicks, toggle: tickLocked, wanted: ticked } = useDayTicks(ticks, (on) => draw((now) => withTicks(now, on)))
   const [start] = React.useState(() => {
-    const note = readNotes(heldNote(name) ?? value)
+    const note = read(heldNote(name) ?? value)
     return ticks ? withTicks(markLines(note), ticks.on) : note
   })
   // What was last sent, so the editor reporting the same words again (as it does when it is
@@ -139,16 +147,27 @@ export function SavingDocument({
   }, [leave, name])
 
   // The trip was read again and these words were changed elsewhere, such as on a phone. Drawn here too, or the next
-  // letter would write over them (Travel polish 8, part 17). Words typed here and not saved yet stay.
+  // letter would write over them (Travel polish 8, part 17). Words typed here and not saved yet stay, and what was
+  // only added after them, as AI tips are, joins them (Travel features 11, part 39).
   React.useEffect(() => {
-    if (draft.current !== null || heldNote(name) !== undefined) return
-    const read = readNotes(value)
-    const next = split ? withTicks(markLines(read), ticked.current) : read
+    const now = read(value)
+    if (draft.current !== null || heldNote(name) !== undefined) {
+      const added = addedAfter(sent.current, now)
+      if (draft.current === null || !added.length) return
+      sent.current = wordsOf(now)
+      draw((typed) => {
+        const next = { ...typed, content: [...(typed.content ?? []), ...added] }
+        draft.current = wordsOf(next)
+        return next
+      })
+      return
+    }
+    const next = split ? withTicks(markLines(now), ticked.current) : now
     const stored = (json: string) => storedNotes(json, { tripNotes })
     if (stored(wordsOf(next)) === stored(sent.current)) return
     sent.current = wordsOf(next)
     draw(() => next)
-  }, [draw, name, split, ticked, tripNotes, value, wordsOf])
+  }, [draw, name, read, split, ticked, tripNotes, value, wordsOf])
 
   // The editor draws a beat after mounting, so the cursor waits for it.
   React.useEffect(() => {

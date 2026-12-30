@@ -35,21 +35,16 @@ export function timeRowOf(target: EventTarget | null) {
   }
 }
 
-const boxKey = ({ day, minutes }: DayTime) => `${day}-${minutes}`
-
 /**
  * The clicks and the arrow keys on every time of the Board, heard once for all
- * of them. Clicking a time puts a box to type in on its line (Travel features
- * 9, part 42), and its right-click has a menu. `onForm` opens New activity on
- * a time instead: from the box's More, from the menu and from a free line.
+ * of them. Clicking a time, or the free line between two cards, opens its two
+ * choices (Travel features 11, part 5), and a time's right-click has a menu.
+ * `onForm` opens New activity on a time instead.
  */
 export function useDayTimes(onForm: (day: number, startTime: string, more?: OpenWith) => void) {
   const [picked, setPicked] = React.useState<PickedTimeRow | null>(null)
-  // The times with a box on them. One with words in it stays until they are used.
-  const [boxes, setBoxes] = React.useState<readonly DayTime[]>([])
+  const [choosing, setChoosing] = React.useState<PickedTimeRow | null>(null)
   const [menu, setMenu] = React.useState<(PickedTimeRow & { at: { x: number; y: number } }) | null>(null)
-  // The words in each box, kept while its day is folded or drawn far off.
-  const words = React.useRef(new Map<string, string>())
   const pressed = React.useRef<EventTarget | null>(null)
 
   function openMenu(target: EventTarget | null, at: { x: number; y: number }) {
@@ -68,25 +63,12 @@ export function useDayTimes(onForm: (day: number, startTime: string, more?: Open
     },
     [onForm]
   )
-  const close = React.useCallback((time: DayTime) => {
-    words.current.delete(boxKey(time))
-    setBoxes((was) => was.filter((box) => boxKey(box) !== boxKey(time)))
-  }, [])
 
   return {
     picked,
-    boxes,
-    words: {
-      of: (time: DayTime) => words.current.get(boxKey(time)) ?? "",
-      type: (time: DayTime, text: string) => void words.current.set(boxKey(time), text),
-    },
-    close,
-    /** The whole form, from the box's More, with what was typed. */
-    more: (time: DayTime, box: HTMLElement) => {
-      const title = words.current.get(boxKey(time)) ?? ""
-      form({ ...time, row: box, box: box.getBoundingClientRect() }, { title })
-      close(time)
-    },
+    /** The time whose two choices are open. */
+    choosing,
+    closeChoices: () => setChoosing(null),
     menu,
     closeMenu: () => setMenu(null),
     form,
@@ -94,9 +76,8 @@ export function useDayTimes(onForm: (day: number, startTime: string, more?: Open
       onClick: (event: React.MouseEvent) => {
         const found = timeRowOf(event.target)
         if (!found) return
-        const { day, minutes, row, listed } = found
-        if (listed) setBoxes((was) => [...was.filter((box) => boxKey(box) !== boxKey(found)), { day, minutes }])
-        else form({ day, minutes, row, box: row.getBoundingClientRect() })
+        const { day, minutes, row } = found
+        setChoosing({ day, minutes, row, box: row.getBoundingClientRect() })
       },
       onContextMenu: (event: React.MouseEvent) => {
         if (openMenu(event.target, { x: event.clientX, y: event.clientY })) event.preventDefault()
@@ -133,8 +114,14 @@ export function focusTimeAfter({ day, minutes }: DayTime) {
 }
 
 /** The time itself, once its box or the form over it has closed. */
-export function focusTime({ day, minutes }: DayTime) {
+function focusTime({ day, minutes }: DayTime) {
   document.querySelector<HTMLElement>(`[data-day-column="day-${day}"] button[${TIME_ROW}="${minutes}"]`)?.focus({ preventScroll: true })
+}
+
+/** The time a dropdown hung from, or the line between two cards, once it has closed. */
+export function focusPicked(picked: PickedTimeRow) {
+  if (picked.row.matches("button") && picked.row.isConnected) picked.row.focus({ preventScroll: true })
+  else focusTime(picked)
 }
 
 /** The free time a held card is over on a day's column, or null between two cards and off the column. */

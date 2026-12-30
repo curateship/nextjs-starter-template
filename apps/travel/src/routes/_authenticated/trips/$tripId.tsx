@@ -3,9 +3,9 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { TripWorkspace } from "@/components/travel/trip-workspace"
+import { readOpenTrip } from "@/components/travel/use-caught-up"
 import { useHeldNotes } from "@/components/travel/use-held-notes"
 import { useMissingKeyNames } from "@/components/travel/use-is-admin"
-import { loadTrip } from "@/lib/api/travel/trips"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { pageTitleHead } from "@/lib/travel/page-title"
 import { readTripSearch, type TripSearch } from "@/lib/travel/trip-search"
@@ -15,8 +15,8 @@ export const Route = createFileRoute("/_authenticated/trips/$tripId")({
   validateSearch: readTripSearch,
   // Opening an activity or switching the view must not reload the trip under it.
   loaderDeps: () => ({}),
-  loader: ({ params }) => loadTrip(params.tripId),
-  head: ({ loaderData, matches }) => pageTitleHead(loaderData?.trip.name ?? "Trip", matches),
+  loader: ({ params }) => readOpenTrip(params.tripId),
+  head: ({ loaderData, matches }) => pageTitleHead(loaderData?.page.trip.name ?? "Trip", matches),
   component: TripRoute,
   errorComponent: routeErrorComponent(getTravelErrorMessage),
 })
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/trips/$tripId")({
 function TripRoute() {
   useMissingKeyNames()
   useHeldNotes()
-  const page = Route.useLoaderData()
+  const loaded = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const onSearch = React.useCallback(
@@ -39,5 +39,5 @@ function TripRoute() {
       }),
     [navigate]
   )
-  return <TripWorkspace key={page.trip.id} page={page} search={search} onSearch={onSearch} />
+  return <TripWorkspace key={loaded.page.trip.id} loaded={loaded} search={search} onSearch={onSearch} />
 }

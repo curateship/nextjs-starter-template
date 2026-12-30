@@ -4,7 +4,7 @@ import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
-  button, card, cardRow, click, column, drag, lines, middle, openPanel, pointerY, reload, screenIs, scrollTo, settle, startPanel, stopPanel, timeRow, typeBox,
+  button, card, cardRow, click, column, drag, lines, middle, openPanel, pointerY, reload, screenIs, scrollTo, settle, startPanel, stopPanel, timeRow, choices,
 } from "@/components/travel/panel-test-support"
 import { placeActivity, saveActivity } from "@/lib/api/travel/trips"
 import { addDays, todayIn } from "@/lib/travel/dates"
@@ -198,13 +198,13 @@ describe("the Board's own drags and clicks over the times (part 1)", () => {
     await pointer(window, "up", 200)
     await act(async () => at.click())
     expect(view.scrollLeft).toBe(100)
-    expect(typeBox()).toBeUndefined()
+    expect(choices()).toBeUndefined()
     await settle(60)
     // A click that moved nothing still adds.
     await pointer(at, "down", 200)
     await pointer(window, "up", 200)
     await act(async () => at.click())
-    expect(typeBox()).toBeDefined()
+    expect(choices()).toBeDefined()
   })
 
   it("a double-click on a time doesn't go to today", async () => {

@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { NO_CITY } from "@/lib/travel/city"
 import { alreadyOnTripMessage, getTravelErrorMessage, isAlreadyOnTrip } from "@/lib/travel/errors"
 import { googleRatingLine } from "@/lib/travel/google-rating"
 import { samePlace } from "@/lib/travel/same-place"
@@ -8,7 +9,7 @@ import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import { fillPickedPlacePhoto } from "@/server/travel/place-photo"
-import { addSavedPlaceToTrip, saveActivityAsPlace } from "@/server/travel/saved-places"
+import { addPlacesToTrip, addSavedPlaceToTrip, createSavedPlace, saveActivityAsPlace } from "@/server/travel/saved-places"
 import { binActivities, createActivity, createTrip, updateActivity } from "@/server/travel/trips"
 
 let client: PGlite
@@ -34,13 +35,48 @@ async function kyoto() {
 
 describe("the same place twice (More Travel features part 3)", () => {
   it("matches on Google's id, and on the name when either has no id", () => {
-    const google = { title: "Golden Pavilion", place: kinkaku }
-    expect(samePlace(google, { title: "x", place: { name: "Other", placeId: "ChIJkinkaku" } })).toBe(true)
-    expect(samePlace(google, { title: "x", place: { name: "Kinkaku-ji", placeId: "ChIJelse" } })).toBe(false)
-    expect(samePlace(google, { title: "kinkaku ji", place: null })).toBe(false)
-    expect(samePlace(google, { title: "KINKAKU-JI", place: null })).toBe(true)
-    expect(samePlace({ title: "Lunch", place: null }, { title: "lunch", place: null })).toBe(true)
-    expect(samePlace({ title: "", place: null }, { title: "", place: null })).toBe(false)
+    const at = (title: string, place: { name: string; placeId: string | null; address?: string } | null) => ({
+      ...NO_CITY,
+      title,
+      place: place && { address: "", ...place },
+    })
+    const google = at("Golden Pavilion", kinkaku)
+    expect(samePlace(google, at("x", { name: "Other", placeId: "ChIJkinkaku" }))).toBe(true)
+    expect(samePlace(google, at("x", { name: "Kinkaku-ji", placeId: "ChIJelse" }))).toBe(false)
+    expect(samePlace(google, at("kinkaku ji", null))).toBe(false)
+    expect(samePlace(google, at("KINKAKU-JI", null))).toBe(true)
+    expect(samePlace(at("Lunch", null), at("lunch", null))).toBe(true)
+    expect(samePlace(at("", null), at("", null))).toBe(false)
+  })
+
+  it("takes the same name in two cities for two places (Travel features 11, part 3)", () => {
+    const branch = (address: string, placeId: string | null = null) => ({ ...NO_CITY, title: "Hoshi Ramen", place: { name: "Hoshi Ramen", address, placeId } })
+    const tokyo = branch("1-1 Yoyogi, Shibuya City, Tokyo 151-0053, Japan")
+    const kyoto = branch("Kiyomizu, Higashiyama Ward, Kyoto 605-0862, Japan")
+    expect(samePlace(tokyo, kyoto)).toBe(false)
+    // Two branches in one city can't be told apart, and with a city missing the name decides.
+    expect(samePlace(tokyo, branch("2-2 Ginza, Chuo City, Tokyo 104-0061, Japan"))).toBe(true)
+    expect(samePlace(tokyo, branch(""))).toBe(true)
+    // Google's id wins when both have one.
+    expect(samePlace(branch("Tokyo, Japan", "one"), branch("Kyoto, Japan", "one"))).toBe(true)
+  })
+
+  it("keeps both branches in Saved places and on a trip", async () => {
+    const save = (address: string) =>
+      createSavedPlace(
+        anna.id,
+        { title: "Hoshi Ramen", typeId: null, place: { name: "Hoshi Ramen", address, lat: null, lng: null, placeId: null }, website: null, phone: null },
+        database
+      )
+    const tokyo = await save("1-1 Yoyogi, Shibuya City, Tokyo 151-0053, Japan")
+    const kyotoOne = await save("Kiyomizu, Higashiyama Ward, Kyoto 605-0862, Japan")
+    const tripId = await kyoto()
+    const both = await addPlacesToTrip(
+      anna.id,
+      { tripId, places: [tokyo, kyotoOne].map(({ id }) => ({ id, from: "saved" as const })), day: 1 },
+      database
+    )
+    expect(both).toMatchObject({ added: 2, already: 0 })
   })
 
   it("says where the first one is, and the message reads as itself", () => {

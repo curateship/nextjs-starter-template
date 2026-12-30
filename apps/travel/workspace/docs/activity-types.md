@@ -1,8 +1,8 @@
 # Activity types
 
 Each person has their own list of activity types (Tyler, 2 Nov 2026: "Each
-person edits"). Everyone starts with Flight, Hotel, Food, Sight, Transport, Work
-and Other, each with an icon and a colour. The icon and colour show on every card
+person edits"). Everyone starts with Flight, Hotel, Restaurant, Cafe, Sight, Transport,
+Work and Other, each with an icon and a colour. The icon and colour show on every card
 of that type.
 
 - **Where:** Settings → App settings → Activity types
@@ -30,6 +30,20 @@ of that type.
   nothing and says "You can have at most 30 activity types. Remove one to add
   another."
 
+## Restaurant and Cafe
+
+Restaurant was called Food until 30 Dec 2026, when Cafe became a type of its own (Travel
+features 11, part 4), just after it with the coffee icon.
+
+- **Someone who had renamed Food** keeps their name. Someone with their own type called
+  Restaurant keeps Food as Food. The stored key is still `food`.
+- **A type of their own called Cafe** became the built-in one and kept its look. Someone with
+  30 types got nothing. The change is `drizzle/0149_travel_cafe_type.sql`.
+- **A new cafe or coffee shop** from Google or a Maps link is a Cafe by itself, and AI plans and
+  booking emails know the type.
+- **Cafes saved before then stay Restaurants** until they are changed. On Places, Mass select →
+  "N selected" → Change type moves several at once.
+
 ## Work
 
 Work is a built-in type since 27 Dec 2026 (Tyler: "Add a new type called
@@ -50,7 +64,7 @@ Work is a built-in type since 27 Dec 2026 (Tyler: "Add a new type called
 
 The shell shows Settings → App settings to admins only, and people who sign
 up are members. So today only admins can edit their types. A member gets the
-seven built-in types and can't change them. This is still open: Tyler decides
+eight built-in types and can't change them. This is still open: Tyler decides
 where members edit their types.
 
 ## Where it lives

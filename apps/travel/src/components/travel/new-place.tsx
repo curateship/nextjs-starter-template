@@ -6,12 +6,14 @@ import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
 import { FieldLabel } from "@/components/ui/field-label"
+import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { makeSavedPlaceFromLink } from "@/lib/api/travel/maps-link"
 import { makeSavedPlace } from "@/lib/api/travel/saved-places"
 import { fillSavedPhoto, type PlaceDetails } from "@/lib/api/travel/services"
 import type { ActivityType } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { cityInWords, sameCity, type City } from "@/lib/travel/city"
 import { alreadySavedName, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { missingLine } from "@/lib/travel/maps-fill"
 import { findMapsLinks, MAPS_LINKS_MAX } from "@/lib/travel/maps-links"
@@ -25,7 +27,7 @@ type Ending = {
   firstId: string | null
   added: number
   total: number
-  /** Names of the places already in Saved places. */
+  /** Names of the places already in Places. */
   already: string[]
   failed: { link: string; reason: string }[]
   /** Never tried, because the paste stopped. */
@@ -51,10 +53,16 @@ type Ending = {
  */
 export function NewPlace({
   types,
+  startType = null,
+  inCities,
   onAdded,
   onMade,
 }: {
   types: readonly ActivityType[]
+  /** The type it starts on: a trip's own list has one (Travel features 11, part 15). */
+  startType?: string | null
+  /** Inside a trip: its cities, and the one the City box starts on. Left out, there is no City box. */
+  inCities?: { cities: readonly City[]; start: City | null }
   /** One of several was made, or the new place's photo is in, and the list can show it. */
   onAdded: () => void
   /** Everything asked for is made; the place to open. Settles once it is open. */
@@ -63,9 +71,12 @@ export function NewPlace({
   const [open, setOpen] = React.useState(false)
   const [details, setDetails] = React.useState<PlaceDetails | null>(null)
   const [typed, setTyped] = React.useState("")
-  const [typeId, setTypeId] = React.useState<string | null>(null)
+  const [typeId, setTypeId] = React.useState<string | null>(startType)
+  // Null follows the list's own city, which its Filter can change while this is shut.
+  const [cityTyped, setCityTyped] = React.useState<string | null>(null)
+  const cityWords = cityTyped ?? inCities?.start?.name ?? ""
   const [links, setLinks] = React.useState("")
-  const [invalid, setInvalid] = React.useState<"place" | "links" | null>(null)
+  const [invalid, setInvalid] = React.useState<"place" | "links" | "city" | null>(null)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const [round, setRound] = React.useState(0)
   const [progress, setProgress] = React.useState<{ at: number; total: number } | null>(null)
@@ -83,7 +94,8 @@ export function NewPlace({
     setOpen(false)
     setDetails(null)
     setTyped("")
-    setTypeId(null)
+    setTypeId(startType)
+    setCityTyped(null)
     setEnding(null)
     setRound((count) => count + 1)
     if (id) await onMade(id)
@@ -132,6 +144,14 @@ export function NewPlace({
       showErrorToast("Give the place a name, or paste a Google Maps link.")
       return
     }
+    // A place from Google or a Maps link brings its own.
+    const asksCity = inCities && !details && !found.length
+    if (asksCity && inCities.cities.length > 1 && !cityWords.trim()) {
+      setInvalid("city")
+      showErrorToast(`Say which city it is in, such as ${inCities.cities[0].name}.`)
+      return
+    }
+    const city = asksCity ? cityNamed(cityWords, inCities.cities) : null
     let made: { id: string; missing: string[] } | null = null
     // Closed while its link was read: the place is kept and listed, and nothing opens over what came next.
     const mine = { firstId: null, untried: [] }
@@ -144,6 +164,7 @@ export function NewPlace({
               title,
               typeId,
               place: details?.place ?? null,
+              foundCity: details?.city ?? city,
               website: details?.website ?? null,
               phone: details?.phone ?? null,
             })),
@@ -295,10 +316,36 @@ export function NewPlace({
             <FieldLabel htmlFor="new-place-type">Type</FieldLabel>
             <ActivityTypeSelect id="new-place-type" types={types} value={typeId} onChange={setTypeId} />
           </div>
+          {inCities ? (
+            <div className="grid gap-2">
+              <FieldLabel htmlFor="new-place-city" hint="A place picked from Google, or from a Maps link, brings its own.">
+                City
+              </FieldLabel>
+              <Input
+                id="new-place-city"
+                value={details?.city?.name ?? cityWords}
+                maxLength={120}
+                autoComplete="off"
+                placeholder="Such as Kyoto"
+                aria-invalid={invalid === "city" || undefined}
+                onChange={(event) => {
+                  setCityTyped(event.target.value)
+                  setInvalid(null)
+                }}
+              />
+            </div>
+          ) : null}
         </>
       )}
     </NewRecordDropdown>
   )
+}
+
+/** A city as typed: the trip's own when it is one of them, with its country, else what the words name. */
+function cityNamed(words: string, cities: readonly City[]): City | null {
+  if (!words.trim()) return null
+  const typed = cityInWords(words, null) ?? { name: words.trim(), country: null }
+  return cities.find((each) => sameCity(each, typed)) ?? typed
 }
 
 /** Which of several links made no place, and why. */
@@ -309,7 +356,7 @@ function PasteEnding({ ending }: { ending: Ending }) {
       <p className="font-medium">
         Added {added} of {total}
       </p>
-      {already.length ? <p className="text-muted-foreground">Already in Saved places: {already.join(", ")}.</p> : null}
+      {already.length ? <p className="text-muted-foreground">Already in Places: {already.join(", ")}.</p> : null}
       {failed.length ? (
         <ul className="grid gap-1.5">
           {failed.map(({ link, reason }) => (

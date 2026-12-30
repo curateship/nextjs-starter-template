@@ -15,10 +15,9 @@ that, which the page can see.
 
 - `GOOGLE_MAPS_API_KEY` is a Google Cloud key. Google charges for it. In Google
   Cloud, switch on two APIs for the key: Places API (New) and Routes API.
-- `GOOGLE_MAPS_BROWSER_KEY` draws the maps: the trip's Map tab, the Trips
-  dashboard's Map widget, and the small map of a place picked in Places. The
-  browser sees it, so in Google
-  Cloud limit it to the Maps JavaScript API and to the site's own address.
+- `GOOGLE_MAPS_BROWSER_KEY` draws the maps: the trip's Map tab, Places' Map view
+  and the Trips dashboard's Map widget. The browser sees it, so in Google Cloud
+  limit it to the Maps JavaScript API and to the site's own address.
   Without it, no map draws. A map whose script didn't load
   says "Google Maps didn't load." with Try again, which loads it afresh with no
   page reload. A map opened while the dashboard is dark uses Google's own dark
@@ -48,7 +47,8 @@ admin is `src/components/travel/use-is-admin.ts`.
   tier of the fields asked for. Opening hours, website and phone already put
   every lookup in Place Details Enterprise, and the rating, reviews and price
   added on 4 Nov 2026 are in that same tier, so they add nothing per lookup.
-  The kinds of place and the photo's name are in a cheaper tier. Downloading
+  The kinds of place, the photo's name and the parts of the address, which give the
+  place's city since 30 Dec 2026, are in a cheaper tier. Downloading
   the photo itself is a separate Place Photos charge, once per card or saved
   place that gets a picture. Google's price list was checked on 4 Nov 2026; it can change.
 - **One bill per search.** Google charges the typing and the pick as one

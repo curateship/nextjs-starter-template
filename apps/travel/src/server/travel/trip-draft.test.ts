@@ -61,7 +61,7 @@ describe("draft a trip with AI (Travel features part 7)", () => {
     expect(draft.items).toHaveLength(12)
     const types = await listTypes(anna.id, database)
     const food = types.find((type) => type.builtin === "food")!
-    expect(draft.items[1]).toEqual({ day: 1, title: "Day 1 stop 2", typeId: food.id, startTime: "11:00", durationMinutes: 90 })
+    expect(draft.items[1]).toEqual({ day: 1, title: "Day 1 stop 2", typeId: food.id, startTime: "11:00", durationMinutes: 90, savedPlaceId: null })
     // The AI is told where and when, and which days to plan.
     expect(asked[0]).toContain("Kyoto")
     expect(asked[0]).toContain("Day 1 is Mon 2 Nov, free 08:00 to 20:00.")
@@ -96,7 +96,7 @@ describe("draft a trip with AI (Travel features part 7)", () => {
     const draft = await draftTripPlan(anna.id, { tripId, days }, { database, ask })
     expect(draft.items).toHaveLength(5)
     const other = (await listTypes(anna.id, database)).find((type) => type.builtin === "other")!
-    expect(draft.items[0]).toEqual({ day: 1, title: "Kinkaku-ji", typeId: other.id, startTime: null, durationMinutes: null })
+    expect(draft.items[0]).toEqual({ day: 1, title: "Kinkaku-ji", typeId: other.id, startTime: null, durationMinutes: null, savedPlaceId: null })
   })
 
   // Travel features 9, part 155.

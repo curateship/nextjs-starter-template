@@ -1,9 +1,10 @@
 import * as React from "react"
-import { ChevronLeftIcon, ChevronRightIcon, Loader2Icon, MapPinPlusIcon, PinIcon, PinOffIcon, PlusIcon, TextIcon } from "lucide-react"
+import { BookmarkIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon, MapPinPlusIcon, PinIcon, PinOffIcon, PlusIcon, TextIcon } from "lucide-react"
 
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { DayCount, useAddDays } from "@/components/travel/add-days"
 import { MenuButtonCover, type NewActivity } from "@/components/travel/new-activity"
+import { SearchPlacesAt } from "@/components/travel/search-places"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { GAP_ROW } from "@/components/travel/use-day-times"
@@ -94,8 +95,8 @@ export function GapLine({
 
 /**
  * A column's "+" (Tyler, 27 Dec 2026: "Clicking on the + should give me 3 options"): New activity without its Google Maps
- * link box, that box by itself, and the day's description, written in its own place. Ideas has no description. It has
- * no tooltip (Tyler, the same day: "Remove the tooltip").
+ * link box, that box by itself, and the day's description, written in its own place. Ideas has no description. Search
+ * your Places is second in both (Travel features 11, part 11). It has no tooltip (Tyler, the same day: "Remove the tooltip").
  */
 export function AddToDayMenu({
   columnKey,
@@ -115,6 +116,7 @@ export function AddToDayMenu({
   onDescribe: () => void
 }) {
   const [open, setOpen] = React.useState(false)
+  const [searching, setSearching] = React.useState(false)
   // Set while a choice takes over, so the keyboard goes to its box rather than back to the "+".
   const handingOff = React.useRef(false)
   const pick = (then: () => void) => () => {
@@ -142,6 +144,9 @@ export function AddToDayMenu({
         <MenuAction icon={<PlusIcon className="size-4" />} onClick={pick(() => newActivity.open(columnKey, day, undefined, { boxes: "no link" }))}>
           New activity
         </MenuAction>
+        <MenuAction icon={<BookmarkIcon className="size-4" />} onClick={pick(() => setSearching(true))}>
+          Search your Places
+        </MenuAction>
         <MenuAction icon={<MapPinPlusIcon className="size-4" />} onClick={pick(() => newActivity.open(columnKey, day, undefined, { boxes: "link" }))}>
           Google Maps link
         </MenuAction>
@@ -151,8 +156,11 @@ export function AddToDayMenu({
           </MenuAction>
         )}
       </FoldingMenu>
-      {/* New activity hangs from the "+" too, as on "+ Add". */}
+      {/* New activity and Search your Places hang from the "+" too, as on "+ Add". */}
       {newActivity(columnKey, day, <MenuButtonCover />)}
+      <SearchPlacesAt open={searching} day={day} onClose={() => setSearching(false)}>
+        <MenuButtonCover />
+      </SearchPlacesAt>
     </div>
   )
 }

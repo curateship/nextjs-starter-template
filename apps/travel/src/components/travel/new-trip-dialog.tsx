@@ -6,7 +6,7 @@ import { CalendarIcon, Loader2Icon } from "lucide-react"
 import { DayChoices } from "@/components/travel/day-choices"
 import { draftWhenOpened } from "@/components/travel/draft-on-arrival"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DatePicker } from "@/components/ui/date-picker"
 import {
@@ -25,11 +25,15 @@ import { NumberField } from "@/components/ui/number-field"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { loadLastTripRepeats } from "@/lib/api/travel/repeats"
+import { loadSavedPlaces } from "@/lib/api/travel/saved-places"
 import { makeTrip } from "@/lib/api/travel/trips"
+import { getActivityTypes } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
+import { cityOf } from "@/lib/travel/city"
 import { daysBetween, isoToLocalDate, lastDate, localDateToIso } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { placesFor } from "@/lib/travel/places-for"
 import { CURRENCIES, currencyLabel, MAX_TRIP_DAYS, TRIP_NAME_MAX, type Currency } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -65,10 +69,15 @@ export function NewTripDialog({
   const [bringing, setBringing] = React.useState<string[]>([])
   // Read as the window opens. A last trip with no repeats has no list (Travel features 9, part 135).
   const last = useLoad(() => (open ? loadLastTripRepeats() : Promise.resolve(null)), getTravelErrorMessage, { keys: [open] })
+  // His saved places, for the ones in the city the destination names (Travel features 11, part 33).
+  const saved = useLoad(() => (open ? loadSavedPlaces() : Promise.resolve(null)), getTravelErrorMessage, { keys: [open] })
+  const types = useLoad(() => (open ? getActivityTypes() : Promise.resolve(null)), getTravelErrorMessage, { keys: [open] })
+  const [takenPlaces, setTakenPlaces] = React.useState<string[]>([])
+  const yours = React.useMemo(() => placesFor(destination, saved.data ?? []), [destination, saved.data])
   const [invalid, setInvalid] = React.useState(false)
   const [destinationInvalid, setDestinationInvalid] = React.useState(false)
   const [run, saving] = useAsyncAction(getTravelErrorMessage)
-  const dirty = Boolean(name.trim() || destination.trim() || startDate || days !== FIRST_DAYS || pickedCurrency || draft || bringing.length)
+  const dirty = Boolean(name.trim() || destination.trim() || startDate || days !== FIRST_DAYS || pickedCurrency || draft || bringing.length || takenPlaces.length)
   const endDate = lastDate(startDate, days)
 
   function close() {
@@ -79,6 +88,7 @@ export function NewTripDialog({
     setStartDate(null)
     setDraft(false)
     setBringing([])
+    setTakenPlaces([])
     setInvalid(false)
     setDestinationInvalid(false)
     onClose()
@@ -95,15 +105,22 @@ export function NewTripDialog({
       showErrorToast("Add a destination, so the AI knows where to plan.")
       return
     }
+    // In the order they are listed. One ticked for a city since typed over isn't taken.
+    const placeIds = (yours?.places ?? []).flatMap((place) => (takenPlaces.includes(place.id) ? place.id : []))
     let tripId = ""
+    let placesFailed = false
     const ok = await run(async () => {
-      tripId = (await makeTrip({ name, days, currency, startDate, destination: destination || null, repeatIds: bringing })).id
+      const made = await makeTrip({ name, days, currency, startDate, destination: destination || null, repeatIds: bringing, placeIds })
+      tripId = made.id
+      placesFailed = made.placesFailed
     })
     if (!ok) return
     // The trip opens on its drafted plan, still to be checked before anything is saved (Travel features part 7).
     if (draft) draftWhenOpened(tripId)
     close()
     await navigate({ to: "/trips/$tripId", params: { tripId } })
+    // Said once the trip is open: a change of address clears an error toast.
+    if (placesFailed) showErrorToast("The trip is made, but your places could not be added to it. Add them from its Places block.")
   }
 
   return (
@@ -212,6 +229,29 @@ export function NewTripDialog({
                   </div>
                 </CardContent>
               </Card>
+              {saved.error ? <ErrorRow message="Your saved places didn't load." onRetry={saved.retry} /> : null}
+              {yours ? (
+                <Card size="sm">
+                  <CardHeader>
+                    <CardTitle>Your places in {yours.where}</CardTitle>
+                    <CardDescription>The ones you tick go into the trip&apos;s Ideas.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="grid gap-3">
+                      {yours.places.map((place) => (
+                        <TakeRow
+                          key={place.id}
+                          id={`new-trip-place-${place.id}`}
+                          title={place.title}
+                          line={[types.data?.find((type) => type.id === place.typeId)?.name, cityOf(place)?.name].filter(Boolean).join(" · ")}
+                          checked={takenPlaces.includes(place.id)}
+                          onChange={(on) => setTakenPlaces((was) => (on ? [...was, place.id] : was.filter((each) => each !== place.id)))}
+                        />
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              ) : null}
               {last.error ? <ErrorRow message="Your last trip's repeats didn't load." onRetry={last.retry} /> : null}
               {last.data?.length ? (
                 <Card size="sm">
@@ -221,18 +261,14 @@ export function NewTripDialog({
                   <CardContent>
                     <ul className="grid gap-3">
                       {last.data.map(({ id, title, line }) => (
-                        <li key={id} className="flex items-start gap-2">
-                          <Checkbox
-                            id={`new-trip-repeat-${id}`}
-                            className="mt-0.5"
-                            checked={bringing.includes(id)}
-                            onCheckedChange={(on) => setBringing((was) => (on === true ? [...was, id] : was.filter((each) => each !== id)))}
-                          />
-                          <Label htmlFor={`new-trip-repeat-${id}`} className="grid min-w-0 flex-1 gap-0.5 font-normal">
-                            <span className="break-words">{title}</span>
-                            <span className="text-xs text-muted-foreground">{line}</span>
-                          </Label>
-                        </li>
+                        <TakeRow
+                          key={id}
+                          id={`new-trip-repeat-${id}`}
+                          title={title}
+                          line={line}
+                          checked={bringing.includes(id)}
+                          onChange={(on) => setBringing((was) => (on ? [...was, id] : was.filter((each) => each !== id)))}
+                        />
                       ))}
                     </ul>
                   </CardContent>
@@ -252,6 +288,19 @@ export function NewTripDialog({
         </DialogContent>
       )}
     </FormDialog>
+  )
+}
+
+/** One thing the new trip can start with: a tick, its name and a line under it. */
+function TakeRow({ id, title, line, checked, onChange }: { id: string; title: string; line: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <li className="flex items-start gap-2">
+      <Checkbox id={id} className="mt-0.5" checked={checked} onCheckedChange={(on) => onChange(on === true)} />
+      <Label htmlFor={id} className="grid min-w-0 flex-1 gap-0.5 font-normal">
+        <span className="break-words">{title}</span>
+        {line ? <span className="text-xs text-muted-foreground">{line}</span> : null}
+      </Label>
+    </li>
   )
 }
 

@@ -15,8 +15,10 @@ import {
 import { dropHeldNotes } from "@/lib/travel/held-notes"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userGet, userPost } from "@/server/guards"
+import { createTripWithPlaces } from "@/server/travel/new-trip"
 import { giveSampleTrip } from "@/server/travel/sample"
 import { pickTripCover } from "@/server/travel/trip-cover"
+import { fillPlaceCities } from "@/server/travel/place-cities"
 import { fillTripCountries, readTripDestination } from "@/server/travel/trip-destination"
 import { findTripOnToday } from "@/server/travel/trip-today"
 import { markEndedTripsDone } from "@/server/travel/trip-admin"
@@ -24,7 +26,6 @@ import {
   binActivities,
   binTrip,
   createActivity,
-  createTrip,
   emptyTripBin,
   loadTripPage,
   loadTripsPage,
@@ -69,7 +70,7 @@ const createTripFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(createTripSchema)
   .handler(async ({ data, context }) => {
-    const made = await createTrip(context.user.id, data)
+    const made = await createTripWithPlaces(context.user.id, data)
     // The top Unsplash photo of the destination, when there is one (Travel features part 9). Unsplash
     // allows few searches an hour, so past 30 new trips in 10 minutes the trip starts on the sky.
     const coverAllowed = await enforceRateLimit(`travel-trip-cover:${context.user.id}`, { maxAttempts: 30, windowSeconds: 10 * 60 })
@@ -91,6 +92,10 @@ const updateTripFn = createServerFn({ method: "POST" })
 const fillTripCountriesFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .handler(async ({ context }) => fillTripCountries(context.user.id))
+
+const fillPlaceCitiesFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .handler(async ({ context }) => fillPlaceCities(context.user.id))
 
 const binTripFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -158,6 +163,10 @@ export function loadTripOnToday() {
 /** Looks up the country of each trip that has none yet (Travel features 8, part 1). */
 export function fillTripCountriesNow() {
   return fillTripCountriesFn()
+}
+/** Records the city of each place saved before cities were kept (Travel features 11, part 2). */
+export function fillPlaceCitiesNow() {
+  return fillPlaceCitiesFn()
 }
 export function loadTrips() {
   return loadTripsPageFn()

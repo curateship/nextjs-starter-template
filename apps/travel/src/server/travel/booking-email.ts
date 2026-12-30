@@ -26,7 +26,7 @@ export function bookingAi(userId: string): AskAi {
   return meteredAi(userId, { feature: "travel-booking-email", maxTokens: MAX_ANSWER_TOKENS, failed: TRAVEL_ERRORS.aiFailed })
 }
 
-const KINDS = ["flight", "hotel", "food", "sight", "transport", "work", "other"] as const satisfies readonly BuiltinType[]
+const KINDS = ["flight", "hotel", "food", "cafe", "sight", "transport", "work", "other"] as const satisfies readonly BuiltinType[]
 
 export type BookingDraft = {
   title: string
@@ -67,7 +67,7 @@ const SYSTEM_PROMPT = [
   "You read travel booking confirmation emails and pull out one booking.",
   "Answer with one JSON object and nothing else. No code fence, no words before or after.",
   'The keys are: "title" (a short name such as "Flight to Tokyo" or "Hotel Gracery Shinjuku"),',
-  '"kind" (one of "flight", "hotel", "food", "sight", "transport", "work", "other"; "work" is a meeting, a conference or a desk to work at),',
+  '"kind" (one of "flight", "hotel", "food", "cafe", "sight", "transport", "work", "other"; "food" is somewhere for a meal, "cafe" is a cafe or a coffee shop, and "work" is a meeting, a conference or a desk to work at),',
   '"date" (the day it starts, or the check-in day, as YYYY-MM-DD, or null),',
   '"startTime" (24-hour HH:MM in local time where it happens, such as a departure or check-in time, or null),',
   '"nights" (a whole number of nights for a stay, otherwise null),',

@@ -204,7 +204,7 @@ export function PasteBookingDialog({
       }
       try {
         // An address changed after the pick, such as a floor added, keeps the place's pin.
-        await saveActivity({ ...rest, place: { ...picked.place, address } })
+        await saveActivity({ ...rest, place: { ...picked.place, address }, foundCity: picked.city })
         photoName = picked.photoName
       } catch (error) {
         if (!isAlreadyOnTrip(getTravelErrorMessage(error))) throw error

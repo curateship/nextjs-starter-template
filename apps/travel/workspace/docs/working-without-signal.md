@@ -12,6 +12,8 @@ the repo's `docs/shell/offline-pages.md`.
   Tuesday with none, as it was on Monday.
 - **Only what was opened.** A trip never opened on this phone shows a plain
   "No signal" page saying to open it once with signal first.
+- **The trip's Places block and its lists,** with the saved places in them (Travel features 11,
+  part 26). A saved place's notes show their first line, and say the rest needs a signal.
 - **Nothing else.** Settings, the admin pages and the rest of the site aren't
   kept.
 
@@ -39,6 +41,8 @@ Every change is off:
 - **The panels:** no ⋮ on the trip or the activity, notes and the description
   show faded and can't be typed in, the Budget block's ⋮ has no Budget row, and the trip's
   Notes block has no New note and no right-click menu.
+- **The Places lists:** search, Filter and opening a place work. Adding, moving, New place,
+  Select and the ticks are off.
 - **The Calendar tab** on a trip with no start date has no date picker.
 - **The Day tab** shows the day and opens its cards, but no block drags.
 - **The Trips dashboard:** the Trips table shows the kept trips, with no New

@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { citySchema, type City } from "@/lib/travel/city"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
-import { DRAFT_DAYS_MAX, FILL_COUNTS } from "@/lib/travel/fill-day"
+import { DRAFT_DAYS_MAX, FILL_COUNTS, SUGGESTED_MAX } from "@/lib/travel/fill-day"
 import { CARD_TIME_PATTERN, MAX_TRIP_DAYS, id } from "@/lib/travel/rules"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userPost } from "@/server/guards"
@@ -14,11 +15,13 @@ import {
   IDEAS_MAX,
   suggestTripIdeas,
 } from "@/server/travel/trip-draft"
+import { saveSuggestedPlaces, suggestPlaces } from "@/server/travel/suggest-places"
 import { suggestForTime } from "@/server/travel/suggest-time"
 
 import type { DraftItem } from "@/server/travel/trip-draft"
 
 export type { DraftItem, IdeaItem, MadePlan, TripDraft } from "@/server/travel/trip-draft"
+export type { SuggestedPlace } from "@/server/travel/suggest-places"
 export type { TimeIdea } from "@/server/travel/suggest-time"
 
 const day = z.number().int().min(1).max(MAX_TRIP_DAYS)
@@ -86,6 +89,7 @@ const createFn = createServerFn({ method: "POST" })
             typeId: id.nullable(),
             startTime: z.string().regex(CARD_TIME_PATTERN, "Pick a time.").nullable(),
             durationMinutes: z.number().int().min(5).max(24 * 60).nullable(),
+            savedPlaceId: id.nullable().optional(),
           })
         )
         .min(1, "Tick at least one activity to add.")
@@ -129,6 +133,36 @@ const createIdeasFn = createServerFn({ method: "POST" })
       items: data.items.map((item) => ({ ...item, day: null, startTime: null, durationMinutes: null })),
     })
   })
+
+// Suggest more with AI (Travel features 11, part 38): the same allowance, and nothing saved either.
+const placesFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ tripId: id, typeId: id, city: citySchema.nullable() }))
+  .handler(async ({ data, context }) => {
+    await limitPlans(context.user.id)
+    return suggestPlaces(context.user.id, data)
+  })
+
+const savePlacesFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(
+    z.object({
+      typeId: id,
+      city: citySchema.nullable(),
+      titles: z.array(z.string().trim().min(1, "Give every place a name, or untick it.").max(200)).min(1, "Tick at least one place to save.").max(SUGGESTED_MAX),
+    })
+  )
+  .handler(async ({ data, context }) => saveSuggestedPlaces(context.user.id, data))
+
+/** Asks the AI for up to five places of one type in a city. Nothing is saved. */
+export function suggestInCity(tripId: string, typeId: string, city: City | null) {
+  return placesFn({ data: { tripId, typeId, city } })
+}
+
+/** Saves the ticked ones to Places. */
+export function saveSuggested(input: { typeId: string; city: City | null; titles: string[] }) {
+  return savePlacesFn({ data: input })
+}
 
 /** Asks the AI for 10 places for the trip's Ideas (Travel features 3, part 9). Nothing is saved. */
 export function suggestIdeas(tripId: string) {

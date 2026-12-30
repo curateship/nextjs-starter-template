@@ -1,10 +1,12 @@
 import * as React from "react"
 
 import { useTrip } from "@/components/travel/trip-context"
+import type { BuiltinType } from "@/lib/travel/activity-types"
 import { minutesOf } from "@/lib/travel/board"
 import { minutesInto } from "@/lib/travel/dates"
 import { listedTimes, takenOn, type Taken } from "@/lib/travel/day-plan"
 import { clashes, freeMinutes, freeStretches, hoursOfTrip, nextFreeTime, takenSpan } from "@/lib/travel/day-times"
+import { placeTimes } from "@/lib/travel/place-times"
 import type { DrawnCard } from "@/lib/travel/repeat-cards"
 
 /** What is on each day of the open trip and what is free, worked out as it is asked for. */
@@ -27,6 +29,9 @@ export function useDayPlan() {
         const span = takenSpan(card)
         return span !== null && clashes(span, taken(day, card.id))
       },
+      /** The time a place of a type gets when it is added with none clicked (Travel features 11, shared rule 5), and one for each of several. */
+      placeTimes: (day: number, builtins: readonly (BuiltinType | null | undefined)[]) =>
+        placeTimes(builtins, taken(day), hoursOn(day), minutesInto(trip, day, hoursOn(day).end)),
       /**
        * The first listed time with room for this long, on today from now on. Null with none. A card that is `after` a
        * time moves on from it, and starts from the top of the day when nothing later is free.

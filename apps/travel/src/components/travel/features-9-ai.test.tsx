@@ -137,7 +137,7 @@ describe("Choose how many to add (part 154)", () => {
     // Half past midnight shows as the browser's own time box can, and is added at the foot of the day.
     expect(document.body.querySelector<HTMLInputElement>('input[aria-label="Start time of Lunch"]')!.value).toBe("00:30")
     await click("Create 1 activity")
-    expect(vi.mocked(createPlan).mock.calls[0][1]).toEqual([{ day: 1, title: "Lunch", typeId: null, startTime: "24:30", durationMinutes: 60 }])
+    expect(vi.mocked(createPlan).mock.calls[0][1]).toEqual([{ day: 1, title: "Lunch", typeId: null, startTime: "24:30", durationMinutes: 60, savedPlaceId: null }])
   })
 })
 

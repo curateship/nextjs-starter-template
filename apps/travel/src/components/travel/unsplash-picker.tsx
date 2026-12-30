@@ -82,19 +82,36 @@ export function UnsplashPicker({
       <Button type="button" variant="outline" disabled={disabled} onClick={() => (mayOpen && !mayOpen() ? undefined : setOpen(true))}>
         {label}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        {open ? (
-          <UnsplashSearch
-            startQuery={startQuery}
-            onClose={() => setOpen(false)}
-            onPick={(photo) => {
-              setOpen(false)
-              onPick(photo)
-            }}
-          />
-        ) : null}
-      </Dialog>
+      <UnsplashDialog open={open} onOpenChange={setOpen} startQuery={startQuery} onPick={onPick} />
     </>
+  )
+}
+
+/** The photo search on its own, for a choice in a menu that opens it. Offer it only when the server has a key. */
+export function UnsplashDialog({
+  open,
+  onOpenChange,
+  startQuery,
+  onPick,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  startQuery: string
+  onPick: (photo: { url: string; credit: PhotoCredit }) => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <UnsplashSearch
+          startQuery={startQuery}
+          onClose={() => onOpenChange(false)}
+          onPick={(photo) => {
+            onOpenChange(false)
+            onPick(photo)
+          }}
+        />
+      ) : null}
+    </Dialog>
   )
 }
 

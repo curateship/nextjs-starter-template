@@ -1,6 +1,6 @@
 import type * as React from "react"
 import { Node, mergeAttributes, type Extensions } from "@tiptap/core"
-import { TextSelection } from "@tiptap/pm/state"
+import { Plugin, TextSelection } from "@tiptap/pm/state"
 import { TaskList } from "@tiptap/extension-list"
 import { ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react"
 import {
@@ -33,6 +33,7 @@ import {
 } from "@/components/travel/note-block-views"
 import { NoteFolds } from "@/components/travel/note-folds"
 import { MarkedLine } from "@/components/travel/note-line-marks"
+import { PlacesBlockView } from "@/components/travel/trip-places-block"
 
 /**
  * The "/" blocks in a Travel note (Travel features 3, parts 1 to 4): Image
@@ -120,6 +121,39 @@ function blockNode(name: string, defaults: Record<string, unknown>, view: (props
     },
   })
 }
+
+/**
+ * The Places block, which a trip's page always has once (Travel features 11,
+ * part 12). Whatever takes it off the page, such as select all and Delete,
+ * takes only the words round it: it is put back where it was, in the same step.
+ * A second one, as a paste makes, goes.
+ */
+const Places = blockNode("notePlaces", { hidden: null }, PlacesBlockView).extend({
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        appendTransaction: (changes, before, now) => {
+          if (!changes.some((change) => change.docChanged)) return null
+          const found = (doc: typeof now.doc) => {
+            const at: { index: number; pos: number }[] = []
+            doc.forEach((node, pos, index) => {
+              if (node.type.name === "notePlaces") at.push({ index, pos })
+            })
+            return at
+          }
+          const held = found(now.doc)
+          if (held.length === 1) return null
+          if (held.length) return held.slice(1).reduceRight((tr, { pos }) => tr.delete(pos, pos + 1), now.tr)
+          const [was] = found(before.doc)
+          if (!was) return null
+          let pos = 0
+          for (let index = 0; index < Math.min(was.index, now.doc.childCount); index += 1) pos += now.doc.child(index).nodeSize
+          return now.tr.insert(pos, before.doc.child(was.index))
+        },
+      }),
+    ]
+  },
+})
 
 /** A box of words: a Note, a Warning or a Decision. Only paragraphs and lists go in it (copied from Project). */
 const Callout = Node.create({
@@ -210,13 +244,14 @@ const Fold = Node.create({
 
 export const BLOCK_NODES: Extensions = [
   blockNode("noteImage", { src: null, alt: "", credit: null }, ImageBlockView),
-  blockNode("notePlace", { activityId: null }, PlaceBlockView),
+  blockNode("notePlace", { activityId: null, savedPlaceId: null }, PlaceBlockView),
   blockNode("noteVideo", { url: null }, VideoBlockView),
   blockNode("noteMap", { activityIds: [] }, MapBlockView),
   blockNode("noteLink", { url: null, title: null, image: null, site: "" }, LinkBlockView),
   blockNode("noteLinks", { links: [] }, LinksBlockView),
   blockNode("noteBudget", {}, BudgetBlockView),
   blockNode("noteNotes", {}, NotesBlockView),
+  Places,
   Callout,
   Fold,
   TaskList,

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripsPagePanel } from "@/components/travel/trips-page-panel"
-import { useCaughtUp } from "@/components/travel/use-caught-up"
+import { useCaughtUp, type OpenTrip } from "@/components/travel/use-caught-up"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { loadTrip, type TripPage } from "@/lib/api/travel/trips"
@@ -18,6 +18,7 @@ import { dropHeldNotes, heldNote, openHeldNotes } from "@/lib/travel/held-notes"
 /** Travel polish 8: a note whose save was refused (part 14), and a trip left open catching up (part 17). */
 
 vi.mock("@/lib/api/travel/trips", () => ({ loadTrip: vi.fn() }))
+vi.mock("@/lib/api/travel/saved-places", () => ({ loadYourPlaces: vi.fn(async () => null) }))
 vi.mock("@/lib/api/travel/trips-dashboard", () => ({ saveTripsPage: vi.fn() }))
 vi.mock("@/lib/api/travel/services", () => ({
   loadTravelServices: vi.fn(async () => ({ google: false, unsplash: false, mapsKey: null })),
@@ -225,8 +226,11 @@ describe("a trip left open catches up (part 17)", () => {
   const opened = trip("As it was opened")
   let act_: (work: () => Promise<unknown>) => Promise<unknown>
   let draws = 0
+  // The same object while the page is, as a loader's answer is.
+  const loadedOf = new WeakMap<TripPage, OpenTrip>()
   function Open({ page }: { page: TripPage }) {
-    const now = useCaughtUp(page)
+    if (!loadedOf.has(page)) loadedOf.set(page, { page, yours: null })
+    const { page: now } = useCaughtUp(loadedOf.get(page)!)
     const [run] = useTripAction(() => "no")
     act_ = run
     draws += 1

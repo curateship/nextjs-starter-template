@@ -7,6 +7,7 @@ import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { PlacesMap, PlaceViewSwitch } from "@/components/travel/places-map"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { SavedPlace } from "@/lib/api/travel/saved-places"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import type { PlaceRow } from "@/lib/travel/trips-lists"
 
@@ -57,6 +58,7 @@ function saved(id: string, title: string, at: { lat: number; lng: number } | nul
     title,
     typeId: "type-food",
     place: at ? { name: title, address: `${title} street`, lat: at.lat, lng: at.lng, placeId: null } : null,
+    ...NO_CITY,
     website: null,
     menuUrl: null,
     phone: null,

@@ -337,6 +337,10 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
     on stay behind. A repeat on days of its own isn't listed. A cost comes along only when
     both trips have the same currency. The code is `src/server/travel/repeats-from-last-trip.ts`, and
     the trip and its repeats are saved together or not at all.
+  - **"Your places in Kyoto"** is a card under that (Travel features 11, part 33), once the
+    destination names a city with saved places in it. Each has a tick, none ticked, and the
+    ticked ones go into Ideas in the order listed. A country lists the places in its cities. A
+    place that can't be added never stops the trip from being made; an error says so.
   - Create trip goes straight to the trip.
   - "Fill it with a first plan, drafted by AI" opens the trip on a drafted
     plan ([Drafting a plan with AI](drafting-a-plan.md)).
@@ -369,7 +373,7 @@ over a row of three tabs, and the panel's own text sizes went with it.
 - **A trip opened before shows at once,** from its last read in this browser
   tab, and changes once the new read lands. If that read fails, the error and
   Try again sit above what is already there.
-- **Four cards,** one under the next. Each folds from its heading, remembered in
+- **Five cards,** one under the next. Each folds from its heading, remembered in
   this browser for every trip, and takes its look from Settings → Styling →
   Panel cards.
   - **Details:** the dates with the countdown under them, such as "in 67 days",
@@ -398,6 +402,10 @@ over a row of three tabs, and the panel's own text sizes went with it.
     - An activity opens on the trip page ("clicking on the activity links to the
       activity page"). "Open day plan" always opens the Board on that day, through
       `?day=`, with the day's first card open when it has one.
+  - **Places** (Travel features 11, part 32): a line per type, such as "Restaurants: 4 on the
+    trip, 2 saved", with the same numbers as the trip's own lists. A click opens the trip on that
+    list. A type with neither is left out, and so are the types hidden in the trip's Places
+    block.
   - **Photos,** with how many: every photo on the trip's cards, each picture once. A photo
     opens the trip on its card.
   - **Notes,** with how many: the trip's notes, pinned first with a pin. A note opens the
@@ -469,8 +477,13 @@ switch on the map, until 12 Nov 2026.
       went" put it last. Grouped by trip it is under "Before Travel", the last
       fold.
   - **Bin:** saved places deleted in the last 30 days.
+- **Saved has a Been column** (Travel features 11, part 28): "Been" with the latest stars when the
+  place was visited on a trip, "Been" alone when only Been here is ticked, and nothing
+  otherwise. Where there is no room for the column, as on a phone, it follows the name. Stars
+  are still given on a visit, never on a saved place.
+- **Under a name** is the first line of the place's notes with words in it (part 18).
 - **The header:**
-  - "N selected" on Saved (Add to a trip, Delete) and on the Bin (Put back,
+  - "N selected" on Saved (Add to a trip, Change type, Delete) and on the Bin (Put back,
     Delete for good). See "Adding several to a trip" below.
   - Search: the name, the address, its country, or the trip it was on. "Japan"
     finds an address that ends in 日本 too.
@@ -479,12 +492,17 @@ switch on the map, until 12 Nov 2026.
     select.
   - **A row's right-click menu** has what its right panel's foot has: Google Maps
     when the place has one, Add to a trip when it can go on one, and Delete on
-    a saved place. Saved has Mass select first. Add to a trip opens the
+    a saved place. It has Open menu, Call and Copy address too, when the place has them
+    (part 22). Saved has Mass select first. Add to a trip opens the
     panel's own box where the click was. The Bin has Mass select, Put back and
     Delete for good. With no signal only Google Maps is left, and a row with nothing
     to offer has no menu. The rule for what can go on a trip is `adderOf` in
     `src/components/travel/place-actions.ts`.
-  - Filter, with three rows: Type (one activity type, or No type), Group (by
+  - **Filter → Trip** keeps the places in that trip's cities (part 27), upcoming trips first, in
+    two groups headed "On Japan, 6 days" and "Not on it yet". It works on Saved, Go again and
+    Been, as a list, a map or pictures, and hides Group while it is set. A trip with no city says
+    so, with Open trip. **Not been yet** is a tick, on Saved.
+  - Filter also has Type (one activity type, or No type), Group (by
     trip, by type or by country) and Order (newest first, name, most stars, or
     the last time you went). Saved and the Bin have no trip or stars, so they
     offer only by type, by country, newest first and name. A choice made on Go again or Been is still
@@ -508,8 +526,9 @@ switch on the map, until 12 Nov 2026.
     blank and By type draws no folds. A failed read, of the types or of the
     places, says so over the list and the map, with Try again, and the places
     last read stay under it.
-  - List or Map, two icons side by side, on every tab but the Bin. See "On a
-    map" below.
+  - List, Pictures or Map, three icons side by side, on every tab but the Bin. Pictures
+    (part 20) are cards with the photo, name, city and stars, or the type's icon with no photo.
+    See "On a map" below.
   - New place, on Saved.
 - **Pressing a column's heading** sorts by it, and pressing it again goes back
   to newest first.
@@ -528,8 +547,8 @@ switch on the map, until 12 Nov 2026.
   ([Activities](activities.md)). A saved place keeps no opening hours.
   - A name typed and a type picked win over the link's.
   - A link pasted into Place moves to the link box.
-  - A place already in Saved places makes nothing: "Fuunji is already in Saved
-    places." A link that can't be read makes nothing and says why. Either way
+  - A place already in Places makes nothing: "Fuunji is already in
+    Places." A link that can't be read makes nothing and says why. Either way
     New place stays open with the link in it.
 - **Several links in the same box,** up to 20, one per line or mixed with other
   text, make one saved place each.
@@ -537,8 +556,8 @@ switch on the map, until 12 Nov 2026.
     of 15".
   - A type picked goes on all of them. A name typed is ignored.
   - When every one is made, New place closes and the first opens on the right.
-  - When some made nothing it says so first: "Added 3 of 5", "Already in Saved
-    places: Fuunji.", and each link that can't be read with why. Done opens the
+  - When some made nothing it says so first: "Added 3 of 5", "Already in Places:
+    Fuunji.", and each link that can't be read with why. Done opens the
     first one made. The links that couldn't be read wait in the box.
   - Closing New place stops the rest and keeps what was made. The links not
     tried yet wait in the box. If the link being read then makes nothing, an
@@ -583,44 +602,62 @@ switch on the map, until 12 Nov 2026.
 
 ### The picked place, on the right
 
-- **The header:** the place's type icon and name, then its address, or for a
-  card its trip and day. A click on a saved place's name turns it into a box.
-- **The body:**
-  - A small map of it, when it has a position. It is one map that moves as you
-    click through places, not a new load on Google's bill for each. The panel
-    starts at its top for each place.
-  - Its address, Google's stars and price, and its website, menu and phone.
-- **For a saved place,** everything it keeps changes here, each field saving
-  itself: its place, type, website, menu, phone, picture and notes. Its name is
-  written in the header, so there is no Name box. The fields are described in [Activities](activities.md), "Editing a saved place".
-  In the Bin or with no signal it only reads.
+It reads like an open activity's panel: one line for each detail, an icon and a
+grey name with the value beside it, or under it in a narrow panel. The panel
+starts at its top for each place. It has no map, so a click on a place is never a
+paid map load. Places' own Map view and Google Maps in the foot show where it is.
+
+- **The header:** the place's type icon and name. A click on a saved place's
+  name turns it into a box.
+- **For a saved place,** the lines are Type, Been here, Address, City, Google's stars
+  and price when it has them, Website, Menu, Phone and Maps link. An empty one
+  says "Add" in grey.
+  - A click on Type drops the types, and Been here is a tick. The others open a
+    small box, which saves as it is left or shut. What each one does is in
+    [Activities](activities.md), "Editing a saved place".
+  - Menu shows on a Restaurant or a Cafe, and on any place that already has a menu.
+  - Maps link reads "Paste to fill in". Its box shuts once Fill has worked.
+- **One photo** is under the lines. A click on it offers Upload, Unsplash when
+  the site has its key, and Remove. With no photo there is an "Add a photo"
+  button. One that no longer loads shows the type's icon, and a click still
+  changes it.
+- **Notes** come last, then Add tips ([Activities](activities.md), "Tips by AI").
+- **Changing a detail** of a place that is on a trip asks whether to change it there too
+  ([Places on a trip](places-on-a-trip.md#two-copies-of-one-place)).
+- **In the Bin or with no signal** the lines only read. A line with nothing
+  saved is left out, the website, menu and phone are links, and the notes don't
+  show.
 - **Been here,** a tick on a saved place, is for somewhere visited before
   Travel. It asks nothing else. It changes on the click and goes back if the
   save is refused.
-  - The place stays on Saved, with no mark there. It also gets a row on Been, a
+  - The place stays on Saved, reading "Been" there. It also gets a row on Been, a
     pin on both Been maps, and its country and city in Countries.
   - Unticking it, or moving it to the Bin, takes all of those away.
   - "Been here before" on a trip's cards still reads Done cards only.
-- **For a card from a trip:**
+- **For a card from a trip,** the same lines only read, since the card is
+  changed on its trip. Under them:
   - Its stars and Would go again are set here, saved on the trip's card the
     moment they change. Both change on the click and go back if the save is
     refused. Pressing the stars given again takes them away.
   - "Open it in Tokyo, 5 days" opens the card on its trip.
-  - A place visited more than once lists every visit under them, the latest
+  - Its photo, with whose it is when it came from Unsplash.
+  - A place visited more than once lists every visit under that, the latest
     first with its stars, each opening its card. "Before Travel" is last when
     the place is also ticked Been here, and opens the saved place. The stars and Would go again
     are the latest visit's.
 - **The foot:**
   - Google Maps opens the place in a new tab.
-  - **Start time** shows in that box once a day is picked (Travel features 9, part 44).
-    It is empty at first, and lists the day's times with the taken ones marked. Several
-    places follow each other from it, an hour each.
+  - **Start time** shows in that box once a day is picked (Travel features 9, part 44). It
+    starts on the time [a place gets](places-on-a-trip.md#the-time-a-place-gets), and lists the
+    day's times with the taken ones marked. A hotel asks for nights instead. There is a Must do
+    tick.
   - Add to a trip opens a small box with the trip and the day, upcoming trips
     first, then Add. Each trip has its dates under its name, or "No dates", so
     two trips to Tokyo can be told apart. Today is marked while that trip is on. The place is copied to the end of that day, or into the
     trip's Ideas, and the trip opens on the copy.
-  - The box starts on the trip last added to, on its Ideas, and so does the one
-    in "N selected". It is remembered in this browser (`travel-add-to-trip`)
+  - The box starts on the soonest upcoming trip that goes to the place's city, and trips that go
+    there are first, saying "Goes to Kyoto" (Travel features 11, part 30). Several places use
+    the city most of them share. With no such trip it starts on the one last added to. It is remembered in this browser (`travel-add-to-trip`)
     once an add has worked. A trip that is over, archived, in the Bin or gone
     is dropped, and the box starts on the first one.
   - A place already on the trip is skipped, and the error says where the
@@ -630,8 +667,8 @@ switch on the map, until 12 Nov 2026.
     this to add the place to a trip."
   - The bin, on a saved place.
 
-Inside a trip, "+ Add" still has Saved places, a window for adding a saved or
-Go again place to that trip's Ideas. Its bin moves a place to Places' Bin.
+Inside a trip, saved places are in the lists of its Places block ([Places on a
+trip](places-on-a-trip.md)).
 
 ## Coming back
 
@@ -691,7 +728,7 @@ signal" line above it ([Working without signal](working-without-signal.md)).
 - **Trips:** `trips-table-section.tsx` and `trip-record.tsx`. Opening the next
   row, here and in Places, is `use-open-next.ts`.
 - **Places:** `places-section.tsx`, `new-place.tsx`, `places-map.tsx`,
-  `place-record.tsx`, `saved-place-editor.tsx`, `add-to-trip.tsx` and
+  `place-record.tsx`, `place-details.tsx`, `add-to-trip.tsx` and
   `place-actions.ts`.
   - Been here is `travel_saved_places.been`
     (`drizzle/0139_travel_saved_place_been.sql`).

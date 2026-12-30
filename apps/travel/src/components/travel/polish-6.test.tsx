@@ -17,7 +17,6 @@ import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { PasteLinksDialog } from "@/components/travel/paste-links-dialog"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { PlacesSection } from "@/components/travel/places-section"
-import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
 import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
@@ -36,13 +35,14 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { saveActivityPhotos } from "@/lib/api/travel/activity-photos"
 import { addActivityFromLink, makeActivityFromLink } from "@/lib/api/travel/maps-link"
-import { loadGoAgain, loadSavedPlaces } from "@/lib/api/travel/saved-places"
+import { loadSavedPlaces } from "@/lib/api/travel/saved-places"
 import { searchPlaces } from "@/lib/api/travel/services"
 import { loadBin, loadVisited } from "@/lib/api/travel/trip-admin"
 import { draftPlan, suggestIdeas } from "@/lib/api/travel/trip-draft"
 import { loadTripPlaces } from "@/lib/api/travel/trips-dashboard"
 import { loadTrip, makeTrip, saveActivity, saveTrip, type Activity, type TripListRow, type TripPage } from "@/lib/api/travel/trips"
 import { getActivityTypes } from "@/lib/api/travel/types"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { endsLine } from "@/lib/travel/board"
 import { addDays, todayIn } from "@/lib/travel/dates"
@@ -105,10 +105,10 @@ vi.mock("@/lib/api/travel/booking-email", () => ({ readBooking: vi.fn() }))
 vi.mock("@/lib/api/travel/calendar", () => ({ getCalendarLink: vi.fn(), replaceCalendarLink: vi.fn() }))
 vi.mock("@/lib/api/travel/google-use", () => ({ getGoogleUse: vi.fn() }))
 vi.mock("@/lib/api/travel/saved-places", () => ({
+  loadYourPlaces: vi.fn(async () => ({ saved: [], past: [] })),
   addGoAgain: vi.fn(async () => ({ id: "copy" })),
   addSavedPlace: vi.fn(async () => ({ id: "copy" })),
   changeSavedPlaceList: vi.fn(async () => undefined),
-  loadGoAgain: vi.fn(async () => []),
   loadSavedPlaces: vi.fn(async () => []),
   makeSavedPlace: vi.fn(async () => ({ id: "new-place" })),
   editSavedPlace: vi.fn(async () => undefined),
@@ -225,6 +225,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -670,21 +671,6 @@ it("Paste Maps links shows the stop landed, and an added place opens (parts 17 a
   expect(onOpenActivity).toHaveBeenCalledWith("a")
 })
 
-it("Saved places says where a place already is, on both tabs (part 25)", async () => {
-  vi.mocked(loadSavedPlaces).mockResolvedValueOnce(["Tea", "Walk", "New"].map((title) => savedPlace(title)) as never)
-  vi.mocked(loadGoAgain).mockResolvedValueOnce([{ ...savedPlace("Tea"), id: "again", tripName: "Osaka", day: 1 }] as never)
-  draw(tripPage([card("Tea", { day: 2 }), card("Walk", { day: null })]), <SavedPlacesDialog open tripId="trip-1" onClose={() => {}} />)
-  await settle()
-  const row = (title: string) => [...document.body.querySelectorAll("li")].find((each) => each.textContent?.startsWith(title))!.textContent
-  expect(row("Tea")).toBe("TeaOn Day 2")
-  expect(row("Walk")).toBe("WalkIn Ideas")
-  expect(row("New")).toBe("NewAdd to trip")
-  const again = [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')].find((each) => each.textContent === "Go again")!
-  await act(async () => void again.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })))
-  await settle()
-  expect(row("Tea")).toContain("On Day 2")
-})
-
 describe("Ask again (part 27)", () => {
   /** Draft a plan lists its days first (Travel features 9, part 155); this is its button to ask. */
   const askForPlan = () =>
@@ -803,7 +789,7 @@ describe("a search that only matches on another tab (part 12)", () => {
 })
 
 it("Add to a trip tells two trips of one name apart, and shows the name alone once picked (part 18)", async () => {
-  act(() => root.render(<TooltipProvider><AddToTrip trips={[tripRow("Tokyo"), tripRow("Tokyo", { id: "two", startDate: null })]} add={vi.fn()} /></TooltipProvider>))
+  act(() => root.render(<TooltipProvider><AddToTrip trips={[tripRow("Tokyo"), tripRow("Tokyo", { id: "two", startDate: null })]} place={{ id: "tea", from: "saved", typeId: null, city: null }} /></TooltipProvider>))
   await click("Add to a trip")
   const box = document.getElementById("add-to-trip-trip")!
   expect(box.textContent).toBe("Tokyo")
@@ -853,8 +839,8 @@ it("the Map tab shows Ideas alone, with no line, and leaves them out of every da
   delete window.google
 })
 
-it("a place's small map is one map as you click through Places (part 30)", async () => {
-  const { Map, Marker } = fakeGoogle()
+it("draws no map of a place picked in Places, even with a map key (Travel features 11, part 1)", async () => {
+  const { Map } = fakeGoogle()
   vi.mocked(loadSavedPlaces).mockImplementation((async (input?: { inBin?: boolean }) =>
     input?.inBin ? [] : [savedPlace("Tea", at(35)), savedPlace("Walk", at(null)), savedPlace("Sake", at(36))]) as never)
   inAddress<TripsSearch>({ section: "places" }, (now) => (
@@ -866,9 +852,9 @@ it("a place's small map is one map as you click through Places (part 30)", async
     await act(async () => row(name).click())
     // A row waits a moment for a second click.
     await settle(260)
+    expect(host.querySelector(`[aria-label="Rename ${name}"]`)).not.toBeNull()
   }
-  expect(Marker).toHaveBeenCalledTimes(3)
-  expect(Map).toHaveBeenCalledTimes(1)
+  expect(Map).not.toHaveBeenCalled()
   delete window.google
   vi.mocked(loadSavedPlaces).mockImplementation(async () => [])
 })
@@ -928,16 +914,11 @@ describe("icon buttons say their name (part 21)", () => {
     return document.body.querySelector('[role="tooltip"]')?.textContent
   }
 
-  it("in the Bin and in Saved places", async () => {
+  it("in the Bin", async () => {
     vi.mocked(loadBin).mockResolvedValueOnce({ activities: [{ ...card("Tea"), deletedAt: new Date().toISOString() }], notes: [], repeats: [] } as never)
     draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     expect(await hint("Delete Tea for good")).toBe("Delete for good")
-    act(() => root.render(null))
-    vi.mocked(loadSavedPlaces).mockResolvedValueOnce([savedPlace("Walk")] as never)
-    draw(tripPage([]), <SavedPlacesDialog open tripId="trip-1" onClose={() => {}} />)
-    await settle()
-    expect(await hint("Delete Walk")).toBe("Delete. Waits 30 days in the Bin under Places.")
   })
 
   it("in Activity types", async () => {

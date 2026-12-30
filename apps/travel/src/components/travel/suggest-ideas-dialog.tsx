@@ -2,22 +2,19 @@ import * as React from "react"
 import { Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { AiReading, AiRefused } from "@/components/travel/ai-window"
+import { IdeaRows, ideaRows, type IdeaRow } from "@/components/travel/idea-rows"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useAiAnswer } from "@/components/travel/use-ai-answer"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
 import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FormDialog } from "@/components/ui/form-dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { createIdeas, suggestIdeas, type IdeaItem, type MadePlan } from "@/lib/api/travel/trip-draft"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-type Row = IdeaItem & { key: string; ticked: boolean }
+type Row = IdeaItem & IdeaRow
 
 const places = (count: number) => (count === 1 ? "1 place" : `${count} places`)
 
@@ -51,7 +48,7 @@ export function SuggestIdeasDialog({
   const suggest = () =>
     void ask(
       () => suggestIdeas(tripId),
-      ({ items }) => setRows(items.map((item, index) => ({ ...item, key: `${index} ${item.title}`, ticked: true })))
+      ({ items }) => setRows(ideaRows(items))
     )
   // Each opening asks at once.
   const opened = React.useEffectEvent(suggest)
@@ -61,10 +58,6 @@ export function SuggestIdeasDialog({
 
   const shown = reading ? null : answer
   const ticked = rows.filter((row) => row.ticked)
-
-  const change = (key: string, patch: Partial<Row>) => {
-    setRows((was) => was.map((row) => (row.key === key ? { ...row, ...patch } : row)))
-  }
 
   async function create() {
     if (ticked.length === 0) {
@@ -104,37 +97,7 @@ export function SuggestIdeasDialog({
             ) : reason ? (
               <AiRefused reason={reason} onAsk={suggest} />
             ) : shown ? (
-              <Card size="sm">
-                <CardContent className="grid gap-3">
-                  <Label className="w-fit">
-                    <Checkbox
-                      checked={ticked.length === rows.length ? true : ticked.length ? "indeterminate" : false}
-                      onCheckedChange={(on) => {
-                        setRows((was) => was.map((row) => ({ ...row, ticked: on === true })))
-                      }}
-                    />
-                    Select all
-                  </Label>
-                  {rows.map((row) => (
-                    <div key={row.key} className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1">
-                      <Checkbox
-                        checked={row.ticked}
-                        onCheckedChange={(on) => change(row.key, { ticked: on === true })}
-                        aria-label={`Add ${row.title || "this place"}`}
-                      />
-                      <ActivityTypeIcon type={row.typeId ? typesById.get(row.typeId) : null} />
-                      <Input
-                        aria-label="Name"
-                        value={row.title}
-                        maxLength={200}
-                        disabled={!row.ticked}
-                        onChange={(event) => change(row.key, { title: event.target.value })}
-                      />
-                      {row.reason ? <p className="col-start-3 text-xs text-muted-foreground">{row.reason}</p> : null}
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
+              <IdeaRows rows={rows} icon={(row) => <ActivityTypeIcon type={row.typeId ? typesById.get(row.typeId) : null} />} onChange={setRows} />
             ) : null}
           </DialogBody>
           <DialogFooter>

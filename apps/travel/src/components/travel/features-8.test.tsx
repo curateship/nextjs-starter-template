@@ -272,7 +272,7 @@ describe("the World map and marking a country (parts 3 and 4)", () => {
     expect([state("JP"), state("FR"), state("DE"), state("SG")]).toEqual(["been", "planned", null, "been"])
     expect(country("SG").tagName).toBe("circle")
     expect(widget("World map").textContent).toContain("Been 3Planned 1Want to go 01 not on the map")
-    expect(widget("Countries").textContent).toContain("3 countries, 2 cities")
+    expect(widget("Countries").textContent).toContain("3 countries, 3 cities")
     expect(widget("Countries").textContent).toContain("🇸🇬 Singapore")
     expect(widget("World map").querySelector("svg[role=img]")!.getAttribute("aria-label")).toBe(
       "World map. Been: Japan, Narnia, Singapore. Planned: France. Want to go: none."

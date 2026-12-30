@@ -11,9 +11,8 @@ import { BinDialog } from "@/components/travel/bin-dialog"
 import { LinksBlockView } from "@/components/travel/note-block-views"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
 import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
+import { SavedPlaceDetails } from "@/components/travel/place-details"
 import { PlacesSection } from "@/components/travel/places-section"
-import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
-import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
@@ -25,10 +24,8 @@ import { TripsOverview } from "@/components/travel/trips-overview"
 import { TripsYearView } from "@/components/travel/trips-year-view"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { readBooking } from "@/lib/api/travel/booking-email"
-import { fillSavedPlace } from "@/lib/api/travel/maps-link"
 import {
   addGoAgain,
-  addManySavedPlaces,
   addSavedPlace,
   changeSavedPlaceList,
   editSavedPlace,
@@ -51,6 +48,7 @@ import {
 } from "@/lib/api/travel/trips"
 import { loadTripPlaces } from "@/lib/api/travel/trips-dashboard"
 import { addActivityType, getActivityTypes } from "@/lib/api/travel/types"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, nextTypeColor, TYPE_COLORS, type ActivityType } from "@/lib/travel/activity-types"
 import { addDays, todayIn } from "@/lib/travel/dates"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
@@ -120,11 +118,11 @@ vi.mock("@/lib/api/travel/booking-email", () => ({ readBooking: vi.fn() }))
 vi.mock("@/lib/api/travel/calendar", () => ({ getCalendarLink: vi.fn(), replaceCalendarLink: vi.fn() }))
 vi.mock("@/lib/api/travel/google-use", () => ({ getGoogleUse: vi.fn() }))
 vi.mock("@/lib/api/travel/saved-places", () => ({
+  loadYourPlaces: vi.fn(async () => ({ saved: [], past: [] })),
   addGoAgain: vi.fn(async () => ({ id: "copy" })),
-  addManySavedPlaces: vi.fn(async () => ({ firstId: "copy", added: 1, already: 0, gone: 0 })),
+  addManyPlaces: vi.fn(async () => ({ firstId: "copy", added: 1, already: 0, gone: 0 })),
   addSavedPlace: vi.fn(async () => ({ id: "copy" })),
   changeSavedPlaceList: vi.fn(async (ids: string[]) => ({ done: ids, skipped: [] })),
-  loadGoAgain: vi.fn(async () => []),
   loadSavedPlaces: vi.fn(async () => []),
   makeSavedPlace: vi.fn(async () => ({ id: "new-place" })),
   editSavedPlace: vi.fn(async () => undefined),
@@ -262,6 +260,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -469,27 +468,6 @@ describe("the Board and an activity just added (part 1)", () => {
     expect(scrollTo).toHaveBeenCalledTimes(1)
   })
 
-  it("brings Ideas back for a saved place, and goes to it", async () => {
-    layOut()
-    vi.mocked(loadSavedPlaces).mockResolvedValue([savedPlace("Tea house")] as never)
-    middle([], { view: "board" })
-    await click("Hide the Ideas column")
-    expect(host.querySelector('[data-day-column="ideas"]')).toBeNull()
-    await click("Add")
-    await click("Saved places")
-    await settle()
-    // The board has been scrolled along since.
-    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
-      return this.hasAttribute("data-day-column") ? new DOMRect(-600, 0, 256, 400) : new DOMRect(0, 0, 900, 600)
-    })
-    scrollTo.mockClear()
-    await act(async () => button("Add to trip")!.click())
-    await settle()
-    expect(addSavedPlace).toHaveBeenCalled()
-    expect(host.querySelector('[data-day-column="ideas"]')).not.toBeNull()
-    expect(scrollTo.mock.calls[0][0].left).toBe(-612)
-  })
-
   it("leaves another tab where it is, and the Board opens on it when picked", async () => {
     layOut()
     const now = middle([], { view: "list" })
@@ -670,16 +648,16 @@ describe("today in lists of days (parts 6 and 8)", () => {
   })
 })
 
-describe("Save to saved places in the activity's ⋮ (part 9)", () => {
+describe("Save to Places in the activity's ⋮ (part 9)", () => {
   it("saves an activity nobody has been to, then reads Saved", async () => {
     const tea = card("Tea", { day: null })
     draw(tripPage([tea]), <ActivityMenu activity={tea} onNotesChanged={() => {}} />)
     await click("More for this activity")
-    await click("Save to saved places")
-    expect(saveManyAsPlaces).toHaveBeenCalledWith(["Tea"])
+    await click("Save to Places")
+    expect(saveManyAsPlaces).toHaveBeenCalledWith(["Tea"], expect.anything())
     draw(tripPage([tea], {}, { savedIds: ["Tea"] }), <ActivityMenu activity={tea} onNotesChanged={() => {}} />)
     await click("More for this activity")
-    expect(button("Save to saved places")).toBeUndefined()
+    expect(button("Save to Places")).toBeUndefined()
     const rows = [...document.body.querySelectorAll('[data-slot="popover-content"] button')].map((row) => row.textContent)
     expect(rows).toEqual(["Add tips", "Duplicate activity", "Saved", "Delete activity"])
   })
@@ -1285,6 +1263,53 @@ describe("Places opens the next place (part 18)", () => {
   })
 })
 
+/** Opens a line of the picked place's details, or shuts it. */
+const openLine = async (name: string) => {
+  const lines = [...host.querySelectorAll<HTMLElement>('[class*="@container/details"] > *')]
+  await act(async () => lines.find((each) => each.textContent?.startsWith(name))!.click())
+  await settle()
+}
+
+describe("a place's one photo (Travel features 11, part 1)", () => {
+  const photo = "https://images.unsplash.com/a.jpg"
+  const credit = { name: "Ana", profileUrl: "https://unsplash.com/@ana", photoPageUrl: "https://unsplash.com/photos/a" }
+  const openMenu = async () => {
+    await press(button("Change the photo") ?? button("Add a photo")!, "Enter")
+    await settle()
+  }
+
+  it("offers Upload, Unsplash and Remove, and shows whose it is", async () => {
+    services.unsplash = true
+    await placesSection({ saved: [savedPlace("Tea", { photoUrl: photo, photoCredit: credit })] })
+    // Once, with no copy behind the header.
+    expect(host.querySelectorAll(`aside img[src="${photo}"]`)).toHaveLength(1)
+    expect(host.querySelector("aside")!.textContent).toContain("Photo by Ana on Unsplash")
+    await openMenu()
+    expect(menu()).toEqual(["Upload", "Unsplash", "Remove"])
+    await act(async () => item("Remove")!.click())
+    await settle()
+    expect(editSavedPlace).toHaveBeenLastCalledWith({ savedPlaceId: "Tea", photoUrl: null, photoCredit: null })
+    expect(host.querySelector("aside")!.textContent).not.toContain("Photo by Ana")
+    await openMenu()
+    expect(menu()).toEqual(["Upload", "Unsplash"])
+  })
+
+  it("leaves Unsplash out with no key, and only shows the photo of a place from a trip", async () => {
+    await placesSection({ saved: [savedPlace("Tea", { photoUrl: photo })] })
+    await openMenu()
+    expect(menu()).toEqual(["Upload", "Remove"])
+    act(() => root.render(null))
+    await placesSection({ saved: [savedPlace("Tea")] })
+    await openMenu()
+    expect(menu()).toEqual([])
+    act(() => root.render(null))
+    await placesSection({ cards: [visit("Dango", { photoUrl: photo, photoCredit: credit })] }, { tab: "been" })
+    expect(host.querySelector(`aside img[src="${photo}"]`)).not.toBeNull()
+    expect(host.querySelector("aside")!.textContent).toContain("Photo by Ana on Unsplash")
+    expect(button("Change the photo")).toBeUndefined()
+  })
+})
+
 describe("a saved place's name in its header (part 22)", () => {
   const box = () => host.querySelector<HTMLInputElement>('aside input[aria-label="Name"]')
 
@@ -1324,17 +1349,6 @@ describe("a saved place's name in its header (part 22)", () => {
     expect(button("Rename Ichiran")).toBeUndefined()
   })
 
-  it("keeps its Name box in the Saved places window, where a link's name replaces one still waiting to save", async () => {
-    const place = savedPlace("Ramen place", { been: false }) as never
-    vi.mocked(fillSavedPlace).mockResolvedValue({ place: savedPlace("Fuunji", { id: "Ramen place" }), missing: [] } as never)
-    draw(tripPage([]), <SavedPlaceEditor place={place} types={types} onChange={() => {}} onBack={() => {}} />)
-    typeInto(field("saved-Ramen place-maps-link"), "https://maps.app.goo.gl/abc")
-    typeInto(field("saved-Ramen place-name"), "Ramen place 2")
-    await click("Fill")
-    expect(field("saved-Ramen place-name").value).toBe("Fuunji")
-    await settle(750)
-    expect(editSavedPlace).not.toHaveBeenCalled()
-  })
 })
 
 describe("right-click in Places (part 23)", () => {
@@ -1346,14 +1360,14 @@ describe("right-click in Places (part 23)", () => {
     const saved = [savedPlace("Louvre", { place: { ...spot, name: "Louvre", placeId: "louvre" }, been: true }), savedPlace("Typed")]
     await placesSection({ cards, saved, trips }, { tab: "been" })
     await rightClick("Again")
-    expect(menu()).toEqual(["Google Maps", "Add to a trip"])
+    expect(menu()).toEqual(["Google Maps", "Copy address", "Add to a trip"])
     await act(async () => item("Google Maps")!.click())
     expect(opened.mock.calls[0][0]).toContain("query_place_id=ichiran")
     await rightClick("Once")
-    expect(menu()).toEqual(["Google Maps"])
+    expect(menu()).toEqual(["Google Maps", "Copy address"])
     await press(item("Google Maps")!, "Escape")
     await rightClick("Louvre")
-    expect(menu()).toEqual(["Google Maps", "Add to a trip", "Delete"])
+    expect(menu()).toEqual(["Google Maps", "Copy address", "Add to a trip", "Delete"])
     await press(item("Delete")!, "Escape")
     // Nothing to offer opens no empty menu.
     await rightClick("Bare")
@@ -1366,7 +1380,7 @@ describe("right-click in Places (part 23)", () => {
     services.offline = true
     await placesSection({ cards, saved, trips })
     await rightClick("Louvre")
-    expect(menu()).toEqual(["Google Maps"])
+    expect(menu()).toEqual(["Google Maps", "Copy address"])
     await press(item("Google Maps")!, "Escape")
     await rightClick("Typed")
     expect(menu()).toEqual([])
@@ -1379,7 +1393,7 @@ describe("right-click in Places (part 23)", () => {
     expect(menu()).toEqual([])
     expect(field("add-to-trip-trip").textContent).toBe("Paris")
     await click("Add to trip")
-    expect(addGoAgain).toHaveBeenLastCalledWith("Paris", "Sake", { day: null, startTime: null })
+    expect(addGoAgain).toHaveBeenLastCalledWith("Paris", "Sake", { day: null, startTime: null, nights: null, mustDo: false, city: null })
     expect(navigate).toHaveBeenLastCalledWith({ to: "/trips/$tripId", params: { tripId: "Paris" }, search: { open: "copy" } })
     expect(field("add-to-trip-trip")).toBeNull()
   })
@@ -1439,7 +1453,7 @@ describe("Add to a trip starts on the last trip added to (part 25)", () => {
     await act(async () => button("Add to a trip", document.body.querySelector('[data-slot="popover-content"]')!)!.click())
     expect(field("add-many-to-trip-trip").textContent).toBe("Rome")
     await click("Add to trip")
-    expect(addManySavedPlaces).toHaveBeenCalledWith("Rome", ["Tea"], { day: null, startTime: null })
+    expect(addSavedPlace).toHaveBeenCalledWith("Rome", "Tea", { day: null, startTime: null, nights: null, mustDo: false, city: null })
   })
 })
 
@@ -1510,16 +1524,32 @@ describe("a Google place's photo (part 24)", () => {
     const saved = [savedPlace("Tea"), savedPlace("Mine", { photoUrl: "https://media.example/mine.jpg" })]
     await placesSection({ saved }, { open: "Tea" })
     const picture = () => host.querySelector<HTMLImageElement>('aside img[src*="media.example"]')?.getAttribute("src")
+    await openLine("Address")
     await pickPlace("saved-Tea-place")
     expect(editSavedPlace).toHaveBeenCalledWith(expect.objectContaining({ savedPlaceId: "Tea", place: spot }))
     expect(fillSavedPhoto).toHaveBeenCalledWith("Tea", "places/ichiran/photos/1")
     expect(picture()).toBe("https://media.example/google.jpg")
     vi.mocked(fillSavedPhoto).mockClear()
     await placesSection({ saved }, { open: "Mine" })
+    await openLine("Address")
     await pickPlace("saved-Mine-place")
     expect(editSavedPlace).toHaveBeenLastCalledWith(expect.objectContaining({ savedPlaceId: "Mine", place: spot }))
     expect(fillSavedPhoto).not.toHaveBeenCalled()
     expect(picture()).toBe("https://media.example/mine.jpg")
+  })
+
+  it("lands on the place in the panel after its Address box is shut", async () => {
+    services.google = true
+    let land = (_: { photoUrl: string | null }) => {}
+    vi.mocked(fillSavedPhoto).mockImplementationOnce(() => new Promise((done) => { land = done as never }))
+    await placesSection({ saved: [savedPlace("Tea")] })
+    await openLine("Address")
+    await pickPlace("saved-Tea-place")
+    await openLine("Address")
+    expect(field("saved-Tea-place")).toBeNull()
+    expect(button("Add a photo")).toBeDefined()
+    await act(async () => land({ photoUrl: "https://media.example/google.jpg" }))
+    expect(host.querySelector('aside img[src="https://media.example/google.jpg"]')).not.toBeNull()
   })
 
   it("lands on its own place once another is open, and never over a picture added while it came", async () => {
@@ -1529,7 +1559,8 @@ describe("a Google place's photo (part 24)", () => {
     const changes: unknown[] = []
     const place = savedPlace("Tea") as never
     slow()
-    draw(tripPage([]), <SavedPlaceEditor place={place} types={types} onChange={(id, change) => changes.push([id, change])} />)
+    draw(tripPage([]), <SavedPlaceDetails place={place} types={types} onChange={(id, change) => changes.push([id, change])} />)
+    await openLine("Address")
     await pickPlace("saved-Tea-place")
     changes.length = 0
     act(() => root.render(null))
@@ -1538,10 +1569,11 @@ describe("a Google place's photo (part 24)", () => {
     expect(changes).toEqual([["Tea", { photoUrl: "https://media.example/google.jpg", photoCredit: null }]])
     changes.length = 0
     slow()
-    draw(tripPage([]), <SavedPlaceEditor place={place} types={types} onChange={(id, change) => changes.push([id, change])} />)
+    draw(tripPage([]), <SavedPlaceDetails place={place} types={types} onChange={(id, change) => changes.push([id, change])} />)
+    await openLine("Address")
     await pickPlace("saved-Tea-place")
     changes.length = 0
-    draw(tripPage([]), <SavedPlaceEditor place={{ ...(place as object), photoUrl: "https://media.example/mine.jpg" } as never} types={types} onChange={(id, change) => changes.push([id, change])} />)
+    draw(tripPage([]), <SavedPlaceDetails place={{ ...(place as object), photoUrl: "https://media.example/mine.jpg" } as never} types={types} onChange={(id, change) => changes.push([id, change])} />)
     await act(async () => land({ photoUrl: "https://media.example/google.jpg" }))
     expect(changes).toEqual([])
   })
@@ -1582,13 +1614,6 @@ describe("a Google place's photo (part 24)", () => {
     expect(said()).toBe("Ichiran is already on Day 2.")
     expect(fillPlacePhoto).not.toHaveBeenCalled()
   })
-})
-
-it("the empty Saved places window says how to save one (part 27)", async () => {
-  vi.mocked(loadSavedPlaces).mockResolvedValue([])
-  draw(tripPage([]), <SavedPlacesDialog open tripId="trip-1" onClose={() => {}} />)
-  await settle()
-  expect(text()).toContain("No saved places yet. Right-click an activity, or open its ⋮, and pick Save to saved places.")
 })
 
 describe("a new type's colour (part 28)", () => {

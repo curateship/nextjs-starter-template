@@ -7,17 +7,20 @@ import { ActivityMenu } from "@/components/travel/activity-menu"
 import { ActivityNotes } from "@/components/travel/activity-notes"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { ActivityPhotosRow } from "@/components/travel/activity-photos-row"
+import { InPlacesQuestion } from "@/components/travel/copy-question"
 import { BlendedBanner } from "@/components/travel/panel-bits"
 import { RepeatPanel } from "@/components/travel/repeat-panel"
 import { PhotoCreditLine } from "@/components/travel/unsplash-picker"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useDoneTick } from "@/components/travel/use-done-tick"
+import { useTripAction } from "@/components/travel/use-trip-action"
 import { DashboardCardHeader, DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { beenHereText } from "@/lib/travel/been-here"
+import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { linesTop, PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/travel/panel-gutter"
 import { repeatsOf } from "@/lib/travel/repeat-cards"
 import { cn } from "@/lib/utils"
@@ -79,6 +82,7 @@ function OpenActivity({ activity }: { activity: Activity }) {
         <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, linesTop(banner !== null))}>
           {/* Task "Misc 3": the details as lines above the notes (Tyler, 20 Dec 2026: "Above the notes"), then the
               row of photos at their foot, where the Picture line was. The name is written in place in the header. */}
+          {readOnly ? null : <PlaceCopyQuestion activityId={activity.id} />}
           <BeenHereLine activityId={activity.id} />
           {/* A change shows before its save ends, so each activity has its own, never the last one opened's. */}
           <ActivityDetails key={`details:${activity.id}`} activity={activity} />
@@ -90,6 +94,24 @@ function OpenActivity({ activity }: { activity: Activity }) {
       </ScrollArea>
       {readOnly ? null : <ActivityFooter key={activity.id} activity={activity} />}
     </div>
+  )
+}
+
+/** The question after a detail that Places has too was changed. It stands clear of the lines, as a card does. */
+function PlaceCopyQuestion({ activityId }: { activityId: string }) {
+  const { refresh } = useTrip()
+  const [run, busy] = useTripAction(getTravelErrorMessage)
+  return (
+    <InPlacesQuestion
+      activityId={activityId}
+      busy={busy}
+      run={(change) =>
+        run(async () => {
+          await change()
+          await refresh()
+        })
+      }
+    />
   )
 }
 

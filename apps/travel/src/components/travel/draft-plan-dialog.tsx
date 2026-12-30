@@ -33,7 +33,10 @@ import { daysToFill, DRAFT_DAYS_MAX, firstTicked } from "@/lib/travel/fill-day"
 import { parseClock } from "@/lib/travel/typed-times"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-type Row = DraftItem & { key: string; ticked: boolean }
+/** `cameAs` is the name the AI gave it. One renamed is another place, so it is no longer the saved one. */
+type Row = DraftItem & { key: string; ticked: boolean; cameAs: string }
+
+const savedIdOf = (row: Row) => (row.title.trim() === row.cameAs ? (row.savedPlaceId ?? null) : null)
 
 // The plan asked for on arrival from New trip, kept until the window closes. The trip page can
 // draw twice as it arrives, and the second draw takes this answer rather than asking the AI again.
@@ -74,7 +77,9 @@ const activities = (count: number) => (count === 1 ? "1 activity" : `${count} ac
  * day by day, to untick, rename or retime; nothing is saved until Create, and
  * closing it before then asks first, since the answer took up to a minute
  * (Travel polish 5, part 11). Ask again asks for another plan in the same
- * window, and counts as one more ask (Travel polish 6, part 27).
+ * window, and counts as one more ask (Travel polish 6, part 27). One of his
+ * saved places says "From your Places" and is copied whole (Travel features 11,
+ * part 37), unless it is renamed here.
  *
  * With `day` set it is Fill this day (More Travel features part 6: "Timed, in
  * the gaps"): the AI fills that one day's free time around what it holds. With
@@ -148,7 +153,7 @@ export function DraftPlanDialog({
       async () => ({ plan: await request(), count: day !== null || gaps ? count : null }),
       ({ plan }) => {
         setListOpen(false)
-        setRows(plan.items.map((item, index) => ({ ...item, key: `${index} ${item.title}`, ticked: true })))
+        setRows(plan.items.map((item, index) => ({ ...item, key: `${index} ${item.title}`, ticked: true, cameAs: item.title })))
       }
     )
   }
@@ -182,12 +187,13 @@ export function DraftPlanDialog({
     const ok = await run(async () => {
       await createPlan(
         tripId,
-        ticked.map(({ day, title, typeId, startTime, durationMinutes }) => ({
-          day,
-          title: title.trim(),
-          typeId,
-          startTime,
-          durationMinutes,
+        ticked.map((row) => ({
+          day: row.day,
+          title: row.title.trim(),
+          typeId: row.typeId,
+          startTime: row.startTime,
+          durationMinutes: row.durationMinutes,
+          savedPlaceId: savedIdOf(row),
         }))
       )
       await onMade()
@@ -274,14 +280,16 @@ export function DraftPlanDialog({
                             aria-label={`Add ${row.title || "this activity"}`}
                           />
                           <ActivityTypeIcon type={row.typeId ? typesById.get(row.typeId) : null} />
-                          <Input
-                            aria-label="Name"
-                            value={row.title}
-                            maxLength={200}
-                            disabled={!row.ticked}
-                            className="min-w-0 flex-1 max-sm:min-w-3/4"
-                            onChange={(event) => change(row.key, { title: event.target.value })}
-                          />
+                          <div className="grid min-w-0 flex-1 gap-1 max-sm:min-w-3/4">
+                            <Input
+                              aria-label="Name"
+                              value={row.title}
+                              maxLength={200}
+                              disabled={!row.ticked}
+                              onChange={(event) => change(row.key, { title: event.target.value })}
+                            />
+                            {savedIdOf(row) ? <p className="text-xs text-muted-foreground">From your Places</p> : null}
+                          </div>
                           <Input
                             aria-label={`Start time of ${row.title || "this activity"}`}
                             type="time"

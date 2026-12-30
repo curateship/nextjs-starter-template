@@ -4,7 +4,7 @@ import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
-  button, card, click, column, formField, lines, openPanel, pointerY, panel, repeat, screenIs, settle, startPanel, stopPanel, timeRow, type, typeBox,
+  addNewOn, button, card, click, column, formField, lines, newField, openPanel, pointerY, panel, repeat, screenIs, sendNew, settle, startPanel, stopPanel, timeRow, type,
 } from "@/components/travel/panel-test-support"
 import { TripMenu } from "@/components/travel/trip-menu"
 import { makeActivity, saveDayHours, saveTrip } from "@/lib/api/travel/trips"
@@ -119,10 +119,9 @@ describe("past midnight (part 77)", () => {
   it("lists 12:00 AM and 12:30 AM at the foot, and an activity added there is that night's", async () => {
     openPanel([card("Flight", 1, { startTime: "00:30", durationMinutes: 60 })], LATE)
     expect(lines(1)).toEqual(["Flight", "10:00 PM", "10:30 PM", "11:00 PM", "11:30 PM", "12:00 AM", "12:30 AM"])
-    await act(async () => timeRow(1, "12:30 AM").click())
-    await type(typeBox()!, "Karaoke")
-    await act(async () => typeBox()!.form?.requestSubmit() ?? void typeBox()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })))
-    await settle()
+    await addNewOn(timeRow(1, "12:30 AM"))
+    await type(newField("name")!, "Karaoke")
+    await sendNew()
     expect(vi.mocked(makeActivity).mock.calls[0][0]).toMatchObject({ title: "Karaoke", day: 1, startTime: "24:30" })
   })
 
@@ -200,7 +199,7 @@ describe("the day's bar (parts 84 and 85)", () => {
     const bar = "Day 1: 6h of 8h planned"
     expect(button(bar)).toBeDefined()
     await click(bar)
-    expect([...popover().querySelectorAll("li")].map((each) => each.textContent)).toEqual(["Sight3h", "Food2h", "Work2h", "Free2h"])
+    expect([...popover().querySelectorAll("li")].map((each) => each.textContent)).toEqual(["Sight3h", "Restaurant2h", "Work2h", "Free2h"])
     expect(popover().textContent).toContain("Planned6h of 8h")
     expect(popover().textContent).toContain("An overlap is counted once in the total.1 with no length1 with no start time")
   })

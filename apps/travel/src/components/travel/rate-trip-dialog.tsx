@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { saveRepeat } from "@/lib/api/travel/repeats"
+import { saveAsPlace, unsaveAsPlace } from "@/lib/api/travel/saved-places"
 import { saveActivity, type Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { boardColumns } from "@/lib/travel/board"
@@ -26,12 +27,14 @@ import { cn } from "@/lib/utils"
  * Tyler, 5 Nov 2026: "Only from the menu"). It walks through every card that
  * can be rated, marked Done or with its day over, and has no rating yet
  * (Travel polish 8, part 13), one at a time, in the board's order:
- * stars, Would go again, then Next, Skip or Back. Each pick saves at once,
+ * stars, Would go again, Save to Places, then Next, Skip or Back. Each pick saves at once,
  * and Next, Skip and Back wait for it (Travel polish 2, part 5).
  * The cards are the ones unrated when it opened, so a card just rated stays
  * in the walk to come back to. A repeat comes up once, last, when one of its
  * days is Done or over, and its rating is for the whole of it (Travel features
- * 9, part 31).
+ * 9, part 31). Save to Places is ticked while the place is in Places, and
+ * unticking moves it to Places' Bin (Travel features 11, part 34). A repeat has
+ * none, as in the right panel.
  */
 export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dayLabel = useDayLabel()
@@ -69,6 +72,14 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
     void run(async () => {
       if (isRepeatCard(card)) await saveRepeat({ repeatId: card.id, fromDay: null, patch })
       else await saveActivity({ activityId: card.id, ...patch })
+      await refresh()
+    })
+  }
+
+  function keep(on: boolean) {
+    if (!card) return
+    void run(async () => {
+      await (on ? saveAsPlace(card.id) : unsaveAsPlace(card.id))
       await refresh()
     })
   }
@@ -140,6 +151,17 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
                 />
                 <Label htmlFor={`rate-trip-again-${card.id}`}>Would go again</Label>
               </div>
+              {isRepeatCard(card) ? null : (
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id={`rate-trip-save-${card.id}`}
+                    checked={page.savedIds.includes(card.id)}
+                    disabled={busy}
+                    onCheckedChange={(checked) => keep(checked === true)}
+                  />
+                  <Label htmlFor={`rate-trip-save-${card.id}`}>Save to Places</Label>
+                </div>
+              )}
             </div>
           ) : null}
         </DialogBody>

@@ -5,6 +5,7 @@ import {
   emptyWrittenPageBody,
   type WrittenPageMark,
 } from "@/lib/pages/written-page-body"
+import { MAX_TYPES } from "@/lib/travel/activity-types"
 import { id, photoCreditSchema, type PhotoCredit } from "@/lib/travel/rules"
 import { readVideoLink } from "@/lib/travel/video-links"
 
@@ -33,6 +34,7 @@ export const NOTE_BLOCK_TYPES = [
   "noteLinks",
   "noteBudget",
   "noteNotes",
+  "notePlaces",
   "horizontalRule",
 ] as const
 export type NoteBlockType = (typeof NOTE_BLOCK_TYPES)[number]
@@ -56,12 +58,14 @@ export const LINK_LABEL_MAX = 80
 
 /** A picture: uploaded, from Unsplash with its credit, or a pasted web address. */
 export type NoteImageAttrs = { src: string; alt: string; credit: PhotoCredit | null }
-/** A link to one of the trip's own cards, drawn as a small card. */
-export type NotePlaceAttrs = { activityId: string }
+/** A link to one of the trip's own cards, or to one of his saved places (Travel features 11, part 36), drawn as a small card. */
+export type NotePlaceAttrs = { activityId: string } | { savedPlaceId: string }
 /** A YouTube, TikTok or Instagram video, by its plain address. */
 export type NoteVideoAttrs = { url: string }
 /** A small map of the cards ticked for it. */
 export type NoteMapAttrs = { activityIds: string[] }
+/** The trip's lists of places. `hidden` is there once a row was hidden or shown by hand: every type then left out, by id. */
+export type NotePlacesAttrs = { hidden?: string[] }
 /** A web page as a small card: its address, the title and picture it gives, and its site's name. */
 export type NoteLinkAttrs = { url: string; title: string | null; image: string | null; site: string }
 
@@ -103,7 +107,9 @@ function cleanImage(attrs: Record<string, unknown>): NoteImageAttrs | null {
 
 function cleanPlace(attrs: Record<string, unknown>): NotePlaceAttrs | null {
   const activityId = id.safeParse(attrs.activityId)
-  return activityId.success ? { activityId: activityId.data } : null
+  if (activityId.success) return { activityId: activityId.data }
+  const savedPlaceId = id.safeParse(attrs.savedPlaceId)
+  return savedPlaceId.success ? { savedPlaceId: savedPlaceId.data } : null
 }
 
 function cleanVideo(attrs: Record<string, unknown>): NoteVideoAttrs | null {
@@ -152,6 +158,11 @@ function cleanLinks(attrs: Record<string, unknown>): { links: NoteLink[] } | nul
   return links.length ? { links: links.slice(0, LINKS_BLOCK_MAX) } : null
 }
 
+function cleanPlaces(attrs: Record<string, unknown>): NotePlacesAttrs {
+  if (!Array.isArray(attrs.hidden)) return {}
+  return { hidden: [...new Set(attrs.hidden.filter((value) => id.safeParse(value).success) as string[])].slice(0, MAX_TYPES) }
+}
+
 /** What a link shows when it has no words of its own: its address without `https://` or a last slash. */
 export function linkWords(link: NoteLink) {
   return link.label || link.url.replace(/^https:\/\//, "").replace(/\/$/, "")
@@ -173,6 +184,7 @@ const BLOCK_CLEANERS: Record<NoteBlockType, (attrs: Record<string, unknown>) => 
   noteBudget: () => ({}),
   // The trip's notes, drawn from the trip too.
   noteNotes: () => ({}),
+  notePlaces: cleanPlaces,
   horizontalRule: () => ({}),
 }
 
@@ -259,8 +271,9 @@ export function cleanNoteBody(value: unknown): NoteNode {
   return content.length ? { type: "doc", content } : { type: "doc", content: [] }
 }
 
-/** Whether a note holds nothing worth saving: no words and no blocks. */
+/** Whether a note holds nothing worth saving: no words and no blocks. Every trip's page has a Places block, so one nobody changed is nothing. */
 export function noteIsEmpty(node: NoteNode): boolean {
+  if (node.type === "notePlaces") return !node.attrs?.hidden
   if (isBlock(node.type)) return false
   if (node.type === "text") return !node.text?.trim()
   return (node.content ?? []).every(noteIsEmpty)
@@ -286,6 +299,37 @@ export function notePictures(node: NoteNode): NoteImageAttrs[] {
   return found
 }
 
+/** The types a trip's Places block hides, from the trip's saved description. Null until any was hidden or shown by hand. */
+export function placesBlockHidden(description: string): string[] | null {
+  let hidden: string[] | undefined
+  try {
+    walk(JSON.parse(description) as NoteNode, (each) => {
+      if (each.type === "notePlaces") hidden ??= (each.attrs as NotePlacesAttrs | undefined)?.hidden
+    })
+  } catch {
+    // An empty description, or one from before it was a document, has no block of its own.
+  }
+  return hidden ?? null
+}
+
+const savedPlaceOf = (node: NoteNode) => (node.type === "notePlace" && node.attrs?.savedPlaceId ? String(node.attrs.savedPlaceId) : null)
+
+/** The saved places a note's Place blocks point at, each once. */
+export function savedPlacesIn(node: NoteNode): string[] {
+  const found = new Set<string>()
+  walk(node, (each) => {
+    const savedPlaceId = savedPlaceOf(each)
+    if (savedPlaceId) found.add(savedPlaceId)
+  })
+  return [...found]
+}
+
+/** The note without the Place blocks that point at these saved places. */
+export function dropSavedPlaces(node: NoteNode, ids: ReadonlySet<string>): NoteNode {
+  if (!node.content) return node
+  return { ...node, content: node.content.filter((child) => !ids.has(savedPlaceOf(child) ?? "")).map((child) => dropSavedPlaces(child, ids)) }
+}
+
 /** The note with every block of one kind taken out, for a note that kind makes no sense in. */
 export function dropBlocks(node: NoteNode, type: NoteBlockType): NoteNode {
   if (!node.content) return node
@@ -296,9 +340,10 @@ export function dropBlocks(node: NoteNode, type: NoteBlockType): NoteNode {
  * The note with every card it points at swapped by `ids`, for Copy trip: a
  * copied trip's notes point at the copies, not at the old trip's cards. A
  * card with no copy is dropped from a Map block, and a Place block for it
- * goes.
+ * goes. One that points at a saved place stays, since that belongs to no trip.
  */
 export function swapNoteCards(node: NoteNode, ids: ReadonlyMap<string, string>): NoteNode {
+  if (savedPlaceOf(node)) return node
   if (node.type === "notePlace") {
     const next = ids.get(String(node.attrs?.activityId))
     return next ? { ...node, attrs: { activityId: next } } : { type: "paragraph" }

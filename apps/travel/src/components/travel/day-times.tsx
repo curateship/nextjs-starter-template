@@ -1,7 +1,7 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 
-import { DAY_EDGE, focusTime, TIME_ROW, type PickedTimeRow } from "@/components/travel/use-day-times"
+import { DAY_EDGE, focusPicked, TIME_ROW, type PickedTimeRow } from "@/components/travel/use-day-times"
 import { formatTime } from "@/lib/travel/board"
 import { timeOfMinutes } from "@/lib/travel/day-hours"
 import type { DayEdge } from "@/lib/travel/day-times"
@@ -15,7 +15,7 @@ export const TIME_LINE = `${ROW} cursor-pointer hover:bg-muted hover:text-foregr
 
 /**
  * A run of a day's free times on the Board, one line each (Travel features 9,
- * part 1). Clicking one puts a box to type in there. The Board hears the clicks and
+ * part 1). Clicking one opens its two choices. The Board hears the clicks and
  * the arrow keys itself (`useDayTimes`), so a 60-day trip's 1,440 lines hold no
  * handler of their own, and a drag redraws none of them. With no signal they
  * are plain words.
@@ -29,9 +29,7 @@ export const TimeRun = React.memo(function TimeRun({
   under = null,
   pulled = null,
   shut = "",
-  boxes = "",
   beside = "",
-  box,
 }: {
   day: number
   /** The run's minutes with commas between, so the same run is never drawn again. */
@@ -47,21 +45,15 @@ export const TimeRun = React.memo(function TimeRun({
   pulled?: string | null
   /** The times the place of the card held is shut, with commas between, which are faint (part 51). */
   shut?: string
-  /** The run's times with a box on them, with commas between. */
-  boxes?: string
   /** What can be booked over at some of the times, as "780 Focus work" a line (Travel features 9, part 129). */
   beside?: string
-  /** Draws the box, for a run that has one. */
-  box?: (minutes: number) => React.ReactNode
 }) {
-  const typedOn = boxes.split(",")
   const shutAt = shut.split(",")
   const [pulledFrom, pulledTo] = pulled?.split("-").map(Number) ?? []
   const over = new Map(beside.split("\n").map((line) => [line.slice(0, line.indexOf(" ")), line.slice(line.indexOf(" ") + 1)]))
   return (
     <li className={cn(hidden && "invisible")}>
       {times.split(",").map((each, index) => {
-        if (box && typedOn.includes(each)) return <React.Fragment key={each}>{box(Number(each))}</React.Fragment>
         const time = formatTime(timeOfMinutes(Number(each)))
         const mark = { [TIME_ROW]: each }
         if (readOnly) {
@@ -136,7 +128,7 @@ export const PickedTime = React.forwardRef<HTMLSpanElement, { picked: PickedTime
       ref={ref}
       tabIndex={-1}
       {...props}
-      onFocus={() => (picked.row.matches("button") && picked.row.isConnected ? picked.row.focus({ preventScroll: true }) : focusTime(picked))}
+      onFocus={() => focusPicked(picked)}
       className="pointer-events-none fixed"
       style={{ left, top, width, height }}
     />,

@@ -17,6 +17,7 @@ import { MAX_CARD_PHOTOS, type PhotoCredit } from "@/lib/travel/rules"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { checkPicture, requireTrip, type TravelDb, type TripRow } from "@/server/travel/access"
+import { ownNotes } from "@/server/travel/note-places"
 import { travelActivityPhotos, travelRepeatDays, travelRepeats, travelTrips } from "@/server/travel/schema"
 import { checkTypeId } from "@/server/travel/types"
 
@@ -175,7 +176,8 @@ export async function updateRepeat(userId: string, input: UpdateRepeatInput, dat
   await checkTypeId(userId, input.patch.typeId, database)
   const { fromDay } = input
   if (fromDay !== null && fromDay > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
-  const { rule: rulePatch, notes, ...patch } = input.patch
+  const { rule: rulePatch, notes: written, ...patch } = input.patch
+  const notes = written === undefined ? undefined : await ownNotes(userId, written, database)
   await database.transaction(async (tx) => {
     const all = await halvesOf(repeat, tx)
     const halves = fromDay === null ? all : await halvesFrom(all, fromDay, trip.startDate, tx)
@@ -189,7 +191,7 @@ export async function updateRepeat(userId: string, input: UpdateRepeatInput, dat
         // A new last day reaches past where a deleted half had left it.
         if (rest.to !== undefined && half === halves.at(-1)) rule = { ...rule, part: { ...rule.part, to: null } }
       }
-      const values = { ...patch, ...(notes === undefined ? {} : { notes: storedNotes(notes) }), rule, updatedAt: now() }
+      const values = { ...patch, ...(notes === undefined ? {} : { notes }), rule, updatedAt: now() }
       await tx.update(travelRepeats).set(values).where(eq(travelRepeats.id, half.id))
     }
     if (input.days?.length) await writeClashDays(await halvesOf(repeat, tx), trip, input.days, tx)
@@ -250,7 +252,9 @@ export async function writeClashDays(halves: readonly RepeatRow[], trip: TripRow
 export async function setRepeatDays(userId: string, input: RepeatDaysInput, database: CustomShellDb = db) {
   const { repeat, trip } = await requireRepeat(userId, input.repeatId, database)
   if (input.days.some((each) => each.day > trip.days)) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
-  await database.transaction(async (tx) => writeDays(await halvesOf(repeat, tx), input.days, input.patch, tx))
+  const { notes } = input.patch
+  const patch = notes === undefined ? input.patch : { ...input.patch, notes: await ownNotes(userId, notes, database) }
+  await database.transaction(async (tx) => writeDays(await halvesOf(repeat, tx), input.days, patch, tx))
   await touch(trip.id, database)
 }
 

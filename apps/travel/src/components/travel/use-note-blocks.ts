@@ -137,7 +137,8 @@ export function useNoteBlocks({
     BLOCKS.map((block) => block.key).filter((key) => (key === "notes" ? tripNotes : cards || !TRIP_BLOCKS.includes(key)))
   )
   const [extensions] = React.useState<Extensions>(() => {
-    const names = new Set(keys.flatMap((key) => BLOCK_NODE_NAMES[key]))
+    // Places is on every trip's page by itself, so "/" never offers it.
+    const names = new Set([...keys.flatMap((key) => BLOCK_NODE_NAMES[key]), ...(tripNotes ? ["notePlaces"] : [])])
     const nodes = BLOCK_NODES.filter((node) => names.has(node.name))
     const ticking = { onReadOnlyChecked: (node: { attrs: { mark?: unknown } }, checked: boolean) => relay.onLockedTick(String(node.attrs.mark), checked) }
     return [noteSlashExtension(relay), ...nodes.map((node) => (node.name === "taskItem" ? node.configure(ticking) : node))]
@@ -161,18 +162,19 @@ export function useNoteBlocks({
     setPicking({ mode: key, match, editor })
   }
 
-  function placePicked(activityIds: string[]) {
+  /** The cards picked, or with `saved` a saved place, which only Place offers. */
+  function placePicked(ids: string[], saved = false) {
     const was = picking
     setPicking(null)
-    if (!was || was.editor.isDestroyed || !activityIds.length) return
+    if (!was || was.editor.isDestroyed || !ids.length) return
     was.editor
       .chain()
       .focus()
       .insertContentAt(
         { from: was.match.from, to: was.match.to },
         was.mode === "place"
-          ? { type: "notePlace", attrs: { activityId: activityIds[0] } }
-          : { type: "noteMap", attrs: { activityIds } }
+          ? { type: "notePlace", attrs: saved ? { savedPlaceId: ids[0] } : { activityId: ids[0] } }
+          : { type: "noteMap", attrs: { activityIds: ids } }
       )
       .run()
   }

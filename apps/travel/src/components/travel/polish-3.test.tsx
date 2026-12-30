@@ -15,7 +15,6 @@ import { DayBoard } from "@/components/travel/day-board"
 import { useNewActivity } from "@/components/travel/new-activity"
 import { ImageBlockView } from "@/components/travel/note-block-views"
 import { PlacesSection } from "@/components/travel/places-section"
-import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
 import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
 import { ZoneChoices } from "@/components/travel/time-zone-select"
@@ -31,11 +30,12 @@ import { SideTogglesProvider } from "@/components/shared/three-panels"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { saveActivityPhotos } from "@/lib/api/travel/activity-photos"
 import { removeTripDays } from "@/lib/api/travel/days"
-import { addSavedPlace, loadSavedPlaces, saveAsPlace } from "@/lib/api/travel/saved-places"
+import { loadSavedPlaces, saveAsPlace } from "@/lib/api/travel/saved-places"
 import { createIdeas, suggestIdeas } from "@/lib/api/travel/trip-draft"
 import { saveActivity, saveDayInfo, type Activity, type TripListRow, type TripNote, type TripPage } from "@/lib/api/travel/trips"
 import { loadTripPlaces } from "@/lib/api/travel/trips-dashboard"
 import { addActivityType, saveActivityType } from "@/lib/api/travel/types"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import type { TripSearch } from "@/lib/travel/trip-search"
 import type { TripsSearch } from "@/lib/travel/trips-search"
@@ -58,7 +58,6 @@ vi.mock("@/lib/api/travel/saved-places", () => ({
   addGoAgain: vi.fn(async () => ({ id: "copy" })),
   addSavedPlace: vi.fn(async () => ({ id: "copy" })),
   changeSavedPlaceList: vi.fn(async () => undefined),
-  loadGoAgain: vi.fn(async () => []),
   loadSavedPlaces: vi.fn(async () => []),
   saveAsPlace: vi.fn(async () => ({ id: "saved" })),
 }))
@@ -199,6 +198,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -641,7 +641,7 @@ describe("saved places say it worked (parts 22 and 23)", () => {
     const tea = card("Tea", { done: true })
     const refresh = vi.fn(async () => {})
     draw(tripPage([tea]), <ActivityRatingFields activity={tea} />, { refresh })
-    await act(async () => button("Save to saved places")!.click())
+    await act(async () => button("Save to Places")!.click())
     expect(saveAsPlace).toHaveBeenCalledTimes(1)
     expect(refresh).toHaveBeenCalledTimes(1)
     draw(tripPage([tea], { savedIds: ["Tea"] }), <ActivityRatingFields activity={tea} />, { refresh })
@@ -649,20 +649,6 @@ describe("saved places say it worked (parts 22 and 23)", () => {
     expect(saveAsPlace).toHaveBeenCalledTimes(1)
   })
 
-  it("reads Added until the window closes, and adds one card for two presses", async () => {
-    vi.mocked(loadSavedPlaces).mockResolvedValue([{ id: "p1", title: "Okutan", place: null, photoUrl: null }] as never)
-    const window = (open: boolean) => <SavedPlacesDialog open={open} tripId="trip-1" onClose={() => {}} />
-    draw(tripPage([]), window(true))
-    await settle()
-    await act(async () => button("Add to trip")!.click())
-    await act(async () => button("Added")!.click())
-    expect(addSavedPlace).toHaveBeenCalledTimes(1)
-    draw(tripPage([]), window(false))
-    draw(tripPage([]), window(true))
-    await settle()
-    expect(button("Added")).toBeUndefined()
-    expect(button("Add to trip")).toBeDefined()
-  })
 })
 
 /** A dashboard section with its address held here, as the router holds it. */

@@ -42,7 +42,7 @@ import { useDayEdges } from "@/components/travel/use-day-edges"
 import { timeUnder, useDayTimes, type DayTime } from "@/components/travel/use-day-times"
 import { useNearPointer } from "@/components/travel/use-near-pointer"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
-import { TimeMenu, TypeOnTime } from "@/components/travel/type-on-time"
+import { TimeChoices, TimeMenu } from "@/components/travel/time-choices"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { WeekMark } from "@/components/travel/week-mark"
@@ -52,6 +52,7 @@ import { moveTripDay, swapTripDays } from "@/lib/api/travel/days"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { useBlankSpaceDoubleClick } from "@/lib/layout/panel-collapse"
+import { isEatery } from "@/lib/travel/activity-types"
 import type { CardPart } from "@/lib/travel/card-parts"
 import { boardColumns, columnKey, dayOfColumn, draggedCards, formatTime, gapsOf, minutesOf, placeCards, withRepeats } from "@/lib/travel/board"
 import { dayBar } from "@/lib/travel/day-bar"
@@ -331,7 +332,6 @@ export function DayBoard({
         taken: takenBeside(key, moving),
         // An end of the day is being pulled, so what it adds shows.
         isFolded: (part) => pulled?.day !== day && layout.isPartFolded(day, part),
-        keep: dayTimes.boxes.flatMap((box) => (box.day === day ? box.minutes : [])),
       }),
     }
   }
@@ -859,7 +859,7 @@ export function DayBoard({
                   const builtin = typeOf(card, typesById)?.builtin
                   const warning =
                     hoursWarning(card.openingHours, date ? weekday(date) : null, card.startTime) ??
-                    (day !== null && holidayOn?.(day) && (builtin === "sight" || builtin === "food")
+                    (day !== null && holidayOn?.(day) && (builtin === "sight" || isEatery(builtin))
                       ? HOLIDAY_WARNING
                       : null) ??
                     mustDoWarning(card, trip)
@@ -1043,7 +1043,6 @@ export function DayBoard({
                         <ul className={cn("flex flex-col", compact ? LINE_GAPS.compact : LINE_GAPS.full)}>
                           {rows.map((row, index) => {
                             if (row.kind === "times") {
-                              const boxes = dayTimes.boxes.filter((box) => box.day === day && row.times.includes(box.minutes))
                               return (
                                 <TimeRun
                                   key={`time-${row.times[0]}`}
@@ -1052,12 +1051,6 @@ export function DayBoard({
                                   readOnly={readOnly}
                                   tabStop={index === firstRun}
                                   hidden={layout.reading}
-                                  boxes={boxes.map((box) => box.minutes).join()}
-                                  box={
-                                    boxes.length
-                                      ? (minutes) => <TypeOnTime day={day!} minutes={minutes} times={dayTimes} quick={newActivity.quick} />
-                                      : undefined
-                                  }
                                   under={row.times.includes(overOn(day) ?? -1) ? overOn(day) : null}
                                   shut={shutOn(row.times, date)}
                                   beside={besideOn(day!, row.times)}
@@ -1210,6 +1203,15 @@ export function DayBoard({
       </div>
       {/* One New activity for every time on the Board, moved to the one that was clicked. */}
       {dayTimes.picked ? newActivity(FROM_TIME, dayTimes.picked.day, <PickedTime picked={dayTimes.picked} />) : null}
+      {dayTimes.choosing ? (
+        <TimeChoices
+          key={`${dayTimes.choosing.day}-${dayTimes.choosing.minutes}`}
+          picked={dayTimes.choosing}
+          quick={newActivity.quick}
+          onForm={dayTimes.form}
+          onClose={dayTimes.closeChoices}
+        />
+      ) : null}
       <TimeMenu times={dayTimes} onSuggest={onSuggest} />
       {partMenu.menu}
       <DragOverlay modifiers={nearPointer.modifiers}>

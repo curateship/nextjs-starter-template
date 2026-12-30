@@ -2,13 +2,14 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm"
 
 import { tripHasEnded } from "@/lib/travel/dates"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
-import { findSamePlace } from "@/lib/travel/same-place"
+import { NO_CITY, type CityRecord } from "@/lib/travel/city"
+import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import type { Place } from "@/lib/travel/rules"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity, requireTrip } from "@/server/travel/access"
-import { travelActivities, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
+import { activityCity, savedPlaceCity, travelActivities, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
 import { MAX_ACTIVITIES, toActivity, writePositions, type Activity } from "@/server/travel/trips"
 import { copyActivityPhotos } from "@/server/travel/activity-photos"
 import { copiedNotes } from "@/lib/travel/notes"
@@ -255,6 +256,7 @@ export async function loadVisitedPins(
       activityId: travelActivities.id,
       title: travelActivities.title,
       place: travelActivities.place,
+      ...activityCity,
       rating: travelActivities.rating,
       tripId: travelTrips.id,
       tripName: travelTrips.name,
@@ -271,18 +273,18 @@ export async function loadVisitedPins(
     )
     .orderBy(asc(travelTrips.name), asc(travelActivities.title))
   const ticked = await database
-    .select({ savedPlaceId: travelSavedPlaces.id, title: travelSavedPlaces.title, place: travelSavedPlaces.place })
+    .select({ savedPlaceId: travelSavedPlaces.id, title: travelSavedPlaces.title, place: travelSavedPlaces.place, ...savedPlaceCity })
     .from(travelSavedPlaces)
     .where(and(eq(travelSavedPlaces.ownerUserId, userId), isNull(travelSavedPlaces.deletedAt), eq(travelSavedPlaces.been, true)))
     .orderBy(asc(travelSavedPlaces.title))
-  const pinned: { title: string; place: Place }[] = []
-  const pinOf = <T extends { title: string; place: Place | null }>({ place, ...row }: T) => {
+  const pinned: PlaceLike[] = []
+  const pinOf = <T extends CityRecord & { title: string; place: Place | null }>({ place, city, cityCountry, cityFor, cityByHand, ...row }: T) => {
     if (typeof place?.lat !== "number" || typeof place.lng !== "number") return []
-    pinned.push({ title: row.title, place })
+    pinned.push({ title: row.title, place, city, cityCountry, cityFor, cityByHand })
     return [{ ...row, lat: place.lat, lng: place.lng }]
   }
   const repeats = (await listRepeatVisits(userId, database)).flatMap(({ done, id, title, place, rating, tripId, tripName }) =>
-    done ? { activityId: id, title, place, rating, tripId, tripName } : []
+    done ? { activityId: id, title, place, ...NO_CITY, rating, tripId, tripName } : []
   )
   const cards = [...rows, ...repeats].flatMap(pinOf)
   return [...cards, ...ticked.flatMap((saved) => (findSamePlace(saved, pinned) ? [] : pinOf(saved)))].slice(0, VISITED_PINS_MAX)

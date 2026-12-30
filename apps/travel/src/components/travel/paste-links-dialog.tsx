@@ -3,6 +3,7 @@ import { CircleAlertIcon, CircleCheckIcon, CircleMinusIcon, Loader2Icon } from "
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   DialogBody,
   DialogContent,
@@ -20,7 +21,7 @@ import { findMapsLinks, MAPS_LINKS_MAX } from "@/lib/travel/maps-links"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Outcome =
-  | { link: string; kind: "made"; id: string; title: string; photo: boolean }
+  | { link: string; kind: "made"; id: string; title: string; photo: boolean; notSaved?: string }
   | { link: string; kind: "failed"; reason: string }
   /** Already on the trip, so no card was made (More Travel features part 3: "Skip it, say where"). */
   | { link: string; kind: "skipped"; reason: string }
@@ -34,6 +35,8 @@ type Outcome =
  * was made. A link that can't be read makes no card and is listed with why.
  * Once the paste is over, a click on a place's name closes the window and opens
  * it (Travel polish 6, part 28); during it, closing would stop the rest.
+ * "Save them to Places too" keeps each place as it lands (Travel features 11,
+ * part 35). When one can't be kept, its card stays and a line says how many.
  */
 export function PasteLinksDialog({
   open,
@@ -52,6 +55,7 @@ export function PasteLinksDialog({
 }) {
   const [text, setText] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
+  const [alsoSave, setAlsoSave] = React.useState(false)
   const [outcomes, setOutcomes] = React.useState<Outcome[]>([])
   // The links of the paste the window shows, none before Add places.
   const [links, setLinks] = React.useState<string[]>([])
@@ -74,6 +78,7 @@ export function PasteLinksDialog({
     setWasOpen(open)
     if (open) {
       setText("")
+      setAlsoSave(false)
       setInvalid(false)
       setOutcomes([])
       setLinks([])
@@ -109,9 +114,9 @@ export function PasteLinksDialog({
     for (const link of found) {
       if (!isCurrent() || stopping.current) break
       try {
-        const made = await addActivityFromLink(tripId, link)
+        const made = await addActivityFromLink(tripId, link, alsoSave)
         await onLanded(made.id)
-        if (isCurrent()) setOutcomes((was) => [...was, { link, kind: "made", id: made.id, title: made.title, photo: made.photo }])
+        if (isCurrent()) setOutcomes((was) => [...was, { link, kind: "made", id: made.id, title: made.title, photo: made.photo, notSaved: made.notSaved }])
       } catch (error) {
         if (!isCurrent()) break
         const reason = getTravelErrorMessage(error)
@@ -130,6 +135,8 @@ export function PasteLinksDialog({
   }
 
   const made = outcomes.filter((outcome) => outcome.kind === "made").length
+  // Made, and not kept in Places as asked. They all have the same reason, such as Places being full.
+  const unsaved = outcomes.flatMap((outcome) => (outcome.kind === "made" && outcome.notSaved ? [outcome.notSaved] : []))
   const done = started && !running
   // Failed, or never tried because the paste stopped. One already on the trip has its card, so it stays out.
   const settled = new Set(outcomes.flatMap((outcome) => (outcome.kind === "failed" ? [] : [outcome.link])))
@@ -212,6 +219,11 @@ export function PasteLinksDialog({
                       </li>
                     ) : null}
                   </ul>
+                  {unsaved.length ? (
+                    <p className="text-sm text-destructive">
+                      {unsaved.length === 1 ? "1 place wasn't" : `${unsaved.length} places weren't`} saved to Places. {unsaved[0]}
+                    </p>
+                  ) : null}
                   {stoppedFor ? (
                     <p className="text-sm text-destructive">
                       Stopped after {made} of {total}. {stoppedFor}
@@ -244,6 +256,10 @@ export function PasteLinksDialog({
                         ? "1 link found."
                         : `${found.length} links found.`}
                   </p>
+                  <div className="flex items-center gap-2">
+                    <Checkbox id="paste-links-save" checked={alsoSave} onCheckedChange={(on) => setAlsoSave(on === true)} />
+                    <Label htmlFor="paste-links-save">Save them to Places too</Label>
+                  </div>
                 </CardContent>
               </Card>
             )}

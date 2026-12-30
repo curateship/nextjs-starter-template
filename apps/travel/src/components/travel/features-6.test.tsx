@@ -161,7 +161,7 @@ describe("the Notes block (part 2)", () => {
   })
 
   it("has the standard block's ⋮, which moves and deletes it, and none while the description is locked", async () => {
-    const blocks = () => [...host.querySelectorAll("[data-page-block]")].map((each) => each.getAttribute("data-page-block"))
+    const blocks = () => [...host.querySelectorAll("[data-page-block]")].map((each) => each.getAttribute("data-page-block")).filter((kind) => kind !== "notePlaces")
     const both = JSON.stringify({ type: "doc", content: [{ type: "noteBudget" }, { type: "noteNotes" }] })
     const pick = async (row: string) => {
       const more = button("More for Notes")!

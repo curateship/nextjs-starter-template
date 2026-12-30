@@ -21,7 +21,6 @@ import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
 import { PasteLinksDialog } from "@/components/travel/paste-links-dialog"
 import { PlacesSection } from "@/components/travel/places-section"
 import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
-import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
 import { StartTimeField } from "@/components/travel/start-time-field"
 import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
@@ -38,11 +37,12 @@ import { closedNewActivity, plainLayout } from "@/components/travel/board-test-s
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { readBooking } from "@/lib/api/travel/booking-email"
 import { addActivityFromLink } from "@/lib/api/travel/maps-link"
-import { loadSavedPlaces, makeSavedPlace } from "@/lib/api/travel/saved-places"
+import { makeSavedPlace } from "@/lib/api/travel/saved-places"
 import { loadPlaceDetails, searchPlaces, searchUnsplash } from "@/lib/api/travel/services"
 import { loadBin } from "@/lib/api/travel/trip-admin"
 import { createPlan, draftPlan, suggestIdeas } from "@/lib/api/travel/trip-draft"
 import { makeActivity, placeActivity, saveActivity, saveTrip, type Activity, type TripPage } from "@/lib/api/travel/trips"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { addDays } from "@/lib/travel/dates"
 import { alreadyOnTripMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
@@ -101,7 +101,6 @@ vi.mock("@/lib/api/travel/saved-places", () => ({
   addGoAgain: vi.fn(async () => ({ id: "copy" })),
   addSavedPlace: vi.fn(async () => ({ id: "copy" })),
   changeSavedPlaceList: vi.fn(async () => undefined),
-  loadGoAgain: vi.fn(async () => []),
   loadSavedPlaces: vi.fn(async () => []),
   makeSavedPlace: vi.fn(async () => ({ id: "new-place" })),
   editSavedPlace: vi.fn(async () => undefined),
@@ -216,6 +215,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -844,22 +844,6 @@ describe("New place (part 3)", () => {
     await click("Create saved place")
     expect(said()).toBe("Give the place a name, or paste a Google Maps link.")
     expect(makeSavedPlace).not.toHaveBeenCalled()
-  })
-})
-
-describe("the Saved places window with a place open (part 17)", () => {
-  it("hides the search and the tabs until Back, which keeps the search", async () => {
-    const saved = { id: "s1", title: "Tea house", typeId: null, notes: "", photoUrl: null, photoCredit: null, place: null, createdAt: "2099-01-01T00:00:00.000Z", deletedAt: null }
-    vi.mocked(loadSavedPlaces).mockResolvedValueOnce([saved] as never)
-    draw(tripPage([]), <SavedPlacesDialog open tripId="trip-1" onClose={() => {}} onAdded={() => {}} />)
-    await settle()
-    typeInto(field("saved-places-search"), "tea")
-    await click("Tea house")
-    await settle()
-    expect(field("saved-places-search")).toBeNull()
-    expect(document.body.querySelector('[role="tablist"]')).toBeNull()
-    await click("Back to saved places")
-    expect(field("saved-places-search").value).toBe("tea")
   })
 })
 

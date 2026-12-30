@@ -31,3 +31,26 @@ export function UsedWords({ words, onKeep }: { words: readonly (Word | null)[]; 
     </div>
   )
 }
+
+/** The place of his that the new activity is a copy of, a click away from being only the name (Travel features 11, part 6). */
+export function UsedPlace({ name, onDrop }: { name: string; onDrop: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+      <span>From your Places:</span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={`Leave out what ${name} has in Places`}
+            className="inline-flex h-6 min-w-0 cursor-pointer items-center gap-1 rounded-md bg-muted px-1.5 text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            onClick={onDrop}
+          >
+            <span className="truncate">{name}</span>
+            <XIcon className="size-3 shrink-0" aria-hidden />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>Leave out its address, links and notes</TooltipContent>
+      </Tooltip>
+    </div>
+  )
+}

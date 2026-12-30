@@ -28,14 +28,16 @@ const named = async () => (await listTypes(anna.id, database)).map((type) => typ
 
 /** The six types somebody had before Work, then their own, in Settings' order. */
 async function before(...own: string[]) {
-  const six = DEFAULT_TYPES.filter((type) => type.builtin !== "work")
+  const six = DEFAULT_TYPES.filter(({ builtin }) => builtin !== "work" && builtin !== "cafe").map((type) =>
+    type.builtin === "food" ? { ...type, name: "Food" } : type
+  )
   const all = [...six, ...own.map((name) => ({ name, icon: "star", color: "red", builtin: null }))]
   await database.insert(travelActivityTypes).values(all.map((type, position) => ({ ...type, id: `t${position}`, ownerUserId: anna.id, position })))
 }
 
 describe("the Work type", () => {
   it("comes with the others for somebody new, just before Other", async () => {
-    expect(await named()).toEqual(["Flight", "Hotel", "Food", "Sight", "Transport", "Work", "Other"])
+    expect(await named()).toEqual(["Flight", "Hotel", "Restaurant", "Cafe", "Sight", "Transport", "Work", "Other"])
   })
 
   it("goes in before Other for somebody with types already, once", async () => {

@@ -34,10 +34,10 @@ const fillFn = createServerFn({ method: "POST" })
 // The same allowance as filling one activity: a paste of 20 links is 20 fills.
 const addFromLinkFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ tripId: id, link }))
+  .inputValidator(z.object({ tripId: id, link, save: z.boolean() }))
   .handler(async ({ data, context }) => {
     await limitFills(context.user.id)
-    return addActivityFromMapsLink(context.user.id, data)
+    return addActivityFromMapsLink(context.user.id, { tripId: data.tripId, link: data.link }, undefined, { save: data.save })
   })
 
 // New activity with a link: the card is made on its day, and kept to fill by hand when the link can't be read.
@@ -52,6 +52,8 @@ const makeFromLinkFn = createServerFn({ method: "POST" })
       typeId: id.nullable(),
       startTime: z.string().regex(CARD_TIME_PATTERN).nullable(),
       durationMinutes: createActivitySchema.shape.durationMinutes,
+      mustDo: createActivitySchema.shape.mustDo,
+      nights: createActivitySchema.shape.nights,
     })
   )
   .handler(async ({ data, context }) => {
@@ -107,9 +109,13 @@ export function fillActivityFromMapsLink(activityId: string, link: string) {
   return fillFn({ data: { activityId, link } })
 }
 
-/** One link of a Paste Maps links paste: a new card in Ideas, filled from it. A link that can't be read makes none. */
-export function addActivityFromLink(tripId: string, link: string) {
-  return addFromLinkFn({ data: { tripId, link } })
+/**
+ * One link of a Paste Maps links paste: a new card in Ideas, filled from it. A
+ * link that can't be read makes none. With `save` it goes in Places too, and
+ * `notSaved` says why when it can't.
+ */
+export function addActivityFromLink(tripId: string, link: string, save = false) {
+  return addFromLinkFn({ data: { tripId, link, save } })
 }
 
 /**
@@ -126,6 +132,8 @@ export function makeActivityFromLink(input: {
   typeId: string | null
   startTime: string | null
   durationMinutes: number | null
+  mustDo?: boolean
+  nights?: number | null
 }) {
   return makeFromLinkFn({ data: input })
 }

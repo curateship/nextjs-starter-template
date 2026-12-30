@@ -13,7 +13,6 @@ import { DayBoard } from "@/components/travel/day-board"
 import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
 import GoogleUseSettings from "@/components/travel/google-use-settings"
 import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
-import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { TripListView } from "@/components/travel/trip-list-view"
 import { TagsField } from "@/components/travel/trip-menu"
 import { OpenTripNote } from "@/components/travel/trip-notes-panel"
@@ -25,12 +24,12 @@ import { readBooking } from "@/lib/api/travel/booking-email"
 import { getCalendarLink } from "@/lib/api/travel/calendar"
 import { addTripDays, removeTripDays } from "@/lib/api/travel/days"
 import { getGoogleUse } from "@/lib/api/travel/google-use"
-import { loadGoAgain, loadSavedPlaces } from "@/lib/api/travel/saved-places"
 import { loadBin, restoreWholeBin } from "@/lib/api/travel/trip-admin"
 import { draftPlan } from "@/lib/api/travel/trip-draft"
 import { copyNote, pinNote, removeNote } from "@/lib/api/travel/trip-notes"
 import type { Activity, TripNote, TripPage } from "@/lib/api/travel/trips"
 import { addActivityType, getActivityTypes } from "@/lib/api/travel/types"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, MAX_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { addDays, dayLabel, todayIn } from "@/lib/travel/dates"
 import { getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
@@ -84,7 +83,6 @@ vi.mock("@/lib/api/travel/saved-places", () => ({
   addGoAgain: vi.fn(async () => ({ id: "copy" })),
   addSavedPlace: vi.fn(async () => ({ id: "copy" })),
   changeSavedPlaceList: vi.fn(async () => undefined),
-  loadGoAgain: vi.fn(async () => []),
   loadSavedPlaces: vi.fn(async () => []),
   saveAsPlace: vi.fn(async () => ({ id: "saved" })),
 }))
@@ -190,6 +188,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -600,35 +599,6 @@ describe("Tags offers the tags already in use (part 16)", () => {
     typeInto(document.body.querySelector<HTMLInputElement>("#trip-tags")!, "Beach")
     await click("Family")
     expect(onSave).toHaveBeenLastCalledWith(["Beach", "Family"])
-  })
-})
-
-describe("the Saved places window's search (part 17)", () => {
-  const place = (id: string, title: string, address: string | null = null) => ({ id, title, place: address ? { address } : null, photoUrl: null })
-
-  it("narrows both lists by name or address, says when nothing matches, and starts empty each opening", async () => {
-    vi.mocked(loadSavedPlaces).mockResolvedValue([place("p1", "Fuunji", "Shibuya, Tokyo"), place("p2", "Okutan"), place("p3", "Ichiran Ramen")] as never)
-    vi.mocked(loadGoAgain).mockResolvedValue([{ ...place("g1", "Menya Ramen"), tripId: "t", tripName: "Tokyo", day: 2 }] as never)
-    const window = (open: boolean) => <SavedPlacesDialog open={open} tripId="trip-1" onClose={() => {}} />
-    const search = () => document.body.querySelector<HTMLInputElement>("#saved-places-search")!
-    draw(tripPage([]), window(true))
-    await settle()
-    typeInto(search(), "ramen")
-    expect(text()).toContain("Ichiran Ramen")
-    expect(text()).not.toContain("Okutan")
-    typeInto(search(), "shibuya")
-    expect(text()).toContain("Fuunji")
-    expect(text()).not.toContain("Ichiran")
-    typeInto(search(), "zzz")
-    expect(text()).toContain("No places match that search.")
-    await click("Clear filters")
-    expect(text()).toContain("Okutan")
-
-    typeInto(search(), "ramen")
-    draw(tripPage([]), window(false))
-    draw(tripPage([]), window(true))
-    await settle()
-    expect(search().value).toBe("")
   })
 })
 

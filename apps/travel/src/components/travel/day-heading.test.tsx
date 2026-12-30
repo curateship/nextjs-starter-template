@@ -52,13 +52,13 @@ const submit = async (box: HTMLInputElement) => {
 }
 
 describe("a day's +", () => {
-  it("offers New activity, a Google Maps link and the description, and Ideas has the first two", async () => {
+  it("offers New activity, Search your Places, a Google Maps link and the description, which Ideas has not", async () => {
     openPanel([LUNCH])
     await click("Add to Day 2")
-    expect(menu()).toEqual(["New activity", "Google Maps link", "Add a description"])
+    expect(menu()).toEqual(["New activity", "Search your Places", "Google Maps link", "Add a description"])
     await click("Add to Day 2")
     await click("Add to Ideas")
-    expect(menu()).toEqual(["New activity", "Google Maps link"])
+    expect(menu()).toEqual(["New activity", "Search your Places", "Google Maps link"])
   })
 
   it("opens New activity without the link box, which + Add's own still has", async () => {

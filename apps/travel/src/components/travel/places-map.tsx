@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ListIcon, MapIcon } from "lucide-react"
+import { ImagesIcon, ListIcon, MapIcon } from "lucide-react"
 
 import {
   DashboardToolbarButton,
@@ -16,8 +16,14 @@ import { placeFacts, type PlaceRow } from "@/lib/travel/trips-lists"
 import { PLACE_VIEWS, type PlaceView } from "@/lib/travel/trips-search"
 import { cn } from "@/lib/utils"
 
+const VIEWS: Record<PlaceView, { name: string; label: string; icon: React.ReactNode }> = {
+  list: { name: "List", label: "Show as a list", icon: <ListIcon className="size-4" /> },
+  pictures: { name: "Pictures", label: "Show as pictures", icon: <ImagesIcon className="size-4" /> },
+  map: { name: "Map", label: "Show on a map", icon: <MapIcon className="size-4" /> },
+}
+
 /**
- * Places' List and Map switch (Travel features 5, part 2), drawn as the Admin
+ * Places' List, Pictures and Map switch (Travel features 5, part 2), drawn as the Admin
  * dashboard's Media tab draws its List and Gallery pair: one control with the
  * header's light grey line round it, the one showing solid.
  */
@@ -32,13 +38,13 @@ export function PlaceViewSwitch({ value, onChange }: { value: PlaceView; onChang
               variant={value === view ? "default" : "ghost"}
               className={cn(dashboardToolbarButtonGroupItemClassName, value === view && dashboardToolbarButtonActiveClassName)}
               onClick={() => onChange(view)}
-              aria-label={view === "list" ? "Show as a list" : "Show on a map"}
+              aria-label={VIEWS[view].label}
               aria-pressed={value === view}
             >
-              {view === "list" ? <ListIcon className="size-4" /> : <MapIcon className="size-4" />}
+              {VIEWS[view].icon}
             </DashboardToolbarButton>
           </TooltipTrigger>
-          <TooltipContent>{view === "list" ? "List" : "Map"}</TooltipContent>
+          <TooltipContent>{VIEWS[view].name}</TooltipContent>
         </Tooltip>
       ))}
     </div>

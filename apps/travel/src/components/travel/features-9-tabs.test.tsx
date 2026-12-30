@@ -7,7 +7,7 @@ import { ActivityPanel } from "@/components/travel/activity-panel"
 import ActivityTypesSettings from "@/components/travel/activity-types-settings"
 import { CalendarLinkDialog } from "@/components/travel/calendar-link-dialog"
 import {
-  button, card, click, column, drag, formField, lines, middle, openPanel, panel, repeat, screenIs, settle, startPanel, stopPanel, types, type PanelOptions,
+  button, card, choices, click, column, drag, lines, middle, openPanel, panel, repeat, screenIs, settle, startPanel, stopPanel, types, type PanelOptions,
 } from "@/components/travel/panel-test-support"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { placeActivity, saveTrip } from "@/lib/api/travel/trips"
@@ -79,7 +79,8 @@ describe("the List's free time (parts 136 and 137)", () => {
     // An empty day has its free time in place of the words, which Ideas keeps.
     expect(listed().filter((row) => row === "Nothing planned")).toHaveLength(1)
     await click("10:30 AM to 1:00 PM free on Day 1. Add an activity")
-    expect(formField("time").value).toBe("10:30 AM")
+    // The two choices a time on the Board opens (Travel features 11, part 5).
+    expect(choices()!.getAttribute("aria-label")).toBe("Day 1 at 10:30 AM")
   })
 
   it("isn't there while sorted, filtered, or with the times hidden, which the ⋮ does here too", async () => {
@@ -159,16 +160,16 @@ describe("Filter (parts 141 to 143)", () => {
     const now = openPanel([LUNCH, card("Museum", 1), card("Bus", 1, { typeId: "type-transport" })])
     await openFilter()
     await drop("Type")
-    await tick("Food")
+    await tick("Restaurant")
     await tick("Sight")
     expect(now.search.type).toBe("type-food,type-sight")
     await settle()
     expect(lines(1).filter((each) => ["Lunch", "Museum", "Bus"].includes(each!))).toHaveLength(2)
-    await click("All but Food")
+    await click("All but Restaurant")
     expect(now.search.type?.split(",")).not.toContain("type-food")
     expect(now.search.type?.split(",")).toContain("other")
     // Every one ticked is no filter.
-    await tick("Food")
+    await tick("Restaurant")
     expect(now.search.type).toBeUndefined()
   })
 
@@ -205,7 +206,7 @@ describe("a saved view keeps the times (part 144)", () => {
     await settle()
     await openFilter()
     await click("Save as view")
-    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("these filters again: Food · Times shown.")
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("these filters again: Restaurant · Times shown.")
   })
 
   it("saves whether they show, puts them back, and says when a type it had is gone", async () => {
@@ -242,13 +243,13 @@ describe("types for the phone calendar (part 145)", () => {
     await settle()
     expect(document.body.textContent).toContain("2 activities will show")
     act(() => {
-      box("Food").click()
+      box("Restaurant").click()
       box("Other or no type").click()
     })
     expect(document.body.textContent).toContain("1 activity will show")
     await settle()
     expect(vi.mocked(saveTrip).mock.calls.at(-1)![0]).toEqual({ tripId: "trip-1", phoneTypesOff: ["type-food", "type-other", "none"] })
-    act(() => ["Food", "Other or no type", "Sight"].forEach((name) => box(name).click()))
+    act(() => ["Restaurant", "Other or no type", "Sight"].forEach((name) => box(name).click()))
     expect(document.body.textContent).toContain("No ticked type has an activity with a start time")
   })
 })
@@ -258,7 +259,7 @@ describe("removing a type (part 146)", () => {
   it("asks where its activities go, with Other picked, and only when something uses it", async () => {
     settings()
     await settle()
-    await click("Remove Food")
+    await click("Remove Restaurant")
     expect(document.body.textContent).toContain("Move its 12 activities and 1 saved place to")
     expect(document.querySelector("#remove-type-move-to")!.textContent).toContain("Other")
     await click("Remove type")

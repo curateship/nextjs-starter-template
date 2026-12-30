@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { useAskToCopy } from "@/components/travel/copy-question"
 import { useTrip } from "@/components/travel/trip-context"
 import { useTripAction } from "@/components/travel/use-trip-action"
 import { saveActivityPhotos, type CardPhoto } from "@/lib/api/travel/activity-photos"
@@ -7,6 +8,7 @@ import { fillActivityFromMapsLink } from "@/lib/api/travel/maps-link"
 import { fillPlacePhoto } from "@/lib/api/travel/services"
 import { saveActivity } from "@/lib/api/travel/trips"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import type { SavedCopy } from "@/lib/travel/place-copies"
 import type { RepeatRule } from "@/lib/travel/repeat-rules"
 import type { UpdateActivityInput } from "@/lib/travel/schemas"
 
@@ -14,11 +16,12 @@ export type ActivityPatch = Omit<UpdateActivityInput, "activityId">
 
 /** Where the right panel's fields save to. */
 export type CardSaving = {
-  save: (patch: ActivityPatch) => Promise<unknown>
+  /** `inPlaces` is the same place in Places, when it now says otherwise (Travel features 11, part 29). A repeat has none. */
+  save: (patch: ActivityPatch) => Promise<{ inPlaces?: SavedCopy | null } | void>
   /** Several of a repeat's times at once, asking about a clash first (Travel features 9, parts 113 and 114). */
   saveRule?: (rule: Partial<RepeatRule>) => Promise<unknown>
   /** Fills it in from a Google Maps link, and says what the link didn't have. */
-  fillFromLink: (link: string) => Promise<{ missing: string[] }>
+  fillFromLink: (link: string) => Promise<{ missing: string[]; inPlaces?: SavedCopy | null }>
   /** The place's own Google photo, onto one with no picture. */
   fillPhoto: (photoName: string) => Promise<{ photo: boolean }>
   savePhotos: (photos: CardPhoto[]) => Promise<unknown>
@@ -47,14 +50,16 @@ export function useCardSaving(activityId: string): CardSaving {
 export function useSaveActivity(activityId: string) {
   const { refresh } = useTrip()
   const { save: send } = useCardSaving(activityId)
+  const ask = useAskToCopy()
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const save = React.useCallback(
     (patch: ActivityPatch) =>
       run(async () => {
-        await send(patch)
+        const answer = await send(patch)
+        ask(activityId, answer?.inPlaces)
         await refresh()
       }),
-    [refresh, run, send]
+    [activityId, ask, refresh, run, send]
   )
   return [save, busy] as const
 }

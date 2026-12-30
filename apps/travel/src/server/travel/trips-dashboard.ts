@@ -4,8 +4,10 @@ import { cleanWidgetLayout, type WidgetLayout } from "@/lib/admin-dashboard/over
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { repeatCosts } from "@/lib/travel/budget"
+import type { CityRecord } from "@/lib/travel/city"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
-import type { Place } from "@/lib/travel/rules"
+import { placeNoteLine } from "@/lib/travel/notes"
+import type { PhotoCredit, Place } from "@/lib/travel/rules"
 import { defaultTripsPage, TRIPS_PAGE_BLOCK_TYPES, withTripsSectionsBlock } from "@/lib/travel/trips-page"
 import type { TripsSection } from "@/lib/travel/trips-search"
 import { DEFAULT_TRIPS_WIDGETS, TRIPS_WIDGET_IDS } from "@/lib/travel/trips-widgets"
@@ -13,7 +15,7 @@ import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { planTripRepeats } from "@/server/travel/repeat-plan"
 import { listRepeatVisits } from "@/server/travel/repeat-visits"
-import { travelActivities, travelActivityTypes, travelRepeats, travelSavedPlaces, travelTrips, travelTripsPages } from "@/server/travel/schema"
+import { activityCity, travelActivities, travelActivityTypes, travelRepeats, travelSavedPlaces, travelTrips, travelTripsPages } from "@/server/travel/schema"
 
 /**
  * The Trips dashboard's own records (Tyler, 12 Nov 2026: "one cohesive 3
@@ -224,15 +226,18 @@ export async function loadTripsOverview(userId: string, database: CustomShellDb 
  * A place from a trip, for the Places section's Go again and Been tabs: a
  * card marked Done, or ticked Would go again, on a trip not in the bin.
  */
-export type TripPlace = {
+export type TripPlace = CityRecord & {
   id: string
   title: string
   typeId: string | null
   place: Place | null
   photoUrl: string | null
+  photoCredit: PhotoCredit | null
   website: string | null
   phone: string | null
   menuUrl: string | null
+  /** The first line of its notes, for its row (Travel features 11, part 18). */
+  line: string | null
   rating: number | null
   goAgain: boolean
   done: boolean
@@ -250,16 +255,19 @@ export type TripPlace = {
 const TRIP_PLACES_MAX = 2000
 
 export async function listTripPlaces(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<TripPlace[]> {
-  const cards = await database
+  const rows = await database
     .select({
       id: travelActivities.id,
       title: travelActivities.title,
       typeId: travelActivities.typeId,
       place: travelActivities.place,
+      ...activityCity,
       photoUrl: travelActivities.photoUrl,
+      photoCredit: travelActivities.photoCredit,
       website: travelActivities.website,
       phone: travelActivities.phone,
       menuUrl: travelActivities.menuUrl,
+      notes: travelActivities.notes,
       rating: travelActivities.rating,
       goAgain: travelActivities.goAgain,
       done: travelActivities.done,
@@ -282,6 +290,7 @@ export async function listTripPlaces(userId: string, database: Pick<CustomShellD
     )
     .orderBy(desc(travelTrips.startDate), asc(travelActivities.day), asc(travelActivities.position))
     .limit(TRIP_PLACES_MAX)
+  const cards = rows.map(({ notes, ...card }): TripPlace => ({ ...card, line: placeNoteLine(notes) }))
   const repeats = (await listRepeatVisits(userId, database)).map(({ updatedAt: _at, ...visit }): TripPlace => visit)
   if (!repeats.length) return cards
   // In the order the cards come in: a trip with no dates first, then the newest trip.

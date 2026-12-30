@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { alreadyOnTripMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { findMapsLinks, isMapsLink } from "@/lib/travel/maps-links"
+import { uuid } from "@/server/auth/security"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
@@ -15,6 +16,8 @@ import {
   linkPicture,
   readLinkClues,
 } from "@/server/travel/maps-link"
+import { listSavedPlaces } from "@/server/travel/saved-places"
+import { travelSavedPlaces } from "@/server/travel/schema"
 import { createActivity, createTrip, loadTripPage } from "@/server/travel/trips"
 import { listTypes } from "@/server/travel/types"
 
@@ -67,6 +70,11 @@ describe("reading a Google Maps link", () => {
     expect(builtinOf(["lodging"])).toBe("hotel")
     expect(builtinOf(["airport"])).toBe("flight")
     expect(builtinOf(["bank"])).toBe("other")
+    // Google's main kind comes first, so a restaurant that also pours coffee stays one (Travel features 11, part 4).
+    expect(builtinOf(["coffee_shop", "cafe", "food_store", "food"])).toBe("cafe")
+    expect(builtinOf(["ramen_restaurant", "restaurant", "cafe", "food"])).toBe("food")
+    expect(builtinOf(["bakery", "cafe", "food"])).toBe("food")
+    expect(builtinOf(["food", "point_of_interest"])).toBe("food")
   })
 })
 
@@ -150,6 +158,10 @@ describe("filling an activity from a link", () => {
     expect(builtinOfCategory("Train station")).toBe("transport")
     expect(builtinOfCategory("International airport")).toBe("flight")
     expect(builtinOfCategory("Bank")).toBe("other")
+    expect(builtinOfCategory("Coffee shop")).toBe("cafe")
+    expect(builtinOfCategory("Café")).toBe("cafe")
+    expect(builtinOfCategory("Cafe restaurant")).toBe("food")
+    expect(builtinOfCategory("Cafeteria")).toBe("food")
   })
 
   it("fills name, type, place, hours, website and phone; no storage means no picture", async () => {
@@ -178,7 +190,7 @@ describe("filling an activity from a link", () => {
     const { id: tripId } = await createTrip(anna.id, { name: "Tokyo", days: 3, currency: "JPY", startDate: null }, database)
     const { id } = await createActivity(anna.id, { tripId, day: 1, title: "New place" }, database)
     const result = await fillFromMapsLink(anna.id, { activityId: id, link: LONG }, database)
-    expect(result).toEqual({ title: "Senso-ji", photo: false, missing: [] })
+    expect(result).toEqual({ title: "Senso-ji", photo: false, missing: [], inPlaces: null })
     const activity = (await loadTripPage(anna.id, tripId, database)).activities[0]
     const sight = (await listTypes(anna.id, database)).find((type) => type.builtin === "sight")!
     expect(activity.title).toBe("Senso-ji")
@@ -216,6 +228,7 @@ describe("filling an activity from a link", () => {
     expect(await fillFromMapsLink(anna.id, { activityId: id, link }, database)).toEqual({
       title: "Fuunji",
       photo: false,
+      inPlaces: null,
       missing: ["opening hours", "website", "phone", "photo"],
     })
     const activity = (await loadTripPage(anna.id, tripId, database)).activities[0]
@@ -305,6 +318,26 @@ describe("pasting several Maps links (Travel features part 6)", () => {
       addActivityFromMapsLink(anna.id, { tripId, link, day: 2, title: "Ramen" }, database, { keepOnFailure: true })
     ).rejects.toThrow("Fuunji is already in Ideas.")
     expect((await loadTripPage(anna.id, tripId, database)).activities).toHaveLength(1)
+  })
+
+  it("saves each to Places too when asked, once, and keeps its card when Places is full (Travel features 11, part 35)", async () => {
+    vi.stubEnv("GOOGLE_MAPS_API_KEY", "")
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html></html>", { headers: { "content-type": "text/html" } })))
+    const { id: tripId } = await createTrip(anna.id, { name: "Tokyo", days: 3, currency: "JPY", startDate: null }, database)
+    const link = (name: string) => `https://www.google.com/maps/place/${name},+2-14-3+Yoyogi/@35.6866,139.6983,17z/data=!3d35.6866!4d139.6983`
+    const titles = async () => (await listSavedPlaces(anna.id, database)).map((place) => place.title)
+    await addActivityFromMapsLink(anna.id, { tripId, link: link("Unasked") }, database)
+    expect(await titles()).toEqual([])
+    expect((await addActivityFromMapsLink(anna.id, { tripId, link: link("Fuunji") }, database, { save: true })).notSaved).toBeUndefined()
+    // On the trip already, so it isn't saved either.
+    await expect(addActivityFromMapsLink(anna.id, { tripId, link: link("Unasked") }, database, { save: true })).rejects.toThrow()
+    expect(await titles()).toEqual(["Fuunji"])
+
+    const full = Array.from({ length: 499 }, (_, index) => ({ id: uuid(), ownerUserId: anna.id, title: `Place ${index}`, notes: "", createdAt: new Date() }))
+    await database.insert(travelSavedPlaces).values(full)
+    const made = await addActivityFromMapsLink(anna.id, { tripId, link: link("Ichiran") }, database, { save: true })
+    expect(made).toMatchObject({ title: "Ichiran", notSaved: TRAVEL_ERRORS.tooManySavedPlaces })
+    expect((await loadTripPage(anna.id, tripId, database)).activities.map((card) => card.title)).toContain("Ichiran")
   })
 
   // Travel polish 6, part 23, with and without a Google key.

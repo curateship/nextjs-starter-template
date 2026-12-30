@@ -194,6 +194,15 @@ on 6 Nov 2026 and work as they do there:
     pasted. Only the first 256 KB of a page is read. These are the shell's
     webhook checks (`src/server/automations/net-guard.ts`).
   - **One person reads at most 60 pages in 10 minutes.**
+- **The Place block can point at a saved place** that isn't on the trip (Travel features 11, part
+  36). Its window, "Link a place", lists the trip's cards and then "Your Places", the trip's
+  cities first, and the search covers both.
+  - The block shows the photo, name, type and city as they are now, so a rename shows. A click
+    opens All places with the place on the right, or its card once it is on the trip.
+  - Deleted, it says "This place is no longer in Places." Put back, it shows again.
+  - The server drops one that belongs to somebody else when a note is saved
+    (`src/server/travel/note-places.ts`).
+  - The Map block takes the trip's cards only.
 - **A note on no trip** (a saved place's) offers no Place, Map or Budget,
   since they point at a trip's cards or its money.
 - **A selected block** (clicked once, ready for Backspace) gets a faint ring
@@ -215,7 +224,7 @@ on 6 Nov 2026 and work as they do there:
 
 - **Copy trip** points the Place and Map blocks in the trip's description and
   in each card's notes at the copies, not at the old trip's cards. The trip's
-  own notes aren't copied, as before.
+  own notes aren't copied, as before. A Place block on a saved place stays as it is.
 - **Copy trip** keeps the Budget blocks, which then show the copy's money, and
   the Notes block, which starts empty since the notes aren't copied.
 - **Saving a place, adding a saved place to a trip, and Go again** copy a

@@ -40,6 +40,14 @@ const userRef = () => customShellUsers.id
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull()
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull()
 const cents = (name: string) => bigint(name, { mode: "number" })
+/** A place's city, and the address it was read from, on an activity and a saved place (`drizzle/0148_travel_place_city.sql`; `src/lib/travel/city.ts`). */
+const cityColumns = () => ({
+  city: text("city"),
+  cityCountry: varchar("city_country", { length: 2 }),
+  cityFor: text("city_for"),
+  /** Typed by hand, so it is never read over. */
+  cityByHand: boolean("city_by_hand").notNull().default(false),
+})
 
 export const travelTrips = pgTable("travel_trips", {
   id: varchar("id", { length: 36 }).primaryKey(),
@@ -115,6 +123,7 @@ export const travelActivities = pgTable("travel_activities", {
   durationMinutes: integer("duration_minutes"),
   nights: smallint("nights"),
   place: jsonb("place").$type<Place>(),
+  ...cityColumns(),
   openingHours: jsonb("opening_hours").$type<OpeningHours>(),
   website: text("website"),
   menuUrl: text("menu_url"),
@@ -136,6 +145,14 @@ export const travelActivities = pgTable("travel_activities", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
+
+/** An activity's city, for a read that takes only some of its columns. */
+export const activityCity = {
+  city: travelActivities.city,
+  cityCountry: travelActivities.cityCountry,
+  cityFor: travelActivities.cityFor,
+  cityByHand: travelActivities.cityByHand,
+}
 
 /**
  * A repeat activity: one row, never a card a day (Travel features 9, stage 2;
@@ -245,6 +262,7 @@ export const travelSavedPlaces = pgTable("travel_saved_places", {
     onDelete: "set null",
   }),
   place: jsonb("place").$type<Place>(),
+  ...cityColumns(),
   website: text("website"),
   menuUrl: text("menu_url"),
   phone: varchar("phone", { length: 40 }),
@@ -257,6 +275,14 @@ export const travelSavedPlaces = pgTable("travel_saved_places", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: createdAt(),
 })
+
+/** A saved place's city, for a read that takes only some of its columns. */
+export const savedPlaceCity = {
+  city: travelSavedPlaces.city,
+  cityCountry: travelSavedPlaces.cityCountry,
+  cityFor: travelSavedPlaces.cityFor,
+  cityByHand: travelSavedPlaces.cityByHand,
+}
 
 /**
  * Each person's left page on the Trips dashboard and their Overview's widget

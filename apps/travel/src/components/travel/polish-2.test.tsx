@@ -35,6 +35,7 @@ import { addTripDays, moveTripDay, removeTripDays } from "@/lib/api/travel/days"
 import { loadBin, purgeActivity } from "@/lib/api/travel/trip-admin"
 import { draftPlan, suggestIdeas } from "@/lib/api/travel/trip-draft"
 import { binActivityList, placeActivity, saveActivity, saveTrip, type Activity, type TripPage } from "@/lib/api/travel/trips"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -162,6 +163,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -845,7 +847,7 @@ describe("errors that help (parts 9, 10 and 11)", () => {
 })
 
 it("Fill in an activity's Place row says the same, once (part 11)", async () => {
-  vi.mocked(fillActivityFromMapsLink).mockResolvedValueOnce({ title: "Fuunji", photo: true, missing: ["opening hours"] })
+  vi.mocked(fillActivityFromMapsLink).mockResolvedValueOnce({ title: "Fuunji", photo: true, missing: ["opening hours"], inPlaces: null })
   draw(tripPage([card("Tea")]), <ActivityDetails activity={card("Tea")} />)
   await act(async () => [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Place"))!.click())
   type(field("Google Maps link"), "https://maps.app.goo.gl/AbC123")
@@ -854,12 +856,12 @@ it("Fill in an activity's Place row says the same, once (part 11)", async () => 
 })
 
 describe("the activity's details in the right panel and its ⋮ (task Misc 3)", () => {
-  it("the ⋮ holds Add tips, Duplicate activity, Save to saved places and Delete activity, and Delete bins the card", async () => {
+  it("the ⋮ holds Add tips, Duplicate activity, Save to Places and Delete activity, and Delete bins the card", async () => {
     vi.mocked(binActivityList).mockResolvedValueOnce(undefined as never)
     draw(tripPage([card("Tea")]), <ActivityMenu activity={card("Tea")} onNotesChanged={() => {}} />)
     await click("More for this activity")
     const rows = [...document.body.querySelectorAll("[data-slot=popover-content] button")].map((each) => each.textContent)
-    expect(rows).toEqual(["Add tips", "Duplicate activity", "Save to saved places", "Delete activity"])
+    expect(rows).toEqual(["Add tips", "Duplicate activity", "Save to Places", "Delete activity"])
     await click("Delete activity")
     expect(binActivityList).toHaveBeenCalledWith(["Tea"])
   })

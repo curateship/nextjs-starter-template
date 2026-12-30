@@ -2,13 +2,16 @@ import { eq } from "drizzle-orm"
 import { z } from "zod"
 
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
+import { cityOf } from "@/lib/travel/city"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
+import type { Place } from "@/lib/travel/rules"
 import { readNotes, storedNotes } from "@/lib/travel/notes"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity } from "@/server/travel/access"
 import { meteredAi, type AskAi } from "@/server/travel/ai"
-import { travelActivities, travelActivityTypes } from "@/server/travel/schema"
+import { requireSavedPlace } from "@/server/travel/saved-places"
+import { travelActivities, travelActivityTypes, travelSavedPlaces } from "@/server/travel/schema"
 
 /**
  * Tips for a place, by AI (More Travel features part 5; Tyler: "Into the
@@ -70,37 +73,61 @@ export function notesWithTips(stored: string, tips: string[]) {
   return storedNotes(JSON.stringify({ ...doc, content: [...(doc.content ?? []), ...added] }))
 }
 
+/** Asks for the tips, for an activity and a saved place alike. */
+async function askForTips(ask: AskAi, about: { title: string; place: Place | null; typeId: string | null; where: string | null }, database: CustomShellDb) {
+  const [type] = about.typeId
+    ? await database.select({ name: travelActivityTypes.name }).from(travelActivityTypes).where(eq(travelActivityTypes.id, about.typeId)).limit(1)
+    : []
+  const prompt = [
+    `The place is ${about.place?.name || about.title}.`,
+    about.place?.address ? `Its address is ${about.place.address}.` : "",
+    type ? `It is a ${type.name.toLowerCase()}.` : "",
+    about.where ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+  return readTips(await ask(SYSTEM_PROMPT, prompt))
+}
+
+/** The notes with the tips after them, never past the length an ordinary save allows, or they could no longer be edited. */
+function withRoom(stored: string, tips: string[]) {
+  const notes = notesWithTips(stored, tips)
+  if (notes.length > NOTES_MAX) throw new Error(TRAVEL_ERRORS.tipsNotesFull)
+  return notes
+}
+
+/**
+ * Tips on a saved place, before it is on any trip (Travel features 11, part
+ * 39). They come along when it is added to one. Answers with the notes as saved.
+ */
+export async function addSavedPlaceTips(
+  userId: string,
+  input: { savedPlaceId: string },
+  { database = db, ask = tipsAi(userId) }: { database?: CustomShellDb; ask?: AskAi } = {}
+) {
+  const saved = await requireSavedPlace(userId, input.savedPlaceId, database)
+  const city = cityOf(saved)
+  const tips = await askForTips(ask, { ...saved, where: city ? `It is in ${city.name}.` : null }, database)
+  // Read again after the AI's wait, so words saved meanwhile are kept.
+  const notes = withRoom((await requireSavedPlace(userId, saved.id, database)).notes, tips)
+  await database.update(travelSavedPlaces).set({ notes }).where(eq(travelSavedPlaces.id, saved.id))
+  return { notes }
+}
+
 export async function addPlaceTips(
   userId: string,
   input: { activityId: string },
   { database = db, ask = tipsAi(userId) }: { database?: CustomShellDb; ask?: AskAi } = {}
 ) {
   const { activity, trip } = await requireActivity(userId, input.activityId, database)
-  const [type] = activity.typeId
-    ? await database
-        .select({ name: travelActivityTypes.name })
-        .from(travelActivityTypes)
-        .where(eq(travelActivityTypes.id, activity.typeId))
-        .limit(1)
-    : []
-  const prompt = [
-    `The place is ${activity.place?.name || activity.title}.`,
-    activity.place?.address ? `Its address is ${activity.place.address}.` : "",
-    type ? `It is a ${type.name.toLowerCase()}.` : "",
-    trip.destination ? `The trip is to ${trip.destination}.` : "",
-  ]
-    .filter(Boolean)
-    .join(" ")
-  const tips = readTips(await ask(SYSTEM_PROMPT, prompt))
+  const tips = await askForTips(ask, { ...activity, where: trip.destination ? `The trip is to ${trip.destination}.` : null }, database)
   // The notes as they are now, read again after the AI's wait, so words saved meanwhile are kept.
   const [latest] = await database
     .select({ notes: travelActivities.notes })
     .from(travelActivities)
     .where(eq(travelActivities.id, activity.id))
     .limit(1)
-  // Never past the length an ordinary save allows, or the notes could no longer be edited.
-  const notes = notesWithTips(latest?.notes ?? activity.notes, tips)
-  if (notes.length > NOTES_MAX) throw new Error(TRAVEL_ERRORS.tipsNotesFull)
+  const notes = withRoom(latest?.notes ?? activity.notes, tips)
   await database
     .update(travelActivities)
     .set({ notes, updatedAt: now() })

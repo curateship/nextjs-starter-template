@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm"
 
 import { SKY_COVER } from "@/lib/notes/page-cover"
 import type { BuiltinType } from "@/lib/travel/activity-types"
+import { cityFields } from "@/lib/travel/city"
 import { addDays, todayIn } from "@/lib/travel/dates"
 import type { OpeningHours, Place } from "@/lib/travel/rules"
 import { now, uuid } from "@/server/auth/security"
@@ -232,6 +233,7 @@ export async function giveSampleTrip(userId: string, database: CustomShellDb = d
           durationMinutes: item.durationMinutes ?? null,
           nights: item.nights ?? null,
           place: item.place ?? null,
+          ...cityFields(item.place ?? null),
           openingHours: item.openingHours ?? null,
           website: item.website ?? null,
           phone: item.phone ?? null,

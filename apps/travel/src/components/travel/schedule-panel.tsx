@@ -13,7 +13,7 @@ import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
 import { PasteLinksDialog } from "@/components/travel/paste-links-dialog"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { RouteTime } from "@/components/travel/route-time"
-import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
+import { SearchedPlaces } from "@/components/travel/searched-places"
 import { TripDayView } from "@/components/travel/trip-day-view"
 import { TripMapView, type MapPick } from "@/components/travel/trip-map-view"
 import { TripPhotosView } from "@/components/travel/trip-photos-view"
@@ -69,6 +69,7 @@ import { eachRepeat, foundRepeats, nearestRuns } from "@/lib/travel/repeat-cards
 import { offSince } from "@/lib/travel/repeat-off"
 import { listOf } from "@/lib/travel/repeat-words"
 import { daysShowing, weekAway } from "@/lib/travel/trip-days"
+import { ALL_PLACES } from "@/lib/travel/trip-places"
 import {
   ALL_TRIPS_VIEW_SCREEN,
   describeTripView,
@@ -113,7 +114,7 @@ export function SchedulePanel({
   onSearch: (patch: Partial<TripSearch>, options?: { history?: boolean }) => void
 }) {
   const dayLabel = useDayLabel()
-  const { page, repeats, refresh, openActivity, landOn, readOnly, weather } = useTrip()
+  const { page, repeats, refresh, list, openActivity, landOn, readOnly, weather } = useTrip()
   useKeepTodaysRain()
   const { trip } = page
   // A trip with no dates has no weekdays, so a view that keeps some leaves its days alone.
@@ -124,7 +125,7 @@ export function SchedulePanel({
   const listsTimes = Array.from({ length: trip.days }, (_, index) => index + 1).some((day) => layout.showsTimes(day))
   const newActivity = useNewActivity(showLanded)
   // A trip just made with "Fill it with a first plan" opens on its drafted plan (Travel features part 7).
-  const [windowOpen, setWindowOpen] = React.useState<"bin" | "saved" | "paste" | "links" | "draft" | "gaps" | "ideas" | "calendar" | null>(
+  const [windowOpen, setWindowOpen] = React.useState<"bin" | "paste" | "links" | "draft" | "gaps" | "ideas" | "calendar" | null>(
     () => (wantsDraftOnArrival(trip.id) ? "draft" : null)
   )
   const actions = useBoardActions()
@@ -459,7 +460,7 @@ export function SchedulePanel({
                           void actions.savePlaces(selectedIds).then((ok) => (ok ? setSelected(new Set()) : undefined))
                         }}
                       >
-                        Save to saved places
+                        Save to Places
                       </SelectedMenuRow>
                       <SelectedMenuRow
                         className="text-destructive"
@@ -586,7 +587,7 @@ export function SchedulePanel({
             newActivity={newActivity}
             startDay={addDay}
             onLinks={() => setWindowOpen("links")}
-            onSaved={() => setWindowOpen("saved")}
+            onSaved={() => list?.show(ALL_PLACES)}
             onDraft={() => setWindowOpen("draft")}
             onGaps={() => setWindowOpen("gaps")}
             onIdeas={() => setWindowOpen("ideas")}
@@ -628,6 +629,15 @@ export function SchedulePanel({
           </NoMatchLine>
         </div>
       ) : null}
+      <SearchedPlaces
+        q={search.q ?? ""}
+        onAdded={(id, day) => {
+          // The search goes, so the place shows on its day among the others.
+          onSearch({ q: undefined })
+          void openActivity(id)
+          showLanded(day)
+        }}
+      />
       {/* Past days that are hidden are said in the ⋮ instead (Tyler, 27 Dec 2026: "Move this into the 3 dot
           dropdown middle panel."). */}
       {leftOutDays ? (
@@ -733,7 +743,7 @@ export function SchedulePanel({
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Add from saved places"
-                  onClick={() => setWindowOpen("saved")}
+                  onClick={() => list?.show(ALL_PLACES)}
                 >
                   <BookmarkIcon className="size-4" />
                 </Button>
@@ -772,18 +782,6 @@ export function SchedulePanel({
         />
       ) : null}
       <BinDialog open={windowOpen === "bin"} onClose={() => setWindowOpen(null)} onPutBack={showLanded} />
-      <SavedPlacesDialog
-        open={windowOpen === "saved"}
-        tripId={trip.id}
-        onClose={() => setWindowOpen(null)}
-        // A saved place is always copied into Ideas.
-        onAdded={(id) => {
-          void refresh().then(() => {
-            void openActivity(id)
-            showLanded(null)
-          })
-        }}
-      />
       <PasteBookingDialog
         open={windowOpen === "paste"}
         onClose={() => setWindowOpen(null)}

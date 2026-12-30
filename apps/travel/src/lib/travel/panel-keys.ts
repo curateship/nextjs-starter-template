@@ -42,8 +42,10 @@ export const TRIPS_PLACE_KEY = "travel-trips-place"
 /** Which pins Overview's Map widget shows: each trip's destination, or every place done (Travel features 3, part 12). */
 export const TRIPS_MAP_PINS_KEY = "travel-trips-map-pins"
 
-/** Whether Places shows as a list or on a map (Travel features 5, part 2). */
+/** Whether Places shows as a list, as pictures or on a map (Travel features 5, part 2, and 11, part 20). */
 export const PLACES_VIEW_KEY = "travel-places-view"
+/** Whether a trip's lists of places show as pictures, apart from Places' own. */
+export const TRIP_PLACES_VIEW_KEY = "travel-trip-places-view"
 
 /** The trip a place was last added to, which Add to a trip starts on (Travel polish 7, part 25). */
 export const ADD_TO_TRIP_KEY = "travel-add-to-trip"
