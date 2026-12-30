@@ -4,7 +4,7 @@ import { ArrowDownIcon, ArrowUpIcon, CopyIcon, ListPlusIcon, PlusIcon, TextCurso
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { FieldRow, newField } from "@/components/directory/custom-section-fields"
+import { FieldRow, newField, type FieldAudience } from "@/components/directory/custom-section-fields"
 import {
   AutoSaveWords,
   PickGroup,
@@ -102,6 +102,13 @@ const NOUNS: Record<
     shows: "A person shows only the ones they have filled in.",
     filter: "Visitors can narrow the People page to those who gave this answer.",
   },
+  tracker: {
+    one: "place",
+    many: "places",
+    page: "a place's page",
+    shows: "A place shows only the ones it has filled in.",
+    filter: "Visitors can narrow the City tracker page to the places that gave this answer.",
+  },
 }
 
 /** An example name for a new section. */
@@ -112,6 +119,7 @@ const SECTION_EXAMPLES: Record<CustomSectionKind, string> = {
   property: "The building",
   post: "Before you go",
   person: "Training",
+  tracker: "The building",
 }
 
 /**
@@ -134,15 +142,15 @@ const SECTION_EXAMPLES: Record<CustomSectionKind, string> = {
 export function FieldsSection({
   kind,
   data,
-  roles,
+  audience,
   search,
   frame,
   onChanged,
 }: {
   kind: CustomSectionKind
   data: CustomSectionSummary[]
-  /** The site's roles, for people's fields: each says who it is for. */
-  roles?: { id: string; name: string }[]
+  /** The site's roles for people's fields, or its kinds for City tracker's: each field says who it is for. */
+  audience?: FieldAudience
   search: { q?: string; open?: string }
   frame: CrmFrame
   onChanged: () => Promise<unknown>
@@ -363,7 +371,7 @@ export function FieldsSection({
           section={openSection}
           others={data.filter((section) => section.id !== openSection.id)}
           noun={noun}
-          roles={roles}
+          audience={audience}
           actions={actionsFor(openSection)}
           busy={busy}
           onSaved={() => void onChanged()}
@@ -513,7 +521,7 @@ function SectionRecord({
   section,
   others,
   noun,
-  roles,
+  audience,
   actions,
   busy,
   onSaved,
@@ -522,7 +530,7 @@ function SectionRecord({
   /** The site's other sections of the same kind. */
   others: CustomSectionSummary[]
   noun: (typeof NOUNS)[CustomSectionKind]
-  roles?: { id: string; name: string }[]
+  audience?: FieldAudience
   actions: RowMenuItem[]
   busy: boolean
   onSaved: () => void
@@ -553,13 +561,13 @@ function SectionRecord({
 
   const update = (id: string, patch: Partial<CustomField>) =>
     setFields((current) => current.map((field) => (field.id === id ? ({ ...field, ...patch } as CustomField) : field)))
-  /** A person's card has room for one answer, so a second one asks to take the first one's place (task people/01, Part 21). */
+  /** A card has room for one answer, so a second one asks to take the first one's place (task people/01, Part 21). */
   const [replacing, setReplacing] = React.useState<{ field: CustomField; patch: Partial<CustomField>; rivals: CustomField[] } | null>(null)
   const lastReplacing = useLastValue(replacing)
   const change = (field: CustomField, patch: Partial<CustomField>) => {
     const next = { ...field, ...patch } as CustomField
     const rivals =
-      ("card" in patch || "roles" in patch) && next.type !== "repeater" && next.card
+      ("card" in patch || (audience && audience.key in patch)) && next.type !== "repeater" && next.card
         ? cardRivals(next, [...fields, ...others.flatMap((section) => section.fields)])
         : []
     if (rivals.length) setReplacing({ field: next, patch, rivals })
@@ -664,7 +672,7 @@ function SectionRecord({
                     index={index}
                     count={fields.length}
                     filterHint={kindHasFieldFilters(section.kind) ? (noun.filter ?? null) : null}
-                    roles={roles}
+                    audience={audience}
                     disabled={false}
                     onChange={(patch) => change(field, patch)}
                     onMove={(by) => moveField(field.id, by)}

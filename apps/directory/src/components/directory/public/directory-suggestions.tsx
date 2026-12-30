@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
+import { TrackerPhoto } from "@/components/city-tracker/tracker-photo"
 import { PersonPhoto } from "@/components/directory-people/person-photo"
 import { loadDirectorySuggestions } from "@/lib/api/directory/public"
 import { formatEventShortDay } from "@/lib/events/event-time"
@@ -13,8 +14,8 @@ import {
 import { cn } from "@/lib/utils"
 
 /**
- * The short list of listings, categories, people, events, festivals, posts,
- * jobs and properties the directory's search box offers while somebody is still typing.
+ * The short list of listings, categories, people, City tracker places, events,
+ * festivals, posts, jobs and properties the directory's search box offers while somebody is still typing.
  *
  * Two halves that stay apart on purpose. `useDirectorySuggestions` holds the
  * asking, the remembering and the keyboard, and it touches no router, so the
@@ -322,6 +323,7 @@ function SuggestionText({ row }: { row: DirectorySuggestion }) {
             className="size-6 rounded-full text-[10px]"
           />
         ) : null}
+        {row.place ? <TrackerPhoto place={row.place} sizes="24px" iconClassName="size-3.5" className="size-6 rounded-sm" /> : null}
         <span className="truncate">{row.title}</span>
       </span>
       {row.kind === "category" ? (
@@ -332,8 +334,8 @@ function SuggestionText({ row }: { row: DirectorySuggestion }) {
         <span className="shrink-0 text-xs text-muted-foreground">Job</span>
       ) : row.kind === "property" ? (
         <span className="shrink-0 text-xs text-muted-foreground">Property</span>
-      ) : row.role || row.worksHere ? (
-        <span className="max-w-1/2 shrink-0 truncate text-xs text-muted-foreground">{row.role || row.worksHere}</span>
+      ) : row.role || row.worksHere || row.standing ? (
+        <span className="max-w-1/2 shrink-0 truncate text-xs text-muted-foreground">{row.role || row.worksHere || row.standing}</span>
       ) : row.kind === "event" && row.startDate ? (
         <span className="shrink-0 text-xs text-muted-foreground">
           {formatEventShortDay(row.startDate)}
@@ -364,6 +366,8 @@ function linkFor(row: DirectorySuggestion) {
       return { to: "/real-estate/$slug" as const, params }
     case "person":
       return { to: "/people/$slug" as const, params }
+    case "place":
+      return { to: "/city-tracker/$slug" as const, params }
     case "listing":
       return { to: "/directory/$slug" as const, params }
   }

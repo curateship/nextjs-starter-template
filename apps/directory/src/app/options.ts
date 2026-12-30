@@ -2,7 +2,10 @@ import { redirect } from "@tanstack/react-router"
 import {
   HouseIcon,
   CalendarDaysIcon,
+  ConstructionIcon,
+  HashIcon,
   IdCardIcon,
+  LandmarkIcon,
   NewspaperIcon,
   ShapesIcon,
   SparklesIcon,
@@ -93,6 +96,9 @@ const ROW_PANELS = {
   people: "PeopleRowPanel",
   spotlight: "SpotlightRowPanel",
   roles: "RolesRowPanel",
+  tracker: "TrackerRowPanel",
+  "tracker-kinds": "TrackerKindsRowPanel",
+  "tracker-numbers": "TrackerNumbersRowPanel",
 } as const
 
 /** The picture on each kind's card in the shell's Add row window. */
@@ -107,6 +113,9 @@ const ROW_ICONS = {
   people: UsersRoundIcon,
   spotlight: SparklesIcon,
   roles: IdCardIcon,
+  tracker: ConstructionIcon,
+  "tracker-kinds": LandmarkIcon,
+  "tracker-numbers": HashIcon,
 } as const
 
 const ROW_CONTENT = {
@@ -120,6 +129,9 @@ const ROW_CONTENT = {
   people: "PeopleRowContent",
   spotlight: "SpotlightRowContent",
   roles: "RolesRowContent",
+  tracker: "TrackerRowContent",
+  "tracker-kinds": "TrackerKindsRowContent",
+  "tracker-numbers": "TrackerNumbersRowContent",
 } as const
 
 /**
@@ -145,7 +157,8 @@ export const appOptions: AppOptions = {
     /**
      * The kinds of row this app adds to the shell's front page builder: its
      * listings, its category cards, its events, its deals, its posts, its
-     * properties, its festivals, its people, one of them large, and its roles.
+     * properties, its festivals, its people, one of them large, its roles, and
+     * City tracker's places, kinds and numbers.
      *
      * Each one is a label, a line saying what it shows, the panel that edits
      * its own fields and the component that draws it. What fills one is the

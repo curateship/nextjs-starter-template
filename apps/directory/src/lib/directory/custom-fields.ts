@@ -44,9 +44,10 @@ export const CUSTOM_SECTION_LAYOUTS = ["stack", "card", "two-column"] as const
  * and a job's "Smart Serve needed" never shows on a listing. A property's
  * fields are a fourth list (task real-estate/01, Part 3), a post's a fifth
  * (task posts/01, Part 5), and a person's a sixth, whose fields can each be for
- * some roles only (task people/01, Part 7).
+ * some roles only (task people/01, Part 7). A City tracker place's are a
+ * seventh, each for some kinds only (task city-tracker/01, Part 6).
  */
-export const CUSTOM_SECTION_KINDS = ["listing", "event", "job", "property", "post", "person"] as const
+export const CUSTOM_SECTION_KINDS = ["listing", "event", "job", "property", "post", "person", "tracker"] as const
 
 export type CustomSectionKind = (typeof CUSTOM_SECTION_KINDS)[number]
 
@@ -58,12 +59,26 @@ export function isCustomSectionKind(value: unknown): value is CustomSectionKind 
  * Whether a kind's fields can be ticked "Use as a filter": only where a public
  * page filters by them. A listing's can. A property's joins them with the Real
  * estate page's filters (task real-estate/01, Part 15; Tyler, 22 Dec 2026, on
- * property fields as filters: "Yes, a tick per field"), and a person's with the
- * People page's (task people/01, Part 25). Events, jobs and posts have no page
- * that filters by one.
+ * property fields as filters: "Yes, a tick per field"), a person's with the
+ * People page's (task people/01, Part 25), and a tracker place's with the City
+ * tracker page's. Events, jobs and posts have no page that filters by one.
  */
 export function kindHasFieldFilters(kind: CustomSectionKind): boolean {
-  return kind === "listing" || kind === "property" || kind === "person"
+  return kind === "listing" || kind === "property" || kind === "person" || kind === "tracker"
+}
+
+/** The key a field's "For" is saved under: a person's roles, or a tracker place's kinds. */
+export type CustomFieldForKey = "roles" | "kinds"
+
+/** Which "For" this kind's fields have, or null for none. Fields with one can also show on a card. */
+export function customFieldForKey(kind: CustomSectionKind): CustomFieldForKey | null {
+  if (kind === "person") return "roles"
+  return kind === "tracker" ? "kinds" : null
+}
+
+/** The roles or kinds a field is for, whichever its section has. Undefined is every one of them. */
+export function fieldIsFor(field: Pick<CustomField, CustomFieldForKey>): string[] | undefined {
+  return field.roles ?? field.kinds
 }
 
 export type CustomSectionLayout = (typeof CUSTOM_SECTION_LAYOUTS)[number]
@@ -151,7 +166,9 @@ export type CustomSimpleField = {
   filter: boolean
   /** A person's field only: the roles it is for. Left out, it is for every role. */
   roles?: string[]
-  /** A person's field only: shown on the card of anybody whose main role it is for. */
+  /** A tracker place's field only: the kinds it is for. Left out, it is for every kind. */
+  kinds?: string[]
+  /** Shown on the card of a person or tracker place whose main role or kind it is for. */
   card?: boolean
 }
 
@@ -164,6 +181,8 @@ export type CustomRepeaterField = {
   fields: CustomSimpleField[]
   /** A person's field only: the roles it is for. Left out, it is for every role. */
   roles?: string[]
+  /** A tracker place's field only: the kinds it is for. Left out, it is for every kind. */
+  kinds?: string[]
 }
 
 export type CustomField = CustomSimpleField | CustomRepeaterField
@@ -363,7 +382,7 @@ function cleanSimpleField(
   }
 }
 
-/** A yes or no, a choice, a number or one line of text: short enough for a person's card. */
+/** A yes or no, a choice, a number or one line of text: short enough for a card. */
 export function canShowOnCard(type: CustomFieldType): boolean {
   return type === "toggle" || type === "select" || type === "number" || type === "text"
 }
@@ -372,14 +391,17 @@ export function canShowOnCard(type: CustomFieldType): boolean {
  * The other fields that already show on the card of somebody `field` is for.
  * A card has room for one answer (task people/01, Part 21).
  */
-export function cardRivals<Field extends CustomField>(field: Pick<CustomField, "id" | "roles">, fields: readonly Field[]): Field[] {
-  return fields.filter(
-    (other) =>
+export function cardRivals<Field extends CustomField>(field: Pick<CustomField, "id" | CustomFieldForKey>, fields: readonly Field[]): Field[] {
+  const mine = fieldIsFor(field)
+  return fields.filter((other) => {
+    const theirs = fieldIsFor(other)
+    return (
       other.id !== field.id &&
       other.type !== "repeater" &&
       other.card === true &&
-      (!other.roles || !field.roles || other.roles.some((id) => field.roles?.includes(id)))
-  )
+      (!theirs || !mine || theirs.some((id) => mine.includes(id)))
+    )
+  })
 }
 
 /** The fields with one answer to a card: of two for the same role, the first keeps its tick. */
@@ -393,22 +415,24 @@ export function oneToACard(fields: CustomField[], shown: readonly CustomField[] 
   })
 }
 
-/** Which roles a person's field is for. Every role leaves the key out. */
-function rolesOf(entry: Record<string, unknown>): { roles?: string[] } {
-  if (!Array.isArray(entry.roles)) return {}
-  const roles = [...new Set(entry.roles.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 36))]
-  return roles.length ? { roles: roles.slice(0, 100) } : {}
+/** Which roles or kinds a field is for. Every one of them leaves the key out. */
+function forOf(entry: Record<string, unknown>, key: CustomFieldForKey): { [Key in CustomFieldForKey]?: string[] } {
+  const saved = entry[key]
+  if (!Array.isArray(saved)) return {}
+  const ids = [...new Set(saved.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 36))]
+  return ids.length ? { [key]: ids.slice(0, 100) } : {}
 }
 
 /**
- * The fields somebody holding these roles has. A field for a role that was
- * deleted keeps its id, so it is for nobody rather than suddenly for everybody.
+ * The fields somebody holding these roles has, or a place of these kinds. A
+ * field for a role that was deleted keeps its id, so it is for nobody rather
+ * than suddenly for everybody.
  */
-export function sectionsForRoles(sections: CustomSection[], roleIds: readonly string[]): CustomSection[] {
+export function sectionsFor(sections: CustomSection[], ids: readonly string[]): CustomSection[] {
   return sections
     .map((section) => ({
       ...section,
-      fields: section.fields.filter((field) => !field.roles || field.roles.some((id) => roleIds.includes(id))),
+      fields: section.fields.filter((field) => fieldIsFor(field)?.some((id) => ids.includes(id)) ?? true),
     }))
     .filter((section) => section.fields.length > 0)
 }
@@ -426,10 +450,10 @@ export function cleanCustomFields(
    * False for an event's fields: only the directory pages filter on fields,
    * and filters on the Events page are task events/14's to decide.
    *
-   * `forRoles` is for a person's fields, the only ones with "For" and "Show on
-   * the card".
+   * `forKey` is for the fields of a person or a tracker place, the only ones
+   * with "For" and "Show on the card".
    */
-  { filterable = true, forRoles = false }: { filterable?: boolean; forRoles?: boolean } = {}
+  { filterable = true, forKey = null }: { filterable?: boolean; forKey?: CustomFieldForKey | null } = {}
 ): CustomField[] {
   if (!Array.isArray(value)) return []
   const taken = new Set<string>()
@@ -464,14 +488,14 @@ export function cleanCustomFields(
         label,
         type: "repeater",
         fields: rowFields,
-        ...(forRoles ? rolesOf(entry) : {}),
+        ...(forKey ? forOf(entry, forKey) : {}),
       })
     } else {
       const field = cleanSimpleField(raw, taken, reserved, ids, filterable)
       if (field) {
         fields.push(
-          forRoles
-            ? { ...field, ...rolesOf(entry), ...(entry.card === true && canShowOnCard(field.type) ? { card: true } : {}) }
+          forKey
+            ? { ...field, ...forOf(entry, forKey), ...(entry.card === true && canShowOnCard(field.type) ? { card: true } : {}) }
             : field
         )
       }
@@ -804,4 +828,22 @@ export function answerText(field: CustomField, value: CustomFieldValue): string 
   if (field.type === "richText") return "Written"
   if (typeof value === "number") return numberText(value)
   return String(value)
+}
+
+/**
+ * The answer ticked "Show on the card", in as few words as it takes. The
+ * sections are the ones this person's main role or this place's kind has.
+ */
+export function cardFact(sections: CustomSection[], values: CustomValues): string {
+  const answers = cleanCustomValues(sections, values)
+  for (const section of sections) {
+    for (const field of section.fields) {
+      const value = field.type !== "repeater" && field.card ? answers[section.slug]?.[field.key] : undefined
+      if (value === undefined || isBlankValue(field, value)) continue
+      if (field.type === "toggle") return field.label
+      // A bare number says nothing without what it counts.
+      return field.type === "number" ? `${field.label}: ${answerText(field, value)}` : answerText(field, value)
+    }
+  }
+  return ""
 }

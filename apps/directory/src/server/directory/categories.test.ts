@@ -131,6 +131,7 @@ describe("deleting", () => {
       posts: 0,
       events: 0,
       people: 0,
+      trackerPlaces: 0,
     })
   })
 

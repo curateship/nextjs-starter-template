@@ -1,6 +1,6 @@
 import { directoryTitle } from "@/lib/directory/public-seo"
 
-/** The six kinds of page with an "isn't here" page of their own, by the name `forwardOldAddress` uses. */
+/** The seven kinds of page with an "isn't here" page of their own, by the name `forwardOldAddress` uses. */
 const MISSING = {
   event: { title: "That event isn't here", list: "/events", link: "See all events" },
   job: { title: "That job isn't here", list: "/jobs", link: "See all jobs" },
@@ -8,6 +8,7 @@ const MISSING = {
   property: { title: "That property isn't here", list: "/real-estate", link: "See all properties" },
   listing: { title: "That listing isn't here", list: "/directory", link: "See all listings" },
   person: { title: "That person isn't here", list: "/people", link: "See all people" },
+  "tracker-place": { title: "That place isn't here", list: "/city-tracker", link: "See City tracker" },
 } as const
 
 /** The words for what a not-found answer says is missing, or null when it names nothing. */

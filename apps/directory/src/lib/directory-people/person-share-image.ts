@@ -9,20 +9,24 @@ import type { ListingTypeColor } from "@/lib/directory/listing-types"
 /**
  * The drawn card for sharing a person (task people/01, Part 33): the photo on
  * the left, or their initials on their role's colour, with the name, the main
- * role and the first place beside it.
+ * role and the first place beside it. A City tracker place is drawn on the
+ * same card, with its status, its date and its kind's icon.
  */
 
-export type PersonShareImageInput = {
+export type SideShareImageInput = {
   name: string
-  role: string
-  place: string
-  initials: string
+  /** The small line over the name: a role, or a status. */
+  over: string
+  /** The line under it: a place, or a date. */
+  under: string
   color: ListingTypeColor
   siteName: string
   accentColor: string
-  /** The photo itself as a data address, already cut to the shape. Null draws the initials. */
+  /** The photo itself as a data address, already cut to the shape. Null draws what stands in for it. */
   photo: string | null
 }
+
+export type PersonShareImageInput = Omit<SideShareImageInput, "over" | "under"> & { role: string; place: string; initials: string }
 
 export const PERSON_SHARE_PHOTO_WIDTH = 460
 const TEXT_LEFT = PERSON_SHARE_PHOTO_WIDTH + 70
@@ -70,14 +74,23 @@ const oneLine = (text: string, size: number) => {
   return letters.length > most ? `${letters.slice(0, most - 1).join("").trimEnd()}…` : text
 }
 
-export function renderPersonShareImage(input: PersonShareImageInput): string {
+export function renderPersonShareImage({ role, place, initials, ...input }: PersonShareImageInput): string {
+  return renderSideShareImage(
+    { ...input, over: role, under: place },
+    (letters) =>
+      `<text x="${PERSON_SHARE_PHOTO_WIDTH / 2}" y="${HEIGHT / 2 + 60}" text-anchor="middle" font-family="Arial, sans-serif" font-weight="600" font-size="170" fill="${letters}">${escapeXml(initials)}</text>`
+  )
+}
+
+/** `standIn` draws what goes on the colour while there is no photo, in the colour it is handed. */
+export function renderSideShareImage(input: SideShareImageInput, standIn: (letters: string) => string): string {
   const accent = /^#[0-9a-f]{6}$/i.test(input.accentColor) ? input.accentColor : "#2563eb"
   const name = shareImageText(input.name)
   const { size, lines } = nameLines(name)
   const rows = [
-    ...(input.role ? [{ text: oneLine(shareImageText(input.role).toUpperCase(), 34), size: 28, colour: accent, advance: 64, spacing: 3 }] : []),
+    ...(input.over ? [{ text: oneLine(shareImageText(input.over).toUpperCase(), 34), size: 28, colour: accent, advance: 64, spacing: 3 }] : []),
     ...lines.map((text) => ({ text, size, colour: "#18181b", advance: Math.round(size * 1.2), spacing: 0 })),
-    ...(input.place ? [{ text: oneLine(shareImageText(input.place), 32), size: 32, colour: "#52525b", advance: 64, spacing: 0, above: 18 }] : []),
+    ...(input.under ? [{ text: oneLine(shareImageText(input.under), 32), size: 32, colour: "#52525b", advance: 64, spacing: 0, above: 18 }] : []),
   ]
   let y = 340 - rows.reduce((sum, row) => sum + row.advance, 0) / 2
   const words = rows.map((row) => {
@@ -89,10 +102,10 @@ export function renderPersonShareImage(input: PersonShareImageInput): string {
   const { back, letters } = INITIALS_COLORS[input.color]
   const picture = input.photo
     ? `<image href="${escapeXml(input.photo)}" x="0" y="0" width="${PERSON_SHARE_PHOTO_WIDTH}" height="${HEIGHT}" preserveAspectRatio="xMidYMid slice"/>`
-    : `<rect width="${PERSON_SHARE_PHOTO_WIDTH}" height="${HEIGHT}" fill="${back}"/><text x="${PERSON_SHARE_PHOTO_WIDTH / 2}" y="${HEIGHT / 2 + 60}" text-anchor="middle" font-family="Arial, sans-serif" font-weight="600" font-size="170" fill="${letters}">${escapeXml(input.initials)}</text>`
+    : `<rect width="${PERSON_SHARE_PHOTO_WIDTH}" height="${HEIGHT}" fill="${back}"/>${standIn(letters)}`
   return [
     `<svg width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" xmlns="http://www.w3.org/2000/svg">`,
-    `<title>${escapeXml([name, input.role, input.place].filter(Boolean).join(" · "))}</title>`,
+    `<title>${escapeXml([name, input.over, input.under].filter(Boolean).join(" · "))}</title>`,
     `<rect width="${WIDTH}" height="${HEIGHT}" fill="#ffffff"/>`,
     picture,
     `<text x="${TEXT_LEFT}" y="110" font-family="Arial, sans-serif" font-weight="600" font-size="28" fill="#71717a">${escapeXml(oneLine(shareImageText(input.siteName), 28))}</text>`,

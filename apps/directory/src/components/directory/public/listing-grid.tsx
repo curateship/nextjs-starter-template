@@ -10,6 +10,8 @@ import { ListingRating } from "@/components/directory/listing-rating"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import type { PublicListingCard } from "@/lib/api/directory/public"
+import { TRACKER_STATUS_COLORS } from "@/lib/city-tracker/tracker-fields"
+import { DARKER_CHIP_LETTERS, LISTING_TYPE_COLOR_CHIPS } from "@/lib/directory/listing-types"
 import { publicCardHover } from "@/lib/layout/card-hover"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { publicGridColumnsClassName } from "@/lib/layout/grid-columns"
@@ -123,6 +125,7 @@ export function ListingCard({
     Boolean(listing.featuredImage) && listing.rating !== null
   const hasBadges =
     listing.featured ||
+    listing.justOpened ||
     listing.dealHeadline ||
     listing.claimed ||
     categoryInBadges
@@ -202,6 +205,11 @@ export function ListingCard({
         {hasBadges ? (
           <div className="flex flex-wrap items-center gap-1">
             {listing.featured ? <FeaturedBadge /> : null}
+            {listing.justOpened ? (
+              <Badge variant="secondary" className={cn(LISTING_TYPE_COLOR_CHIPS[TRACKER_STATUS_COLORS.open], DARKER_CHIP_LETTERS[TRACKER_STATUS_COLORS.open])}>
+                Just opened
+              </Badge>
+            ) : null}
             {listing.dealHeadline ? (
               <Badge variant="secondary" className="max-w-full">
                 <TagIcon aria-hidden="true" />

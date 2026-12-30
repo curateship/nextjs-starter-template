@@ -18,11 +18,14 @@ import { cn } from "@/lib/utils"
  */
 export function NewsletterBox({
   siteName,
+  heading = "Get the next post by email",
   source,
   humanCheckSiteKey,
   inert = false,
 }: {
   siteName: string
+  /** What the box offers where it stands. A post's says the next post. */
+  heading?: string
   /** Where the box was, kept with whoever joins: "Post: Best patios". */
   source: string
   humanCheckSiteKey: string | null
@@ -67,7 +70,7 @@ export function NewsletterBox({
       className="grid gap-3 rounded-xl border bg-muted p-5"
     >
       <h2 id={`${id}-title`} className="text-lg font-semibold">
-        Get the next post by email
+        {heading}
       </h2>
       {sentTo ? (
         <p role="status" className="text-sm wrap-anywhere">

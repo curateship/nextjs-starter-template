@@ -2,6 +2,7 @@ import { and, asc, eq, ilike, inArray } from "drizzle-orm"
 
 import { siteSearchPattern } from "@/lib/pages/site-search"
 import { ownPageOf, type LinkTarget, type OwnPageKind } from "@/lib/posts/own-links"
+import { trackerSearchResults } from "@/server/city-tracker/public-lists"
 import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
 import { addressesThatOpen } from "@/server/directory/old-addresses"
@@ -32,6 +33,8 @@ const PAGE_OF: Record<OwnPageKind, string> = {
   property: "/real-estate",
   person: "/people",
   "person-role": "/people",
+  "tracker-place": "/city-tracker",
+  "tracker-kind": "/city-tracker",
 }
 
 async function readSiteAddress(workspaceId: string, database: CustomShellDb) {
@@ -117,6 +120,7 @@ export async function searchLinkTargets(
     openDealsByName(workspaceId, query, EACH, database),
     jobSearchResults(workspaceId, query, EACH, database),
     realEstateSearchResults(workspaceId, query, EACH, database),
+    trackerSearchResults(workspaceId, query, EACH, database),
     directoryIsOpen ? categoriesByName(workspaceId, query, database) : [],
   ])
   // The site's search also reads descriptions. Here a page is asked for by name.

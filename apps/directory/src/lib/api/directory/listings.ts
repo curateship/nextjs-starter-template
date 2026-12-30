@@ -26,13 +26,13 @@ import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 import { claimImpactForListings } from "@/server/directory/claims"
 import {
   featuredImpactForListings,
-  featuredSpotEndsAt,
   pendingFeaturedImpactForListings,
   prepareFeaturedListingsForDeletion,
 } from "@/server/directory/featured"
 import { stopFeaturedRenewalsForListings } from "@/server/directory/featured-renewals"
 import { saveImpactForListings } from "@/server/directory/saves"
 import { listingPanelSettings } from "@/server/directory/settings"
+import { placesOfListings } from "@/server/city-tracker/places"
 import { peopleImpactForListings } from "@/server/directory-people/listing-people"
 import { jobsAtListings } from "@/server/jobs/jobs"
 import { realEstateAtListings } from "@/server/real-estate/real-estate"
@@ -235,25 +235,6 @@ export function loadListingForEdit(id: string) {
   return loadListingForEditFn({ data: { id } })
 }
 
-const loadFeaturedSpotEndFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(z.object({ id: z.string().min(1).max(36) }))
-  .handler(async ({ data, context }): Promise<Date | null> => {
-    return featuredSpotEndsAt(
-      await workspaceIdForRequest(context.user.id),
-      data.id
-    )
-  })
-
-/**
- * When this listing's paid spot runs out, or null when it holds none. Asked
- * the moment Closed is picked rather than when the window opens: the window
- * can open on a copy fetched minutes earlier, before a spot was bought.
- */
-export function loadFeaturedSpotEnd(id: string) {
-  return loadFeaturedSpotEndFn({ data: { id } })
-}
-
 const createListingFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(
@@ -366,7 +347,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
     // function lives beside `updateListing`, which the claims module already
     // calls, and having it call back into claims would make the two modules
     // import each other.
-    const [listings, claims, saves, featured, pendingFeatured, deals, jobs, properties, people] =
+    const [listings, claims, saves, featured, pendingFeatured, deals, jobs, properties, people, trackerPlaces] =
       await Promise.all([
         listingDeleteImpact(site, data.ids),
         claimImpactForListings(site, data.ids),
@@ -377,6 +358,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
         jobsAtListings(site, data.ids),
         realEstateAtListings(site, data.ids),
         peopleImpactForListings(site, data.ids),
+        placesOfListings(site, data.ids),
       ])
     return {
       ...listings,
@@ -388,6 +370,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
       ...jobs,
       properties,
       ...people,
+      trackerPlaces,
     }
   })
 

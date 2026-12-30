@@ -1,13 +1,12 @@
 import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm"
 
-import type { CustomSection } from "@/lib/directory/custom-fields"
-import type { FieldFilterCondition } from "@/lib/directory/field-filters"
 import type { DirectoryNearPoint } from "@/lib/directory/public-search"
 import { siteSearchPattern } from "@/lib/pages/site-search"
 import type { PeoplePublicSort } from "@/lib/directory-people/people-page"
 import { db, type CustomShellDb } from "@/server/db"
 import { distanceKmFrom } from "@/server/directory/distance"
 import { personIsFeatured } from "@/server/directory/featured"
+import { answerWhere, type AnsweringTable, type AnswerFilter } from "@/server/directory/field-answers"
 import { LISTING_CONTENT_TYPE } from "@/server/directory/schema"
 import { listedPeopleOnSite } from "@/server/directory-people/access"
 import { BY_NAME, holdsRole, matchesPersonName, worksAt } from "@/server/directory-people/people"
@@ -35,7 +34,7 @@ export type PeopleFilters = {
   categoryId?: string
   /** One published listing: everybody there. */
   listingId?: string
-  fieldConditions?: (FieldFilterCondition & { roles?: string[] })[]
+  fieldConditions?: AnswerFilter[]
   /** Only somebody with a place the map can draw. */
   onMap?: boolean
 }
@@ -103,29 +102,12 @@ function matchesWords(q: string, view: PeopleView): SQL {
   )!
 }
 
-/**
- * One of the site's own fields. An answer kept from a role somebody no longer
- * holds shows nowhere, so it matches nothing either.
- */
-function fieldFilterWhere(condition: FieldFilterCondition & { roles?: string[] }): SQL {
-  const has = (answer: unknown) =>
-    sql`${own("custom_values")} @> ${JSON.stringify({ [condition.section]: { [condition.key]: answer } })}::jsonb`
-  const answered = condition.kind === "toggle" ? has(true) : sql`(${sql.join(condition.answers.map(has), sql` or `)})`
-  if (!condition.roles) return answered
-  return sql`(${answered} and exists (
-    select 1 from directory_person_roles held
-    where held.person_id = ${own("id")} and held.role_id in (${sql.join(condition.roles.map((id) => sql`${id}`), sql`, `)})
-  ))`
-}
-
-/** The roles each condition's field is for, looked up in the site's own fields. */
-export function withFieldRoles(sections: CustomSection[], conditions: FieldFilterCondition[]) {
-  return conditions.map((condition) => ({
-    ...condition,
-    roles: sections
-      .find((section) => section.slug === condition.section)
-      ?.fields.find((field) => field.key === condition.key)?.roles,
-  }))
+/** People's answers to the site's own fields, by the roles they hold. */
+export const PEOPLE_ANSWERS: AnsweringTable = {
+  name: "directory_people",
+  isOneOf: (ids) => sql`exists (
+    select 1 from directory_person_roles held where held.person_id = ${own("id")} and held.role_id = any(${ids})
+  )`,
 }
 
 /** The site's listed people that fit these filters. Every public list of people is built on this. */
@@ -138,7 +120,7 @@ export function peopleMatching(siteId: string, filters: PeopleFilters, view: Peo
     filters.categoryId ? inArea(filters.categoryId, view) : undefined,
     filters.listingId && view.directoryOpen ? worksAt(filters.listingId) : undefined,
     filters.onMap ? sql`exists (select 1 from ${visiblePlaces(view)} and ${spotLatitude} is not null)` : undefined,
-    ...(filters.fieldConditions ?? []).map(fieldFilterWhere)
+    ...(filters.fieldConditions ?? []).map((condition) => answerWhere(PEOPLE_ANSWERS, condition))
   )!
 }
 

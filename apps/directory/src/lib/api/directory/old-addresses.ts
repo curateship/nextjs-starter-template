@@ -25,11 +25,13 @@ const PAGE_FOR_KIND: Record<OldAddressKind, string> = {
   "post-kind": "/posts",
   person: "/people",
   "person-role": "/people",
+  "tracker-place": "/city-tracker",
+  "tracker-kind": "/city-tracker",
 }
 
 /**
  * Where an address a listing, event, post, deal, job, property, person,
- * category or festival used to have leads now.
+ * category, festival or City tracker place used to have leads now.
  *
  * Public, because the old link is in somebody's bookmarks and Google's index.
  * It answers only while the kind's page is open to this visitor, and only with
@@ -108,5 +110,9 @@ export async function forwardOldAddress(
       throw redirect({ to: "/people/$slug", params, statusCode, headers })
     case "person-role":
       throw redirect({ to: "/people/role/$slug", params, statusCode, headers })
+    case "tracker-place":
+      throw redirect({ to: "/city-tracker/$slug", params, statusCode, headers })
+    case "tracker-kind":
+      throw redirect({ to: "/city-tracker/kind/$slug", params, statusCode, headers })
   }
 }

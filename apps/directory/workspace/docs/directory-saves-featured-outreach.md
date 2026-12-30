@@ -20,6 +20,9 @@
   row counts both in its Saved column.
 - A list holds saved people too, under its listings. Somebody taken off the lists
   stays in it, greyed, with the reason (`people-pages.md`).
+- City tracker places come last in a list, with today's status. One that is
+  unpublished drops out and comes back when it is published again. Saving one
+  sends no emails.
 - Approved listing owners can buy a featured placement through Stripe. The
   same plans and checkout also sell spots on an owner's own events and deals,
   on a property an agent posted, and on somebody's own page; `events.md` under "Featured events",
@@ -68,7 +71,7 @@
 
 ## Finishing after signing in
 
-Save, on a listing, a property or a person, and Follow for deals need an account.
+Save, on a listing, a property, a person or a City tracker place, and Follow for deals need an account.
 Somebody signed out is sent to sign in, and what they clicked is finished when
 they land back: the Save menu opens by itself for the same place, and Follow is
 on.

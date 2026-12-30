@@ -209,6 +209,7 @@ describe("categories", () => {
       posts: 1,
       events: 0,
       people: 0,
+      trackerPlaces: 0,
     })
   })
 

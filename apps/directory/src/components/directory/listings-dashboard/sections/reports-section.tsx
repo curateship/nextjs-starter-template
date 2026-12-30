@@ -7,6 +7,7 @@ import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-tabl
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { ContactLink } from "@/components/directory/contact-link"
+import { CloseListingWindow } from "@/components/directory/listings-dashboard/close-listing-window"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
 import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
@@ -329,6 +330,9 @@ function ReportRecord({ report, onClosed }: { report: Report; onClosed: () => vo
       await closeListingReport({ id: report.id, decision })
       onClosed()
     })
+  const [closing, setClosing] = React.useState(false)
+  /** "Closed for good" has an answer of its own, which does the closing too (task city-tracker/01, Part 10). */
+  const saysClosed = !done && report.kind === "listing" && report.reason === "closed"
   const askFirst = useAskFirst({
     title: "Dismiss this report?",
     description: "It is closed with nothing corrected. Nothing on the page changes, and this cannot be undone.",
@@ -364,6 +368,17 @@ function ReportRecord({ report, onClosed }: { report: Report; onClosed: () => vo
         <PanelCard storageId="report-said" icon={<FlagIcon />} title={report.subjectTitle || "The page"} meta={`Reported ${formatDate(report.createdAt)}`}>
           <div className="grid gap-3">
             {askFirst.dialog}
+            {closing ? (
+              <CloseListingWindow
+                listingId={report.subjectId}
+                fixReports
+                onCancel={() => setClosing(false)}
+                onClosed={() => {
+                  setClosing(false)
+                  onClosed()
+                }}
+              />
+            ) : null}
             {/* Plain text in a paragraph, never markup, so nothing a stranger sent can draw anything. */}
             <p className="text-sm whitespace-pre-wrap">{report.note || "They left no note."}</p>
             <DetailRows>
@@ -390,9 +405,14 @@ function ReportRecord({ report, onClosed }: { report: Report; onClosed: () => vo
             <Button type="button" variant="outline" disabled={busy} onClick={() => askFirst.ask(() => decide("dismissed"))}>
               Dismiss
             </Button>
-            <Button type="button" disabled={busy} onClick={() => decide("fixed")}>
+            <Button type="button" variant={saysClosed ? "outline" : "default"} disabled={busy} onClick={() => decide("fixed")}>
               Mark fixed
             </Button>
+            {saysClosed ? (
+              <Button type="button" disabled={busy} onClick={() => setClosing(true)}>
+                Close the listing
+              </Button>
+            ) : null}
           </>
         )
       }

@@ -119,6 +119,7 @@ function ListingRoute() {
     dealsHere,
     propertiesHere,
     peopleHere,
+    tracker,
     follow,
     awards,
   } = Route.useLoaderData()
@@ -241,7 +242,7 @@ function ListingRoute() {
           // print it. A listing with no photo has nowhere to hang that chip, so
           // its card keeps the stars.
           intro={
-            listing.closed || listing.featured || awards.length || follow ? (
+            listing.closed || listing.featured || awards.length || follow || tracker ? (
               <div className="flex flex-wrap items-center gap-2">
                 {listing.closed ? <ClosedBadge /> : null}
                 {listing.featured ? <FeaturedBadge /> : null}
@@ -257,6 +258,14 @@ function ListingRoute() {
                     listingTitle={listing.title}
                     start={follow}
                   />
+                ) : null}
+                {tracker ? (
+                  <p className="basis-full text-sm">
+                    On City tracker:{" "}
+                    <Link to={tracker.path} className={`rounded-sm font-medium underline underline-offset-4 ${focusRing}`}>
+                      {tracker.words}
+                    </Link>
+                  </p>
                 ) : null}
               </div>
             ) : undefined

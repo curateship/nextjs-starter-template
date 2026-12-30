@@ -229,3 +229,21 @@ export async function tellAdminsAboutPerson(
     // It is on the Needs you tab either way.
   }
 }
+
+/** A tip whose sender confirmed their email (task city-tracker/01, Part 12). It is on the Tips tab either way. */
+export async function tellAdminsAboutTip(workspaceId: string, placeName: string, database: CustomShellDb = db) {
+  try {
+    await notifyAdmins(
+      {
+        workspaceId,
+        subject: `New tip: ${placeName}`,
+        lines: [`Somebody sent a tip about ${placeName} and confirmed their email.`, "It is waiting under Tips on the City tracker dashboard."],
+        url: appUrlFor("/admin/city-tracker?tab=tips"),
+      },
+      await adminEmails(database),
+      database
+    )
+  } catch {
+    // It is on the Tips tab either way.
+  }
+}

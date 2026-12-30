@@ -33,6 +33,7 @@ import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { createSecretToken, hashToken, uuid } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
+import { trackerIsPublic, withJustOpened } from "@/server/city-tracker/public-lists"
 import {
   publicListingCardsByIds,
   type PublicListingCard,
@@ -908,9 +909,9 @@ async function publicResults(
     .where(and(eq(directoryAwardPlaces.workspaceId, siteId), eq(directoryAwardPlaces.awardId, awardId)))
   // Published listings only, the cards every public list draws. A winner
   // that has since been unpublished keeps its badge but leaves this page.
-  const cards = new Map(
-    (await publicListingCardsByIds(siteId, places.map((row) => row.listingId), database)).map((card) => [card.id, card])
-  )
+  const winners = await publicListingCardsByIds(siteId, places.map((row) => row.listingId), database)
+  const tagged = await withJustOpened(siteId, winners, await trackerIsPublic(siteId, database), database)
+  const cards = new Map(tagged.map((card) => [card.id, card]))
   return questions.map((question) => ({
     questionId: question.id,
     title: question.title,

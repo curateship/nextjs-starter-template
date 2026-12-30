@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm"
 
+import type { CustomFieldForKey } from "@/lib/directory/custom-fields"
 import { now, uuid } from "@/server/auth/security"
 import type { CustomShellDb } from "@/server/db"
 import { directoryPeopleRoles, directoryPeopleSettings } from "@/server/directory-people/schema"
@@ -28,11 +29,16 @@ export async function copyPeopleSetup(from: string, to: string, database: Custom
   return ids
 }
 
-/** A section's stored fields with each "For" pointing at the copy's own roles. */
-export function fieldsForCopiedRoles(fields: unknown, ids: ReadonlyMap<string, string>): unknown {
+/** A section's stored fields with each "For" pointing at the copy's own roles or kinds. */
+export function fieldsForCopies(fields: unknown, copies: Record<CustomFieldForKey, ReadonlyMap<string, string>>): unknown {
   if (!Array.isArray(fields)) return fields
-  return fields.map((field: unknown) => {
-    if (!field || typeof field !== "object" || !("roles" in field) || !Array.isArray(field.roles)) return field
-    return { ...field, roles: field.roles.map((id: string) => ids.get(id) ?? id) }
+  return fields.map((field: Record<string, unknown> | null) => {
+    if (!field || typeof field !== "object") return field
+    const next = { ...field }
+    for (const key of ["roles", "kinds"] as const) {
+      const ids = field[key]
+      if (Array.isArray(ids)) next[key] = ids.map((id: string) => copies[key].get(id) ?? id)
+    }
+    return next
   })
 }

@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, isNotNull, sql } from "drizzle-orm"
 
-import { answerText, cleanCustomValues, isBlankValue, sectionsForRoles, type CustomSection } from "@/lib/directory/custom-fields"
+import { cardFact, sectionsFor, type CustomSection } from "@/lib/directory/custom-fields"
 import { readListingTypeColor } from "@/lib/directory/listing-types"
 import { formatDirectoryDistance } from "@/lib/directory/public-search"
 import { NEW_TAG_QUIET_DAYS, type PublicPersonCard } from "@/lib/directory-people/person-card"
@@ -43,24 +43,6 @@ export async function newPeopleSince(siteId: string, database: CustomShellDb, at
 export const isNewPerson = (person: Pick<SitePerson, "firstPublishedAt">, since: Date | null) =>
   since !== null && person.firstPublishedAt !== null && person.firstPublishedAt > since
 
-/** The answer ticked "Show on the card" for their main role, in as few words as it takes (Part 21). */
-export function cardFact(person: Pick<SitePerson, "roles" | "customValues">, sections: CustomSection[]): string {
-  const main = person.roles[0]
-  if (!main) return ""
-  const theirs = sectionsForRoles(sections, [main.id])
-  const answers = cleanCustomValues(theirs, person.customValues)
-  for (const section of theirs) {
-    for (const field of section.fields) {
-      const value = field.type !== "repeater" && field.card ? answers[section.slug]?.[field.key] : undefined
-      if (value === undefined || isBlankValue(field, value)) continue
-      if (field.type === "toggle") return field.label
-      // A bare number says nothing without what it counts.
-      return field.type === "number" ? `${field.label}: ${answerText(field, value)}` : answerText(field, value)
-    }
-  }
-  return ""
-}
-
 /** "Serves Fernhill and Quayside", for somebody who works with no place of their own. */
 function servesWords(areas: string[]): string {
   if (!areas.length) return ""
@@ -84,7 +66,7 @@ function cardOf(person: SitePerson, pick: PersonPick, { sections, newSince, view
     role: main ? { name: main.name, slug: main.slug, color: main.color } : null,
     place: places[0]?.name ?? servesWords(person.areas.map((area) => area.name)),
     morePlaces: Math.max(0, places.length - 1),
-    fact: cardFact(person, sections),
+    fact: main ? cardFact(sectionsFor(sections, [main.id]), person.customValues) : "",
     isNew: isNewPerson(person, newSince),
     featured: pick.featured,
     confirmed: pick.confirmed,

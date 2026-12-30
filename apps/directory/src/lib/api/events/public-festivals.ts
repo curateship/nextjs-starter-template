@@ -6,6 +6,8 @@ import type { PublicFestivalCard } from "@/lib/events/festivals"
 import type { PersonCardStyle } from "@/lib/directory-people/person-fields"
 import type { PublicPersonCard } from "@/lib/directory-people/person-card"
 import { findCurrentUser } from "@/server/auth/security"
+import { trackerAccessFor } from "@/server/city-tracker/access"
+import { withJustOpened } from "@/server/city-tracker/public-lists"
 import { readPageVisibility } from "@/server/content/pages"
 import {
   publicListingCardsByIds,
@@ -123,7 +125,8 @@ const readFestivalFn = createServerFn({ method: "GET" })
   })
 
 /**
- * One card for each published listing that holds an event, with its Deal tag.
+ * One card for each published listing that holds an event, with its Deal and
+ * Just opened tags.
  * Read after the page's cache, because who may open the Directory and Deals
  * pages differs from one visitor to the next.
  */
@@ -139,7 +142,8 @@ async function placesTakingPart(
   const cards = await publicListingCardsByIds(siteId, ids)
   if (cards.length === 0) return []
   cards.sort((a, b) => a.title.localeCompare(b.title, "en"))
-  return withDealTags(siteId, cards, await dealsClockFor(siteId, someoneIsSignedIn))
+  const [deals, tracker] = await Promise.all([dealsClockFor(siteId, someoneIsSignedIn), trackerAccessFor(siteId, someoneIsSignedIn)])
+  return withJustOpened(siteId, await withDealTags(siteId, cards, deals), Boolean(tracker))
 }
 
 /** One published festival by its address, or null if there is not one. */

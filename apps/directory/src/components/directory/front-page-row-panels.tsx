@@ -16,6 +16,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { loadTrackerKinds } from "@/lib/api/city-tracker/kinds"
+import { TRACKER_GROUP_LABELS, TRACKER_PUBLIC_SORT_LABELS } from "@/lib/city-tracker/city-tracker-page"
+import { TRACKER_STATUSES } from "@/lib/city-tracker/tracker-fields"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
 import { loadPickedPerson, type PickedPerson } from "@/lib/api/directory-people/listing-people"
 import { loadPeopleRoles } from "@/lib/api/directory-people/roles"
@@ -34,6 +37,10 @@ import {
   cleanPropertiesRowSettings,
   cleanRolesRowSettings,
   cleanSpotlightRowSettings,
+  canOrderBySoonest,
+  cleanTrackerKindsRowSettings,
+  cleanTrackerRowSettings,
+  TRACKER_ROW_ORDERS,
   PEOPLE_ROW_ORDER_LABELS,
   PEOPLE_ROW_ORDERS,
   POSTS_ROW_SHOW_LABELS,
@@ -960,4 +967,93 @@ export function RolesRowPanel({ settings, disabled, onChange }: AppFrontPageRowE
       onChange={(columns) => onChange({ ...row, columns })}
     />
   )
+}
+
+/** The site's City tracker kinds for the row's box, loaded once per window. */
+function useTrackerKinds() {
+  const [kinds, setKinds] = React.useState<{ id: string; name: string }[]>([])
+
+  React.useEffect(() => {
+    let alive = true
+    void loadTrackerKinds()
+      .then((loaded) => {
+        if (alive) setKinds(loaded.map(({ id, pluralName }) => ({ id, name: pluralName })))
+      })
+      .catch(() => showErrorToast("The kinds could not be loaded."))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  return kinds
+}
+
+/** A row of City tracker places (task city-tracker/01, Part 51). */
+export function TrackerRowPanel({ settings, disabled, onChange }: AppFrontPageRowEditorProps) {
+  const kinds = useTrackerKinds()
+  const row = cleanTrackerRowSettings(settings)
+  const orders = TRACKER_ROW_ORDERS.filter((order) => order === "latest" || canOrderBySoonest(row.status))
+
+  return (
+    <>
+      <PickField
+        id="front-page-row-tracker-status"
+        label="Status"
+        value={row.status}
+        options={TRACKER_STATUSES.map((status) => ({ id: status, name: TRACKER_GROUP_LABELS[status] }))}
+        everyLabel="Every status"
+        disabled={disabled}
+        onChange={(status) => onChange(cleanTrackerRowSettings({ ...row, status }))}
+      />
+      <PickField
+        id="front-page-row-tracker-kind"
+        label="Kind"
+        value={row.kindId}
+        options={kinds}
+        everyLabel="Every kind"
+        disabled={disabled}
+        onChange={(kindId) => onChange({ ...row, kindId })}
+      />
+      <PickField
+        id="front-page-row-tracker-order"
+        label="Order"
+        value={row.order}
+        options={orders.map((order) => ({ id: order, name: TRACKER_PUBLIC_SORT_LABELS[order] }))}
+        disabled={disabled}
+        onChange={(order) => onChange(cleanTrackerRowSettings({ ...row, order }))}
+      />
+      <CountField
+        id="front-page-row-tracker-count"
+        value={row.count}
+        disabled={disabled}
+        hint={`At most this many places, between ${DIRECTORY_FRONT_PAGE_COUNT_MIN} and ${DIRECTORY_FRONT_PAGE_COUNT_MAX}.`}
+        onChange={(count) => onChange({ ...row, count })}
+      />
+      <ColumnsField
+        id="front-page-row-tracker-columns"
+        value={row.columns}
+        disabled={disabled}
+        onChange={(columns) => onChange({ ...row, columns })}
+      />
+    </>
+  )
+}
+
+/** Kind cards (Part 52): every kind with something on the page, so only how many on a line. */
+export function TrackerKindsRowPanel({ settings, disabled, onChange }: AppFrontPageRowEditorProps) {
+  const row = cleanTrackerKindsRowSettings(settings)
+
+  return (
+    <ColumnsField
+      id="front-page-row-tracker-kinds-columns"
+      value={row.columns}
+      disabled={disabled}
+      onChange={(columns) => onChange({ ...row, columns })}
+    />
+  )
+}
+
+/** The numbers row (Part 53) counts for itself, so there is nothing to pick. */
+export function TrackerNumbersRowPanel() {
+  return <p className="text-sm text-muted-foreground">This row counts for itself, so there is nothing to set.</p>
 }

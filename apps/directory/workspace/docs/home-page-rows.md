@@ -41,6 +41,12 @@ built from the shell and are documented once in the repo's `docs/shell/`.
 - **Role cards.** A card per role, in the order of the Roles list, with how many
   people hold it. The photo is its most viewed person's, and without one the
   card is the role's colour. A role with nobody published has no card.
+- **City tracker.** Places, one status or every one, ordered by latest change or
+  opening soonest. The button beside the heading opens the City tracker page on
+  the same choices (`city-tracker-pages.md`).
+- **Kind cards.** A card per City tracker kind, made as Role cards are.
+- **City tracker numbers.** One line: what opened and closed this month and what
+  is being built. It hides itself when this month and last month are both empty.
 
 Upcoming events, Current deals and Latest posts are set up the same way: a
 category or "every one of them", how many, 1 to 12, and how many columns.
@@ -54,7 +60,9 @@ neighbourhood or "Every neighbourhood", how many, and how many columns. The
 Kind box is left out on a site with no kinds, and the Neighbourhood box on a
 site that named no neighbourhood category.
 People picks a role or "Every role", an order, how many, and how many columns.
-Role cards picks only the columns.
+Role cards and Kind cards pick only the columns.
+City tracker picks a status, a kind, an order, how many, and how many columns.
+Its numbers have nothing to pick.
 Listings adds an order and an arrangement; Category cards picks its categories
 instead of filtering by one.
 

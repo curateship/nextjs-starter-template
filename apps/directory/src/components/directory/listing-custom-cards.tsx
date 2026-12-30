@@ -20,7 +20,7 @@ export function ListingCustomCards({
   sections: CustomSection[]
   values: CustomValues
   onChange: (values: CustomValues) => void
-  noun?: "listing" | "job" | "property" | "person"
+  noun?: "listing" | "job" | "property" | "person" | "place"
 }) {
   return sections
     .filter((section) => section.fields.length > 0)

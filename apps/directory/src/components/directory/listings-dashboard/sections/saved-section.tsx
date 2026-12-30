@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { BookmarkIcon, ExternalLinkIcon, HouseIcon, Trash2Icon, UserRoundIcon, XIcon } from "lucide-react"
+import { BookmarkIcon, Building2Icon, ExternalLinkIcon, HouseIcon, Trash2Icon, UserRoundIcon, XIcon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -45,6 +45,7 @@ import {
   type AdminSavedCollectionSummary,
   type loadSavesAdmin,
   type SavedCollectionSortColumn,
+  type SaveSubject,
 } from "@/lib/api/directory/saves"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { plural } from "@/lib/format/plural"
@@ -315,6 +316,7 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
   const [items, setItems] = React.useState(list.items)
   const [properties, setProperties] = React.useState(list.properties)
   const [people, setPeople] = React.useState(list.people)
+  const [places, setPlaces] = React.useState(list.places)
   const ready = name.trim().length > 0
   const auto = useAutoSave({
     value: { name: name.trim() },
@@ -336,38 +338,19 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
       })
   }
   // It is somebody else's list, and nothing here puts a place back, so the × asks first.
-  const [taking, setTaking] = React.useState<{ id: string; title: string; kind: "listing" | "property" | "person" } | null>(null)
+  const [taking, setTaking] = React.useState<{ title: string; what: string; takeOut: () => void } | null>(null)
   const lastTaking = useLastValue(taking)
-  const remove = (listingId: string) => {
-    const was = items
-    setItems((current) => current.filter((item) => item.id !== listingId))
-    adminRemoveSavedItem(list.id, { listingId })
+  /** Out of the list at once, and back when the server refuses. */
+  const takeOut = <T extends { id: string }>(was: T[], set: (rows: T[]) => void, id: string, item: SaveSubject) => {
+    set(was.filter((each) => each.id !== id))
+    adminRemoveSavedItem(list.id, item)
       .then(onChanged)
       .catch((error: unknown) => {
-        setItems(was)
+        set(was)
         showErrorToast(getSaveErrorMessage(error))
       })
   }
-  const removeProperty = (propertyId: string) => {
-    const was = properties
-    setProperties((current) => current.filter((item) => item.id !== propertyId))
-    adminRemoveSavedItem(list.id, { propertyId })
-      .then(onChanged)
-      .catch((error: unknown) => {
-        setProperties(was)
-        showErrorToast(getSaveErrorMessage(error))
-      })
-  }
-  const removePerson = (personId: string) => {
-    const was = people
-    setPeople((current) => current.filter((item) => item.id !== personId))
-    adminRemoveSavedItem(list.id, { personId })
-      .then(onChanged)
-      .catch((error: unknown) => {
-        setPeople(was)
-        showErrorToast(getSaveErrorMessage(error))
-      })
-  }
+  const others = properties.length + people.length + places.length
 
   return (
     <RecordFrame
@@ -427,79 +410,47 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
                       {item.address ? <span className="hidden max-w-[45%] min-w-0 truncate text-xs text-muted-foreground @xs:inline">{item.address}</span> : null}
                     </button>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take ${item.title} out of the list`} onClick={() => setTaking({ id: item.id, title: item.title, kind: "listing" })}>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take ${item.title} out of the list`} onClick={() => setTaking({ title: item.title, what: "listing", takeOut: () => takeOut(items, setItems, item.id, { listingId: item.id }) })}>
                       <XIcon className="size-4" />
                     </Button>
                   </div>
                 ))}
               </div>
             ) : (
-              <DetailNote>{properties.length || people.length ? "This saved list holds no listings." : "This saved list is empty."}</DetailNote>
+              <DetailNote>{others ? "This saved list holds no listings." : "This saved list is empty."}</DetailNote>
             )}
           </PanelCard>
-          {/* Only on a list that holds one: most sites have no Real estate page. */}
-          {properties.length ? (
-            <PanelCard storageId="saved-list-properties" icon={<HouseIcon />} title="Properties" meta={properties.length}>
-              <div className="-mx-1.5 grid">
-                {properties.map((item) => (
-                  <div key={item.id} className="group/item flex min-w-0 items-center gap-1">
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      onClick={() =>
-                        void navigate({ to: "/admin/real-estate", search: { tab: item.ended ? "ended" : undefined, open: item.id } })
-                      }
-                    >
-                      <span className={cn("min-w-0 flex-1 truncate", item.ended && "text-muted-foreground")}>{item.title}</span>
-                      <span className="hidden max-w-[45%] min-w-0 truncate text-xs text-muted-foreground @xs:inline">
-                        {item.ended || item.price}
-                      </span>
-                    </button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Take ${item.title} out of the list`}
-                      onClick={() => setTaking({ id: item.id, title: item.title, kind: "property" })}
-                    >
-                      <XIcon className="size-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </PanelCard>
-          ) : null}
-          {people.length ? (
-            <PanelCard storageId="saved-list-people" icon={<UserRoundIcon />} title="People" meta={people.length}>
-              <div className="-mx-1.5 grid">
-                {people.map((item) => (
-                  <div key={item.id} className="group/item flex min-w-0 items-center gap-1">
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      onClick={() =>
-                        void navigate({ to: "/admin/people", search: { tab: item.left ? "left" : undefined, open: item.id } })
-                      }
-                    >
-                      <span className={cn("min-w-0 flex-1 truncate", item.left && "text-muted-foreground")}>{item.name}</span>
-                      <span className="hidden max-w-[45%] min-w-0 truncate text-xs text-muted-foreground @xs:inline">
-                        {item.left || item.role}
-                      </span>
-                    </button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Take ${item.name} out of the list`}
-                      onClick={() => setTaking({ id: item.id, title: item.name, kind: "person" })}
-                    >
-                      <XIcon className="size-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </PanelCard>
-          ) : null}
+          {/* Only on a list that holds one: most sites have none of these pages. */}
+          <SavedOthers
+            storageId="saved-list-properties"
+            icon={<HouseIcon />}
+            title="Properties"
+            rows={properties.map((item) => ({ id: item.id, name: item.title, note: item.ended || item.price, over: Boolean(item.ended) }))}
+            onOpen={({ id, over }) => void navigate({ to: "/admin/real-estate", search: { tab: over ? "ended" : undefined, open: id } })}
+            onTake={({ id, name }) =>
+              setTaking({ title: name, what: "property", takeOut: () => takeOut(properties, setProperties, id, { propertyId: id }) })
+            }
+          />
+          <SavedOthers
+            storageId="saved-list-people"
+            icon={<UserRoundIcon />}
+            title="People"
+            rows={people.map((item) => ({ id: item.id, name: item.name, note: item.left || item.role, over: Boolean(item.left) }))}
+            onOpen={({ id, over }) => void navigate({ to: "/admin/people", search: { tab: over ? "left" : undefined, open: id } })}
+            onTake={({ id, name }) =>
+              setTaking({ title: name, what: "person's page", takeOut: () => takeOut(people, setPeople, id, { personId: id }) })
+            }
+          />
+          <SavedOthers
+            storageId="saved-list-places"
+            icon={<Building2Icon />}
+            title="City tracker"
+            rows={places.map((item) => ({ id: item.id, name: item.name, note: item.line, over: false }))}
+            onOpen={({ id }) => void navigate({ to: "/admin/city-tracker", search: { open: id } })}
+            onTake={({ id, name }) =>
+              setTaking({ title: name, what: "place", takeOut: () => takeOut(places, setPlaces, id, { trackerPlaceId: id }) })
+            }
+          />
           <ConfirmDialog
             open={taking !== null}
             onOpenChange={(open) => {
@@ -508,15 +459,12 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
             title={<WrappedTitle>Take {lastTaking?.title} out of this list?</WrappedTitle>}
             description={
               <span className="wrap-anywhere">
-                {`${list.ownerName} saved it in ${name.trim() || "Untitled list"}. Only they can put it back. The ${lastTaking?.kind === "person" ? "person's page" : (lastTaking?.kind ?? "listing")} itself stays.`}
+                {`${list.ownerName} saved it in ${name.trim() || "Untitled list"}. Only they can put it back. The ${lastTaking?.what ?? "listing"} itself stays.`}
               </span>
             }
             confirmLabel="Take it out"
             onConfirm={() => {
-              if (!taking) return
-              if (taking.kind === "listing") remove(taking.id)
-              else if (taking.kind === "property") removeProperty(taking.id)
-              else removePerson(taking.id)
+              taking?.takeOut()
               setTaking(null)
             }}
           />
@@ -525,14 +473,56 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
       state={
         <>
           <AutoSaveWords state={auto.state} ready={ready} why="Give it a name to save" />
-          {/* Each card above counts its own. With both in the list, the one line that fits is the total. */}
+          {/* Each card above counts its own. With other things in the list, the one line that fits is the total. */}
           <span className="text-muted-foreground">
-            {properties.length || people.length
-              ? `${items.length + properties.length + people.length} in the list`
+            {others
+              ? `${items.length + others} in the list`
               : `${items.length} ${plural(items.length, "listing", "listings")}`}
           </span>
         </>
       }
     />
+  )
+}
+
+type OtherRow = { id: string; name: string; note: string; over: boolean }
+
+/** What a saved list holds beside its listings, one card a kind. `over` greys one that ended or left. */
+function SavedOthers({
+  storageId,
+  icon,
+  title,
+  rows,
+  onOpen,
+  onTake,
+}: {
+  storageId: string
+  icon: React.ReactNode
+  title: string
+  rows: OtherRow[]
+  onOpen: (row: OtherRow) => void
+  onTake: (row: OtherRow) => void
+}) {
+  if (!rows.length) return null
+  return (
+    <PanelCard storageId={storageId} icon={icon} title={title} meta={rows.length}>
+      <div className="-mx-1.5 grid">
+        {rows.map((row) => (
+          <div key={row.id} className="group/item flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={() => onOpen(row)}
+            >
+              <span className={cn("min-w-0 flex-1 truncate", row.over && "text-muted-foreground")}>{row.name}</span>
+              <span className="hidden max-w-[45%] min-w-0 truncate text-xs text-muted-foreground @xs:inline">{row.note}</span>
+            </button>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take ${row.name} out of the list`} onClick={() => onTake(row)}>
+              <XIcon className="size-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </PanelCard>
   )
 }

@@ -227,7 +227,7 @@ export const directoryCustomSections = pgTable(
     ),
     check(
       "directory_custom_sections_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'job', 'property', 'post')`
+      sql`${table.kind} IN ('listing', 'event', 'job', 'property', 'post', 'person', 'tracker')`
     ),
   ]
 )
@@ -705,6 +705,8 @@ export const directorySaveItems = pgTable(
     propertyId: varchar("property_id", { length: 36 }),
     /** A saved person (people, Part 37). Deleting them deletes this row. */
     personId: varchar("person_id", { length: 36 }),
+    /** A saved City tracker place (city-tracker, Part 46). Deleting it deletes this row. */
+    trackerPlaceId: varchar("tracker_place_id", { length: 36 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -720,6 +722,13 @@ export const directorySaveItems = pgTable(
       table.collectionId,
       table.personId
     ),
+    uniqueIndex("ux_directory_save_items_collection_tracker_place").on(
+      table.collectionId,
+      table.trackerPlaceId
+    ),
+    index("ix_directory_save_items_tracker_place")
+      .on(table.trackerPlaceId)
+      .where(sql`${table.trackerPlaceId} IS NOT NULL`),
     index("ix_directory_save_items_person")
       .on(table.personId)
       .where(sql`${table.personId} IS NOT NULL`),
@@ -728,7 +737,7 @@ export const directorySaveItems = pgTable(
       .where(sql`${table.propertyId} IS NOT NULL`),
     check(
       "directory_save_items_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.propertyId}, ${table.personId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.propertyId}, ${table.personId}, ${table.trackerPlaceId}) = 1`
     ),
     index("ix_directory_save_items_site_listing").on(
       table.workspaceId,
@@ -1189,6 +1198,8 @@ export const directoryListingReports = pgTable(
     propertyId: varchar("property_id", { length: 36 }),
     /** The person, for a report about one, from migration 0187, linked in the SQL as the four above are. */
     personId: varchar("person_id", { length: 36 }),
+    /** The City tracker place, for a report about one, from migration 0189, linked in the SQL as the five above are. */
+    trackerPlaceId: varchar("tracker_place_id", { length: 36 }),
     /** One of the fixed reasons in `lib/directory/report-reasons.ts`. */
     reason: varchar("reason", { length: 30 }).notNull(),
     note: varchar("note", { length: 1000 }).notNull().default(""),
@@ -1221,13 +1232,14 @@ export const directoryListingReports = pgTable(
     index("ix_directory_listing_reports_job").on(table.jobId),
     index("ix_directory_listing_reports_property").on(table.propertyId),
     index("ix_directory_listing_reports_person").on(table.personId),
+    index("ix_directory_listing_reports_tracker_place").on(table.trackerPlaceId),
     check(
       "directory_listing_reports_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.jobId}, ${table.propertyId}, ${table.personId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.jobId}, ${table.propertyId}, ${table.personId}, ${table.trackerPlaceId}) = 1`
     ),
     check(
       "directory_listing_reports_reason_check",
-      sql`(${table.listingId} IS NOT NULL AND ${table.reason} IN ('wrong_hours', 'wrong_contact', 'closed', 'other')) OR (${table.eventId} IS NOT NULL AND ${table.reason} IN ('wrong_time', 'cancelled', 'wrong_place', 'other')) OR (${table.promotionId} IS NOT NULL AND ${table.reason} IN ('not_honoured', 'ended', 'wrong_details', 'other')) OR (${table.jobId} IS NOT NULL AND ${table.reason} IN ('filled', 'wrong_details', 'fake', 'other')) OR (${table.propertyId} IS NOT NULL AND ${table.reason} IN ('gone', 'wrong_details', 'fake', 'unfair_wording', 'other')) OR (${table.personId} IS NOT NULL AND ${table.reason} IN ('wrong_details', 'not_here', 'take_down', 'other'))`
+      sql`(${table.listingId} IS NOT NULL AND ${table.reason} IN ('wrong_hours', 'wrong_contact', 'closed', 'other')) OR (${table.eventId} IS NOT NULL AND ${table.reason} IN ('wrong_time', 'cancelled', 'wrong_place', 'other')) OR (${table.promotionId} IS NOT NULL AND ${table.reason} IN ('not_honoured', 'ended', 'wrong_details', 'other')) OR (${table.jobId} IS NOT NULL AND ${table.reason} IN ('filled', 'wrong_details', 'fake', 'other')) OR (${table.propertyId} IS NOT NULL AND ${table.reason} IN ('gone', 'wrong_details', 'fake', 'unfair_wording', 'other')) OR (${table.personId} IS NOT NULL AND ${table.reason} IN ('wrong_details', 'not_here', 'take_down', 'other')) OR (${table.trackerPlaceId} IS NOT NULL AND ${table.reason} IN ('wrong_details', 'has_opened', 'not_closed', 'other'))`
     ),
     check(
       "directory_listing_reports_status_check",
@@ -1307,7 +1319,7 @@ export const oldAddresses = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /** 'listing', 'event', 'post', 'promotion', 'job', 'property', 'category', 'festival', 'series' or 'post-kind'. */
+    /** 'listing', 'event', 'post', 'promotion', 'job', 'property', 'category', 'festival', 'series', 'post-kind', 'person', 'person-role', 'tracker-place' or 'tracker-kind'. */
     kind: varchar("kind", { length: 20 }).notNull(),
     oldSlug: varchar("old_slug", { length: 160 }).notNull(),
     /** The record's address today, so every old address is one hop away. */
@@ -1327,7 +1339,7 @@ export const oldAddresses = pgTable(
     ),
     check(
       "old_addresses_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'job', 'property', 'category', 'festival', 'series', 'post-kind')`
+      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'job', 'property', 'category', 'festival', 'series', 'post-kind', 'person', 'person-role', 'tracker-place', 'tracker-kind')`
     ),
     check(
       "old_addresses_not_itself_check",

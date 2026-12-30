@@ -17,6 +17,7 @@ import {
   type CategoryRow,
 } from "@/server/directory/schema"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
+import { TRACKER_CONTENT_TYPE } from "@/server/city-tracker/schema"
 import { PERSON_CONTENT_TYPE } from "@/server/directory-people/schema"
 import { EVENT_CONTENT_TYPE } from "@/server/events/schema"
 import { rewritePendingContent } from "@/server/posts/content"
@@ -350,8 +351,9 @@ export async function updateCategory(
 
 /**
  * What deleting this category takes with it, for the confirmation to say:
- * how many subcategories move up a level, how many listings, posts and events
- * lose the tag, and how many people serve it as a neighbourhood.
+ * how many subcategories move up a level, how many listings, posts, events and
+ * City tracker places lose the tag, and how many people serve it as a
+ * neighbourhood.
  */
 export async function categoryDeleteImpact(
   workspaceId: string,
@@ -363,6 +365,7 @@ export async function categoryDeleteImpact(
   posts: number
   events: number
   people: number
+  trackerPlaces: number
 }> {
   const taggedWith = (contentType: string) =>
     database
@@ -375,7 +378,7 @@ export async function categoryDeleteImpact(
           eq(categoryRelationships.contentType, contentType)
         )
       )
-  const [[childRow], [listingRow], [postRow], [eventRow], [personRow]] = await Promise.all([
+  const [[childRow], [listingRow], [postRow], [eventRow], [personRow], [placeRow]] = await Promise.all([
     database
       .select({ count: sql<number>`count(*)::int` })
       .from(categories)
@@ -389,6 +392,7 @@ export async function categoryDeleteImpact(
     taggedWith(POST_CONTENT_TYPE),
     taggedWith(EVENT_CONTENT_TYPE),
     taggedWith(PERSON_CONTENT_TYPE),
+    taggedWith(TRACKER_CONTENT_TYPE),
   ])
   return {
     children: childRow?.count ?? 0,
@@ -396,6 +400,7 @@ export async function categoryDeleteImpact(
     posts: postRow?.count ?? 0,
     events: eventRow?.count ?? 0,
     people: personRow?.count ?? 0,
+    trackerPlaces: placeRow?.count ?? 0,
   }
 }
 

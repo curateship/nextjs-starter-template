@@ -376,6 +376,7 @@ describe("categories", () => {
       posts: 0,
       events: 1,
       people: 0,
+      trackerPlaces: 0,
     })
     await deleteCategory(alpha, markets.id, database)
     expect(

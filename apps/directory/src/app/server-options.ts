@@ -40,6 +40,9 @@ import { peopleRoleSitemapEntries, peopleSearchResults, peopleSitemapFiles } fro
 import { jobsTick } from "@/server/jobs/upkeep"
 import { handleRealEstateStripeEvent } from "@/server/real-estate/decisions"
 import { realEstateMailTick } from "@/server/real-estate/alert-mail"
+import { readTrackerKindsRow, readTrackerNumbersRow, readTrackerRow } from "@/server/city-tracker/home-rows"
+import { trackerPageSitemapEntries, trackerSearchResults, trackerSitemapFiles } from "@/server/city-tracker/public-lists"
+import { cityTrackerTick } from "@/server/city-tracker/tips"
 import { peopleTick } from "@/server/directory-people/suggestions"
 import { realEstateTick } from "@/server/real-estate/upkeep"
 import { postSearchResults, postSitemapFiles } from "@/server/posts/public"
@@ -101,6 +104,9 @@ export const appServerOptions: AppServerOptions = {
       spotlight: ({ settings, workspaceId }) =>
         readSpotlightRow(workspaceId, settings),
       roles: ({ workspaceId }) => readRolesRow(workspaceId),
+      tracker: ({ settings, workspaceId }) => readTrackerRow(workspaceId, settings),
+      "tracker-kinds": ({ workspaceId }) => readTrackerKindsRow(workspaceId),
+      "tracker-numbers": ({ workspaceId }) => readTrackerNumbersRow(workspaceId),
     },
   },
   automations: {
@@ -118,9 +124,9 @@ export const appServerOptions: AppServerOptions = {
   },
   sitemap: {
     // Category pages, festivals, series and kinds of post, neighbourhoods with
-    // a property, and roles with enough people, of which no site has
-    // thousands. Listings, events, posts, open jobs, active properties and
-    // people are in the numbered files below.
+    // a property, roles with enough people, and City tracker's own lists, of
+    // which no site has thousands. Listings, events, posts, open jobs, active
+    // properties, people and places are in the numbered files below.
     extraEntries: async (workspaceId) =>
       (
         await Promise.all([
@@ -129,6 +135,7 @@ export const appServerOptions: AppServerOptions = {
           postListSitemapEntries(workspaceId),
           realEstateNeighbourhoodSitemapEntries(workspaceId),
           peopleRoleSitemapEntries(workspaceId),
+          trackerPageSitemapEntries(workspaceId),
         ])
       ).flat(),
     chunkFiles: async (workspaceId) =>
@@ -140,6 +147,7 @@ export const appServerOptions: AppServerOptions = {
           jobSitemapFiles(workspaceId),
           realEstateSitemapFiles(workspaceId),
           peopleSitemapFiles(workspaceId),
+          trackerSitemapFiles(workspaceId),
         ])
       ).flat(),
   },
@@ -152,6 +160,7 @@ export const appServerOptions: AppServerOptions = {
       jobSearchResults,
       realEstateSearchResults,
       peopleSearchResults,
+      trackerSearchResults,
     ],
   },
   background: {
@@ -210,6 +219,14 @@ export const appServerOptions: AppServerOptions = {
         // Part 52).
         name: "unconfirmed suggested people clean-up",
         tick: peopleTick,
+      },
+      {
+        // At most every quarter of an hour: closes City tracker places whose
+        // announced last day has gone by, and deletes tips nobody confirmed
+        // (task city-tracker/01, Parts 12 and 20). Public pages work the
+        // closing out themselves.
+        name: "City tracker closings and unconfirmed tips clean-up",
+        tick: cityTrackerTick,
       },
       {
         // At most one pass every ten minutes: the one real estate email a day

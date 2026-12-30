@@ -17,6 +17,8 @@ export type OwnPageKind =
   | "property"
   | "person"
   | "person-role"
+  | "tracker-place"
+  | "tracker-kind"
 
 /** Longest first, so /directory/category/pizza is a category and not a listing. */
 const PLACES: [prefix: string, kind: OwnPageKind][] = [
@@ -24,8 +26,10 @@ const PLACES: [prefix: string, kind: OwnPageKind][] = [
   ["/posts/series/", "series"],
   ["/posts/kind/", "post-kind"],
   ["/people/role/", "person-role"],
+  ["/city-tracker/kind/", "tracker-kind"],
   ["/directory/", "listing"],
   ["/people/", "person"],
+  ["/city-tracker/", "tracker-place"],
   ["/festivals/", "festival"],
   ["/events/", "event"],
   ["/posts/", "post"],
@@ -34,8 +38,11 @@ const PLACES: [prefix: string, kind: OwnPageKind][] = [
   ["/real-estate/", "property"],
 ]
 
-/** Real estate's own pages beside its properties. None of them is a property. */
-const REAL_ESTATE_PAGES = ["compare", "keep", "manage", "paid", "prices", "sold", "viewing"]
+/** Pages beside a kind's records, at an address a record could have. None of them is one. */
+const NOT_RECORDS: Partial<Record<OwnPageKind, string[]>> = {
+  property: ["compare", "keep", "manage", "paid", "prices", "sold", "viewing"],
+  "tracker-place": ["neighbourhoods"],
+}
 
 /**
  * The record a link leads to, or null for another website, a phone number, or a
@@ -60,7 +67,7 @@ export function ownPageOf(href: string, hosts: readonly string[]): { kind: OwnPa
       return null
     }
     if (!slug || slug.includes("/")) return null
-    if (kind === "property" && REAL_ESTATE_PAGES.includes(slug)) return null
+    if (NOT_RECORDS[kind]?.includes(slug)) return null
     return { kind, slug }
   }
   return null

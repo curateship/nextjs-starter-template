@@ -38,6 +38,7 @@ import {
   getListingReportErrorMessage,
   reportListingProblem,
 } from "@/lib/api/directory/reports"
+import { reportTrackerPlaceProblem } from "@/lib/api/city-tracker/reports"
 import { reportPersonProblem } from "@/lib/api/directory-people/reports"
 import { reportEventProblem } from "@/lib/api/events/reports"
 import { reportJobProblem } from "@/lib/api/jobs/reports"
@@ -51,6 +52,7 @@ import {
   PERSON_REPORT_REASONS,
   PROMOTION_REPORT_REASONS,
   PROPERTY_REPORT_REASONS,
+  TRACKER_REPORT_REASONS,
   REPORT_REASON_LABELS,
   reportProblems,
   type EventReportReason,
@@ -61,6 +63,7 @@ import {
   type PropertyReportReason,
   type ReportKind,
   type ReportReason,
+  type TrackerReportReason,
 } from "@/lib/directory/report-reasons"
 import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -110,6 +113,11 @@ const FORM_FOR: Record<
     first: "wrong_details",
     example: "They moved to the clinic on Main Street.",
   },
+  tracker: {
+    reasons: TRACKER_REPORT_REASONS,
+    first: "wrong_details",
+    example: "The sign on the door says it opens in May.",
+  },
 }
 
 /**
@@ -137,7 +145,7 @@ export function ReportProblemButton({
   startOn,
 }: {
   kind: ReportKind
-  /** The listing's, the event's, the deal's, the job's, the property's or the person's id. */
+  /** The listing's, the event's, the deal's, the job's, the property's, the person's or the City tracker place's id. */
   subjectId: string
   title: string
   /** Drawn as a line of the listing's card rather than as a small link. */
@@ -252,7 +260,14 @@ function ReportProblemDialog({
     }
     setSending(true)
     try {
-      if (kind === "person") {
+      if (kind === "tracker") {
+        await reportTrackerPlaceProblem({
+          placeId: subjectId,
+          reason: reason as TrackerReportReason,
+          note,
+          reporterEmail: email,
+        })
+      } else if (kind === "person") {
         await reportPersonProblem({
           personId: subjectId,
           reason: reason as PersonReportReason,

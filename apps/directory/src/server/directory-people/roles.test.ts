@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
-import { sectionsForRoles } from "@/lib/directory/custom-fields"
+import { sectionsFor } from "@/lib/directory/custom-fields"
 import { createCustomSection, listCustomSections, updateCustomSection } from "@/server/directory/custom-sections"
 import { currentAddressFor } from "@/server/directory/old-addresses"
 import { copyDirectoryWorkspace } from "@/server/directory/workspace-copy"
@@ -79,7 +79,7 @@ describe("fields for a role", () => {
       world.database
     )
     const sections = await listCustomSections(world.alpha, world.database, "person")
-    const labels = (roles: string[]) => sectionsForRoles(sections, roles).flatMap((each) => each.fields.map((one) => one.label))
+    const labels = (roles: string[]) => sectionsFor(sections, roles).flatMap((each) => each.fields.map((one) => one.label))
     expect(labels([world.dentist])).toEqual(["Takes new patients", "Languages"])
     expect(labels([world.chef])).toEqual(["Languages"])
     expect(labels([])).toEqual(["Languages"])

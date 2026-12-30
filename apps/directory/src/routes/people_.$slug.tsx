@@ -56,6 +56,7 @@ function PersonRoute() {
       data={data}
       events={data.events}
       posts={data.posts}
+      openingNext={data.openingNext}
       takeDown={report === "start"}
       message={takesMessages ? <MessagePerson person={person} humanCheckSiteKey={humanCheckSiteKey} /> : null}
       aside={data.claim ? <PersonClaimButton person={person} door={data.claim} startOpen={claim === "start"} /> : null}

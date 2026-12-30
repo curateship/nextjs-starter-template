@@ -14,7 +14,8 @@ import { sitePosts } from "@/server/posts/schema"
  * Old addresses keep working.
  *
  * When a listing, event, post, deal, job, property, category,
- * festival, post series, kind of post, person or role changes its address, the address it
+ * festival, post series, kind of post, person, role, City tracker place or kind
+ * of place changes its address, the address it
  * left is kept with the one it has now. A public page asked for an address
  * nobody has looks here, and only then, and forwards with a permanent redirect.
  *
@@ -47,6 +48,8 @@ export const OLD_ADDRESS_KINDS = [
   "post-kind",
   "person",
   "person-role",
+  "tracker-place",
+  "tracker-kind",
 ] as const
 
 export type OldAddressKind = (typeof OLD_ADDRESS_KINDS)[number]
@@ -220,6 +223,10 @@ async function pagesThatExist(
       return (await import("@/server/directory-people/access")).personPagesThatExist(siteId, slugs, database)
     case "person-role":
       return (await import("@/server/directory-people/roles")).rolePagesThatExist(siteId, slugs, database)
+    case "tracker-place":
+      return (await import("@/server/city-tracker/access")).placePagesThatExist(siteId, slugs, database)
+    case "tracker-kind":
+      return (await import("@/server/city-tracker/kinds")).kindPagesThatExist(siteId, slugs, database)
     case "series":
     case "post-kind":
       return (await import("@/server/posts/public-lists")).postListPagesThatExist(siteId, kind, slugs, database)

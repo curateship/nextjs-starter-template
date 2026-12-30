@@ -19,6 +19,7 @@ import {
   PERSON_REPORT_REASONS,
   PROMOTION_REPORT_REASONS,
   PROPERTY_REPORT_REASONS,
+  TRACKER_REPORT_REASONS,
   type ReportKind,
   type ReportReason,
   type ListingReportStatus,
@@ -32,6 +33,8 @@ import {
   directoryListings,
   type DirectoryListingReportRow,
 } from "@/server/directory/schema"
+import { placesOnSite } from "@/server/city-tracker/access"
+import { cityTrackerPlaces } from "@/server/city-tracker/schema"
 import { peoplePagesOnSite } from "@/server/directory-people/access"
 import { directoryPeople } from "@/server/directory-people/schema"
 import { findReportableEvent } from "@/server/events/public"
@@ -44,7 +47,7 @@ import { findReportableRealEstate } from "@/server/real-estate/public"
 import { siteRealEstate } from "@/server/real-estate/schema"
 
 /**
- * Problems visitors reported on a listing, an event, a deal, a job, a property or a person.
+ * Problems visitors reported on a listing, an event, a deal, a job, a property, a person or a City tracker place.
  *
  * One rule shapes this file: **a report changes nothing.** It does not edit the
  * listing or event, it never appears on a public page, and closing one only
@@ -79,23 +82,26 @@ export type ProblemReportSummary = ProblemReport & {
 }
 
 function toReport(row: DirectoryListingReportRow): ProblemReport {
-  // The database holds exactly one of the six ids, so the one that is set
+  // The database holds exactly one of the seven ids, so the one that is set
   // says which kind this is.
-  const kind: ReportKind = row.personId
-    ? "person"
-    : row.propertyId
-      ? "property"
-      : row.jobId
-        ? "job"
-        : row.promotionId
-          ? "promotion"
-          : row.eventId
-            ? "event"
-            : "listing"
+  const kind: ReportKind = row.trackerPlaceId
+    ? "tracker"
+    : row.personId
+      ? "person"
+      : row.propertyId
+        ? "property"
+        : row.jobId
+          ? "job"
+          : row.promotionId
+            ? "promotion"
+            : row.eventId
+              ? "event"
+              : "listing"
   return {
     id: row.id,
     kind,
-    subjectId: row.personId ?? row.propertyId ?? row.jobId ?? row.promotionId ?? row.eventId ?? row.listingId ?? "",
+    subjectId:
+      row.trackerPlaceId ?? row.personId ?? row.propertyId ?? row.jobId ?? row.promotionId ?? row.eventId ?? row.listingId ?? "",
     reason: row.reason as ReportReason,
     note: row.note,
     reporterEmail: row.reporterEmail,
@@ -121,9 +127,10 @@ const REASONS_FOR: Record<ReportKind, readonly string[]> = {
   job: JOB_REPORT_REASONS,
   property: PROPERTY_REPORT_REASONS,
   person: PERSON_REPORT_REASONS,
+  tracker: TRACKER_REPORT_REASONS,
 }
 
-/** "listing", "event", "deal", "job", "property" or "person", for a sentence a visitor reads. */
+/** "listing", "event", "deal", "job", "property", "person" or "place", for a sentence a visitor reads. */
 const NOUN_FOR: Record<ReportKind, string> = {
   listing: "listing",
   event: "event",
@@ -131,6 +138,7 @@ const NOUN_FOR: Record<ReportKind, string> = {
   job: "job",
   property: "property",
   person: "person",
+  tracker: "place",
 }
 
 /**
@@ -264,6 +272,14 @@ async function findSubject(
       .limit(1)
     return person ?? null
   }
+  if (kind === "tracker") {
+    const [place] = await database
+      .select({ id: cityTrackerPlaces.id, title: cityTrackerPlaces.name })
+      .from(cityTrackerPlaces)
+      .where(and(placesOnSite(workspaceId), eq(cityTrackerPlaces.id, id)))
+      .limit(1)
+    return place ?? null
+  }
 
   const [listing] = await database
     .select({ id: directoryListings.id, title: directoryListings.title })
@@ -311,6 +327,7 @@ export async function createReport(
       jobId: input.kind === "job" ? subject.id : null,
       propertyId: input.kind === "property" ? subject.id : null,
       personId: input.kind === "person" ? subject.id : null,
+      trackerPlaceId: input.kind === "tracker" ? subject.id : null,
       reason,
       note,
       reporterEmail: email,
@@ -328,7 +345,7 @@ export async function listReports(
   workspaceId: string,
   options: {
     status?: ListingReportStatus
-    /** Only reports about listings, or events, or deals, or jobs, or properties, or people. */
+    /** Only reports about listings, or events, or deals, or jobs, or properties, or people, or City tracker places. */
     kind?: ReportKind
     /** Matches the listing's or event's title and the text of the note. */
     search?: string
@@ -340,10 +357,10 @@ export async function listReports(
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
   const offset = Math.max(options.offset ?? 0, 0)
 
-  // Each report joins exactly one of the six, so the others are null and
+  // Each report joins exactly one of the seven, so the others are null and
   // coalesce picks whichever is there.
-  const subjectTitle = sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteJobs.title}, ${siteRealEstate.title}, ${personTitle}, '')`
-  const subjectSlug = sql<string>`coalesce(${directoryListings.slug}, ${siteEvents.slug}, ${sitePromotions.slug}, ${siteJobs.slug}, ${siteRealEstate.slug}, ${directoryPeople.slug}, '')`
+  const subjectTitle = sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteJobs.title}, ${siteRealEstate.title}, ${personTitle}, ${cityTrackerPlaces.name}, '')`
+  const subjectSlug = sql<string>`coalesce(${directoryListings.slug}, ${siteEvents.slug}, ${sitePromotions.slug}, ${siteJobs.slug}, ${siteRealEstate.slug}, ${directoryPeople.slug}, ${cityTrackerPlaces.slug}, '')`
 
   // The site's own reports, always. The filters narrow what is already inside
   // that boundary — they never replace it.
@@ -361,6 +378,7 @@ export async function listReports(
           job: directoryListingReports.jobId,
           property: directoryListingReports.propertyId,
           person: directoryListingReports.personId,
+          tracker: directoryListingReports.trackerPlaceId,
         }[options.kind]
       )
     )
@@ -375,6 +393,7 @@ export async function listReports(
       ilike(siteJobs.title, pattern),
       ilike(siteRealEstate.title, pattern),
       ilike(personTitle, pattern),
+      ilike(cityTrackerPlaces.name, pattern),
       ilike(directoryListingReports.note, pattern)
     )
     if (searchFilter) filters.push(searchFilter)
@@ -401,6 +420,7 @@ export async function listReports(
       .leftJoin(siteJobs, eq(siteJobs.id, directoryListingReports.jobId))
       .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryListingReports.propertyId))
       .leftJoin(directoryPeople, eq(directoryPeople.id, directoryListingReports.personId))
+      .leftJoin(cityTrackerPlaces, eq(cityTrackerPlaces.id, directoryListingReports.trackerPlaceId))
       .where(where)
       .orderBy(
         desc(directoryListingReports.createdAt),
@@ -426,6 +446,7 @@ export async function listReports(
       .leftJoin(siteJobs, eq(siteJobs.id, directoryListingReports.jobId))
       .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryListingReports.propertyId))
       .leftJoin(directoryPeople, eq(directoryPeople.id, directoryListingReports.personId))
+      .leftJoin(cityTrackerPlaces, eq(cityTrackerPlaces.id, directoryListingReports.trackerPlaceId))
       .where(where),
   ])
 

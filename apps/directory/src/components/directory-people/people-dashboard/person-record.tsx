@@ -79,7 +79,7 @@ import {
   type PersonForAdmin,
   type PersonPatch,
 } from "@/lib/api/directory-people/people"
-import { sectionsForRoles } from "@/lib/directory/custom-fields"
+import { sectionsFor } from "@/lib/directory/custom-fields"
 import { writeUpStart } from "@/lib/directory/listing-lines"
 import { hasWords } from "@/lib/directory/needs-work"
 import {
@@ -639,7 +639,7 @@ function PersonForm({ record, roles, actions, onSaved, onReadAgain, onAnswered }
               />
               <ListingCustomCards
                 noun="person"
-                sections={sectionsForRoles(record.sections, form.roleIds)}
+                sections={sectionsFor(record.sections, form.roleIds)}
                 values={form.customValues}
                 onChange={(customValues) => change({ customValues })}
               />

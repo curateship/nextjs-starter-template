@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { TrackerCards } from "@/components/city-tracker/public/tracker-cards"
 import { PersonCards } from "@/components/directory-people/public/person-cards"
 import {
   DirectoryBreadcrumbs,
@@ -134,6 +135,7 @@ function CategoryRoute() {
     categoryDeals,
     moreCategoryDeals,
     peopleHere,
+    changing,
   } = Route.useLoaderData()
   const events = upcomingEvents?.events ?? []
   const current = Route.useSearch()
@@ -321,9 +323,10 @@ function CategoryRoute() {
             />
           </div>
 
-          {/* A category holding only posts, events or people skips the "nothing here"
-              card, which would be untrue with them right below it. */}
-          {listings.length || total || (!posts.length && !events.length && !peopleHere?.people.length) ? (
+          {/* A category holding only posts, events, people or City tracker places
+              skips the "nothing here" card, which would be untrue with them
+              right below it. */}
+          {listings.length || total || (!posts.length && !events.length && !peopleHere?.people.length && !changing?.places.length) ? (
             <ListingGrid
               listings={listings}
               emptyMessage={
@@ -346,6 +349,26 @@ function CategoryRoute() {
           />
         </div>
       )}
+
+      {/* A category that only groups others shows its children and nothing of this kind. */}
+      {changing?.places.length && !groupingOnly ? (
+        <section className="grid gap-2 md:gap-3" aria-labelledby="changing">
+          <h2 id="changing" className="text-lg font-semibold">
+            What&apos;s changing in {category.name}
+          </h2>
+          <TrackerCards places={changing.places} style={changing.style} clock={changing.clock} />
+          {changing.total > changing.places.length ? (
+            <Link
+              to="/city-tracker"
+              // A neighbourhood is one of that page's own filters. Any other category is a chip there.
+              search={changing.area ? { area: category.slug } : { category: category.slug }}
+              className={`w-fit rounded-sm text-sm font-medium hover:underline ${focusRing}`}
+            >
+              See all {changing.total}
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
 
       {peopleHere?.people.length ? (
         <section className="grid gap-2 md:gap-3" aria-labelledby="people">

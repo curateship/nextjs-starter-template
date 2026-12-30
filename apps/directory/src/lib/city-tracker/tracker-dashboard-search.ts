@@ -1,0 +1,109 @@
+import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
+import {
+  TRACKER_GAPS,
+  TRACKER_STAGES,
+  TRACKER_STATUSES,
+  type TrackerGap,
+  type TrackerStage,
+  type TrackerStatus,
+} from "@/lib/city-tracker/tracker-fields"
+import { TRACKER_SORT_COLUMNS, TRACKER_TABS, type TrackerSortColumn, type TrackerTab } from "@/lib/city-tracker/tracker-sort"
+import { readListingViewRange, type ListingViewRange } from "@/lib/directory/listing-sort"
+import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
+import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
+
+/**
+ * What the City tracker dashboard's address holds (task city-tracker/01, Part
+ * 1), so a reload, Back or a pasted link opens the same row, tab, filters and
+ * record. Places is the row with no `section`. Kinds has no row on the left:
+ * the ⋮ beside "City tracker" opens it.
+ */
+
+export const TRACKER_SECTIONS = ["overview", "places", "fields", "kinds"] as const
+export type TrackerSection = (typeof TRACKER_SECTIONS)[number]
+
+/** The rows of the Dashboards block. */
+export const TRACKER_ROWS = ["overview", "places", "fields"] as const
+export type TrackerRow = (typeof TRACKER_ROWS)[number]
+
+/** A row the Dashboards block can hide or move: every one but Overview. */
+export type TrackerListSection = Exclude<TrackerRow, "overview">
+export const TRACKER_LIST_SECTIONS: readonly TrackerListSection[] = ["places", "fields"]
+
+export const TRACKER_SECTION_LABELS: Record<TrackerSection, string> = {
+  overview: "Overview",
+  places: "Places",
+  fields: "Custom fields",
+  kinds: "Kinds",
+}
+
+/** The Filter's Needs work choice: any gap, or one. */
+export type TrackerGapFilter = "any" | TrackerGap
+
+export type TrackerSearch = {
+  section?: Exclude<TrackerSection, "places">
+  /** The record open on the right. */
+  open?: string
+  q?: string
+  /** Places: Published is the default. */
+  tab?: Exclude<TrackerTab, "published">
+  status?: TrackerStatus
+  stage?: TrackerStage
+  /** A kind's id, or "none". */
+  kind?: string
+  neighbourhood?: string
+  gap?: TrackerGapFilter
+  days?: Exclude<ListingViewRange, "all">
+  sort?: TrackerSortColumn
+  direction?: "asc" | "desc"
+  page?: number
+  size?: number
+}
+
+const ID = /^[A-Za-z0-9-]{1,36}$/
+const readId = (value: unknown) => (typeof value === "string" && ID.test(value) ? value : undefined)
+
+/** The address read safely: anything unknown falls back to the default. */
+export function readTrackerDashboardSearch(search: Record<string, unknown>): TrackerSearch {
+  const section = readOneOf(search.section, TRACKER_SECTIONS)
+  const tab = readOneOf(search.tab, TRACKER_TABS)
+  const days = readListingViewRange(search.days)
+  const out: TrackerSearch = {
+    section: section === "places" ? undefined : section,
+    open: readId(readOpenSearch(search).open),
+    q: readSearchText(search.q),
+    tab: tab === "published" ? undefined : tab,
+    status: readOneOf(search.status, TRACKER_STATUSES),
+    stage: readOneOf(search.stage, TRACKER_STAGES),
+    kind: readId(search.kind),
+    neighbourhood: readId(search.neighbourhood),
+    gap: readOneOf(search.gap, ["any", ...TRACKER_GAPS] as const),
+    days: days === "all" ? undefined : days,
+    sort: readOneOf(search.sort, TRACKER_SORT_COLUMNS),
+    direction: readDirection(search.direction),
+    page: readPage(search.page),
+    size: readOneOf(String(search.size), DASHBOARD_ROWS_PER_PAGE_OPTIONS.map(String)) ? Number(search.size) : undefined,
+  }
+  // A key with nothing in it would still be written into the address.
+  return Object.fromEntries(Object.entries(out).filter(([, value]) => value !== undefined && value !== "")) as TrackerSearch
+}
+
+/** The address with an unknown row name taken out, or null when the row name in it is real. */
+export function withoutUnknownTrackerSection(search: Record<string, unknown>): TrackerSearch | null {
+  if (search.section === undefined || readOneOf(search.section, TRACKER_SECTIONS)) return null
+  return readTrackerDashboardSearch(search)
+}
+
+export function trackerSectionOf(search: TrackerSearch): TrackerSection {
+  return search.section ?? "places"
+}
+
+/** The address for a row picked on the left: a fresh start in that row. */
+export function trackerSectionSearch(section: TrackerSection): TrackerSearch {
+  return section === "places" ? {} : { section }
+}
+
+/** The address for a tab of Places. */
+export function trackerTabSearch(tab: TrackerTab): TrackerSearch {
+  return tab === "published" ? {} : { tab }
+}

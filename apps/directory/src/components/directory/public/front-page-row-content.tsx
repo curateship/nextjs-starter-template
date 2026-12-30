@@ -1,3 +1,6 @@
+import { KindCards } from "@/components/city-tracker/public/kind-cards"
+import { TrackerCards } from "@/components/city-tracker/public/tracker-cards"
+import { TrackerNumbers } from "@/components/city-tracker/public/tracker-numbers"
 import { CategoryGrid } from "@/components/directory/public/category-grid"
 import { ListingGrid } from "@/components/directory/public/listing-grid"
 import { ListingMap } from "@/components/directory/public/listing-map"
@@ -18,6 +21,8 @@ import {
   cleanPostsRowSettings,
   cleanPropertiesRowSettings,
   cleanRolesRowSettings,
+  cleanTrackerKindsRowSettings,
+  cleanTrackerRowSettings,
 } from "@/lib/directory/front-page-kinds"
 import type {
   CategoriesRowData,
@@ -30,6 +35,9 @@ import type {
   PropertiesRowData,
   RolesRowData,
   SpotlightRowData,
+  TrackerKindsRowData,
+  TrackerNumbersRowData,
+  TrackerRowData,
 } from "@/lib/directory/front-page-row-data"
 
 /**
@@ -174,4 +182,21 @@ export function RolesRowContent({ data, settings }: AppFrontPageRowProps) {
   const row = data as RolesRowData
 
   return <RoleCards roles={row.roles} columns={cleanRolesRowSettings(settings).columns} />
+}
+
+export function TrackerRowContent({ data, settings }: AppFrontPageRowProps) {
+  if (noData(data)) return null
+  const { places, style, clock } = data as TrackerRowData
+  return <TrackerCards places={places} style={style} clock={clock} columns={cleanTrackerRowSettings(settings).columns} />
+}
+
+export function TrackerKindsRowContent({ data, settings }: AppFrontPageRowProps) {
+  if (noData(data)) return null
+  return <KindCards kinds={(data as TrackerKindsRowData).kinds} columns={cleanTrackerKindsRowSettings(settings).columns} />
+}
+
+export function TrackerNumbersRowContent({ data }: AppFrontPageRowProps) {
+  if (noData(data)) return null
+  const { line, today } = data as TrackerNumbersRowData
+  return <TrackerNumbers line={line} today={today} />
 }

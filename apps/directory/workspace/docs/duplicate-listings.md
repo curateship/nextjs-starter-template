@@ -70,6 +70,8 @@ One database transaction, so a failure halfway changes nothing.
   invitations sent, and the submission it came from. Where
   the merged listing proved a claim on a person's page, or a waiting page change
   asks for it as a place, the kept one takes over.
+- **Its City tracker place moves too.** When both listings have one, the kept
+  listing keeps its own and the other place stays up with no listing.
 - **Held once.** Somebody who works at both, a saved list holding both, a person
   following both
   and an invitation sent to one address about both keep a single

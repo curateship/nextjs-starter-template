@@ -4,7 +4,7 @@ import { loadSavedHere } from "@/lib/api/directory/saves"
 import { SAVED_IDS_PER_READ } from "@/lib/directory/saved-marks-limit"
 
 /**
- * Which of the listings and properties on the page this visitor has saved
+ * Which of the listings, properties, people and City tracker places on the page this visitor has saved
  * (task polish/21, Part 16).
  *
  * A public page is kept ready-made for everybody, so nobody's saves are ever

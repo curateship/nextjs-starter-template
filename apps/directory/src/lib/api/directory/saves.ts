@@ -75,7 +75,7 @@ const readSavedHereFn = createServerFn({ method: "GET" })
     return workspaceId ? savedAmong(workspaceId, user.id, data.ids) : []
   })
 
-/** Which of these listings, properties and people this visitor has saved here, or null with nobody signed in. */
+/** Which of these listings, properties, people and City tracker places this visitor has saved here, or null with nobody signed in. */
 export function loadSavedHere(ids: string[]) {
   return readSavedHereFn({ data: { ids } })
 }
@@ -339,11 +339,12 @@ export function adminSetSavedListPublic(
   return adminSetSavedListPublicFn({ data: { collectionId, isPublic } })
 }
 
-/** A listing, a property or a person in a saved list, never two. */
+/** A listing, a property, a person or a City tracker place in a saved list, never two. */
 const savedItemSchema = z.union([
   z.object({ listingId: z.string().uuid() }).strict(),
   z.object({ propertyId: z.string().uuid() }).strict(),
   z.object({ personId: z.string().uuid() }).strict(),
+  z.object({ trackerPlaceId: z.string().uuid() }).strict(),
 ])
 
 const adminRemoveSavedItemFn = createServerFn({ method: "POST" })
@@ -357,7 +358,7 @@ const adminRemoveSavedItemFn = createServerFn({ method: "POST" })
     )
   )
 
-/** Takes one listing, property or person out of somebody's saved list. */
+/** Takes one listing, property, person or City tracker place out of somebody's saved list. */
 export function adminRemoveSavedItem(collectionId: string, item: SaveSubject) {
   return adminRemoveSavedItemFn({ data: { collectionId, item } })
 }
@@ -382,6 +383,7 @@ export type {
   SaveCollectionState,
   SavedCollection,
   SavedPerson,
+  SavedTrackerPlace,
   SavedProperty,
   SaveSubject,
   AdminSavedCollection,

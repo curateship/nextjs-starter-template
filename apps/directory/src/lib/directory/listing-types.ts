@@ -35,6 +35,13 @@ export const LISTING_TYPE_COLOR_CHIPS: Record<ListingTypeColor, string> = {
   pink: "bg-pink-500/15 text-pink-700 dark:text-pink-300",
 }
 
+/** In light, small letters in these three colours are just under the 4.5 to 1 they need. For a chip whose words matter. */
+export const DARKER_CHIP_LETTERS: Partial<Record<ListingTypeColor, string>> = {
+  orange: "text-orange-800",
+  amber: "text-amber-800",
+  green: "text-green-800",
+}
+
 export const LISTING_TYPE_NAME_MAX = 60
 
 /** What a job or a property with no kind is said to have. The same words everywhere: it is a choice, not a missing answer. */

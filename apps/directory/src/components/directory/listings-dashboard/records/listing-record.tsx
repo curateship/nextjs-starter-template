@@ -27,6 +27,7 @@ import { MapPinFields } from "@/components/directory/listing-details-fields"
 import { ListingPeopleCard } from "@/components/directory-people/listing-people-card"
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
+import { CloseListingWindow } from "@/components/directory/listings-dashboard/close-listing-window"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
@@ -55,7 +56,6 @@ import { RecordPreviewLink } from "@/components/shared/record-preview-link"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { WeekdayHoursFields } from "@/components/shared/weekday-hours-fields"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -65,7 +65,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { capitalise } from "@/lib/app-options"
 import type { Category } from "@/lib/api/directory/categories"
 import type { ListingType } from "@/lib/api/directory/listing-types"
-import { getListingErrorMessage, loadFeaturedSpotEnd, saveListing, type ListingForEdit } from "@/lib/api/directory/listings"
+import { getListingErrorMessage, saveListing, type ListingForEdit } from "@/lib/api/directory/listings"
 import {
   getListingsDashboardErrorMessage,
   loadListingRecordFacts,
@@ -97,7 +97,6 @@ import type { ListingsSection } from "@/lib/directory/listings-dashboard-search"
 import { hasWords, listingGaps, type NeedsWorkGap } from "@/lib/directory/needs-work"
 import { LISTING_REPORT_REASON_LABELS } from "@/lib/directory/report-reasons"
 import { formatEventShortDay } from "@/lib/events/event-time"
-import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
@@ -672,10 +671,11 @@ function ListingForm({
         }
       />
       {closing ? (
-        <CloseQuestion
+        <CloseListingWindow
           listingId={listing.id}
+          onBefore={auto.flush}
           onCancel={() => setClosing(false)}
-          onClose={() => {
+          onClosed={() => {
             setStatus("closed")
             setClosing(false)
           }}
@@ -714,37 +714,6 @@ function CategoryChips({ categories, primaryId }: { categories: Category[]; prim
       </PropertyChip>
       {more ? <span className="shrink-0 text-muted-foreground">+{more} more</span> : null}
     </span>
-  )
-}
-
-/**
- * "Close this listing?", before anything changes (Tyler, 21 Dec 2026, pick
- * 11). It opens at once and names the paid spot when the server answers,
- * because the open record can be a copy read before a spot was bought.
- */
-function CloseQuestion({ listingId, onCancel, onClose }: { listingId: string; onCancel: () => void; onClose: () => void }) {
-  const spot = useLoad(() => loadFeaturedSpotEnd(listingId).then((ends) => ({ ends })), getListingErrorMessage, { keys: [listingId] })
-  return (
-    <ConfirmDialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onCancel()
-      }}
-      title="Close this listing?"
-      description="For a place that has shut for good. Its page stays up and says Permanently closed, without its hours or phone, and it leaves every list, the map and the site's search. Set Status back to Published to reopen it."
-      confirmLabel="Close listing"
-      onConfirm={onClose}
-    >
-      {spot.data?.ends ? (
-        <p role="note" className="text-sm">
-          Closing ends its featured spot, paid until {formatDate(spot.data.ends)}. No money is refunded.
-        </p>
-      ) : spot.error ? (
-        <p role="note" className="text-sm">
-          Could not check for a paid featured spot. If it has one, closing ends the spot and no money is refunded.
-        </p>
-      ) : null}
-    </ConfirmDialog>
   )
 }
 

@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { LISTING_TYPE_COLOR_CHIPS, type ListingTypeColor } from "@/lib/directory/listing-types"
+import { DARKER_CHIP_LETTERS, LISTING_TYPE_COLOR_CHIPS, type ListingTypeColor } from "@/lib/directory/listing-types"
 import { personInitials, type PhotoFocus } from "@/lib/directory-people/person-fields"
 import { photoFocusStyle } from "@/lib/directory-people/person-photo"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
@@ -11,13 +11,6 @@ export type PhotoOf = {
   lastName: string
   photo: string
   photoFocus: PhotoFocus
-}
-
-/** In light, a chip's letters in these three colours are just under the 4.5 to 1 that small letters need. */
-const DARKER_LETTERS: Partial<Record<ListingTypeColor, string>> = {
-  orange: "text-orange-800",
-  amber: "text-amber-800",
-  green: "text-green-800",
 }
 
 /**
@@ -64,7 +57,7 @@ export function PersonPhoto({
       className={cn(
         "flex shrink-0 items-center justify-center font-medium select-none",
         LISTING_TYPE_COLOR_CHIPS[color ?? "slate"],
-        DARKER_LETTERS[color ?? "slate"],
+        DARKER_CHIP_LETTERS[color ?? "slate"],
         className
       )}
     >

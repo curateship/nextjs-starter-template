@@ -17,6 +17,7 @@ import { Route as AddListingRouteImport } from './routes/add-listing'
 import { Route as AddPersonRouteImport } from './routes/add-person'
 import { Route as AwardsRouteImport } from './routes/awards'
 import { Route as ChangeEmailRouteImport } from './routes/change-email'
+import { Route as CityTrackerRouteImport } from './routes/city-tracker'
 import { Route as DealsRouteImport } from './routes/deals'
 import { Route as DirectoryRouteImport } from './routes/directory'
 import { Route as EventsRouteImport } from './routes/events'
@@ -39,6 +40,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RevokeEmailChangeRouteImport } from './routes/revoke-email-change'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as SendATipRouteImport } from './routes/send-a-tip'
 import { Route as SignInLinkRouteImport } from './routes/sign-in-link'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
@@ -61,6 +63,9 @@ import { Route as ApiMemberDealMailStopRouteImport } from './routes/api/member-d
 import { Route as ApiNewsletterConfirmRouteImport } from './routes/api/newsletter-confirm'
 import { Route as ApiRealEstateMailStopRouteImport } from './routes/api/real-estate-mail-stop'
 import { Route as AwardsSlugRouteImport } from './routes/awards_.$slug'
+import { Route as CityTrackerSitemapsChunkRouteImport } from './routes/city-tracker-sitemaps.$chunk'
+import { Route as CityTrackerSlugRouteImport } from './routes/city-tracker_.$slug'
+import { Route as CityTrackerNeighbourhoodsRouteImport } from './routes/city-tracker_.neighbourhoods'
 import { Route as DealsSlugRouteImport } from './routes/deals_.$slug'
 import { Route as DirectorySitemapsChunkRouteImport } from './routes/directory-sitemaps.$chunk'
 import { Route as DirectorySlugRouteImport } from './routes/directory_.$slug'
@@ -72,6 +77,7 @@ import { Route as JobsSlugRouteImport } from './routes/jobs_.$slug'
 import { Route as PeopleSitemapsChunkRouteImport } from './routes/people-sitemaps.$chunk'
 import { Route as PeopleSlugRouteImport } from './routes/people_.$slug'
 import { Route as PersonPreviewIdRouteImport } from './routes/person-preview.$id'
+import { Route as PlacePreviewIdRouteImport } from './routes/place-preview.$id'
 import { Route as PostPreviewIdRouteImport } from './routes/post-preview.$id'
 import { Route as PostSitemapsChunkRouteImport } from './routes/post-sitemaps.$chunk'
 import { Route as PostsSlugRouteImport } from './routes/posts_.$slug'
@@ -93,6 +99,7 @@ import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authe
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin/announcements'
 import { Route as AuthenticatedAdminAutomationsRouteImport } from './routes/_authenticated/admin/automations'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin/categories'
+import { Route as AuthenticatedAdminCityTrackerRouteImport } from './routes/_authenticated/admin/city-tracker'
 import { Route as AuthenticatedAdminContactsRouteImport } from './routes/_authenticated/admin/contacts'
 import { Route as AuthenticatedAdminCrmRouteImport } from './routes/_authenticated/admin/crm'
 import { Route as AuthenticatedAdminDashboardRouteImport } from './routes/_authenticated/admin/dashboard'
@@ -131,6 +138,11 @@ import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
 import { Route as AwardsSlugPosterRouteImport } from './routes/awards_.$slug.poster'
+import { Route as CityTrackerKindSlugRouteImport } from './routes/city-tracker_.kind.$slug'
+import { Route as CityTrackerMonthMonthRouteImport } from './routes/city-tracker_.month.$month'
+import { Route as CityTrackerShareImageSlugRouteImport } from './routes/city-tracker_.share-image.$slug'
+import { Route as CityTrackerStatusSlugRouteImport } from './routes/city-tracker_.status.$slug'
+import { Route as CityTrackerYearYearRouteImport } from './routes/city-tracker_.year.$year'
 import { Route as DealsCodeCodeRouteImport } from './routes/deals_.code.$code'
 import { Route as DirectoryCategorySlugRouteImport } from './routes/directory_.category.$slug'
 import { Route as DirectoryShareImageSlugRouteImport } from './routes/directory_.share-image.$slug'
@@ -200,6 +212,11 @@ const AwardsRoute = AwardsRouteImport.update({
 const ChangeEmailRoute = ChangeEmailRouteImport.update({
   id: '/change-email',
   path: '/change-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CityTrackerRoute = CityTrackerRouteImport.update({
+  id: '/city-tracker',
+  path: '/city-tracker',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DealsRoute = DealsRouteImport.update({
@@ -310,6 +327,11 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SendATipRoute = SendATipRouteImport.update({
+  id: '/send-a-tip',
+  path: '/send-a-tip',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInLinkRoute = SignInLinkRouteImport.update({
@@ -426,6 +448,23 @@ const AwardsSlugRoute = AwardsSlugRouteImport.update({
   path: '/awards/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CityTrackerSitemapsChunkRoute =
+  CityTrackerSitemapsChunkRouteImport.update({
+    id: '/city-tracker-sitemaps/$chunk',
+    path: '/city-tracker-sitemaps/$chunk',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CityTrackerSlugRoute = CityTrackerSlugRouteImport.update({
+  id: '/city-tracker_/$slug',
+  path: '/city-tracker/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CityTrackerNeighbourhoodsRoute =
+  CityTrackerNeighbourhoodsRouteImport.update({
+    id: '/city-tracker_/neighbourhoods',
+    path: '/city-tracker/neighbourhoods',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DealsSlugRoute = DealsSlugRouteImport.update({
   id: '/deals_/$slug',
   path: '/deals/$slug',
@@ -479,6 +518,11 @@ const PeopleSlugRoute = PeopleSlugRouteImport.update({
 const PersonPreviewIdRoute = PersonPreviewIdRouteImport.update({
   id: '/person-preview/$id',
   path: '/person-preview/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlacePreviewIdRoute = PlacePreviewIdRouteImport.update({
+  id: '/place-preview/$id',
+  path: '/place-preview/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PostPreviewIdRoute = PostPreviewIdRouteImport.update({
@@ -590,6 +634,12 @@ const AuthenticatedAdminCategoriesRoute =
   AuthenticatedAdminCategoriesRouteImport.update({
     id: '/categories',
     path: '/categories',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminCityTrackerRoute =
+  AuthenticatedAdminCityTrackerRouteImport.update({
+    id: '/city-tracker',
+    path: '/city-tracker',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminContactsRoute =
@@ -809,6 +859,32 @@ const AwardsSlugPosterRoute = AwardsSlugPosterRouteImport.update({
   path: '/poster',
   getParentRoute: () => AwardsSlugRoute,
 } as any)
+const CityTrackerKindSlugRoute = CityTrackerKindSlugRouteImport.update({
+  id: '/city-tracker_/kind/$slug',
+  path: '/city-tracker/kind/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CityTrackerMonthMonthRoute = CityTrackerMonthMonthRouteImport.update({
+  id: '/city-tracker_/month/$month',
+  path: '/city-tracker/month/$month',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CityTrackerShareImageSlugRoute =
+  CityTrackerShareImageSlugRouteImport.update({
+    id: '/city-tracker_/share-image/$slug',
+    path: '/city-tracker/share-image/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CityTrackerStatusSlugRoute = CityTrackerStatusSlugRouteImport.update({
+  id: '/city-tracker_/status/$slug',
+  path: '/city-tracker/status/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CityTrackerYearYearRoute = CityTrackerYearYearRouteImport.update({
+  id: '/city-tracker_/year/$year',
+  path: '/city-tracker/year/$year',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DealsCodeCodeRoute = DealsCodeCodeRouteImport.update({
   id: '/deals_/code/$code',
   path: '/deals/code/$code',
@@ -987,6 +1063,7 @@ export interface FileRoutesByFullPath {
   '/add-person': typeof AddPersonRoute
   '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
+  '/city-tracker': typeof CityTrackerRoute
   '/deals': typeof DealsRoute
   '/directory': typeof DirectoryRoute
   '/events': typeof EventsRoute
@@ -1009,6 +1086,7 @@ export interface FileRoutesByFullPath {
   '/revoke-email-change': typeof RevokeEmailChangeRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/search': typeof SearchRoute
+  '/send-a-tip': typeof SendATipRoute
   '/sign-in-link': typeof SignInLinkRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1031,6 +1109,9 @@ export interface FileRoutesByFullPath {
   '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards/$slug': typeof AwardsSlugRouteWithChildren
+  '/city-tracker-sitemaps/$chunk': typeof CityTrackerSitemapsChunkRoute
+  '/city-tracker/$slug': typeof CityTrackerSlugRoute
+  '/city-tracker/neighbourhoods': typeof CityTrackerNeighbourhoodsRoute
   '/deals/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
   '/directory/$slug': typeof DirectorySlugRoute
@@ -1042,6 +1123,7 @@ export interface FileRoutesByFullPath {
   '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
   '/people/$slug': typeof PeopleSlugRoute
   '/person-preview/$id': typeof PersonPreviewIdRoute
+  '/place-preview/$id': typeof PlacePreviewIdRoute
   '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
@@ -1062,6 +1144,7 @@ export interface FileRoutesByFullPath {
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/admin/automations': typeof AuthenticatedAdminAutomationsRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
+  '/admin/city-tracker': typeof AuthenticatedAdminCityTrackerRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
   '/admin/crm': typeof AuthenticatedAdminCrmRoute
   '/admin/dashboard': typeof AuthenticatedAdminDashboardRoute
@@ -1100,6 +1183,11 @@ export interface FileRoutesByFullPath {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/awards/$slug/poster': typeof AwardsSlugPosterRoute
+  '/city-tracker/kind/$slug': typeof CityTrackerKindSlugRoute
+  '/city-tracker/month/$month': typeof CityTrackerMonthMonthRoute
+  '/city-tracker/share-image/$slug': typeof CityTrackerShareImageSlugRoute
+  '/city-tracker/status/$slug': typeof CityTrackerStatusSlugRoute
+  '/city-tracker/year/$year': typeof CityTrackerYearYearRoute
   '/deals/code/$code': typeof DealsCodeCodeRoute
   '/directory/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory/share-image/$slug': typeof DirectoryShareImageSlugRoute
@@ -1141,6 +1229,7 @@ export interface FileRoutesByTo {
   '/add-person': typeof AddPersonRoute
   '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
+  '/city-tracker': typeof CityTrackerRoute
   '/deals': typeof DealsRoute
   '/directory': typeof DirectoryRoute
   '/events': typeof EventsRoute
@@ -1163,6 +1252,7 @@ export interface FileRoutesByTo {
   '/revoke-email-change': typeof RevokeEmailChangeRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/search': typeof SearchRoute
+  '/send-a-tip': typeof SendATipRoute
   '/sign-in-link': typeof SignInLinkRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1184,6 +1274,9 @@ export interface FileRoutesByTo {
   '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards/$slug': typeof AwardsSlugRouteWithChildren
+  '/city-tracker-sitemaps/$chunk': typeof CityTrackerSitemapsChunkRoute
+  '/city-tracker/$slug': typeof CityTrackerSlugRoute
+  '/city-tracker/neighbourhoods': typeof CityTrackerNeighbourhoodsRoute
   '/deals/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
   '/directory/$slug': typeof DirectorySlugRoute
@@ -1195,6 +1288,7 @@ export interface FileRoutesByTo {
   '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
   '/people/$slug': typeof PeopleSlugRoute
   '/person-preview/$id': typeof PersonPreviewIdRoute
+  '/place-preview/$id': typeof PlacePreviewIdRoute
   '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
@@ -1215,6 +1309,7 @@ export interface FileRoutesByTo {
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/admin/automations': typeof AuthenticatedAdminAutomationsRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
+  '/admin/city-tracker': typeof AuthenticatedAdminCityTrackerRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
   '/admin/crm': typeof AuthenticatedAdminCrmRoute
   '/admin/dashboard': typeof AuthenticatedAdminDashboardRoute
@@ -1253,6 +1348,11 @@ export interface FileRoutesByTo {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/awards/$slug/poster': typeof AwardsSlugPosterRoute
+  '/city-tracker/kind/$slug': typeof CityTrackerKindSlugRoute
+  '/city-tracker/month/$month': typeof CityTrackerMonthMonthRoute
+  '/city-tracker/share-image/$slug': typeof CityTrackerShareImageSlugRoute
+  '/city-tracker/status/$slug': typeof CityTrackerStatusSlugRoute
+  '/city-tracker/year/$year': typeof CityTrackerYearYearRoute
   '/deals/code/$code': typeof DealsCodeCodeRoute
   '/directory/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory/share-image/$slug': typeof DirectoryShareImageSlugRoute
@@ -1296,6 +1396,7 @@ export interface FileRoutesById {
   '/add-person': typeof AddPersonRoute
   '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
+  '/city-tracker': typeof CityTrackerRoute
   '/deals': typeof DealsRoute
   '/directory': typeof DirectoryRoute
   '/events': typeof EventsRoute
@@ -1318,6 +1419,7 @@ export interface FileRoutesById {
   '/revoke-email-change': typeof RevokeEmailChangeRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/search': typeof SearchRoute
+  '/send-a-tip': typeof SendATipRoute
   '/sign-in-link': typeof SignInLinkRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1340,6 +1442,9 @@ export interface FileRoutesById {
   '/api/newsletter-confirm': typeof ApiNewsletterConfirmRoute
   '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards_/$slug': typeof AwardsSlugRouteWithChildren
+  '/city-tracker-sitemaps/$chunk': typeof CityTrackerSitemapsChunkRoute
+  '/city-tracker_/$slug': typeof CityTrackerSlugRoute
+  '/city-tracker_/neighbourhoods': typeof CityTrackerNeighbourhoodsRoute
   '/deals_/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
   '/directory_/$slug': typeof DirectorySlugRoute
@@ -1351,6 +1456,7 @@ export interface FileRoutesById {
   '/people-sitemaps/$chunk': typeof PeopleSitemapsChunkRoute
   '/people_/$slug': typeof PeopleSlugRoute
   '/person-preview/$id': typeof PersonPreviewIdRoute
+  '/place-preview/$id': typeof PlacePreviewIdRoute
   '/post-preview/$id': typeof PostPreviewIdRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts_/$slug': typeof PostsSlugRoute
@@ -1371,6 +1477,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/_authenticated/admin/automations': typeof AuthenticatedAdminAutomationsRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
+  '/_authenticated/admin/city-tracker': typeof AuthenticatedAdminCityTrackerRoute
   '/_authenticated/admin/contacts': typeof AuthenticatedAdminContactsRoute
   '/_authenticated/admin/crm': typeof AuthenticatedAdminCrmRoute
   '/_authenticated/admin/dashboard': typeof AuthenticatedAdminDashboardRoute
@@ -1409,6 +1516,11 @@ export interface FileRoutesById {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/awards_/$slug/poster': typeof AwardsSlugPosterRoute
+  '/city-tracker_/kind/$slug': typeof CityTrackerKindSlugRoute
+  '/city-tracker_/month/$month': typeof CityTrackerMonthMonthRoute
+  '/city-tracker_/share-image/$slug': typeof CityTrackerShareImageSlugRoute
+  '/city-tracker_/status/$slug': typeof CityTrackerStatusSlugRoute
+  '/city-tracker_/year/$year': typeof CityTrackerYearYearRoute
   '/deals_/code/$code': typeof DealsCodeCodeRoute
   '/directory_/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory_/share-image/$slug': typeof DirectoryShareImageSlugRoute
@@ -1452,6 +1564,7 @@ export interface FileRouteTypes {
     | '/add-person'
     | '/awards'
     | '/change-email'
+    | '/city-tracker'
     | '/deals'
     | '/directory'
     | '/events'
@@ -1474,6 +1587,7 @@ export interface FileRouteTypes {
     | '/revoke-email-change'
     | '/robots.txt'
     | '/search'
+    | '/send-a-tip'
     | '/sign-in-link'
     | '/sitemap.xml'
     | '/unsubscribe'
@@ -1496,6 +1610,9 @@ export interface FileRouteTypes {
     | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards/$slug'
+    | '/city-tracker-sitemaps/$chunk'
+    | '/city-tracker/$slug'
+    | '/city-tracker/neighbourhoods'
     | '/deals/$slug'
     | '/directory-sitemaps/$chunk'
     | '/directory/$slug'
@@ -1507,6 +1624,7 @@ export interface FileRouteTypes {
     | '/people-sitemaps/$chunk'
     | '/people/$slug'
     | '/person-preview/$id'
+    | '/place-preview/$id'
     | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
@@ -1527,6 +1645,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/automations'
     | '/admin/categories'
+    | '/admin/city-tracker'
     | '/admin/contacts'
     | '/admin/crm'
     | '/admin/dashboard'
@@ -1565,6 +1684,11 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/awards/$slug/poster'
+    | '/city-tracker/kind/$slug'
+    | '/city-tracker/month/$month'
+    | '/city-tracker/share-image/$slug'
+    | '/city-tracker/status/$slug'
+    | '/city-tracker/year/$year'
     | '/deals/code/$code'
     | '/directory/category/$slug'
     | '/directory/share-image/$slug'
@@ -1606,6 +1730,7 @@ export interface FileRouteTypes {
     | '/add-person'
     | '/awards'
     | '/change-email'
+    | '/city-tracker'
     | '/deals'
     | '/directory'
     | '/events'
@@ -1628,6 +1753,7 @@ export interface FileRouteTypes {
     | '/revoke-email-change'
     | '/robots.txt'
     | '/search'
+    | '/send-a-tip'
     | '/sign-in-link'
     | '/sitemap.xml'
     | '/unsubscribe'
@@ -1649,6 +1775,9 @@ export interface FileRouteTypes {
     | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards/$slug'
+    | '/city-tracker-sitemaps/$chunk'
+    | '/city-tracker/$slug'
+    | '/city-tracker/neighbourhoods'
     | '/deals/$slug'
     | '/directory-sitemaps/$chunk'
     | '/directory/$slug'
@@ -1660,6 +1789,7 @@ export interface FileRouteTypes {
     | '/people-sitemaps/$chunk'
     | '/people/$slug'
     | '/person-preview/$id'
+    | '/place-preview/$id'
     | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
@@ -1680,6 +1810,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/automations'
     | '/admin/categories'
+    | '/admin/city-tracker'
     | '/admin/contacts'
     | '/admin/crm'
     | '/admin/dashboard'
@@ -1718,6 +1849,11 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/awards/$slug/poster'
+    | '/city-tracker/kind/$slug'
+    | '/city-tracker/month/$month'
+    | '/city-tracker/share-image/$slug'
+    | '/city-tracker/status/$slug'
+    | '/city-tracker/year/$year'
     | '/deals/code/$code'
     | '/directory/category/$slug'
     | '/directory/share-image/$slug'
@@ -1760,6 +1896,7 @@ export interface FileRouteTypes {
     | '/add-person'
     | '/awards'
     | '/change-email'
+    | '/city-tracker'
     | '/deals'
     | '/directory'
     | '/events'
@@ -1782,6 +1919,7 @@ export interface FileRouteTypes {
     | '/revoke-email-change'
     | '/robots.txt'
     | '/search'
+    | '/send-a-tip'
     | '/sign-in-link'
     | '/sitemap.xml'
     | '/unsubscribe'
@@ -1804,6 +1942,9 @@ export interface FileRouteTypes {
     | '/api/newsletter-confirm'
     | '/api/real-estate-mail-stop'
     | '/awards_/$slug'
+    | '/city-tracker-sitemaps/$chunk'
+    | '/city-tracker_/$slug'
+    | '/city-tracker_/neighbourhoods'
     | '/deals_/$slug'
     | '/directory-sitemaps/$chunk'
     | '/directory_/$slug'
@@ -1815,6 +1956,7 @@ export interface FileRouteTypes {
     | '/people-sitemaps/$chunk'
     | '/people_/$slug'
     | '/person-preview/$id'
+    | '/place-preview/$id'
     | '/post-preview/$id'
     | '/post-sitemaps/$chunk'
     | '/posts_/$slug'
@@ -1835,6 +1977,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/announcements'
     | '/_authenticated/admin/automations'
     | '/_authenticated/admin/categories'
+    | '/_authenticated/admin/city-tracker'
     | '/_authenticated/admin/contacts'
     | '/_authenticated/admin/crm'
     | '/_authenticated/admin/dashboard'
@@ -1873,6 +2016,11 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/awards_/$slug/poster'
+    | '/city-tracker_/kind/$slug'
+    | '/city-tracker_/month/$month'
+    | '/city-tracker_/share-image/$slug'
+    | '/city-tracker_/status/$slug'
+    | '/city-tracker_/year/$year'
     | '/deals_/code/$code'
     | '/directory_/category/$slug'
     | '/directory_/share-image/$slug'
@@ -1916,6 +2064,7 @@ export interface RootRouteChildren {
   AddPersonRoute: typeof AddPersonRoute
   AwardsRoute: typeof AwardsRoute
   ChangeEmailRoute: typeof ChangeEmailRoute
+  CityTrackerRoute: typeof CityTrackerRoute
   DealsRoute: typeof DealsRoute
   DirectoryRoute: typeof DirectoryRoute
   EventsRoute: typeof EventsRoute
@@ -1938,6 +2087,7 @@ export interface RootRouteChildren {
   RevokeEmailChangeRoute: typeof RevokeEmailChangeRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SearchRoute: typeof SearchRoute
+  SendATipRoute: typeof SendATipRoute
   SignInLinkRoute: typeof SignInLinkRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
@@ -1951,6 +2101,9 @@ export interface RootRouteChildren {
   ApiNewsletterConfirmRoute: typeof ApiNewsletterConfirmRoute
   ApiRealEstateMailStopRoute: typeof ApiRealEstateMailStopRoute
   AwardsSlugRoute: typeof AwardsSlugRouteWithChildren
+  CityTrackerSitemapsChunkRoute: typeof CityTrackerSitemapsChunkRoute
+  CityTrackerSlugRoute: typeof CityTrackerSlugRoute
+  CityTrackerNeighbourhoodsRoute: typeof CityTrackerNeighbourhoodsRoute
   DealsSlugRoute: typeof DealsSlugRoute
   DirectorySitemapsChunkRoute: typeof DirectorySitemapsChunkRoute
   DirectorySlugRoute: typeof DirectorySlugRoute
@@ -1962,6 +2115,7 @@ export interface RootRouteChildren {
   PeopleSitemapsChunkRoute: typeof PeopleSitemapsChunkRoute
   PeopleSlugRoute: typeof PeopleSlugRoute
   PersonPreviewIdRoute: typeof PersonPreviewIdRoute
+  PlacePreviewIdRoute: typeof PlacePreviewIdRoute
   PostPreviewIdRoute: typeof PostPreviewIdRoute
   PostSitemapsChunkRoute: typeof PostSitemapsChunkRoute
   PostsSlugRoute: typeof PostsSlugRoute
@@ -1979,6 +2133,11 @@ export interface RootRouteChildren {
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
   ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
+  CityTrackerKindSlugRoute: typeof CityTrackerKindSlugRoute
+  CityTrackerMonthMonthRoute: typeof CityTrackerMonthMonthRoute
+  CityTrackerShareImageSlugRoute: typeof CityTrackerShareImageSlugRoute
+  CityTrackerStatusSlugRoute: typeof CityTrackerStatusSlugRoute
+  CityTrackerYearYearRoute: typeof CityTrackerYearYearRoute
   DealsCodeCodeRoute: typeof DealsCodeCodeRoute
   DirectoryCategorySlugRoute: typeof DirectoryCategorySlugRoute
   DirectoryShareImageSlugRoute: typeof DirectoryShareImageSlugRoute
@@ -2060,6 +2219,13 @@ declare module '@tanstack/react-router' {
       path: '/change-email'
       fullPath: '/change-email'
       preLoaderRoute: typeof ChangeEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/city-tracker': {
+      id: '/city-tracker'
+      path: '/city-tracker'
+      fullPath: '/city-tracker'
+      preLoaderRoute: typeof CityTrackerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deals': {
@@ -2216,6 +2382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/send-a-tip': {
+      id: '/send-a-tip'
+      path: '/send-a-tip'
+      fullPath: '/send-a-tip'
+      preLoaderRoute: typeof SendATipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in-link': {
       id: '/sign-in-link'
       path: '/sign-in-link'
@@ -2370,6 +2543,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AwardsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/city-tracker-sitemaps/$chunk': {
+      id: '/city-tracker-sitemaps/$chunk'
+      path: '/city-tracker-sitemaps/$chunk'
+      fullPath: '/city-tracker-sitemaps/$chunk'
+      preLoaderRoute: typeof CityTrackerSitemapsChunkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/city-tracker_/$slug': {
+      id: '/city-tracker_/$slug'
+      path: '/city-tracker/$slug'
+      fullPath: '/city-tracker/$slug'
+      preLoaderRoute: typeof CityTrackerSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/city-tracker_/neighbourhoods': {
+      id: '/city-tracker_/neighbourhoods'
+      path: '/city-tracker/neighbourhoods'
+      fullPath: '/city-tracker/neighbourhoods'
+      preLoaderRoute: typeof CityTrackerNeighbourhoodsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/deals_/$slug': {
       id: '/deals_/$slug'
       path: '/deals/$slug'
@@ -2445,6 +2639,13 @@ declare module '@tanstack/react-router' {
       path: '/person-preview/$id'
       fullPath: '/person-preview/$id'
       preLoaderRoute: typeof PersonPreviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/place-preview/$id': {
+      id: '/place-preview/$id'
+      path: '/place-preview/$id'
+      fullPath: '/place-preview/$id'
+      preLoaderRoute: typeof PlacePreviewIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/post-preview/$id': {
@@ -2592,6 +2793,13 @@ declare module '@tanstack/react-router' {
       path: '/categories'
       fullPath: '/admin/categories'
       preLoaderRoute: typeof AuthenticatedAdminCategoriesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/city-tracker': {
+      id: '/_authenticated/admin/city-tracker'
+      path: '/city-tracker'
+      fullPath: '/admin/city-tracker'
+      preLoaderRoute: typeof AuthenticatedAdminCityTrackerRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/contacts': {
@@ -2860,6 +3068,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AwardsSlugPosterRouteImport
       parentRoute: typeof AwardsSlugRoute
     }
+    '/city-tracker_/kind/$slug': {
+      id: '/city-tracker_/kind/$slug'
+      path: '/city-tracker/kind/$slug'
+      fullPath: '/city-tracker/kind/$slug'
+      preLoaderRoute: typeof CityTrackerKindSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/city-tracker_/month/$month': {
+      id: '/city-tracker_/month/$month'
+      path: '/city-tracker/month/$month'
+      fullPath: '/city-tracker/month/$month'
+      preLoaderRoute: typeof CityTrackerMonthMonthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/city-tracker_/share-image/$slug': {
+      id: '/city-tracker_/share-image/$slug'
+      path: '/city-tracker/share-image/$slug'
+      fullPath: '/city-tracker/share-image/$slug'
+      preLoaderRoute: typeof CityTrackerShareImageSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/city-tracker_/status/$slug': {
+      id: '/city-tracker_/status/$slug'
+      path: '/city-tracker/status/$slug'
+      fullPath: '/city-tracker/status/$slug'
+      preLoaderRoute: typeof CityTrackerStatusSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/city-tracker_/year/$year': {
+      id: '/city-tracker_/year/$year'
+      path: '/city-tracker/year/$year'
+      fullPath: '/city-tracker/year/$year'
+      preLoaderRoute: typeof CityTrackerYearYearRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/deals_/code/$code': {
       id: '/deals_/code/$code'
       path: '/deals/code/$code'
@@ -3113,6 +3356,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAnnouncementsRoute: typeof AuthenticatedAdminAnnouncementsRoute
   AuthenticatedAdminAutomationsRoute: typeof AuthenticatedAdminAutomationsRoute
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
+  AuthenticatedAdminCityTrackerRoute: typeof AuthenticatedAdminCityTrackerRoute
   AuthenticatedAdminContactsRoute: typeof AuthenticatedAdminContactsRoute
   AuthenticatedAdminCrmRoute: typeof AuthenticatedAdminCrmRoute
   AuthenticatedAdminDashboardRoute: typeof AuthenticatedAdminDashboardRoute
@@ -3159,6 +3403,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAnnouncementsRoute: AuthenticatedAdminAnnouncementsRoute,
   AuthenticatedAdminAutomationsRoute: AuthenticatedAdminAutomationsRoute,
   AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
+  AuthenticatedAdminCityTrackerRoute: AuthenticatedAdminCityTrackerRoute,
   AuthenticatedAdminContactsRoute: AuthenticatedAdminContactsRoute,
   AuthenticatedAdminCrmRoute: AuthenticatedAdminCrmRoute,
   AuthenticatedAdminDashboardRoute: AuthenticatedAdminDashboardRoute,
@@ -3295,6 +3540,7 @@ const rootRouteChildren: RootRouteChildren = {
   AddPersonRoute: AddPersonRoute,
   AwardsRoute: AwardsRoute,
   ChangeEmailRoute: ChangeEmailRoute,
+  CityTrackerRoute: CityTrackerRoute,
   DealsRoute: DealsRoute,
   DirectoryRoute: DirectoryRoute,
   EventsRoute: EventsRoute,
@@ -3317,6 +3563,7 @@ const rootRouteChildren: RootRouteChildren = {
   RevokeEmailChangeRoute: RevokeEmailChangeRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SearchRoute: SearchRoute,
+  SendATipRoute: SendATipRoute,
   SignInLinkRoute: SignInLinkRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UnsubscribeRoute: UnsubscribeRoute,
@@ -3330,6 +3577,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNewsletterConfirmRoute: ApiNewsletterConfirmRoute,
   ApiRealEstateMailStopRoute: ApiRealEstateMailStopRoute,
   AwardsSlugRoute: AwardsSlugRouteWithChildren,
+  CityTrackerSitemapsChunkRoute: CityTrackerSitemapsChunkRoute,
+  CityTrackerSlugRoute: CityTrackerSlugRoute,
+  CityTrackerNeighbourhoodsRoute: CityTrackerNeighbourhoodsRoute,
   DealsSlugRoute: DealsSlugRoute,
   DirectorySitemapsChunkRoute: DirectorySitemapsChunkRoute,
   DirectorySlugRoute: DirectorySlugRoute,
@@ -3341,6 +3591,7 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleSitemapsChunkRoute: PeopleSitemapsChunkRoute,
   PeopleSlugRoute: PeopleSlugRoute,
   PersonPreviewIdRoute: PersonPreviewIdRoute,
+  PlacePreviewIdRoute: PlacePreviewIdRoute,
   PostPreviewIdRoute: PostPreviewIdRoute,
   PostSitemapsChunkRoute: PostSitemapsChunkRoute,
   PostsSlugRoute: PostsSlugRoute,
@@ -3358,6 +3609,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
   ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
+  CityTrackerKindSlugRoute: CityTrackerKindSlugRoute,
+  CityTrackerMonthMonthRoute: CityTrackerMonthMonthRoute,
+  CityTrackerShareImageSlugRoute: CityTrackerShareImageSlugRoute,
+  CityTrackerStatusSlugRoute: CityTrackerStatusSlugRoute,
+  CityTrackerYearYearRoute: CityTrackerYearYearRoute,
   DealsCodeCodeRoute: DealsCodeCodeRoute,
   DirectoryCategorySlugRoute: DirectoryCategorySlugRoute,
   DirectoryShareImageSlugRoute: DirectoryShareImageSlugRoute,

@@ -645,13 +645,17 @@ export async function updateListing(
  * call on 17 Oct 2026, and the window warns before the save. Its open jobs
  * close too: nobody can start work at a place that has shut. And its active
  * properties end, because whoever listed them is gone.
+ *
+ * `alongside` is what else has to happen with this save or not at all, such as
+ * the closed place joining City tracker.
  */
 export async function saveListingAsAdmin(
   workspaceId: string,
   id: string,
   input: Parameters<typeof updateListing>[2],
   adminId: string,
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  alongside?: (tx: CustomShellDb) => Promise<void>
 ): Promise<DirectoryListing> {
   // Before the save: a Stripe page left open for one of its properties is
   // closed, so nobody pays for a property the closing is about to turn down.
@@ -663,6 +667,7 @@ export async function saveListingAsAdmin(
       await closeJobsAtListings(workspaceId, [id], tx)
       await endRealEstateAtListings(workspaceId, [id], tx)
     }
+    await alongside?.(tx)
     return saved
   })
   // Again after the commit: a page read between the clear inside the save and

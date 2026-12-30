@@ -7,6 +7,7 @@ import {
   DIRECTORY_SUGGESTION_JOB_LIMIT,
   DIRECTORY_SUGGESTION_PEOPLE_LIMIT,
   DIRECTORY_SUGGESTION_PROPERTY_LIMIT,
+  DIRECTORY_SUGGESTION_TRACKER_LIMIT,
   type DirectorySort,
   type DirectorySuggestions,
   parseDirectoryNearPoint,
@@ -17,6 +18,14 @@ import {
 import { readDirectoryFieldFilters } from "@/lib/directory/field-filters"
 import { findCurrentUser } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
+import { trackerAccessFor } from "@/server/city-tracker/access"
+import {
+  changingInCategory,
+  readTrackerSuggestions,
+  trackerLineOfListing,
+  withJustOpened,
+  type TrackerRow,
+} from "@/server/city-tracker/public-lists"
 import { listingAwardBadges, type ListingAwardBadge } from "@/server/directory/awards"
 import {
   publicListingCardsByIds,
@@ -178,13 +187,18 @@ const readDirectoryBrowseFn = createServerFn({ method: "GET" })
     const dealsNow = browse.listings.length
       ? await dealsClockFor(site.id, someoneIsSignedIn)
       : null
-    const [tagged, listings] = await Promise.all([
+    const [tagged, listings, opened] = await Promise.all([
       withDealTags(site.id, browse.listings, dealsNow),
       withPeopleOnCards(site.id, browse.listings, { open: people, faces: true, search: data.search }),
+      withJustOpened(site.id, browse.listings, await trackerIsOpen(site.id)),
     ])
     return {
       ...browse,
-      listings: listings.map((listing, index) => ({ ...listing, dealHeadline: tagged[index]!.dealHeadline })),
+      listings: listings.map((listing, index) => ({
+        ...listing,
+        dealHeadline: tagged[index]!.dealHeadline,
+        justOpened: opened[index]!.justOpened,
+      })),
     }
   })
 
@@ -260,14 +274,15 @@ const readDirectoryMapFn = createServerFn({ method: "GET" })
     })
     if (!map) return null
 
+    const pins = await withPeopleOnCards(site.id, await withDealTags(site.id, map.pins, dealsNow), {
+      open: people && Boolean(data.search),
+      faces: false,
+      search: data.search,
+    })
     return {
       ...map,
       dealsSwitch: Boolean(dealsNow),
-      pins: await withPeopleOnCards(site.id, await withDealTags(site.id, map.pins, dealsNow), {
-        open: people && Boolean(data.search),
-        faces: false,
-        search: data.search,
-      }),
+      pins: await withJustOpened(site.id, pins, await trackerIsOpen(site.id)),
     }
   })
 
@@ -316,22 +331,26 @@ const readDirectorySuggestionsFn = createServerFn({ method: "GET" })
       return nothing
     }
 
-    const withPeople = Boolean(await peopleViewFor(site.id, someoneIsSignedIn))
-    const [directory, people, events, festivals, posts, jobs, properties] = await Promise.all([
+    const [withPeople, withPlaces] = await Promise.all([
+      peopleViewFor(site.id, someoneIsSignedIn).then(Boolean),
+      trackerIsOpen(site.id),
+    ])
+    const [directory, people, places, events, festivals, posts, jobs, properties] = await Promise.all([
       readDirectorySuggestions(site.id, data.query, undefined, withPeople),
       withPeople ? readPeopleSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_PEOPLE_LIMIT) : [],
+      withPlaces ? readTrackerSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_TRACKER_LIMIT) : [],
       readEventSuggestions(site.id, data.query, new Date()),
       readFestivalSuggestions(site.id, data.query, new Date(), DIRECTORY_SUGGESTION_FESTIVAL_LIMIT),
       postSuggestions(site.id, data.query),
       readJobSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_JOB_LIMIT),
       readRealEstateSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_PROPERTY_LIMIT),
     ])
-    return { ...directory, people, events, festivals, posts, jobs, properties }
+    return { ...directory, people, places, events, festivals, posts, jobs, properties }
   })
 
 /**
- * The few listings, categories, people, events, festivals, posts, jobs and properties the
- * search box offers as somebody types.
+ * The few listings, categories, people, City tracker places, events, festivals,
+ * posts, jobs and properties the search box offers as somebody types.
  */
 export function loadDirectorySuggestions(query: string) {
   return readDirectorySuggestionsFn({ data: { query } })
@@ -360,7 +379,7 @@ const readRecentlyViewedFn = createServerFn({ method: "GET" })
     const dealsNow = cards.length
       ? await dealsClockFor(site.id, someoneIsSignedIn)
       : null
-    return withDealTags(site.id, cards, dealsNow)
+    return withJustOpened(site.id, await withDealTags(site.id, cards, dealsNow), await trackerIsOpen(site.id))
   })
 
 /**
@@ -401,6 +420,9 @@ export type ListingFollowState = {
 const someoneIsSignedIn = async () =>
   Boolean(await findCurrentUser().catch(() => null))
 
+/** Whether this visitor may see City tracker, the switch everything about its places follows. */
+const trackerIsOpen = async (siteId: string) => Boolean(await trackerAccessFor(siteId, someoneIsSignedIn))
+
 /** How many upcoming events a listing's "What's on here" shows. */
 const EVENTS_ON_A_LISTING = 3
 
@@ -440,6 +462,8 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
           propertiesHere: ListingRealEstate | null
           /** "People": who is there, or null while the People page is closed to this visitor. */
           peopleHere: PeopleRow | null
+          /** "On City tracker: opened December 2026", or null with no place there and while the page is closed to this visitor. */
+          tracker: { path: string; words: string } | null
         })
       | null
     > => {
@@ -466,7 +490,8 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
             namesAtListing(site.id, found.listing.id),
           ])
         : [null, []]
-      const page = { ...found, peopleHere, listing: { ...found.listing, body: linkNames(found.listing.body, names) } }
+      const tracker = (await trackerAccessFor(site.id, async () => Boolean(viewer))) ? await trackerLineOfListing(site.id, found.listing.id) : null
+      const page = { ...found, peopleHere, tracker, listing: { ...found.listing, body: linkNames(found.listing.body, names) } }
       // Read after the listing's cache, so a badge shows the moment voting
       // closes rather than when the cache runs out.
       const awards = await listingAwardBadges(site.id, page.listing.id)
@@ -565,6 +590,8 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
           moreCategoryDeals: boolean
           /** Who is at its listings, on its first page only. Null while the People page is closed to this visitor. */
           peopleHere: (PeopleRow & StyledPeople) | null
+          /** What is changing among City tracker's places filed here, on its first page only. Null while that page is closed to this visitor. */
+          changing: TrackerRow | null
         })
       | null
     > => {
@@ -595,17 +622,21 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
           )
         : []
       const peopleView = await peopleViewFor(site.id, someoneIsSignedIn)
-      const [listings, peopleHere] = await Promise.all([
-        withPeopleOnCards(site.id, await withDealTags(site.id, cached.listings, dealsNow), {
-          open: Boolean(peopleView),
-          faces: true,
-        }),
+      const trackerOpen = await trackerIsOpen(site.id)
+      const [listings, peopleHere, changing] = await Promise.all([
+        withPeopleOnCards(
+          site.id,
+          await withJustOpened(site.id, await withDealTags(site.id, cached.listings, dealsNow), trackerOpen),
+          { open: Boolean(peopleView), faces: true }
+        ),
         peopleView && (data.page ?? 1) === 1 ? peopleInCategory(site.id, cached.category.id, peopleView) : null,
+        trackerOpen && (data.page ?? 1) === 1 ? changingInCategory(site.id, cached.category.id) : null,
       ])
       const page = {
         ...cached,
         listings,
         peopleHere,
+        changing,
         categoryDeals: dealsRead.slice(0, DEALS_ON_A_CATEGORY),
         moreCategoryDeals: dealsRead.length > DEALS_ON_A_CATEGORY,
       }

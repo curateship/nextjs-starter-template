@@ -11,6 +11,9 @@
  * `DirectoryCategoryCard` is what the category cards draw, and so on.
  */
 
+import type { TrackerCardList } from "@/lib/city-tracker/tracker-card"
+import type { TrackerIcon } from "@/lib/city-tracker/tracker-fields"
+import type { TrackerMonthLine } from "@/lib/city-tracker/tracker-numbers"
 import type { PostCard } from "@/lib/posts/post-card"
 import type { DirectoryCategoryCard } from "@/lib/directory/category-cards"
 import type {
@@ -107,4 +110,28 @@ export type RolesRowData = {
     photo: string
     photoFocus: PhotoFocus
   }[]
+}
+
+export type TrackerRowData = TrackerCardList & { action: FrontPageRowAction }
+
+export type TrackerKindsRowData = {
+  action: FrontPageRowAction
+  kinds: {
+    id: string
+    pluralName: string
+    slug: string
+    icon: TrackerIcon
+    color: ListingTypeColor
+    places: number
+    /** Its most viewed place's. Empty draws the kind's icon on its colour. */
+    photo: string
+    photoFocus: PhotoFocus
+  }[]
+}
+
+export type TrackerNumbersRowData = {
+  action: FrontPageRowAction
+  line: TrackerMonthLine
+  /** The site's own day, which decides whether the month needs its year. */
+  today: string
 }

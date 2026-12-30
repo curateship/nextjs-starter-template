@@ -42,6 +42,11 @@ with no refund, and the admin is told before the save.
 - **A closed listing cannot be bought a spot**, because buying needs a
   published listing.
 
+## City tracker
+
+"Close this listing?" can put the listing on City tracker as closed, in the same
+save. `city-tracker-dashboard.md` says when the box shows and what it makes.
+
 ## The page
 
 - **The label:** "Permanently closed", with a closed-door icon, under the name

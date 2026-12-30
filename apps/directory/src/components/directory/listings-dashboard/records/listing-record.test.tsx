@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const api = vi.hoisted(() => ({
   getListing: vi.fn(),
   saveListing: vi.fn(),
-  loadFeaturedSpotEnd: vi.fn(),
+  loadCloseQuestion: vi.fn(),
+  closeListingForGood: vi.fn(),
   loadListingRecordFacts: vi.fn(),
   navigate: vi.fn(),
   showErrorToast: vi.fn(),
@@ -16,7 +17,11 @@ vi.mock("@/lib/directory/listing-cache", () => ({ getListing: api.getListing, fo
 vi.mock("@/lib/api/directory/listings", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   saveListing: api.saveListing,
-  loadFeaturedSpotEnd: api.loadFeaturedSpotEnd,
+}))
+vi.mock("@/lib/api/city-tracker/listings-joined", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadCloseQuestion: api.loadCloseQuestion,
+  closeListingForGood: api.closeListingForGood,
 }))
 vi.mock("@/lib/api/directory/listings-dashboard", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -110,7 +115,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   window.localStorage.clear()
   api.saveListing.mockImplementation(async () => ({ latitude: null, longitude: null }))
-  api.loadFeaturedSpotEnd.mockResolvedValue(null)
+  api.loadCloseQuestion.mockResolvedValue({ spotEnds: null, tracker: null })
+  api.closeListingForGood.mockResolvedValue(undefined)
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -203,7 +209,7 @@ describe("the open listing's lines", () => {
 
   it("asks before closing, names the paid spot, and Cancel changes nothing", async () => {
     let answer: (ends: Date) => void = () => undefined
-    api.loadFeaturedSpotEnd.mockReturnValue(new Promise<Date>((resolve) => (answer = resolve)))
+    api.loadCloseQuestion.mockReturnValue(new Promise((resolve) => (answer = (spotEnds) => resolve({ spotEnds, tracker: null }))))
     await open(record())
     await press(line("Status"))
     await press(buttons().find((button) => button.role === "menuitem" && button.textContent === "Closed")!)
@@ -220,7 +226,8 @@ describe("the open listing's lines", () => {
     await press(buttons().find((button) => button.role === "menuitem" && button.textContent === "Closed")!)
     await press(named("Close listing"))
     await wait(800)
-    expect(api.saveListing.mock.calls[0]![0]).toMatchObject({ status: "closed" })
+    expect(api.closeListingForGood).toHaveBeenCalledWith("l1", { closed: null, fixReports: false })
+    expect(line("Status").textContent).toBe("StatusClosed")
   })
 
   it("opens the field that stops the save from the footer's words", async () => {

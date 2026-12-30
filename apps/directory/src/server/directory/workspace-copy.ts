@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm"
 import type { WorkspaceCopyInput } from "@/server/app-options"
 import { now, uuid } from "@/server/auth/security"
 import { cleanPickedCategoryIds } from "@/lib/directory/category-cards"
-import { copyPeopleSetup, fieldsForCopiedRoles } from "@/server/directory-people/workspace-copy"
+import { copyTrackerSetup } from "@/server/city-tracker/workspace-copy"
+import { copyPeopleSetup, fieldsForCopies } from "@/server/directory-people/workspace-copy"
 import {
   categories,
   categoryRelationships,
@@ -70,6 +71,8 @@ export async function copyDirectoryWorkspace({
   // Its people's roles first, because a person's field can be for some of them.
   // The people themselves stay behind.
   const roleIds = await copyPeopleSetup(sourceWorkspaceId, newWorkspaceId, database)
+  // City tracker's kinds the same way. Its places stay behind too.
+  const placeKindIds = await copyTrackerSetup(sourceWorkspaceId, newWorkspaceId, database)
 
   // The invented fields come across whether or not the listings do: they are
   // part of what the site *is*, and a copy made to start a second site from
@@ -83,8 +86,8 @@ export async function copyDirectoryWorkspace({
       sourceSections.map((section) => ({
         id: uuid(),
         workspaceId: newWorkspaceId,
-        // Event, job, property and person sections come across as what they
-        // are, though the events, jobs, properties and people never do.
+        // Event, job, property, person and City tracker sections come across as
+        // what they are, though the records they are for never do.
         kind: section.kind,
         name: section.name,
         // The slug is copied rather than made afresh: it is the key each
@@ -92,7 +95,7 @@ export async function copyDirectoryWorkspace({
         // copy whose listings all point at a section that no longer exists.
         slug: section.slug,
         layout: section.layout,
-        fields: fieldsForCopiedRoles(section.fields, roleIds),
+        fields: fieldsForCopies(section.fields, { roles: roleIds, kinds: placeKindIds }),
         displayOrder: section.displayOrder,
         createdAt: at,
         updatedAt: at,

@@ -18,7 +18,6 @@ import {
 } from "@/lib/directory-people/suggest-a-person"
 import { POST_TRAP, postPhotoProblem } from "@/lib/real-estate/post-a-property"
 import { requestIp, requireAppOrigin } from "@/server/auth/origin"
-import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { enforceHumanCheck, getHumanCheckSiteKey } from "@/server/auth/turnstile"
 import { emailedAnswer } from "@/server/directory-people/answer-email"
 import {
@@ -32,6 +31,7 @@ import {
   type PersonSuggestion,
 } from "@/server/directory-people/suggestions"
 import { siteTakingSuggestions } from "@/server/directory-people/visitor-site"
+import { overHourlyLimit } from "@/server/directory/form-limits"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import type { VisitorSite } from "@/server/directory/public"
 import { adminGet, adminPost } from "@/server/guards"
@@ -99,29 +99,25 @@ async function emailConfirmLink(site: VisitorSite, sent: { contactEmail: string;
   })
 }
 
-const hour = 60 * 60
-
 /** Counts one try against three limits. A refusal is words for the visitor. */
-async function countSuggestion(siteId: string, email: string): Promise<string | null> {
-  const limits: [string, number, string][] = [
-    [`person-suggest-ip:${siteId}:${requestIp()}`, SUGGESTIONS_PER_HOUR, "You have sent a lot in the last hour. Please try again later."],
-    [
-      `person-suggest-email:${siteId}:${email.trim().toLowerCase()}`,
-      SUGGESTIONS_PER_EMAIL,
-      "That email address has sent a lot in the last hour. Please try again later.",
-    ],
-    [`person-suggest-site:${siteId}`, SITE_SUGGESTIONS_PER_HOUR, "This site has had a lot of suggestions in the last hour. Please try again later."],
-  ]
-  for (const [key, maxAttempts, problem] of limits) {
-    try {
-      await enforceRateLimit(key, { maxAttempts, windowSeconds: hour })
-    } catch (error) {
-      if (error instanceof RateLimitError) return problem
-      throw error
-    }
-  }
-  return null
-}
+const countSuggestion = (siteId: string, email: string) =>
+  overHourlyLimit([
+    {
+      key: `person-suggest-ip:${siteId}:${requestIp()}`,
+      max: SUGGESTIONS_PER_HOUR,
+      problem: "You have sent a lot in the last hour. Please try again later.",
+    },
+    {
+      key: `person-suggest-email:${siteId}:${email.trim().toLowerCase()}`,
+      max: SUGGESTIONS_PER_EMAIL,
+      problem: "That email address has sent a lot in the last hour. Please try again later.",
+    },
+    {
+      key: `person-suggest-site:${siteId}`,
+      max: SITE_SUGGESTIONS_PER_HOUR,
+      problem: "This site has had a lot of suggestions in the last hour. Please try again later.",
+    },
+  ])
 
 const suggestFn = createServerFn({ method: "POST" })
   .inputValidator((data) => {
@@ -221,19 +217,15 @@ const resendFn = createServerFn({ method: "POST" })
     requireAppOrigin()
     const open = await siteTakingSuggestions()
     if (!open) return CLOSED
-    try {
-      // Counted before anything is looked up, so the limit says nothing about who has sent one.
-      await enforceRateLimit(`person-suggest-again:${open.site.id}:${data.email.trim().toLowerCase()}`, {
-        maxAttempts: SUGGESTION_RESENDS_PER_HOUR,
-        windowSeconds: hour,
-      })
-    } catch (error) {
-      if (!(error instanceof RateLimitError)) throw error
-      return {
-        sent: false,
+    // Counted before anything is looked up, so the limit says nothing about who has sent one.
+    const busy = await overHourlyLimit([
+      {
+        key: `person-suggest-again:${open.site.id}:${data.email.trim().toLowerCase()}`,
+        max: SUGGESTION_RESENDS_PER_HOUR,
         problem: `That email was sent ${SUGGESTION_RESENDS_PER_HOUR} times in the last hour. Check your spam folder, or try again in an hour.`,
-      }
-    }
+      },
+    ])
+    if (busy) return { sent: false, problem: busy }
     const again = await resendPersonSuggestion(open.site.id, data)
     if (again) await emailConfirmLink(open.site, again)
     // The same answer whether or not one was waiting for that address.

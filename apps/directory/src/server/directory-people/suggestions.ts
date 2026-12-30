@@ -24,7 +24,6 @@ import {
   directoryPeopleRoles,
   directoryPersonClaims,
   directoryPersonSuggestions,
-  type DirectoryPersonSuggestionRow,
 } from "@/server/directory-people/schema"
 import { freshLink } from "@/server/directory/claims"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
@@ -158,8 +157,8 @@ export async function createPersonSuggestion(
   return { outcome: "sent", id, contactEmail, token, personName: personName(name) }
 }
 
-/** Never throws: what the photo belonged to is gone or answered already. */
-async function deletePhoto(path: string): Promise<void> {
+/** Never throws: what the photo belonged to is gone or answered already. City tracker's tips use it too. */
+export async function deletePhoto(path: string): Promise<void> {
   if (path) await deleteFromR2(path).catch(() => undefined)
 }
 
@@ -398,7 +397,7 @@ export async function reviewPersonSuggestion(
       : null
   // The sentence is part of the note, so the record and the email say the same words.
   const note = [pointer?.sentence, (input.note ?? "").trim()].filter(Boolean).join("\n\n").slice(0, 500)
-  const photo = before.photo && input.decision === "approve" ? await describePhoto(before) : null
+  const photo = before.photo && input.decision === "approve" ? await describePhoto(before.photo, PHOTO_FOLDER, personName(before)) : null
   const person = await database.transaction(async (tx) => {
     const [row] = await tx
       .update(directoryPersonSuggestions)
@@ -439,21 +438,21 @@ export async function reviewPersonSuggestion(
   return { contactEmail: before.contactEmail, personName: personName(before), thisIsMe: before.thisIsMe, person, note, pointTo: pointer?.action ?? null }
 }
 
-/** What the Media library writes down about a photo sent with the form. */
-async function describePhoto(row: DirectoryPersonSuggestionRow) {
-  const [url, file] = await Promise.all([getPublicMediaUrl(row.photo), describeR2Object(row.photo)])
-  const filename = row.photo.slice(PHOTO_FOLDER.length + 1)
+/** What the Media library writes down about a photo sent with a form, once an admin uses it. */
+export async function describePhoto(path: string, folder: string, altText: string) {
+  const [url, file] = await Promise.all([getPublicMediaUrl(path), describeR2Object(path)])
+  const filename = path.slice(folder.length + 1)
   return {
     url,
     media: {
       id: uuid(),
       filename,
       originalName: filename,
-      altText: personName(row),
+      altText,
       fileSize: file.size,
       mimeType: file.contentType,
       fileType: getMediaFileType(file.contentType),
-      storagePath: row.photo,
+      storagePath: path,
       emailProtectedAt: null,
     },
   }

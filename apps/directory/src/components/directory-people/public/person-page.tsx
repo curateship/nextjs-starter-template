@@ -2,6 +2,7 @@ import * as React from "react"
 import { ContactRoundIcon, GlobeIcon, LinkIcon, PhoneIcon, type LucideIcon } from "lucide-react"
 
 import { ConfirmedBadge } from "@/components/directory-people/public/confirmed-badge"
+import { TrackerCards } from "@/components/city-tracker/public/tracker-cards"
 import { PersonCards, PersonRow } from "@/components/directory-people/public/person-cards"
 import { PersonEventsCard } from "@/components/directory-people/public/person-events"
 import { PersonPlaces } from "@/components/directory-people/public/person-places"
@@ -25,6 +26,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import type { PublicPerson, PublicPersonPage } from "@/lib/api/directory-people/public"
 import type { PublicPostCard } from "@/lib/api/posts/public"
+import type { TrackerCardList } from "@/lib/city-tracker/tracker-card"
 import type { PersonEvents } from "@/lib/directory-people/person-elsewhere"
 import { personJsonLd } from "@/lib/directory/public-seo"
 import { contactCardPath } from "@/lib/directory-people/contact-card"
@@ -50,12 +52,15 @@ export function PersonPage({
   message,
   events = null,
   posts = [],
+  openingNext = null,
   preview = false,
   takeDown = false,
 }: {
   data: PublicPersonPage
   events?: PersonEvents | null
   posts?: PublicPostCard[]
+  /** Their City tracker places still to open, soonest first. */
+  openingNext?: TrackerCardList | null
   /** An admin's look at a draft: nothing on it that needs a published page works. */
   preview?: boolean
   /** "Is this you?" as a line of the narrow card, or nothing. */
@@ -256,6 +261,15 @@ export function PersonPage({
           )}
         </div>
       </div>
+
+      {openingNext?.places.length ? (
+        <section aria-labelledby="opening-next" className="grid gap-2 md:gap-3">
+          <h2 id="opening-next" className="text-lg font-semibold tracking-tight">
+            Opening next
+          </h2>
+          <TrackerCards {...openingNext} />
+        </section>
+      ) : null}
 
       {posts.length ? (
         <section aria-labelledby="posts-about-them" className="grid gap-2 md:gap-3">

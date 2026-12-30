@@ -295,8 +295,8 @@ export function mergedSpotNote(keptTitle: string) {
  * The kept listing keeps its own fields. It takes over everything that
  * pointed at the other one: saves, follows, events placed there, deals, jobs, properties,
  * reports, owner messages and requests, outreach sent, the
- * submission it came from, the listing cards in posts, and the owner's claim
- * when the kept one has none. Where both had the same thing (one saved list
+ * submission it came from, the listing cards in posts, its City tracker place,
+ * and the owner's claim when the kept one has none. Where both had the same thing (one saved list
  * holding both, one person following both), it is kept once.
  *
  * - **Two different owners refuse.** The admin turns one claim down first.
@@ -423,6 +423,16 @@ export async function mergeListings(
       `)
       await run(sql`UPDATE ${name} SET listing_id = ${keepId} WHERE listing_id = ${mergeId}`)
     }
+
+    // A listing has one City tracker place at most. When both had one, the kept
+    // listing's stays linked and the other stays up on its own.
+    await run(sql`
+      UPDATE city_tracker_places SET listing_id = CASE
+        WHEN EXISTS (SELECT 1 FROM city_tracker_places WHERE listing_id = ${keepId}) THEN NULL
+        ELSE ${keepId} END
+      WHERE listing_id = ${mergeId}
+    `)
+    await run(sql`UPDATE city_tracker_places SET before_listing_id = ${keepId} WHERE before_listing_id = ${mergeId}`)
 
     // What waits on somebody's page: which listing proved a claim, and the places a change asks for.
     await run(sql`UPDATE directory_person_claims SET proved_by_listing_id = ${keepId} WHERE proved_by_listing_id = ${mergeId}`)

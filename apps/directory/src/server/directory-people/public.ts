@@ -1,15 +1,8 @@
 import { and, eq, inArray, ne, notInArray, sql, type SQL } from "drizzle-orm"
 
-import { cleanCustomValues, customSectionsForDisplay, sectionsForRoles, type CustomSection, type CustomSectionView } from "@/lib/directory/custom-fields"
+import { cleanCustomValues, customSectionsForDisplay, sectionsFor, type CustomSectionView } from "@/lib/directory/custom-fields"
 import { buildUrlHref, menuLinkHref, socialLinkHref } from "@/lib/directory/contact-links"
-import {
-  countedFieldFilters,
-  fieldFilterBoxes,
-  fieldFilterConditions,
-  fieldFilterToken,
-  readDirectoryFieldFilters,
-  type DirectoryFieldFilter,
-} from "@/lib/directory/field-filters"
+import { fieldFilterConditions, readDirectoryFieldFilters, type DirectoryFieldFilter } from "@/lib/directory/field-filters"
 import { cleanListingHours, type ListingHours } from "@/lib/directory/listing-details"
 import { listingShareImageVersion } from "@/lib/directory/listing-share-image"
 import { parseDirectoryNearPoint, type DirectoryNearPoint } from "@/lib/directory/public-search"
@@ -36,6 +29,7 @@ import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { personIsFeatured } from "@/server/directory/featured"
+import { countAnswers, withFieldOwners } from "@/server/directory/field-answers"
 import type { PublicSite, VisitorSite } from "@/server/directory/public"
 import { cachedPublicDirectoryRead } from "@/server/directory/public-cache"
 import { categories, directoryListings, LISTING_CONTENT_TYPE } from "@/server/directory/schema"
@@ -54,10 +48,10 @@ import {
 import { BY_NAME, readPeople, siteNeighbourhoods, type SitePerson } from "@/server/directory-people/people"
 import {
   countPeople,
+  PEOPLE_ANSWERS,
   peopleMatching,
   pickPeople,
   picksOf,
-  withFieldRoles,
   type PeopleFilters,
   type PeopleView,
 } from "@/server/directory-people/public-filters"
@@ -220,64 +214,6 @@ async function countedAreas(
   return areas.map((area) => ({ slug: area.slug, name: area.name, count: counts.get(area.id) ?? 0 }))
 }
 
-/**
- * The site's own fields with their counts. A field's own boxes are counted
- * without that field, so ticking one answer never empties the number beside
- * another. Only somebody holding one of a field's roles counts for it.
- */
-async function countedFields(
-  siteId: string,
-  sections: CustomSection[],
-  filters: PeopleFilters,
-  ticked: readonly string[],
-  view: PeopleView,
-  database: CustomShellDb
-): Promise<DirectoryFieldFilter[]> {
-  const fields = fieldFilterBoxes(sections)
-  if (!fields.length) return []
-  const conditions = filters.fieldConditions ?? []
-  const isOwn = (field: (typeof fields)[number], condition: (typeof conditions)[number]) =>
-    condition.section === field.section && condition.key === field.key
-  const free = fields.filter((field) => !conditions.some((condition) => isOwn(field, condition)))
-  const batches = [free, ...fields.filter((field) => !free.includes(field)).map((field) => [field])].filter((batch) => batch.length)
-  const rolesOf = (field: (typeof fields)[number]) =>
-    sections.find((section) => section.slug === field.section)?.fields.find((each) => each.key === field.key)?.roles
-  const counts = new Map<string, number>()
-  await Promise.all(
-    batches.map(async (batch) => {
-      const where = peopleMatching(
-        siteId,
-        { ...filters, fieldConditions: conditions.filter((condition) => !batch.some((field) => isOwn(field, condition))) },
-        view
-      )
-      const result = await database.execute(sql`
-        select
-          wanted.section as "section",
-          wanted.key as "key",
-          jsonb_typeof("directory_people"."custom_values" -> wanted.section -> wanted.key) as "kind",
-          "directory_people"."custom_values" -> wanted.section ->> wanted.key as "answer",
-          count(*)::int as "count"
-        from directory_people
-        cross join (values ${sql.join(
-          batch.map((field) => sql`(${field.section}::text, ${field.key}::text, ${rolesOf(field)?.join(",") ?? null}::text)`),
-          sql`, `
-        )}) as wanted(section, key, roles)
-        where ${where}
-          and "directory_people"."custom_values" -> wanted.section ->> wanted.key is not null
-          and (wanted.roles is null or exists (
-            select 1 from directory_person_roles held
-            where held.person_id = "directory_people"."id" and held.role_id = any(string_to_array(wanted.roles, ','))
-          ))
-        group by 1, 2, 3, 4`)
-      for (const row of result.rows as { section: string; key: string; kind: string; answer: string; count: number }[]) {
-        if (row.kind === "boolean" && row.answer === "true") counts.set(fieldFilterToken(row.section, row.key), row.count)
-        else if (row.kind === "string") counts.set(fieldFilterToken(row.section, row.key, row.answer), row.count)
-      }
-    })
-  )
-  return countedFieldFilters(fields, (token) => counts.get(token) ?? 0, ticked)
-}
-
 async function categoryBySlug(siteId: string, slug: string, database: CustomShellDb) {
   const [row] = await database
     .select({ id: categories.id, slug: categories.slug, name: categories.name })
@@ -339,14 +275,15 @@ async function readPeoplePageUncached(
   const near = parseDirectoryNearPoint(search.near) ?? undefined
   const ticked = readDirectoryFieldFilters(search.filter)
   // The panel offers the picked role's fields, or with none picked the ones for every role.
-  const offered = sectionsForRoles(sections, role ? [role.id] : [])
+  const offered = sectionsFor(sections, role ? [role.id] : [])
+  const fieldConditions = withFieldOwners(offered, fieldFilterConditions(offered, ticked))
   const filters: PeopleFilters = {
     q: search.q,
     roleId: role?.id,
     areaId: area?.id,
     categoryId: category?.id,
     listingId: listing?.id,
-    fieldConditions: withFieldRoles(offered, fieldFilterConditions(offered, ticked)),
+    fieldConditions,
   }
   const matching = (patch: Partial<PeopleFilters>) => peopleMatching(site.id, { ...filters, ...patch }, view)
   const where = matching({})
@@ -360,7 +297,7 @@ async function readPeoplePageUncached(
     onMap ? countPeople(matching({ onMap: true }), database) : 0,
     rolePage ? [] : countedRoles(roles, matching({ roleId: undefined, fieldConditions: [] }), database),
     countedAreas(areas, matching({ areaId: undefined }), view, database),
-    countedFields(site.id, offered, filters, ticked, view, database),
+    countAnswers(PEOPLE_ANSWERS, offered, fieldConditions, ticked, (conditions) => matching({ fieldConditions: conditions }), database),
     !rolePage && peopleShowGroups(search) ? readGroups(site, roles, view, database, at) : null,
   ])
   const picks = groups
@@ -565,7 +502,7 @@ async function readPersonUncached(site: VisitorSite, person: SitePerson, view: P
   const reason = person.leftReason ?? "none"
   const phoneHref = gone ? "" : menuLinkHref({ id: "phone", type: "phone", label: "", value: person.phone })
   const website = buildUrlHref(person.website)
-  const theirs = sectionsForRoles(sections, person.roles.map((role) => role.id))
+  const theirs = sectionsFor(sections, person.roles.map((role) => role.id))
   const main = person.roles[0]
   const shownPerson: PublicPerson = {
     id: person.id,

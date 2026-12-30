@@ -103,6 +103,8 @@ people show on. `people.md` holds Tyler's rules.
   whole name of two words or more, with the same capitals, only the first
   mention, and only somebody linked to that listing. The saved words don't
   change.
+- **"Opening next"** on a person's page holds the City tracker places they are
+  behind that are still to open (`city-tracker-pages.md`).
 
 ## Reporting a problem
 

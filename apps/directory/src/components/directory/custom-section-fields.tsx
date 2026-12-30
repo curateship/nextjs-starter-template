@@ -28,6 +28,7 @@ import {
   canFilterByType,
   canShowOnCard,
   type CustomField,
+  type CustomFieldForKey,
   type CustomFieldOption,
   type CustomFieldType,
   type CustomSimpleField,
@@ -75,7 +76,7 @@ export function FieldRow({
   index,
   count,
   filterHint,
-  roles,
+  audience,
   disabled,
   onChange,
   onMove,
@@ -90,8 +91,8 @@ export function FieldRow({
    * a property's the Real estate page; an event's and a job's filter nothing.
    */
   filterHint: string | null
-  /** The site's roles, for a person's field: "For" and "Show on the card" (task people/01, Parts 7 and 21). */
-  roles?: { id: string; name: string }[]
+  /** Who the field can be for: "For" and "Show on the card" (task people/01, Parts 7 and 21; city-tracker/01, Part 6). */
+  audience?: FieldAudience
   disabled: boolean
   onChange: (patch: Partial<CustomField>) => void
   onMove: (by: -1 | 1) => void
@@ -196,7 +197,7 @@ export function FieldRow({
         </div>
       ) : null}
 
-      {roles ? <PersonFieldChoices field={field} roles={roles} disabled={disabled} onChange={onChange} /> : null}
+      {audience ? <FieldAudienceChoices field={field} audience={audience} disabled={disabled} onChange={onChange} /> : null}
 
       {field.type === "select" ? (
         <OptionsEditor
@@ -219,46 +220,64 @@ export function FieldRow({
   )
 }
 
-/** Who a person's field is for, every role or the ones ticked, and whether their card shows its answer. */
-function PersonFieldChoices({
+/** The site's roles for a person's field, or its kinds for a City tracker place's. */
+export type FieldAudience = { key: CustomFieldForKey; options: { id: string; name: string }[] }
+
+const AUDIENCE_WORDS: Record<CustomFieldForKey, { every: string; gone: string; card: string }> = {
+  roles: {
+    every: "Every role",
+    gone: "Its role was deleted, so nobody has this field now.",
+    card: "Under the name, on the card of anybody whose main role this is for. A card has room for one answer.",
+  },
+  kinds: {
+    every: "Every kind",
+    gone: "Its kind was deleted, so no place has this field now.",
+    card: "On the first line of the card, for every place this is for. A card has room for one answer.",
+  },
+}
+
+/** Who a field is for, everybody or the ones ticked, and whether the card shows its answer. */
+function FieldAudienceChoices({
   field,
-  roles,
+  audience: { key, options },
   disabled,
   onChange,
 }: {
   field: CustomField
-  roles: { id: string; name: string }[]
+  audience: FieldAudience
   disabled: boolean
   onChange: (patch: Partial<CustomField>) => void
 }) {
-  const known = field.roles?.filter((id) => roles.some((role) => role.id === id)) ?? []
+  const words = AUDIENCE_WORDS[key]
+  const picked = field[key]
+  const known = picked?.filter((id) => options.some((option) => option.id === id)) ?? []
   const id = `custom-field-for-${field.id}`
-  // Every role leaves `roles` out. A list with nobody in it would hide the field from everybody.
-  const setRoles = (next: string[]) => onChange({ roles: next.length ? next : undefined })
+  // Everybody leaves the list out. A list with nobody in it would hide the field from everybody.
+  const setPicked = (next: string[]) => onChange({ [key]: next.length ? next : undefined })
   return (
     <>
       <div className="grid gap-2">
         <Label id={id}>For</Label>
         <div role="group" aria-labelledby={id} className="flex flex-wrap gap-x-4 gap-y-2">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={!field.roles} disabled={disabled || !field.roles} onCheckedChange={() => setRoles([])} />
-            Every role
+            <Checkbox checked={!picked} disabled={disabled || !picked} onCheckedChange={() => setPicked([])} />
+            {words.every}
           </label>
-          {roles.map((role) => (
-            <label key={role.id} className="flex items-center gap-2 text-sm">
+          {options.map((option) => (
+            <label key={option.id} className="flex items-center gap-2 text-sm">
               <Checkbox
-                checked={known.includes(role.id)}
+                checked={known.includes(option.id)}
                 disabled={disabled}
                 onCheckedChange={(checked) =>
-                  setRoles(checked === true ? [...known, role.id] : known.filter((each) => each !== role.id))
+                  setPicked(checked === true ? [...known, option.id] : known.filter((each) => each !== option.id))
                 }
               />
-              {role.name}
+              {option.name}
             </label>
           ))}
         </div>
-        {field.roles && !known.length ? (
-          <p className="text-xs text-destructive">Its role was deleted, so nobody has this field now.</p>
+        {picked && !known.length ? (
+          <p className="text-xs text-destructive">{words.gone}</p>
         ) : null}
       </div>
       {field.type !== "repeater" && canShowOnCard(field.type) ? (
@@ -271,7 +290,7 @@ function PersonFieldChoices({
           />
           <FieldLabel
             htmlFor={`custom-field-card-${field.id}`}
-            hint="Under the name, on the card of anybody whose main role this is for. A card has room for one answer."
+            hint={words.card}
           >
             Show on the card
           </FieldLabel>

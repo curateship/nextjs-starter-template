@@ -372,6 +372,8 @@ of the site"). Filters turns bold while anything in it is on.
 - **Up to three faces and "+4"** show who works there, on the directory and the
   category pages only (Tyler, 29 Dec 2026). A home page row and a map pin have
   none (`people-pages.md`).
+- **"Just opened"** sits with the tags for 30 days after the listing's City
+  tracker place opened, wherever the card is drawn (`city-tracker-pages.md`).
 - **Saving a listing is the bookmark at the bottom right of the photo.** It
   moved there because the rating chip owns the top right. It appears on hover
   on a screen with a mouse and is always there on a touch screen, an iPad

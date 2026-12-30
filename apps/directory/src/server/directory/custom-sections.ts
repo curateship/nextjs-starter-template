@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
 import {
   cardRivals,
   cleanCustomFields,
+  customFieldForKey,
   customKeyFromLabel,
   freeCustomKey,
   isCustomSectionKind,
@@ -24,6 +25,7 @@ import {
   directoryListings,
   type DirectoryCustomSectionRow,
 } from "@/server/directory/schema"
+import { cityTrackerPlaces } from "@/server/city-tracker/schema"
 import { directoryPeople } from "@/server/directory-people/schema"
 import { siteEvents } from "@/server/events/schema"
 import { siteJobs } from "@/server/jobs/schema"
@@ -57,7 +59,7 @@ function toSection(row: DirectoryCustomSectionRow): CustomSection {
     displayOrder: row.displayOrder,
     // Cleaned on the way out as well as in: a row edited straight in the
     // database still only describes fields this app knows how to draw.
-    fields: cleanCustomFields(row.fields, { filterable: kindHasFieldFilters(kind), forRoles: kind === "person" }),
+    fields: cleanCustomFields(row.fields, { filterable: kindHasFieldFilters(kind), forKey: customFieldForKey(kind) }),
   }
 }
 
@@ -90,6 +92,12 @@ function answersOf(kind: CustomSectionKind) {
         table: directoryPeople,
         values: directoryPeople.customValues,
         onSite: (workspaceId: string) => eq(directoryPeople.workspaceId, workspaceId),
+      }
+    case "tracker":
+      return {
+        table: cityTrackerPlaces,
+        values: cityTrackerPlaces.customValues,
+        onSite: (workspaceId: string) => eq(cityTrackerPlaces.workspaceId, workspaceId),
       }
     case "event":
       return {
@@ -248,12 +256,10 @@ export async function updateCustomSection(
   if (input.fields !== undefined) {
     const current = await findCustomSection(workspaceId, id, database)
     if (!current) throw new Error("That section no longer exists.")
-    const fields = cleanCustomFields(input.fields, {
-      filterable: kindHasFieldFilters(current.kind),
-      forRoles: current.kind === "person",
-    })
-    // A person's card has room for one answer, and the one saved last has it.
-    values.fields = current.kind === "person" ? oneToACard(fields) : fields
+    const forKey = customFieldForKey(current.kind)
+    const fields = cleanCustomFields(input.fields, { filterable: kindHasFieldFilters(current.kind), forKey })
+    // A card has room for one answer, and the one saved last has it.
+    values.fields = forKey ? oneToACard(fields) : fields
   }
 
   const row = await database.transaction(async (tx) => {
@@ -267,7 +273,7 @@ export async function updateCustomSection(
         )
       )
       .returning()
-    if (saved?.kind === "person" && input.fields !== undefined) await takeOffCards(workspaceId, toSection(saved), tx)
+    if (saved && input.fields !== undefined) await takeOffCards(workspaceId, toSection(saved), tx)
     return saved
   })
 
@@ -280,7 +286,7 @@ export async function updateCustomSection(
 async function takeOffCards(workspaceId: string, saved: CustomSection, tx: CustomShellDb) {
   const shown = saved.fields.filter((field) => field.type !== "repeater" && field.card)
   if (!shown.length) return
-  for (const other of await listCustomSections(workspaceId, tx, "person")) {
+  for (const other of await listCustomSections(workspaceId, tx, saved.kind)) {
     if (other.id === saved.id || !other.fields.some((field) => cardRivals(field, shown).length && field.type !== "repeater" && field.card)) continue
     await tx
       .update(directoryCustomSections)

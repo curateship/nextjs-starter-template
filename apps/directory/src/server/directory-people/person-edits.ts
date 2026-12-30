@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm"
 
-import { sectionsForRoles, type CustomFieldValue, type CustomSection } from "@/lib/directory/custom-fields"
+import { sectionsFor, type CustomFieldValue, type CustomSection } from "@/lib/directory/custom-fields"
 import { readListingStatus } from "@/lib/directory/listing-status"
 import type { EditRequestStatus } from "@/lib/directory/review-status"
 import { cleanOtherNames, PERSON_PLACES_MAX, personName } from "@/lib/directory-people/person-fields"
@@ -52,7 +52,7 @@ export async function ownerChoicesFor(person: Pick<SitePerson, "workspaceId" | "
     listCustomSections(person.workspaceId, database, "person"),
     siteNeighbourhoods(person.workspaceId, database),
   ])
-  return { fields: sectionsForRoles(sections, person.roles.map((role) => role.id)), neighbourhoods }
+  return { fields: sectionsFor(sections, person.roles.map((role) => role.id)), neighbourhoods }
 }
 
 /**

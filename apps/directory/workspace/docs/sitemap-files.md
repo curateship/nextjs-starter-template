@@ -1,18 +1,19 @@
-# Sitemap files for a site of thousands of listings, events, jobs, posts, properties or people
+# Sitemap files for a site of thousands of listings, events, jobs, posts, properties, people or places
 
 ## Completed behavior
 
 - A site with anything published in its listings, events, jobs, posts,
-  properties or people serves a sitemap index at `/sitemap.xml` rather than one flat file. The shell owns
+  properties, people or City tracker places serves a sitemap index at `/sitemap.xml` rather than one flat file. The shell owns
   that switch. The repo's `docs/shell/public-files.md` describes it, and this
   file covers only the numbered files CMS itself serves.
-- Six kinds of record come in numbered files, 5,000 addresses each:
+- Seven kinds of record come in numbered files, 5,000 addresses each:
   - listings at `/directory-sitemaps/0`, `/directory-sitemaps/1` and so on;
   - events at `/event-sitemaps/0` and on;
   - jobs at `/job-sitemaps/0` and on;
   - posts at `/post-sitemaps/0` and on;
   - properties at `/real-estate-sitemaps/0` and on;
-  - people at `/people-sitemaps/0` and on.
+  - people at `/people-sitemaps/0` and on;
+  - City tracker places at `/city-tracker-sitemaps/0` and on.
 - The ceiling is 50,000 addresses per file, so 5,000 leaves room for a long
   address and never gets near the 50MB limit either.
 - Categories, festivals, the pages for a kind or a series of posts, a role's
@@ -46,6 +47,10 @@
   while the People page is not open to everyone. A draft is never in any file. A
   role's page is in the flat part only while 3 published people hold the role
   (`people-pages.md`).
+- **City tracker places:** every published place, the ones that opened or closed
+  long ago included, and none while the City tracker page is not open to
+  everyone. A status's, a kind's, a month's and a year's page is in the flat
+  part only with 3 places on it (`city-tracker-pages.md`).
 
 ## Repeating events
 

@@ -90,8 +90,8 @@ export function PeopleFiltersPanel({
   )
 }
 
-/** Chips of which one at most is on, each with its number. "Any" is the absence of the filter. */
-function OneOf({
+/** Chips of which one at most is on, each with its number. "Any" is the absence of the filter. City tracker's panel uses it too. */
+export function OneOf({
   heading,
   options,
   value,

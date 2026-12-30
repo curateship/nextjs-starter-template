@@ -481,6 +481,9 @@ and Views ("move these back into the 3 dot dropdown"), and Where it appears.
   4. The folding cards: one for each of the site's own sections, then People,
      then Claims and reports. The People card links somebody, makes a new one,
      and sets their order here (`people-dashboard.md`).
+- **Closing a listing** can put it on City tracker, and so can a "Closed for
+  good" report (`city-tracker-dashboard.md`). Deleting one leaves its place up,
+  and the question says so.
 - **The header** has the name and what the place is, such as "Portuguese ·
   Dovercourt Village": the primary category, then the category under the one
   the site picked in Settings → Directory → Listing pages. A click on the name

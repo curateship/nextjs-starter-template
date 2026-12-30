@@ -131,11 +131,12 @@ describe("a saved list", () => {
       items: [],
       properties: [],
       people: [],
+      places: [],
     }
     await draw(<SavedListings initial={[list]} mail={[]} directoryOn />)
     await click("Delete Homes near the park")
     expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Delete "Homes near the park"?')
-    expect(text()).toContain("The listings, properties and people themselves are not changed.")
+    expect(text()).toContain("Whatever was saved in it is not changed.")
   })
 })
 
@@ -197,7 +198,7 @@ const type = (id: string, value: string) =>
 describe("a shared saved list (task polish/38, Parts 17 and 20)", () => {
   const list = {
     id: "l1", name: "Date night", isPublic: true, siteId: "s1", siteName: "Alpha", siteUrl: "http://site.test",
-    profileUrl: "http://site.test/@sam", items: [], properties: [], people: [],
+    profileUrl: "http://site.test/@sam", items: [], properties: [], people: [], places: [],
   } as SavedCollection
 
   it("says Copied once its link is on the clipboard", async () => {

@@ -3,7 +3,7 @@
 These forms take something from a visitor or an owner: Add your listing,
 Suggest an event, the claim window ("Is this your business?"), Message the
 owner, Report a problem, an owner's event form on My listings, the Apply form
-on a job's page, Suggest a person, "Is this you?", Message on a person's page, an
+on a job's page, Suggest a person, Send a tip, "Is this you?", Message on a person's page, an
 event's sign-up box, Claim this deal, and the email under
 an award's ballot. They behave alike.
 
@@ -36,7 +36,7 @@ an award's ballot. They behave alike.
 - **A window starts empty each time it opens.** The claim, message, report
   and Suggest an event windows forget what was typed when they are cancelled.
 - **Cancel on a page asks first** once something has been typed, on Add your
-  listing, Suggest a person and the Suggest an event page: "Leave this form?" with Keep
+  listing, Suggest a person, Send a tip and the Suggest an event page: "Leave this form?" with Keep
   editing and Leave. An empty form just leaves. A window asks the same through
   its own "Discard changes" question.
 - **No message pops up when a form works**, by the app's rule

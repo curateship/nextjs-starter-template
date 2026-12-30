@@ -1,3 +1,4 @@
+import { trackerShareImagePath } from "@/lib/city-tracker/tracker-share-image"
 import type { RescheduledFrom, ScheduleStatus } from "@/lib/events/schedule-status"
 import {
   LISTING_SHARE_IMAGE_HEIGHT,
@@ -169,6 +170,16 @@ export function personPageShareImage(input: { siteUrl: string; slug: string; ver
   }
 }
 
+/** The drawn card with a City tracker place's photo or icon on it (task city-tracker/01, Part 44). */
+export function trackerPageShareImage(input: { siteUrl: string; slug: string; version: string }): DirectoryHeadImage {
+  return {
+    url: new URL(trackerShareImagePath(input.slug, input.version), input.siteUrl).toString(),
+    type: LISTING_SHARE_IMAGE_TYPE,
+    width: LISTING_SHARE_IMAGE_WIDTH,
+    height: LISTING_SHARE_IMAGE_HEIGHT,
+  }
+}
+
 /** The meta tags a public page adds, in the shape a route's `head` wants. */
 export function directoryHead(
   title: string,
@@ -181,7 +192,7 @@ export function directoryHead(
       {
         rel: "alternate",
         type: "application/rss+xml",
-        title: "New listings, posts, events, festivals, jobs, properties and people",
+        title: "New listings, posts, events, festivals, jobs, properties, people and City tracker places",
         href: "/feed.xml",
       },
     ],
@@ -220,6 +231,11 @@ export function directoryHead(
         : []),
     ],
   }
+}
+
+/** The same head, with search engines asked not to list the page while it holds too little. Its links still count. */
+export function orNotListed<Head extends ReturnType<typeof directoryHead>>(listed: boolean, head: Head) {
+  return listed ? head : { ...head, meta: [...head.meta, { name: "robots", content: "noindex, follow" }] }
 }
 
 /** An absolute address on this site, for anything a search engine reads. */
@@ -642,6 +658,37 @@ export function personJsonLd(input: {
     ...(input.photo ? { image: input.photo } : {}),
     ...(sameAs.length ? { sameAs } : {}),
     ...(worksFor.length ? { worksFor } : {}),
+  }
+}
+
+/**
+ * What a search engine is told about a City tracker place (task
+ * city-tracker/01, Part 8).
+ *
+ * It is a plain `Place` and not Google's `LocalBusiness`. That one is for a
+ * business somebody can visit, with its hours and its reviews, and Google
+ * calls a page marked up as something it isn't misleading (its local business
+ * and general guides, read 30 Dec 2026). A condo going up, a park and a shop
+ * that has closed are none of those.
+ */
+export function trackerPlaceJsonLd(input: {
+  siteUrl: string
+  slug: string
+  name: string
+  description: string
+  address: string
+  photo: string
+  website: string
+}): JsonLdNode {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Place",
+    name: input.name,
+    url: siteUrlFor(input.siteUrl, `/city-tracker/${input.slug}`),
+    description: input.description,
+    ...(input.address ? { address: input.address } : {}),
+    ...(input.photo ? { image: input.photo } : {}),
+    ...(input.website ? { sameAs: [input.website] } : {}),
   }
 }
 

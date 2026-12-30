@@ -8,6 +8,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { TrackerPhoto } from "@/components/city-tracker/tracker-photo"
 import { BrowseDirectoryButton } from "@/components/directory/browse-directory-button"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { PersonPhoto } from "@/components/directory-people/person-photo"
@@ -36,6 +37,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
+import { removePlaceFromSaved } from "@/lib/api/city-tracker/saves"
 import {
   deleteMySavedList,
   getSaveErrorMessage,
@@ -45,9 +47,11 @@ import {
   type SavedCollection,
   type SavedPerson,
   type SavedProperty,
+  type SavedTrackerPlace,
 } from "@/lib/api/directory/saves"
 import { removePersonFromSaved } from "@/lib/api/directory-people/saves"
 import { removePropertyFromSaved, type SiteRealEstateMail } from "@/lib/api/real-estate/saves"
+import { listOfWords } from "@/lib/directory/awards"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLastValue } from "@/lib/hooks/use-last-value"
@@ -172,7 +176,10 @@ export function SavedListings({
                     {collection.people.length
                       ? `, ${collection.people.length} ${collection.people.length === 1 ? "person" : "people"}`
                       : ""}
-                    {/* A public list shows its listings, and never its properties or people. */}
+                    {collection.places.length
+                      ? `, ${collection.places.length} City tracker ${collection.places.length === 1 ? "place" : "places"}`
+                      : ""}
+                    {/* A public list shows its listings, and nothing else in it. */}
                     {collection.isPublic ? staysOffProfile(collection) : ""}
                   </CardDescription>
                 </div>
@@ -227,7 +234,7 @@ export function SavedListings({
                 </div>
               </CardHeader>
               <CardContent>
-                {collection.items.length || collection.properties.length || collection.people.length ? (
+                {collection.items.length || collection.properties.length || collection.people.length || collection.places.length ? (
                   <ul className="divide-y">
                     {collection.items.map((item) => (
                       <li
@@ -354,6 +361,30 @@ export function SavedListings({
                         }
                       />
                     ))}
+                    {collection.places.map((item) => (
+                      <SavedPlaceRow
+                        key={item.id}
+                        item={item}
+                        listName={collection.name}
+                        busy={busy}
+                        onRemove={() =>
+                          void run(async () => {
+                            await removePlaceFromSaved({
+                              workspaceId: collection.siteId,
+                              collectionId: collection.id,
+                              trackerPlaceId: item.id,
+                            })
+                            setCollections((current) =>
+                              current.map((row) =>
+                                row.id === collection.id
+                                  ? { ...row, places: row.places.filter((saved) => saved.id !== item.id) }
+                                  : row
+                              )
+                            )
+                          })
+                        }
+                      />
+                    ))}
                   </ul>
                 ) : (
                   <p className="py-4 text-sm text-muted-foreground">
@@ -394,7 +425,7 @@ export function SavedListings({
           if (!open) setDeleting(null)
         }}
         title={<WrappedTitle>Delete {lastDeleting ? quoteOneLine(lastDeleting.name) : "this saved list"}?</WrappedTitle>}
-        description="The list and everything saved in it will be removed. The listings, properties and people themselves are not changed."
+        description="The list and everything saved in it will be removed. Whatever was saved in it is not changed."
         confirmLabel="Delete saved list"
         loading={busy}
         onConfirm={() =>
@@ -472,10 +503,53 @@ function SavedPropertyRow({
 }
 
 /** ". Properties and people stay off your profile.", naming only what this list holds. */
-function staysOffProfile({ properties, people }: SavedCollection): string {
-  if (properties.length && people.length) return ". Properties and people stay off your profile."
-  if (properties.length) return ". Properties stay off your profile."
-  return people.length ? ". People stay off your profile." : ""
+function staysOffProfile({ properties, people, places }: SavedCollection): string {
+  const names = [
+    properties.length ? "properties" : "",
+    people.length ? "people" : "",
+    places.length ? "City tracker places" : "",
+  ].filter(Boolean)
+  if (!names.length) return ""
+  const words = listOfWords(names)
+  return `. ${words.charAt(0).toUpperCase()}${words.slice(1)} stay off your profile.`
+}
+
+/** A saved City tracker place (task city-tracker/01, Part 46), saying how it stands today. */
+function SavedPlaceRow({
+  item,
+  listName,
+  busy,
+  onRemove,
+}: {
+  item: SavedTrackerPlace
+  listName: string
+  busy: boolean
+  onRemove: () => void
+}) {
+  return (
+    <li className="flex min-h-12 items-center gap-3 py-2">
+      <a
+        href={item.url}
+        className={`-my-1 flex min-w-0 flex-1 items-center gap-3 rounded-md py-1 hover:bg-accent/40 ${focusRing}`}
+      >
+        <TrackerPhoto place={item.place} sizes="40px" iconClassName="size-5" className="size-10 rounded-md" />
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate text-sm font-medium">{item.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{item.line}</span>
+        </span>
+      </a>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        disabled={busy}
+        aria-label={`Remove ${item.name} from ${listName}`}
+        onClick={onRemove}
+      >
+        <Trash2Icon />
+      </Button>
+    </li>
+  )
 }
 
 /**

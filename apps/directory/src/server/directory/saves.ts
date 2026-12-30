@@ -1,10 +1,15 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
+import { standingLabel, type TrackerFace } from "@/lib/city-tracker/tracker-fields"
+import { standingDateText } from "@/lib/city-tracker/tracker-timeline"
 import { cleanContactLinks } from "@/lib/directory/contact-links"
 import type { ListingTypeColor } from "@/lib/directory/listing-types"
 import { LEFT_REASON_PAGE_WORDS, personFullName, type PhotoFocus } from "@/lib/directory-people/person-fields"
 import { endedWordsFor, priceText, shownAddressText } from "@/lib/real-estate/real-estate-fields"
 import { now, uuid } from "@/server/auth/security"
+import { placesByIds } from "@/server/city-tracker/places"
+import { cityTrackerPlaces } from "@/server/city-tracker/schema"
+import { trackerToday } from "@/server/city-tracker/status-now"
 import { db, type CustomShellDb } from "@/server/db"
 import {
   directoryListings,
@@ -26,19 +31,21 @@ import { siteRealEstate } from "@/server/real-estate/schema"
 
 /**
  * What one saved item holds: one of the site's listings, a property (task
- * real-estate/01, Part 39) or a person (task people/01, Part 37).
- * `server/real-estate/saves.ts` and `server/directory-people/saves.ts` check
- * theirs and call the three `...Of`, `...Subject...` and `...Holding`
- * functions below with one.
+ * real-estate/01, Part 39), a person (task people/01, Part 37) or a City
+ * tracker place (task city-tracker/01, Part 46). Each has a `saves.ts` of its
+ * own that checks it and calls the three `...Of`, `...Subject...` and
+ * `...Holding` functions below with one.
  */
-export type SaveSubject = { listingId: string } | { propertyId: string } | { personId: string }
+export type SaveSubject = { listingId: string } | { propertyId: string } | { personId: string } | { trackerPlaceId: string }
 
 const itemHolds = (subject: SaveSubject) =>
   "propertyId" in subject
     ? eq(directorySaveItems.propertyId, subject.propertyId)
     : "personId" in subject
       ? eq(directorySaveItems.personId, subject.personId)
-      : eq(directorySaveItems.listingId, subject.listingId)
+      : "trackerPlaceId" in subject
+        ? eq(directorySaveItems.trackerPlaceId, subject.trackerPlaceId)
+        : eq(directorySaveItems.listingId, subject.listingId)
 
 export type SaveCollectionState = {
   id: string
@@ -98,6 +105,22 @@ export type SavedPerson = {
   savedAt: Date
 }
 
+/**
+ * A saved City tracker place, saying how it stands today. One that is
+ * unpublished drops out and comes back with its page. Only its owner and an
+ * admin ever see it: a public profile leaves places out.
+ */
+export type SavedTrackerPlace = {
+  id: string
+  name: string
+  /** Its page on its own site. */
+  url: string
+  place: TrackerFace
+  /** "Opening soon · Opening March 2027". */
+  line: string
+  savedAt: Date
+}
+
 export type SavedCollection = {
   id: string
   name: string
@@ -110,6 +133,7 @@ export type SavedCollection = {
   items: SavedListing[]
   properties: SavedProperty[]
   people: SavedPerson[]
+  places: SavedTrackerPlace[]
 }
 
 export type PublicSavedCollection = {
@@ -244,8 +268,8 @@ export async function saveStateOf(
 }
 
 /**
- * Which of these listings, properties and people are in any of this account's lists on
- * this site. For the bookmarks on a public page, which ask once it has drawn.
+ * Which of these listings, properties, people and City tracker places are in
+ * any of this account's lists on this site. For the bookmarks on a public page, which ask once it has drawn.
  */
 export async function savedAmong(
   workspaceId: string,
@@ -259,6 +283,7 @@ export async function savedAmong(
       listingId: directorySaveItems.listingId,
       propertyId: directorySaveItems.propertyId,
       personId: directorySaveItems.personId,
+      trackerPlaceId: directorySaveItems.trackerPlaceId,
     })
     .from(directorySaveItems)
     .where(
@@ -268,11 +293,12 @@ export async function savedAmong(
         or(
           inArray(directorySaveItems.listingId, ids),
           inArray(directorySaveItems.propertyId, ids),
-          inArray(directorySaveItems.personId, ids)
+          inArray(directorySaveItems.personId, ids),
+          inArray(directorySaveItems.trackerPlaceId, ids)
         )
       )
     )
-  return [...new Set(rows.map((row) => row.listingId ?? row.propertyId ?? row.personId!))]
+  return [...new Set(rows.map((row) => row.listingId ?? row.propertyId ?? row.personId ?? row.trackerPlaceId!))]
 }
 
 /** Add or remove one listing. Every id is checked against the account and site. */
@@ -512,6 +538,55 @@ async function savedPeopleIn(siteUrls: ReadonlyMap<string, string>, database: Cu
   return found
 }
 
+/** The City tracker places in these lists, newest save first, each as it stands on its own site's day. */
+async function savedPlacesIn(siteUrls: ReadonlyMap<string, string>, database: CustomShellDb): Promise<Map<string, SavedTrackerPlace[]>> {
+  const found = new Map<string, SavedTrackerPlace[]>()
+  if (siteUrls.size === 0) return found
+  const rows = await database
+    .select({
+      collectionId: directorySaveItems.collectionId,
+      siteId: directorySaveItems.workspaceId,
+      placeId: cityTrackerPlaces.id,
+      savedAt: directorySaveItems.createdAt,
+    })
+    .from(directorySaveItems)
+    .innerJoin(
+      cityTrackerPlaces,
+      and(
+        eq(cityTrackerPlaces.id, directorySaveItems.trackerPlaceId),
+        eq(cityTrackerPlaces.workspaceId, directorySaveItems.workspaceId),
+        eq(cityTrackerPlaces.state, "published")
+      )
+    )
+    .where(inArray(directorySaveItems.collectionId, [...siteUrls.keys()]))
+    .orderBy(desc(directorySaveItems.createdAt), asc(directorySaveItems.id))
+  const sites = [...new Set(rows.map((row) => row.siteId))]
+  const read = await Promise.all(
+    sites.map(async (siteId) => {
+      const today = await trackerToday(siteId, database)
+      const ids = [...new Set(rows.filter((row) => row.siteId === siteId).map((row) => row.placeId))]
+      return (await placesByIds(siteId, ids, today, database)).map((place) => ({ place, today }))
+    })
+  )
+  const byId = new Map(read.flat().map((each) => [each.place.id, each]))
+  for (const { collectionId, placeId, savedAt } of rows) {
+    const at = byId.get(placeId)
+    if (!at) continue
+    const { id, name, slug, status, photo, photoFocus, kind } = at.place
+    const list = found.get(collectionId) ?? []
+    list.push({
+      id,
+      name,
+      url: `${siteUrls.get(collectionId)}/city-tracker/${slug}`,
+      place: { status, photo, photoFocus, kind: kind && { icon: kind.icon } },
+      line: [standingLabel(at.place), standingDateText(at.place, at.today)].filter(Boolean).join(" · "),
+      savedAt,
+    })
+    found.set(collectionId, list)
+  }
+  return found
+}
+
 /** All saved folders for an account, grouped by site by the caller. */
 export async function savedCollectionsForUser(
   userId: string,
@@ -579,6 +654,7 @@ export async function savedCollectionsForUser(
         items: [],
         properties: [],
         people: [],
+        places: [],
       }
       collections.set(row.collectionId, collection)
     }
@@ -595,10 +671,15 @@ export async function savedCollectionsForUser(
     }
   }
   const urls = new Map([...collections.values()].map((collection) => [collection.id, collection.siteUrl]))
-  const [properties, people] = await Promise.all([savedPropertiesIn(urls, database), savedPeopleIn(urls, database)])
+  const [properties, people, places] = await Promise.all([
+    savedPropertiesIn(urls, database),
+    savedPeopleIn(urls, database),
+    savedPlacesIn(urls, database),
+  ])
   for (const collection of collections.values()) {
     collection.properties = properties.get(collection.id) ?? []
     collection.people = people.get(collection.id) ?? []
+    collection.places = places.get(collection.id) ?? []
   }
   return [...collections.values()]
 }
@@ -857,8 +938,8 @@ export async function savedCollectionPageForWorkspace(
     if (searchFilter) filters.push(searchFilter)
   }
   const where = and(...filters)
-  // What the opened list shows: its published listings, its properties that are up or ended, and its people with a page.
-  const itemCount = sql<number>`(count(${directoryListings.id}) + count(${siteRealEstate.id}) + count(${directoryPeople.id}))::int`
+  // What the opened list shows: its published listings and places, its properties that are up or ended, and its people with a page.
+  const itemCount = sql<number>`(count(${directoryListings.id}) + count(${siteRealEstate.id}) + count(${directoryPeople.id}) + count(${cityTrackerPlaces.id}))::int`
   const order = options.direction === "desc" ? desc : asc
   const column = {
     name: directorySaveCollections.name,
@@ -912,6 +993,14 @@ export async function savedCollectionPageForWorkspace(
           eq(directoryPeople.id, directorySaveItems.personId),
           eq(directoryPeople.workspaceId, workspaceId),
           inArray(directoryPeople.status, ["published", "left"])
+        )
+      )
+      .leftJoin(
+        cityTrackerPlaces,
+        and(
+          eq(cityTrackerPlaces.id, directorySaveItems.trackerPlaceId),
+          eq(cityTrackerPlaces.workspaceId, workspaceId),
+          eq(cityTrackerPlaces.state, "published")
         )
       )
       .where(where)
@@ -1019,6 +1108,7 @@ export async function savedCollectionForWorkspace(
         items: [],
         properties: [],
         people: [],
+        places: [],
       }
       collections.set(row.collectionId, collection)
     }
@@ -1037,9 +1127,14 @@ export async function savedCollectionForWorkspace(
   const collection = collections.get(collectionId)
   if (!collection) return null
   const urls = new Map([[collection.id, collection.siteUrl]])
-  const [properties, people] = await Promise.all([savedPropertiesIn(urls, database), savedPeopleIn(urls, database)])
+  const [properties, people, places] = await Promise.all([
+    savedPropertiesIn(urls, database),
+    savedPeopleIn(urls, database),
+    savedPlacesIn(urls, database),
+  ])
   collection.properties = properties.get(collection.id) ?? []
   collection.people = people.get(collection.id) ?? []
+  collection.places = places.get(collection.id) ?? []
   return collection
 }
 

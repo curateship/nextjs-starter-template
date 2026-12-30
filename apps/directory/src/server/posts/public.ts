@@ -17,6 +17,7 @@ import type { SitemapChunkFile, SitemapEntry } from "@/server/app-options"
 import { now } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
+import { trackerIsPublic, withJustOpened } from "@/server/city-tracker/public-lists"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import {
   publicListingCardsByIds,
@@ -241,7 +242,9 @@ export async function drawPostPage(
   // everyone the cards are left out rather than pointing at a closed door.
   const [listingCards, around, mostRead, moreToRead] = await Promise.all([
     directoryVisibility === "everyone"
-      ? publicListingCardsByIds(site.id, postDocumentListingIds(source.body), database)
+      ? publicListingCardsByIds(site.id, postDocumentListingIds(source.body), database).then(async (cards) =>
+          withJustOpened(site.id, cards, await trackerIsPublic(site.id, database), database)
+        )
       : [],
     postsAround(site.id, { ...source, publishedAt }, database),
     settings.extras.mostRead ? mostReadPosts(site.id, source.id, database, at) : [],

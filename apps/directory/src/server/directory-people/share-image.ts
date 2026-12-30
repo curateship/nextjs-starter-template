@@ -22,7 +22,7 @@ const MAX_PHOTO_BYTES = 25_000_000
 const MAX_PHOTO_PIXELS = 50_000_000
 
 /** Reads one of this app's own stored files. Any other address answers null, so this can never fetch for somebody. */
-async function readStoredPhoto(url: string): Promise<Uint8Array | null> {
+export async function readStoredPhoto(url: string): Promise<Uint8Array | null> {
   const path = await storagePathForUrl(url)
   if (!path) return null
   const object = await getFromR2(path)

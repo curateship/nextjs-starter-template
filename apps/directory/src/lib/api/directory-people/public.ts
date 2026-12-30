@@ -7,8 +7,11 @@ import { RECENT_PEOPLE_KEPT } from "@/lib/directory-people/people-browser-list"
 import type { PersonEvents } from "@/lib/directory-people/person-elsewhere"
 import type { PersonClaimDoor } from "@/lib/directory-people/person-owner"
 import { wallClockAt } from "@/lib/events/event-time"
+import type { TrackerCardList } from "@/lib/city-tracker/tracker-card"
 import { findCurrentUser } from "@/server/auth/security"
 import { getHumanCheckSiteKey } from "@/server/auth/turnstile"
+import { trackerAccessFor } from "@/server/city-tracker/access"
+import { openingNextFor } from "@/server/city-tracker/public-lists"
 import { peopleCardsByIds } from "@/server/directory-people/cards"
 import { personClaimDoor } from "@/server/directory-people/claims"
 import { eventsOfPerson } from "@/server/directory-people/event-people"
@@ -101,6 +104,8 @@ export type PersonPageLoad = PublicPersonPage & {
   events: PersonEvents | null
   /** Empty while the Posts page is. */
   posts: PublicPostCard[]
+  /** "Opening next": their City tracker places still to open, or null while that page is closed to this visitor. */
+  openingNext: TrackerCardList | null
   /** "Is this you?", or null while the site takes no claims and for somebody who passed away. */
   claim: PersonClaimDoor | null
   /** "Message Anna" shows (Part 54). It never says who reads it. */
@@ -115,21 +120,24 @@ const readPersonFn = createServerFn({ method: "GET" })
     const page = open && (await readPublicPerson(open.site, data.slug, open.view))
     if (!page) return null
     const { site } = open
-    const [eventsOpen, postsOpen] = await Promise.all([
+    const [eventsOpen, postsOpen, trackerOpen] = await Promise.all([
       eventsAccessFor(site.id, someoneIsSignedIn),
       postsAccessFor(site.id, someoneIsSignedIn),
+      trackerAccessFor(site.id, someoneIsSignedIn),
     ])
     const { id, left } = page.person
     const reader = await findCurrentUser().catch(() => null)
     const takesClaims = left?.reason !== "passed" && (await directorySettingsFor(site.id)).claimsEnabled
     // After the page's cache: what is upcoming changes with the clock, and the rest with who is reading.
-    const [claim, takesMessages, events, posts] = await Promise.all([
+    const [claim, takesMessages, events, posts, openingNext] = await Promise.all([
       takesClaims ? personClaimDoor(site.id, id, reader?.id ?? null) : null,
       personTakesMessages(site.id, id),
       eventsOpen ? eventsOfPerson(site.id, id, wallClockAt(page.timeZone, new Date())) : null,
       postsOpen ? postsAboutPerson(site.id, id) : [],
+      // Somebody off the lists has nothing coming.
+      trackerOpen && !left ? openingNextFor(site.id, id) : null,
     ])
-    return { ...page, events, posts, claim, takesMessages, humanCheckSiteKey: takesMessages ? getHumanCheckSiteKey() : null }
+    return { ...page, events, posts, openingNext, claim, takesMessages, humanCheckSiteKey: takesMessages ? getHumanCheckSiteKey() : null }
   })
 
 /** One person by their address, or null: no such address, a draft and a closed People page all answer the same. */

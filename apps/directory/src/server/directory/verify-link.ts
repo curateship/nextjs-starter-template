@@ -4,8 +4,10 @@ import {
   tellAdminsAboutClaim,
   tellAdminsAboutPerson,
   tellAdminsAboutSubmission,
+  tellAdminsAboutTip,
 } from "@/server/directory/notify"
 import { listOfWords } from "@/lib/directory/awards"
+import { verifyTip } from "@/server/city-tracker/tips"
 import { confirmBallot } from "@/server/directory/awards"
 import { verifyClaim } from "@/server/directory/claims"
 import {
@@ -19,7 +21,7 @@ import { confirmPostedRealEstate, manageUrlFor } from "@/server/real-estate/subm
 
 /**
  * The link at the bottom of a "confirm your email" message: a submission, a
- * claim, a readers' choice ballot, a property, or a person.
+ * claim, a readers' choice ballot, a property, a person, or a City tracker tip.
  *
  * No sign-in and no origin check, and both on purpose: this is opened from
  * inside a mail client, often by somebody who has never had an account here.
@@ -34,7 +36,7 @@ import { confirmPostedRealEstate, manageUrlFor } from "@/server/real-estate/subm
 /** For one an admin has already answered: it is no longer waiting. */
 const ALREADY_CONFIRMED = "Your email address was confirmed the first time you opened this link. There is nothing more to do."
 
-const KINDS = ["submission", "claim", "vote", "property", "person-claim", "person-suggestion"]
+const KINDS = ["submission", "claim", "vote", "property", "person-claim", "person-suggestion", "tip"]
 
 export async function handleDirectoryVerifyRequest(
   request: Request
@@ -55,6 +57,7 @@ export async function handleDirectoryVerifyRequest(
   if (kind === "property") return propertyLinkPage(token)
   if (kind === "person-claim") return personClaimLinkPage(token)
   if (kind === "person-suggestion") return personSuggestionLinkPage(token)
+  if (kind === "tip") return tipLinkPage(token)
 
   if (kind === "submission") {
     const result = await verifySubmission(token, db)
@@ -182,6 +185,33 @@ async function personSuggestionLinkPage(token: string): Promise<Response> {
       return page("That link has run out", "Links last three days. Send the form again and we will email you a fresh one.", 410, {
         label: "Suggest a person",
         href: "/add-person",
+      })
+    case "unknown":
+      return unknownLink()
+  }
+}
+
+/** The link from Send a tip (`city-tracker-dashboard.md`). Only now does it reach the admins. */
+async function tipLinkPage(token: string): Promise<Response> {
+  const result = await verifyTip(token, db)
+  switch (result.outcome) {
+    case "verified":
+      await tellAdminsAboutTip(result.siteId, result.name)
+      return page(
+        "Thanks, that is confirmed",
+        `We have your tip about ${result.name}. Somebody reads each one by hand, and you will hear by email whether it was used.`,
+        200
+      )
+    case "already":
+      return page(
+        "That is already confirmed",
+        result.waiting ? "There is nothing more to do. Your tip is waiting to be read." : ALREADY_CONFIRMED,
+        200
+      )
+    case "expired":
+      return page("That link has run out", "Links last three days. Send the form again and we will email you a fresh one.", 410, {
+        label: "Send a tip",
+        href: "/send-a-tip",
       })
     case "unknown":
       return unknownLink()

@@ -4,7 +4,7 @@ A visitor who spots something wrong on a listing can tell the site. They pick
 what is wrong, add a line about it, and it lands in an admin queue. The listing
 does not change, and nothing the visitor wrote is ever shown to the public.
 
-Events, deals, jobs, properties and people have the same link, feeding the same queue.
+Events, deals, jobs, properties, people and City tracker places have the same link, feeding the same queue.
 "Reporting a problem on an event" in `events.md`, "Report a problem on a deal"
 in `promotions.md`, "Reporting a job" in `jobs.md`, "Report a problem" in
 `real-estate-property-page.md` and "Reporting a problem" in `people-pages.md` cover what is different about them: their
@@ -99,7 +99,8 @@ address, so a filtered view can be reloaded or handed to somebody else.
 Each row shows the listing or event, the first line of the note, whether it is
 a listing, an event, a deal, a job or a property, the reason, the status and the
 date. The Kind filter narrows the list to listings, events, deals
-(`?kind=promotion`), jobs (`?kind=job`), properties (`?kind=property`) or people (`?kind=person`).
+(`?kind=promotion`), jobs (`?kind=job`), properties (`?kind=property`),
+people (`?kind=person`) or City tracker places (`?kind=tracker`).
 Opening a row shows the whole note,
 the reporter's email if they left one, a button to edit the listing or event
 and a button to see the public page.
@@ -140,3 +141,10 @@ Deleting a listing deletes its reports, and deleting an event deletes its
 reports. Deleting a site deletes all of its reports. Both are foreign keys in the database rather than checks the app has to
 remember, because a report about a page that no longer exists is a row nobody
 can act on.
+
+## City tracker
+
+A report that a listing has closed for good can be answered with "Close the
+listing". A report on a place that says "It hasn't closed" also
+comes first under Needs you on Admin → City tracker
+(`city-tracker-dashboard.md`).

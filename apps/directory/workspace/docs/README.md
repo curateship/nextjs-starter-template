@@ -133,6 +133,13 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   person's page, and every other page people show on.
 - `people-claims.md`: "Is this you?", changing your own page, Suggest a person,
   invitations, messages, featured people and the badge.
+- `city-tracker.md`: what is opening, open, being built and closed in a site's
+  city: Tyler's rules, statuses, rough dates, stages and the timeline.
+- `city-tracker-dashboard.md`: Admin → City tracker: what waits, tips, and closing
+  a listing into it.
+- `city-tracker-pages.md`: what visitors see: the City tracker page, the status,
+  kind, month, year and neighbourhood pages, Send a tip, and every other page
+  places show on.
 - `jobs.md`: each site's jobs: Tyler's rules for them, pay and the switch that
   requires it, how a job opens and closes, owners posting jobs from My
   listings, applying with no account, how a résumé stays private, the 90 days

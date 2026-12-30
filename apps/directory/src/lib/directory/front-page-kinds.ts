@@ -16,6 +16,7 @@
  * while both exist.
  */
 
+import { isUpcoming, readTrackerStatus, type TrackerStatus } from "@/lib/city-tracker/tracker-fields"
 import { readPostLook, type PostLook } from "@/lib/posts/post-settings"
 import {
   cleanPickedCategoryIds,
@@ -46,6 +47,9 @@ export const CMS_FRONT_PAGE_ROW_KEYS = [
   "people",
   "spotlight",
   "roles",
+  "tracker",
+  "tracker-kinds",
+  "tracker-numbers",
 ] as const
 
 export type CmsFrontPageRowKey = (typeof CMS_FRONT_PAGE_ROW_KEYS)[number]
@@ -61,6 +65,9 @@ export const CMS_FRONT_PAGE_ROW_LABELS: Record<CmsFrontPageRowKey, string> = {
   people: "People",
   spotlight: "Spotlight",
   roles: "Role cards",
+  tracker: "City tracker",
+  "tracker-kinds": "Kind cards",
+  "tracker-numbers": "City tracker numbers",
 }
 
 export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
@@ -83,6 +90,12 @@ export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
     "One person, large, with the start of their write-up. Somebody you pick, or somebody new every Monday.",
   roles:
     "A card per role, with a photo and how many people hold it. Left off the page while there are none.",
+  tracker:
+    "Cards for what is opening, open, going up and closing, one status or every one, one kind or every one. Left off the page while there are none.",
+  "tracker-kinds":
+    "A card per City tracker kind, such as Condos, with a photo and how many places it has. Left off the page while there are none.",
+  "tracker-numbers":
+    "One line: how many places opened and closed this month, and how many are being built. Left off the page while this month and last month are both empty.",
 }
 
 export function isCmsFrontPageRowKey(
@@ -190,6 +203,27 @@ export type PropertiesRowSettings = {
   columns: number
 }
 
+/** The order of a row of City tracker places (task city-tracker/01, Part 51). */
+export const TRACKER_ROW_ORDERS = ["latest", "soonest"] as const
+export type TrackerRowOrder = (typeof TRACKER_ROW_ORDERS)[number]
+
+export type TrackerRowSettings = {
+  /** Null is every status. */
+  status: TrackerStatus | null
+  /** Null is every kind. */
+  kindId: string | null
+  order: TrackerRowOrder
+  count: number
+  /** Cards on one line at full width, 1 to 4. 0 is the grid's own. */
+  columns: number
+}
+
+/** A row of kind cards (Part 52). It shows every kind with something on the page, so only the columns are picked. */
+export type TrackerKindsRowSettings = { columns: number }
+
+/** The numbers row (Part 53) has nothing to pick. */
+export type TrackerNumbersRowSettings = Record<string, never>
+
 export type CmsFrontPageRowSettings =
   | ListingsRowSettings
   | CategoriesRowSettings
@@ -201,6 +235,9 @@ export type CmsFrontPageRowSettings =
   | PeopleRowSettings
   | SpotlightRowSettings
   | RolesRowSettings
+  | TrackerRowSettings
+  | TrackerKindsRowSettings
+  | TrackerNumbersRowSettings
 
 function cleanCount(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value)) {
@@ -310,6 +347,24 @@ export function cleanRolesRowSettings(value: Record<string, unknown> | null | un
   return { columns: cleanPublicGridColumns(value?.columns) }
 }
 
+/** Whether "Opening soonest" has anything to show: nothing that has opened is still to open. */
+export const canOrderBySoonest = (status: TrackerStatus | null) => status === null || isUpcoming({ status })
+
+export function cleanTrackerRowSettings(value: Record<string, unknown> | null | undefined): TrackerRowSettings {
+  const status = readTrackerStatus(value?.status)
+  return {
+    status,
+    kindId: cleanId(value?.kindId),
+    order: value?.order === "soonest" && canOrderBySoonest(status) ? "soonest" : "latest",
+    count: cleanCount(value?.count),
+    columns: cleanPublicGridColumns(value?.columns),
+  }
+}
+
+export function cleanTrackerKindsRowSettings(value: Record<string, unknown> | null | undefined): TrackerKindsRowSettings {
+  return { columns: cleanPublicGridColumns(value?.columns) }
+}
+
 /** One row's settings, cleaned by the rules of whichever kind it is. */
 export function cleanCmsFrontPageRowSettings(
   key: CmsFrontPageRowKey,
@@ -324,5 +379,8 @@ export function cleanCmsFrontPageRowSettings(
   if (key === "people") return cleanPeopleRowSettings(value)
   if (key === "spotlight") return cleanSpotlightRowSettings(value)
   if (key === "roles") return cleanRolesRowSettings(value)
+  if (key === "tracker") return cleanTrackerRowSettings(value)
+  if (key === "tracker-kinds") return cleanTrackerKindsRowSettings(value)
+  if (key === "tracker-numbers") return {}
   return cleanPickedRowSettings(value)
 }

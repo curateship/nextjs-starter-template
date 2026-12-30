@@ -170,7 +170,7 @@ export function PeopleDashboard({ loaded, search }: { loaded: PeopleLoaded; sear
   } else if (loaded.section === "roles") {
     middle = <RolesSection key="roles" {...props} data={loaded.roles} />
   } else if (loaded.section === "fields") {
-    middle = <FieldsSection key="fields" kind="person" {...props} data={loaded.sections} roles={loaded.roles} />
+    middle = <FieldsSection key="fields" kind="person" {...props} data={loaded.sections} audience={{ key: "roles", options: loaded.roles }} />
   } else {
     middle = widgets.layout ? (
       <PeopleOverview layout={widgets.layout} onChange={widgets.change} />

@@ -258,6 +258,11 @@ export type PublicListingCard = {
   faces?: PersonFace[]
   morePeople?: number
   worksHere?: string
+  /**
+   * Its City tracker place opened in the last 30 days. Filled after the page
+   * cache by `withJustOpened`, and only while the visitor may see City tracker.
+   */
+  justOpened?: true
 }
 
 /** A category as a link: the two fields anything pointing at one needs. */

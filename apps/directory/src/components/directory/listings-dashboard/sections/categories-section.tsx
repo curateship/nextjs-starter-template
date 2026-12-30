@@ -124,7 +124,7 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [newUnder, setNewUnder] = React.useState<{ open: boolean; parentId: string | null }>({ open: false, parentId: null })
   const [confirm, setConfirm] = React.useState<
-    { categories: Category[]; children: number; listings: number; posts: number; events: number; people: number } | null
+    { categories: Category[]; children: number; listings: number; posts: number; events: number; people: number; trackerPlaces: number } | null
   >(null)
   // Held through the window's closing fade, so its words stay.
   const lastConfirm = useLastValue(confirm)
@@ -152,6 +152,7 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
         posts: impacts.reduce((sum, impact) => sum + impact.posts, 0),
         events: impacts.reduce((sum, impact) => sum + impact.events, 0),
         people: impacts.reduce((sum, impact) => sum + impact.people, 0),
+        trackerPlaces: impacts.reduce((sum, impact) => sum + impact.trackerPlaces, 0),
       })
     })
 
@@ -394,6 +395,9 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
                 lastConfirm.posts ? `${lastConfirm.posts} ${plural(lastConfirm.posts, "post loses", "posts lose")} the tag too.` : null,
                 lastConfirm.events ? `${lastConfirm.events} ${plural(lastConfirm.events, "event loses", "events lose")} the tag too.` : null,
                 lastConfirm.people ? `${lastConfirm.people} ${plural(lastConfirm.people, "person who serves it loses", "people who serve it lose")} the area too.` : null,
+                lastConfirm.trackerPlaces
+                  ? `${lastConfirm.trackerPlaces} City tracker ${plural(lastConfirm.trackerPlaces, "place loses", "places lose")} the tag too.`
+                  : null,
               ]
                 .filter(Boolean)
                 .join(" ")

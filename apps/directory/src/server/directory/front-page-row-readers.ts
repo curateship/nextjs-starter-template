@@ -31,6 +31,8 @@ import {
   readCategoryCardsForChoices,
   resolvedCategoryChoice,
 } from "@/server/directory/category-cards"
+import { trackerAccessFor } from "@/server/city-tracker/access"
+import { withJustOpened } from "@/server/city-tracker/public-lists"
 import { db, type CustomShellDb } from "@/server/db"
 import { cachedPublicDirectoryRead } from "@/server/directory/public-cache"
 import { siteById } from "@/server/directory/public"
@@ -274,7 +276,8 @@ async function readRowListings(
 export async function readListingsRow(
   workspaceId: string,
   settings: Record<string, unknown>,
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  signedIn: () => Promise<boolean> = isSignedIn
 ): Promise<ListingsRowData | null> {
   const row = cleanListingsRowSettings(settings)
   const shape = await cachedPublicDirectoryRead(
@@ -313,6 +316,12 @@ export async function readListingsRow(
     row.layout === "map"
       ? await directoryMapDisplayKey(workspaceId, database)
       : null
+  const listings = await withJustOpened(
+    workspaceId,
+    shape.listings,
+    Boolean(await trackerAccessFor(workspaceId, signedIn, database)),
+    database
+  )
   const browseSort = browseSortForFrontPageSort(row.sort)
   const browse = new URLSearchParams({
     ...(shape.slug ? { category: shape.slug } : {}),
@@ -324,7 +333,7 @@ export async function readListingsRow(
       label: "Browse directory",
       href: browse ? `/directory?${browse}` : "/directory",
     },
-    listings: shape.listings,
+    listings,
     layout: row.layout === "map" && !mapApiKey ? "grid" : row.layout,
     mapApiKey,
   }
