@@ -337,7 +337,7 @@ export function StylingSettings({
       >
         <FieldGroup
           label="Shade"
-          description="Every grey surface lifts together, so the text keeps the same contrast at all four steps."
+          description={`${shade.help} Every grey surface lifts together, so the text keeps the same contrast at all four steps.`}
         >
           <Select
             value={styling.darkShade}
@@ -364,7 +364,6 @@ export function StylingSettings({
             </SelectContent>
           </Select>
         </FieldGroup>
-        <p className="text-sm text-muted-foreground">{shade.help}</p>
       </CollapsibleSettingsCard>
 
       <CollapsibleSettingsCard
@@ -402,7 +401,7 @@ export function StylingSettings({
       <CollapsibleSettingsCard
         storageId="styling-side-panels"
         title="Side panels"
-        description="How wide the left and right panels open on a three-panel dashboard, such as the CRM and the Admin dashboard. The middle takes what is left."
+        description="How wide the left and right panels open on a three-panel dashboard, such as the CRM and the Admin dashboard. The middle takes what is left. A left or right panel you drag to a new width keeps it in that browser. Moving a slider here starts every browser from the new widths again."
         contentClassName="space-y-6"
       >
         <SliderRow
@@ -437,9 +436,6 @@ export function StylingSettings({
           onChange={(value) => update({ stepListWidth: value })}
           help="The list of steps beside an open automation's canvas. It opens at this width every time and keeps it while the right panel opens and shuts. Under 272px its tabs show icons."
         />
-        <p className="text-xs text-muted-foreground">
-          A left or right panel you drag to a new width keeps it in that browser. Moving a slider here starts every browser from the new widths again.
-        </p>
         <FieldGroup label="Preview" className="gap-2">
           <div className="flex h-20 max-w-md gap-1.5 rounded-lg border bg-[var(--shell-canvas)] p-1.5">
             <div className="rounded-md border bg-card" style={{ width: `${leftPanelWidth}%` }} />
@@ -933,7 +929,7 @@ export function StylingSettings({
       <CollapsibleSettingsCard
         storageId="styling-modal"
         title="Modal and popover"
-        description="Windows like Send Feedback, and the popovers that edit links in Navigations. Changes apply to any open one live."
+        description="Windows like Send Feedback, the popovers that edit links in Navigations, and the lines of every dropdown. Changes apply to any open one live."
         contentClassName="space-y-6"
       >
         <SliderRow
@@ -972,7 +968,7 @@ export function StylingSettings({
           max={MAX_CARD_BORDER_WIDTH}
           valueLabel={modal.borderWidth === 0 ? "Off" : `${modal.borderWidth}px`}
           onChange={(borderWidth) => updateModal({ borderWidth })}
-          help="Modal border thickness. 0 removes it."
+          help="How thick the line round a window or a dropdown is. 0 removes it."
         />
 
         <FieldGroup label="Border color">

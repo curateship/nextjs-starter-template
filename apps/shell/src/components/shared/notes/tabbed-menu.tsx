@@ -1,12 +1,14 @@
 import * as React from "react"
 import { EllipsisVerticalIcon } from "lucide-react"
 
+import { MenuViewsContext } from "@/components/shared/notes/menu-views-context"
+import { ShownViewContext, type ShownView } from "@/components/shared/use-dropdown-at"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { keepOpenForInnerBoxes } from "@/components/shared/notes/pick-rows"
+import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { cn } from "@/lib/utils"
 
 /*
@@ -44,7 +46,7 @@ export function MenuFooterButton({
       type="button"
       variant="ghost"
       disabled={disabled}
-      className="w-full justify-start gap-2 px-2 text-[13px] font-normal [&_svg]:size-4"
+      className={dropdownAction}
       onClick={onClick}
     >
       {icon}
@@ -103,6 +105,7 @@ export function TabbedMenu({
   onTabChange,
   onCloseAutoFocus,
   hideLoneTab = false,
+  flat = false,
 }: {
   label: string
   tabs: MySettingsTab[]
@@ -112,6 +115,13 @@ export function TabbedMenu({
    * in template ⋮"); the other one-tab ⋮s keep their bar until he says.
    */
   hideLoneTab?: boolean
+  /**
+   * The flat look its rows in `menu-views.tsx` have: a light grey tab row
+   * (Tyler, 30 Dec 2026: "add faint light gray bg to header", then "make it a
+   * bit darker"). A ⋮ whose rows
+   * still sit in boxes leaves it off.
+   */
+  flat?: boolean
   align?: "start" | "end"
   /** Its widest, as a CSS length; a phone gets the screen less 2rem. */
   width?: string
@@ -130,8 +140,17 @@ export function TabbedMenu({
     if (onTabChange) onTabChange(next)
     else setOwnTab(next)
   }
+  // A row's own view, open over the tabs in the same box (`menu-views.tsx`).
+  const [openView, setOpenView] = React.useState<string | null>(null)
+  const [viewSpot, setViewSpot] = React.useState<HTMLElement | null>(null)
+  const views = { spot: viewSpot, shown: openView, show: setOpenView }
+  // What the open view says of itself. Always empty in a menu with no views.
+  const shownRef = React.useRef<ShownView | null>(null)
   // Opened from its own ⋮, it starts on the first tab.
   function change(next: boolean) {
+    // Typed work, or something being sent, holds the menu open.
+    if (!next && shownRef.current?.holdsOpen) return
+    setOpenView(null)
     if (!next && document.activeElement instanceof HTMLElement) document.activeElement.blur()
     if (next) setTab(tabs[0]?.value ?? "")
     if (openFromOutside === undefined) setOwnOpen(next)
@@ -139,17 +158,14 @@ export function TabbedMenu({
   }
   const shown = tabs.find((item) => item.value === tab) ?? tabs[0]
   return (
+    <MenuViewsContext.Provider value={views}>
+    <ShownViewContext.Provider value={shownRef}>
     <Popover open={open} onOpenChange={change}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label={label} data-more-button="" className={cn(open && "bg-muted")}>
-              <EllipsisVerticalIcon className="size-4" />
-            </Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" aria-label={label} data-more-button="" className={cn(open && "bg-muted")}>
+          <EllipsisVerticalIcon className="size-4" />
+        </Button>
+      </PopoverTrigger>
       <PopoverContent
         align={align}
         collisionPadding={16}
@@ -158,19 +174,33 @@ export function TabbedMenu({
         onInteractOutside={keepOpenForInnerBoxes}
         // A box inside that uses Escape itself, such as a new habit's name, keeps it.
         onEscapeKeyDown={(event) => {
+          // Inside a view, Escape goes back one.
+          if (shownRef.current) {
+            event.preventDefault()
+            shownRef.current.leave()
+            return
+          }
           // The key's own target: the box may already be gone by the time this runs.
           if (event.target instanceof Element && event.target.closest("[data-own-escape]")) event.preventDefault()
         }}
         // 28rem, then 10% narrower twice (Tyler, 6 Nov 2026: "reduce the dropdown by 10%
         // width", then "Reduce width by 10% more").
         style={{ width: `min(${width}, calc(100vw - 2rem))` }}
-        className="gap-0 p-0"
+        className={cn(
+          "gap-0 p-0",
+          // Cuts the grey tab row to the box's round corners.
+          flat && "overflow-hidden",
+          // A view is never taller than the screen has room for: its middle scrolls.
+          openView && "max-h-[min(44rem,var(--radix-popover-content-available-height))] overflow-hidden"
+        )}
       >
+        <div ref={setViewSpot} className={openView ? "flex min-h-0 flex-1 flex-col" : "hidden"} />
+        <div className={openView ? "hidden" : "contents"}>
         {/* Underlined, from the left, 32px apart (Tyler, 6 Nov 2026: "the tabs align to
             left and add more spacings, its too condensed", then "a bit more space for the
             tabs"). The line under the tab showing sits on the row's own divider. */}
         {tabs.length > 1 || !hideLoneTab ? (
-          <div className="flex h-12 items-stretch border-b px-4">
+          <div className={cn("flex h-12 items-stretch border-b px-3", flat && "bg-muted")}>
             <DashboardTabs
               style="underline"
               className="my-0 [&_[role=tablist]]:gap-8"
@@ -185,8 +215,11 @@ export function TabbedMenu({
               brings its own space, `grid gap-3 p-3`, the same on every side. */}
           <div className="grid grid-cols-[minmax(0,1fr)]">{shown?.content}</div>
         </ScrollArea>
-        {shown?.footer ? <div className="border-t p-1.5">{shown.footer}</div> : null}
+        {shown?.footer ? <div className={cn("border-t p-1.5", flat && "bg-muted/50")}>{shown.footer}</div> : null}
+        </div>
       </PopoverContent>
     </Popover>
+    </ShownViewContext.Provider>
+    </MenuViewsContext.Provider>
   )
 }

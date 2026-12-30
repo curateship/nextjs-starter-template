@@ -43,13 +43,13 @@ that opened one over Broadcasts.
   pressing a row opens it. Search, a header button, looks through the name,
   when it goes out and the subject. The Dashboards row counts all 15.
 - **Right:** the one open (`SystemEmailRecord`), the first row when none is
-  named: the same email page as a newsletter, its ⋮ holding the subject,
-  the preview line, the From name, Reset to the built-in wording, and a
-  Sends tab with who it went to lately; its footer holds Send myself a
+  named: the same email page as a newsletter. Details, over the email, has the
+  From name, when it goes out, the words it fills in for each person, and Sends:
+  who it went to lately, folded until it is opened. Its footer has Send myself a
   test. Under its name the header says "Changed from the built-in wording"
-  once a change has been saved, and "Sent by the app" until then. Reset shows
-  only on a changed email, since the built-in wording has nothing to put
-  back.
+  once a change has been saved, and "Sent by the app" until then. The ⋮ in the
+  footer has Reset the wording, only on a changed email, since the
+  built-in wording has nothing to put back.
 - **Address:** `/admin/crm?tab=system&open=<kind>`. `/admin/system-emails`
   and `/admin/system-emails/<kind>` land there.
 

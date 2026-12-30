@@ -1,7 +1,6 @@
 import * as React from "react"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { QuestionView } from "@/components/shared/dropdown-view"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -34,43 +33,46 @@ export type CancelableAccount = {
  * Stripe subscriptions get the two flavors — stop the renewal (they keep the
  * time they paid for) or end it right now. A granted plan is not billed, so it
  * has no period to wait out: ending it just takes it away.
+ *
+ * A view in a dropdown (`dropdown-view.tsx`). It closes before `onDone` reads
+ * the person again.
  */
-export function CancelSubscriptionDialog({
+export function CancelPlanQuestion({
   account,
+  back,
+  onLeave,
   onClose,
   onDone,
 }: {
-  account: CancelableAccount | null
+  account: CancelableAccount
+  back: boolean
+  onLeave: () => void
   onClose: () => void
   onDone: () => Promise<void>
 }) {
-  const granted = account?.subscriptionSource === "manual"
+  const granted = account.subscriptionSource === "manual"
   // A plan already ending on its own leaves only one thing left to do sooner.
-  const alreadyEnding = Boolean(account?.cancelAtPeriodEnd)
+  const alreadyEnding = account.cancelAtPeriodEnd
   const [mode, setMode] = React.useState<CancelSubscriptionMode>(
     alreadyEnding ? "immediate" : "period_end"
   )
   const [run, cancelling] = useAsyncAction(getAdminUserErrorMessage)
 
-  const endDate = account?.currentPeriodEnd
+  const endDate = account.currentPeriodEnd
     ? formatDate(account.currentPeriodEnd)
     : null
 
-  const handleConfirm = React.useCallback(async () => {
-    if (!account) return
-
-    await run(async () => {
+  const cancel = () =>
+    void run(async () => {
       await cancelAccountSubscription(account.id, mode)
+      onClose()
       await onDone()
     })
-  }, [account, mode, onDone, run])
 
   return (
-    <ConfirmDialog
-      open={Boolean(account)}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
+    <QuestionView
+      back={back}
+      onLeave={onLeave}
       title={granted ? "End this granted plan?" : "Cancel this subscription?"}
       description={describeCancel(
         account,
@@ -86,56 +88,47 @@ export function CancelSubscriptionDialog({
             ? "Cancel it now"
             : "Cancel at period end"
       }
-      loading={cancelling}
-      onConfirm={() => void handleConfirm()}
+      busy={cancelling}
+      onConfirm={cancel}
     >
       {!granted && !alreadyEnding ? (
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>When it ends</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-2">
-              <Label htmlFor="cancel-subscription-when">Ends</Label>
-              <Select
-                value={mode}
-                onValueChange={(value) =>
-                  setMode(value as CancelSubscriptionMode)
-                }
-              >
-                <SelectTrigger
-                  id="cancel-subscription-when"
-                  className="w-full sm:w-fit"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="period_end">
-                    {endDate
-                      ? `When the paid period ends - ${endDate}`
-                      : "When the paid period ends"}
-                  </SelectItem>
-                  <SelectItem value="immediate">Right now</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          <Label htmlFor="cancel-subscription-when">Ends</Label>
+          <Select
+            value={mode}
+            onValueChange={(value) =>
+              setMode(value as CancelSubscriptionMode)
+            }
+          >
+            <SelectTrigger
+              id="cancel-subscription-when"
+              className="w-full min-w-0 [&>span]:truncate"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="period_end">
+                {endDate
+                  ? `When the paid period ends - ${endDate}`
+                  : "When the paid period ends"}
+              </SelectItem>
+              <SelectItem value="immediate">Right now</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       ) : null}
-    </ConfirmDialog>
+    </QuestionView>
   )
 }
 
 /** The consequence in plain words, matching exactly what was picked. */
 function describeCancel(
-  account: CancelableAccount | null,
+  account: CancelableAccount,
   granted: boolean,
   alreadyEnding: boolean,
   mode: CancelSubscriptionMode,
   endDate: string | null
 ) {
-  if (!account) return null
-
   if (granted) {
     return `${account.name} is on ${account.planName} because an admin granted it, so nobody is billed for it. Ending it puts them back on the free plan right away. They will be told by email and in the app.`
   }

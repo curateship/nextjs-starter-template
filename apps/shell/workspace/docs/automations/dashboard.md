@@ -66,11 +66,10 @@ and the canvas cannot save one. A flow sends one with its Send sequence step
   17rem (272px) and the words would not fit ("remove icons and wire the tabs
   styling to the setting", then "return back the icons for when theres no
   room for the tabs text").
-- **A step's settings card is a panel card:** its grey, border and border
-  colour come from Admin → Styling → Panel cards ("the right panel card
-  should be wired to the card settings"). It is the side panels' own
-  `PanelCard`, so its 15px heading and 16px spacing match every other panel
-  card ("The automation right panel HAS to match the ui").
+- **A step's settings are sections with a heading that folds**, the first called
+  Details, the same as every other right panel ("The automation right panel HAS
+  to match the ui"; 30 Dec 2026: "every panels must have a "Details" toggle").
+  Until then they were grey cards.
 - **The step's settings start straight under its name**, with no line
   describing the step ("all these tooltips are not nesessary"). The canvas
   card still carries that description.
@@ -168,10 +167,10 @@ and the canvas cannot save one. A flow sends one with its Send sequence step
   step, which asks first, as the Delete key does (Tyler, 9 Nov 2026: "enable
   right click to delete node").
 - **The right panel:** the picked step's settings, with the step's star
-  (favourite) and the collapse button in its header. A press on the empty
+  (favourite), the fold icon and the hide button in its header. A press on the empty
   canvas keeps the step picked and its settings open (Tyler, 9 Nov 2026:
   "when i tap on the canvas, it unslect the node. change that back so it
-  doesnt"); the collapse button shuts the panel. The step is `?node=` in the
+  doesnt"); the hide button shuts the panel. The step is `?node=` in the
   address, so a reload keeps it.
 - **Runs tab:** this flow's runs, tests included, since a flow being built is
   mostly tested. Each line is when it started and how it ended, then Who and
@@ -180,7 +179,7 @@ and the canvas cannot save one. A flow sends one with its Send sequence step
 - **Run and Test** save first, start the run, and switch to the Runs tab with
   that run open. The Dashboards block's counts are read again.
 - **Send email's "Open email builder"** takes the middle until Back to flow.
-  Its ⋮'s Runs tab lists this flow's runs, each opening in place
+  Runs, in its Details, lists this flow's runs, each opening in place
   (`automation-runs-panel.tsx`). The middle stays bare for as long as a flow
   is open, whatever it shows: switching the middle between bare and boxed
   started the editor over and lost an open email builder.
@@ -202,10 +201,10 @@ and the canvas cannot save one. A flow sends one with its Send sequence step
   deadline as the middle widens. Search looks through the flow's name and who
   the run was about.
 - **The open run** (`run-record.tsx`): its status icon, the flow's name and
-  who it was about; its ⋮ has Open the flow, and Delete run once it has
-  finished. The body says what Approve does (while waiting), what started it,
+  who it was about; its footer has Open the flow, and the ⋮ there adds
+  Delete run once it has finished. The body says what Approve does (while waiting), what started it,
   then each step in order with its summary, its emails and the app's own
-  result, then how it ended. The line on top has the status and when it
+  result, then how it ended. Its Details say the status and when it
   started, and the footer has Reject and Approve while it waits. A run still going is read again
   every 3 seconds; a finished one is not.
 - **A decision** sends the list round again and opens the next waiting run.

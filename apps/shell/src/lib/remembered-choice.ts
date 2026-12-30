@@ -26,6 +26,14 @@ const OPEN = "open"
 const CLOSED = "closed"
 const COLLAPSE_CHOICES = [OPEN, CLOSED] as const
 
+const neverChanges = () => () => {}
+
+/** Anything unrecognised, an old value or a hand-edited one, counts as nothing chosen. */
+function readChoice<T extends string>(storageKey: string, allowed: readonly T[]): T | null {
+  const stored = window.localStorage.getItem(storageKey)
+  return stored !== null && (allowed as readonly string[]).includes(stored) ? (stored as T) : null
+}
+
 /**
  * State that starts at `fallback` and switches to whatever this browser chose
  * last time. The third value says whether that read has happened yet.
@@ -35,13 +43,23 @@ const COLLAPSE_CHOICES = [OPEN, CLOSED] as const
  * up front would make the two renders disagree — React would report a hydration
  * mismatch and rebuild the page from scratch. Reading it a beat later, in a
  * layout effect, keeps the two renders identical and still beats the paint.
+ *
+ * Something first drawn after the page has loaded, such as a dropdown's tab,
+ * was never on the server, so it reads the choice straight away. Starting it
+ * at the fallback made a folded heading's arrow turn again on every switch of
+ * tab (Tyler, 30 Dec 2026: "this keep reload when i switch tabs").
  */
 export function useRememberedChoice<T extends string>(
   storageKey: string,
   fallback: T,
   allowed: readonly T[]
 ): [T, (next: T) => void, boolean] {
-  const [state, setState] = React.useState({ value: fallback, settled: false })
+  const fromServer = React.useSyncExternalStore(neverChanges, () => false, () => true)
+  const [state, setState] = React.useState(() =>
+    fromServer
+      ? { value: fallback, settled: false }
+      : { value: readChoice(storageKey, allowed) ?? fallback, settled: true }
+  )
 
   // The fallback as it was on the very first render, kept so that it changing
   // later cannot re-run the effect below. A sidebar link's fallback is "is this
@@ -52,14 +70,8 @@ export function useRememberedChoice<T extends string>(
   const firstFallback = React.useRef(fallback)
 
   useEffectBeforePaint(() => {
-    const stored = window.localStorage.getItem(storageKey)
-    // Anything unrecognised — an old value, a hand-edited one — leaves the
-    // fallback standing.
-    const remembered =
-      stored !== null && (allowed as readonly string[]).includes(stored)
-        ? (stored as T)
-        : firstFallback.current
-    setState({ value: remembered, settled: true })
+    const value = readChoice(storageKey, allowed) ?? firstFallback.current
+    setState((was) => (was.settled && was.value === value ? was : { value, settled: true }))
   }, [allowed, storageKey])
 
   const choose = React.useCallback(

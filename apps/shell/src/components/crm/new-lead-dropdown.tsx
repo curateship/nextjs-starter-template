@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { addLeads, getLeadErrorMessage } from "@/lib/api/crm/leads"
 import { CRM_STAGE_LABELS, CRM_STAGES, type CrmStage } from "@/lib/crm/crm"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const EMPTY_FORM = { email: "", name: "", company: "", phone: "" }
@@ -148,7 +149,7 @@ export function NewLeadDropdown({
               type="button"
               role="menuitem"
               variant="ghost"
-              className="w-full justify-start gap-2 px-2 font-normal"
+              className={dropdownAction}
               onClick={() => setChoosing(false)}
             >
               <UserPlusIcon className="size-4 text-muted-foreground" />
@@ -158,7 +159,7 @@ export function NewLeadDropdown({
               type="button"
               role="menuitem"
               variant="ghost"
-              className="w-full justify-start gap-2 px-2 font-normal"
+              className={dropdownAction}
               onClick={() => {
                 setOpen(false)
                 onImport()

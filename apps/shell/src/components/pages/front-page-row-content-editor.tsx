@@ -1,11 +1,10 @@
 import type { ReactNode } from "react"
 import {
-  PanelTopIcon,
   PlusIcon,
   Trash2Icon,
 } from "lucide-react"
 
-import { InspectorCard } from "@/components/shared/inspector-card"
+import { FieldSection } from "@/components/shared/record-details"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { SettingsSliderRow } from "@/components/settings/settings-slider-row"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -271,13 +270,13 @@ function EditorCard({
   children: ReactNode
 }) {
   return (
-    <InspectorCard icon={<PanelTopIcon />}
+    <FieldSection
       storageId={storageId}
       title={title}
-      description={description}
+      tip={description}
     >
       {children}
-    </InspectorCard>
+    </FieldSection>
   )
 }
 

@@ -6,7 +6,7 @@ import {
   SelectedMenuRow,
   SelectedMenuSeparator,
 } from "@/components/shared/mass-select"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   deleteContacts,
@@ -209,7 +209,7 @@ export function ContactBulkMenu({
           },
         }}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={confirmAddTo !== null}
         onOpenChange={(open) => {
           if (!open) setConfirmAddTo(null)
@@ -228,7 +228,7 @@ export function ContactBulkMenu({
           })
         }}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`Delete ${people}?`}

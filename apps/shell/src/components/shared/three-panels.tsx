@@ -10,7 +10,6 @@ import type { PanelImperativeHandle } from "react-resizable-panels"
 
 import { dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 import {
   PanelReopenTab,
@@ -127,21 +126,16 @@ export function PanelReopenButton({ side, label }: { side: "left" | "right"; lab
   if (!toggles || !(side === "left" ? toggles.leftCollapsed : toggles.rightCollapsed)) return null
   const Icon = side === "left" ? PanelLeftDashedIcon : PanelRightDashedIcon
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={label}
-          className={side === "left" ? "-ml-1 shrink-0 rounded-lg" : "-mr-1 shrink-0 rounded-lg"}
-          onClick={toggles[side]}
-        >
-          <Icon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      className={side === "left" ? "-ml-1 shrink-0 rounded-lg" : "-mr-1 shrink-0 rounded-lg"}
+      onClick={toggles[side]}
+    >
+      <Icon className="size-4" />
+    </Button>
   )
 }
 
@@ -194,21 +188,16 @@ export function SidePanelCollapseButton({ side, label }: { side: "left" | "right
   if (!toggles) return null
   const Icon = side === "left" ? PanelLeftCloseIcon : PanelRightCloseIcon
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={label}
-          className={side === "left" ? "-ml-1 shrink-0 rounded-lg" : "-mr-1 shrink-0 rounded-lg"}
-          onClick={toggles[side]}
-        >
-          <Icon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      className={side === "left" ? "-ml-1 shrink-0 rounded-lg" : "-mr-1 shrink-0 rounded-lg"}
+      onClick={toggles[side]}
+    >
+      <Icon className="size-4" />
+    </Button>
   )
 }
 

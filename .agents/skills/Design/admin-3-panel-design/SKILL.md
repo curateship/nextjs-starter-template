@@ -5,6 +5,13 @@ description: "Admin - 3 panel design. Turns a chosen dashboard into the three-pa
 
 # Admin - 3 panel design
 
+> **The look of 30 Dec 2026 comes first.** Where this file says a record has a ⋮ in
+> its header, or that something opens a window, the UI standard's "Side panels and
+> dropdowns: the look of 30 Dec 2026" replaces it. The record's fields are lines in
+> Details, its actions are in the footer with the ⋮ last, the left ⋮ is
+> flat, and every window is a dropdown. Build with the shell's `RecordFooter`,
+> `PropertyRows`, `DropdownView`, `QuestionDropdown` and `FormDropdown`.
+
 Turn a dashboard into the three-panel design that Project's site admin My
 dashboard shows (`apps/project`, built 6 Nov 2026), as the shell's Admin and
 CRM dashboards carry it on (8 Nov 2026). This file lists every pattern, with
@@ -278,12 +285,13 @@ page offers, `notes/project-page-blocks.tsx`, and the project ⋮ as a
   tables inside blocks set that off. Wrap the side panel's header in its own
   `div` so the rule never matches (Tyler, 7 Nov 2026: "this left panel header
   divider is not wired to the styling setting").
-- **Each side panel's header has a collapse button at its outer edge**: the
-  left starts with `PanelLeftCloseIcon`, the right ends with
-  `PanelRightCloseIcon`, each a ghost icon button with a tooltip that shuts
-  the panel, as a double-click on its blank space does (Tyler, 7 Nov 2026:
-  "add a collasible icon here to collapse the left panel", then the same for
-  the right).
+- **Each side panel's header has a button that hides the panel at its outer edge**:
+  the left starts with `PanelLeftCloseIcon`, the right ends with
+  `PanelRightCloseIcon`, each a ghost icon button that shuts the panel, as a
+  double-click on its blank space does (Tyler, 7 Nov 2026: "add a collasible icon
+  here to collapse the left panel", then the same for the right). On the right,
+  the icon that folds or opens every section comes just before it
+  (`RecordCollapseAllButton`, 30 Dec 2026).
 - **The first and last icon in a side header sit 16px from the panel's
   edge** (the collapse button with `-ml-1` or `-mr-1`, a record's own icon
   with `ml-1`), so both side headers line up (Tyler, 7 Nov 2026: "padding is
@@ -521,7 +529,7 @@ Reference: `MyTasksPanel` in `apps/project/src/components/project/my-tasks-panel
   - the "N selected" slot while rows are ticked;
   - Filter, then Views;
   - the one primary **New …** button, which opens a dropdown;
-  - a **⋮** ("More for …", tooltip naming what it holds), always the last
+  - a **⋮** ("More for …", its `aria-label` naming what it holds), always the last
     thing in the header, after the New button, never after the tabs
     (Tyler, 6 Nov 2026, on Travel's trip page: "The 3 dots icon is supposed
     to be here", pointing past "+ Add");
@@ -602,9 +610,10 @@ Reference: `MyTasksPanel` in `apps/project/src/components/project/my-tasks-panel
 
 Reference: `SidePanel` in `apps/project/src/components/project/task-side-panel.tsx`
 and the parts built in `task-body.tsx`. In the shell, every record draws in
-one frame, `RecordFrame` (the avatar or icon, name and muted line, its ⋮, the
-collapse button; its `state` on a line on top; the body; a footer with its
-buttons alone), and an empty panel is `EmptyRecord`. Both draw the left page's cover behind the
+one frame, `RecordFrame` (the avatar or icon, name and muted line, the
+fold icon, hide button; the body, Details first, with its
+status; a footer
+with its buttons and the ⋮ last), and an empty panel is `EmptyRecord`. Both draw the left page's cover behind the
 header.
 
 - **No ×, never emptied by hand.** On arrival it shows the record last open, or
@@ -635,10 +644,12 @@ header.
   - Key the page component by its holder's id (the route does
     `key={page.project.id}`), so moving to another project starts fresh and
     never opens the last project's first row.
-- **Header:** the record's title on the left, then the **⋮**. No bell: the
+- **Header:** the record's title alone. Its ⋮ moved to the footer on 30 Dec 2026.
+  No bell: the
   bell beside Project's task ⋮ is Project's own Follow, not part of this
   design (Tyler, 7 Nov 2026: "its only specific to project app").
-- **The record ⋮** is the tabbed menu (see Tabbed ⋮ menu), 20.4rem wide, with
+- **The record ⋮ in a header** is only for a screen that hasn't moved yet, such as
+  Project's task. It is the tabbed menu (see Tabbed ⋮ menu), 20.4rem wide, with
   tabs **General** and **Versions**.
   - **General** is grouped lists (`PickGroup` and `PickRow` in
     `apps/project/src/components/project/pick-rows.tsx`, Tyler's drawing
@@ -689,8 +700,10 @@ header.
     it too: its corner has Remove block and, for whoever may, Delete file
     (asks first). The project's Files tab lists every file; there is no
     separate Files box on the record.
-- **Footer:** the record's state and its main actions, pinned to the bottom
-  (here: status and Completed, `TaskFooter` in `task-footer.tsx`).
+- **Footer:** the record's actions, pinned to the bottom, with the ⋮ last
+  (`RecordFooter` in the shell). A checkbox in the ⋮ shows or hides each button,
+  and the footer never takes a second row. A screen that hasn't moved yet keeps
+  its state and main actions there (Project's `TaskFooter` in `task-footer.tsx`).
 
 ## Tabbed ⋮ menu (My settings and the record menu)
 
@@ -706,19 +719,19 @@ Reference: `TabbedMenu` and `MySettingsMenu` in
   `apps/project/src/components/project/team-menu.tsx` (General, Check-ins,
   Joining; lists end with "+ Add …").
 - **Trigger:** a ghost `icon` button with `EllipsisVerticalIcon`, its
-  `aria-label` and shadcn tooltip naming the menu ("My settings", "Task
+  `aria-label` naming the menu ("My settings", "Task
   menu"). Grey while open.
 - **Box:** a `Popover`, `gap-0 p-0`, 22.7rem wide for My settings and 20.4rem
   for a record menu, never past the screen less 2rem. A left page's ⋮ with
   four tabs (Admin: General, Announcements, Plans, Widgets; CRM: General,
   Emails, System emails, Widgets) is 25rem, so the tabs fit on one row.
 - **Tabs:** underlined `DashboardTabs style="underline"`, starting from the
-  left, 32px apart (`[&_[role=tablist]]:gap-8`), in a row `h-12 border-b px-4`.
+  left, 32px apart (`[&_[role=tablist]]:gap-8`), in a row `h-12 border-b px-3`.
   It opens on its first tab every time. Under the tabs, one `ScrollArea`
   capped at `min(75vh, 44rem)`.
 - **Space and words:** a tab's content is one `grid gap-3 p-3`, so 12px on
   every side and 12px between its parts. The box adds no space of its own.
-  Every word in the menu is 13px, and an action row is 32px tall.
+  Every word in the menu is 14px, and an action row is 28px tall.
 - **Saving:** every field saves itself. There is no Save button. Closing blurs
   the field being typed in first, so its save lands.
 - **Escape:** a box inside that uses Escape itself carries `data-own-escape`,
@@ -792,8 +805,8 @@ project blocks").
 
 - No em dashes. Sentence case. Plain words: "None", "Show all 12",
   "Retire, keeping its ticks".
-- Tooltips are shadcn's, never `title=`, and only where an icon alone doesn't
-  say what it does.
+- Tooltips are shadcn's, never `title=`, and never on a button only to repeat its
+  name.
 
 ## Measuring before calling it done
 

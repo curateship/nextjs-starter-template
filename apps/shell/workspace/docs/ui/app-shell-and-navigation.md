@@ -53,8 +53,8 @@ or going through the switcher menu.
 - **The external-link button carries no tooltip.** Tyler's instruction on 5
   Oct 2026. The button only appears once the pointer is already on the block, so a label arriving a beat
   later repeats what the icon has just said. It keeps its `aria-label`, because
-  a screen reader never sees the icon. This is the exception to the rule that an
-  icon-only button outside a table row gets a tooltip.
+  a screen reader never sees the icon. Since 30 Dec 2026 no button has a tooltip
+  that only repeats its name.
 - **It goes to the active site's own address**, the same rule the switcher
   menu's Open buttons use: a workspace's real domain only from a deployment,
   `name.localhost:3002` on a developer's machine, and the deployment's own front

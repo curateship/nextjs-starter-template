@@ -26,8 +26,11 @@ modals, loaders, or scroll areas.
 
 - Use the primitives in `src/components/ui/` and the established wrappers in
   `src/components/shared/`.
-- Use `src/components/ui/field-label.tsx` when a field needs help text. Help is
-  a tooltip beside the label, not a paragraph under the control.
+- Use `src/components/ui/field-label.tsx` when a field needs help text. Help
+  sits behind an "i" beside the label, never in a paragraph under the control.
+  A click opens it and pointing at it does nothing (Tyler, 30 Dec 2026: "make
+  the tooltip on click, not hover"). Help with no field, such as a heading's,
+  is `InfoTip` from the same file.
 - Use `src/lib/hooks/use-table-sort.ts` for sortable tables and
   `src/lib/hooks/use-selection.ts` for row selection.
 - Every image field uses `src/components/shared/image-upload.tsx`. Choose its
@@ -151,8 +154,9 @@ in `src/lib/custom-shell.tsx` and are applied by
   `p-3`) and restore the content inset on the section itself (`px-3`). — popovers, dropdown menus,
   selects, sheets, toasts — get the settings from CSS variables that
   ShellLayout writes on the document root (`useBorderStyleVars`), and theme.css
-  redraws the popover and dropdown hairline from the card border settings the
-  way it already does for modals. Do not restate a ring or border on their
+  draws a dropdown's edge, the cards in it and its buttons in one line, Styling →
+  Modal and popover → Border (Tyler, 30 Dec 2026: "why is the border here different than
+  from the button"). Do not restate a ring or border on their
   content, and do not copy computed styles across the portal by hand.
 - **One edge, one line, one strength.** Where two things meet, exactly one
   of them draws the line, at the plain `--border` strength, drawn once. Tyler
@@ -433,7 +437,9 @@ Trade's recipe editor, the front page editor, and Trade's exchange desk.
   2026: "There is no 'x' icon to close the right panel to show an empty panel.
   The first load always show the first task and then it remembers what task
   I'm on afterwards." With a record open, its header holds the status or title
-  on the left, the record's action icons, then a cog. Only a list with no
+  on the left, the record's action icons, then a cog. A panel in the look of 30
+  Dec 2026 has its actions in the footer instead (see "Side panels and
+  dropdowns: the look of 30 Dec 2026"). Only a list with no
   records at all leaves it empty: a `DashboardCardTitleHeader` naming what will
   show there, then a centred icon and one line, such as "Click a task to see
   its steps and chat here."
@@ -458,11 +464,160 @@ Trade's recipe editor, the front page editor, and Trade's exchange desk.
     (`src/lib/layout/dashboard-place.ts`), so a dashboard built on it cannot
     leave this out.
 - **Settings.** The cog in a panel's header opens the settings window for the
-  panel's subject (a project, a team, a type). A card's own small options open
+  panel's subject (a project, a team, a type). In the look of 30 Dec 2026 there
+  is no window: the subject's fields are lines in its panel. A card's own small options open
   a `CardDropdown` from the card's cog or +.
 - **Loading, empty and error states** stay inside the panel: `LoadingRow`
   (`src/components/ui/loading-row.tsx`) while loading, a muted line saying what
   is missing and what to do when empty, never a page-level spinner.
+
+## Side panels and dropdowns: the look of 30 Dec 2026
+
+Tyler, 30 Dec 2026: "I want to revamp the ui for the left, right panel and
+dropdown. I want all modals to be dropdowns."
+
+**Where it applies.** Every dashboard of Admin, the CRM and Automations. Admin →
+Users went first and is the reference:
+`http://localhost:3002/admin/dashboard?tab=users`. The CRM's Inbox is the
+reference for a footer with a reply box. This section wins over every older rule
+in this file on those screens. The Settings pages, the account pages, the front
+page editor, the media picker, the workspace switcher and the member's own
+feedback window are still windows: ask before changing one. Other apps get the
+pieces with their next shell merge. How each part behaves is in
+`apps/shell/workspace/docs/ui/dropdowns-that-replaced-windows.md`.
+
+### Right panel: the record's fields
+
+- **Every record's first section is "Details"** (Tyler, 30 Dec 2026: "every panels must
+  have a "Details" toggle"), a heading that folds, straight on the panel with no box
+  ("Remove the detail block container"). Use `RecordDetails`
+  (`src/components/shared/record-details.tsx`), or `RecordSections` round several
+  `PropertyGroup`s, the first titled Details. Every field shows once.
+- **What comes under Details is a section with the same fold heading**, never a grey
+  card with an icon (Tyler, 30 Dec 2026: "collapse this into a section toggle"):
+  `RecordSection`, in the same file, such as an announcement's What you want to
+  say or a subscriber's Activity.
+- **The header ends with the fold icon, then the button that hides the panel.**
+  The fold icon folds every section, or opens them all once none is open (Tyler, 30
+  Dec 2026: "replace it with this collapse and uncollapse all toggles").
+  `RecordFrame` draws both; a panel with a header of its own wraps itself in
+  `RecordCollapseAll` and uses `RecordCollapseAllButton`
+  (`src/components/shared/collapse-all.tsx`).
+- **It runs to the panel's edges.** Over an email it goes in `EmailPage`'s
+  `details`, never in `above`, which is drawn at the email's width. Over a
+  conversation its groups start folded.
+- **A field typed on the page itself isn't repeated**, such as an email's subject.
+- **A field is a line**, never a box: an icon and the name in grey, then the
+  value. The rows are in `src/components/shared/property-rows.tsx`:
+  `PropertyFact` only says something, `PropertyMenuRow` drops choices,
+  `PropertyBoxRow` opens a small box, `PropertyDayRow` opens a calendar.
+- **No line of words under the header.** How a record stands is Details' Status
+  line (Tyler, 30 Dec 2026: "remove all these labels below the header. If its
+  important then put it in the details block").
+- **A line's "i" is after its name**, never inside the dropdown it opens.
+- **No Save button.** A pick saves at once, and a typed field saves when it is
+  left. Picking the current value, or leaving a field unchanged, sends nothing.
+- **A name or a value never takes a second line** ("make sure it never wrap
+  down to 2 rows"). Keep the words short. What still doesn't fit is cut with
+  "…" and says the rest when pointed at. Several tags show as the first one and
+  "+2".
+- **The value is always beside its name, never under it**, at the narrowest panel
+  too ("its broken when its shrink to the narrowest"). As the panel narrows, by
+  its own width and never the screen's, the values go from a column to the right
+  edge and dates get shorter (`PropertyDate` drops the time, then a year
+  nobody would wonder about). Icons go last.
+
+### Tables: change it in the cell
+
+- **A column whose value Details can change is changed in its cell**, with the
+  same choices and the same save (Tyler, 30 Dec 2026: "ALL tables col fields
+  should be editable not just inbox table"). The cells are in
+  `src/components/shared/table-cells.tsx`: `ChoiceCell`, `DayCell`, `TextCell`,
+  and `BoxCell` for tags and anything with a box of its own.
+- **A fact stays plain words**: the day somebody joined, a size, a count. So does
+  the name, whose click opens the record.
+- **Escape in a typed box throws the words away.** A field that saves when it is
+  left asks `useEscaped` (`src/lib/hooks/use-escaped.ts`), because a dropdown
+  closes on Escape before the field hears it.
+- **A click on a cell never opens the row.** The pick shows at once and goes back
+  if the save is refused, with the reason in the error toast.
+
+### Right panel: the footer
+
+- **Actions are in the footer, not in a ⋮ in the header.** The ⋮ is last, at the
+  right, and lists every action the record has. Its dropdown opens above the
+  footer, never beside it.
+- **Each action in the ⋮ has a checkbox** that shows or hides its button in the
+  footer. A click on the name does the action.
+- **The footer is always one row.** As room runs out, all the buttons change
+  together: whole names with icons, whole names alone, short words with icons,
+  short words alone, icons alone. An icon is never under 32px: past that the last
+  ticked ones leave the row and stay in the ⋮. The ⋮ always has the whole names. Measure the
+  room, as `useRowFit` does; never guess it from the screen's width.
+- **Use `RecordFooter`** (`src/components/shared/record-footer.tsx`): one
+  `RecordAction` for each thing, and `defaults` for the ones ticked at first. What
+  an action asks is its `view`, drawn in the ⋮'s own box.
+- **The button that finishes the job has no checkbox**: Save, Approve, Reject,
+  Send.
+- **Every footer is light grey** (`bg-muted/50`), in a panel and in a dropdown.
+  `RecordFrame` and `DropdownView` draw it.
+- **Under a reply box, use the same `RecordFooter`**, Send as the main button and
+  nothing ticked. Icons that help write, such as Draft with AI and Attach, go
+  inside the box, at the right of its last line. Send later is its own button.
+
+### The left ⋮
+
+- **`TabbedMenu` with `flat`**, 18.4rem wide.
+- **Headings run edge to edge and fold** (`MenuBand`): light grey while open,
+  white while folded.
+- **Rows are plain**, a name and its value (`MenuViewRow`, `MenuChoiceRow`), and
+  open inside the same box.
+- **A long form is split into panels**, not folds. The form lists its groups
+  (`MenuPanelRow`), and each opens in the same box with a back button. What is
+  typed stays while moving between them, and Save, in every panel, saves them
+  all. The reference is `src/components/admin/plan-view.tsx`.
+
+### A dropdown in place of a window
+
+- **Pieces:** `DropdownView` for one view, `QuestionView` for an "are you sure?",
+  and `useDropdownAt` with `DropdownAt` to hang either from a button or a row.
+  `QuestionDropdown` and `FormDropdown` find what was clicked by themselves, for a
+  screen that only knows it is open.
+- **One box, one width.** What a row opens takes the list's place under a back
+  arrow. A second box never opens beside it. It is 20.4rem wide unless the
+  dropdown it opens in is narrower.
+- **It always fits the screen.** The middle scrolls; the header and the buttons
+  stay in view.
+- **The header is grey** (`bg-muted`), and the back button is only as wide as its
+  words, so pointing at it never shades the whole line.
+- **Escape and the back arrow go back one view**, and the keyboard returns to the
+  row it came from. A click outside closes it, unless typed work would be lost
+  or something is being sent.
+- **Typed work is asked about** in the same box, "Discard changes?". Cancel
+  throws it away without asking.
+- **A question is never answered by accident.** The second click of a
+  double-click and a held Enter do nothing.
+
+### Arrows and lines
+
+- **An arrow shows only while its row is pointed at** or has the keyboard ("show
+  arrow on hover over only"), and always on a touch screen. Its room is kept, so
+  nothing moves. Use `HOVER_ARROW` from `src/lib/layout/hover-arrow.ts` with
+  `group/arrow` on the row.
+- **A folded heading in a side panel keeps the line above and below it** when
+  the site has those lines on. `theme.css` draws them, and draws only one where
+  two headings meet. Never add a border to a heading by hand.
+- **A remembered fold is right in the first frame** (`useRememberedCollapse`), so
+  an arrow never turns by itself on a switch of tab.
+
+### Check before calling it done
+
+- Drag the panel from its narrowest to its widest: the footer stays one row, no
+  line wraps, and nothing is cut without "…".
+- Look at 1440, 1920 and 390 wide, in light and dark.
+- Go through one dropdown with the keyboard alone.
+- Count what is sent: one save for a change, none for no change. Block saving
+  first on any screen that emails people.
 
 ## Three-panel guide: copy Travel's trip page
 
@@ -551,6 +706,19 @@ does. Never pick a side quietly. Ask when:
 
 ### The one dropdown look
 
+**Every dropdown has one spacing** (Tyler, 30 Dec 2026: "Why is all the drop
+down uses slightly different padding? shouldnt they all share the same
+dropdown?"), from their picture of a list to pick from:
+
+- **A list:** rows 28px tall, 14px words, 6px inside a row and 4px round them all,
+  plain words with the tick at the right. `DropdownMenu` and `Select` are drawn
+  this way, so give them a width and no padding. A row made by hand wears
+  `dropdownRow`, and a ghost `Button` wears `dropdownAction`
+  (`src/lib/layout/dropdown-look.ts`).
+- **A box of fields:** 12px on every side, which `PopoverContent` has already.
+- **Never write a padding, row height or text size on one dropdown.** Change the
+  shared part, so they all change.
+
 Every ⋮ and "+ Add" menu is `FoldingMenu` from the shell's
 `src/components/shared/folding-menu.tsx`, drawn like Project's task menu. It
 moved there from Travel on 3 Nov 2026 so every app has the same one (Tyler:
@@ -562,12 +730,12 @@ draw a menu any other way on this pattern.
 
 - **Width.** 294px when it has folding rows. A menu of actions alone (`fit`)
   is as wide as its longest row, at least 160px ("Too much space here").
-- **Rows.** 32px tall, 13px text, normal weight, `p-2` around them, and no
+- **Rows.** The one spacing above, normal weight, and no
   gap and no line between them ("the items dont have dividers except the
   divider that seperate the delete"; "reduce space between items a bit").
 - **Folding rows** (`MenuSection`) show the name on the left, what it holds
   now on the right in muted text, and an arrow that turns as it opens. The
-  fields inside sit 16px from the menu's edge, and every field saves itself.
+  fields inside line up with the row's words, and every field saves itself.
   There is no Save button.
 - **One line**, edge to edge (`MenuLine`), between the folding rows and the
   actions. The actions follow it: Duplicate, then Delete in red last ("duplicate
@@ -576,13 +744,15 @@ draw a menu any other way on this pattern.
   library, Unsplash) don't close the menu.
 - **Delete asks first** in a `ConfirmDialog` when it can't be undone. When it
   goes to a bin it can be brought back from, it doesn't ask.
-- **A ⋮ that isn't a `FoldingMenu` has the same sizes.** One made of a
-  `DropdownMenu` wears `dotsMenuLook`. A settings ⋮ (`TabbedMenu`) has 13px
-  words, 12px around its content (`grid gap-3 p-3`), and its red row under
-  `MenuRedLine`, with 12px on all four sides (Tyler, 30 Dec 2026: "the spacing
+- **A ⋮ that isn't a `FoldingMenu` has the same sizes.** A settings ⋮
+  (`TabbedMenu`) has 12px around its content (`grid gap-3 p-3`, but none with `flat`, whose
+  headings run edge to edge), and its red row under `MenuRedLine`, with 12px on all four sides (Tyler, 30 Dec 2026: "the spacing
   and font is all different size").
 
 ### Where this guide and the older rules disagree
+
+A screen Tyler has moved to the look of 30 Dec 2026 follows that section, and
+none of these need asking about there.
 
 Each of these is a rule in "Three-column dashboards" or "Tabs" above that
 Travel's trip page breaks on purpose. On any other screen, ask Tyler which
@@ -623,8 +793,12 @@ one he wants before building:
 - Use one primary button per action group. Use `outline` for secondary actions,
   `ghost` for low-emphasis actions, and destructive styling only for actions
   that remove data.
-- Icon-only buttons need an accessible name and, outside repeated table rows, a
-  shared tooltip. Use `DisabledReason` for a disabled control's explanation.
+- Icon-only buttons need an `aria-label` and no tooltip that only repeats it (Tyler,
+  30 Dec 2026: "remove tooltips from buttons"). Use `DisabledReason` for a disabled
+  control's explanation.
+- Help text is not a hover hint: it is behind an "i" and opens on a click (see
+  Shared building blocks). A hover hint only finishes words that were cut, or says
+  what the button itself can't.
 - Every hover hint is the shared shadcn `Tooltip`, never a native `title`
   attribute. Tyler, 13 Oct 2026: "tooltips should be using shadcn ui". A
   `title` draws the browser's own grey box, late and in its own font, and never
@@ -748,6 +922,11 @@ card in the rail on `/admin/settings`.
   surface.
 
 ## Modals
+
+**Windows are being replaced by dropdowns**, one dashboard at a time (Tyler, 30
+Dec 2026: "I want all modals to be dropdowns"). On a screen that has moved, build
+no window: see "Side panels and dropdowns: the look of 30 Dec 2026". The rules
+below are for the windows that are left.
 
 - Use shared `Dialog` for forms and the shared confirmation dialog for
   destructive actions. Do not nest modals.

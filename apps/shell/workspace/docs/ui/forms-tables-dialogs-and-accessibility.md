@@ -18,7 +18,8 @@ submitting still sends the current query.
 Selects fill their row on a narrow screen and fit their content from the small
 breakpoint upwards. A feature does not pin a select to its own width.
 
-`FieldLabel` keeps help text beside the visible label in a tooltip. The same
+`FieldLabel` keeps help text behind an "i" beside the visible label. A click
+shows it, and pointing at it does not (since 30 Dec 2026). The same
 text also sits inside the linked label as visually hidden text, so a screen
 reader reads the hint when the field receives focus. The info button remains a
 pointer and touch control with `tabIndex={-1}`. It does not interrupt the form's

@@ -34,13 +34,13 @@ import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
 import { PanelReopenButton } from "@/components/shared/three-panels"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
   WorkspacePanel,
 } from "@/components/ui/resizable"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useBlankSpaceDoubleClick, usePanelCollapsed, usePanelFold, usePanelToggle } from "@/lib/layout/panel-collapse"
 import {
   clampStepListWidth,
@@ -50,7 +50,6 @@ import {
 import { useWideScreen } from "@/lib/layout/wide-screen"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ErrorRow } from "@/components/ui/error-row"
 import { compileAutomationGraph } from "@/lib/automations/compile"
@@ -223,7 +222,6 @@ export function AutomationEditor({
     name: string
     connectionCount: number
   } | null>(null)
-  const deleteConfirmedRef = React.useRef(false)
   const closingDeleteTarget = useLastValue(deleteTarget)
   const [canvasSize, setCanvasSize] = React.useState<CanvasSize>({ width: 0, height: 0 })
   const [running, setRunning] = React.useState(false)
@@ -501,7 +499,6 @@ export function AutomationEditor({
         name: automationNodeName(node),
         connectionCount: latest().graph.edges.filter((edge) => edge.from === nodeId || edge.to === nodeId).length,
       })
-      deleteConfirmedRef.current = false
     },
     [latest, previewNode?.id]
   )
@@ -606,7 +603,7 @@ export function AutomationEditor({
         onSubmit={() => void handleRename()}
         onClose={() => setRenameOpen(false)}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleteTarget !== null}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null)
@@ -620,17 +617,12 @@ export function AutomationEditor({
             : "Its connections go with it. This cannot be undone."
         }
         confirmLabel="Delete step"
-        onCloseAutoFocus={(event) => {
-          if (!deleteConfirmedRef.current) return
-          event.preventDefault()
-          deleteConfirmedRef.current = false
-          document.querySelector<HTMLElement>('[aria-label="Automation canvas"]')?.focus()
-        }}
         onConfirm={() => {
           if (!deleteTarget) return
-          deleteConfirmedRef.current = true
           deleteNode(deleteTarget.nodeId)
           setDeleteTarget(null)
+          // The step the keyboard was on has gone, so it goes to the canvas.
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-label="Automation canvas"]')?.focus())
         }}
       />
     </>
@@ -959,11 +951,11 @@ export function AutomationEditor({
           />
         ) : (
           <EmptyRecord
+            hideLabel="Hide the run"
             title="Run"
             icon={<HistoryIcon aria-hidden />}
             line={flowRuns ? "This flow has not run yet." : ""}
             loading={!flowRuns}
-            hideLabel="Hide the run"
           />
         ),
       }
@@ -1159,14 +1151,9 @@ function StepsToggle({
 }) {
   const Icon = shut ? PanelLeftDashedIcon : PanelLeftCloseIcon
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label={label} className={cn("shrink-0 rounded-lg", className)} onClick={onClick}>
-          <Icon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button type="button" variant="ghost" size="icon" aria-label={label} className={cn("shrink-0 rounded-lg", className)} onClick={onClick}>
+      <Icon className="size-4" />
+    </Button>
   )
 }
 

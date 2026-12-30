@@ -126,16 +126,12 @@ section, as any unknown section does.
 
 ### The right panel
 
-A subscriber (`ContactPanel`): their initials, name and address; the ⋮
-holds Person (address, where they came from, joined) and List (status, tags,
-segments), then Delete; the body is two grey cards, the ones Settings →
-Styling → Panel cards colours (Tyler, 9 Nov 2026: "remove the note feature
-for subscribers. Add a card there ... that show subscriber basic
-informations like: Date added, status, tags, segments and came from. The
-activity should also be in a card"): **Details** reads back Added, Status,
-Tags, Segments and Came from (changed from the ⋮), and **Activity** lists
-what happened to each email they were sent. Their status is on the line on
-top, and the footer is Take off or Put back. Notes are gone from the panel and the API; the
+A subscriber (`ContactPanel`): their initials, name and address, then two blocks.
+**Details** has Status, Tags, Segments, Came from and Added, changed right there.
+**Activity** lists what happened to each email they were sent. The footer has Take
+off or Put back, then the ⋮. Their status is only in Details: the line that
+repeated it under the name went on 30 Dec 2026 (Tyler: "remove this label").
+Notes are gone from the panel and the API; the
 `contacts.notes` column stays in the database, unread, holding whatever was
 written before. Segments are also a block on
 the CRM's left page; on Subscribers a segment row's ⋯ has Edit and Delete.

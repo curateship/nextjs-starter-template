@@ -6,7 +6,9 @@ a page of its own (Tyler: "consolidate this into the CRM dashboard too and
 not linked it outside"; his answer that day: the editor is "a '/' page in the
 right panel. Each block's settings are in its own ⋮. Subject, audience,
 schedule and test send are in the broadcast's ⋮. The send state and the
-counts are in the footer").
+counts are in the footer"). Since 30 Dec 2026 a broadcast has no ⋮ in its header:
+its fields are lines under Details, over the email, and its actions are in the
+footer ([a record's panel](../ui/dropdowns-that-replaced-windows.md)).
 
 ## The Broadcasts tab
 
@@ -19,7 +21,7 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   holds a send still going or paused too, and the row says which
   (`BROADCAST_STATUS_GROUPS` in `src/server/email/broadcasts.ts`).
 - **A broadcast has only its subject.** The list, the right panel's title,
-  search and the delete window all show the subject, and nothing else stands
+  search and the delete question all show the subject, and nothing else stands
   in when it is empty (Tyler, 13 Dec 2026: "No subject IS the name. No such
   thing as own name", then "there should not be any fallbacks when its
   empty. there is no such thing as broadcast name. only subject"). The
@@ -159,40 +161,40 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   (`src/lib/broadcasts/block-icons.ts`). The Header's icon is a page with
   its top band marked, the Footer's twin, so only the Image row shows a
   picture (Tyler, 30 Nov 2026: "the header icon is also an image").
-- **The broadcast's ⋮:** General holds the subject, the preview line, the
-  From name, Switch template, Send a test, Save as a template, Make a copy
-  and Delete. It has no Name row: the subject is the name. Audience says who it goes to; that is picked on the way out.
-  The ⋮ has no Sending tab: where the send has got to sits above the email
-  (Send states below).
-- **Once it is sending or sent**, the subject, the preview line and the From
-  name show in the ⋮ as plain rows with no arrow, because what went out can't
-  change. The server refuses every change once it is sending or sent, the
+- **Details**, over the email, has the From name, who it goes to, and Template,
+  which switches the blocks. The subject and the preview line are the email's own
+  first two lines, typed there. There is no Name: the subject is the name. Who it
+  goes to is picked on the way out, in Review and send, and the "i" says so.
+  Where the send has got to sits between Details and the email (Send states
+  below).
+- **Once it is sending or sent**, the From name can't be clicked and
+  Template is gone, because what went out can't change. The server refuses every change once it is sending or sent, the
   subject and so the name included (`updateWorkspaceBroadcast` in
   `src/server/email/broadcasts.ts`). Its blocks have no pointer, no outline
   and no name badge, and pressing one does nothing. The empty-email hint
   ("Right-click the email, or press Add a block.") shows only while it can be
   changed.
-- **Switch template** swaps the blocks for a template's, by its name. It
+- **Template** swaps the blocks for a template's, by its name. It
   says why it can't be used yet: "Reading your templates." while the list
   loads, or "No templates yet. Save a broadcast as a template first." When
   the email already has blocks, picking one asks first: "Replace this
   email?", with Replace it.
-- **The line on top** has the state and the counts.
-- **The footer** has Review and send, which saves
-  what is typed and then opens the last check (who, how many, when, a test).
-- **Send a test** is a row in the ⋮'s General tab, above Save as a
-  template, because test send belongs in the broadcast's ⋮ (Tyler, 7 Nov
-  2026, above; and 4 Dec 2026: "broadcast is missing a test send feature",
+- **Details** says its status, when a scheduled one goes out, and how far a
+  sending one has got.
+- **The footer** has Review and send, which saves what is typed and then opens
+  the last check (who, how many, when, a test). The ⋮ adds Send a test, Save as a
+  template, Make a copy and Delete.
+- **Send a test** (Tyler, 4 Dec 2026: "broadcast is missing a test send feature",
   then "The send myself a test should open a popover that i can put any email
-  to test, not just whats in the setting"). The row opens a small box beside
-  it with one address and Send. The box starts on the signed-in admin's own
-  address, so a test to yourself is one press; any address can be typed.
+  to test, not just whats in the setting") asks for one address in the same
+  dropdown. The box starts on the signed-in admin's own address, so a test to
+  yourself is one click; any address can be typed.
   Send, or Enter in the box, saves what is typed, then sends the email with
   "[TEST]" before the subject. A mistyped address is marked red and said
   ("That address doesn't look right."), and nothing goes. A good send says
   nothing more; a failure says why in a toast and the box stays open. It works
   in every state, a sent broadcast included
-  (`src/components/broadcasts/send-test-popover.tsx`, `sendTestEmail` in
+  (`src/components/broadcasts/send-test-view.tsx`, `sendTestEmail` in
   `src/lib/api/email/broadcasts.ts`).
 - **It saves** 700ms after the last change, the same blocks list as before,
   so every newsletter written in the old editor opens and sends the same.
@@ -202,14 +204,14 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   `src/server/email/broadcasts.ts`). Broadcasts already started from it keep
   their own copy. A template has no subject, so its subject card is drawn and
   can't be typed in (`subjectReadOnly` on `EmailPage`).
-  - **Its ⋮** is one list with no tab bar: Name, Send a test, Make default
-    (or Stop being the default), and Delete in red. Send a test sends the
-    template with "[TEST]" and its name as the subject
-    (`sendTestTemplate` in `src/server/email/broadcast-send.ts`).
-  - **Its footer** has the block count and New broadcast from it. That saves
-    what is typed, moves the list to All, and opens New broadcast with this
-    template picked, to type the subject. A template row's right-click has
-    the same, then Make default, Mass select and Delete.
+  - **Details** has its Name and when it last changed.
+  - **Its footer** has New broadcast from it. That saves what is typed, moves the
+    list to All, and opens New broadcast with this template picked, to type the
+    subject. The ⋮ adds Send a test, Make default (or Stop being the default) and
+    Delete. Send a test sends the template with "[TEST]" and its name as the
+    subject (`sendTestTemplate` in `src/server/email/broadcast-send.ts`). A
+    template row's right-click has New broadcast from it, Make default, Mass
+    select and Delete.
   - **Two templates can't share a name**, case ignored: New broadcast lists
     them by name. Save as a template, New template and the Name row all say
     "Another template already has that name. Pick another one."
@@ -228,38 +230,38 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   `src/server/email/broadcasts.ts`). The list opens on 200 rows; Load more
   brings 200 more.
 
-## The Review and send window
+## Review and send
 
-The window is the last step before real inboxes, and these rules hold in it
+This dropdown is the last step before real inboxes, and these rules hold in it
 (`src/components/broadcasts/send-broadcast-dialog.tsx`):
 
 - **Only the footer button sends.** Enter in "Your address" sends the test
   copy, the same as the Send test button beside it. Enter in any other box
   (Tags, Send at, the pace fields) does nothing. A browser would otherwise treat
   Enter in a box as pressing "Send it now".
-- **Nothing goes out without a count.** While the window is counting the
+- **Nothing goes out without a count.** While it is counting the
   audience it says "Counting…". A count that fails says "We could not count who
   gets this." with Try again. Pressing "Send it now" or "Schedule it" before a
   number has arrived sends nothing and says "Wait for the count, or press Try
   again." The buttons stay pressable, because a greyed-out button gives no
   reason.
 - **Send test is pressable until a send starts.** A mistyped address is
-  marked red and said in the window, not as a failed save. "Schedule it" with
+  marked red and said there, not as a failed save. "Schedule it" with
   no day picked says "Pick a day and time to send it first."
 - **Who and the pace save themselves.** Tyler, 4 Dec 2026: "the modal should
   automatically saved". A change to the audience, the tags, the segment or
   the pace saves 1.2 seconds after the last edit, and Close saves one still
-  waiting, so the window never asks about throwing changes away. Its footer
+  waiting, so it never asks about throwing changes away. Its footer
   button reads Close, not Cancel. A half-chosen audience (Only certain tags
   with an empty box, a deleted segment) and pace fields that contradict each
   other are not saved.
 - **Timing and "Send at" are not kept.** Storing them is scheduling the send,
-  which only the "Schedule it" button does. Closing the window drops a changed
+  which only the "Schedule it" button does. Closing it drops a changed
   time, and a scheduled newsletter keeps the time it already had.
 - **A button with no address is named before Send.** The "What goes out" card
   says, in red, which button has a blank address or one that does not start
   with https://, by the words on it: `The "Shop now" button has no usable
-  address.` Pressing Send says the same and sends nothing. The window and the
+  address.` Pressing Send says the same and sends nothing. It and the
   send both read `buttonsWithoutLink` in `src/lib/broadcasts/blocks.ts`, so
   they always agree.
 - **Every card folds.** Tyler, 4 Dec 2026: "make all cards foldable". What
@@ -268,7 +270,7 @@ The window is the last step before real inboxes, and these rules hold in it
   title folds it, and this browser remembers each one. The button warning is
   the What goes out card's note, so it still shows while that card is folded.
 - **The middle scrolls and the footer stays.** The `<form>` round the body and
-  footer carries `flex min-h-0 flex-1 flex-col`. Without it the window ran
+  footer carries `flex min-h-0 flex-1 flex-col`. Without it the box ran
   off the bottom of a short screen and took Close and Send with it.
 - **Pace fields that contradict each other are marked** red once a send is
   refused for them, and the mark goes when they agree again.
@@ -279,7 +281,7 @@ The pace every new newsletter starts from is in the CRM's left header ⋮,
 Emails tab, under the addresses mail arrives at (Tyler, 23 Nov 2026: "move
 the drip sending settings to the 3 dot dropdown"). It was a card in
 Settings → Email, which no longer has it. It is in the Emails tab rather than
-a tab of its own because a fourth tab does not fit the 324px menu.
+a tab of its own because a fourth tab does not fit the menu.
 
 - **The fields:** batches on or off, "People per batch, fewest" and "People
   per batch, most", "Minutes between batches, fewest" and "Minutes between
@@ -343,7 +345,7 @@ summary sits above its email in the right panel, at the email's width, and
 scrolls with it (Tyler, 10 Dec 2026: "Take the sending tab out and just put
 that whole Ui and replace the sending summary in the right panel"). It was a
 Sending tab in the newsletter's ⋮ before that. A draft or scheduled newsletter
-shows only its email. The summary follows Tyler's design of 10 Dec 2026
+shows only its Details and its email. The summary follows Tyler's design of 10 Dec 2026
 (`workspace/docs/assets/pasted-image-1796916388091960000.png`), top to bottom
 (`src/components/broadcasts/broadcast-status-panel.tsx`, drawn through
 `above` on `EmailPage` and `BroadcastCanvas`; its tiles, bars and Recent
@@ -354,8 +356,7 @@ email's summary, [Sequences](sequences.md)):
   state and who it goes to: the segment's name ("Sending · VIP"), the tags, or
   "Everyone subscribed". The dot is green while sending or sent, red when
   paused.
-- Pause or Resume is a square icon button beside the subject, named in its
-  tooltip. It shows only while the newsletter is sending or paused.
+- Pause or Resume is a square icon button beside the subject. It shows only while the newsletter is sending or paused.
 - "6,959 of 15,060 sent", then one line saying when: "Next batch Dec 7,
   8:00 AM" while sending, "Finished" once sent. A paused send shows no line,
   because no batch is coming, and neither does a send whose batch is going

@@ -16,16 +16,12 @@ import { QuickSettingRow } from "@/components/ui/quick-setting-row"
 import { Separator } from "@/components/ui/separator"
 import { ThemeSwitcher, type ThemeMode } from "@/components/ui/theme-switcher"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
-import {
   appQuickSettingsForRole,
   type AppQuickSetting,
   type AppQuickSettingProps,
 } from "@/lib/app-options"
 import { renderShellIcon, type ShellTopRightLink } from "@/lib/custom-shell"
+import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { isExternalHref, toLinkProps } from "@/lib/nav/nav-href"
 
 const lazyRows = new Map<
@@ -88,7 +84,7 @@ function QuickSettingsLinks({
             <Button
               asChild
               variant="ghost"
-              className="h-8 justify-start gap-2 px-2 font-normal"
+              className={dropdownAction}
             >
               {isExternalHref(link.href) ? (
                 <a href={link.href} target="_blank" rel="noreferrer">
@@ -173,24 +169,19 @@ export function QuickSettingsMenu({
 
   return (
     <Popover>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="inline-flex">
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                data-nav-shape="icon"
-                aria-label="Settings"
-              >
-                <SettingsIcon className="size-4" />
-              </Button>
-            </PopoverTrigger>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>Settings</TooltipContent>
-      </Tooltip>
+      <span className="inline-flex">
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            data-nav-shape="icon"
+            aria-label="Settings"
+          >
+            <SettingsIcon className="size-4" />
+          </Button>
+        </PopoverTrigger>
+      </span>
       <PopoverContent align="end" sideOffset={8} className="grid w-72 gap-3">
         <QuickSettingRow label="Colour mode">
           <ThemeSwitcher
