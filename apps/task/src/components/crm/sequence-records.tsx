@@ -13,7 +13,6 @@ import {
   PlusIcon,
   SendIcon,
   Trash2Icon,
-  UsersIcon,
   ZapIcon,
 } from "lucide-react"
 import { Link } from "@tanstack/react-router"
@@ -22,7 +21,7 @@ import { ActionRow, TextPickRow } from "@/components/crm/crm-record-menu"
 import { SequenceEmailSummary } from "@/components/broadcasts/sequence-email-summary"
 import { EmailPage, type EmailEditableFields } from "@/components/crm/email-page"
 import { SequenceStatsCard, useSequenceStats } from "@/components/crm/sequence-stats"
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
 import { keepOpenForInnerBoxes, PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
@@ -78,7 +77,7 @@ function whenOf(email: SequenceEmail, index: number) {
 /**
  * One sequence on the right (`workspace/docs/email/sequences.md`): its emails
  * in order, each opening in the newsletter editor, and the automations that
- * send it. The name, Make a copy and Delete are in its ⋮; the footer says
+ * send it. The name, Make a copy and Delete are in its ⋮; the line on top says
  * whether every email is ready and how many people are in it. Who gets it,
  * and when, is set in an automation's Send sequence step.
  *
@@ -238,17 +237,18 @@ export function SequenceRecord({
       {testing ? "Sending…" : "Send myself a test"}
     </>
   )
+  const state = (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <Badge variant={problems.length ? "destructive" : "secondary"}>{problems.length ? "Not ready" : "Ready"}</Badge>
+      <span className="text-muted-foreground">
+        {problems.length
+          ? problems[0]
+          : `${sequence.in_progress} in progress, ${sequence.finished} finished`}
+      </span>
+    </span>
+  )
   const footer = (
     <>
-      <FooterState>
-        <UsersIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <Badge variant={problems.length ? "destructive" : "secondary"}>{problems.length ? "Not ready" : "Ready"}</Badge>
-        <span className="truncate text-muted-foreground">
-          {problems.length
-            ? problems[0]
-            : `${sequence.in_progress} in progress, ${sequence.finished} finished`}
-        </span>
-      </FooterState>
       {openEmail ? (
         // An open email is the one tested.
         <Button type="button" size="sm" variant="outline" disabled={testing} onClick={() => void sendTest(openEmail.id)}>
@@ -387,6 +387,7 @@ export function SequenceRecord({
             }
           />
         }
+        state={state}
         footer={footer}
       />
       {deleteDialog}
@@ -513,6 +514,7 @@ export function SequenceRecord({
           </PanelCard>
         </>
       }
+      state={state}
       footer={footer}
     />
     {deleteDialog}

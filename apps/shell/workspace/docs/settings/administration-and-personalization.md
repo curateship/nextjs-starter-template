@@ -205,10 +205,20 @@ links does not change the other role's links.
 - Top left shows and Top left max items sit in a light grey box at the top of
   Your left menu.
 - A sidebar section is a bordered box, 12px from the next. Its grey heading
-  row has the grip, the name in small capitals (typed in place), Add link and
-  a bin. Then one row per link: the grip, its icon on a grey tile, the name,
+  row has the grip, the name in small capitals (typed in place), Add link
+  and a bin. Then one row per link: the grip, its icon on a grey tile, the name,
   "3 children" when it has any, a switch that shows or hides it, and a bin.
   Add section is a dashed button the whole width under the sections.
+- **Add child, in a link's window, opens a dropdown with Link and Spacer**
+  (Tyler, 29 Dec 2026: "it opens a dropdown for 2 options, one to add a spacer
+  and the other to add a link. The spacer is to section off a group of links",
+  then "This should be in the child links"). Link adds a child link with the
+  cursor in its label. Spacer adds a spacer at the bottom of the list.
+- **A spacer's row** has the grip, its mark, the word Spacer, a choice of Line,
+  Dot or Empty, and a bin. Line is the default. A spacer drags like a child
+  link. Its bin deletes it at once, because a spacer holds nothing to lose. The
+  "3 children" pill counts links only. `../ui/app-shell-and-navigation.md` says
+  where a spacer is drawn.
 - Shortcuts, top right buttons, public menu links, action items and social
   accounts are chips with a grip, an icon, the name, a switch where it can
   be hidden, and a bin where it can be deleted. A dashed "+ Add" chip ends

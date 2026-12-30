@@ -1520,7 +1520,8 @@ function removeLinkKeepingChildren(
         if (matches(entry)) {
           changed = true
           return (entry.children ?? [])
-            .filter((child) => !matches(child))
+            // A spacer has nothing to section off once it is out here.
+            .filter((child) => !matches(child) && !child.spacer)
             .map((child) => ({
               type: "item" as const,
               id: child.id,
@@ -1683,7 +1684,9 @@ function foldParentIntoOverview(
   // What stands where the parent stood when they cannot move into the
   // Overview. Built here, where the parent is known to exist.
   const standingIn = retiring
-    ? arriving.map((child) => promoteChild(child, retiring))
+    ? arriving
+        .filter((child) => !child.spacer)
+        .map((child) => promoteChild(child, retiring))
     : []
 
   const withoutParent = sections.map((section) => ({

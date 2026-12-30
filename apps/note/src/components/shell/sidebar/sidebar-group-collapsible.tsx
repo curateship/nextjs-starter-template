@@ -3,6 +3,7 @@
 import * as React from "react"
 import { ChevronRight } from "lucide-react"
 
+import { SpacerMark } from "@/components/shell/sidebar/spacer-mark"
 import {
   Collapsible,
   CollapsibleContent,
@@ -19,7 +20,10 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { UNTITLED_SECTION_LABEL } from "@/lib/custom-shell"
+import {
+  UNTITLED_SECTION_LABEL,
+  type ShellSpacerStyle,
+} from "@/lib/custom-shell"
 import { cn } from "@/lib/utils"
 import {
   collapseStorageKey,
@@ -30,6 +34,8 @@ type SidebarGroupChild = {
   id: string
   label: string
   href: string
+  /** Set on a spacer, which is drawn as its mark and is not a link. */
+  spacer?: ShellSpacerStyle
   icon?: React.ReactNode
   active?: boolean
 }
@@ -162,7 +168,15 @@ function SidebarCollapsibleItem({
                 2026: "this sub-link has more room should it shouldnt
                 truncate so early"). */}
             <SidebarMenuSub className="mr-0 pr-0">
-              {entry.children?.map((child) => (
+              {entry.children?.map((child) => child.spacer ? (
+                <li
+                  key={child.id}
+                  aria-hidden
+                  className="flex h-3 items-center px-2"
+                >
+                  <SpacerMark style={child.spacer} across />
+                </li>
+              ) : (
                 <SidebarMenuSubItem key={child.id}>
                   <SidebarMenuSubButton
                     asChild

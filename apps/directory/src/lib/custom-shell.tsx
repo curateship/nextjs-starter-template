@@ -256,10 +256,21 @@ function getDynamicLucideIconLabel(value: string) {
     .join(" ")
 }
 
+/** What a spacer between child links shows: a line, a dot, or only a gap. */
+export const SHELL_SPACER_STYLES = ["line", "dot", "empty"] as const
+
+export type ShellSpacerStyle = (typeof SHELL_SPACER_STYLES)[number]
+
 export type ShellChildItem = {
   id: string
   label: string
   href: string
+  /**
+   * Set on a spacer, which sections off a group of child links and is not a
+   * link itself. Its label and address stay blank, so whatever looks for links
+   * passes over it.
+   */
+  spacer?: ShellSpacerStyle
   icon?: ShellIcon
   /** Switched off in navigation. Absent on older saved links means visible. */
   visible?: boolean
@@ -324,6 +335,25 @@ export function isShellEntryVisible(entry: { visible?: boolean }) {
  */
 export function isShellEntryNamed(entry: { label?: string }) {
   return Boolean(entry.label?.trim())
+}
+
+/**
+ * The child links this person is shown, with the spacers between them. A link
+ * holding nothing but spacers has no child links to section off, so it comes
+ * back with none.
+ */
+export function shownShellChildren(
+  children: ShellChildItem[] | undefined,
+  role: string
+) {
+  const shown = children?.filter(
+    (child) =>
+      child.spacer ||
+      (isShellEntryVisible(child) &&
+        canSeeShellEntry(child, role) &&
+        isShellEntryNamed(child))
+  )
+  return shown?.some((child) => !child.spacer) ? shown : undefined
 }
 
 /**

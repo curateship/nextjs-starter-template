@@ -9,6 +9,7 @@ import { appPublicTheme } from "@/lib/app-options"
 import { ROLE_ID_PATTERN } from "@/lib/role-id"
 import {
   DASHBOARD_ROWS_PER_PAGE_OPTIONS,
+  SHELL_SPACER_STYLES,
   TOP_LEFT_MODES,
   TOP_LEFT_NAV_LIMIT_OPTIONS,
   TOP_RIGHT_NAVIGATION_ITEM_IDS,
@@ -159,6 +160,7 @@ const shellChildItemSchema = z.object({
   id: z.string().min(1),
   label: z.string(),
   href: z.string(),
+  spacer: z.enum(SHELL_SPACER_STYLES).optional(),
   icon: shellIconSchema.optional(),
   visible: z.boolean().optional(),
   roles: shellRolesSchema,

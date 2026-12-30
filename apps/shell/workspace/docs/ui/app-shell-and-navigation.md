@@ -109,6 +109,23 @@ items the current role may not see, then the browser applies saved labels, order
 groups, and visibility. Route loaders and server functions still enforce access.
 Navigation is a way to find permitted work, not the permission itself.
 
+A spacer among a link's child links sections off a group (Tyler, 29 Dec 2026:
+'Add the "|" in light gray as a divider spacer as default but I want to be able
+to change it to empty or to a dot'):
+
+- **In the header's top left** it is a small upright light grey line, a light
+  grey dot, or only a gap.
+- **In the left menu's nested links, and in the header's dropdowns**, the links
+  sit under each other, so the line lies flat between them. It is as long as
+  the header's line is tall, 14px (Tyler, 29 Dec 2026: "make it the same length
+  as the top left divider").
+- **Top left max items counts links only.** The row always ends on a link, so a
+  spacer never sits against the three-dot button.
+- **Breadcrumb and Shortcuts have no spacers.** A link holding only spacers is
+  drawn as a link with no child links.
+- **It is saved as a child link** with a blank name and address and a `spacer`
+  of `line`, `dot` or `empty`.
+
 The link for the current page carries `aria-current="page"` in the sidebar and
 the top bar. A parent section can stay highlighted while one of its children is
 current, but both links never claim the page. The child carries the current-page

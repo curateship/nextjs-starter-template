@@ -4,6 +4,7 @@ import * as React from "react"
 import { ChevronDownIcon, EllipsisVerticalIcon } from "lucide-react"
 import { Link } from "@tanstack/react-router"
 
+import { SpacerMark } from "@/components/shell/sidebar/spacer-mark"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -12,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useIsMobile } from "@/hooks/use-mobile"
+import type { ShellSpacerStyle } from "@/lib/custom-shell"
 import { isExternalHref, toLinkProps } from "@/lib/nav/nav-href"
 import { cn } from "@/lib/utils"
 
@@ -22,6 +24,8 @@ export type StickyHeaderLeftNavLink = {
   icon?: React.ReactNode
   external?: boolean
   onClick?: React.MouseEventHandler<HTMLElement>
+  /** Set on a spacer, which is drawn as its mark and is not a link. */
+  spacer?: ShellSpacerStyle
 }
 
 type StickyHeaderLeftNavProps = {
@@ -29,6 +33,7 @@ type StickyHeaderLeftNavProps = {
   /**
    * Most links to draw in the row before the rest fold into a "more" menu.
    * Zero — the default — draws every one of them, as the bar always did.
+   * Spacers are not links and do not count.
    */
   limit?: number
 }
@@ -180,8 +185,16 @@ function MenuNavLink({
 function NavMenuItems({ links }: { links: StickyHeaderLeftNavLink[] }) {
   return (
     <>
-      {links.map((link) =>
-        link.href ? (
+      {links.map((link, index) =>
+        link.spacer ? (
+          <div
+            key={`spacer-${index}`}
+            aria-hidden
+            className="flex h-3 items-center px-1.5"
+          >
+            <SpacerMark style={link.spacer} across />
+          </div>
+        ) : link.href ? (
           <DropdownMenuItem key={`${link.href}-${link.label}`} asChild>
             <MenuNavLink link={{ ...link, href: link.href }} />
           </DropdownMenuItem>
@@ -245,20 +258,38 @@ export function StickyHeaderLeftNav({
   }
 
   // Anything past the limit folds away, one link included: the row shows the
-  // number that was asked for, rather than quietly allowing an extra.
-  const overflowing = limit > 0 && navLinks.length > limit
-  const shownLinks = overflowing ? navLinks.slice(0, limit) : navLinks
-  const overflowLinks = overflowing ? navLinks.slice(limit) : []
+  // number that was asked for, rather than quietly allowing an extra. The row
+  // ends on the last link it may show, so a spacer never ends up against the
+  // three dots, and the menu starts on a link.
+  const links = navLinks.filter((link) => !link.spacer)
+  const overflowing = limit > 0 && links.length > limit
+  const shownLinks = overflowing
+    ? navLinks.slice(0, navLinks.indexOf(links[limit - 1]) + 1)
+    : navLinks
+  const overflowLinks = overflowing
+    ? navLinks.slice(navLinks.indexOf(links[limit]))
+    : []
+  const overflowCount = links.length - limit
 
   return (
     <div className="inline-flex h-8 items-center gap-1 rounded-md">
-      {shownLinks.map((link) => (
-        <NavLink
-          key={`${link.href}-${link.label}`}
-          link={link}
-          className="px-3"
-        />
-      ))}
+      {shownLinks.map((link, index) =>
+        link.spacer ? (
+          <span
+            key={`spacer-${index}`}
+            aria-hidden
+            className="flex w-3 shrink-0 items-center justify-center"
+          >
+            <SpacerMark style={link.spacer} />
+          </span>
+        ) : (
+          <NavLink
+            key={`${link.href}-${link.label}`}
+            link={link}
+            className="px-3"
+          />
+        )
+      )}
 
       {/* Whatever ran past the limit. The page you are on can end up in here,
           in which case nothing in the row is highlighted — the row shows the
@@ -272,9 +303,9 @@ export function StickyHeaderLeftNav({
               size="icon"
               className="bg-muted/60"
               aria-label={
-                overflowLinks.length === 1
+                overflowCount === 1
                   ? "1 more link"
-                  : `${overflowLinks.length} more links`
+                  : `${overflowCount} more links`
               }
             >
               <EllipsisVerticalIcon className="size-4" />

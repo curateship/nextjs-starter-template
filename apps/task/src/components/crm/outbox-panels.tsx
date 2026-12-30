@@ -1,7 +1,7 @@
 import { InboxIcon, SendIcon } from "lucide-react"
 
 import { CrmTable, CrmTableRow, Dot, DOT, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { TableCell } from "@/components/ui/table"
 import type { DevOutboxItem } from "@/lib/api/email/dev-outbox"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
@@ -76,12 +76,10 @@ export function OutboxEmailPanel({ email }: { email: DevOutboxItem | null }) {
           className="h-[70vh] w-full rounded-lg bg-white ring-1 ring-border"
         />
       }
-      footer={
-        <FooterState>
-          <span className="text-muted-foreground">
-            {formatDateTime(email.created_at)}, not really sent
-          </span>
-        </FooterState>
+      state={
+        <span className="text-muted-foreground">
+          {formatDateTime(email.created_at)}, not really sent
+        </span>
       }
     />
   )

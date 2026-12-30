@@ -17,10 +17,18 @@ import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
  *
  * A browser that has never been here has no cookie and gets the wide layout —
  * this is admin tooling, opened on a desktop far more often than on a phone.
+ *
+ * While something is full screen the answer holds still. Full screen makes a
+ * narrow window as wide as the screen, and a layout that changed with it drew
+ * its panels again from the start, which threw the playing video away and
+ * ended full screen as it began (Tyler, 28 Dec 2026: "this wont open
+ * fullscreen").
  */
 const COOKIE_NAME = "custom-shell-wide"
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 const WIDE_QUERY = "(min-width: 1280px)"
+/** How long a window takes to slide back to its own size after full screen. */
+const SETTLE_MS = 1000
 
 const readWideCookie = createIsomorphicFn()
   .server(() => getCookie(COOKIE_NAME) !== "0")
@@ -33,16 +41,28 @@ export function useWideScreen() {
 
   useEffectBeforePaint(() => {
     const media = window.matchMedia(WIDE_QUERY)
+    let settling: number | undefined
     const update = () => {
+      if (document.fullscreenElement) return
       setWide(media.matches)
       // Only when it has actually changed. Left alone this rewrites, on every
       // single open, a cookie already saying the same thing.
       if (readWideCookie() === media.matches) return
       document.cookie = `${COOKIE_NAME}=${media.matches ? "1" : "0"}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`
     }
+    // The window may have been moved or resized behind the full screen video.
+    const onFullscreen = () => {
+      window.clearTimeout(settling)
+      if (!document.fullscreenElement) settling = window.setTimeout(update, SETTLE_MS)
+    }
     update()
     media.addEventListener("change", update)
-    return () => media.removeEventListener("change", update)
+    document.addEventListener("fullscreenchange", onFullscreen)
+    return () => {
+      window.clearTimeout(settling)
+      media.removeEventListener("change", update)
+      document.removeEventListener("fullscreenchange", onFullscreen)
+    }
   }, [])
 
   return wide

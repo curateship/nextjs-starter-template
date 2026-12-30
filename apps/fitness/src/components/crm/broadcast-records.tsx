@@ -14,7 +14,7 @@ import { SendTestPopover } from "@/components/broadcasts/send-test-popover"
 import { SaveTemplateDialog } from "@/components/broadcasts/template-dialogs"
 import { ActionRow, TextPickRow } from "@/components/crm/crm-record-menu"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickMenuRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Badge } from "@/components/ui/badge"
@@ -84,7 +84,7 @@ function fieldsOf(detail: BroadcastDetail): EmailEditableFields {
  *   and send, so nobody sends to the wrong people by a stale setting.
  * - **⋮, Sending:** where the send has got to, one line per address.
  * - **Body:** the email (`EmailPage`).
- * - **Footer:** the state and the counts, and Review and send.
+ * - **On top:** the state and the counts. **Footer:** Review and send.
  */
 export function BroadcastRecord({
   broadcastId,
@@ -412,31 +412,30 @@ function OpenBroadcast({
             }
           />
         }
+        state={
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <Badge variant={broadcast.status === "paused" ? "destructive" : "secondary"}>
+              {BROADCAST_STATUS_LABELS[broadcast.status]}
+            </Badge>
+            <span className="text-muted-foreground">{broadcastProgress(broadcast)}</span>
+          </span>
+        }
         footer={
-          <>
-            <FooterState>
-              <SendIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <Badge variant={broadcast.status === "paused" ? "destructive" : "secondary"}>
-                {BROADCAST_STATUS_LABELS[broadcast.status]}
-              </Badge>
-              <span className="truncate text-muted-foreground">{broadcastProgress(broadcast)}</span>
-            </FooterState>
-            {canSend ? (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  // Saves what is typed first, so what goes out is what is on screen.
-                  void saveNow().then((saved) => {
-                    if (saved) setSendOpen(true)
-                  })
-                }}
-              >
-                <SendIcon className="size-4" />
-                Review and send
-              </Button>
-            ) : null}
-          </>
+          canSend ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                // Saves what is typed first, so what goes out is what is on screen.
+                void saveNow().then((saved) => {
+                  if (saved) setSendOpen(true)
+                })
+              }}
+            >
+              <SendIcon className="size-4" />
+              Review and send
+            </Button>
+          ) : null
         }
       />
       <SendBroadcastDialog
@@ -484,7 +483,7 @@ function ReadOnlyRow({ label, value }: { label: string; value: string }) {
  *
  * - **⋮:** Name, Send a test, Make default, and Delete in red. One list, no
  *   tab bar (Tyler, 13 Dec 2026, picked "No lone tab in template ⋮").
- * - **Footer:** the block count and New broadcast from it, which opens New
+ * - **On top:** the block count. **Footer:** New broadcast from it, which opens New
  *   broadcast with this template picked, to type the subject.
  */
 export function TemplateRecord({
@@ -620,27 +619,25 @@ export function TemplateRecord({
           subjectReadOnly
         />
       }
+      state={
+        <span className="text-muted-foreground">
+          {fields.blocks.length} {plural(fields.blocks.length, "block")}
+        </span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="truncate text-muted-foreground">
-              {fields.blocks.length} {plural(fields.blocks.length, "block")}
-            </span>
-          </FooterState>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              // Saved first, so the broadcast starts from what is on screen.
-              void saveNow().then((saved) => {
-                if (saved) onUse()
-              })
-            }}
-          >
-            <MailIcon className="size-4" />
-            New broadcast from it
-          </Button>
-        </>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => {
+            // Saved first, so the broadcast starts from what is on screen.
+            void saveNow().then((saved) => {
+              if (saved) onUse()
+            })
+          }}
+        >
+          <MailIcon className="size-4" />
+          New broadcast from it
+        </Button>
       }
     />
   )

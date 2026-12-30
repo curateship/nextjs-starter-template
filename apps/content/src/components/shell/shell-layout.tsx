@@ -31,7 +31,6 @@ import {
   DASHBOARD_ROWS_PER_PAGE_OPTIONS,
   isActiveShellHref,
   isShellEntryNamed,
-  isShellEntryVisible,
   isShellItem,
   normalizeAutomationPause,
   normalizeMaintenance,
@@ -44,6 +43,7 @@ import {
   renderShellIcon,
   shortcutsForRole,
   shellConfigSaveRefusal,
+  shownShellChildren,
   type ShellConfig,
   type ShellItem,
   type ShellMaintenance,
@@ -1126,12 +1126,7 @@ function getShellItems(config: ShellConfig, role: string) {
     .filter((item) => canSeeShellEntry(item, role) && isShellEntryNamed(item))
     .map((item) => ({
       ...item,
-      children: item.children?.filter(
-        (child) =>
-          isShellEntryVisible(child) &&
-          canSeeShellEntry(child, role) &&
-          isShellEntryNamed(child)
-      ),
+      children: shownShellChildren(item.children, role),
     }))
 }
 
@@ -1236,6 +1231,7 @@ function getStickyHeaderNavLinks(
       ...(activeSectionItem.children ?? []).map((child) => ({
         label: child.label,
         href: child.href,
+        spacer: child.spacer,
         icon: child.icon
           ? renderShellIcon(child.icon, "h-3.5 w-3.5")
           : undefined,

@@ -20,14 +20,18 @@ import { cn } from "@/lib/utils"
  *   its own buttons (the record ⋮ last), then the collapse button at the edge.
  *   With `onRename`, a click on the name turns it into a box to rename it.
  *   Wrapped in its own div so the shell's table line never matches it.
+ * - **State:** how it stands, in words, on a line under the header that stays
+ *   put while the record scrolls (Tyler, 29 Dec 2026: "move all the status
+ *   indicator to the top"; it was the footer's left side before).
  * - **Body:** the record, in the panel gutter.
- * - **Footer:** its state on the left and its main button on the right.
+ * - **Footer:** its buttons alone, at the right. No buttons, no footer.
  */
 export function RecordFrame({
   avatar,
   title,
   line,
   actions,
+  state,
   body,
   bodyClassName,
   bare = false,
@@ -42,6 +46,8 @@ export function RecordFrame({
   line?: string | null
   /** The record's own header buttons, the ⋮ last. */
   actions?: React.ReactNode
+  /** How it stands: "Saved", "Sent 9 days ago". A second item, such as a count, goes to the far end. */
+  state?: React.ReactNode
   body: React.ReactNode
   bodyClassName?: string
   /** The body draws its own scrolling, as the email page does. */
@@ -92,6 +98,7 @@ export function RecordFrame({
           {collapse ? <SidePanelCollapseButton side="right" label={hideLabel} /> : null}
         </DashboardCardHeader>
       </div>
+      {state ? <PanelStateLine>{state}</PanelStateLine> : null}
       {bare ? (
         <div className={cn("flex min-h-0 flex-1 flex-col", bodyClassName)}>{body}</div>
       ) : (
@@ -102,7 +109,14 @@ export function RecordFrame({
         </ScrollArea>
       )}
       {footer ? (
-        <div className={cn("flex shrink-0 flex-wrap items-center gap-2 border-t", PANEL_FOOTER_PADDING)}>
+        <div
+          className={cn(
+            "flex shrink-0 flex-wrap items-center gap-2 border-t",
+            // With its state on top the footer holds buttons alone.
+            state && "justify-end",
+            PANEL_FOOTER_PADDING
+          )}
+        >
           {footer}
         </div>
       ) : null}
@@ -178,7 +192,25 @@ function RenamableTitle({ title, onRename }: { title: string; onRename: (name: s
   )
 }
 
-/** The footer's left side: the record's state, in words. */
+/** The line under the header: the record's state, and a second fact at the far end. A narrow panel stacks them. */
+export function PanelStateLine({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      data-slot="panel-state"
+      className={cn(
+        "flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b px-3.75 py-2 text-xs",
+        className
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+/**
+ * The old place for a record's state, the footer's left side. Only for apps'
+ * own panels that have not moved it to `state` yet; new ones use `state`.
+ */
 export function FooterState({ children }: { children: React.ReactNode }) {
   // At least 8rem, so a narrow panel wraps the button under the words rather
   // than squeezing the words to nothing.

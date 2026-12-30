@@ -10,9 +10,9 @@ import {
   canSeeShellEntry,
   isActiveShellHref,
   isShellEntryNamed,
-  isShellEntryVisible,
   isShellItem,
   renderShellIcon,
+  shownShellChildren,
 } from "@/lib/custom-shell"
 
 const PROJECTS = "/admin/projects"
@@ -43,9 +43,7 @@ export default function ContentHeaderLeft({ role, fallback }: AppHeaderLeftConte
     .flatMap((section) => section.entries.filter(isShellItem))
     .find((item) => canSeeShellEntry(item, role) && isShellEntryNamed(item) && isActiveShellHref(item.href, PROJECTS))
   if (!projects) return <>{fallback}</>
-  const under = (projects.children ?? []).filter(
-    (child) => isShellEntryVisible(child) && canSeeShellEntry(child, role) && isShellEntryNamed(child)
-  )
+  const under = shownShellChildren(projects.children, role) ?? []
   return (
     <StickyHeaderLeftNav
       navLinks={[
@@ -53,6 +51,7 @@ export default function ContentHeaderLeft({ role, fallback }: AppHeaderLeftConte
         ...under.map((child) => ({
           label: child.label,
           href: child.href,
+          spacer: child.spacer,
           icon: child.icon ? renderShellIcon(child.icon, "h-3.5 w-3.5") : undefined,
           active: false,
         })),

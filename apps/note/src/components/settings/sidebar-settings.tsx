@@ -21,8 +21,10 @@ import {
   EyeIcon,
   EyeOffIcon,
   GripVertical,
+  LinkIcon,
   PlusIcon,
   RotateCcwIcon,
+  SeparatorVerticalIcon,
   Trash2Icon,
 } from "lucide-react"
 
@@ -37,6 +39,7 @@ import {
 } from "@/components/settings/nav-editor-shared"
 import { NavLinkDestinationCard } from "@/components/settings/nav-link-destination-card"
 import { EmptyRow } from "@/components/shared/feed-card"
+import { SpacerMark } from "@/components/shell/sidebar/spacer-mark"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -47,6 +50,12 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
 import { ShellIconPicker } from "@/components/settings/shell-icon-picker"
 import {
@@ -56,6 +65,13 @@ import {
   EditPopoverHeader,
 } from "@/components/ui/edit-popover"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   collapseStorageKey,
   useRememberedCollapse,
@@ -70,10 +86,17 @@ import {
   type ShellEntry,
   type ShellItem,
   type ShellSection,
+  type ShellSpacerStyle,
 } from "@/lib/custom-shell"
 import { plural } from "@/lib/format/plural"
 
 const sectionDropPrefix = "section-drop:"
+
+const SPACER_STYLE_OPTIONS: { value: ShellSpacerStyle; label: string }[] = [
+  { value: "line", label: "Line" },
+  { value: "dot", label: "Dot" },
+  { value: "empty", label: "Empty" },
+]
 
 function getSectionDropId(sectionId: string) {
   return `${sectionDropPrefix}${sectionId}`
@@ -119,7 +142,11 @@ type SortableItemProps = {
     patch: Partial<ShellItem>
   ) => void
   onItemDelete: (sectionId: string, itemId: string) => void
-  onChildAdd: (sectionId: string, itemId: string) => void
+  onChildAdd: (
+    sectionId: string,
+    itemId: string,
+    spacer?: ShellSpacerStyle
+  ) => void
   onChildChange: (
     sectionId: string,
     itemId: string,
@@ -163,7 +190,11 @@ type SortableSectionProps = {
     patch: Partial<ShellItem>
   ) => void
   onItemDelete: (sectionId: string, itemId: string) => void
-  onChildAdd: (sectionId: string, itemId: string) => void
+  onChildAdd: (
+    sectionId: string,
+    itemId: string,
+    spacer?: ShellSpacerStyle
+  ) => void
   onChildChange: (
     sectionId: string,
     itemId: string,
@@ -197,6 +228,69 @@ function DividerPreview({ entry }: { entry: ShellEntry }) {
   return (
     <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
       {entry.label || "Divider"}
+    </div>
+  )
+}
+
+/** A spacer among the child links: the grip, its mark, its look and a bin. */
+function SortableChildSpacer({
+  child,
+  style: spacerStyle,
+  onChange,
+  onDelete,
+}: Pick<SortableChildProps, "child" | "onChange" | "onDelete"> & {
+  style: ShellSpacerStyle
+}) {
+  const { attributes, listeners, setNodeRef, style } = useSortableRow(child.id)
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      data-slot="card-row"
+      className="flex items-center gap-2 rounded-md p-2"
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        className={DRAG_HANDLE_CLASS}
+        aria-label="Reorder spacer"
+      >
+        <GripVertical className="h-4 w-4" />
+      </button>
+      <span className="flex size-8 shrink-0 items-center justify-center">
+        <SpacerMark style={spacerStyle} />
+      </span>
+      <span className="min-w-0 flex-1 truncate px-2.5 text-sm text-muted-foreground">
+        Spacer
+      </span>
+      <Select
+        value={spacerStyle}
+        onValueChange={(value) =>
+          onChange(child.id, { spacer: value as ShellSpacerStyle })
+        }
+      >
+        <SelectTrigger className="w-24 shrink-0" aria-label="Spacer look">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {SPACER_STYLE_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() => onDelete(child.id)}
+        aria-label="Delete spacer"
+      >
+        <Trash2Icon className="h-4 w-4" />
+      </Button>
     </div>
   )
 }
@@ -317,6 +411,9 @@ function SortableSidebarItem({
   const sensors = useNavSensors()
 
   const children = item.children ?? []
+  const childLinkCount = children.filter((child) => !child.spacer).length
+  // True from picking Link until the Add menu has closed.
+  const addLinkRef = React.useRef(false)
 
   return (
     <div
@@ -357,9 +454,9 @@ function SortableSidebarItem({
               {isNamed ? item.label : "Name this link"}
             </span>
           </span>
-          {children.length ? (
+          {childLinkCount ? (
             <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
-              {children.length} {plural(children.length, "child", "children")}
+              {childLinkCount} {plural(childLinkCount, "child", "children")}
               <ChevronDownIcon aria-hidden className="size-3" />
             </span>
           ) : null}
@@ -433,15 +530,41 @@ function SortableSidebarItem({
                 These become the nested links and sticky header shortcuts.
               </CardDescription>
               <CardAction>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onChildAdd(sectionId, item.id)}
-                >
-                  <PlusIcon className="h-4 w-4" />
-                  Add child
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" size="sm">
+                      <PlusIcon className="h-4 w-4" />
+                      Add child
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    // The link is made once the menu has gone. Made any
+                    // earlier, the closing menu takes the cursor back out of
+                    // the new row's label.
+                    onCloseAutoFocus={(event) => {
+                      if (!addLinkRef.current) return
+                      addLinkRef.current = false
+                      event.preventDefault()
+                      onChildAdd(sectionId, item.id)
+                    }}
+                  >
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        addLinkRef.current = true
+                      }}
+                    >
+                      <LinkIcon />
+                      Link
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => onChildAdd(sectionId, item.id, "line")}
+                    >
+                      <SeparatorVerticalIcon />
+                      Spacer
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </CardAction>
             </CardHeader>
             <CardContent>
@@ -459,7 +582,19 @@ function SortableSidebarItem({
                     strategy={verticalListSortingStrategy}
                   >
                     <div className="space-y-2">
-                      {children.map((child, childIndex) => (
+                      {children.map((child, childIndex) => child.spacer ? (
+                        <SortableChildSpacer
+                          key={child.id}
+                          child={child}
+                          style={child.spacer}
+                          onChange={(childId, patch) =>
+                            onChildChange(sectionId, item.id, childId, patch)
+                          }
+                          onDelete={(childId) =>
+                            onChildDelete(sectionId, item.id, childId)
+                          }
+                        />
+                      ) : (
                         <SortableChild
                           key={child.id}
                           child={child}
@@ -970,17 +1105,22 @@ export function SidebarSettings({
     setActiveDragId(null)
   }
 
-  const handleChildAdd = (sectionId: string, itemId: string) => {
+  const handleChildAdd = (
+    sectionId: string,
+    itemId: string,
+    spacer?: ShellSpacerStyle
+  ) => {
     // Blank like a new top-level link. Pre-filled values would ship a live
     // sidebar entry pointing at a route that doesn't exist.
     const child: ShellChildItem = {
-      id: createShellId("child"),
+      id: createShellId(spacer ? "spacer" : "child"),
       label: "",
       href: "",
       visible: true,
+      ...(spacer ? { spacer } : {}),
     }
 
-    setNewChildId(child.id)
+    if (!spacer) setNewChildId(child.id)
     onSectionsChange(
       updateSection(sections, sectionId, (section) => ({
         ...section,
@@ -1172,9 +1312,23 @@ export function SidebarSettings({
                     }
                     onChildAdd={handleChildAdd}
                     onChildChange={handleChildChange}
-                    onChildDelete={(_sectionId, itemId, childId) =>
+                    onChildDelete={(sectionId, itemId, childId) => {
+                      const item = section.entries.find(
+                        (entry) => entry.id === itemId
+                      )
+                      const isSpacer =
+                        item &&
+                        isShellItem(item) &&
+                        item.children?.some(
+                          (child) => child.id === childId && child.spacer
+                        )
+                      // A spacer holds nothing a question could save.
+                      if (isSpacer) {
+                        handleChildDelete(sectionId, itemId, childId)
+                        return
+                      }
                       setPendingDelete({ kind: "child", itemId, childId })
-                    }
+                    }}
                     onChildDragEnd={handleChildDragEnd}
                     onSaveConfig={onSaveConfig}
                   />
@@ -1270,7 +1424,8 @@ function describeLinkDelete(item: ShellItem | null) {
     item && isShellEntryNamed(item)
       ? `"${item.label.trim()}"`
       : "This unnamed link"
-  const childCount = item?.children?.length ?? 0
+  const childCount =
+    item?.children?.filter((child) => !child.spacer).length ?? 0
   const children =
     childCount === 0
       ? ""

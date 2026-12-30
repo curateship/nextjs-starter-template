@@ -23,9 +23,9 @@ import {
   canSeeShellEntry,
   isActiveShellHref,
   isShellEntryNamed,
-  isShellEntryVisible,
   isShellItem,
   renderShellIcon,
+  shownShellChildren,
   type ShellConfig,
   type ShellSection,
 } from "@/lib/custom-shell"
@@ -58,14 +58,9 @@ function getActiveHref(config: ShellConfig, currentPath: string, role: string) {
       if (!isShellItem(entry) || !entry.visible) return
       if (!canSeeShellEntry(entry, role) || !isShellEntryNamed(entry)) return
       hrefs.push(entry.href)
-      entry.children
-        ?.filter(
-          (child) =>
-            isShellEntryVisible(child) &&
-            canSeeShellEntry(child, role) &&
-            isShellEntryNamed(child)
-        )
-        .forEach((child) => hrefs.push(child.href))
+      shownShellChildren(entry.children, role)?.forEach((child) =>
+        hrefs.push(child.href)
+      )
     })
   })
 
@@ -99,12 +94,7 @@ function mapSectionEntries(
       return
     }
 
-    const children = entry.children?.filter(
-      (child) =>
-        isShellEntryVisible(child) &&
-        canSeeShellEntry(child, role) &&
-        isShellEntryNamed(child)
-    )
+    const children = shownShellChildren(entry.children, role)
 
     entries.push({
       type: "item",
@@ -114,13 +104,14 @@ function mapSectionEntries(
       icon: renderShellIcon(entry.icon),
       active:
         entry.href === activeHref ||
-        Boolean(children?.some((child) => child.href === activeHref)),
+        Boolean(children?.some((child) => !child.spacer && child.href === activeHref)),
       children: children?.map((child) => ({
         id: child.id,
         label: child.label,
         href: child.href,
+        spacer: child.spacer,
         icon: child.icon ? renderShellIcon(child.icon) : undefined,
-        active: child.href === activeHref,
+        active: !child.spacer && child.href === activeHref,
       })),
     })
   })

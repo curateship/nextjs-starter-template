@@ -494,7 +494,8 @@ beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
 - **The top bar shows what the Projects dashboard's does** at its top left:
   Projects, marked, then the links under it in the left menu, Anti Detect
   among them (Tyler, 27 Nov 2026: "why doesnt the editor have the top nav",
-  and 3 Dec 2026: "the editors is missing anti-detect left nav"). The same
+  and 3 Dec 2026: "the editors is missing anti-detect left nav"), with any
+  spacers between them. The same
   goes for the Thumbnail editor. No editor is a link of the left menu, so the
   shell drew nothing there; Content draws
   its own top left through `header.leftContent`

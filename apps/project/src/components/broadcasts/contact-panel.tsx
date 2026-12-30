@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 
 import { ContactTagsBox } from "@/components/broadcasts/contact-tags-box"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
@@ -133,7 +133,8 @@ export function ContactPanel({
  *   segments and came from. The activity should also be in a card").
  *   Details reads those five back; they are changed from the ⋮. Activity is
  *   what happened to each email they were sent.
- * - **Footer:** their status in words, and Take off or Put back on the list.
+ * - **On top:** their status in words. **Footer:** Take off or Put back on
+ *   the list.
  */
 function OpenContact({
   contactId,
@@ -341,23 +342,23 @@ function OpenContact({
             </PanelCard>
           </>
         }
+        state={
+          <span className="flex min-w-0 items-center gap-2">
+            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", segmentStatusDotClassName[contact.status])} />
+            <span className="truncate">{segmentStatusLabels[contact.status]}</span>
+          </span>
+        }
         footer={
-          <>
-            <FooterState>
-              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", segmentStatusDotClassName[contact.status])} />
-              <span className="truncate">{segmentStatusLabels[contact.status]}</span>
-            </FooterState>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={changingStatus}
-              onClick={() => pickStatus(mailable ? "unsubscribed" : "subscribed")}
-            >
-              {mailable ? <UserMinusIcon className="size-4" /> : <UserPlusIcon className="size-4" />}
-              {mailable ? "Take off the list" : "Put back on the list"}
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={changingStatus}
+            onClick={() => pickStatus(mailable ? "unsubscribed" : "subscribed")}
+          >
+            {mailable ? <UserMinusIcon className="size-4" /> : <UserPlusIcon className="size-4" />}
+            {mailable ? "Take off the list" : "Put back on the list"}
+          </Button>
         }
       />
       <ConfirmDialog

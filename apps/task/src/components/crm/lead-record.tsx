@@ -2,7 +2,7 @@ import * as React from "react"
 import { UserIcon, UserPlusIcon, UsersIcon } from "lucide-react"
 
 import { AddToContactsRow, LeadFactGroups } from "@/components/crm/crm-record-menu"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
 import {
@@ -29,7 +29,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  *   opens here: People shows the conversation itself in its place
  *   (`ConversationRecord`; Tyler, 9 Nov 2026: "If there's a conversation,
  *   why not just put the conversation there instead of a button?").
- * - **Footer:** where the deal stands, and Add to subscribers, or Open their
+ * - **On top:** where the deal stands. **Footer:** Add to subscribers, or Open their
  *   contact for a lead already on the list. A lead never gets a newsletter
  *   until somebody adds them (Tyler, 7 Nov 2026).
  */
@@ -129,41 +129,39 @@ export function LeadRecord({
           <p className="px-0.5 text-xs text-muted-foreground">Added {formatDate(lead.created_at)}</p>
         </section>
       }
+      state={
+        <span>
+          {CRM_STAGE_LABELS[lead.stage]}
+          {lead.valueCents > 0 ? `, ${formatMoney(lead.valueCents)}` : ""}
+        </span>
+      }
       footer={
-        <>
-          <FooterState>
-            <span className="truncate">
-              {CRM_STAGE_LABELS[lead.stage]}
-              {lead.valueCents > 0 ? `, ${formatMoney(lead.valueCents)}` : ""}
-            </span>
-          </FooterState>
-          {lead.contactId ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenContact(lead.contactId ?? "")}>
-              <UsersIcon className="size-4" />
-              Open in Subscribers
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              disabled={adding}
-              onClick={async () => {
-                setAdding(true)
-                try {
-                  await addLeadToContactList(lead.id)
-                  changed()
-                } catch (error) {
-                  showErrorToast(getLeadErrorMessage(error))
-                } finally {
-                  setAdding(false)
-                }
-              }}
-            >
-              <UserPlusIcon className="size-4" />
-              {adding ? "Adding…" : "Add to subscribers"}
-            </Button>
-          )}
-        </>
+        lead.contactId ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => onOpenContact(lead.contactId ?? "")}>
+            <UsersIcon className="size-4" />
+            Open in Subscribers
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            disabled={adding}
+            onClick={async () => {
+              setAdding(true)
+              try {
+                await addLeadToContactList(lead.id)
+                changed()
+              } catch (error) {
+                showErrorToast(getLeadErrorMessage(error))
+              } finally {
+                setAdding(false)
+              }
+            }}
+          >
+            <UserPlusIcon className="size-4" />
+            {adding ? "Adding…" : "Add to subscribers"}
+          </Button>
+        )
       }
     />
   )
