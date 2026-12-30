@@ -2,8 +2,10 @@ import * as React from "react"
 import {
   ArrowLeftIcon,
   BookmarkCheckIcon,
+  BookmarkMinusIcon,
   BookmarkPlusIcon,
   CalendarDaysIcon,
+  CalendarPlusIcon,
   CheckIcon,
   ChevronRightIcon,
   CircleCheckIcon,
@@ -20,10 +22,13 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { AddToAnotherTrip } from "@/components/travel/add-to-trip"
 import type { BoardActions } from "@/components/travel/board-actions"
 import { PointAnchor } from "@/components/travel/board-card"
 import { useTrip } from "@/components/travel/trip-context"
 import { DayFinder, typeToFind } from "@/components/travel/day-finder"
+import { goingCard } from "@/components/travel/place-actions"
+import { TAKE_OFF } from "@/components/travel/place-day"
 import { RepeatCardDialog } from "@/components/travel/repeat-card-dialog"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDayPlan } from "@/components/travel/use-day-plan"
@@ -93,11 +98,13 @@ export function CardMenu({
   massSelect?: { on: boolean; onToggle: () => void }
   onClose: () => void
 }) {
-  const { page: trip } = useTrip()
+  const { page: trip, yours } = useTrip()
   const placeSaved = trip.savedIds.includes(activity.id)
   const [view, setView] = React.useState<View>("main")
   // The window that asks which days, which the menu gives way to (part 108).
   const [repeating, setRepeating] = React.useState(false)
+  // Add to another trip's box, which the menu gives way to as well.
+  const [sending, setSending] = React.useState(false)
   const [copyTo, setCopyTo] = React.useState<readonly number[]>([])
   const everyDay = Array.from({ length: days }, (_, index) => index + 1)
   const halves = actions.halvesOf(activity)
@@ -120,6 +127,7 @@ export function CardMenu({
   }
 
   if (repeating) return <RepeatCardDialog activity={activity} onClose={onClose} />
+  if (sending) return <AddToAnotherTrip at={at} tripId={trip.trip.id} place={goingCard(activity)} onClose={onClose} />
   return (
     // Not modal, so a right-click on another card moves the menu there in one go.
     <DropdownMenu open onOpenChange={(open) => (open ? undefined : onClose())} modal={false}>
@@ -227,6 +235,17 @@ export function CardMenu({
                 <StepItem icon={<CalendarDaysIcon className="size-4" />} onSelect={step("days")}>
                   Move to day
                 </StepItem>
+                {yours?.otherTrips ? (
+                  <DropdownMenuItem
+                    onSelect={(event) => {
+                      event.preventDefault()
+                      setSending(true)
+                    }}
+                  >
+                    <CalendarPlusIcon className="size-4" />
+                    Add to another trip
+                  </DropdownMenuItem>
+                ) : null}
                 {/* A stay is one card over its nights, so it never repeats. */}
                 {activity.nights ? null : (
                   <DropdownMenuItem
@@ -269,7 +288,7 @@ export function CardMenu({
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={placeSaved} onSelect={() => void actions.savePlaces([activity.id])}>
                   {placeSaved ? <BookmarkCheckIcon className="size-4" /> : <BookmarkPlusIcon className="size-4" />}
-                  {placeSaved ? "Saved" : "Save to saved places"}
+                  {placeSaved ? "Saved" : "Save to Places"}
                 </DropdownMenuItem>
               </>
             )}
@@ -278,6 +297,16 @@ export function CardMenu({
         {view === "main" ? (
           <>
             <DropdownMenuSeparator />
+            {/* A card that is only a name is no place to keep, so it has Delete alone (Travel features 11, part 14). */}
+            {activity.place ? (
+              <DropdownMenuItem onSelect={() => void actions.takeOff(activity)}>
+                <BookmarkMinusIcon className="size-4" />
+                <span className="grid">
+                  <span>{TAKE_OFF.label}</span>
+                  <span className="text-xs text-muted-foreground">{TAKE_OFF.line}</span>
+                </span>
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem variant="destructive" onSelect={() => void actions.remove([activity.id])}>
               <Trash2Icon className="size-4" />
               Delete

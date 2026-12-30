@@ -27,10 +27,8 @@ export function useCardFold(
   defaultOpen: boolean
 ): [boolean, (open: boolean) => void] {
   const store = React.useContext(FoldContext)
-  // The answer is already here when there is a provider above — it was read
-  // with the page — so a card is drawn the right way round on its very first
-  // frame rather than folding itself a moment after you look at it.
-  const [own, setOwn] = React.useState(store?.folds[id] ?? defaultOpen)
+  // Only for a card with no provider above it.
+  const [own, setOwn] = React.useState(defaultOpen)
 
   const set = React.useCallback(
     (open: boolean) => {
@@ -40,5 +38,5 @@ export function useCardFold(
     [id, store]
   )
 
-  return [own, set]
+  return [store ? (store.folds[id] ?? defaultOpen) : own, set]
 }

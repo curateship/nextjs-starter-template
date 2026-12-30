@@ -12,6 +12,8 @@ import type { TripRepeats } from "@/lib/travel/repeat-cards"
 
 /** The most days one draft plans, which keeps the answer, and its cost, bounded. */
 export const DRAFT_DAYS_MAX = 14
+/** The most places one Suggest more with AI brings back. */
+export const SUGGESTED_MAX = 5
 /** How many activities a person can ask for on a day (Travel features 9, part 154). */
 export const FILL_COUNTS = [1, 2, 3, 4] as const
 /** A gap shorter than this isn't worth filling. */

@@ -127,8 +127,11 @@ as a block is: its heading on the card's grey, its rows in a tile under it.
   Dec 2026: "add a new styling option for panel cards to add a border above
   and below header". A card with its own border already has a line above its
   heading, so only the one below is added; with Border at 0 both are drawn. A
-  folded card has no line below, so two folded cards never draw a line
-  twice. With the lines on, the rows start 12px under the line below. The
+  folded card keeps the line below (Tyler, 30 Dec 2026: "when its collapsed.
+  the top and bottom border is missing"), except where the next card's own
+  line above is already there, so no line is drawn twice. Under a panel's header
+  with no cover photo, the card's grey goes under the header's line, or that
+  see-through line vanished into it. With the lines on, the rows start 12px under the line below. The
   Border shade is not used, so a see-through border still leaves the lines
   showing.
 - **The left panel's blocks get the lines too.** Tyler, 9 Dec 2026: "its not

@@ -17,6 +17,7 @@ export function DayFinder({
   days,
   startDate,
   first,
+  last,
   onPick,
   viewportClassName = "max-h-[min(20rem,50vh)]",
   children,
@@ -25,6 +26,8 @@ export function DayFinder({
   startDate: string | null
   /** A row over the days that is none of them, such as "Ideas", which null stands for. */
   first?: string
+  /** The same row under the days instead, where a day is what is mostly picked. */
+  last?: string
   /** Enter, on the first row listed. */
   onPick: (day: number | null) => void
   viewportClassName?: string
@@ -40,7 +43,8 @@ export function DayFinder({
     return () => cancelAnimationFrame(frame)
   }, [])
   const words = typed.trim().toLowerCase()
-  const found = [...(first?.toLowerCase().startsWith(words) ? [null] : []), ...findDays(typed, days, startDate)]
+  const isFound = (row: string | undefined) => (row?.toLowerCase().startsWith(words) ? [null] : [])
+  const found = [...isFound(first), ...findDays(typed, days, startDate), ...isFound(last)]
   return (
     <>
       <div className="p-1">

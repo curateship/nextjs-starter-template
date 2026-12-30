@@ -1,6 +1,8 @@
 import * as React from "react"
 import {
   BanknoteIcon,
+  BookmarkCheckIcon,
+  BookmarkPlusIcon,
   CalendarHeartIcon,
   CalendarIcon,
   ChevronDownIcon,
@@ -17,11 +19,10 @@ import { NOT_RATED } from "@/components/travel/stars"
 import { canRate, ActivityRatingFields } from "@/components/travel/activity-rating-fields"
 import { ActivityPlaceFields, ActivityPlaceReading, hasPlaceToRead } from "@/components/travel/activity-place-fields"
 import { useBoardActions } from "@/components/travel/board-actions"
-import { OneLine } from "@/components/travel/one-line"
 import { NameInPlace, SavingInput } from "@/components/travel/saving-fields"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon, TypeChip } from "@/components/travel/type-icon"
-import { PickMenuRow, PickRow, PropertyName } from "@/components/travel/pick-rows"
+import { PickMenuRow, PickRow, PropertyName, ReadRow, TickRow } from "@/components/travel/pick-rows"
 import { StartTimeField } from "@/components/travel/start-time-field"
 import { TodayChip } from "@/components/travel/today-chip"
 import { useDayLabel } from "@/components/travel/use-day-label"
@@ -30,16 +31,16 @@ import { useSaveActivity, type ActivityPatch } from "@/components/travel/use-sav
 import { useShorterPanel } from "@/components/travel/use-shorter-panel"
 import { useShownValue } from "@/components/travel/use-shown-value"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import type { Activity } from "@/lib/api/travel/trips"
+import { focusRingInset } from "@/lib/layout/focus-ring"
 import { endsLine, formatMinutes, formatTime } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
+import { PROPERTY_ROW } from "@/lib/travel/property-row"
 import { cardRainLine } from "@/lib/travel/rainy-day"
 import { weatherRow } from "@/lib/travel/weather"
 import { WEATHER_ICON } from "@/lib/travel/weather-icons"
 import { isRepeatCard, type DrawnCard } from "@/lib/travel/repeat-cards"
-import { PROPERTY_ROW } from "@/lib/travel/property-row"
 import { MAX_TRIP_DAYS, DAY_PART_LABEL, DAY_PARTS, formatMoney, parseMoney, type DayPart } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -91,7 +92,6 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
   const mustDo = useShownValue(activity.mustDo, (next) => save({ mustDo: next }))
   const type = typeOf(activity, typesById)
   const rows = useShorterPanel(activity, type, canRate(activity, trip))
-  const mustDoId = `activity-${activity.id}-must-do`
   const time = activity.startTime ? formatTime(activity.startTime) : null
   const length = activity.durationMinutes === null ? null : formatMinutes(activity.durationMinutes)
   const nights = activity.nights ? `${activity.nights} ${activity.nights === 1 ? "night" : "nights"}` : null
@@ -101,26 +101,18 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
     <div className="@container/details -mx-2 grid">
       <TypeRow activity={activity} disabled={readOnly} />
       {/* More Travel features part 4: AI plans around it, Filter can show only these, and it warns when left in
-          Ideas. The tick box alone says it, with no Yes or No beside it (Tyler, 20 Dec 2026: "the "must do"
-          checkmark makes no sense"). The flag, not the drawing's star, as on the card, so it isn't read as a
-          rating. The whole line ticks it, and it changes on the click (Travel polish 5, part 24). */}
-      {rows.mustDo ? <label
-        htmlFor={mustDoId}
-        className={cn(PROPERTY_ROW, !readOnly && "cursor-pointer hover:bg-muted")}
-      >
-        <PropertyName icon={<FlagIcon />} label="Must do" />
-        <span className="flex items-center">
-          {/* Black, not the site's main colour (Tyler, 20 Dec 2026: "the must do checkbox should be black"), and no
-              taller than the words on the other lines (28 Dec 2026: "the checkbox is pussing the items out"). */}
-          <Checkbox
-            id={mustDoId}
-            className="size-3.5 rounded-[4px] border-foreground data-checked:border-foreground data-checked:bg-foreground data-checked:text-background dark:data-checked:bg-foreground"
-            checked={mustDo.value}
-            disabled={readOnly}
-            onCheckedChange={(checked) => mustDo.set(checked === true)}
-          />
-        </span>
-      </label> : null}
+          Ideas. The flag, not the drawing's star, as on the card, so it isn't read as a rating. It changes on the
+          click (Travel polish 5, part 24). */}
+      {rows.mustDo ? (
+        <TickRow
+          id={`activity-${activity.id}-must-do`}
+          icon={<FlagIcon />}
+          label="Must do"
+          checked={mustDo.value}
+          disabled={readOnly}
+          onChange={mustDo.set}
+        />
+      ) : null}
       <PickMenuRow
         look={LOOK}
         icon={<CalendarIcon />}
@@ -164,6 +156,7 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
       ) : null}
       <DayRows activity={activity} />
       {rows.place ? <PlaceRow activity={activity} /> : null}
+      {rows.place && activity.place ? <InPlacesRow activity={activity} /> : null}
       <PickRow
         look={LOOK}
         icon={<BanknoteIcon />}
@@ -247,20 +240,44 @@ export function DayRows({ activity }: { activity: DrawnCard }) {
     <>
       {outlook ? (
         // Read only: the forecast, or what the day is usually like, then the rain at the card's hour outdoors.
-        <div className={PROPERTY_ROW}>
-          <PropertyName icon={<WeatherIcon />} label="Weather" />
-          <OneLine>
-            <Value main={<span className="tabular-nums">{outlook.main}</span>} more={[outlook.more, rainAtHour]} />
-          </OneLine>
-        </div>
+        <ReadRow icon={<WeatherIcon />} label="Weather">
+          <Value main={<span className="tabular-nums">{outlook.main}</span>} more={[outlook.more, rainAtHour]} />
+        </ReadRow>
       ) : null}
       {holiday ? (
-        <div className={PROPERTY_ROW}>
-          <PropertyName icon={<CalendarHeartIcon />} label="Holiday" />
-          <OneLine>{holiday.name}</OneLine>
-        </div>
+        <ReadRow icon={<CalendarHeartIcon />} label="Holiday">
+          {holiday.name}
+        </ReadRow>
       ) : null}
     </>
+  )
+}
+
+/**
+ * Whether the place is in Places too: "Saved", or a click that saves it there
+ * (Travel features 11, part 29). An activity that is only a name is no place,
+ * so it has no such line.
+ */
+function InPlacesRow({ activity }: { activity: Activity }) {
+  const { page, readOnly } = useTrip()
+  const actions = useBoardActions()
+  if (page.savedIds.includes(activity.id)) {
+    return (
+      <ReadRow icon={<BookmarkCheckIcon />} label="In Places">
+        Saved
+      </ReadRow>
+    )
+  }
+  if (readOnly) return null
+  return (
+    <button
+      type="button"
+      className={cn(PROPERTY_ROW, "hover:bg-muted", focusRingInset)}
+      onClick={() => (actions.busy ? undefined : void actions.savePlaces([activity.id]))}
+    >
+      <PropertyName icon={<BookmarkPlusIcon />} label="In Places" />
+      <span className="truncate underline decoration-muted-foreground/40 underline-offset-4">Save to Places</span>
+    </button>
   )
 }
 

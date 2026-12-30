@@ -27,7 +27,7 @@ function toType(row: typeof travelActivityTypes.$inferSelect): ActivityType {
 }
 
 /**
- * The person's activity types, made from the seven defaults the first time
+ * The person's activity types, made from the defaults the first time
  * they're needed. A person who removed some keeps them removed: the defaults
  * only go in when the list is empty, and Other can never be removed.
  */
@@ -51,14 +51,15 @@ export async function listTypes(userId: string, database: CustomShellDb = db): P
   return made.map(toType)
 }
 
-/** The id of one of the person's built-in types, such as their Hotel. Null when they removed it. */
+/** The id of one of the person's built-in types, such as their Hotel. Null when they removed it. With no Cafe, a cafe is a Restaurant. */
 export async function builtinTypeId(userId: string, builtin: BuiltinType, database: CustomShellDb = db) {
   const types = await listTypes(userId, database)
-  return types.find((type) => type.builtin === builtin)?.id ?? null
+  const idOf = (wanted: BuiltinType) => types.find((type) => type.builtin === wanted)?.id
+  return idOf(builtin) ?? (builtin === "cafe" ? idOf("food") : null) ?? null
 }
 
 /** A type id the person may put on an activity: their own, or null. */
-export async function checkTypeId(userId: string, typeId: string | null | undefined, database: CustomShellDb = db) {
+export async function checkTypeId(userId: string, typeId: string | null | undefined, database: Pick<CustomShellDb, "select"> = db) {
   if (!typeId) return
   const [row] = await database
     .select({ id: travelActivityTypes.id })

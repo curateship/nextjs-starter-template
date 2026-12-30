@@ -55,8 +55,4 @@ describe("a day's parts (part 87)", () => {
     expect([day.slice(0, 3), day.slice(-3)]).toEqual([["# morning", "start", "9 10 11"], ["# night", "21", "end"]])
     expect(draw([], { edges, folded: ["morning", "night"] })).toEqual(["> morning 0 3h 9", "# afternoon", "12 13 14 15 16", "# evening", "17 18 19 20", "> night 0 1h 21"])
   })
-
-  it("stays open while something is typed in it", () => {
-    expect(draw([], { folded: ["morning"], keep: [600] }).slice(0, 2)).toEqual(["# morning", "9 10 11"])
-  })
 })

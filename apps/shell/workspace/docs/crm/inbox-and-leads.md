@@ -125,7 +125,7 @@ and not linked it outside. The Ui is all over the place as well."
     while open ("change the items to gray and if hover over it turns black
     and when selected it stays black"). The same rows draw the Admin
     dashboard's Users, Feedback and Media library lists.
-  - Inbox: From, Email, Stage (from a 896px middle), Tags (from 1024px),
+  - Inbox: From, Email, Status (from a 896px middle), Tags and Follow up (from 1024px),
     When. From is only as wide as the names and Email takes the rest, so the
     words sit next to who sent them. Leads: Lead, Email, Company, Stage,
     Value, Added (Lead, Email and Added sort). Subscribers (Tyler, 16 Nov 2026,
@@ -146,31 +146,30 @@ and not linked it outside. The Ui is all over the place as well."
     destructive one under a line. Mass select adds a tick column only as
     wide as the box.
 - **One right-panel shape** (`RecordFrame` in `record-frame.tsx`): the
-  record's avatar, name and muted line, its ⋮ (grouped rows that save
-  themselves), the collapse button; its state on a line on top; the body; a
-  footer with its main button. A conversation, a contact, a lead, a newsletter, a template, a
+  record's avatar, name and muted line, the fold icon and the hide button; the
+  body, with Details first, whose lines save themselves and say its status; a
+  footer with its actions and the ⋮ last
+  ([a record's panel](../ui/dropdowns-that-replaced-windows.md)). A conversation, a contact, a lead, a newsletter, a template, a
   system email and an outbox email all use it.
 - **The left page is the same on every section.** A block pressed on the
   wrong section goes to the right one: an address or a stage opens Inbox, a
   segment opens Subscribers. On Inbox an address or a stage narrows the list
   in place, keeping its other filters; on Subscribers a segment shows in
   place, the open subscriber staying open. A segment row's ⋯ (Edit, Delete)
-  shows only on Subscribers, whose windows they open. The CRM settings ⋮ opens to the right,
+  shows only on Subscribers, whose dropdowns they open. The CRM settings ⋮ opens to the right,
   over the list. It has an **Emails** tab, the addresses mail arrives at
   (pressing one narrows the inbox; they were a block on the page until
   Tyler, 7 Nov 2026: "move the email block to the settings"), and the
   **Widgets** tab. Each address has a pencil and a bin, in place of the
   Rename and Remove words, with no open count on the row and no line of
-  help under the list (Tyler, 9 Nov 2026). The pencil opens a small box by
-  it, not a window ("the rename shouldnt open a modal, make it a popover
-  instead"): the name, Cancel and Save, Enter saving, the ⋮ staying open
-  behind it. Its System emails tab became a section on
+  help under the list (Tyler, 9 Nov 2026). The pencil, the bin and Add address
+  each open in the same box, under a back arrow. Its System emails tab became a section on
   9 Nov 2026.
 - **Nothing leads outside.** A newsletter, a template and a system email are
   written on the right panel (`workspace/docs/email/newsletters-and-broadcasts.md`).
   A lead's conversation is answered on the Leads section's right panel too,
   the same panel as Inbox's (`ConversationRecord`), not behind an "Open their
-  conversation" button (9 Nov 2026). Its ⋮ has Add to subscribers, or Open
+  conversation" button (9 Nov 2026). Its footer ⋮ has Add to subscribers, or Open
   in Subscribers when a subscriber already has that address.
   `/admin/newsletter`, `/admin/newsletter/<id>`, `/admin/contacts`,
   `/admin/segments`, `/admin/system-emails`, `/admin/system-emails/<kind>` and
@@ -224,8 +223,8 @@ Three panels, and each has one job:
   name, or the name replies go out under ("Tyler" gives TY). The Filter window's Clear and
   save buttons take the header buttons' light grey line.
 - **Right, the conversation.** The back-and-forth oldest first, and the box
-  to answer it at the foot. The ⋮ holds who they are and where they are up
-  to.
+  to answer it at the foot. Details, over the messages, holds who they are and
+  where they are up to.
 
 There is no bottom panel. The automation editor uses one to show a list of
 things that happened to the thing above it, and a conversation already is
@@ -277,9 +276,8 @@ segment's ⋯ takes its pill's place while the row is pointed at.
 
 The header holds the collapse button, "CRM" (the open conversations under
 it were taken off on 9 Nov 2026, Tyler: "remove this label"), the **+**,
-and the ⋮ (CRM settings: General, Emails, Widgets), 20.25rem
-wide: 25rem, then 10% narrower twice (Tyler, 9 Nov 2026, "Resize the
-dropdown 10% narrower" the second time). The
+and the ⋮ (CRM settings: General, Emails, Widgets), 18.4rem
+wide and in the same flat look as the Admin one. The
 ⋮'s General tab has the cover photo, and Lock blocks as its footer, under a
 line across the menu (`docs/shell/page-blocks.md`). The Dashboards block's
 ⋮ shows and hides Inbox, Leads, Subscribers, Broadcasts and System emails, as the Admin one does
@@ -398,14 +396,19 @@ repeated on every message: it is the same two people the whole way down, so the
 header says it once. A screen reader still hears "You wrote" or "They wrote" on
 each one, so which way it went never rests on which side it is drawn.
 
-**The conversation header is the person, the star and the ⋮.** The star
-saves it for the Saved tab. The ⋮ (`src/components/crm/crm-record-menu.tsx`)
-has two tabs:
+**The conversation header is the person and the star.** The star saves it for the
+Saved tab.
 
-- **General** holds grouped rows: Person (name, email, company, phone), Deal
-  (status, worth) and Follow up (date, note). Under them are Mark unread, Add to contacts, and Block this
-  address in red under a line.
-- **Files** lists every file the conversation carried.
+- **Details**, between the header and the messages, starts folded to its headings,
+  so the messages have the room. The fold icon in the header opens them all. Open,
+  it takes at most 45% of the screen's height and scrolls by itself, with a shadow
+  under it so it stands apart from the messages. Its groups are Details (name, email, company, phone), Deal
+  (status, worth, tags), Follow up (date, note) and Files (every file the
+  conversation carried). `src/components/crm/lead-details.tsx` draws them, for a lead with no
+  conversation too.
+- **The ⋮** is last in the footer under the reply box: Mark unread, Not a robot or Move
+  to Other, Forward, Summarise, Add to subscribers or Open in Subscribers, and
+  Block this address. A ticked one is a button in that footer.
 
 **A row's right-click** has Mass select, Save, Mark unread, then Block
 under a line. Block asks first, as the ⋮ does.
@@ -508,9 +511,9 @@ subject shown on screen is always the one the mail actually arrived with.
 
 **Send and Send later answer an empty click.** They are never greyed out
 for an empty box: clicking either with nothing written shows "Write a reply
-first." and puts the cursor in the box, and Send later does not open its
-menu. They are greyed out only while a file is going up or the reply is
-being sent.
+first." and puts the cursor in the box, and Send later does not open. While a
+file is going up, or the last reply can still be undone, a click says that
+instead.
 
 **A box that is full says so.** A reply, a new email and the note on a
 forward each stop taking letters at their limit (20,000 characters for a
@@ -680,8 +683,9 @@ Undo button under it.
 
 ### Send later
 
-**The small arrow beside Send puts a reply off to a set time** (Tyler picked
-"Send a reply later" on 25 Nov 2026), so a quote written at 11:40 PM can
+**The Send later button, before Send, puts a reply off to a set time** (Tyler
+picked "Send a reply later" on 25 Nov 2026, and on 30 Dec 2026: "the send later
+should be its own button"), so a quote written at 11:40 PM can
 arrive at 9 AM. Its three picks are Tomorrow morning, Monday morning (each
 9 AM, with the time shown beside it) and Pick a time, a day and a time.
 
@@ -716,7 +720,8 @@ arrive at 9 AM. Its three picks are Tomorrow morning, Monday morning (each
   the send the way a missing file always does, and says so.
 - Only replies. A New email and a forward go now.
 
-Beside Send there is one shortcut. **Draft with AI** writes a first draft from
+In the reply box, beside the paperclip, there is one shortcut. **Draft with AI**
+writes a first draft from
 the conversation, through the same metered path as every
 other AI feature, so the allowance is checked before it and the spend is
 recorded after it. It is added under anything already typed rather than over it,
@@ -861,13 +866,24 @@ conversation, so it never shows in the inbox. Answering one brings it back
 with "Back in the inbox, because you answered it." `crm_threads.status` keeps
 all three values and `snoozed_until` stays, unread, so saved rows still read.
 
-**The word on the left of the reply box's last line is the lead's status**
-(their stage: New, Contacted, Quoted, Won, Lost) as a dropdown (Tyler, 9 Nov
-2026: "replace it with the status dropdown I can choose", "when I say status
-I mean stage but actually change \"Stage\" to \"Status\" stage makes no
-sense"). Every screen says **Status** for a lead's stage now: the Leads
-table, Filter, New lead, the ⋮'s Deal group and the ticked leads' menu. The
-code and the database still call it `stage`.
+**A lead's stage is called Status on every screen** (Tyler, 9 Nov 2026: "when I
+say status I mean stage but actually change \"Stage\" to \"Status\" stage makes no
+sense"): the Leads table, Filter, New lead, Details and the ticked leads' menu.
+The code and the database still call it `stage`. The status dropdown beside the
+reply box went on 30 Dec 2026 ("remove the status").
+
+**Status, tags and the follow-up day change right in the list** (Tyler, 30 Dec
+2026: "I should be able to chagne status, date and tags here"). A click on one
+opens its choices and never the row (`src/components/crm/lead-cells.tsx`).
+
+- **Status** drops the five statuses, the current one ticked.
+- **Tags** drops the same box Details has.
+- **Follow up** drops a month, with "Clear the date" under it. It is a column of
+  its own because When is the day of their last email, which nobody can change.
+- **The change shows at once**, on every conversation with that person, and goes
+  back with the reason if the save is refused.
+- **Where there is no room** Tags and Follow up leave first, then Status. They are
+  still in Details.
 
 ## The order the inbox comes in
 
@@ -1125,26 +1141,27 @@ want, where it stands, and what is waiting on whom.
 ## Who it is with
 
 Name, address, company, phone, stage, what the work is worth, the follow-up
-date and its note, and Add to contacts. They are rows in the conversation's
-⋮, General tab, since 7 Nov 2026. Each row saves itself, on its own, so two
+date and its note. They are lines in the conversation's Details since 30 Dec 2026,
+and were rows in its ⋮ before that. Each row saves itself, on its own, so two
 people editing the same lead cannot have one of them write a stale copy over
 the other's change. Money is stored in cents and shown in dollars.
 
-**The footer is the reply box and one line under it** (Tyler, 7 Nov 2026:
-"clean up the right panel footer"). The box holds the words, any files, and
-"Sent as …" at its bottom left. The line under it has the conversation's
-state on the left where there is room, and Draft with AI, Attach and Send
-together on the right; in a narrow panel Draft with AI keeps its icon alone.
-The folding Contact card that sat above the box is gone ("We dont need this
-build in block"): the lead's stage, worth and follow-up date are in the ⋮'s
-General tab.
+**The footer is the reply box with one row of buttons under it** (Tyler, 7 Nov
+2026: "clean up the right panel footer").
+
+- **The box** holds the words and any files. Its last line says "Sent as …", with
+  Draft with AI and the paperclip at the right (Tyler, 30 Dec 2026: "The ai and
+  attach file icon to move here").
+- **The row** is the footer every record has (`RecordFooter`): any ticked action,
+  Send later, Send, then the ⋮. It never becomes two rows.
+- **Status, worth and the follow-up day** are in Details, not here.
 
 **Tags say what kind of lead it is** (CRM task 27), beside the stage, which
-says how far along. The ⋮'s Deal group has a Tags row: type one and press
+says how far along. Details' Deal group has a Tags line: type one and press
 Enter or a comma, pick one the site already uses, or take one off with its ×.
 A tag is lowered and trimmed, holds no comma, and is 60 characters at most;
 a lead holds 30. One row per tag in `crm_lead_tags` (migration 0099), as
-`member_tags` keeps them. An inbox row shows up to three, and Filter has a
+`member_tags` keeps them. An inbox row shows two and how many more, and Filter has a
 Tag choice once any lead has one.
 
 **No tabs of history, notes or saved replies.** The lead panel had four tabs
@@ -1152,7 +1169,7 @@ at first: the lead, their whole history, notes and to-dos, and saved replies.
 Tyler called that badly thought out on 3 Oct 2026. Three of the four were
 things you would go looking for once a month, parked beside the one thing you
 look at every time. The tables behind them went with them; migration 0082 had
-never been deployed, so they came out of it. The ⋮'s two tabs are the facts
+never been deployed, so they came out of it. Details holds the facts
 and the files, both about the conversation on screen.
 
 Attachments did not go with them. They show in the message that carried them,
@@ -1219,10 +1236,10 @@ inside the request, which grows them by a third.
 
 A file from another site, or one gone since it was picked, refuses the whole
 reply and keeps the words. A sent file is recorded on the message like
-theirs, so it shows in the bubble and the Files tab and opens through the
+theirs, so it shows in the bubble and in Details → Files and opens through the
 same guarded route.
 
-**The ⋮'s Files tab lists every file in the conversation**, theirs and ours,
+**Details → Files lists every file in the conversation**, theirs and ours,
 each a link once it is stored.
 
 ## HTML and quoting

@@ -18,7 +18,7 @@ import { useTripRefresh } from "@/components/travel/use-trip-refresh"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { fillTripCountriesNow, type TripsPage } from "@/lib/api/travel/trips"
+import { fillPlaceCitiesNow, fillTripCountriesNow, type TripsPage } from "@/lib/api/travel/trips"
 import {
   loadTripsPage,
   loadTripsWidgets,
@@ -98,6 +98,13 @@ export function TripsDashboard({ page, search, userId }: { page: TripsPage; sear
       .then(({ filled }) => (filled ? refresh() : undefined))
       .catch(() => undefined)
   }, [page.countriesDue, readOnly, refresh])
+  // Older places get their city recorded the same way. Nothing on the page changes, so nothing is read again.
+  const citiesAsked = React.useRef(false)
+  React.useEffect(() => {
+    if (!page.citiesDue || readOnly || citiesAsked.current) return
+    citiesAsked.current = true
+    fillPlaceCitiesNow().catch(() => undefined)
+  }, [page.citiesDue, readOnly])
 
   const widgets = useWidgetLayout(WIDGETS, null)
   const leftMenu = useTabbedMenuState()

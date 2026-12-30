@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { staysForDay } from "@/lib/travel/best-order"
 import { formatTime, minutesOf } from "@/lib/travel/board"
+import { NO_CITY } from "@/lib/travel/city"
 import { timeOfMinutes } from "@/lib/travel/day-hours"
 import { takenOn, type Taken } from "@/lib/travel/day-plan"
 import { hoursOfTrip, roomFrom } from "@/lib/travel/day-times"
@@ -33,7 +34,7 @@ const SYSTEM_PROMPT = [
   "Answer with one JSON object and nothing else. No code fence, no words before or after.",
   'The shape is {"ideas":[{"title":"...","kind":"sight","minutes":60,"reason":"..."}]}.',
   '"title" is the place\'s own name as Google Maps knows it, such as "Fushimi Inari Taisha" or "Nishiki Market".',
-  '"kind" is one of "sight", "food", "transport", "other", and "minutes" how long to spend there.',
+  '"kind" is one of "sight", "food" (somewhere for a meal), "cafe" (a cafe or a coffee shop), "transport", "other", and "minutes" how long to spend there.',
   '"reason" is one short sentence on why it suits that time, under 20 words.',
   "Only name places that exist, are open to visitors, and are open at that time.",
 ].join(" ")
@@ -86,7 +87,7 @@ export async function suggestForTime(
   const known: PlaceLike[] = [...live, ...(await repeatPlaces(trip.id, database))]
   const items: TimeIdea[] = []
   for (const { title, kind, minutes, reason } of ideas) {
-    const place = { title, place: null }
+    const place = { title, place: null, ...NO_CITY }
     if (findSamePlace(place, known)) continue
     known.push(place)
     items.push({

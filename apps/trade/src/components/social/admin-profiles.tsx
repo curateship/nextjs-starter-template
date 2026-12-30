@@ -13,19 +13,16 @@ import {
   type TableHeaderColumn,
 } from "@/components/shared/sortable-table-header"
 import { useShellRuntime } from "@/components/shell/shell-layout"
+import { DropdownAt, DropdownView } from "@/components/trade/dropdown-view"
+import { useDropdownAt } from "@/components/trade/use-dropdown-at"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { TableCell, TableHead, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -37,7 +34,9 @@ import {
 import { formatDate } from "@/lib/format/format-time"
 import { useClientPage } from "@/lib/hooks/use-client-page"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { focusRing } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 type Column = "profile" | "status" | "reports" | "updated"
 
@@ -68,7 +67,7 @@ export function AdminProfilesPage({ initial }: { initial: AdminProfileRow[] }) {
   const { config } = useShellRuntime()
   const [rows, setRows] = React.useState(initial)
   const [search, setSearch] = React.useState("")
-  const [hiding, setHiding] = React.useState<AdminProfileRow | null>(null)
+  const hiding = useDropdownAt<AdminProfileRow>()
   const [showing, setShowing] = React.useState<string | null>(null)
   const { sort, direction, toggleSort } = useTableSort<Column>(
     "reports",
@@ -173,26 +172,19 @@ export function AdminProfilesPage({ initial }: { initial: AdminProfileRow[] }) {
                   {status.label}
                 </Badge>
                 {row.hiddenReason ? (
-                  <span
-                    className="mt-1 block max-w-56 truncate text-xs text-muted-foreground"
-                    title={row.hiddenReason}
-                  >
+                  <CutWords label="Why it is hidden" className="max-w-56">
                     {row.hiddenReason}
-                  </span>
+                  </CutWords>
                 ) : null}
               </TableCell>
               <TableCell column="meta">
                 <span className="tabular-nums">{row.reports}</span>
                 {row.lastReport ? (
-                  <span
-                    className="mt-1 block max-w-64 truncate text-xs text-muted-foreground"
-                    title={row.lastReport}
-                  >
+                  <CutWords label="Last report" className="max-w-64">
                     {row.lastReportAt
-                      ? `${formatDate(new Date(row.lastReportAt))}: `
-                      : ""}
-                    {row.lastReport}
-                  </span>
+                      ? `${formatDate(new Date(row.lastReportAt))}: ${row.lastReport}`
+                      : row.lastReport}
+                  </CutWords>
                 ) : null}
               </TableCell>
               <TableCell column="meta" className="hidden md:table-cell">
@@ -215,7 +207,7 @@ export function AdminProfilesPage({ initial }: { initial: AdminProfileRow[] }) {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => setHiding(row)}
+                      onClick={(event) => hiding.show(row, event.currentTarget)}
                     >
                       <EyeOffIcon className="size-4" />
                       Hide
@@ -242,38 +234,77 @@ export function AdminProfilesPage({ initial }: { initial: AdminProfileRow[] }) {
           )
         })}
       </DashboardTable>
-      <HideProfileDialog
-        row={hiding}
-        onClose={() => setHiding(null)}
-        onHidden={async () => {
-          await refresh()
-        }}
-      />
+      {hiding.shown ? (
+        <DropdownAt
+          key={hiding.shown.nth}
+          spot={hiding.shown.spot}
+          viewRef={hiding.viewRef}
+          label={`Hide @${hiding.shown.what.handle}`}
+          onClose={hiding.shown.close}
+        >
+          <HideProfileView
+            row={hiding.shown.what}
+            onLeave={hiding.shown.close}
+            onHidden={refresh}
+          />
+        </DropdownAt>
+      ) : null}
     </>
   )
 }
 
-function HideProfileDialog({
+/** Words cut to one line in a row. A click shows all of them. */
+function CutWords({
+  label,
+  className,
+  children,
+}: {
+  label: string
+  className: string
+  children: string
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "mt-1 block truncate rounded-sm text-left text-xs text-muted-foreground hover:underline",
+            focusRing,
+            className
+          )}
+        >
+          {children}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={8}
+        aria-label={label}
+        className="max-h-[min(20rem,var(--radix-popover-content-available-height))] max-w-[calc(100vw-1rem)] overflow-y-auto"
+      >
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-sm wrap-anywhere whitespace-pre-line">{children}</p>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function HideProfileView({
   row,
-  onClose,
+  onLeave,
   onHidden,
 }: {
-  row: AdminProfileRow | null
-  onClose: () => void
+  row: AdminProfileRow
+  onLeave: () => void
   onHidden: () => Promise<void>
 }) {
   const [reason, setReason] = React.useState("")
   const [saving, setSaving] = React.useState(false)
   const [invalid, setInvalid] = React.useState(false)
 
-  const close = () => {
-    setReason("")
-    setInvalid(false)
-    onClose()
-  }
-
   async function hide() {
-    if (!row) return
+    if (saving) return
     if (!reason.trim()) {
       setInvalid(true)
       showErrorToast(
@@ -286,7 +317,7 @@ function HideProfileDialog({
     try {
       await setAdminProfileHidden(row.userId, reason)
       await onHidden()
-      close()
+      onLeave()
     } catch (error) {
       showErrorToast(getPublicProfileErrorMessage(error))
     } finally {
@@ -295,68 +326,54 @@ function HideProfileDialog({
   }
 
   return (
-    <FormDialog
-      open={row !== null}
+    <DropdownView
+      title={`Hide @${row.handle}`}
+      back={false}
       dirty={reason.trim().length > 0}
       busy={saving}
-      onClose={close}
-    >
-      {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Hide @{row?.handle}</DialogTitle>
-            <DialogDescription>
-              The page and its leaderboard row disappear for everybody. The
-              member&apos;s trade record is not touched, and Show again brings
-              it all back.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            // The body scrolls only as a flex child of the window.
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void hide()
-            }}
+      onLeave={onLeave}
+      onSubmit={() => void hide()}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={saving}
+            onClick={onLeave}
           >
-            <DialogBody>
-              <Card size="sm">
-                <CardContent className="grid gap-2">
-                  <Label htmlFor="profile-hide-reason">
-                    Reason the member will read
-                  </Label>
-                  <Textarea
-                    id="profile-hide-reason"
-                    value={reason}
-                    maxLength={500}
-                    aria-invalid={invalid || undefined}
-                    onChange={(event) => {
-                      setReason(event.target.value)
-                      if (event.target.value.trim()) setInvalid(false)
-                    }}
-                  />
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={requestClose}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" variant="destructive" disabled={saving}>
-                {saving ? (
-                  <Loader2Icon className="size-4 animate-spin" />
-                ) : null}
-                Hide profile
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="destructive"
+            size="sm"
+            disabled={saving}
+          >
+            {saving ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            Hide profile
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-muted-foreground">
+        The page and its leaderboard row disappear for everybody. The
+        member&apos;s trade record is not touched, and Show again brings it all
+        back.
+      </p>
+      <div className="grid gap-2">
+        <Label htmlFor="profile-hide-reason">Reason the member will read</Label>
+        <Textarea
+          id="profile-hide-reason"
+          value={reason}
+          maxLength={500}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            setReason(event.target.value)
+            if (event.target.value.trim()) setInvalid(false)
+          }}
+        />
+      </div>
+    </DropdownView>
   )
 }

@@ -22,9 +22,9 @@ import {
   visitLine,
   visitRows,
   tripCountryGroupsOf,
-  whereFromAddress,
   yearGroupsOf,
 } from "@/lib/travel/trips-lists"
+import { NO_CITY } from "@/lib/travel/city"
 import { readTripsSearch, sectionOf } from "@/lib/travel/trips-search"
 
 // Noon on 12 Nov 2026, in the reader's own time zone.
@@ -123,37 +123,6 @@ describe("the trip Overview leads with", () => {
   })
 })
 
-describe("reading a country from an address", () => {
-  it("takes the country from the end and the city before it, without its postcode", () => {
-    expect(whereFromAddress("Hanedakuko, Ota City, Tokyo 144-0041, Japan")).toEqual({ country: "Japan", city: "Tokyo" })
-    expect(whereFromAddress("Rua Augusta, Lisbon, Portugal")).toEqual({ country: "Portugal", city: "Lisbon" })
-    expect(whereFromAddress("Okutan")).toBeNull()
-    expect(whereFromAddress(null)).toBeNull()
-    // Google leaves the country off for a reader in it.
-    for (const local of ["290 Bremner Blvd, Toronto, ON M5V 3L9", "20 W 34th St., New York, NY 10001", "Pariser Platz, 10117 Berlin"]) {
-      expect(whereFromAddress(local)).toBeNull()
-    }
-    expect(whereFromAddress("Rue de Rivoli, 75001 Paris, France")).toEqual({ country: "France", city: "Paris" })
-  })
-
-  it.each([
-    ["Japan, 〒151-0053 Tokyo, Shibuya, Yoyogi, 2 Chome−14−3 北斗第一ビル １F", "Japan", "Tokyo"],
-    ["1 Kinkakujicho, Kita Ward, Kyoto, 603-8361, Japan", "Japan", "Kyoto"],
-    ["290 Bremner Blvd, Toronto, ON M5V 3L9, Canada", "Canada", "Toronto"],
-    ["20 W 34th St., New York, NY 10001, United States", "United States", "New York"],
-    ["Boston, MA, USA", "USA", "Boston"],
-    ["Westminster, London SW1A 1AA, United Kingdom", "United Kingdom", "London"],
-    ["Bennelong Point, Sydney NSW 2000, Australia", "Australia", "Sydney"],
-    ["Piazza del Colosseo, 1, 00184 Roma RM, Italy", "Italy", "Roma"],
-    ["Museumstraat 1, 1071 XX Amsterdam, Netherlands", "Netherlands", "Amsterdam"],
-    ["Copacabana, Rio de Janeiro - RJ, 22021-001, Brazil", "Brazil", "Rio de Janeiro"],
-    ["10 Bayfront Ave, Singapore 018956", "Singapore", null],
-    ["10 Downing St, SW1A 2AA, UK", "UK", null],
-  ])("reads the country and the town out of %s", (address, country, city) => {
-    expect(whereFromAddress(address)).toEqual({ country, city })
-  })
-})
-
 describe("the Trips dashboard's address", () => {
   it("keeps what it knows and drops the rest, Trips being the section with none", () => {
     expect(readTripsSearch({ section: "places", tab: "been", sort: "stars", group: "trip", open: "abc", junk: "x" })).toEqual({
@@ -170,8 +139,8 @@ describe("the Trips dashboard's address", () => {
 
 describe("one row per place in Been (Travel features 6, part 15)", () => {
   const visit = (id: string, trip: string, patch: Partial<TripPlace> = {}): TripPlace => ({
-    id, title: "Blue Bottle", typeId: null, photoUrl: null, website: null, phone: null, menuUrl: null, rating: null,
-    goAgain: false, done: true, tripId: trip, tripName: trip, day: 1, tripStart: null, flight: false,
+    id, title: "Blue Bottle", typeId: null, photoUrl: null, photoCredit: null, website: null, phone: null, menuUrl: null, line: null, rating: null,
+    goAgain: false, done: true, tripId: trip, tripName: trip, day: 1, tripStart: null, flight: false, ...NO_CITY,
     place: { name: "Blue Bottle", address: "", placeId: "blue", lat: 35, lng: 139 }, ...patch,
   })
   const names = (rows: ReturnType<typeof visitRows>) => rows.map((row) => row.id)
@@ -208,6 +177,15 @@ describe("one row per place in Been (Travel features 6, part 15)", () => {
     // The typed visit has no position, so the row takes the one with it.
     expect(rows.map((row) => placeFacts(row).place?.lat)).toEqual([35, 35])
   })
+
+  it("takes the picture and whose it is from the same visit", () => {
+    const credit = { name: "Ana", profileUrl: "https://unsplash.com/@ana", photoPageUrl: "https://unsplash.com/photos/a" }
+    const older = visit("older", "Kyoto", { tripStart: "2025-01-01", photoUrl: "https://images.unsplash.com/a", photoCredit: credit })
+    const facts = (photoUrl: string | null) =>
+      placeFacts(visitRows([older, visit("newer", "Osaka", { tripStart: "2026-01-01", photoUrl })])[0])
+    expect(facts(null)).toMatchObject({ photoUrl: "https://images.unsplash.com/a", photoCredit: credit })
+    expect(facts("https://media.example/mine.jpg")).toMatchObject({ photoUrl: "https://media.example/mine.jpg", photoCredit: null })
+  })
 })
 
 const savedPlace = (title: string, address: string | null, patch: Partial<SavedPlace> = {}): SavedPlace => ({
@@ -215,6 +193,7 @@ const savedPlace = (title: string, address: string | null, patch: Partial<SavedP
   title,
   typeId: null,
   place: address === null ? null : { name: title, address, lat: 1, lng: 2, placeId: null },
+  ...NO_CITY,
   website: null,
   menuUrl: null,
   phone: null,
@@ -349,7 +328,7 @@ describe("countries been to (Travel features 8, part 3)", () => {
 it("says what adding many to a trip skipped, and nothing when none were (Travel features 7, part 2)", () => {
   expect(addedToTripLine({ added: 3, already: 0, gone: 0 }, "Tokyo")).toBeNull()
   expect(addedToTripLine({ added: 4, already: 2, gone: 0 }, "Tokyo")).toBe("4 added. 2 were already on Tokyo.")
-  expect(addedToTripLine({ added: 4, already: 1, gone: 1 }, "Tokyo")).toBe("4 added. 1 was already on Tokyo. 1 is no longer in Saved places.")
+  expect(addedToTripLine({ added: 4, already: 1, gone: 1 }, "Tokyo")).toBe("4 added. 1 was already on Tokyo. 1 is no longer in Places.")
   expect(addedToTripLine({ added: 0, already: 3, gone: 0 }, "Tokyo")).toBe("All 3 are already on Tokyo.")
   expect(addedToTripLine({ added: 0, already: 1, gone: 0 }, "Tokyo")).toBe("That place is already on Tokyo.")
 })

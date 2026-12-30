@@ -2,11 +2,14 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { ActivityPanel } from "@/components/travel/activity-panel"
+import { CopyQuestions } from "@/components/travel/copy-question"
 import { useTripWeather } from "@/components/travel/day-weather"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
-import { markClickedOpen, TripProvider, type ShowCosts, type TripContextValue } from "@/components/travel/trip-context"
+import { markClickedOpen, TripProvider, type ShowCosts, type TripContextValue, type TripList } from "@/components/travel/trip-context"
 import { TripDetailsPanel } from "@/components/travel/trip-details-panel"
-import { useCaughtUp } from "@/components/travel/use-caught-up"
+import { TripPlacePanel } from "@/components/travel/trip-place-panel"
+import { TripPlacesPanel } from "@/components/travel/trip-places-panel"
+import { useCaughtUp, type OpenTrip } from "@/components/travel/use-caught-up"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
 import { ThreePanels } from "@/components/shared/three-panels"
@@ -16,9 +19,12 @@ import { spotsByDay } from "@/lib/travel/day-area"
 import type { LandOn } from "@/lib/travel/landing"
 import { TRIP_PANEL_LAYOUT_KEY, tripPlaceKey } from "@/lib/travel/panel-keys"
 import { openSearch, repeatsOf, runId } from "@/lib/travel/repeat-cards"
-import type { TripSearch } from "@/lib/travel/trip-search"
+import { readList } from "@/lib/travel/place-lists"
+import { NO_LIST, type TripSearch } from "@/lib/travel/trip-search"
 
 export const TRIP_ROUTE_ID = "/_authenticated/trips/$tripId"
+
+const NO_IDS: string[] = []
 
 /** What the address has open: an activity, a repeat on one of the trip's days, or a repeat on none. */
 function openIdOf(page: TripPage, { open, on }: TripSearch) {
@@ -41,16 +47,17 @@ function openIdOf(page: TripPage, { open, on }: TripSearch) {
  * it, as `?open=<id>&on=<day>-<time>` (Travel features 9, part 11).
  */
 export function TripWorkspace({
-  page: loaded,
+  loaded,
   search,
   onSearch,
 }: {
-  page: TripPage
+  loaded: OpenTrip
   search: TripSearch
   onSearch: (patch: Partial<TripSearch>, options?: { history?: boolean }) => void
 }) {
   const navigate = useNavigate()
-  const page = useCaughtUp(loaded)
+  const { page, yours } = useCaughtUp(loaded)
+  const listKey = readList(search.list, page.types)
   const tripId = page.trip.id
   const readOnly = useTravelOffline()
   // Loaded once here, for the board's warnings and the open card's ⋮ menu (Tyler, 4 Nov 2026).
@@ -66,18 +73,33 @@ export function TripWorkspace({
     search.day && search.day <= page.trip.days ? { day: search.day } : openId ? { activityId: openId } : null
   )
 
-  // A new card gets a history entry of its own, so Back steps through what was opened.
-  const openActivity = React.useCallback(
-    (activityId: string) => {
+  // What the Board had open as a list closed. Coming back to it is no click on that card, so a narrow screen stays on
+  // the Board and doesn't jump to the card.
+  const [quietId, setQuietId] = React.useState<string>()
+  const [wasList, setWasList] = React.useState(listKey)
+  if (wasList !== listKey) {
+    setWasList(listKey)
+    if (listKey === null) setQuietId(openId)
+  }
+
+  // A new card gets a history entry of its own, so Back steps through what was opened. With a list of places open the
+  // list keeps its own, and the Board's stays as it was.
+  const listOpen = listKey !== null
+  const openIn = React.useCallback(
+    (activityId: string, onBoard: boolean) => {
       markClickedOpen(activityId)
       setLandOn({ activityId })
+      setQuietId(undefined)
       return navigate({
         to: ".",
-        search: (previous: Record<string, unknown>) => ({ ...previous, on: undefined, ...openSearch(activityId) }),
+        search: (previous: Record<string, unknown>) =>
+          onBoard ? { ...previous, ...NO_LIST, on: undefined, ...openSearch(activityId) } : { ...previous, listOpen: activityId },
       })
     },
     [navigate]
   )
+  const openActivity = React.useCallback((activityId: string) => openIn(activityId, !listOpen), [listOpen, openIn])
+  const openOnBoard = React.useCallback((activityId: string) => void openIn(activityId, true), [openIn])
 
   // The Photos tab asks the left panel to show the note a picture is in, and
   // a pinned note pressed on the Trips dashboard arrives as `?note=`.
@@ -98,18 +120,38 @@ export function TripWorkspace({
   // Where one panel shows at a time, each press brings the schedule to the front.
   const schedule = React.useRef<ShowCosts>(null)
   const [scheduleAsked, setScheduleAsked] = React.useState(0)
-  const showCosts = React.useMemo<ShowCosts>(
+  // With a list of places open the schedule isn't drawn, so it is asked once it is (Travel features 11, shared rule 7).
+  const waiting = React.useRef<((schedule: ShowCosts) => void) | null>(null)
+  const showCosts = React.useMemo<ShowCosts>(() => {
+    const ask = (request: (schedule: ShowCosts) => void) => {
+      if (schedule.current) request(schedule.current)
+      else {
+        waiting.current = request
+        onSearch(NO_LIST, { history: true })
+      }
+      setScheduleAsked((was) => was + 1)
+    }
+    return { type: (typeId) => ask((now) => now.type(typeId)), day: (day) => ask((now) => now.day(day)) }
+  }, [onSearch])
+  React.useEffect(() => {
+    if (!schedule.current || !waiting.current) return
+    waiting.current(schedule.current)
+    waiting.current = null
+  }, [listOpen])
+
+  const list = React.useMemo<TripList>(
     () => ({
-      type: (typeId) => {
-        schedule.current?.type(typeId)
+      key: listKey,
+      q: search.listQ ?? "",
+      city: search.listCity,
+      open: search.listOpen,
+      show: (key, q, open) => {
+        onSearch(key === null ? NO_LIST : { list: key, listQ: q || undefined, listOpen: open, ...(q || open ? { listCity: undefined } : {}) }, { history: true })
         setScheduleAsked((was) => was + 1)
       },
-      day: (day) => {
-        schedule.current?.day(day)
-        setScheduleAsked((was) => was + 1)
-      },
+      change: onSearch,
     }),
-    []
+    [listKey, onSearch, search.listCity, search.listOpen, search.listQ]
   )
 
   const typesById = React.useMemo(() => new Map(page.types.map((type) => [type.id, type])), [page.types])
@@ -122,27 +164,35 @@ export function TripWorkspace({
     return [...[...columns.values()].flat(), ...ideas, ...repeatsOf(page)].map((each) => each.id)
   }, [page])
 
+  const openActivityId = listOpen ? search.listOpen : openId
   const context = React.useMemo<TripContextValue>(
-    () => ({ page, typesById, refresh, openActivity, openActivityId: openId, landOn, readOnly, weather, openTripNote, noteRequest, showCosts }),
-    [landOn, noteRequest, openActivity, openId, openTripNote, page, readOnly, refresh, showCosts, typesById, weather]
+    () => ({ page, yours, typesById, refresh, openActivity, openOnBoard, openActivityId, list, landOn, readOnly, weather, openTripNote, noteRequest, showCosts }),
+    [landOn, list, noteRequest, openActivity, openActivityId, openOnBoard, openTripNote, page, readOnly, refresh, showCosts, typesById, weather, yours]
   )
 
   return (
     <TripProvider value={context}>
-      <ThreePanels
-        layoutKey={TRIP_PANEL_LAYOUT_KEY}
-        place={{ key: tripPlaceKey(tripId), search, ids: placeIds }}
-        reopenInHeader
-        showMiddleFor={scheduleAsked ? String(scheduleAsked) : undefined}
-        showRightFor={openId}
-        left={{ label: "Trip", showLabel: "Show the trip details", content: <TripDetailsPanel /> }}
-        middle={{ label: "Schedule", content: <SchedulePanel search={search} onSearch={onSearch} costsRef={schedule} /> }}
-        right={{
-          label: "Activity",
-          showLabel: "Show the activity",
-          content: <ActivityPanel key={openId ?? "none"} activityId={openId} />,
-        }}
-      />
+      <CopyQuestions openId={openActivityId}>
+        <ThreePanels
+          layoutKey={TRIP_PANEL_LAYOUT_KEY}
+          // A list opens its own first place and writes nothing, so it hands over no ids. Back on the Board, the Board does.
+          place={{ key: tripPlaceKey(tripId), search, ids: listOpen ? NO_IDS : placeIds, section: listOpen ? "places" : "schedule" }}
+          reopenInHeader
+          showMiddleFor={scheduleAsked ? String(scheduleAsked) : undefined}
+          showRightFor={listOpen ? search.listOpen : openId === quietId ? undefined : openId}
+          left={{ label: "Trip", showLabel: "Show the trip details", content: <TripDetailsPanel /> }}
+          middle={
+            listOpen
+              ? { label: "Places", content: <TripPlacesPanel key={listKey} /> }
+              : { label: "Schedule", content: <SchedulePanel search={search} onSearch={onSearch} costsRef={schedule} /> }
+          }
+          right={
+            listOpen
+              ? { label: "Place", showLabel: "Show the place", content: <TripPlacePanel /> }
+              : { label: "Activity", showLabel: "Show the activity", content: <ActivityPanel key={openId ?? "none"} activityId={openId} /> }
+          }
+        />
+      </CopyQuestions>
     </TripProvider>
   )
 }

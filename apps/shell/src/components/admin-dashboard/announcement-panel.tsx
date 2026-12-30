@@ -2,27 +2,25 @@ import * as React from "react"
 import { format } from "date-fns"
 import {
   ArchiveIcon,
-  CalendarClockIcon,
-  Loader2Icon,
-  MapPinIcon,
+  BellIcon,
+  CalendarIcon,
+  CalendarOffIcon,
+  CircleDotIcon,
+  GlobeIcon,
   MegaphoneIcon,
+  PanelTopIcon,
+  SaveIcon,
+  ShapesIcon,
   Trash2Icon,
 } from "lucide-react"
 
-import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { PanelCard } from "@/components/shared/panel-card"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DatePicker } from "@/components/ui/date-picker"
-import { DisabledReason } from "@/components/ui/disabled-reason"
+import { ActionQuestion } from "@/components/shared/action-question"
+import { PropertyDate, PropertyDayRow, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails, RecordSection } from "@/components/shared/record-details"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
   announcementStatus,
@@ -45,12 +43,14 @@ import {
 } from "@/lib/api/content/announcements"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 
-const HIDE_LABEL = "Hide the announcement"
+export const BANNER_TIP = "Across the top of the app. Each person can close it."
+export const TRAY_TIP = "In the notification tray, which keeps the message readable after the banner is closed."
+export const VISITORS_TIP =
+  "Also shows the banner to people who are not signed in. They have no notification tray."
 
 /** The ISO timestamp back as the whole day it belongs to, for the date picker. */
-function toDateField(value: string | null) {
+export function toDateField(value: string | null) {
   return value ? value.slice(0, 10) : ""
 }
 
@@ -61,12 +61,12 @@ function toDateField(value: string | null) {
  * dashboard opens in the right panel). It replaced the announcement window,
  * in the CRM's one record frame:
  *
- * - **Header:** the title and when it runs, then the ⋮: its status and
- *   dates, Retire now and Delete, each asking first.
- * - **Body:** what you want to say, where it shows, and when.
- * - **On top:** its status. **Footer:** Save changes, or Create announcement for a
- *   new one. Nothing goes live until it is pressed, so a half-written
- *   banner never shows.
+ * - **Header:** the title and when it runs. **On top:** its status.
+ * - **Body:** Details (its kind, where it shows and when), then what you want
+ *   to say.
+ * - **Footer:** Save changes, or Create announcement for a new one, always
+ *   there, and the ⋮ with Retire now and Delete, each asking first. Nothing
+ *   goes live until Save is clicked, so a half-written banner never shows.
  *
  * What people see is the banner across the top of the shell
  * (`components/shell/announcement-banner`) and the notice in their tray.
@@ -99,10 +99,10 @@ export function AnnouncementPanel({
   if (!announcement && !isNew) {
     return (
       <EmptyRecord
+        hideLabel="Hide the announcement"
         title="Announcement"
         icon={<MegaphoneIcon aria-hidden />}
         line={openId ? "That announcement is not there any more." : "Click an announcement to change it here."}
-        hideLabel={HIDE_LABEL}
       />
     )
   }
@@ -116,8 +116,6 @@ export function AnnouncementPanel({
     />
   )
 }
-
-const FORM_ID = "admin-announcement-form"
 
 function AnnouncementForm({
   announcement,
@@ -134,9 +132,6 @@ function AnnouncementForm({
 }) {
   // When the panel opened, so whether it is still showing is read once.
   const [openedAt] = React.useState(() => Date.now())
-  const [menuOpen, setMenuOpen] = React.useState(false)
-  const [confirm, setConfirm] = React.useState<"retire" | "delete" | null>(null)
-  const [confirming, setConfirming] = React.useState(false)
   const [title, setTitle] = React.useState(announcement?.title ?? "")
   const [body, setBody] = React.useState(announcement?.body ?? "")
   const [level, setLevel] = React.useState<AnnouncementLevel>(announcement?.level ?? DEFAULT_ANNOUNCEMENT_LEVEL)
@@ -148,16 +143,10 @@ function AnnouncementForm({
   const [startsOn, setStartsOn] = React.useState(toDateField(announcement?.startsAt ?? null))
   const [endsOn, setEndsOn] = React.useState(toDateField(announcement?.endsAt ?? null))
   const [saving, setSaving] = React.useState(false)
-  const titleInputRef = React.useRef<HTMLInputElement>(null)
   // Flagged per field and only when Save is pressed, so a new one is not
   // marked wrong before anything has been typed in it.
   const [titleInvalid, setTitleInvalid] = React.useState(false)
   const [bodyInvalid, setBodyInvalid] = React.useState(false)
-
-  // A new one opens with the cursor in Title so you can just type.
-  React.useEffect(() => {
-    if (!announcement) titleInputRef.current?.focus()
-  }, [announcement])
 
   // What the panel opened holding. Anything different is work that opening
   // another row would throw away, so the list asks first.
@@ -221,259 +210,242 @@ function AnnouncementForm({
   }
 
   const status = announcement ? announcementStatus(announcement, openedAt) : null
-  const fromMenu = (next: "retire" | "delete") => () => {
-    setMenuOpen(false)
-    setConfirm(next)
+  const actions: RecordAction[] = [
+    {
+      tick: "save",
+      label: announcement ? "Save changes" : "Create announcement",
+      short: announcement ? "Save" : "Create",
+      icon: SaveIcon,
+      primary: true,
+      pinned: true,
+      busy: saving,
+      act: () => void save(),
+    },
+  ]
+  if (announcement && status !== "ended") {
+    actions.push({
+      tick: "retire",
+      label: "Retire now",
+      short: "Retire",
+      icon: ArchiveIcon,
+      view: (dropdown) => (
+        <ActionQuestion
+          {...dropdown}
+          {...retireAnnouncementQuestion(announcement)}
+          describeError={getAnnouncementErrorMessage}
+          work={async () => {
+            await retireAdminAnnouncements([announcement.id])
+            onRetired()
+          }}
+        />
+      ),
+    })
+  }
+  if (announcement) {
+    actions.push({
+      tick: "delete",
+      label: "Delete announcement",
+      short: "Delete",
+      icon: Trash2Icon,
+      destructive: true,
+      view: (dropdown) => (
+        <ActionQuestion
+          {...dropdown}
+          {...deleteAnnouncementQuestion(announcement)}
+          describeError={getAnnouncementErrorMessage}
+          work={async () => {
+            await deleteAdminAnnouncements([announcement.id])
+            onDirtyChange(false)
+            onRemoved(announcement.id)
+          }}
+        />
+      ),
+    })
   }
 
   return (
-    <>
-        <RecordFrame
-          avatar={<MegaphoneIcon aria-hidden />}
-          title={announcement ? announcement.title : "New announcement"}
-          line={announcement ? windowText(announcement) : "Not saved yet"}
-          hideLabel={HIDE_LABEL}
-          actions={
-            announcement && status ? (
-              <TabbedMenu
-                label="Announcement menu"
-                align="end"
-                width="20.4rem"
-                open={menuOpen}
-                onOpenChange={setMenuOpen}
-                tabs={[
-                  {
-                    value: "general",
-                    label: "General",
-                    content: (
-                      <div className="grid gap-3 p-3">
-                        <PickGroup title="Announcement">
-                          <PickRow label="Status" value={announcementStatusLabels[status]} disabled>
-                            {null}
-                          </PickRow>
-                          <PickRow label="Runs" value={windowText(announcement)} disabled>
-                            {null}
-                          </PickRow>
-                        </PickGroup>
-                        {status === "ended" ? null : (
-                          <MenuActionRow icon={<ArchiveIcon />} onClick={fromMenu("retire")}>
-                            Retire now
-                          </MenuActionRow>
-                        )}
-                        <MenuRedLine />
-                        <MenuActionRow icon={<Trash2Icon />} destructive onClick={fromMenu("delete")}>
-                          Delete announcement
-                        </MenuActionRow>
-                      </div>
-                    ),
-                  },
-                ]}
+    <RecordFrame
+      hideLabel="Hide the announcement"
+      avatar={<MegaphoneIcon aria-hidden />}
+      title={announcement ? announcement.title : "New announcement"}
+      line={announcement ? windowText(announcement) : "Not saved yet"}
+      body={
+        // Enter in the title saves, as in any form.
+        <form
+          className="contents"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save()
+          }}
+        >
+          <RecordDetails storageId="admin-announcement-details">
+            <PropertyRows>
+              <PropertyFact
+                icon={<CircleDotIcon />}
+                label="Status"
+                value={dirty ? "Unsaved changes" : status ? announcementStatusLabels[status] : "Not saved yet"}
+                tone={dirty ? "missing" : "plain"}
               />
-            ) : null
-          }
-          body={
-            // The fields only: the header's buttons sit outside the form, so
-            // none of them can send it. Save reaches it by its id.
-            <form
-              id={FORM_ID}
-              className="contents"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void save()
-              }}
-            >
-              <PanelCard icon={<MegaphoneIcon />} storageId="admin-announcement-say" title="What you want to say">
-                <div className="grid gap-4">
-                  <div className="grid gap-2">
-                    <FieldLabel
-                      htmlFor="announcement-title"
-                      hint="One line, the way you would say it out loud, for example: Uploads are slow this morning."
-                    >
-                      Title
-                    </FieldLabel>
-                    <Input
-                      id="announcement-title"
-                      ref={titleInputRef}
-                      value={title}
-                      onChange={(event) => {
-                        setTitle(event.target.value)
-                        if (event.target.value.trim()) setTitleInvalid(false)
-                      }}
-                      aria-invalid={titleInvalid || undefined}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <FieldLabel
-                      htmlFor="announcement-body"
-                      hint="Line breaks are kept, so a couple of short sentences read fine here."
-                    >
-                      Message
-                    </FieldLabel>
-                    <Textarea
-                      id="announcement-body"
-                      rows={3}
-                      value={body}
-                      onChange={(event) => {
-                        setBody(event.target.value)
-                        if (event.target.value.trim()) setBodyInvalid(false)
-                      }}
-                      aria-invalid={bodyInvalid || undefined}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <FieldLabel
-                      htmlFor="announcement-level"
-                      hint="Only changes how loud the banner looks. News is blue, a heads-up is amber, a problem is red."
-                    >
-                      Kind
-                    </FieldLabel>
-                    <Select value={level} onValueChange={(value) => setLevel(value as AnnouncementLevel)}>
-                      <SelectTrigger id="announcement-level" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ANNOUNCEMENT_LEVELS.map((value) => (
-                          <SelectItem key={value} value={value}>
-                            {announcementLevelLabels[value]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </PanelCard>
+              <PropertyMenuRow
+                icon={<ShapesIcon />}
+                label="Kind"
+                value={announcementLevelLabels[level]}
+                tip="Only changes how loud the banner looks. News is blue, a heads-up is amber, a problem is red."
+                options={ANNOUNCEMENT_LEVELS.map((value) => ({ value, label: announcementLevelLabels[value] }))}
+                selected={level}
+                onPick={(value) => setLevel(value as AnnouncementLevel)}
+              />
+              <OnOffRow
+                icon={<PanelTopIcon />}
+                label="Banner"
+                tip={BANNER_TIP}
+                on={showBanner}
+                onChange={(on) => {
+                  setShowBanner(on)
+                  if (!on) setShowToVisitors(false)
+                }}
+              />
+              <OnOffRow
+                icon={<BellIcon />}
+                label="Tray notice"
+                tip={TRAY_TIP}
+                on={notify}
+                onChange={setNotify}
+              />
+              {/* Visitors have no tray, so without a banner there is nothing to show them. */}
+              {showBanner ? (
+                <OnOffRow
+                  icon={<GlobeIcon />}
+                  label="Visitors"
+                  tip={VISITORS_TIP}
+                  on={showToVisitors}
+                  onChange={setShowToVisitors}
+                />
+              ) : null}
+              <PropertyDayRow
+                icon={<CalendarIcon />}
+                label="Starts on"
+                value={startsOn ? <PropertyDate value={dayOf(startsOn)} /> : "Right away"}
+                tone={startsOn ? "plain" : "empty"}
+                day={startsOn ? dayOf(startsOn) : null}
+                onPick={(day) => setStartsOn(day ? format(day, "yyyy-MM-dd") : "")}
+                clearLabel="Start right away"
+              />
+              <PropertyDayRow
+                icon={<CalendarOffIcon />}
+                label="Ends on"
+                value={endsOn ? <PropertyDate value={dayOf(endsOn)} /> : "Until retired"}
+                tone={endsOn ? "plain" : "empty"}
+                day={endsOn ? dayOf(endsOn) : null}
+                onPick={(day) => setEndsOn(day ? format(day, "yyyy-MM-dd") : "")}
+                clearLabel="Keep it up until retired"
+              />
+            </PropertyRows>
+          </RecordDetails>
 
-              <PanelCard icon={<MapPinIcon />} storageId="admin-announcement-where" title="Where it shows">
-                <div className="grid gap-4">
-                  <p className="text-xs text-muted-foreground">
-                    Pick at least one. Each person can close the banner; the tray notice keeps the message readable
-                    afterwards.
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id="announcement-banner"
-                      checked={showBanner}
-                      onCheckedChange={(value) => {
-                        const next = value === true
-                        setShowBanner(next)
-                        if (!next) setShowToVisitors(false)
-                      }}
-                    />
-                    <Label htmlFor="announcement-banner" className="font-normal">
-                      Banner across the top of the app
-                    </Label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id="announcement-notify"
-                      checked={notify}
-                      onCheckedChange={(value) => setNotify(value === true)}
-                    />
-                    <Label htmlFor="announcement-notify" className="font-normal">
-                      Notice in the notification tray
-                    </Label>
-                  </div>
-                  <div className={cn("flex items-center gap-2", !showBanner && "text-muted-foreground")}>
-                    <DisabledReason disabled={!showBanner} reason="Turn on the banner before showing it to visitors.">
-                      <Checkbox
-                        id="announcement-visitors"
-                        checked={showToVisitors}
-                        disabled={!showBanner}
-                        onCheckedChange={(value) => setShowToVisitors(value === true)}
-                      />
-                    </DisabledReason>
-                    <FieldLabel
-                      htmlFor="announcement-visitors"
-                      className="font-normal"
-                      hint="Visitors do not have a notification tray, so they only ever see the banner."
-                    >
-                      Also show to visitors
-                    </FieldLabel>
-                  </div>
-                </div>
-              </PanelCard>
-
-              <PanelCard icon={<CalendarClockIcon />} storageId="admin-announcement-when" title="When it shows">
-                <div className="grid gap-4">
-                  <p className="text-xs text-muted-foreground">Whole days, read the same way everywhere in the world.</p>
-                  <div className="grid gap-2">
-                    <FieldLabel htmlFor="announcement-starts-on" hint="Leave empty to start the moment you save it.">
-                      Starts on
-                    </FieldLabel>
-                    <DatePicker
-                      id="announcement-starts-on"
-                      placeholder="Right away"
-                      value={startsOn ? new Date(`${startsOn}T00:00:00`) : undefined}
-                      onChange={(date) => setStartsOn(date ? format(date, "yyyy-MM-dd") : "")}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <FieldLabel
-                      htmlFor="announcement-ends-on"
-                      hint="Runs to the end of this day. Leave empty to keep it up until you retire it."
-                    >
-                      Ends on
-                    </FieldLabel>
-                    <DatePicker
-                      id="announcement-ends-on"
-                      placeholder="Until retired"
-                      value={endsOn ? new Date(`${endsOn}T00:00:00`) : undefined}
-                      onChange={(date) => setEndsOn(date ? format(date, "yyyy-MM-dd") : "")}
-                    />
-                  </div>
-                </div>
-              </PanelCard>
-            </form>
-          }
-          state={
-            <span className="text-muted-foreground">
-              {dirty ? "Unsaved changes" : status ? announcementStatusLabels[status] : "Not saved yet"}
-            </span>
-          }
-          footer={
-            <Button type="submit" form={FORM_ID} size="sm" disabled={saving}>
-              {saving ? <Loader2Icon className="animate-spin" /> : null}
-              {announcement ? "Save changes" : "Create announcement"}
-            </Button>
-          }
-        />
-      {announcement ? (
-        <ConfirmDialog
-          open={confirm !== null}
-          onOpenChange={(next) => {
-            if (!next) setConfirm(null)
-          }}
-          title={confirm === "delete" ? "Delete this announcement?" : "Take this announcement down?"}
-          description={
-            confirm === "delete"
-              ? `${quoteOneLine(announcement.title)} disappears from everyone's banner and from their notification tray. This cannot be undone.`
-              : `${quoteOneLine(announcement.title)} disappears from everyone's banner straight away. Notices already in people's trays stay there, and you can put it back up by giving it a new end date.`
-          }
-          confirmLabel={confirm === "delete" ? "Delete announcement" : "Retire"}
-          // Retiring loses nothing, so only Delete is a red button.
-          destructive={confirm === "delete"}
-          loading={confirming}
-          onConfirm={async () => {
-            setConfirming(true)
-            try {
-              if (confirm === "delete") {
-                await deleteAdminAnnouncements([announcement.id])
-                setConfirm(null)
-                onDirtyChange(false)
-                onRemoved(announcement.id)
-              } else {
-                await retireAdminAnnouncements([announcement.id])
-                setConfirm(null)
-                onRetired()
-              }
-            } catch (confirmError) {
-              showErrorToast(getAnnouncementErrorMessage(confirmError))
-            } finally {
-              setConfirming(false)
-            }
-          }}
-        />
-      ) : null}
-    </>
+          <RecordSection
+            storageId="admin-announcement-say"
+            title="What you want to say"
+            openWhen={!announcement || titleInvalid || bodyInvalid}
+          >
+            <div className="grid gap-4">
+              <div className="grid gap-2">
+                <FieldLabel
+                  htmlFor="announcement-title"
+                  hint="One line, the way you would say it out loud, for example: Uploads are slow this morning."
+                >
+                  Title
+                </FieldLabel>
+                <Input
+                  id="announcement-title"
+                  // A new one opens with the cursor in Title so you can just type.
+                  autoFocus={!announcement}
+                  value={title}
+                  onChange={(event) => {
+                    setTitle(event.target.value)
+                    if (event.target.value.trim()) setTitleInvalid(false)
+                  }}
+                  aria-invalid={titleInvalid || undefined}
+                />
+              </div>
+              <div className="grid gap-2">
+                <FieldLabel
+                  htmlFor="announcement-body"
+                  hint="Line breaks are kept, so a couple of short sentences read fine here."
+                >
+                  Message
+                </FieldLabel>
+                <Textarea
+                  id="announcement-body"
+                  rows={3}
+                  value={body}
+                  onChange={(event) => {
+                    setBody(event.target.value)
+                    if (event.target.value.trim()) setBodyInvalid(false)
+                  }}
+                  aria-invalid={bodyInvalid || undefined}
+                />
+              </div>
+            </div>
+          </RecordSection>
+        </form>
+      }
+      footer={
+        <RecordFooter kind="announcement" defaults={[]} label="More for this announcement" actions={actions} />
+      }
+    />
   )
+}
+
+/** "2026-12-30" as that day here, for the month and the line. */
+export const dayOf = (day: string) => new Date(`${day}T00:00:00`)
+
+/** One place it can show, on or off. */
+export function OnOffRow({
+  on,
+  onChange,
+  ...look
+}: {
+  icon: React.ReactNode
+  label: string
+  tip: string
+  on: boolean
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <PropertyMenuRow
+      {...look}
+      value={on ? "On" : "Off"}
+      tone={on ? "plain" : "empty"}
+      options={[
+        { value: "on", label: "On" },
+        { value: "off", label: "Off" },
+      ]}
+      selected={on ? "on" : "off"}
+      onPick={(value) => onChange(value === "on")}
+    />
+  )
+}
+
+/** What Retire and Delete ask, the same from a row and from the open announcement's footer. */
+export function retireAnnouncementQuestion(announcement: Pick<Announcement, "title"> | null) {
+  return {
+    title: "Take this announcement down?",
+    description: announcement
+      ? `${quoteOneLine(announcement.title)} disappears from everyone's banner straight away. Notices already in people's trays stay there, and you can put it back up by giving it a new end date.`
+      : "",
+    confirmLabel: "Retire",
+    // Retiring loses nothing, so only Delete is a red button.
+    destructive: false,
+  }
+}
+
+export function deleteAnnouncementQuestion(announcement: Pick<Announcement, "title"> | null) {
+  return {
+    title: "Delete this announcement?",
+    description: announcement
+      ? `${quoteOneLine(announcement.title)} disappears from everyone's banner and from their notification tray. This cannot be undone.`
+      : "",
+    confirmLabel: "Delete announcement",
+  }
 }

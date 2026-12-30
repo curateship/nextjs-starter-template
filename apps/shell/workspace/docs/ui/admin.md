@@ -94,12 +94,25 @@ tasks are `workspace/tasks/features/admin/admin.md` and
   - **New user:** the same form as Users' Add account.
   - **New page:** the same form as Pages' New page. Creating it opens the
     page builder.
-- **The ⋮** is 20.4rem wide, 10% under the menu's usual 22.7rem ("reduce
-  the left panel dropdown width by 10%"), and has three tabs. General holds
+- **The ⋮** is 18.4rem wide: 10% under the menu's usual 22.7rem ("reduce
+  the left panel dropdown width by 10%"), then 10% again (30 Dec 2026: "reduce
+  the left 3 dot dropdown width 10%"). It has three tabs. General holds
   Cover photo (None, Sky, the page's pictures and +,
   `docs/shell/page-blocks.md`), then Overview's Date range (Today, 7 days,
-  30 days, 90 days or Year). Plans lists every plan; a row opens its window.
-  Archive is in the window. Widgets sets Overview's rows and spots.
+  30 days, 90 days or Year). Plans lists every plan with its price and how
+  many people are on it. A row opens the plan, which lists Pricing page,
+  Basics, Price, and Features and visibility. Each opens in its own panel with
+  a back button (Tyler, 30 Dec 2026: "make the pricing plans open in its own
+  panel with button back"). What is typed stays while moving between them, and
+  Save changes, in every panel, saves them all. Archive is on the list. Widgets
+  sets Overview's rows and spots.
+- **The ⋮'s look** (Tyler, 30 Dec 2026, with a drawing of it): headings run
+  edge to edge with an icon and an arrow, and fold. An open one is light grey
+  and a folded one white ("when its collapsed, it should be white"). The tab
+  row is one step darker ("add faint light gray bg to header", then "make it a
+  bit darker"). Rows are plain, with their value and an arrow, and each opens
+  inside the same box under a back arrow
+  ([dropdowns that replaced windows](dropdowns-that-replaced-windows.md)).
 - **The ⋮'s footers:** General ends with Lock blocks ("this should be in the
   bottom and rename it to \"Lock blocks\"") and Plans with New plan. Both
   are the menu's one footer shape: a line across the menu, then a
@@ -140,7 +153,7 @@ The left panel stays put while the section changes: only the middle and
 The `/admin/pages` screen until 9 Nov 2026.
 
 - **Middle:** every public page, one row each: its name (with how many
-  blocks a page built from blocks holds), Address, Who can see it and
+  blocks a page built from blocks holds), Address, Shown to and
   Visits over the last 30 days, the most visited first. The header has the
   tabs Your pages and System pages with their counts (`lib/pages/page-groups.ts`
   says which is which), the search box and New page. A press on a row
@@ -160,14 +173,12 @@ The `/admin/pages` screen until 9 Nov 2026.
   blocks, who made it and its line of description. The not-found and
   maintenance pages add What it says, their heading and message, saved as
   they are typed, with a preview; empty uses the shell's own words.
-- **Its footer** has Open and, for a page built from blocks, Edit page,
-  which opens the builder in this section. They sit side by side
-  once the panel is 15rem wide and stack full width below that, so neither
-  word is ever cut (Tyler: "fix the pages settings footer", when the
-  footer also said who could see the page and pushed Edit page onto a
-  second line).
-- **Its ⋮:** the address and visits, Open in a new tab, and Delete page for
-  a page an admin wrote, which asks first.
+- **On the right**, Details has who it is shown to, its address, its visits, how
+  many blocks it has and who made it. The sign-in pages can't be hidden, and the
+  "i" says so.
+- **Its footer** has Open in a new tab and, for a page built from blocks, Edit
+  page, which opens the builder in this section. The ⋮ adds Delete page for a
+  page an admin wrote, which asks first.
 - **The builder opens here, as an open automation does** (Tyler, 9 Nov 2026:
   "Clicking on editing a page should not forward me to an isolated page
   editor. Look at how automation does it ... copy its patter (except the
@@ -206,6 +217,12 @@ Settings → Styling and Settings → Public → Styling until 9 Nov 2026.
   draws the whole Styling screen with only that group's card showing
   (`SettingsCardOnly` in `collapsible-settings-card.tsx`), so the values two
   groups share, such as Widgets starting from Blocks, stay in one place.
+- **Tips** sit behind an "i" after the name they explain, never as a
+  paragraph under a control (Tyler, 30 Dec 2026: "all these tips must go into
+  tooltips with the "i" icon"). A click shows one, and pointing at it does not
+  ("make the tooltip on click, not hover"). The group's own words are behind the "i"
+  beside the panel's name. Warnings, such as text too faint to read, stay as
+  words.
 - The address keeps the side (`?side=public`) and the group (`?open=`, the
   card's id).
 
@@ -246,13 +263,14 @@ Public → Navigation until 9 Nov 2026.
   header buttons, as on every list since 9 Nov 2026.
   Ticked rows can be retired or deleted together. A row's own ⋮ or a
   right-click has Retire now (not on an ended one) and Delete.
-- **Right:** the announcement picked, written and changed in place in three
-  cards: What you want to say (Title, Message, Kind), Where it shows
-  (banner, tray notice, visitors) and When it shows (Starts on, Ends on).
-  Its ⋮ has its status and dates, Retire now and Delete. The line on top
-  says its status, or "Unsaved changes", and the footer has Save changes. Nothing goes live
-  until Save is pressed, so a half-written banner never shows; this is why
-  it is not saved as you type, as the CRM's emails are.
+- **Right:** the announcement picked, written and changed in place. Details has
+  its Kind, the places it shows (Banner, Tray notice, Visitors) and Starts on and
+  Ends on. Visitors is there only while the banner is on, because they have no
+  tray. What you want to say, under it, has the Title and the Message.
+- **Its footer** always has Save changes. The ⋮ has Retire now, until it has
+  ended, and Delete. Details' Status line says its status, or "Unsaved changes".
+  Nothing goes live until Save is clicked, so a half-written banner never shows;
+  this is why it is not saved as you type, as the CRM's emails are.
 - **New announcement** in the header puts a blank one on the right, with
   Create announcement in its footer. Once created it is the row open.
 - **Unsaved changes:** opening another row or a new one asks first ("Throw
@@ -408,7 +426,8 @@ page (`SideRows` in `components/shared/notes/side-rows.tsx`):
 - **The Plans block** shows active plans only ("only show active plans.
   dont show archived plans in the block"), so its counts can add up to less
   than Users. The Admin ⋮'s Plans tab lists archived ones too, and ends with
-  New plan. The block has New plan in its ⋮, above Delete block.
+  New plan. The block has New plan in its ⋮, above Delete block. A row opens
+  the plan in a dropdown to its right, or under it on a phone.
 - **Pressed rows** shade while pointed at.
 - **A list that picks** (the CRM's Stages, Segments, Follow up today and
   Waiting on you) takes the Dashboards block's look instead: grey names, the
@@ -438,14 +457,41 @@ page (`SideRows` in `components/shared/notes/side-rows.tsx`):
   right-click on a row offers View as member, Restore and Delete; your own
   account has no Delete anywhere.
 - **The person on the right:** pressing a row opens them; with nothing open,
-  the first row shows. The body holds Profile, Security reports (only when
-  there are any), Plan, Storage (with "Open their files", which opens the
-  Media library filtered to them) and Billing history, as folding cards.
-- **The person's ⋮:** Access (Role, Status), Plan (Granted plan, Ends on, AI
-  allowance) and Member tags, then Pause or Start their plan again, Cancel
-  their paid plan, View as member, Restore, and Delete in red. Each field
-  saves when it is picked or left, with no Save button, and role, status and
-  plan changes email the person as they always did.
+  the first row shows. Under their name are their Details, which the fold icon
+  in the header folds. They hold every field once, as an icon, a
+  name and a value, in groups that fold: Details, Plan, Security reports (only
+  when there are any), Storage and Billing history. A value is always
+  beside its name on one line, never under it (Tyler, 30 Dec 2026: "make sure it
+  never wrap down to 2 rows", "its broken when its shrink to the narrowest"). As
+  the panel narrows, values move to its right edge, dates lose their time and
+  then a year nobody would wonder about (this year's, or under 11 months away), and the icons go last. One still too long is cut with "…" and
+  says the rest when pointed at. Tags shows the first tag and how many more.
+- **Lines that change something:** Role, Status, Tags, Granted plan, Granted
+  until and AI allowance. A click opens the choices right there, and each saves
+  when it is picked or left, with no Save button. Role, status and plan changes
+  email the person. Until 30 Dec 2026 these were in a ⋮ in the header, which is
+  gone ("All the fields to be out of the 3 dot dropdown").
+- **The footer** holds what can be done to them: View as member, Pause plan or
+  Start plan again, Cancel plan, Restore account and Delete account. The ⋮ is
+  last, at the right, and lists all of them that fit this person.
+- **The checkbox beside each item in the ⋮** shows or hides its button in the
+  footer (Tyler, 30 Dec 2026). A click on the name does the action instead. The
+  ticks are the site's, so every admin sees the same buttons. View as member and
+  Restore start ticked. Pause and Start again share one tick, since only one of
+  them ever shows (`adminUserFooterButtons` in the site's styling).
+- **The ⋮'s dropdown opens above the footer** (Tyler, 30 Dec 2026: "the dropdown
+  should be on top, not to the side"), so the buttons being ticked stay in view.
+- **The footer is always one row** (Tyler, 30 Dec 2026: "dont make the footer
+  have more than one row"). The buttons fill it with the ⋮. As room runs out they
+  squeeze, then lose their icons, then take short words (with icons if they fit),
+  then show only their icons, all of them at the same time. An icon alone says its name when it is pointed at.
+  The short words are View, Restore, Pause and Delete (Tyler's pick, 30 Dec
+  2026). A panel made wide enough shows the whole names ("keep the original words
+  if i expand and theres room for it"), and the ⋮ always does.
+- **Questions** (delete, restore, view as, pause, cancel) open in a dropdown
+  beside whatever was clicked: the button, the row's bin, or the pointer after a
+  right-click. Deleting several ticked people asks inside the "N selected"
+  dropdown.
 
 ## Feedback
 
@@ -454,11 +500,11 @@ page (`SideRows` in `components/shared/notes/side-rows.tsx`):
   The route reads the whole board once; search, sort and paging then run on
   that copy, and a new piece sent from the feedback window reads it again.
 - **The thread on the right:** pressing a row opens it; with nothing open,
-  the first row shows. It holds the message, its tags and screenshot, then
-  every reply oldest first. A reply its writer or an admin may delete has a
-  bin.
-- **The thread's ⋮:** Feedback settings and Merge open their windows; Delete
-  asks first.
+  the first row shows. Details has who sent it, when, and its Type, Status and
+  Tags, which change right there. Under it are the message and screenshot, then
+  every reply oldest first. A reply its writer or an admin may delete has a bin.
+- **The thread's ⋮**, beside Send under the reply box, has Feedback settings,
+  Merge into another and Delete feedback. Each opens in the same dropdown.
 - **The reply box** sits in the panel's footer. Enter sends and Shift+Enter
   starts a new line. Sending notifies the author, unless you are the author,
   and the row's Replies count goes up at once.
@@ -482,14 +528,14 @@ page (`SideRows` in `components/shared/notes/side-rows.tsx`):
   ⋮ also has Scan storage again and Delete all, which clears only the orphans
   listed.
 - **The file on the right:** pressing a file opens it; with nothing open, the
-  first file shows. It holds the picture or video, then Details: owner, type,
-  size, when it was added, its alt text and where it is stored.
-- **The file's ⋮:** Alt text (Description for a video), saved when the box is
-  left, and only on your own files, since it saves through the owner's own
-  endpoint. Then Delete file, which asks first. A logo already sent in email
-  cannot be deleted, and says why.
-- **An orphan on the right** shows its picture if it has one, what is wrong,
-  and its details. Its ⋮ holds Delete orphan. With orphans listed and none
+  first file shows. It holds the picture or video, then Details: its alt text
+  (Description for a video), owner, type, size, when it was added and where it is
+  stored. The alt text can be changed only on your own files, since it saves
+  through the owner's own endpoint, and the "i" says so.
+- **The file's footer** has Open in a new tab and Delete file, which asks first. A
+  logo already sent in email cannot be deleted, and says why.
+- **An orphan on the right** shows its picture if it has one and its details, with
+  what is wrong first. Its footer has Delete orphan. With orphans listed and none
   picked, the first shows.
 - Whose files show is `?owner=`, the file open `?open=` and the orphan open
   `?orphan=`. The search, type, sort and page stay in the browser.
@@ -585,7 +631,11 @@ has one.
   the newest copy, so a write that lands late never undoes a newer one.
 - An app's own blocks and widgets: `admin.blocks` and `admin.widgets` in its
   `src/app/options.ts` (`src/lib/admin-dashboard/admin-additions.ts`).
-- Windows: `components/admin/plan-dialog.tsx`. The announcement window was
+- A plan's settings: `components/admin/plan-view.tsx`, a view in a dropdown.
+- The person on the right: `user-panel.tsx`, `user-details.tsx` (the lines),
+  `user-footer.tsx` (the buttons and the ⋮) and `account-actions.tsx` (every
+  question about one account), all in `components/admin-dashboard/`.
+- The announcement window was
   replaced on 9 Nov 2026 by the section's right panel,
   `components/admin-dashboard/announcement-panel.tsx`, beside its list,
   `announcements-tab.tsx`.

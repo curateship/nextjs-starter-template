@@ -1,18 +1,11 @@
 import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
+import { DropdownView } from "@/components/trade/dropdown-view"
+import { onSingleClick } from "@/components/trade/on-single-click"
+import { OptionCard } from "@/components/trade/option-card"
 import { OrderRefusal } from "@/components/trade/order-refusal"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
@@ -48,55 +41,10 @@ import type { TradePosition } from "@/lib/trade/paper"
 /** Everything except all of it at market, which is the ordinary close. */
 export type PartCloseAsk = { size: PartCloseSize; how: CloseHow }
 
-export function ClosePositionDialog({
-  position,
-  /** Today's price, for turning dollars into coins on screen. */
-  mark,
-  walletName,
-  busy,
-  onCloseAll,
-  onClosePart,
-  onDismiss,
-}: {
-  position: TradePosition | null
-  mark: number
-  walletName: string
-  busy: boolean
-  onCloseAll: (position: TradePosition) => void
-  onClosePart: (position: TradePosition, ask: PartCloseAsk) => void
-  onDismiss: () => void
-}) {
-  return (
-    <Dialog
-      open={position !== null}
-      onOpenChange={(open) => {
-        if (!open && !busy) onDismiss()
-      }}
-    >
-      <DialogContent variant="admin" className="sm:max-w-lg">
-        {position ? (
-          <CloseForm
-            // Keyed by the position, so opening a different row starts from
-            // all of it rather than from the last row's number.
-            key={position.id}
-            position={position}
-            mark={mark}
-            walletName={walletName}
-            busy={busy}
-            onCloseAll={onCloseAll}
-            onClosePart={onClosePart}
-            onDismiss={onDismiss}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /** The shares a press fills the box with. 100 is all of it. */
 const QUICK_SHARES = [25, 50, 100] as const
 
-function CloseForm({
+export function ClosePositionView({
   position,
   mark,
   walletName,
@@ -106,6 +54,7 @@ function CloseForm({
   onDismiss,
 }: {
   position: TradePosition
+  /** Today's price, for turning dollars into coins on screen. */
   mark: number
   walletName: string
   busy: boolean
@@ -128,6 +77,7 @@ function CloseForm({
   // Null until the person picks one, so the default can follow the amount.
   const [chosenHow, setChosenHow] = React.useState<CloseHow | null>(null)
   const [amount, setAmount] = React.useState(() => String(round(heldUsd, 2)))
+  const [typedByHand, setTypedByHand] = React.useState(false)
   const [showValidation, setShowValidation] = React.useState(false)
 
   const shownAmount = allPreset
@@ -163,6 +113,7 @@ function CloseForm({
       : null
 
   const setShare = (share: number) => {
+    setTypedByHand(false)
     setAllPreset(share === 100)
     if (share === 100) return
     const coins = (heldCoin * share) / 100
@@ -190,23 +141,63 @@ function CloseForm({
   }
 
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>
-          Close {all ? "the" : "part of the"} {symbol} position in {walletName}?
-        </DialogTitle>
-        <DialogDescription>
-          {long ? "Long" : "Short"} {formatSize(heldCoin)} {symbol}, worth{" "}
-          {formatUsd(heldUsd)} at {formatPrice(mark)}.
-        </DialogDescription>
-      </DialogHeader>
+    <DropdownView
+      title={`Close ${all ? "the" : "part of the"} ${symbol} position in ${walletName}?`}
+      back={false}
+      // Only an amount typed by hand. A share or an order type is one click
+      // to pick again.
+      dirty={typedByHand}
+      busy={busy}
+      onLeave={onDismiss}
+      footer={
+        <>
+          {/* Over the buttons: the middle scrolls, and a refusal that scrolls
+              away is one the button can be clicked without ever seeing. */}
+          <OrderRefusal id="close-refusal" className="w-full">
+            {showValidation ? refusal : null}
+          </OrderRefusal>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={onDismiss}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            aria-describedby={
+              showValidation && refusal ? "close-refusal" : undefined
+            }
+            disabled={busy}
+            // A double-click on the X that opened this must not answer it.
+            onClick={onSingleClick(confirm)}
+          >
+            {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            {/* No figure on the button while the box is refused: "Sell 0"
+                reads as an amount somebody chose, and nothing was chosen. */}
+            {refusal
+              ? "Sell"
+              : all
+                ? "Close all of it"
+                : `Sell ${unit === "usd" ? formatUsd(typed) : `${formatSize(askedCoin)} ${symbol}`}`}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-xs text-muted-foreground">
+        {long ? "Long" : "Short"} {formatSize(heldCoin)} {symbol}, worth{" "}
+        {formatUsd(heldUsd)} at {formatPrice(mark)}.
+      </p>
 
-      <DialogBody>
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>How much comes off</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4">
+      <OptionCard
+        id="position-close"
+        title="How much comes off"
+        problem={showValidation && refusal !== null}
+      >
             <div className="grid gap-2">
               <FieldLabel
                 htmlFor="close-amount"
@@ -224,6 +215,7 @@ function CloseForm({
                   onChange={(event) => {
                     setShowValidation(false)
                     setAllPreset(false)
+                    setTypedByHand(true)
                     setAmount(event.target.value)
                   }}
                   onBlur={() => setShowValidation(true)}
@@ -299,48 +291,11 @@ function CloseForm({
                 </SelectContent>
               </Select>
             </div>
+      </OptionCard>
 
-            <p className="text-xs text-muted-foreground">{outcome()}</p>
-          </CardContent>
-        </Card>
-      </DialogBody>
-
-      <DialogFooter>
-        {/* Left of the buttons: the body scrolls, and a refusal that scrolls
-            away is one the button can be pressed without ever seeing. */}
-        <OrderRefusal id="close-refusal" className="mr-auto min-w-0 flex-1">
-          {showValidation ? refusal : null}
-        </OrderRefusal>
-        <Button
-          type="button"
-          variant="outline"
-          className="shrink-0"
-          disabled={busy}
-          onClick={onDismiss}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          className="shrink-0"
-          aria-describedby={
-            showValidation && refusal ? "close-refusal" : undefined
-          }
-          disabled={busy}
-          onClick={confirm}
-        >
-          {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-          {/* No figure on the button while the box is refused: "Sell 0" reads
-              as an amount somebody chose, and nothing was chosen. */}
-          {refusal
-            ? "Sell"
-            : all
-              ? "Close all of it"
-              : `Sell ${unit === "usd" ? formatUsd(typed) : `${formatSize(askedCoin)} ${symbol}`}`}
-        </Button>
-      </DialogFooter>
-    </>
+      {/* Out of the card, so folding it never hides what the button does. */}
+      <p className="text-xs text-muted-foreground">{outcome()}</p>
+    </DropdownView>
   )
 
   /** What the press does, in dollars, before it is pressed. */

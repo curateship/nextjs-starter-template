@@ -41,9 +41,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatWhen } from "@/lib/travel/board"
+import { cityOf } from "@/lib/travel/city"
 import { DAY_COLORS, IDEAS_COLOR, repeatPinColor } from "@/lib/travel/day-colors"
 import { readLink } from "@/lib/api/travel/link-preview"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { samePlace } from "@/lib/travel/same-place"
+import { ALL_PLACES } from "@/lib/travel/trip-places"
 import { readWebAddress } from "@/lib/travel/web-address"
 import {
   LINK_LABEL_MAX,
@@ -247,27 +250,60 @@ export function ImageBlockView({ node, editor, selected, updateAttributes, delet
   )
 }
 
-export function PlaceBlockView({ node, editor, selected, deleteNode }: NodeViewProps) {
+/** A card of the trip, or since Travel features 11, part 36, a saved place. */
+export function PlaceBlockView(view: NodeViewProps) {
+  return view.node.attrs.savedPlaceId ? <SavedPlaceBlock {...view} /> : <CardBlock {...view} />
+}
+
+function CardBlock({ node, ...view }: NodeViewProps) {
   const dayLabel = useDayLabel()
-  const { page, typesById, openActivity } = useTrip()
+  const { page, openActivity, openOnBoard = openActivity } = useTrip()
   const card = [...page.activities, ...eachRepeat(page)].find((each) => each.id === node.attrs.activityId)
-  const editable = editor.isEditable
-  if (!card) {
-    return (
-      <BlockFrame selected={selected}>
-        <p className={cn("rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground", SELECTED)}>Removed: this card is no longer on the trip.</p>
-        {editable ? <RemoveBlock label="Remove place" onRemove={deleteNode} /> : null}
-      </BlockFrame>
-    )
-  }
+  if (!card) return <PlaceGone view={view} words="Removed: this card is no longer on the trip." />
   const when = formatWhen(card)
   const where = isRepeatCard(card) ? kindWords(card.repeat.rule) : card.day === null || card.day > page.trip.days ? "Ideas" : dayLabel(card.day, page.trip.startDate)
+  return <PlaceLink view={view} card={card} line={when ? `${where} · ${when}` : where} onOpen={() => openOnBoard(card.id)} />
+}
+
+/** It opens in All places: the saved place, or its card once it is on the trip. */
+function SavedPlaceBlock({ node, ...view }: NodeViewProps) {
+  const { yours, places, typesById, list } = useTrip()
+  const saved = yours?.saved.find((place) => place.id === node.attrs.savedPlaceId)
+  if (!saved) return <PlaceGone view={view} words={yours ? "This place is no longer in Places." : "Your saved places could not be read."} />
+  const line = [saved.typeId ? typesById.get(saved.typeId)?.name : null, cityOf(saved)?.name].filter(Boolean).join(" · ")
+  const onTrip = places.onTrip.find((item) => samePlace(item.card, saved))
+  return <PlaceLink view={view} card={saved} line={line} onOpen={() => list?.show(ALL_PLACES, undefined, onTrip?.id ?? saved.id)} />
+}
+
+type BlockTools = Pick<NodeViewProps, "editor" | "selected" | "deleteNode">
+
+function PlaceGone({ view: { editor, selected, deleteNode }, words }: { view: BlockTools; words: string }) {
+  return (
+    <BlockFrame selected={selected}>
+      <p className={cn("rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground", editor.isEditable && "pr-12", SELECTED)}>{words}</p>
+      {editor.isEditable ? <RemoveBlock label="Remove place" onRemove={deleteNode} /> : null}
+    </BlockFrame>
+  )
+}
+
+function PlaceLink({
+  view: { editor, selected, deleteNode },
+  card,
+  line,
+  onOpen,
+}: {
+  view: BlockTools
+  card: { title: string; photoUrl: string | null; typeId: string | null }
+  line: string
+  onOpen: () => void
+}) {
+  const { typesById } = useTrip()
   return (
     <BlockFrame selected={selected}>
       <button
         type="button"
         className={cn("flex w-full min-w-0 items-center gap-3 rounded-md border bg-card p-2 pr-12 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none", SELECTED)}
-        onClick={() => openActivity(card.id)}
+        onClick={onOpen}
       >
         <CoverImage
           url={card.photoUrl}
@@ -281,10 +317,10 @@ export function PlaceBlockView({ node, editor, selected, deleteNode }: NodeViewP
         />
         <span className="grid min-w-0">
           <span className="truncate text-sm font-medium">{card.title}</span>
-          <span className="truncate text-xs text-muted-foreground">{when ? `${where} · ${when}` : where}</span>
+          {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
         </span>
       </button>
-      {editable ? <RemoveBlock label="Remove place" onRemove={deleteNode} /> : null}
+      {editor.isEditable ? <RemoveBlock label="Remove place" onRemove={deleteNode} /> : null}
     </BlockFrame>
   )
 }
@@ -393,7 +429,7 @@ export function VideoBlockView({ node, editor, selected, updateAttributes, delet
 }
 
 export function MapBlockView({ node, editor, selected, updateAttributes, deleteNode }: NodeViewProps) {
-  const { page, openActivity } = useTrip()
+  const { page, openActivity, openOnBoard = openActivity } = useTrip()
   const editable = editor.isEditable
   const [changing, setChanging] = React.useState(false)
   const ids = ((node.attrs as Partial<NoteMapAttrs>).activityIds ?? []) as string[]
@@ -414,7 +450,7 @@ export function MapBlockView({ node, editor, selected, updateAttributes, deleteN
     <BlockFrame selected={selected}>
       <div className="grid gap-1">
         {cards.length ? (
-          <GoogleMap className={cn("h-64 rounded-lg", SELECTED)} pins={pins} onPick={openActivity} emptyText="None of these cards has a place on the map." />
+          <GoogleMap className={cn("h-64 rounded-lg", SELECTED)} pins={pins} onPick={openOnBoard} emptyText="None of these cards has a place on the map." />
         ) : (
           <p className={cn("rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground", SELECTED)}>The cards on this map were removed.</p>
         )}

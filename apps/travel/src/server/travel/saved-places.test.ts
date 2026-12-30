@@ -6,17 +6,19 @@ import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import {
-  addSavedPlacesToTrip,
+  addPlacesToTrip,
   addSavedPlaceToTrip,
   changeSavedPlaces,
   createSavedPlace,
   listSavedPlaces,
   saveActivitiesAsPlaces,
   saveActivityAsPlace,
+  setSavedPlacesType,
   updateSavedPlace,
 } from "@/server/travel/saved-places"
-import { travelActivities } from "@/server/travel/schema"
-import { blankActivity, createActivity, createTrip, loadTripPage } from "@/server/travel/trips"
+import { citiesAreDue, fillPlaceCities } from "@/server/travel/place-cities"
+import { travelActivities, travelSavedPlaces } from "@/server/travel/schema"
+import { blankActivity, createActivity, createTrip, loadTripPage, updateActivity } from "@/server/travel/trips"
 import { listTypes } from "@/server/travel/types"
 
 let client: PGlite
@@ -75,6 +77,10 @@ describe("saving many at once (Travel features 6, part 8)", () => {
     expect(titles).toEqual(["fushimi inari", "nishiki market", "okutan"])
     expect((await loadTripPage(anna.id, tripId, database)).savedIds.sort()).toEqual([...ids].sort())
     expect(await saveActivitiesAsPlaces(anna.id, ids, database)).toEqual({ added: 0 })
+    // One with no address is in the city of its day (Travel features 11, shared rule 4).
+    const bar = await make("Standing bar", 2)
+    await saveActivitiesAsPlaces(anna.id, [bar], database, { [bar]: { name: "Kyoto", country: "JP" } })
+    expect((await listSavedPlaces(anna.id, database)).find((place) => place.title === "Standing bar")).toMatchObject({ city: "Kyoto", cityCountry: "JP" })
   })
 })
 
@@ -149,7 +155,7 @@ describe("a saved place's address, links and phone (Travel features 7, part 3)",
   it("refuses a place already saved, but not its own, and not one in the Bin", async () => {
     const other = await make("Ramen", fuunji)
     await expect(updateSavedPlace(anna.id, { savedPlaceId: savedId, place: fuunji }, database)).rejects.toThrow(
-      "Fuunji is already in Saved places."
+      "Fuunji is already in Places."
     )
     await updateSavedPlace(anna.id, { savedPlaceId: other, place: { ...fuunji, address: "Yoyogi, Tokyo, Japan" } }, database)
     await changeSavedPlaces(anna.id, { ids: [other], change: "bin" }, database)
@@ -178,7 +184,7 @@ describe("adding many saved places to a trip (Travel features 7, part 2)", () =>
     ;({ id: osaka } = await createTrip(anna.id, { name: "Osaka", days: 2, currency: "JPY", startDate: null }, database))
   })
   const add = (savedPlaceIds: string[], day: number | null = null, userId = anna.id) =>
-    addSavedPlacesToTrip(userId, { tripId: osaka, savedPlaceIds, day }, database)
+    addPlacesToTrip(userId, { tripId: osaka, places: savedPlaceIds.map((id) => ({ id, from: "saved" })), day }, database)
   const onDay = async (day: number | null) =>
     (await loadTripPage(anna.id, osaka, database)).activities
       .filter((card) => card.day === day)
@@ -195,13 +201,17 @@ describe("adding many saved places to a trip (Travel features 7, part 2)", () =>
     expect(first?.title).toBe("C")
   })
 
-  it("follow each other from a start time, an hour each, none past midnight and none in Ideas (Travel features 9, part 44)", async () => {
+  it("start at the time each was given, and at none in Ideas (Travel features 9, part 44)", async () => {
     const times = async () =>
       new Map((await loadTripPage(anna.id, osaka, database)).activities.map((card) => [card.title, card.startTime]))
-    const at = (savedPlaceIds: string[], day: number | null, startTime: string) =>
-      addSavedPlacesToTrip(anna.id, { tripId: osaka, savedPlaceIds, day, startTime }, database)
-    await at([await make("A"), await make("B"), await make("C")], 1, "22:30")
-    await at([await make("D")], null, "09:00")
+    const at = async (day: number | null, ...times: [string, string | null][]) =>
+      addPlacesToTrip(
+        anna.id,
+        { tripId: osaka, places: await Promise.all(times.map(async ([title, startTime]) => ({ id: await make(title), from: "saved" as const, startTime }))), day },
+        database
+      )
+    await at(1, ["A", "22:30"], ["B", "23:30"], ["C", null])
+    await at(null, ["D", "09:00"])
     await addSavedPlaceToTrip(anna.id, { tripId: osaka, savedPlaceId: await make("E"), day: 2, startTime: "09:15" }, database)
     expect([...(await times())].sort()).toEqual([["A", "22:30"], ["B", "23:30"], ["C", null], ["D", null], ["E", "09:15"]])
   })
@@ -230,5 +240,61 @@ describe("adding many saved places to a trip (Travel features 7, part 2)", () =>
     await expect(add([a, b])).rejects.toThrow(TRAVEL_ERRORS.tooManyActivities)
     expect((await onDay(null)).length).toBe(499)
     expect(await add([a])).toMatchObject({ added: 1 })
+  })
+})
+
+describe("Change type for many saved places (Travel features 11, part 4)", () => {
+  it("changes the person's own places alone, and refuses somebody else's type", async () => {
+    const cafe = (await listTypes(anna.id, database)).find((type) => type.builtin === "cafe")!
+    expect(await setSavedPlacesType(anna.id, { ids: [savedId, "gone"], typeId: cafe.id }, database)).toEqual({ done: [savedId], skipped: ["gone"] })
+    expect((await saved()).typeId).toBe(cafe.id)
+    expect((await setSavedPlacesType(ben.id, { ids: [savedId], typeId: null }, database)).done).toEqual([])
+    const [bens] = await listTypes(ben.id, database)
+    await expect(setSavedPlacesType(anna.id, { ids: [savedId], typeId: bens.id }, database)).rejects.toThrow(TRAVEL_ERRORS.typeNotFound)
+    expect((await saved()).typeId).toBe(cafe.id)
+  })
+})
+
+describe("a place's city (Travel features 11, part 2)", () => {
+  const at = (address: string) => ({ name: "Tea house", address, lat: null, lng: null, placeId: null })
+  const KYOTO = "Nanzen-ji, Kyoto 606-8435, Japan"
+  const NIKKO = "2301 Sannai, Nikko, Tochigi 321-1431, Japan"
+
+  it("follows the address, keeps one typed by hand, and reads the address again once it is emptied", async () => {
+    expect(await updateSavedPlace(anna.id, { savedPlaceId: savedId, place: at(NIKKO) }, database)).toMatchObject({ city: "Nikko", cityCountry: "JP" })
+    // Google's own answer wins over the address.
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, place: at(KYOTO), foundCity: { name: "Uji", country: "JP" } }, database)
+    expect((await saved()).city).toBe("Uji")
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, city: "Osaka" }, database)
+    expect(await updateSavedPlace(anna.id, { savedPlaceId: savedId, place: at(NIKKO) }, database)).toMatchObject({ city: "Osaka", cityByHand: true })
+    expect(await updateSavedPlace(anna.id, { savedPlaceId: savedId, city: "" }, database)).toMatchObject({ city: "Nikko", cityByHand: false })
+  })
+
+  it("goes with it onto a trip, and from a card into Saved places", async () => {
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, city: "Osaka, Japan" }, database)
+    const trip = await createTrip(anna.id, { name: "Osaka", days: 1, currency: "JPY", startDate: null }, database)
+    const { id } = await addSavedPlaceToTrip(anna.id, { tripId: trip.id, savedPlaceId: savedId }, database)
+    const card = async () => (await loadTripPage(anna.id, trip.id, database)).activities.find((each) => each.id === id)!
+    expect(await card()).toMatchObject({ city: "Osaka", cityCountry: "JP", cityByHand: true })
+    // The card has no City line, so a new place brings its own.
+    await updateActivity(anna.id, { activityId: id, place: at(NIKKO) }, database)
+    expect(await card()).toMatchObject({ city: "Nikko", cityByHand: false })
+    await changeSavedPlaces(anna.id, { ids: [savedId], change: "bin" }, database)
+    const again = await saveActivityAsPlace(anna.id, id, database)
+    expect((await listSavedPlaces(anna.id, database)).find((place) => place.id === again.id)?.city).toBe("Nikko")
+  })
+
+  it("is recorded once for places saved before cities were, and never over one typed by hand", async () => {
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, place: at(KYOTO) }, database)
+    const { id } = await createActivity(anna.id, { tripId, day: 1, title: "Shrine" }, database)
+    await updateActivity(anna.id, { activityId: id, place: at(NIKKO) }, database)
+    await database.update(travelActivities).set({ city: null, cityFor: null })
+    await database.update(travelSavedPlaces).set({ city: "Uji", cityFor: null, cityByHand: true })
+    expect(await citiesAreDue(anna.id, database)).toBe(true)
+    expect(await citiesAreDue(ben.id, database)).toBe(false)
+    await fillPlaceCities(anna.id, database)
+    expect(await citiesAreDue(anna.id, database)).toBe(false)
+    expect((await loadTripPage(anna.id, tripId, database)).activities.find((each) => each.id === id)?.city).toBe("Nikko")
+    expect((await saved()).city).toBe("Uji")
   })
 })

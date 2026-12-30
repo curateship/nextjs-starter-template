@@ -1,8 +1,19 @@
 import * as React from "react"
 
 import { tripSaving } from "@/components/travel/use-trip-action"
+import { loadYourPlaces } from "@/lib/api/travel/saved-places"
 import { loadTrip, type TripPage } from "@/lib/api/travel/trips"
 import { todayIn } from "@/lib/travel/dates"
+import type { YourPlaces } from "@/lib/travel/trip-places"
+
+/** The trip with his places beside it, which are null when they could not be read. */
+export type OpenTrip = { page: TripPage; yours: YourPlaces | null }
+
+/** Reads both at once. A trip still opens when his places can't be read (Travel features 11, part 5). */
+export async function readOpenTrip(tripId: string): Promise<OpenTrip> {
+  const [page, yours] = await Promise.all([loadTrip(tripId), loadYourPlaces(tripId).catch(() => null)])
+  return { page, yours }
+}
 
 /** A trip read this recently is new enough, so going back and forth between two tabs reads it once. */
 const RECENT_MS = 60_000
@@ -24,14 +35,14 @@ const OPEN_WINDOW = '[role="dialog"], [role="alertdialog"], [role="menu"], [role
  * it doesn't go through the router: a loader that fails puts an error in place
  * of the page.
  */
-export function useCaughtUp(loaded: TripPage): TripPage {
+export function useCaughtUp(loaded: OpenTrip): OpenTrip {
   // Shown until the router reads the trip itself, which it does after every change made here.
-  const [caught, setCaught] = React.useState<{ over: TripPage; page: TripPage } | null>(null)
-  const page = caught?.over === loaded ? caught.page : loaded
-  const latest = React.useRef({ loaded, page, at: 0, day: "" })
+  const [caught, setCaught] = React.useState<{ over: OpenTrip; now: OpenTrip } | null>(null)
+  const now = caught?.over === loaded ? caught.now : loaded
+  const latest = React.useRef({ loaded, now, at: 0, day: "" })
   React.useEffect(() => {
-    latest.current = { loaded, page, at: Date.now(), day: todayIn(page.trip.timeZone) }
-  }, [loaded, page])
+    latest.current = { loaded, now, at: Date.now(), day: todayIn(now.page.trip.timeZone) }
+  }, [loaded, now])
 
   React.useEffect(() => {
     let due = 0
@@ -62,14 +73,15 @@ export function useCaughtUp(loaded: TripPage): TripPage {
       if (reading || !quiet()) return
       const before = latest.current
       reading = true
-      const read = await loadTrip(before.page.trip.id).catch(() => null)
+      const read = await readOpenTrip(before.now.page.trip.id).catch(() => null)
       reading = false
       // Something was changed or begun meanwhile, so what was read may be out of date. It is read again.
       if (stopped || latest.current !== before || !quiet()) return
       due = 0
       // With nothing read, a new day still moves Today.
-      const next = read ?? (before.day === todayIn(before.page.trip.timeZone) ? null : { ...before.page, trip: { ...before.page.trip } })
-      if (next) setCaught({ over: before.loaded, page: next })
+      const { page, yours } = before.now
+      const next = read ? { page: read.page, yours: read.yours ?? yours } : before.day === todayIn(page.trip.timeZone) ? null : { page: { ...page, trip: { ...page.trip } }, yours }
+      if (next) setCaught({ over: before.loaded, now: next })
     }
 
     function ask(event: Event) {
@@ -104,5 +116,5 @@ export function useCaughtUp(loaded: TripPage): TripPage {
     }
   }, [])
 
-  return page
+  return now
 }

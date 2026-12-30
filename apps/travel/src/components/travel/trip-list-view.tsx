@@ -23,6 +23,7 @@ import { useRepeatMenu } from "@/components/travel/repeat-menu"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityRow, FreeTimeRow, readFreeDrop, RepeatsRow } from "@/components/travel/trip-list-rows"
 import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
+import { TimeChoices } from "@/components/travel/time-choices"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDayPlan } from "@/components/travel/use-day-plan"
@@ -198,6 +199,8 @@ export function TripListView({
     [inOrder, now, plan, showsTimes, trip]
   )
   const [picked, setPicked] = React.useState<PickedTimeRow | null>(null)
+  // The free time whose two choices are open (Travel features 11, part 5).
+  const [choosing, setChoosing] = React.useState<PickedTimeRow | null>(null)
   // The days whose repeats do the other thing than the rest: open, or shut while a search or a filter has found some.
   const [flipped, setFlipped] = React.useState<ReadonlySet<string>>(new Set())
   const repeatsKey = (key: string) => `${showsFound ? "found" : "all"} ${key}`
@@ -463,8 +466,7 @@ export function TripListView({
                             colSpan={colSpan}
                             dropZone={Boolean(held)}
                             onPick={(row) => {
-                              setPicked({ day: group.day!, minutes: activity.start, row, box: row.getBoundingClientRect() })
-                              newActivity.open(FROM_TIME, group.day, timeOfMinutes(activity.start))
+                              setChoosing({ day: group.day!, minutes: activity.start, row, box: row.getBoundingClientRect() })
                             }}
                           />
                         ) : isRepeatCard(activity) ? (
@@ -512,6 +514,18 @@ export function TripListView({
       </DndContext>
       <ScrollBar orientation="horizontal" />
       {picked ? newActivity(FROM_TIME, picked.day, <PickedTime picked={picked} />) : null}
+      {choosing ? (
+        <TimeChoices
+          key={`${choosing.day}-${choosing.minutes}`}
+          picked={choosing}
+          quick={newActivity.quick}
+          onForm={(time, more) => {
+            setPicked(time)
+            newActivity.open(FROM_TIME, time.day, timeOfMinutes(time.minutes), more)
+          }}
+          onClose={() => setChoosing(null)}
+        />
+      ) : null}
       {repeatMenu}
       {menu && menuActivity ? (
         <CardMenu

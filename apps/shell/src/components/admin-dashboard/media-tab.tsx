@@ -4,7 +4,7 @@ import { GridIcon, ListIcon, Loader2Icon, RefreshCwIcon, Trash2Icon, UploadIcon 
 
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
-import { MediaFilePanel, OrphanPanel } from "@/components/admin-dashboard/media-file-panel"
+import { deleteFilesQuestion, MediaFilePanel, OrphanPanel } from "@/components/admin-dashboard/media-file-panel"
 import { CrmListHeader } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
 import { OrphanPreview } from "@/components/media/media-orphan-rows"
@@ -19,9 +19,9 @@ import {
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
@@ -238,8 +238,6 @@ export function MediaTab({
   // keeps counting what it opened with.
   const closingDeleteCount = useLastValue(deleteIds)?.length ?? 0
   const [runDelete, deleting] = useAsyncAction(getAdminMediaErrorMessage)
-  // Goes up after every change, so the file open is read again too.
-  const [refreshes, setRefreshes] = React.useState(0)
 
   const problem = orphanKindOf(typeFilter)
   const showOrphans = problem !== null
@@ -487,65 +485,58 @@ export function MediaTab({
     showUploadSummary(done, files.length, failures, stop.signal.aborted || cancelledMidway)
   }
 
-  async function handleConfirmDelete() {
-    if (!deleteIds?.length) return
-    const ids = deleteIds
-    await runDelete(async () => {
-      const result = await deleteMediaAsAdminAction(ids)
-      const summary = describeBulkResult({
-        done: result.deletedCount,
-        kept: ids.length - result.deletedCount,
-        one: "file",
-        many: "files",
-        verb: "deleted",
-      })
-      // Only partly done, so the part that was not done is said.
-      if (result.protectedCount) {
-        showErrorToast(
-          `${summary} ${result.protectedCount} ${plural(result.protectedCount, "file was", "files were")} kept because ${plural(result.protectedCount, "it appears", "they appear")} in email already sent.`
-        )
-      }
-      selection.setSelected((current) => {
-        const next = new Set(current)
-        ids.forEach((id) => next.delete(id))
-        return next
-      })
-      setDeleteIds(null)
-      // The panel falls back to the first row when the file open went.
-      if (address.open && ids.includes(address.open)) setListSearch({ open: undefined })
-      await refresh()
-      setRefreshes((count) => count + 1)
+  async function deleteFiles(ids: string[]) {
+    const result = await deleteMediaAsAdminAction(ids)
+    const summary = describeBulkResult({
+      done: result.deletedCount,
+      kept: ids.length - result.deletedCount,
+      one: "file",
+      many: "files",
+      verb: "deleted",
     })
+    // Only partly done, so the part that was not done is said.
+    if (result.protectedCount) {
+      showErrorToast(
+        `${summary} ${result.protectedCount} ${plural(result.protectedCount, "file was", "files were")} kept because ${plural(result.protectedCount, "it appears", "they appear")} in email already sent.`
+      )
+    }
+    selection.setSelected((current) => {
+      const next = new Set(current)
+      ids.forEach((id) => next.delete(id))
+      return next
+    })
+    setDeleteIds(null)
+    // The panel falls back to the first row when the file open went.
+    if (address.open && ids.includes(address.open)) setListSearch({ open: undefined })
+    await refresh()
   }
 
-  async function handleClean() {
-    if (!confirmKeys?.length || !orphanData) return
-    const keys = new Set(confirmKeys)
+  async function cleanOrphans(orphanKeys: string[]) {
+    if (!orphanData) return
+    const keys = new Set(orphanKeys)
     const picked = orphanData.orphans.filter((row) => keys.has(orphanKey(row)))
-    await runClean(async () => {
-      // Each request checks again against a fresh scan, so a "delete all" over
-      // a big bucket goes in batches rather than one oversized call.
-      for (let start = 0; start < picked.length; start += CLEAN_BATCH_SIZE) {
-        const batch = picked.slice(start, start + CLEAN_BATCH_SIZE)
-        await cleanOrphanedMedia({
-          mediaIds: batch
-            .filter((row) => row.kind === "missing_file" && row.mediaId)
-            .map((row) => row.mediaId as string),
-          storagePaths: batch.filter((row) => row.kind === "unlinked_object").map((row) => row.storagePath),
-        })
-      }
-      selection.setSelected((current) => {
-        const next = new Set(current)
-        keys.forEach((key) => next.delete(key))
-        return next
+    // Each request checks again against a fresh scan, so a "delete all" over
+    // a big bucket goes in batches rather than one oversized call.
+    for (let start = 0; start < picked.length; start += CLEAN_BATCH_SIZE) {
+      const batch = picked.slice(start, start + CLEAN_BATCH_SIZE)
+      await cleanOrphanedMedia({
+        mediaIds: batch
+          .filter((row) => row.kind === "missing_file" && row.mediaId)
+          .map((row) => row.mediaId as string),
+        storagePaths: batch.filter((row) => row.kind === "unlinked_object").map((row) => row.storagePath),
       })
-      setConfirmKeys(null)
-      setDeletingAll(false)
-      setListSearch({ orphan: undefined })
-      // A cleaned-up record was media a moment ago, so the list behind the
-      // filter is stale too.
-      await Promise.all([rescan(), refresh()])
+    }
+    selection.setSelected((current) => {
+      const next = new Set(current)
+      keys.forEach((key) => next.delete(key))
+      return next
     })
+    setConfirmKeys(null)
+    setDeletingAll(false)
+    setListSearch({ orphan: undefined })
+    // A cleaned-up record was media a moment ago, so the list behind the
+    // filter is stale too.
+    await Promise.all([rescan(), refresh()])
   }
 
   const isFiltered = Boolean(text.trim()) || ownerId !== "all" || (showOrphans ? problem !== "all" : typeFilter !== "all")
@@ -984,24 +975,20 @@ export function MediaTab({
           key={openOrphan ? orphanKey(openOrphan) : "none"}
           orphan={openOrphan}
           scanning={scanning}
-          onDelete={(row) => {
-            setDeletingAll(false)
-            setConfirmKeys([orphanKey(row)])
-          }}
+          onDelete={(row) => cleanOrphans([orphanKey(row)])}
         />
       ) : (
         <MediaFilePanel
-          key={`${openMediaId ?? "none"}-${refreshes}`}
+          key={openMediaId ?? "none"}
           item={openMedia}
           reading={Boolean(openMediaId) && !openMedia && readMedia?.id !== openMediaId}
           editable={openMedia?.owner_id === currentUserId}
-          onDelete={(item) => setDeleteIds([item.id])}
+          onDelete={(item) => deleteFiles([item.id])}
           onSaved={async () => {
             // A file opened by a link, not on this page, is read again too,
             // so the panel shows what was just saved.
             setReadMedia(null)
             await refresh()
-            setRefreshes((count) => count + 1)
           }}
         />
       ),
@@ -1013,18 +1000,16 @@ export function MediaTab({
     ready: showOrphans || shownKey === listKey,
     windows: (
       <>
-        <ConfirmDialog
+        <QuestionDropdown
           open={Boolean(deleteIds)}
           onOpenChange={(open) => {
             if (!open && !deleting) setDeleteIds(null)
           }}
-          title={`Delete ${closingDeleteCount} ${plural(closingDeleteCount, "file", "files")}?`}
-          description="Unused files are erased from storage and removed from their owner's library. A logo already used in email is kept so old inbox copies do not break."
-          confirmLabel={`Delete ${plural(closingDeleteCount, "file", "files")}`}
+          {...deleteFilesQuestion(closingDeleteCount)}
           loading={deleting}
-          onConfirm={() => void handleConfirmDelete()}
+          onConfirm={() => void runDelete(() => deleteFiles(deleteIds ?? []))}
         />
-        <ConfirmDialog
+        <QuestionDropdown
           open={Boolean(confirmKeys)}
           onOpenChange={(open) => {
             if (!open && !cleaning) {
@@ -1042,7 +1027,7 @@ export function MediaTab({
           }Files with no record in the database are erased from storage, and records whose file is missing are removed from the database. This cannot be undone.`}
           confirmLabel={deletingAll ? `Delete all ${plural(closingCleanCount, "orphan", "orphans")}` : "Delete orphans"}
           loading={cleaning}
-          onConfirm={() => void handleClean()}
+          onConfirm={() => void runClean(() => cleanOrphans(confirmKeys ?? []))}
         />
       </>
     ),

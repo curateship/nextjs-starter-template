@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm"
 
+import { cityFields } from "@/lib/travel/city"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { canJoin, joinCards } from "@/lib/travel/join-cards"
 import { dayNotes, splitTicks } from "@/lib/travel/line-marks"
@@ -128,6 +129,7 @@ export async function cardFromRepeat(userId: string, input: { repeatId: string; 
       startTime,
       durationMinutes,
       place,
+      ...cityFields(place),
       openingHours,
       website,
       menuUrl,

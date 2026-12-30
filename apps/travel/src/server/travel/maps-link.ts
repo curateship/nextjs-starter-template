@@ -4,6 +4,8 @@ import type { BuiltinType } from "@/lib/travel/activity-types"
 import { isMapsLink } from "@/lib/travel/maps-links"
 import { getTravelErrorMessage, isAlreadyOnTrip, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { OpeningHours, Place } from "@/lib/travel/rules"
+import { cityFields, cityFromParts, type AddressPart, type CityRecord } from "@/lib/travel/city"
+import type { SavedCopy } from "@/lib/travel/place-copies"
 import type { PlaceLike } from "@/lib/travel/same-place"
 import type { CreateActivityInput } from "@/lib/travel/schemas"
 import { now } from "@/server/auth/security"
@@ -12,6 +14,8 @@ import { requireActivity } from "@/server/travel/access"
 import { spendGoogleLookup } from "@/server/travel/google-usage"
 import { placeExtras, toOpeningHours, type GoogleExtras, type GooglePeriod } from "@/server/travel/google"
 import { downloadPicture, googlePhoto, PHOTO_TYPES, savePicture, type Picture } from "@/server/travel/place-photo"
+import { savedCopyOf } from "@/server/travel/place-copies"
+import { saveActivityAsPlace } from "@/server/travel/saved-places"
 import { travelActivities } from "@/server/travel/schema"
 import { createActivity, refuseSamePlace } from "@/server/travel/trips"
 import { readVenue, type Venue } from "@/server/travel/maps-browser"
@@ -115,6 +119,7 @@ type GoogleDetails = GoogleExtras & {
   id?: string
   displayName?: { text?: string }
   formattedAddress?: string
+  addressComponents?: AddressPart[]
   location?: { latitude?: number; longitude?: number }
   regularOpeningHours?: { periods?: GooglePeriod[] }
   websiteUri?: string
@@ -137,16 +142,26 @@ const DETAIL_FIELDS = [
   "rating",
   "userRatingCount",
   "priceLevel",
+  // The address in pieces, for the city (Travel features 11, part 2).
+  "addressComponents",
 ].join(",")
 
-/** Google's kinds of place, as one of the person's built-in types. */
+/** Google's kinds that are a cafe. */
+const CAFE_KINDS = ["cafe", "coffee_shop", "coffee_roastery", "coffee_stand", "tea_house", "cat_cafe", "dog_cafe"]
+
+/**
+ * Google's kinds of place, its main one first, as one of the person's built-in
+ * types. A restaurant that serves coffee lists "cafe" among its kinds too, so
+ * the main one decides before the rest are read.
+ */
 export function builtinOf(types: readonly string[]): BuiltinType {
   const has = (...kinds: string[]) => kinds.some((kind) => types.includes(kind))
   if (has("airport")) return "flight"
   if (has("lodging", "hotel", "motel", "resort_hotel", "hostel", "bed_and_breakfast", "guest_house")) return "hotel"
-  if (has("restaurant", "cafe", "bar", "bakery", "food", "meal_takeaway", "coffee_shop", "ramen_restaurant", "sushi_restaurant")) {
-    return "food"
-  }
+  if (CAFE_KINDS.includes(types[0])) return "cafe"
+  if (has("restaurant", "bar", "bakery", "meal_takeaway", "ramen_restaurant", "sushi_restaurant")) return "food"
+  if (has(...CAFE_KINDS)) return "cafe"
+  if (has("food")) return "food"
   if (has("train_station", "subway_station", "bus_station", "transit_station", "ferry_terminal", "light_rail_station")) {
     return "transport"
   }
@@ -233,13 +248,14 @@ async function venuePicture(first: () => Promise<Picture | null>, venue: Venue |
   return isPhoto(preview) ? preview : null
 }
 
-/** Google's category words, as one of the person's built-in types: "Ramen restaurant" is Food. */
+/** Google's category words, as one of the person's built-in types: "Ramen restaurant" is Restaurant, and "Coffee shop" is Cafe. */
 export function builtinOfCategory(category: string | null): BuiltinType {
   const text = (category ?? "").toLowerCase()
   if (!text) return "other"
   if (/airport/.test(text)) return "flight"
   if (/hotel|hostel|motel|inn\b|ryokan|resort|lodging|guest ?house|bed and breakfast|apartment/.test(text)) return "hotel"
-  if (/restaurant|cafe|café|coffee|bar\b|pub|bakery|izakaya|ramen|sushi|food|diner|bistro|tea house|dessert|market/.test(text)) {
+  if (/(caf[eé](?![a-z])|coffee|tea house)/.test(text) && !/restaurant/.test(text)) return "cafe"
+  if (/restaurant|cafeteria|bar\b|pub|bakery|izakaya|ramen|sushi|food|diner|bistro|dessert|market/.test(text)) {
     return "food"
   }
   if (/station|terminal|bus stop|airport|ferry|port\b|subway|metro|railway/.test(text)) return "transport"
@@ -281,6 +297,8 @@ export type LinkRead = {
   /** The person's own type for Google's kind of place, or null when the caller has one or the link says none. */
   typeId: string | null
   place: Place
+  /** The place's city, as it is kept beside it. */
+  city: CityRecord
   /** Left out when nothing read them, so hours already kept stay. */
   openingHours?: OpeningHours | null
   website: string | null
@@ -329,7 +347,8 @@ export async function readMapsLink(
     placeId: details.id ?? placeId,
     ...placeExtras(details),
   }
-  await options.refuseSame({ title, place })
+  const city = cityFields(place, cityFromParts(details.addressComponents))
+  await options.refuseSame({ title, place, ...city })
   const typeId = options.wantsType ? await builtinTypeId(userId, builtinOf(place.kinds ?? []), database) : null
   let photoUrl: string | null = null
   if (options.wantsPicture) {
@@ -343,6 +362,7 @@ export async function readMapsLink(
     title,
     typeId,
     place,
+    city,
     openingHours: toOpeningHours(details.regularOpeningHours?.periods),
     website: details.websiteUri && /^https?:\/\//.test(details.websiteUri) ? details.websiteUri.slice(0, 500) : null,
     phone: details.internationalPhoneNumber?.slice(0, 40) || null,
@@ -375,13 +395,15 @@ async function readFromClues(
     lng: clues.lng,
     placeId: clues.placeId,
   }
-  await options.refuseSame({ title, place })
+  const city = cityFields(place)
+  await options.refuseSame({ title, place, ...city })
   const picture = options.wantsPicture ? await venuePicture(async () => null, venue, page) : null
   const photoUrl = picture ? await savePicture(userId, picture.data, picture.mimeType, title, database) : null
   return {
     title,
     typeId: venue?.category && options.wantsType ? await builtinTypeId(userId, builtinOfCategory(venue.category), database) : null,
     place,
+    city,
     website: cleanWebsite(venue?.website ?? null),
     phone: venue?.phone?.replace(/[^0-9+()\-.\s]/g, "").trim().slice(0, 40) || null,
     photoUrl,
@@ -413,20 +435,20 @@ export async function fillFromMapsLink(
     },
     database
   )
-  await database
-    .update(travelActivities)
-    .set({
-      ...(kept.title ? {} : { title: read.title }),
-      ...(read.typeId ? { typeId: read.typeId } : {}),
-      place: read.place,
-      ...(read.openingHours !== undefined ? { openingHours: read.openingHours } : {}),
-      ...(read.website ? { website: read.website } : {}),
-      ...(read.phone ? { phone: read.phone } : {}),
-      ...(read.photoUrl ? { photoUrl: read.photoUrl, photoCredit: null } : {}),
-      updatedAt: now(),
-    })
-    .where(eq(travelActivities.id, activity.id))
-  return { title: kept.title ? activity.title : read.title, photo: read.photoUrl !== null, missing: read.missing }
+  const values = {
+    ...(kept.title ? {} : { title: read.title }),
+    ...(read.typeId ? { typeId: read.typeId } : {}),
+    place: read.place,
+    ...read.city,
+    ...(read.openingHours !== undefined ? { openingHours: read.openingHours } : {}),
+    ...(read.website ? { website: read.website } : {}),
+    ...(read.phone ? { phone: read.phone } : {}),
+    ...(read.photoUrl ? { photoUrl: read.photoUrl, photoCredit: null } : {}),
+    updatedAt: now(),
+  }
+  const inPlaces = await savedCopyOf(userId, activity, { ...activity, ...values }, database)
+  await database.update(travelActivities).set(values).where(eq(travelActivities.id, activity.id))
+  return { title: kept.title ? activity.title : read.title, photo: read.photoUrl !== null, missing: read.missing, inPlaces }
 }
 
 /**
@@ -437,14 +459,16 @@ export async function fillFromMapsLink(
  * (`keepOnFailure`) keeps its card, named as typed, to fill by hand, and says
  * why the link didn't fill it. A name typed and a type picked there win over
  * the link's (Travel polish 6, part 23). Either way, a place already on the trip makes
- * no card (More Travel features part 3: "Skip it, say where").
+ * no card (More Travel features part 3: "Skip it, say where"). With `save` the
+ * place goes in Places too (Travel features 11, part 35), and one that can't
+ * keeps its card and says why in `notSaved`.
  */
 export async function addActivityFromMapsLink(
   userId: string,
-  input: { tripId: string; link: string; day?: number | null; title?: string } & Pick<CreateActivityInput, "typeId" | "startTime" | "durationMinutes">,
+  input: { tripId: string; link: string; day?: number | null; title?: string } & Pick<CreateActivityInput, "typeId" | "startTime" | "durationMinutes" | "mustDo" | "nights">,
   database: CustomShellDb = db,
-  { keepOnFailure = false }: { keepOnFailure?: boolean } = {}
-): Promise<{ id: string; title: string; photo: boolean; missing: string[]; failed?: string }> {
+  { keepOnFailure = false, save = false }: { keepOnFailure?: boolean; save?: boolean } = {}
+): Promise<{ id: string; title: string; photo: boolean; missing: string[]; failed?: string; inPlaces?: SavedCopy | null; notSaved?: string }> {
   if (!isMapsLink(input.link)) throw new Error(TRAVEL_ERRORS.notMapsLink)
   const typed = input.title?.trim() ?? ""
   const { id } = await createActivity(
@@ -456,12 +480,15 @@ export async function addActivityFromMapsLink(
       typeId: input.typeId ?? null,
       startTime: input.day == null ? null : (input.startTime ?? null),
       durationMinutes: input.durationMinutes ?? null,
+      mustDo: input.mustDo,
+      nights: input.nights,
     },
     database
   )
+  let filled: Awaited<ReturnType<typeof fillFromMapsLink>>
   try {
     const kept = { title: typed !== "", type: Boolean(input.typeId) }
-    return { id, ...(await fillFromMapsLink(userId, { activityId: id, link: input.link }, database, kept)) }
+    filled = await fillFromMapsLink(userId, { activityId: id, link: input.link }, database, kept)
   } catch (error) {
     const reason = error instanceof Error ? error.message : ""
     if (keepOnFailure && !isAlreadyOnTrip(reason)) {
@@ -471,4 +498,7 @@ export async function addActivityFromMapsLink(
     await database.delete(travelActivities).where(eq(travelActivities.id, id))
     throw error
   }
+  if (!save) return { id, ...filled }
+  const notSaved = await saveActivityAsPlace(userId, id, database).then(() => undefined, getTravelErrorMessage)
+  return { id, ...filled, notSaved }
 }

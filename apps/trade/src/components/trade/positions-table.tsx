@@ -14,11 +14,8 @@ import {
   XIcon,
 } from "lucide-react"
 
-import {
-  ClosePositionDialog,
-  type PartCloseAsk,
-} from "@/components/trade/close-position-dialog"
 import { MarketIcon } from "@/components/trade/market-icon"
+import { Tip } from "@/components/trade/tip"
 import { TradeBadge, type TradeBadgeTone } from "@/components/trade/trade-badge"
 import { TradeTable, type ColumnSpec } from "@/components/trade/trade-table"
 import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
@@ -401,7 +398,7 @@ function TotalsFooter<Key extends string>({
           return (
             <Cell key={key} className={cn("font-medium", value != null && signed.includes(key) ? moneyTone(value) : undefined, value != null && signed.includes(key) ? hiddenPnl : undefined)}>
               {customCells[key] ?? (value === undefined ? null : value === null ? (
-                <span title="A complete total is unavailable because a row has no value.">-</span>
+                <Tip tip="A complete total is unavailable because a row has no value.">-</Tip>
               ) : signed.includes(key) ? formatSignedUsd(value) : formatUsd(value))}
             </Cell>
           )
@@ -414,7 +411,7 @@ function TotalsFooter<Key extends string>({
 
 function TotalMoney({ value, fee = false }: { value: number | null; fee?: boolean }) {
   return value === null ? (
-    <span title="A complete total is unavailable because a row is missing data or has incomplete fees.">-</span>
+    <Tip tip="A complete total is unavailable because a row is missing data or has incomplete fees.">-</Tip>
   ) : (
     <PnlAmount className={fee ? "text-muted-foreground" : moneyTone(value)}>
       {fee ? formatFeeUsd(value) : formatSignedUsd(value)}
@@ -473,7 +470,7 @@ function MarketCell({
 function WalletCell({ wallet }: { wallet: string }) {
   return (
     <td className="px-3 py-2 text-left text-xs whitespace-nowrap text-muted-foreground">
-      <span className="block max-w-32 truncate" title={wallet}>
+      <span className="block max-w-32 wrap-break-word whitespace-normal">
         {wallet}
       </span>
     </td>
@@ -559,10 +556,10 @@ function PositionRow({
   onSelectMarket: (marketKey: string) => void
   onAdd: (position: TradePosition) => void
   /** Null on an exchange that allows neither change — the button is hidden. */
-  onMargin: ((position: TradePosition) => void) | null
-  onEdit: (position: TradePosition) => void
+  onMargin: ((position: TradePosition, button: Element) => void) | null
+  onEdit: (position: TradePosition, button: Element) => void
   onFlip: (position: TradePosition) => void
-  onClose: (position: TradePosition) => void
+  onClose: (position: TradePosition, button: Element) => void
 }) {
   const margin = marginOf(position)
   const profit = positionProfit(position, mark)
@@ -816,7 +813,7 @@ function PositionRow({
                   variant="ghost"
                   disabled={busy}
                   aria-label={`Change the ${marketSymbol(position.marketKey)} leverage and margin`}
-                  onClick={() => onMargin(position)}
+                  onClick={(event) => onMargin(position, event.currentTarget)}
                 >
                   <GaugeIcon className="size-4" />
                 </Button>
@@ -831,14 +828,14 @@ function PositionRow({
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={`Change the ${marketSymbol(position.marketKey)} stop and target`}
+                  aria-label={`Change the ${marketSymbol(position.marketKey)} stop and exit`}
                   disabled={busy}
-                  onClick={() => onEdit(position)}
+                  onClick={(event) => onEdit(position, event.currentTarget)}
                 >
                   <SettingsIcon className="size-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Stop and target</TooltipContent>
+              <TooltipContent>Stop and exit</TooltipContent>
             </Tooltip>
           )}
           {/* An X, not a bin. Closing ends the trade, it does not delete a
@@ -855,7 +852,7 @@ function PositionRow({
                     ? `Sell all the ${marketSymbol(position.marketKey)} this wallet holds`
                     : `Close the ${marketSymbol(position.marketKey)} position`
                 }
-                onClick={() => onClose(position)}
+                onClick={(event) => onClose(position, event.currentTarget)}
               >
                 <XIcon className="size-4" />
               </Button>
@@ -877,7 +874,6 @@ export function PositionsTable({
   markets,
   fills,
   smartOrders,
-  walletName,
   realWallets,
   busy,
   settled,
@@ -889,14 +885,11 @@ export function PositionsTable({
   onEdit,
   onFlip,
   onClose,
-  onClosePart,
   openId = null,
   onOpen,
   onRows,
   onRightClick,
   ticks = null,
-  confirming: confirmingProp,
-  onConfirmingChange,
 }: {
   /** The position shown in the right panel now. */
   openId?: string | null
@@ -911,9 +904,6 @@ export function PositionsTable({
     toggleVisible: (ids: string[]) => void
     state: (ids: string[]) => boolean | "indeterminate"
   } | null
-  /** The position whose close window is open, when the caller owns it. */
-  confirming?: TradePosition | null
-  onConfirmingChange?: (position: TradePosition | null) => void
   pendingAdditions?: readonly { walletId: string; marketKey: string }[]
   positions: readonly TradePosition[]
   markets: ReadonlyMap<string, MarketRow>
@@ -924,7 +914,6 @@ export function PositionsTable({
   fills: readonly LiveFill[]
   /** The same settled plans the poll carries, for grid-owned stops. */
   smartOrders: readonly SmartOrder[]
-  walletName: (walletId: string) => string
   realWallets: ReadonlySet<string>
   busy: boolean
   /**
@@ -946,17 +935,13 @@ export function PositionsTable({
    * neither, and while the list of what it allows is still on its way — a
    * button that appeared a moment later would be worse than one that waited.
    */
-  onMargin: ((position: TradePosition) => void) | null
-  onEdit: (position: TradePosition) => void
+  onMargin: ((position: TradePosition, button: Element) => void) | null
+  onEdit: (position: TradePosition, button: Element) => void
   onFlip: (position: TradePosition) => void
   /** Sells the whole thing, at whatever the market costs right now. */
-  onClose: (position: TradePosition) => void
+  onClose: (position: TradePosition, button: Element) => void
   /** Sells a piece of it, with a limit that follows the price. */
-  onClosePart: (position: TradePosition, ask: PartCloseAsk) => void
 }) {
-  const [ownConfirming, setOwnConfirming] = React.useState<TradePosition | null>(null)
-  const confirming = onConfirmingChange ? (confirmingProp ?? null) : ownConfirming
-  const setConfirming = onConfirmingChange ?? setOwnConfirming
   // Money columns start biggest-first, which is the order anybody scanning a
   // list of positions actually wants. If stopped starts with the biggest loss
   // first, because that column exists to find the trade that hurts most.
@@ -1087,10 +1072,13 @@ export function PositionsTable({
             practiceIncluded={includesPractice(rows, realWallets)}
             signed={["unrealized", "ifStopped", "slippage"]}
             customCells={{
-              projected: <span className="flex items-center gap-1" title="Sum of available target and stop projections. Positions without a projection are excluded.">
+              projected: <span className="flex items-center gap-1">
                 <TotalMoney value={sumProjections(rows.map((position) => position.owned?.entryKnown === false ? null : targetsProfit(position)))} />
                 <span className="text-muted-foreground">/</span>
                 <TotalMoney value={sumProjections(rows.map((position) => position.slPx === null || position.owned?.entryKnown === false ? null : projectedProfit(position, position.slPx)))} />
+                <InfoMark label="How the projected total is added up">
+                  Sum of available target and stop projections. Positions without a projection are excluded.
+                </InfoMark>
               </span>,
               fees: <TotalMoney fee value={sumMoney(rows.map((position) => {
                 if (!position.live) return position.feesPaid
@@ -1161,21 +1149,9 @@ export function PositionsTable({
             onMargin={onMargin}
             onEdit={onEdit}
             onFlip={onFlip}
-            onClose={setConfirming}
+            onClose={onClose}
           />
         )}
-      />
-
-      {/* Both the market and the wallet in the title, because this table
-          lists several wallets and the rows only differ by one small column. */}
-      <ClosePositionDialog
-        position={confirming}
-        mark={confirming ? markOf(confirming) : 0}
-        walletName={confirming ? walletName(confirming.walletId) : ""}
-        busy={busy}
-        onCloseAll={onClose}
-        onClosePart={onClosePart}
-        onDismiss={() => setConfirming(null)}
       />
     </>
   )

@@ -245,15 +245,6 @@ export function newTradingRule(id: string, name: string): TradingRule {
   }
 }
 
-/** "Rule 3", the first number no rule is called yet. */
-export function nextRuleName(rules: readonly TradingRule[]): string {
-  const taken = new Set(rules.map((rule) => rule.name.toLowerCase()))
-  for (let number = rules.length + 1; ; number += 1) {
-    const name = `Rule ${number}`
-    if (!taken.has(name.toLowerCase())) return name
-  }
-}
-
 // --- Reading what was saved -------------------------------------------------
 
 const oldSideSchema = z.enum(["longs", "shorts", "both"])

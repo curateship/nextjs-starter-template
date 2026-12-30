@@ -4,13 +4,16 @@ import { createRoot, type Root } from "react-dom/client"
 import { vi } from "vitest"
 
 import { SchedulePanel } from "@/components/travel/schedule-panel"
-import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
+import { TripProvider, useTrip, type TripContextValue, type TripList } from "@/components/travel/trip-context"
+import { TripPlacePanel } from "@/components/travel/trip-place-panel"
+import { TripPlacesPanel } from "@/components/travel/trip-places-panel"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { Activity, TripPage } from "@/lib/api/travel/trips"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { newRule, repeatRuleSchema, type RepeatRule } from "@/lib/travel/repeat-rules"
 import { NEW_REPEAT, type Repeat, type RepeatDayRow } from "@/lib/travel/repeats"
-import type { TripSearch } from "@/lib/travel/trip-search"
+import { readList } from "@/lib/travel/place-lists"
+import { NO_LIST, type TripSearch } from "@/lib/travel/trip-search"
 
 /**
  * A trip's middle panel for the tests of Travel features 9, drawn with no
@@ -148,6 +151,41 @@ export function openPanel(cards: Activity[], { trip, page, search, value }: Pane
 }
 
 export const panel = () => host
+
+/**
+ * A trip's list of places, in the middle and on the right, with its part of
+ * the address held here (Travel features 11, stage 4). `now.list` is what the
+ * address says.
+ */
+export function openList(cards: Activity[], start: TripSearch, { value, ...options }: PanelOptions = {}) {
+  const now = { list: start }
+  function Held() {
+    const [list, setList] = React.useState(start)
+    React.useLayoutEffect(() => {
+      now.list = list
+    }, [list])
+    const change = (patch: Partial<TripSearch>) => setList((was) => ({ ...was, ...patch }))
+    const held: TripList = {
+      key: readList(list.list, types),
+      q: list.listQ ?? "",
+      city: list.listCity,
+      open: list.listOpen,
+      show: (key, q, open) => change(key === null ? NO_LIST : { list: key, listQ: q, listOpen: open }),
+      change,
+    }
+    const was = useTrip()
+    return (
+      <TripProvider value={{ ...was, list: held, openActivity: (id) => change({ listOpen: id }), openActivityId: list.listOpen, ...value }}>
+        <TripPlacesPanel />
+        <aside>
+          <TripPlacePanel />
+        </aside>
+      </TripProvider>
+    )
+  }
+  openPanel(cards, { ...options, value }, <Held />)
+  return now
+}
 export const button = (name: string, within: ParentNode = document.body) =>
   [...within.querySelectorAll<HTMLButtonElement>("button")].find((each) => each.getAttribute("aria-label") === name || each.textContent?.trim() === name)
 export async function click(name: string, within?: ParentNode) {
@@ -165,8 +203,21 @@ export const timeRow = (day: number, time: string) =>
   [...column(day).querySelectorAll<HTMLElement>("[data-time]")].find((each) => each.textContent === time)!
 export const cardRow = (id: string) => host.querySelector<HTMLElement>(`li[data-activity-id="${id}"] button`)!
 
-/** The box a clicked time turned into. */
-export const typeBox = () => host.querySelector<HTMLInputElement>("div[data-time] input") ?? undefined
+/** The dropdown a clicked time opens (Travel features 11, part 5). */
+export const choices = () => document.body.querySelector<HTMLElement>('[data-slot="popover-content"][aria-label^="Day "]') ?? undefined
+/** Clicks a time, or the line of free time given, and opens Add a new one on it. */
+export async function addNewOn(time: HTMLElement) {
+  await act(async () => time.click())
+  await settle()
+  await click("Add a new one", choices())
+}
+/** Add a new one's boxes by the end of their id: "name", "type" or "nights". */
+export const newField = (name: string) => document.body.querySelector<HTMLInputElement>(`form[aria-label="Add a new one"] [id$="-${name}"]`) ?? undefined
+/** Sends Add a new one as Enter in its Name does. */
+export const sendNew = async () => {
+  await act(async () => newField("name")!.form!.requestSubmit())
+  await settle(40)
+}
 /** One of New activity's boxes by the end of its id: "title", "time" or "length". */
 export const formField = (name: string) => document.body.querySelector<HTMLInputElement>(`form[aria-label="New activity"] [id$="-${name}"]`)!
 export async function type(input: HTMLInputElement, text: string) {

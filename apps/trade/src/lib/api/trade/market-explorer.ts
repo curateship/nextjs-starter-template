@@ -37,6 +37,7 @@ const loadMarketExplorerFn = createServerFn({ method: "GET" })
     )
     return {
       prefs,
+      minimumVolume,
       availableVenues: protocols.map((protocol) => ({
         protocol: protocol.id,
         protocolLabel: protocol.label,

@@ -15,12 +15,14 @@ import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { TripProvider, typeOf, useTrip, type TripContextValue } from "@/components/travel/trip-context"
 import { TripItinerary } from "@/components/travel/trip-itinerary"
 import { TripMenu } from "@/components/travel/trip-menu"
+import { TripPlacesCard } from "@/components/travel/trip-places-card"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { loadYourPlaces } from "@/lib/api/travel/saved-places"
 import { loadTrip, type TripListRow, type TripPage } from "@/lib/api/travel/trips"
 import { useLoad } from "@/lib/hooks/use-load"
 import { boardColumns, columnKey } from "@/lib/travel/board"
@@ -55,7 +57,8 @@ const NO_TYPES: TripContextValue["typesById"] = new Map()
  *   from its heading (Tyler, 19 Dec 2026: "the blocks for the right panel trip
  *   should use the standard block ui"). Details holds the dates, status, tags
  *   and rating; Itinerary the days a week at a time (`trip-itinerary.tsx`);
- *   then Photos and Notes. They took the place of a row of tabs. An activity,
+ *   Places how many of each type it has (`trip-places-card.tsx`); then Photos
+ *   and Notes. They took the place of a row of tabs. An activity,
  *   Open day plan, a photo or a note opens the trip there.
  * - **Foot:** Open trip, a button across the panel that goes to the trip.
  *
@@ -85,6 +88,11 @@ export function TripRecord({
     keys: [trip.id, binned, readFor],
     remember: binned ? undefined : `trip-record:${trip.id}`,
   })
+  // Beside it, for the Places card. The trip shows whether or not they can be read.
+  const yours = useLoad(() => (binned ? Promise.resolve(null) : loadYourPlaces(trip.id)), getTravelErrorMessage, {
+    keys: [trip.id, binned],
+    remember: binned ? undefined : `trip-record-places:${trip.id}`,
+  })
   const page = binned ? null : read.data
   const { retry, setData } = read
 
@@ -95,7 +103,7 @@ export function TripRecord({
   }, [router, setData, trip.id])
 
   const openAt = React.useCallback(
-    (search: Pick<TripSearch, "open" | "on" | "note" | "day" | "view">) =>
+    (search: Pick<TripSearch, "open" | "on" | "note" | "day" | "view" | "list">) =>
       void navigate({ to: "/trips/$tripId", params: { tripId: trip.id }, search }),
     [navigate, trip.id]
   )
@@ -104,6 +112,7 @@ export function TripRecord({
     if (!page) return null
     return {
       page,
+      yours: yours.data,
       typesById: new Map(page.types.map((type) => [type.id, type])),
       refresh,
       openActivity: (activityId) => openAt(openSearch(activityId)),
@@ -113,7 +122,7 @@ export function TripRecord({
       openTripNote: (noteId) => openAt(noteId ? { note: noteId } : {}),
       noteRequest: null,
     }
-  }, [openAt, page, readOnly, refresh])
+  }, [openAt, page, readOnly, refresh, yours.data])
 
   const contents = React.useMemo(() => (page ? tripContents(page) : null), [page])
   const today = page ? todaysDay(page.trip) : null
@@ -208,6 +217,8 @@ export function TripRecord({
                 {/* Drawn afresh when today's day changes, so the last read's dates never leave another day picked. */}
                 <TripItinerary key={today} days={contents.days} startDate={contents.startDate} today={today} onOpen={openAt} />
               </PanelCard>
+              {/* His places come a moment after the trip, and a number that is about to change is no answer. */}
+              {yours.data || yours.error ? <TripPlacesCard row={ROW} onOpen={(list) => openAt({ list })} /> : null}
               <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
                 <Photos photos={contents.photos} typesById={typesById} onOpen={openAt} />
               </PanelCard>

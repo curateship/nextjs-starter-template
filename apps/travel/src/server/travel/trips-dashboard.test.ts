@@ -142,7 +142,11 @@ describe("Overview's figures and the places from trips", () => {
     const { id: idea } = await createActivity(anna.id, { tripId, day: null, title: "Tea house" }, database)
     await updateActivity(anna.id, { activityId: idea, costCents: 9900 }, database)
     const { id: done } = await createActivity(anna.id, { tripId, day: 2, title: "Okutan" }, database)
-    await updateActivity(anna.id, { activityId: done, done: true, rating: 5 }, database)
+    const picture = {
+      photoUrl: "https://images.unsplash.com/photo-okutan",
+      photoCredit: { name: "Ana", profileUrl: "https://unsplash.com/@ana", photoPageUrl: "https://unsplash.com/photos/a" },
+    }
+    await updateActivity(anna.id, { activityId: done, done: true, rating: 5, ...picture }, database)
 
     const overview = await loadTripsOverview(anna.id, database)
     expect(overview.mustDo.map((card) => card.title)).toEqual(["Fushimi Inari"])
@@ -152,6 +156,8 @@ describe("Overview's figures and the places from trips", () => {
 
     const places = await listTripPlaces(anna.id, database)
     expect(places.map((each) => [each.title, each.done, each.rating])).toEqual([["Okutan", true, 5]])
+    // Whose picture it is comes with it, since the place's panel shows both.
+    expect(places[0]).toMatchObject(picture)
     expect(await listTripPlaces(ben.id, database)).toEqual([])
 
     // The Trips table's Rating column: the average of the stars given.

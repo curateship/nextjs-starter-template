@@ -197,13 +197,13 @@ describe("filling a saved place from a Maps link (Travel features 7, part 3)", (
     await createSavedPlaceFromLink(anna.id, { link: FUUNJI, title: "", typeId: null }, database)
     const { id } = await typed("Ramen place")
     const fill = (userId: string) => fillSavedPlaceFromLink(userId, { savedPlaceId: id, link: FUUNJI }, database)
-    await expect(fill(anna.id)).rejects.toThrow("Fuunji is already in Saved places.")
+    await expect(fill(anna.id)).rejects.toThrow("Fuunji is already in Places.")
     await expect(fill(ben.id)).rejects.toThrow(TRAVEL_ERRORS.savedPlaceNotFound)
     await changeSavedPlaces(anna.id, { ids: [id], change: "bin" }, database)
     await expect(fill(anna.id)).rejects.toThrow(TRAVEL_ERRORS.savedPlaceNotFound)
   })
 
   it("shows the refusal as written", () => {
-    expect(getTravelErrorMessage(new Error(alreadySavedMessage("Fuunji")))).toBe("Fuunji is already in Saved places.")
+    expect(getTravelErrorMessage(new Error(alreadySavedMessage("Fuunji")))).toBe("Fuunji is already in Places.")
   })
 })

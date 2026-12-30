@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router"
-import { SlidersHorizontalIcon } from "lucide-react"
 
 import { InspectorCard, InspectorNote } from "@/components/automations/inspector-card"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -24,7 +23,7 @@ export default function SendSequenceFields({ node, onChange }: AutomationNodeFie
   const id = `send-sequence-${node.id}`
 
   return (
-    <InspectorCard icon={<SlidersHorizontalIcon />} title="Settings">
+    <InspectorCard title="Details">
       <div className="grid gap-2">
         <FieldLabel htmlFor={id} className="text-xs" hint="The sequences written in CRM, Broadcasts, Sequences.">
           Sequence

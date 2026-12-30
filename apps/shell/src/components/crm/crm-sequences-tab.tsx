@@ -5,13 +5,14 @@ import { CopyIcon, ListOrderedIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { deleteSequencesQuestion } from "@/components/crm/delete-questions"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { SequenceRecord } from "@/components/crm/sequence-records"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TableCell } from "@/components/ui/table"
@@ -26,10 +27,8 @@ import type { BroadcastBlockDefaults } from "@/lib/broadcasts/blocks"
 import type { CrmBroadcastList, CrmBroadcastSearch, CrmSearch } from "@/lib/crm/crm-search"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { plural } from "@/lib/format/plural"
-import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -113,7 +112,6 @@ export function CrmSequencesTab({
   useClearSelectionOnListChange(selection.setSelected, query)
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [deleteTargets, setDeleteTargets] = React.useState<SequenceItem[] | null>(null)
-  const closingDeleteTargets = useLastValue(deleteTargets)
   const [runDelete, deleting] = useAsyncAction(getSequenceErrorMessage)
 
   const toggleMassSelect = (tickId?: string) => {
@@ -139,6 +137,14 @@ export function CrmSequencesTab({
     } catch (error) {
       showErrorToast(getSequenceErrorMessage(error))
     }
+  }
+
+  const remove = async (targets: SequenceItem[]) => {
+    await deleteSequences(targets.map((item) => item.id))
+    setDeleteTargets(null)
+    selection.clear()
+    await refresh()
+    if (openId && targets.some((item) => item.id === openId)) setListSearch({ open: undefined })
   }
 
   const ticked = shown.filter((sequence) => selection.selected.has(sequence.id))
@@ -278,10 +284,11 @@ export function CrmSequencesTab({
       blockDefaults={blockDefaults}
       onListChanged={() => void refresh()}
       onCopy={(id) => void copy(id)}
-      onDelete={(item) => setDeleteTargets([item])}
+      onDelete={(item) => remove([item])}
     />
   ) : (
     <EmptyRecord
+      hideLabel="Hide the sequence"
       title="Sequence"
       icon={<ListOrderedIcon aria-hidden />}
       line={
@@ -289,7 +296,6 @@ export function CrmSequencesTab({
           ? "Click a sequence to write its emails here."
           : "A sequence is a set of emails sent days apart. An automation's Send sequence step sends it. New sequence starts one."
       }
-      hideLabel="Hide the sequence"
     />
   )
 
@@ -300,29 +306,16 @@ export function CrmSequencesTab({
     middle,
     right: { label: "Sequence", showLabel: "Show the sequence", content: right },
     windows: (
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleteTargets !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setDeleteTargets(null)
         }}
-        title={
-          closingDeleteTargets && closingDeleteTargets.length === 1
-            ? `Delete ${quoteOneLine(closingDeleteTargets[0]!.name)}?`
-            : `Delete ${closingDeleteTargets?.length ?? 0} sequences?`
-        }
-        description="The sequence and its emails go for good. People partway through get nothing more from it. Emails already sent stay sent."
-        confirmLabel="Delete"
+        {...deleteSequencesQuestion(deleteTargets ?? [])}
         loading={deleting}
         onConfirm={() => {
           const targets = deleteTargets
-          if (!targets) return
-          void runDelete(async () => {
-            await deleteSequences(targets.map((item) => item.id))
-            setDeleteTargets(null)
-            selection.clear()
-            await refresh()
-            if (openId && targets.some((item) => item.id === openId)) setListSearch({ open: undefined })
-          })
+          if (targets) void runDelete(() => remove(targets))
         }}
       />
     ),

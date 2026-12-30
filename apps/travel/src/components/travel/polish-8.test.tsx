@@ -12,7 +12,6 @@ import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { NoteCardPicker } from "@/components/travel/note-card-picker"
 import { PlacesSection } from "@/components/travel/places-section"
 import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
-import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
 import { ZoneChoices } from "@/components/travel/time-zone-select"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
@@ -26,6 +25,7 @@ import { loadSavedPlaces } from "@/lib/api/travel/saved-places"
 import type { Activity, TripListRow, TripPage } from "@/lib/api/travel/trips"
 import { loadTripsOverviewFigures } from "@/lib/api/travel/trips-dashboard"
 import { getActivityTypes } from "@/lib/api/travel/types"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { addDays, formatTripDates, todayIn } from "@/lib/travel/dates"
 import type { LandOn } from "@/lib/travel/landing"
@@ -95,10 +95,9 @@ vi.mock("@/lib/api/travel/calendar", () => ({ getCalendarLink: vi.fn(), replaceC
 vi.mock("@/lib/api/travel/google-use", () => ({ getGoogleUse: vi.fn() }))
 vi.mock("@/lib/api/travel/saved-places", () => ({
   addGoAgain: vi.fn(async () => ({ id: "copy" })),
-  addManySavedPlaces: vi.fn(async () => ({ firstId: "copy", added: 1, already: 0, gone: 0 })),
+  addManyPlaces: vi.fn(async () => ({ firstId: "copy", added: 1, already: 0, gone: 0 })),
   addSavedPlace: vi.fn(async () => ({ id: "copy" })),
   changeSavedPlaceList: vi.fn(async (ids: string[]) => ({ done: ids, skipped: [] })),
-  loadGoAgain: vi.fn(async () => []),
   loadSavedPlaces: vi.fn(async () => []),
   makeSavedPlace: vi.fn(async () => ({ id: "new-place" })),
   editSavedPlace: vi.fn(async () => undefined),
@@ -241,6 +240,7 @@ function card(title: string, patch: Partial<Activity> = {}): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -574,14 +574,6 @@ describe("searches find a country (parts 22 and 23)", () => {
     expect(names()).toEqual(["Kinkaku-ji"])
   })
 
-  it("the Saved places window the same way", async () => {
-    vi.mocked(loadSavedPlaces).mockResolvedValue(abroad as never)
-    draw(tripPage([]), <SavedPlacesDialog open tripId="trip-1" onClose={() => {}} />)
-    await settle()
-    typeInto(field("saved-places-search"), "Japan")
-    expect(text()).toContain("Kinkaku-ji")
-    expect(text()).not.toContain("Louvre")
-  })
 })
 
 it("the Trips table keeps each tab's folds in this browser (part 24)", async () => {

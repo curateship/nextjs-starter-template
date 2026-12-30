@@ -67,6 +67,16 @@ export function readMarketPanelRows(value: unknown): MarketPanelRows {
   return parsed.success ? parsed.data : DEFAULT_MARKET_PANEL_ROWS
 }
 
+/** Fav first, then the order they are kept in. */
+export function foldersInOrder(
+  folders: readonly MarketFolder[]
+): MarketFolder[] {
+  return [...folders].sort(
+    (left, right) =>
+      Number(right.isFav) - Number(left.isFav) || left.position - right.position
+  )
+}
+
 export function favFolder(folders: readonly MarketFolder[]) {
   return folders.find((folder) => folder.isFav) ?? null
 }

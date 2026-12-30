@@ -1,6 +1,7 @@
 import * as React from "react"
 
-import { PanelBox, PanelCard } from "@/components/shared/panel-card"
+import { PanelBox } from "@/components/shared/panel-card"
+import { FieldSection } from "@/components/shared/record-details"
 import { cn } from "@/lib/utils"
 
 /*
@@ -13,30 +14,20 @@ import { cn } from "@/lib/utils"
  */
 
 /**
- * A titled card wrapping one group of node settings — the inspector's version
- * of the modal "every section is its own card" rule. Node tasks compose their
- * field panels from one or more of these.
- *
- * A titled card folds away: hovering it reveals an arrow in the heading,
- * clicking the heading opens and shuts the fields, and the choice is remembered
- * per card in this browser. It is a `PanelCard`, so it looks and behaves as
- * every other side panel card does.
+ * One group of a step's settings, under the same heading that folds every
+ * other right panel has (Tyler, 30 Dec 2026: "collapse this into a section
+ * toggle", then "change pages panel so it all matches"). Which are folded is
+ * remembered per heading in this browser.
  */
 export function InspectorCard({
   title,
-  icon,
   children,
 }: {
   title?: string
-  /** Before the title, 16px, as the card's other headings draw one. */
+  /** No longer drawn. Apps' own steps still pass one. */
   icon?: React.ReactNode
   children: React.ReactNode
 }) {
-  // The side panels' own card, heading and all (Tyler, 10 Nov 2026: "The
-  // automation right panel HAS to match the ui"), so its 15px heading, 16px
-  // spacing and Settings → Styling → Panel cards look are the same as every
-  // other panel card's. The grey, the white fields on it and the fold come
-  // with it.
   if (!title)
     return (
       <PanelBox>
@@ -44,14 +35,10 @@ export function InspectorCard({
       </PanelBox>
     )
   return (
-    // Plain characters only, as before, so a card shut before still opens shut.
-    <PanelCard
-      storageId={`automation-node-${title.toLowerCase().replace(/[^\w-]+/g, "-")}`}
-      icon={icon}
-      title={title}
-    >
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{children}</div>
-    </PanelCard>
+    // Plain characters only, as before, so one folded before still opens folded.
+    <FieldSection storageId={`automation-node-${title.toLowerCase().replace(/[^\w-]+/g, "-")}`} title={title}>
+      {children}
+    </FieldSection>
   )
 }
 

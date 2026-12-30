@@ -227,7 +227,7 @@ const saveCopyConfigFn = createServerFn({ method: "POST" })
     z.object({
       feeRate: z.number(),
       traderShare: z.number(),
-      realMoney: z.boolean(),
+      realMoney: z.boolean().optional(),
     })
   )
   .handler(async ({ data }) => {
@@ -328,7 +328,8 @@ export function readCopyAdmin() {
 export function saveCopyAdminConfig(input: {
   feeRate: number
   traderShare: number
-  realMoney: boolean
+  /** Left out unless the switch itself was clicked. */
+  realMoney?: boolean
 }) {
   return saveCopyConfigFn({ data: input })
 }

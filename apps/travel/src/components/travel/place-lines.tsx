@@ -4,13 +4,14 @@ import { MapPinIcon } from "lucide-react"
 import type { Activity } from "@/lib/api/travel/trips"
 import { googleRatingLine } from "@/lib/travel/google-rating"
 import { hoursLines } from "@/lib/travel/hours"
+import { phoneLink } from "@/lib/travel/phone-link"
 import type { OpeningHours } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
 
 /**
  * What is saved about a place, only to read: its address, Google's stars and
- * price, and its website, menu and phone as links. A saved place's panel and an
- * activity's Place with no signal both show it.
+ * price, and its website, menu and phone as links, in an activity's Place with
+ * no signal.
  */
 export function PlaceLines({
   place,
@@ -22,7 +23,7 @@ export function PlaceLines({
   const links = [
     website ? { label: "Website", href: website } : null,
     menuUrl ? { label: "Menu", href: menuUrl } : null,
-    phone ? { label: phone, href: `tel:${phone.replace(/[^\d+]/g, "")}` } : null,
+    phone ? { label: phone, href: phoneLink(phone) } : null,
   ].filter((link): link is { label: string; href: string } => link !== null)
   return (
     <>

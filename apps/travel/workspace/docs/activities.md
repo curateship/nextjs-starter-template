@@ -224,7 +224,7 @@ The lines, in order:
   Menu open in a new tab, and Phone has a Call button.
 - **Cost,** in the trip's currency, added up in the trip's Budget block.
 - **Rating:** once the activity is done or its day is over, 1 to 5 stars,
-  "Would go again", and Save to saved places. The stars and Would go again
+  "Would go again", and Save to Places. The stars and Would go again
   change on the click and go back if the save is refused
   (`use-shown-value.ts`).
 
@@ -254,8 +254,8 @@ left panel.
 
 The ⋮ in the panel's header holds the activity's actions alone, as wide as
 its longest row: Add tips (see "Tips by AI" below), Duplicate activity and
-Save to saved places, which reads "Saved" once the place is there, then Delete
-activity in red under a line of its own (task "Misc 3": "Add
+Save to Places, which reads "Saved" once the place is there, Add to another trip
+(Travel features 11, part 31), then Delete activity in red under a line of its own (task "Misc 3": "Add
 delete actvitiy button here"). Delete moves the card to the trip's bin, where
 Put back returns it, so it doesn't ask first.
 
@@ -419,6 +419,10 @@ fields automatically including the cover"; Tyler then picked "On an activity".
   this one" with a spinner until that link is done. What was made stays.
 - **Opening one:** a place that was added is a link in the list. Clicking it
   closes the window and opens the activity on the right.
+- **"Save them to Places too"** is a tick, off at first (Travel features 11, part 35). Each place
+  is saved as it lands. One already in Places isn't saved twice, and one skipped because the
+  trip has it isn't saved. When Places is full the activities still land, and the window says
+  "3 places weren't saved to Places." with the reason.
 - **Links left over:** after a stop, the limit or a failure, "Put 3 links back"
   beside Done puts the ones that failed or were never tried back in the box,
   ready for Add places. The ones that made a card, or were already on the trip,
@@ -507,10 +511,12 @@ lists either under Skipped, on any day up to the trip's 365th
 
 - **Two places are the same** when Google's id for them is the same. When
   either has no Google id, the names are compared, ignoring case and spaces:
-  a card's place name, or its own name when it has no place.
+  a card's place name, or its own name when it has no place. The same name in two
+  different cities is two places (Travel features 11, part 3). With a city missing on
+  either side, the name decides.
 - **Where it is checked:** Paste Maps links, a Maps link in New activity or
-  in the Place section, picking a place from the search, Add from saved
-  places, and Go again's Add to trip.
+  in the Place section, picking a place from the search, and every way
+  a saved place is added.
 - **What doesn't count:** cards in the trip's bin, and the card being filled
   itself. A place typed by hand in the Place section is the person's own
   words, so it is never refused. Duplicate, Copy day and Copy trip copy on
@@ -518,8 +524,8 @@ lists either under Skipped, on any day up to the trip's 365th
 - **A place typed by hand** that matches another card is saved, and the
   Place section shows the same line under the address, such as "The Vintage
   Cafe is already on Day 1.", as a warning only.
-- **Known gap:** two different places with the same typed name, such as two
-  "Starbucks", count as one when neither came from Google.
+- **Known gap:** two branches in one city, such as two "Starbucks" in Kyoto, count as
+  one when neither came from Google.
 - **The code:** `src/lib/travel/same-place.ts`, and `refuseSamePlace` in
   `src/server/travel/trips.ts`.
 
@@ -558,6 +564,9 @@ Tyler, 4 Nov 2026: "Into the card's notes".
 - **It never rewrites:** pressing it again adds a second Tips list.
 - **What the AI is told:** the place's name and address, its type and the
   trip's destination, and never to invent prices, hours or phone numbers.
+- **A saved place has it too** (Travel features 11, part 39): an Add tips button under its
+  notes, in Places and in a trip's lists. The tips come along when the place is added to a
+  trip. Words typed while the AI answers are kept, with the tips after them.
 - **Limits:** the person's monthly AI allowance, and at most 30 a person per
   10 minutes. With no AI key it says AI isn't set up. An answer with fewer
   than three tips saves nothing and says to try again. Tips that would take
@@ -567,60 +576,41 @@ Tyler, 4 Nov 2026: "Into the card's notes".
 
 ## Saved places
 
-Save to saved places copies the name, type, place, links, notes and picture.
+Save to Places copies the name, type, place, city, links, notes and picture. It was
+called Save to saved places until 30 Dec 2026.
 The button then reads "Saved" with a tick, for as long as the place is in
-Saved places and not in its Bin. A place already there is never added twice:
+Places and not in its Bin. A place already there is never added twice:
 it is the same place when Google's id matches, or the name when either has no
 id (`findSamePlace`), so a second card at that place reads "Saved" too.
 Any card can be saved, done or not, an Idea too (Travel features 6, part 8):
 from Rating in the card's details, from a card's right-click menu on the Board and
 the List, or for every ticked card at once from "N selected". Saving several
 skips the ones already there.
-The copy is its own from then on, so editing a copy on a trip never changes
-the saved place, and editing the saved place never changes a copy.
+The copy is its own from then on. Changing the name, type, address, website, menu or
+phone of one asks whether to change the other too ([Places on a
+trip](places-on-a-trip.md#two-copies-of-one-place)).
 
 - **Away from a trip,** saved places live in the Trips dashboard's Places
   section, with Go again and Been beside them ([The Trips dashboard](trips-dashboard.md)).
   New place, Add to a trip on any day, editing and the Bin are there.
-- **Inside a trip,** "+ Add" → Saved places opens a window with two tabs,
-  Saved and Go again (Tyler, 4 Nov 2026: "Tab in Saved places", "Ticked
-  only"). Each place has Add to trip, which copies it into the trip's Ideas
-  with no cost, rating or Done. The button then reads "Added" with a tick until
-  the window closes, so a second press adds nothing. Opening the window again
-  offers Add to trip again, except on a place still on the trip. A place the trip
-  already has reads "On Day 2" or "In Ideas" in place of the button, on both
-  tabs, by the same check that refuses a second copy (`findSamePlace`). Its bin,
-  which says on hover "Delete. Waits 30 days in the Bin under Places.", moves a saved place to Places' Bin. The
-  bookmark on the Ideas column opens the same window.
-- **With nothing saved, the window says how:** "No saved places yet. Right-click
-  an activity, or open its ⋮, and pick Save to saved places."
-- **The window's search box,** above the tabs, narrows both lists by name,
-  address or country as you type. "Japan" finds an address that ends in 日本 too.
-  It filters the lists already loaded, so nothing is
-  asked of the server. When nothing matches it says "No places match that
-  search." with Clear filters, and each opening starts with the box empty.
-  While a saved place is open in the window, the box and the tabs are hidden,
-  since neither changes it. Back to saved places returns to the same search.
-- **Go again** lists every place ticked "Would go again" in its Rating
-  section, on any of the person's trips not in the Bin, newest trip first,
-  each with its trip and day (`listGoAgain` in `src/server/travel/saved-places.ts`).
+- **Inside a trip,** they are in the lists of the Places block. "+ Add" → Saved places and
+  the bookmark on Ideas open All places ([Places on a trip](places-on-a-trip.md)). They
+  opened a window with Saved and Go again tabs until 30 Dec 2026.
 
-**Editing a saved place** (Tyler, 6 Nov 2026: "Opens in the window"): in the
-window, clicking a saved place's name opens it with Back to saved places above
-it; on the Trips dashboard it opens in the right panel.
+**Editing a saved place:** it opens in the right panel, a line for each detail, on the
+Trips dashboard and in a trip's lists ([The Trips dashboard](trips-dashboard.md), "The
+picked place, on the right").
 
-- **Its name,** in the window, is a box that saves 700ms after the last letter,
-  when it's left, or on Enter. An empty name is refused and stays as typed. On
-  the Trips dashboard it is written in the panel's header, with no Name box
-  below: a click turns it into a box, Enter or leaving it saves, Escape keeps
-  the old name, and an emptied one goes back to the saved name.
-- **Its place** is the search New place has. A place picked from Google brings
-  its website and phone, and replaces the old place whole, stars and price
-  included. Its Google photo becomes the picture only when there is none. A
+- **Its name** is written in the panel's header: a click turns it into a box, Enter or
+  leaving it saves, Escape keeps the old name, and an emptied one goes back to the saved
+  name.
+- **Its place** (Address in the right panel) is the search New place has. A
+  place picked from Google brings its website and phone, and replaces the old
+  place whole, stars and price included. Its Google photo becomes the picture only when there is none. A
   place typed by hand gets no pin. Emptying the box clears the
   address and the pin, so it moves under "Not on the map" on the Places map.
-- **A place already in Saved places is refused,** by the check that keeps one
-  from being added twice: "Fuunji is already in Saved places." The box goes back
+- **A place already in Places is refused,** by the check that keeps one
+  from being added twice: "Fuunji is already in Places." The box goes back
   to the place it had. One in the Bin doesn't count.
 - **Its website, menu and phone** save when they're left, as an activity's do.
 - **Its Google Maps link box** has Fill, and replaces its name, type and place,
@@ -633,8 +623,9 @@ it; on the Trips dashboard it opens in the right panel.
 - The notes offer Image, Video and Link blocks but not Place or Map, because a
   saved place belongs to no trip; the server drops any that arrive.
 - The server side is `updateSavedPlace` in `saved-places.ts` and
-  `fillSavedPlaceFromLink` in `saved-place-link.ts`. The view is
-  `saved-place-editor.tsx`, and the fields it shares with an activity are
+  `fillSavedPlaceFromLink` in `saved-place-link.ts`. The panel is
+  `place-details.tsx`. How it saves
+  is `use-saved-place-saving.ts`, and the fields they share with an activity are
   `place-link-fields.tsx`.
 
 ## Where it lives

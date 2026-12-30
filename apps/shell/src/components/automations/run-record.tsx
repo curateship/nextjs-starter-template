@@ -4,22 +4,24 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  CircleDotIcon,
   CircleSlashIcon,
+  ClockIcon,
+  FlaskConicalIcon,
   HandIcon,
   HistoryIcon,
-  Loader2Icon,
   Trash2Icon,
   WorkflowIcon,
   XIcon,
 } from "lucide-react"
 
 import { AutomationDeliveryHistory } from "@/components/automations/automation-delivery-history"
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { ActionQuestion } from "@/components/shared/action-question"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails, RecordSection } from "@/components/shared/record-details"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { InlineError } from "@/components/ui/inline-error"
 import {
@@ -39,7 +41,6 @@ import {
   type AutomationRunStatus,
 } from "@/lib/automations/run"
 import { formatDateTime, formatRelativeTime } from "@/lib/format/format-time"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /** How often an unfinished run is read again while it is open. */
@@ -89,9 +90,6 @@ export function RunRecord({
   const [detail, setDetail] = React.useState<AutomationRunDetailItem | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [deciding, setDeciding] = React.useState(false)
-  const [menuOpen, setMenuOpen] = React.useState(false)
-  const [askDelete, setAskDelete] = React.useState(false)
-  const [runDelete, deleting] = useAsyncAction(getAutomationRunErrorMessage)
 
   const load = React.useCallback(async () => {
     try {
@@ -146,117 +144,103 @@ export function RunRecord({
   const shown = detail ?? fallback
   if (!shown) {
     return error ? (
-      <EmptyRecord title="Run" icon={<HistoryIcon aria-hidden />} line={error} hideLabel="Hide the run" />
+      <EmptyRecord hideLabel="Hide the run" title="Run" icon={<HistoryIcon aria-hidden />} line={error} />
     ) : (
-      <EmptyRecord title="Run" icon={<HistoryIcon aria-hidden />} line="" loading hideLabel="Hide the run" />
+      <EmptyRecord hideLabel="Hide the run" title="Run" icon={<HistoryIcon aria-hidden />} line="" loading />
     )
   }
 
   const waiting = shown.status === "waiting_approval"
   const finished = finalAutomationRunStatuses.has(shown.status)
 
+  const actions: RecordAction[] = []
+  if (waiting) {
+    actions.push(
+      {
+        tick: "reject",
+        label: "Reject",
+        icon: XIcon,
+        pinned: true,
+        busy: deciding,
+        act: () => void decide("rejected"),
+      },
+      {
+        tick: "approve",
+        label: "Approve",
+        icon: CheckIcon,
+        primary: true,
+        pinned: true,
+        busy: deciding,
+        act: () => void decide("approved"),
+      }
+    )
+  }
+  if (onOpenFlow) {
+    actions.push({
+      tick: "flow",
+      label: "Open the flow",
+      short: "Flow",
+      icon: WorkflowIcon,
+      act: () => onOpenFlow(shown.automation_id),
+    })
+  }
+  if (finished) {
+    actions.push({
+      tick: "delete",
+      label: "Delete run",
+      short: "Delete",
+      icon: Trash2Icon,
+      destructive: true,
+      view: (dropdown) => (
+        <ActionQuestion
+          {...dropdown}
+          title="Delete this run?"
+          description="The record of what it did goes with it. This cannot be undone."
+          confirmLabel="Delete run"
+          describeError={getAutomationRunErrorMessage}
+          work={async () => {
+            await deleteAutomationRun(runId)
+            onDeleted()
+          }}
+        />
+      ),
+    })
+  }
+
   return (
-    <>
       <RecordFrame
+        hideLabel="Hide the run"
         avatar={<RunStatusIcon status={shown.status} />}
         title={shown.automation_name}
         line={shown.subject_label ?? (shown.trigger_name ? shown.trigger_name : "Started by hand")}
-        hideLabel="Hide the run"
-        actions={
-          onOpenFlow || finished ? (
-            <TabbedMenu
-              label="Run menu"
-              align="end"
-              width="20.4rem"
-              open={menuOpen}
-              onOpenChange={setMenuOpen}
-              tabs={[
-                {
-                  value: "general",
-                  label: "General",
-                  content: (
-                    <div className="grid gap-3 p-3">
-                      {onOpenFlow ? (
-                        <ActionRow
-                          icon={<WorkflowIcon className="size-4" />}
-                          onClick={() => {
-                            setMenuOpen(false)
-                            onOpenFlow(shown.automation_id)
-                          }}
-                        >
-                          Open {shown.automation_name}
-                        </ActionRow>
-                      ) : null}
-                      {onOpenFlow && finished ? <MenuRedLine /> : null}
-                      {finished ? (
-                        <ActionRow
-                          destructive
-                          icon={<Trash2Icon className="size-4" />}
-                          onClick={() => {
-                            setMenuOpen(false)
-                            setAskDelete(true)
-                          }}
-                        >
-                          Delete run
-                        </ActionRow>
-                      ) : null}
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          ) : null
-        }
         body={
-          error && !detail ? (
-            <ErrorRow message={error} onRetry={() => void load()} />
-          ) : (
-            <RunDetailBody detail={detail} active />
-          )
-        }
-        state={
-          <span className="flex min-w-0 items-center gap-2">
-            {shown.is_test ? <Badge variant="outline">Test</Badge> : null}
-            <span className="min-w-0 truncate">
-              {automationRunStatusLabel(shown.status, shown.approval_decision)}
-              <span className="text-muted-foreground">
-                {" "}
-                · {formatRelativeTime(shown.started_at, formatDateTime)}
-              </span>
-            </span>
-          </span>
+          <>
+            <RecordDetails storageId="automation-run-details">
+              <PropertyRows>
+                <PropertyFact
+                  icon={<CircleDotIcon />}
+                  label="Status"
+                  value={automationRunStatusLabel(shown.status, shown.approval_decision)}
+                />
+                <PropertyFact icon={<ClockIcon />} label="Started" value={<PropertyDate value={shown.started_at} time />} />
+                {shown.is_test ? <PropertyFact icon={<FlaskConicalIcon />} label="Test" value="Yes" /> : null}
+              </PropertyRows>
+            </RecordDetails>
+            <RecordSection storageId="automation-run-steps" title="What it did">
+              {error && !detail ? (
+                <ErrorRow message={error} onRetry={() => void load()} />
+              ) : (
+                <RunDetailBody detail={detail} active />
+              )}
+            </RecordSection>
+          </>
         }
         footer={
-          waiting ? (
-            <div className="flex shrink-0 gap-2">
-              <Button type="button" variant="outline" disabled={deciding} onClick={() => void decide("rejected")}>
-                <XIcon className="size-4" />
-                Reject
-              </Button>
-              <Button type="button" disabled={deciding} onClick={() => void decide("approved")}>
-                {deciding ? <Loader2Icon className="size-4 animate-spin" /> : <CheckIcon className="size-4" />}
-                Approve
-              </Button>
-            </div>
+          actions.length ? (
+            <RecordFooter kind="automation-run" defaults={["flow"]} label="More for this run" actions={actions} />
           ) : null
         }
       />
-      <ConfirmDialog
-        open={askDelete}
-        onOpenChange={setAskDelete}
-        title="Delete this run?"
-        description="The record of what it did goes with it. This cannot be undone."
-        confirmLabel="Delete run"
-        loading={deleting}
-        onConfirm={() =>
-          void runDelete(async () => {
-            await deleteAutomationRun(runId)
-            setAskDelete(false)
-            onDeleted()
-          })
-        }
-      />
-    </>
   )
 }
 

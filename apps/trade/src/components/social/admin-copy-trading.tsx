@@ -15,6 +15,8 @@ import {
   type TableHeaderColumn,
 } from "@/components/shared/sortable-table-header"
 import { useShellRuntime } from "@/components/shell/shell-layout"
+import { DropdownAt, DropdownView } from "@/components/trade/dropdown-view"
+import { useDropdownAt } from "@/components/trade/use-dropdown-at"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,16 +27,8 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -49,6 +43,7 @@ import {
 } from "@/lib/api/trade/copy-trading"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 import { formatUsd } from "@/lib/trade/format"
+import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import { useClientPage } from "@/lib/hooks/use-client-page"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
@@ -89,69 +84,84 @@ export function AdminCopyTradingPage({ initial }: { initial: CopyAdmin }) {
   }, [])
   return (
     <>
-      <CopySettingsCard data={data} onSaved={refresh} />
+      <CopySettingsCard data={data} />
       <TradersTable data={data} onChanged={refresh} />
     </>
   )
 }
 
-function CopySettingsCard({
-  data,
-  onSaved,
-}: {
-  data: CopyAdmin
-  onSaved: () => Promise<void>
-}) {
-  const saved = React.useMemo(
-    () => ({
-      fee: String(Number((data.config.feeRate * 100).toFixed(4))),
-      share: String(Number((data.config.traderShare * 100).toFixed(2))),
-      realMoney: data.config.realMoney,
-    }),
-    [data.config]
-  )
-  const [form, setForm] = React.useState(saved)
-  const [lastSaved, setLastSaved] = React.useState(saved)
-  if (saved !== lastSaved) {
-    setLastSaved(saved)
-    setForm(saved)
-  }
-  const [busy, setBusy] = React.useState(false)
-  const [invalid, setInvalid] = React.useState<"fee" | "share" | null>(null)
+type Rates = { feeRate: number; traderShare: number }
 
-  async function save() {
-    const feeRate = Number(form.fee) / 100
-    const traderShare = Number(form.share) / 100
-    if (!(feeRate >= 0 && feeRate <= 0.001)) {
-      setInvalid("fee")
-      showErrorToast(
-        "The fee can be at most 0.1%, the most Hyperliquid lets an app add."
-      )
-      return
+/** A percent box's number as a part of one, or null when it can't be used. */
+function partOf(typed: string, most: number): number | null {
+  const part = Number(typed) / 100
+  return typed.trim() !== "" && part >= 0 && part <= most ? part : null
+}
+
+const RATE_PROBLEMS: Record<keyof Rates, string> = {
+  feeRate: "The fee can be at most 0.1%, the most Hyperliquid lets an app add.",
+  traderShare: "The trader's share must be between 0% and 100%.",
+}
+
+/**
+ * The two numbers save themselves. One that can't be used stays in its box,
+ * marked, and the last good one stays saved. The switch waits for the server,
+ * so it never says off while real money is still being copied, and switching it
+ * on asks first.
+ */
+function CopySettingsCard({ data }: { data: CopyAdmin }) {
+  const [fee, setFee] = React.useState(() =>
+    String(Number((data.config.feeRate * 100).toFixed(4)))
+  )
+  const [share, setShare] = React.useState(() =>
+    String(Number((data.config.traderShare * 100).toFixed(2)))
+  )
+  const [realMoney, setRealMoney] = React.useState(data.config.realMoney)
+  const [asking, setAsking] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
+
+  // Every save sends both numbers, so they go one after the other. Only the
+  // switch sends the switch: it may have been turned off on another screen.
+  const queueRef = React.useRef<Promise<unknown>>(Promise.resolve())
+  const send = (rates: () => Rates, realMoney?: boolean) => {
+    const sent = queueRef.current.then(() =>
+      saveCopyAdminConfig({
+        ...rates(),
+        ...(realMoney === undefined ? {} : { realMoney }),
+      })
+    )
+    queueRef.current = sent.catch(() => undefined)
+    return sent
+  }
+  const rates = useAutoSave<Rates>(
+    {
+      feeRate: data.config.feeRate,
+      traderShare: data.config.traderShare,
+    },
+    {
+      save: (value) => send(() => value),
+      describeError: getCopyErrorMessage,
     }
-    if (!(traderShare >= 0 && traderShare <= 1)) {
-      setInvalid("share")
-      showErrorToast("The trader's share must be between 0% and 100%.")
-      return
-    }
-    dismissErrorToast()
-    setInvalid(null)
+  )
+
+  async function switchRealMoney(on: boolean) {
     setBusy(true)
     try {
-      await saveCopyAdminConfig({
-        feeRate,
-        traderShare,
-        realMoney: form.realMoney,
-      })
-      await onSaved()
+      await send(rates.latest, on)
+      setRealMoney(on)
     } catch (error) {
       showErrorToast(getCopyErrorMessage(error))
     } finally {
       setBusy(false)
+      setAsking(false)
     }
   }
 
-  const exampleFee = 200 * (Number(form.fee) / 100)
+  const type = (key: keyof Rates, part: number | null) => {
+    if (part !== null) rates.change((current) => ({ ...current, [key]: part }))
+  }
+  const feeRate = partOf(fee, 0.001)
+  const traderShare = partOf(share, 1)
   return (
     <Card>
       <CardHeader>
@@ -161,77 +171,81 @@ function CopySettingsCard({
           is owed. Practice copies are always free.
         </CardDescription>
       </CardHeader>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          void save()
-        }}
-      >
-        <CardContent className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <FieldLabel
-                htmlFor="copy-fee"
-                hint="Hyperliquid caps an app's fee on perps at 0.1%."
-              >
-                Fee on each copied trade, %
-              </FieldLabel>
-              <Input
-                id="copy-fee"
-                inputMode="decimal"
-                value={form.fee}
-                aria-invalid={invalid === "fee" || undefined}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, fee: event.target.value }))
-                }
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="copy-share">Trader&apos;s share of the fee, %</Label>
-              <Input
-                id="copy-share"
-                inputMode="decimal"
-                value={form.share}
-                aria-invalid={invalid === "share" || undefined}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    share: event.target.value,
-                  }))
-                }
-              />
-            </div>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {Number.isFinite(exampleFee) && exampleFee >= 0
-              ? `A $200 copied trade pays ${formatUsd(exampleFee)}, of which the trader is owed ${formatUsd(exampleFee * (Number(form.share) / 100 || 0))}.`
-              : "Type a fee to see what a $200 copy pays."}
-          </p>
-          <div className="flex items-start justify-between gap-3">
-            <div className="grid gap-1 text-sm">
-              <Label htmlFor="copy-real-money">Real-money copying</Label>
-              <p className="text-muted-foreground">
-                {data.builderAddress
-                  ? `Fees go to ${data.builderAddress}.`
-                  : "No fee address is set on the server (TRADE_BUILDER_ADDRESS), so real money cannot copy even when this is on."}
-              </p>
-            </div>
-            <Switch
-              id="copy-real-money"
-              checked={form.realMoney}
-              onCheckedChange={(realMoney) =>
-                setForm((current) => ({ ...current, realMoney }))
-              }
+      <CardContent className="grid gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <FieldLabel
+              htmlFor="copy-fee"
+              hint="Hyperliquid caps an app's fee on perps at 0.1%."
+            >
+              Fee on each copied trade, %
+            </FieldLabel>
+            <Input
+              id="copy-fee"
+              inputMode="decimal"
+              value={fee}
+              aria-invalid={feeRate === null || undefined}
+              onChange={(event) => {
+                setFee(event.target.value)
+                type("feeRate", partOf(event.target.value, 0.001))
+              }}
+              onBlur={() => {
+                if (feeRate === null) showErrorToast(RATE_PROBLEMS.feeRate)
+              }}
             />
           </div>
-          <div>
-            <Button type="submit" disabled={busy}>
-              {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Save changes
-            </Button>
+          <div className="grid gap-2">
+            <Label htmlFor="copy-share">Trader&apos;s share of the fee, %</Label>
+            <Input
+              id="copy-share"
+              inputMode="decimal"
+              value={share}
+              aria-invalid={traderShare === null || undefined}
+              onChange={(event) => {
+                setShare(event.target.value)
+                type("traderShare", partOf(event.target.value, 1))
+              }}
+              onBlur={() => {
+                if (traderShare === null)
+                  showErrorToast(RATE_PROBLEMS.traderShare)
+              }}
+            />
           </div>
-        </CardContent>
-      </form>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {feeRate !== null && traderShare !== null
+            ? `A $200 copied trade pays ${formatUsd(200 * feeRate)}, of which the trader is owed ${formatUsd(200 * feeRate * traderShare)}.`
+            : "The marked number can't be used, so the last good one stays saved."}
+        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="grid gap-1 text-sm">
+            <Label htmlFor="copy-real-money">Real-money copying</Label>
+            <p className="text-muted-foreground">
+              {data.builderAddress
+                ? `Fees go to ${data.builderAddress}.`
+                : "No fee address is set on the server (TRADE_BUILDER_ADDRESS), so real money cannot copy even when this is on."}
+            </p>
+          </div>
+          <Switch
+            id="copy-real-money"
+            checked={realMoney}
+            disabled={busy}
+            onCheckedChange={(on) => {
+              if (on) setAsking(true)
+              else void switchRealMoney(false)
+            }}
+          />
+        </div>
+      </CardContent>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title="Switch real-money copying on?"
+        description="Every copy on a real wallet starts placing real orders with members' money, at the fee set here."
+        confirmLabel="Switch on"
+        loading={busy}
+        onConfirm={() => void switchRealMoney(true)}
+      />
     </Card>
   )
 }
@@ -246,7 +260,7 @@ function TradersTable({
   const { config } = useShellRuntime()
   const selection = useSelection()
   const [busy, setBusy] = React.useState<string | null>(null)
-  const [paying, setPaying] = React.useState<Trader | null>(null)
+  const paying = useDropdownAt<Trader>()
   const { sort, direction, toggleSort } = useTableSort<Column>(
     "owed",
     "desc",
@@ -411,12 +425,12 @@ function TradersTable({
                     size="sm"
                     variant="outline"
                     disabled={busy !== null}
-                    onClick={() => {
+                    onClick={(event) => {
                       if (row.owedUsd < 0.01) {
                         showErrorToast(`Nothing is owed to @${row.handle} right now.`)
                         return
                       }
-                      setPaying(row)
+                      paying.show(row, event.currentTarget)
                     }}
                   >
                     <SendIcon className="size-4" />
@@ -446,38 +460,42 @@ function TradersTable({
           )
         })}
       </DashboardTable>
-      <PayoutDialog
-        row={paying}
-        onClose={() => setPaying(null)}
-        onPaid={onChanged}
-      />
+      {paying.shown ? (
+        <DropdownAt
+          key={paying.shown.nth}
+          spot={paying.shown.spot}
+          viewRef={paying.viewRef}
+          label={`Mark a payout to @${paying.shown.what.handle}`}
+          onClose={paying.shown.close}
+        >
+          <PayoutView
+            row={paying.shown.what}
+            onLeave={paying.shown.close}
+            onPaid={onChanged}
+          />
+        </DropdownAt>
+      ) : null}
     </>
   )
 }
 
-function PayoutDialog({
+function PayoutView({
   row,
-  onClose,
+  onLeave,
   onPaid,
 }: {
-  row: Trader | null
-  onClose: () => void
+  row: Trader
+  onLeave: () => void
   onPaid: () => Promise<void>
 }) {
-  const [amount, setAmount] = React.useState("")
+  const [owed] = React.useState(() => row.owedUsd.toFixed(2))
+  const [amount, setAmount] = React.useState(owed)
   const [link, setLink] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const [invalid, setInvalid] = React.useState<"amount" | "link" | null>(null)
-  const [lastRow, setLastRow] = React.useState(row)
-  if (row !== lastRow) {
-    setLastRow(row)
-    setAmount(row ? row.owedUsd.toFixed(2) : "")
-    setLink("")
-    setInvalid(null)
-  }
 
   async function pay() {
-    if (!row) return
+    if (busy) return
     const amountUsd = Number(amount)
     if (!(amountUsd > 0) || amountUsd > row.owedUsd + 0.01) {
       setInvalid("amount")
@@ -500,7 +518,7 @@ function PayoutDialog({
         txLink: link.trim(),
       })
       await onPaid()
-      onClose()
+      onLeave()
     } catch (error) {
       showErrorToast(getCopyErrorMessage(error))
     } finally {
@@ -509,75 +527,59 @@ function PayoutDialog({
   }
 
   return (
-    <FormDialog
-      open={row !== null}
-      dirty={link.trim().length > 0}
+    <DropdownView
+      title={`Mark a payout to @${row.handle}`}
+      back={false}
+      dirty={amount !== owed || link.trim().length > 0}
       busy={busy}
-      onClose={onClose}
-    >
-      {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Mark a payout to @{row?.handle}</DialogTitle>
-            <DialogDescription>
-              Send the money yourself first, to{" "}
-              <span className="font-mono">
-                {row?.payoutAddress ?? "the address the trader gives you"}
-              </span>
-              . This only records that it went.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void pay()
-            }}
+      onLeave={onLeave}
+      onSubmit={() => void pay()}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={onLeave}
           >
-            <DialogBody>
-              <Card size="sm">
-                <CardContent className="grid gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="payout-amount">Dollars sent</Label>
-                    <Input
-                      id="payout-amount"
-                      inputMode="decimal"
-                      value={amount}
-                      aria-invalid={invalid === "amount" || undefined}
-                      onChange={(event) => setAmount(event.target.value)}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="payout-link">Transaction link</Label>
-                    <Input
-                      id="payout-link"
-                      value={link}
-                      placeholder="https://"
-                      spellCheck={false}
-                      aria-invalid={invalid === "link" || undefined}
-                      onChange={(event) => setLink(event.target.value)}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={requestClose}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                Mark as sent
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+            Cancel
+          </Button>
+          <Button type="submit" size="sm" disabled={busy}>
+            {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            Mark as sent
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-muted-foreground">
+        Send the money yourself first, to{" "}
+        <span className="font-mono wrap-anywhere">
+          {row.payoutAddress ?? "the address the trader gives you"}
+        </span>
+        . This only records that it went.
+      </p>
+      <div className="grid gap-2">
+        <Label htmlFor="payout-amount">Dollars sent</Label>
+        <Input
+          id="payout-amount"
+          inputMode="decimal"
+          value={amount}
+          aria-invalid={invalid === "amount" || undefined}
+          onChange={(event) => setAmount(event.target.value)}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="payout-link">Transaction link</Label>
+        <Input
+          id="payout-link"
+          value={link}
+          placeholder="https://"
+          spellCheck={false}
+          aria-invalid={invalid === "link" || undefined}
+          onChange={(event) => setLink(event.target.value)}
+        />
+      </div>
+    </DropdownView>
   )
 }

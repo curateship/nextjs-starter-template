@@ -54,7 +54,7 @@ on the main network.
 
 ## Setting up a copy
 
-The Copy button opens a window with:
+The Copy button on a trader's page opens a window with:
 
 - the copier's wallet,
 - dollars per trade (default $200),
@@ -64,6 +64,11 @@ The Copy button opens a window with:
 - the price allowance: how far the price may move past the trader's before the
   copy is skipped (default $1 in every $100),
 - an optional loss limit that pauses the copy.
+
+The cog on the Following page changes a running copy, in a dropdown beside it.
+It has two cards that fold, How much and Which trades. Nothing changes until
+Save changes, because these numbers decide what is bought next. The wallet is
+only shown there: a copy keeps the wallet it was started on.
 
 A member's first copy ever starts on one screen they must accept: this is not
 advice, copies can lose money, and copies fill at different prices from the
@@ -170,6 +175,11 @@ Stop copying asks one question: close the copied positions now, or leave them
 open and only stop new copies. Closing uses the same chased limit order as a
 part close.
 
+It asks in a dropdown beside the bin, not in a window. The UI standard wants a
+window for a question like this, and Tyler made this one an exception on 30 Dec
+2026. Both answers are still explained in full, neither has the keyboard when
+it opens, and it stays open while the answer is being sent.
+
 ## The Journal
 
 Every trade a copy placed any part of says "Copied from @sam" under how it
@@ -191,11 +201,21 @@ How a fill is known to be a copy: every order a copy's smart order sends is
 written to `trade_copy_orders` the moment it has an id, in both the practice
 engine and the real one. A fill arrives carrying its order id and nothing else.
 
+## Admin, Copy trading
+
+The fee and the trader's share save themselves as they are typed. A number that
+can't be used stays in its box, marked, and the last good one stays saved.
+Switching real-money copying on asks first, because copies then place real
+orders. Switching it off takes one click and never waits for a wrong number to
+be put right. The switch moves only once the server has saved it. Saving a new
+fee never sends the switch along, so a page left open since before somebody
+switched real money off can't switch it on again.
+
 ## Paying the trader
 
 The trader sets a payout address in their Copiers section. Admin → Copy trading
 lists what each trader is owed; the admin sends the money by hand and marks it
-sent with the transaction's link. Automatic payouts come later, once the
+sent with the transaction's link, in a dropdown beside Mark paid. Automatic payouts come later, once the
 amounts are known.
 
 ## What the trader sees

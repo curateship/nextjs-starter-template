@@ -158,10 +158,10 @@ export function AutomationWaitingTab({
         />
       ) : (
         <EmptyRecord
+          hideLabel="Hide the run"
           title="Run"
           icon={<HandIcon aria-hidden />}
           line={narrowed ? "No waiting run matches." : "Nothing is waiting on you."}
-          hideLabel="Hide the run"
         />
       ),
     },

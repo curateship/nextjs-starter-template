@@ -206,7 +206,8 @@ second line when they don't fit.
 - **Right-click a card** (or press and hold on a phone) for Mass select first,
   on the Board tab ("Hide select" while on), then Duplicate, Copy to days,
   Move to day, Set a time, Set length, Lock time, Split in two, Mark done, Mark must do ("Mark not must do" on one that has it), Save
-  to saved places, and Delete, which stays in sight when a short window makes the
+  to Places, Add to another trip, Take it off the trip ([Places on a
+  trip](places-on-a-trip.md#off-the-trip)) and Delete, which stays in sight when a short window makes the
   rows over it scroll (Tyler, 27 Dec 2026: "right click is missing delete"). The cards on the Calendar and Day tabs have the
   same menu without Mass select, and none with no signal. No row opens the card,
   which a click does (Tyler, 28 Dec 2026: "remove the open link").
@@ -353,7 +354,7 @@ second line when they don't fit.
   of the list while the trip is on, and at the top otherwise.
 - **The Board goes to an activity just added,** once it opens in the right
   panel: from New activity (with a Maps link or without), Paste a booking and
-  Saved places. One added to Ideas brings the Ideas column back if it was
+  a saved place. One added to Ideas brings the Ideas column back if it was
   hidden. The Board stays where it is when that column is already in view, and
   when the activity came from the column's own "+" with its day unchanged. A
   phone switches to the day. On another tab nothing moves, and the Board opens
@@ -414,7 +415,7 @@ second line when they don't fit.
   ticked; from the button, none is. Leaving the Board tab turns it off. Ticked cards
   gather in the "N selected" button. Its first row is Mark done (Tyler, 4 Nov
   2026: "Mark done / not done"), which reads Mark not done when every ticked
-  card is already done, then Save to saved places, Move to day and Delete. With cards of
+  card is already done, then Save to Places, Move to day and Delete. With cards of
   the same name on different days ticked there is "Make one repeat" as well
   ([Repeat activities](repeat-activities.md)). Mark done is one request
   the same as the single tick. The cards change on the board and
@@ -481,6 +482,9 @@ second line when they don't fit.
   1024px wide it is a magnifying glass that opens the box with the cursor in
   it, and the box stays while something is typed. It was under 672px until the
   arrows for a week took the room.
+- **"2 in your Places"** shows over the days when saved places match too (Travel features 11,
+  part 25), up to five as buttons and then Show all. A button opens the days to add it to, and
+  Show all opens All places with that search. Only the trip's cities count.
 - The search matches words in a card's name or place, and in a day's description
   (Travel features 9, part 107). "visiting" shows every day described as "Mum
   and Dad visiting" with all its cards, whatever they are called. A day found by
@@ -574,18 +578,26 @@ Every day on the Board lists its free half hours, from 8:00 AM to 7:30 PM
 AM and I can click on the time to add an activity and I can turn that on and
 off").
 
-- **Clicking a time** puts a box on its line to type a name in (Travel features 9,
-  part 42). Enter makes the activity there and moves the keyboard to the next free
-  time, with the right panel left as it was. More opens the whole New activity form
-  with the name kept. Left empty the box goes, and with words in it, it stays.
+- **Clicking a time** opens a dropdown there, headed "Day 4 at 1:00 PM" (Travel features 11,
+  part 5; it was a box to type a name in until 30 Dec 2026).
+  - **Search your Places** lists saved places not on the trip yet, that day's city first, then
+    the trip's other cities, then the ones with no city. Anywhere else shows only once
+    something is typed. Picking one puts it there and opens it on the right. With nothing
+    found, "Add it as a new one" keeps the words.
+  - **Add a new one** has Name, Type, Must do, "Save it to Places too" and "Add to Day 4".
+    Enter adds it. "1pm-3pm" in the name sets the time. A Google Maps link, or a repeat such
+    as "every day", opens the whole form with the words kept.
+  - A hotel asks for nights in place of a time, and says when a night already has one.
+  - Escape or a click away closes it, with the keyboard back on the time. After adding, the
+    keyboard is on the day's next free time.
   - Tab reaches a day's times once, the arrow keys move between them, and Enter
-    opens the box.
+    opens the dropdown.
   - **Right-click a time,** or press and hold it on a phone, for New activity and New
     repeat, which open the whole form at that time, and Suggest something, which has AI
     name three ideas for it ([Drafting a plan with
     AI](drafting-a-plan.md#suggesting-something-for-a-time)).
-- **With the times hidden,** "1h 30m free" between two cards is a button. It opens New
-  activity at the time the first card ends.
+- **With the times hidden,** "1h 30m free" between two cards is a button. It opens the
+  same dropdown at the time the first card ends.
 - **Hide times and Show times** are in the header's ⋮, on the Board only. The
   times show until they are hidden, and that is remembered per trip in this
   browser. With them hidden the Board is as it was before 27 Dec 2026, "Nothing
@@ -846,18 +858,20 @@ Travel features 9, stage 4. Nothing here pops up when it works.
 
 ## New activity
 
-"+ Add" → New activity, a day's "+", and More on a time open one form
+"+ Add" → New activity, a day's "+", and New activity on a time's right-click open one form
 (`src/components/travel/new-activity.tsx`).
 
-- **A day's "+" on the Board opens a menu of three** (Tyler, 27 Dec 2026: "Clicking on the +
-  should give me 3 options"). The one on Ideas has the first two.
+- **A day's "+" on the Board opens a menu** (Tyler, 27 Dec 2026: "Clicking on the +
+  should give me 3 options"). The one on Ideas has all but the description.
   - **New activity** is the form without its Google Maps link box. A link pasted into Name
     turns the form into that box, with the link in it.
+  - **Search your Places** is second (Travel features 11, part 11). The place picked goes on
+    that day at the time [a place gets](places-on-a-trip.md#the-time-a-place-gets), or in Ideas.
   - **Google Maps link** is that box alone. The activity goes on that day at its next free
     time, and the link fills in the rest.
   - **Add a description** opens the day's description with the cursor in it. It reads Edit
     description once there is one.
-  - The "+" on a List or Calendar day, "+ Add" and More on a time open the whole form, link
+  - The "+" on a List or Calendar day, "+ Add" and a time's right-click open the whole form, link
     box included.
 - **A day's "+" starts on its next free time,** the first with room for an hour, and on
   today the first from now on in the trip's time zone. With none it is empty.
@@ -877,6 +891,11 @@ Travel features 9, stage 4. Nothing here pops up when it works.
   "Mondays", "every 3 days". "Every Day Cafe" alone is a name.
 - **Breakfast, Lunch, Gym and Work** under Repeat fill the form with a ready-made repeat.
   One outside the day's hours moves to the first free time.
+- **"In your Places"** lists up to four saved places under Name, from two letters (Travel
+  features 11, part 6). Picking one fills the form and keeps the day and time. Enter makes the
+  activity with exactly the words typed.
+- **"Save it to Places too"** is a tick, off each time. When only that save fails, the activity
+  stays and an error says why.
 - **Create and add another** keeps the form open and empty, on the same day, at the next
   free time after the one just made.
 - The reading is `src/lib/travel/typed-times.ts`, and what is on each day is
@@ -1056,9 +1075,8 @@ The last button in the header is "+ Add" (Tyler, 3 Nov 2026: "Rename the
   day's own "+" still opens on that day.
 - **Paste Maps links** opens a window that takes up to 20 Google Maps links
   at once (see [Activities](activities.md)).
-- **Saved places** opens the Saved places window (see
-  [Activities](activities.md)), the same one the bookmark on the Ideas column
-  opens, so it is still reachable with Ideas hidden.
+- **Saved places** opens All places, the list of the trip's places and the saved ones
+  ([Places on a trip](places-on-a-trip.md)), as the bookmark on the Ideas column does.
 - **Draft a plan** asks AI for sights and meals on the empty days ticked (see
   [Drafting a plan with AI](drafting-a-plan.md)).
 - **Paste a booking** opens its window ([Booking emails](booking-emails.md)).

@@ -17,6 +17,7 @@ import { TripPhotosView } from "@/components/travel/trip-photos-view"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { createIdeas } from "@/lib/api/travel/trip-draft"
 import { saveActivity, type Activity, type TripPage } from "@/lib/api/travel/trips"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { readNotes } from "@/lib/travel/notes"
 import { DEFAULT_TRIP_HOURS } from "@/lib/travel/rules"
@@ -77,6 +78,7 @@ function activity(patch: Partial<Activity>): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -100,6 +102,7 @@ function tripPage(activities: Activity[], patch: Partial<TripPage> = {}): TripPa
       id: "trip-1",
       name: "Kyoto",
       destination: "Kyoto",
+      destinationCountry: null,
       days: 3,
       startDate: null,
       currency: "USD",
@@ -250,7 +253,7 @@ describe("the \"/\" blocks in a note (Travel features 3, parts 1 to 3)", () => {
     await settle()
     key(editor, "Enter")
     await settle()
-    expect(document.body.textContent).toContain("Link a card")
+    expect(document.body.textContent).toContain("Link a place")
     press(byText("Kinkaku-ji9:00 AM")!)
     await settle()
     const link = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Kinkaku-ji"))

@@ -20,9 +20,9 @@ newsletter is written on in the CRM (`send-email-editor.tsx`, on
 `src/components/crm/email-page.tsx`; Tyler, 7 Nov 2026, chose to move it
 over). It takes the dashboard's middle until Back to flow. The subject, the
 preview line and Rich text are typed in place, and each block's options are
-behind the cog in its bar. The header holds Back to flow, which saves first,
-and the email's ⋮: General (subject, preview line, From name), Who gets it,
-and Runs, this flow's runs. The step's settings are stored as before. The automation editor still refuses to save a flow with no name and
+behind the cog in its bar. The header holds Back to flow, which saves first.
+Details, over the email, has the From name, who it goes to, and Runs, this
+flow's runs, folded until it is opened. The step's settings are stored as before. The automation editor still refuses to save a flow with no name and
 says so in the top bar.
 
 Every step that picks a segment, the Audience step included, uses the same

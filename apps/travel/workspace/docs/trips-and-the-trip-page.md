@@ -202,8 +202,10 @@ after the day it was made. It is given once, ever:
   nowhere else (Tyler, 5 Nov 2026: "Only from the menu"). It walks through
   every card that can be rated and has no rating yet, one at a time in the board's
   order with Ideas last, then each [repeat](repeat-activities.md) once. A card can be rated once it is marked Done or its day is
-  over, the same rule as the stars on the activity (`canRate`). Each shows its picture, name and day, 1 to 5 stars and Would go
-  again, each saved as it's picked, then Next (Skip before rating) and Back,
+  over, the same rule as the stars on the activity (`canRate`). Each shows its picture, name and day, 1 to 5 stars, Would go
+  again and Save to Places (Travel features 11, part 34), each saved as it's picked. A place
+  already saved shows ticked, unticking moves it to Places' Bin, and a repeat has no such tick.
+  Then Next (Skip before rating) and Back,
   which wait for that save.
   The walk is the cards unrated when it opened, so Back reaches a card just
   rated. The last step keeps Back and says "6 rated, 2 skipped", or "All 8

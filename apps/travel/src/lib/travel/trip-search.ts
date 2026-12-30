@@ -64,7 +64,21 @@ export type TripSearch = {
   free?: "2h"
   /** The weekdays the Board and the List keep, as "sat,sun" (Travel features 9, part 142). */
   weekdays?: string
+  /**
+   * The Places list in the middle, in place of the Board and its tabs (Travel
+   * features 11, part 12): `all`, or a type's id. It has an open place, a search
+   * and a city of its own, so the Board's are as they were on the way back. None
+   * of the four is a filter, and no saved view keeps one.
+   */
+  list?: string
+  /** The place open on the right: an activity's id, a repeat's, a saved place's, or a visit's on another trip. */
+  listOpen?: string
+  listQ?: string
+  listCity?: string
 }
+
+/** The list's own keys, all taken out on the way back to the Board. */
+export const NO_LIST = { list: undefined, listOpen: undefined, listQ: undefined, listCity: undefined } as const satisfies Partial<TripSearch>
 
 /**
  * The Type filter's value for "Other or no type" (Travel features 6, part
@@ -149,6 +163,18 @@ export function readTripSearch(search: Record<string, unknown>): TripSearch {
   const direction = readDirection(search.direction)
   if (direction) result.direction = direction
   if (typeof search.note === "string" && search.note.length > 0 && search.note.length <= 36) result.note = search.note
+  const words = (value: unknown, most: number) => (typeof value === "string" && value.trim() && value.length <= most ? value : undefined)
+  const list = words(search.list, 36)
+  if (list) {
+    result.list = list
+    // A repeat is open on one of its days, so its id has that too.
+    const listOpen = words(search.listOpen, 48)
+    if (listOpen) result.listOpen = listOpen
+    const listQ = words(search.listQ, 100)
+    if (listQ) result.listQ = listQ
+    const listCity = words(search.listCity, 130)
+    if (listCity) result.listCity = listCity
+  }
   const day = Number(search.day)
   if (Number.isInteger(day) && day >= 1 && day <= MAX_TRIP_DAYS) result.day = day
   return result

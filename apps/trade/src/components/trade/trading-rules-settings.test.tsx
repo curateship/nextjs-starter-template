@@ -10,6 +10,11 @@ vi.mock("@/lib/api/trade/trading-rules", () => ({
   loadTradingRulesSettings: vi.fn(),
   saveTradingRulesSettings: vi.fn(() => Promise.resolve({ saved: true })),
 }))
+vi.mock("@/lib/api/trade/card-folds", () => ({
+  loadRememberedFolds: vi.fn(async () => ({ folds: {} })),
+  saveRememberedFolds: vi.fn(async () => ({ saved: true })),
+  getCardFoldsErrorMessage: vi.fn(() => "Not remembered"),
+}))
 vi.mock("@/app/page-title", () => ({ useTradePageTitle: vi.fn() }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({
   useReportedSaveStatus: () => vi.fn(),
@@ -26,6 +31,7 @@ import {
   loadTradingRulesSettings,
   saveTradingRulesSettings,
 } from "@/lib/api/trade/trading-rules"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import type { TradingRule, TradingRules } from "@/lib/trade/trading-rules"
 
 const GUARD: TradingRule = {
@@ -83,6 +89,16 @@ function button(name: string): HTMLButtonElement {
   return found
 }
 
+async function type(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )!.set!.call(input, value)
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
 describe("the Trading rules tab", () => {
   it("lists each rule with what it covers, what it does and its conditions", async () => {
     await draw({ list: [GUARD] })
@@ -106,7 +122,7 @@ describe("the Trading rules tab", () => {
 
     await draw({ list: [rule("above")] })
     expect(host.textContent).toContain("Price is above the week's VWAP")
-    await act(async () => button("Edit Weekly trend guard").click())
+    await act(async () => button("Weekly trend guard").click())
     const labels = [...document.querySelectorAll('[role="combobox"]')].map(
       (one) => one.textContent
     )
@@ -117,7 +133,7 @@ describe("the Trading rules tab", () => {
     await act(async () => root.unmount())
     root = createRoot(host)
     await draw({ list: [rule("within")] })
-    await act(async () => button("Edit Weekly trend guard").click())
+    await act(async () => button("Weekly trend guard").click())
     expect(percent()).not.toBeNull()
   })
 
@@ -142,7 +158,7 @@ describe("the Trading rules tab", () => {
   it("opens a rule with its conditions stacked one card each", async () => {
     await draw({ list: [GUARD] })
 
-    await act(async () => button("Edit Weekly trend guard").click())
+    await act(async () => button("Weekly trend guard").click())
 
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog?.textContent).toContain("Conditions")
@@ -157,30 +173,61 @@ describe("the Trading rules tab", () => {
     ).toBe("5")
   })
 
-  it("makes a new rule, named, switched on and warning, and opens it", async () => {
+  it("asks a new rule's name first, saves nothing before Create rule, and then opens it", async () => {
     vi.useFakeTimers()
     await draw({ list: [GUARD] })
 
     await act(async () => button("New rule").click())
+    const box = () =>
+      document.querySelector<HTMLInputElement>(
+        '[data-slot="popover-content"] input'
+      )
+    await act(async () => button("Create rule").click())
+    expect(showErrorToast).toHaveBeenLastCalledWith(
+      "A rule name needs 1 to 40 letters, with no comma or full stop."
+    )
+    await type(box()!, "Weekend guard")
     await act(async () => vi.advanceTimersByTime(700))
+    expect(saveTradingRulesSettings).not.toHaveBeenCalled()
 
+    await act(async () => button("Create rule").click())
+    await act(async () => vi.advanceTimersByTime(700))
     const saved = vi.mocked(saveTradingRulesSettings).mock.calls[0][0]
     expect(saved.list[1]).toMatchObject({
-      name: "Rule 2",
+      name: "Weekend guard",
       on: true,
       then: "warn",
       places: ["order", "dca", "grid"],
       cards: [],
     })
+    expect(box()).toBeNull()
     expect(
       document.querySelector<HTMLInputElement>("#rule-name")?.value
-    ).toBe("Rule 2")
+    ).toBe("Weekend guard")
+  })
+
+  it("folds a rule's cards, but never one with a problem in it", async () => {
+    await draw({ list: [GUARD] })
+    await act(async () => button("Weekly trend guard").click())
+    await act(async () => button("Hide Conditions").click())
+    expect(document.querySelector("#rule-condition-0-period")).toBeNull()
+    await act(async () => button("Show Conditions").click())
+
+    // A name the rule can't have is only in the box, so folding would lose it.
+    await type(
+      document.querySelector<HTMLInputElement>("#rule-name")!,
+      "Weekly, trend"
+    )
+    await act(async () => button("Hide This rule").click())
+    expect(document.querySelector<HTMLInputElement>("#rule-name")?.value).toBe(
+      "Weekly, trend"
+    )
   })
 
   it("keeps a name with a comma on screen, marked, and never sends it", async () => {
     vi.useFakeTimers()
     await draw({ list: [GUARD] })
-    await act(async () => button("Edit Weekly trend guard").click())
+    await act(async () => button("Weekly trend guard").click())
 
     const name = document.querySelector<HTMLInputElement>("#rule-name")
     if (!name) throw new Error("No name field")
@@ -203,7 +250,7 @@ describe("a rule's notes", () => {
   it("adds a note and saves its words", async () => {
     vi.useFakeTimers()
     await draw({ list: [GUARD] })
-    await act(async () => button("Edit Weekly trend guard").click())
+    await act(async () => button("Weekly trend guard").click())
     await act(async () => button("Add a note").click())
 
     const note = document.querySelector<HTMLInputElement>("#rule-note-0")

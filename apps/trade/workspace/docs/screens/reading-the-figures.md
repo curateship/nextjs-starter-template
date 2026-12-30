@@ -20,8 +20,8 @@ colour, and every panel asks it.
   and the indicator layer's stop line. They used a fixed red, so changing the
   red in Settings → Styling moved every figure and left the chart behind.
 - **A warning is one amber**, `WARNING` in the same file. The warning lines in
-  the Grid order window, the Grid settings window and the Stop and target
-  window used two different ambers and now share it.
+  the Grid order window, the Grid settings window and Stop and exit
+  used two different ambers and now share it.
 - **Broke even is left alone.** Zero keeps whatever colour the text around it
   has. Zero is a real answer, and greying it out is how this app says "the
   exchange never told us", which it prints as a dash. A real $0.00 and an

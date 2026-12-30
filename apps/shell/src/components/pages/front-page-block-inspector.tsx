@@ -1,10 +1,6 @@
 import * as React from "react"
 import {
-  EyeIcon,
-  MoveVerticalIcon,
-  SlidersHorizontalIcon,
-  TypeIcon,
-  XIcon,
+  ArrowLeftIcon,
 } from "lucide-react"
 
 import { AppFrontPageRowEditor } from "@/components/pages/app-front-page-row-editor"
@@ -13,21 +9,11 @@ import {
   FrontPageListedPagesEditor,
   type FrontPageListedPageChoice,
 } from "@/components/pages/front-page-listed-pages-editor"
-import {
-  InspectorCard,
-  InspectorCollapseAllButton,
-  InspectorCollapseAllProvider,
-  useInspectorCollapseAll,
-} from "@/components/shared/inspector-card"
+import { RecordFrame } from "@/components/crm/record-frame"
+import { FieldSection } from "@/components/shared/record-details"
 import { SettingsSliderRow } from "@/components/settings/settings-slider-row"
 import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { ColorSwatch } from "@/components/ui/color-swatch"
 import { FieldLabel } from "@/components/ui/field-label"
 import { InlineError } from "@/components/ui/inline-error"
@@ -39,9 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { cn } from "@/lib/utils"
-import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { Textarea } from "@/components/ui/textarea"
 import { appFrontPageRowKind } from "@/lib/app-options"
 import {
@@ -185,9 +168,6 @@ export function FrontPageBlockInspector({
 
   const headingInvalid = !draft.heading.trim() && headingTouched
   // Which of the two kinds of background the block holds. It stores one
-  // Every card in this panel, shut or opened from the one button above them.
-  const collapseAll = useInspectorCollapseAll()
-
   // string: `grey-<n>` is the slider, a `#` is a fixed colour, empty is no
   // band at all.
   const heroBackground = hero?.background ?? ""
@@ -200,44 +180,21 @@ export function FrontPageBlockInspector({
   const pageHalf = Math.round(pageGap / 2)
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
-      <DashboardCardTitleHeader
-        icon={<SlidersHorizontalIcon className="size-4" />}
-        title={draft.heading.trim() || "Untitled block"}
-        meta={appKind ? appKind.label : FRONT_PAGE_ROW_KIND_LABELS[kind]}
-        action={
-          <div className="flex items-center gap-1">
-            <InspectorCollapseAllButton
-              nextOpen={collapseAll.nextOpen}
-              onPress={() => collapseAll.setAll(collapseAll.nextOpen)}
-            />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label="Close the block's settings"
-                  onClick={onClose}
-                >
-                  <XIcon className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Close the block's settings</TooltipContent>
-            </Tooltip>
-          </div>
-        }
-      />
-      <ScrollArea className="min-h-0 flex-1">
-        <InspectorCollapseAllProvider signal={collapseAll.signal}>
-          {/* The side panels' own body: 15px at the sides, cards flush, so
-              Panel cards → reach the panel's edges works here too. */}
-          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER)}>
-            <InspectorCard icon={<TypeIcon />}
+    <RecordFrame
+      hideLabel="Hide the block"
+      avatar={
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to the page's settings" onClick={onClose}>
+          <ArrowLeftIcon />
+        </Button>
+      }
+      title={draft.heading.trim() || "Untitled block"}
+      line={appKind ? appKind.label : FRONT_PAGE_ROW_KIND_LABELS[kind]}
+      body={
+        <>
+            <FieldSection
               storageId="front-page-row-content"
-              title="Block content"
-              description="Every block uses a fixed shape, so the front page stays consistent on phones and larger screens."
+              title="Details"
+              tip="Every block uses a fixed shape, so the front page stays consistent on phones and larger screens."
             >
               <div className="grid gap-2">
                 <FieldLabel
@@ -515,7 +472,7 @@ export function FrontPageBlockInspector({
                   </SelectContent>
                 </Select>
               </div>
-            </InspectorCard>
+            </FieldSection>
 
             {appKind && draft.kind === APP_FRONT_PAGE_ROW_KIND ? (
               <AppFrontPageRowEditor
@@ -617,10 +574,10 @@ export function FrontPageBlockInspector({
               </InlineError>
             ) : null}
 
-            <InspectorCard icon={<MoveVerticalIcon />}
+            <FieldSection
               storageId="front-page-row-spacing"
               title="Spacing"
-              description="How much air this block keeps above and below itself, instead of the page's own."
+              tip="How much air this block keeps above and below itself, instead of the page's own."
             >
               <SettingsSliderRow
                 label="Space above"
@@ -675,12 +632,12 @@ export function FrontPageBlockInspector({
                   Follow the page again
                 </Button>
               ) : null}
-            </InspectorCard>
+            </FieldSection>
 
-            <InspectorCard icon={<EyeIcon />}
+            <FieldSection
               storageId="front-page-row-visibility"
               title="Visibility"
-              description="Switch off a part of the block to leave it out of the public page. The part keeps whatever you typed into it, so switching it back on brings the same words back."
+              tip="Switch off a part of the block to leave it out of the public page. The part keeps whatever you typed into it, so switching it back on brings the same words back."
             >
               <SettingsSwitchRow
                 id="front-page-row-hidden"
@@ -789,10 +746,9 @@ export function FrontPageBlockInspector({
                   label="Show the captions"
                 />
               ) : null}
-            </InspectorCard>
-          </div>
-        </InspectorCollapseAllProvider>
-      </ScrollArea>
-    </div>
+            </FieldSection>
+        </>
+      }
+    />
   )
 }

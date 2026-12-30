@@ -9,7 +9,6 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   MAX_TRADING_RULES,
   newTradingRule,
-  nextRuleName,
   tradingRulesSchema,
   type TradingRule,
   type TradingRules,
@@ -98,13 +97,16 @@ export function useTradingRules(initial: TradingRules) {
   )
 
   /** A new rule at the end of the list, or null when the list is full. */
-  const addRule = React.useCallback((): TradingRule | null => {
-    const list = rulesRef.current.list
-    if (list.length >= MAX_TRADING_RULES) return null
-    const rule = newTradingRule(newRuleId(), nextRuleName(list))
-    change({ ...rulesRef.current, list: [...list, rule] })
-    return rule
-  }, [change])
+  const addRule = React.useCallback(
+    (name: string): TradingRule | null => {
+      const list = rulesRef.current.list
+      if (list.length >= MAX_TRADING_RULES) return null
+      const rule = newTradingRule(newRuleId(), name)
+      change({ ...rulesRef.current, list: [...list, rule] })
+      return rule
+    },
+    [change]
+  )
 
   /** A copy straight after the original, switched off so it never doubles a warning. */
   const duplicateRule = React.useCallback(

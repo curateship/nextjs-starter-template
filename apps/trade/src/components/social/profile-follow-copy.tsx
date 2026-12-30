@@ -109,7 +109,6 @@ export function ProfileFollowCopy({
         open={copying}
         handle={handle}
         relation={relation}
-        copy={null}
         onClose={() => setCopying(false)}
         onSaved={() => router.invalidate()}
       />

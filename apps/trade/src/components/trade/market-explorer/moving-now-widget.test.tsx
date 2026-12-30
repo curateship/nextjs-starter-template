@@ -24,6 +24,7 @@ let root: Root, host: HTMLDivElement
 function opening(): ExplorerOpening {
   return {
     prefs: defaultExplorerPrefs(),
+    minimumVolume: 0,
     availableVenues: [{ protocol: "aster", protocolLabel: "Aster" }],
     venues: [
       {

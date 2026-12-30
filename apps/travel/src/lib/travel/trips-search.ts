@@ -25,8 +25,8 @@ export type TripTab = (typeof TRIP_TABS)[number]
 export const PLACE_TABS = ["saved", "again", "been", "bin"] as const
 export type PlaceTab = (typeof PLACE_TABS)[number]
 
-/** How Places shows its rows: a list or a map (Travel features 5, part 2). */
-export const PLACE_VIEWS = ["list", "map"] as const
+/** How Places shows its rows: a list, pictures (Travel features 11, part 20) or a map (Travel features 5, part 2). */
+export const PLACE_VIEWS = ["list", "pictures", "map"] as const
 export type PlaceView = (typeof PLACE_VIEWS)[number]
 
 export const PLACE_TAB_LABELS: Record<PlaceTab, string> = {
@@ -66,6 +66,10 @@ export type TripsSearch = {
   tag?: string
   /** One activity type's id: Places shows only places of that type. */
   type?: string
+  /** One trip's id: Places shows what is on it and what is in its cities, in two groups (Travel features 11, part 27). */
+  trip?: string
+  /** "no": Saved shows only the places he hasn't been to (Travel features 11, part 28). */
+  been?: "no"
   /** Places' folds. The Trips table reads "country" alone, on Past (Travel features 8, part 2). */
   group?: PlaceGroup
   sort?: PlaceSort
@@ -90,6 +94,8 @@ export function readTripsSearch(search: Record<string, unknown>): TripsSearch {
     q: readSearchText(search.q),
     tag: readSearchText(search.tag),
     type: readSearchText(search.type),
+    trip: readSearchText(search.trip),
+    been: readOneOf(search.been, ["no"] as const),
     group: readOneOf(search.group, PLACE_GROUPS),
     sort: readOneOf(search.sort, PLACE_SORTS),
     order: readOneOf(search.order, TRIP_ORDERS),

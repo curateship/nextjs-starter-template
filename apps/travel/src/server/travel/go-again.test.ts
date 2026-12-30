@@ -6,8 +6,8 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { addGoAgainToTrip, listGoAgain } from "@/server/travel/saved-places"
-import { binActivities, binTrip, createActivity, createTrip, loadTripPage, markActivitiesDone, updateActivity } from "@/server/travel/trips"
+import { addGoAgainToTrip } from "@/server/travel/saved-places"
+import { createActivity, createTrip, loadTripPage, markActivitiesDone, updateActivity } from "@/server/travel/trips"
 import { listTypes } from "@/server/travel/types"
 
 let client: PGlite
@@ -30,25 +30,6 @@ async function trip(name: string) {
 }
 
 describe("Go again (More Travel features part 14)", () => {
-  it("lists ticked places from every trip, leaving out the bin and other people's", async () => {
-    const tokyo = await trip("Tokyo")
-    const ramen = await createActivity(anna.id, { tripId: tokyo, day: 2, title: "Fuunji" }, database)
-    await updateActivity(anna.id, { activityId: ramen.id, goAgain: true, notes: "" }, database)
-    const binned = await createActivity(anna.id, { tripId: tokyo, day: 1, title: "Binned" }, database)
-    await updateActivity(anna.id, { activityId: binned.id, goAgain: true }, database)
-    await binActivities(anna.id, [binned.id], database)
-    await createActivity(anna.id, { tripId: tokyo, day: 1, title: "Not ticked" }, database)
-    const gone = await trip("Gone")
-    const old = await createActivity(anna.id, { tripId: gone, day: 1, title: "On a binned trip" }, database)
-    await updateActivity(anna.id, { activityId: old.id, goAgain: true }, database)
-    await binTrip(anna.id, gone, database)
-
-    expect(await listGoAgain(anna.id, database)).toEqual([
-      expect.objectContaining({ id: ramen.id, title: "Fuunji", tripId: tokyo, tripName: "Tokyo", day: 2 }),
-    ])
-    expect(await listGoAgain(ben.id, database)).toEqual([])
-  })
-
   it("adds a copy to another trip's Ideas, but never one already there or an unticked card", async () => {
     const tokyo = await trip("Tokyo")
     const ramen = await createActivity(anna.id, { tripId: tokyo, day: 2, title: "Fuunji", costCents: 120000 }, database)
@@ -105,7 +86,7 @@ describe("spending by type (More Travel features part 13)", () => {
     const rows = spendingByType(perType, types)
     expect(rows.map((row) => [row.type?.name, row.cents])).toEqual([
       ["Hotel", 900_00],
-      ["Food", 420_00],
+      ["Restaurant", 420_00],
       ["Other", 75_00],
     ])
     // By type adds up to the same total as By day; Ideas stay out of both.

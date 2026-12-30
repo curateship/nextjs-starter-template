@@ -44,8 +44,11 @@ screen has if that is less, and `ScrollArea` carries the rest.
 The window hangs off the foot of the line's column. It opens with a header
 saying which drawing it is and where that line is right now in dollars, with a
 divider under it running the full width of the window. Then a switch, Alert,
-then Continuous line on a trendline, then — once the alert is on — the Wait for
-a close card and Break buffer, then a Description field.
+then Continuous line on a trendline. Once the alert is on, three cards that
+fold follow: When it fires, with Alert mode and Break buffer, then Wait for a
+close, then Expiry, which starts shut. Description is a card of its own at the
+end. Each heading says what is set, so a shut card still tells. A fold counts
+for every line, not only for the one that is open.
 
 A level's price is its price. A trendline's price "right now" is its slope
 carried on past its second point. A line straight up and down has no one
@@ -320,6 +323,10 @@ explanation. Neither failure changes the remembered manual choice.
 
 The Line alerts master switch still pauses evaluation. Creating a line does
 not turn the account's master switch back on.
+
+While it is paused, a line's alert window starts with that switch, "Line alerts,
+every line", and says that no line alert on the account fires. Switching it on
+there turns every line's alert back on, the same as in Settings.
 
 Deleting, clearing or moving a newly drawn line waits for its initial alert
 save to finish. A late save must not bring back a deleted line or enable an

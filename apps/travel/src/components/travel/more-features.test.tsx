@@ -6,20 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ActivityCardContent } from "@/components/travel/activity-card"
 import { DayOutlook } from "@/components/travel/day-weather"
 import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
-import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { Activity, TripPage } from "@/lib/api/travel/trips"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { DEFAULT_TRIP_HOURS } from "@/lib/travel/rules"
 
 // The screens' server calls, answered here; the server side has its own tests.
 vi.mock("@/lib/api/travel/saved-places", () => ({
   loadSavedPlaces: vi.fn(async () => []),
-  loadGoAgain: vi.fn(async () => [
-    { id: "a-ramen", title: "Fuunji", place: null, photoUrl: null, tripId: "trip-old", tripName: "Tokyo 2025", day: 2 },
-  ]),
   addSavedPlace: vi.fn(),
   addGoAgain: vi.fn(async () => ({ id: "copy-1" })),
   changeSavedPlaceList: vi.fn(),
@@ -68,6 +65,7 @@ function activity(patch: Partial<Activity>): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -91,6 +89,7 @@ function tripPage(activities: Activity[]): TripPage {
       id: "trip-1",
       name: "Kyoto",
       destination: "Kyoto",
+      destinationCountry: null,
       days: 3,
       startDate: "2099-11-02",
       currency: "USD",
@@ -203,22 +202,10 @@ describe("the Budget block's money (More Travel features part 13)", () => {
     press(host.querySelector('[role="tab"][id$="type"]')!)
     const text = host.textContent ?? ""
     expect(text).toContain("Hotel$900")
-    expect(text).toContain("Food$42")
-    expect(text.indexOf("Hotel")).toBeLessThan(text.indexOf("Food"))
+    expect(text).toContain("Restaurant$42")
+    expect(text.indexOf("Hotel")).toBeLessThan(text.indexOf("Restaurant"))
     expect(text).not.toContain("Sight$50")
     expect(window.localStorage.getItem("travel-money-view")).toBe("type")
-  })
-})
-
-describe("the Go again tab (More Travel features part 14)", () => {
-  it("lists ticked places with their trip and day, with Add to trip from a trip", async () => {
-    act(() => root.render(withTrip([], <SavedPlacesDialog open tripId="trip-1" onClose={() => {}} />)))
-    await settle()
-    press(document.querySelector('[role="tab"][id$="again"]')!)
-    await settle()
-    expect(document.body.textContent).toContain("Fuunji")
-    expect(document.body.textContent).toContain("Tokyo 2025 · Day 2")
-    expect(document.body.textContent).toContain("Add to trip")
   })
 })
 

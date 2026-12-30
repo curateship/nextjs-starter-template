@@ -1,14 +1,14 @@
 # Closing a position: how much, and market or limit
 
-The X on a position row opens a window asking how much comes off and how it
-sells. It starts on all of it at market, which is what the button did before,
+The X on a position row opens a dropdown beside it, asking how much comes off
+and how it sells (a window until 30 Dec 2026). It starts on all of it at market, which is what the button did before,
 so nothing has to be filled in to get the old behaviour.
 
-**The X on the chart's Entry pill opens the same window.** It used to ask a
+**The X on the chart's Entry pill opens the same dropdown.** It used to ask a
 plain yes-or-no question that always sold the whole position at market, so the
 amount and the market-or-limit choice were reachable from the Positions table
-and nowhere else. Tyler asked for the window on the chart on 3 Oct 2026. One
-window means the chart and the table can never disagree about what a close
+and nowhere else. Tyler asked for it on the chart on 3 Oct 2026. One
+form means the chart and the table can never disagree about what a close
 does. "Close all" there means all of this position, not every position you
 hold; the toolbar's own Close all button is still the only way to sell
 everything.
@@ -35,7 +35,12 @@ picks one.
 The window says in dollars what the press will do before it is pressed, and
 which of the two it is.
 
-## What the window asks
+## What it asks
+
+**A stray click never sells and never loses an amount you typed.** The keyboard
+starts on the dropdown itself, not on its Close button, so a held Enter sells
+nothing. Once an amount is typed by hand, a click outside leaves the dropdown
+open. It also stays open while the close is being sent.
 
 - **An amount, in dollars or in coins**, with 25%, 50% and All of it as
   presses that fill the box. Switching the unit says the same amount in the

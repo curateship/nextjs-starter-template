@@ -21,8 +21,10 @@ stacked conditions over a node canvas, and chose Warn or Block per rule.
 
 Settings, Trading rules is a table. Each row is one rule, with its name, its
 conditions as one sentence, what it covers, Warns or Blocks, and a switch.
-New rule adds one and opens it. The row's buttons copy it (the copy starts
-switched off, so one condition never warns twice), open it, or delete it.
+New rule opens a dropdown that asks for the name first. Create rule adds it and
+opens its window. A click on a row opens that rule. The row's buttons copy it
+(the copy starts switched off, so one condition never warns twice) or delete
+it.
 Everything saves 700ms after the last change, with no Save button.
 
 On a phone the table slides inside its own card, and the page stays as wide as
@@ -30,7 +32,8 @@ the screen. The sentence shown when there are no rules wraps to fit. Settings
 sizes its panel to what is inside it, so the table sits in `ScreenWideTable`,
 which Following uses too.
 
-A rule's window has:
+A rule's window has three cards that fold, for the rule itself, its conditions
+and its notes. It holds:
 
 - **Name.** Shown in the window and on the Journal row. 1 to 40 letters, with
   no comma or full stop, because the Journal lists rule names after commas. A
@@ -182,7 +185,9 @@ so the box under it starts with the rule picker and the cog.
 
 - **With nothing to check, the block still shows the box** and says why:
   "No trading rules are switched on", or "Rules only check trades in a
-  real-money wallet" on a practice wallet.
+  real-money wallet" on a practice wallet. Under it is every rule with its
+  switch, so one can be switched on there. The list then gives way to that
+  rule. With no rules made yet, a link opens Settings, Trading rules.
 - **With no Rules block on screen (its panel shut, full screen, or none on
   either page), the box is not shown** (Tyler, 15 Oct 2026: "dont need to see this when
   collapsed"). A small summary card sits over the chart's top left instead,
@@ -335,7 +340,8 @@ not recorded.
   Rules box only says that rules check real-money wallets.
 - An order placed on the exchange's own site. It never passes through Trade.
 
-There is no "don't ask again" box. A rule is on or off in Settings.
+There is no "don't ask again" box. A rule is switched off in Settings or
+through the Rules box's cog.
 
 ## Rules saved before 15 Oct 2026
 

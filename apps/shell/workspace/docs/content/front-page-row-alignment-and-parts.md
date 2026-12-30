@@ -60,15 +60,15 @@ looks the way it does:
 The row carries `data-front-page-alignment` in the page source, so the chosen
 value can be read straight off a rendered page.
 
-## The panel's cards
+## The panel's sections
 
-The panel is three cards in a fixed order: **Block content** at the top, then
-the card for the block's own kind (Hero, Testimonials, FAQ entries, Logos,
+The panel is three or more sections in a fixed order: **Details** at the top, then
+the section for the block's own kind (Hero, Testimonials, FAQ entries, Logos,
 Screenshots), then **Visibility** at the bottom. Visibility is last because it
 switches off parts that are set in the two cards above it, so it reads in the
 order the work is done.
 
-**Every card folds away.** Clicking a card's heading collapses it, and this
+**Every section folds away.** Clicking its heading collapses it, and this
 browser remembers which cards are folded, the same as the cards on the settings
 page itself. Folding a card does not lose anything typed into it: what the
 panel holds lives in the panel, not in the card.

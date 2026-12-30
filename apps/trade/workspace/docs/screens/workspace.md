@@ -110,7 +110,8 @@ sees only their own wallets, orders and widgets there —
   wallet name only"). The total and the made-or-lost figure are in the menu it
   opens. The ⋮ is there with no market on the chart too, which is how a Solana
   wallet is made and funded before Solana has a market list.
-  Pressing the row opens Active, All and Inactive. Active
+  A click on the row puts Active, All and Inactive in the menu's place, under a
+  back arrow (`dropdown-views.md`). Active
   lists every wallet that is switched on. Pressing a wallet row makes it the
   wallet used for the next trade. The checked control names the selected wallet
   and the row keeps the panel background. Each wallet fits on one line:
@@ -121,14 +122,13 @@ sees only their own wallets, orders and widgets there —
   placement. The menu has no footer: Add wallet is a grey square plus button
   at the right end of the tab row, wearing the same muted grey as the chart
   header's own icon buttons.
-  Every three-dot button opens the same wallet details window. The window shows
-  the key-expiry notice, Free, In trades, margin health and profit figures. It
-  ends with Empty wallet and Edit wallet. Edit closes the details window before
-  the settings window opens, so two windows never sit on top of each other. The
-  wallet menu stays open behind the details window and is still open when the
-  window closes.
-  The wallet menu is at most 384px wide. Wallet rows are 48px high and run from
-  one menu edge to the other. The wallet name, total and
+  Every three-dot button puts that wallet's details where the list was. They
+  hold the key-expiry notice, Free, In trades, margin health and profit figures,
+  and end with Empty wallet and Edit wallet, which are the next views. The back
+  arrow or Escape returns one step, to the same tab and the same row (Tyler,
+  30 Dec 2026).
+  The wallet menu is 384px wide, like the ⋮ it opens from. Wallet rows are
+  48px high and run from one menu edge to the other. The wallet name, total and
   profit keep their own columns, so each set of figures ends at the same point.
   A wallet turns light gray under the pointer and keeps that background while
   selected. The hover and selected backgrounds are square and reach both edges.

@@ -1,5 +1,7 @@
 import { and, desc, eq, isNull, max } from "drizzle-orm"
 
+import { cityNameKey, cityOf, NO_CITY } from "@/lib/travel/city"
+import { placeNoteLine } from "@/lib/travel/notes"
 import { placeNameKey } from "@/lib/travel/same-place"
 import { db, type CustomShellDb } from "@/server/db"
 import { travelActivityTypes, travelRepeatDays, travelRepeats, travelTrips } from "@/server/travel/schema"
@@ -30,7 +32,8 @@ export async function listRepeatVisits(userId: string, database: Pick<CustomShel
   const visits = new Map<string, ReturnType<typeof visitOf>>()
   for (const row of rows) {
     if (row.lastDone === null && !row.repeat.goAgain) continue
-    const key = `${row.repeat.seriesId} ${placeNameKey(row.repeat)}`
+    const city = cityOf({ ...NO_CITY, place: row.repeat.place })
+    const key = [row.repeat.seriesId, placeNameKey(row.repeat), city ? cityNameKey(city.name) : ""].join(" ")
     const was = visits.get(key)
     const visit = visitOf(row)
     if (!was || (visit.done && (!was.done || visit.day > was.day))) visits.set(key, visit)
@@ -46,17 +49,20 @@ function visitOf({ repeat, builtin, lastDone, ...trip }: {
   tripName: string
   tripStart: string | null
 }) {
-  const { id, title, typeId, place, photoUrl, website, phone, menuUrl, rating, goAgain, rule, updatedAt } = repeat
+  const { id, title, typeId, place, photoUrl, photoCredit, website, phone, menuUrl, notes, rating, goAgain, rule, updatedAt } = repeat
   return {
     ...trip,
     id,
     title,
     typeId,
     place,
+    ...NO_CITY,
     photoUrl,
+    photoCredit,
     website,
     phone,
     menuUrl,
+    line: placeNoteLine(notes),
     rating,
     goAgain,
     done: lastDone !== null,

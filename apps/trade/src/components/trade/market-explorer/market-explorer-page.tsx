@@ -1,31 +1,19 @@
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { Loader2Icon } from "lucide-react"
 import * as React from "react"
 import { useExplorerHoldings } from "./use-explorer-holdings"
 import { ExplorerArrivalStrip } from "./explorer-arrivals"
 import { ExplorerMap } from "./explorer-map"
 import { useTradePageTitle } from "@/app/page-title"
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ui/badge"
 import { TableSurface } from "@/components/ui/table"
-import { Button } from "@/components/ui/button"
-import type {
-  ExplorerOpening,
-  ExplorerVenue,
-} from "@/lib/api/trade/market-explorer"
-import { MADE_MONEY, WARNING } from "@/lib/trade/money-tone"
-import { getLiveAdapter } from "@/lib/protocols/live-registry"
+import { PageCardFolds } from "@/components/trade/card-folds"
+import type { ExplorerOpening } from "@/lib/api/trade/market-explorer"
 import {
-  liveVenueStatus,
   marketHistory,
   useLiveFiguresMap,
 } from "@/lib/trade/live-market"
 import { StreamedVenue } from "./streamed-venue"
 import { ExplorerControls } from "./explorer-controls"
+import { ExplorerStatus } from "./explorer-status"
 import { explorerRows } from "./explorer-rows"
 import { useExplorerFolders } from "./use-explorer-folders"
 import { ExplorerTable } from "./explorer-table"
@@ -36,18 +24,16 @@ import {
   useExplorerVenues,
 } from "./use-explorer"
 
-function venueFreshness(venue: ExplorerVenue, now: number) {
-  const catalog = venue.catalog
-  if (!catalog) return "unavailable"
-  if (getLiveAdapter(catalog.protocol)?.watchFigures) {
-    const status = liveVenueStatus(catalog, now)
-    return status === "stale" ? "reconnecting" : status
-  }
-  return catalog.priceRefresh
-    ? `${catalog.priceRefresh.everyMs / 1000} sec`
-    : "1 min"
-}
+/** Its dropdowns remember their folded cards the way the Trade dashboard does. */
 export function MarketExplorerPage({ opening }: { opening: ExplorerOpening }) {
+  return (
+    <PageCardFolds>
+      <MarketExplorer opening={opening} />
+    </PageCardFolds>
+  )
+}
+
+function MarketExplorer({ opening }: { opening: ExplorerOpening }) {
   useTradePageTitle("Markets")
   const [lastVisit] = React.useState(opening.prefs.lastVisit)
   const now = useExplorerClock()
@@ -59,6 +45,10 @@ export function MarketExplorerPage({ opening }: { opening: ExplorerOpening }) {
   const catalogs = useExplorerLive(venues, retry)
   const figures = useLiveFiguresMap(
     catalogs.flatMap((catalog) => catalog.rows.map((row) => row.key))
+  )
+  // Kept here, so the box still shows it when View is opened again.
+  const [minimumVolume, setMinimumVolume] = React.useState(
+    opening.minimumVolume
   )
   const [folderNotice, setFolderNotice] = React.useState("")
   const folders = useExplorerFolders(prefs.current.exchanges, (name) => {
@@ -108,96 +98,42 @@ export function MarketExplorerPage({ opening }: { opening: ExplorerOpening }) {
           opening={opening}
           venues={venues}
           summary={<Badge variant="secondary">{count.toLocaleString()}</Badge>}
-          status={
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="ghost">
-                  Status
-                  {holdings.error ||
-                  holdings.failed > 0 ||
-                  catalogs.some((catalog) => catalog.firstSeenError) ||
-                  venues.some((venue) => venue.message)
-                    ? " · needs attention"
-                    : ` · ${catalogs.length} exchanges`}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-80">
-                <div className="grid gap-3">
-                  <span
-                    className="font-mono text-xs text-muted-foreground sm:text-sm"
-                    aria-live="polite"
-                  >
-                    {count.toLocaleString()} markets · {catalogs.length}{" "}
-                    exchanges
-                    {hidden > 0
-                      ? ` · ${hidden.toLocaleString()} hidden by volume setting`
-                      : ""}
-                    {folderNotice ? ` · ${folderNotice}` : ""}
-                    {holdings.loading ? " · Wallets loading" : ""}
-                    {holdings.failed > 0
-                      ? ` · ${holdings.failed} wallet${holdings.failed === 1 ? "" : "s"} did not answer`
-                      : ""}
-                    {holdings.error
-                      ? " · Wallet holdings could not be loaded"
-                      : ""}
-                    {catalogs.some((catalog) => catalog.firstSeenError)
-                      ? " · First-seen dates unavailable"
-                      : ""}
-                    {pending > 0 ? ` · ${pending} exchanges loading` : ""}
-                  </span>
-                  <ScrollArea
-                    className="min-w-0"
-                    viewportClassName="pb-2 sm:pb-0"
-                  >
-                    <div
-                      className="flex flex-wrap items-center gap-2"
-                      aria-label="Market feeds"
-                    >
-                      <span className="mr-1 font-mono text-xs tracking-wider text-muted-foreground">
-                        FEEDS
-                      </span>
-                      {venues.map((venue) => (
-                        <Badge
-                          key={venue.protocol}
-                          variant="outline"
-                          className="h-auto min-h-6 gap-1.5 border bg-muted/40 py-1"
-                          title={
-                            venue.message ??
-                            (venue.catalog?.priceRefresh
-                              ? `Prices refresh for the busiest ${venue.catalog.priceRefresh.mostMarkets} markets`
-                              : undefined)
-                          }
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`size-1.5 shrink-0 rounded-full bg-current ${venue.message ? "text-destructive" : ["connecting", "reconnecting"].includes(venueFreshness(venue, now)) ? WARNING : MADE_MONEY}`}
-                          />
-                          {venue.protocolLabel}
-                          <span className="font-mono font-normal text-muted-foreground">
-                            {venueFreshness(venue, now)}
-                          </span>
-                          {venue.message && (
-                            <Button
-                              variant="ghost"
-                              aria-busy={retrying.has(venue.protocol)}
-                              aria-label={`Try ${venue.protocolLabel} again`}
-                              onClick={() => void retry(venue.protocol)}
-                            >
-                              {retrying.has(venue.protocol) ? (
-                                <Loader2Icon className="animate-spin" />
-                              ) : null}
-                              Try again
-                            </Button>
-                          )}
-                        </Badge>
-                      ))}
-                    </div>
-                    <ScrollBar orientation="horizontal" />
-                  </ScrollArea>
-                </div>
-              </PopoverContent>
-            </Popover>
-          }
+          status={{
+            summary: `${catalogs.length} exchanges`,
+            attention:
+              holdings.error ||
+              holdings.failed > 0 ||
+              catalogs.some((catalog) => catalog.firstSeenError) ||
+              venues.some((venue) => venue.message !== null),
+            content: (
+              <ExplorerStatus
+                count={count}
+                hidden={hidden}
+                notes={[
+                  folderNotice,
+                  holdings.loading ? "Your wallets are loading." : "",
+                  holdings.failed > 0
+                    ? `${holdings.failed} wallet${holdings.failed === 1 ? "" : "s"} did not answer.`
+                    : "",
+                  holdings.error ? "Wallet holdings could not be loaded." : "",
+                  catalogs.some((catalog) => catalog.firstSeenError)
+                    ? "First-seen dates are unavailable."
+                    : "",
+                  pending > 0 ? `${pending} exchanges are loading.` : "",
+                ].filter(Boolean)}
+                minimumVolume={minimumVolume}
+                onMinimumVolumeSaved={(volume) => {
+                  setMinimumVolume(volume)
+                  // The server hides the markets, so each list is asked again.
+                  for (const venue of prefs.current.exchanges) void retry(venue)
+                }}
+                venues={venues}
+                now={now}
+                retrying={retrying}
+                retry={(protocol) => void retry(protocol)}
+              />
+            ),
+          }}
         />
       </div>
       <ExplorerArrivalStrip

@@ -1,4 +1,5 @@
 import type { Activity, TripPage } from "@/lib/api/travel/trips"
+import { NO_CITY } from "@/lib/travel/city"
 import { firstOpenDay } from "@/lib/travel/dates"
 import { spotsByDay } from "@/lib/travel/day-area"
 import { takenSpan, type Span } from "@/lib/travel/day-times"
@@ -64,6 +65,8 @@ export function repeatCard(repeat: Repeat, run: RepeatRun | null, order = 0, tim
     locked: repeat.locked,
     overlapOk: run?.row?.overlapOk ?? null,
     place: repeat.place,
+    // Read from its address each time: a repeat keeps no city of its own.
+    ...NO_CITY,
     openingHours: repeat.openingHours,
     website: repeat.website,
     menuUrl: repeat.menuUrl,

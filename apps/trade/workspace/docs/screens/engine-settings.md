@@ -10,9 +10,13 @@ order style already read. The page never replaces itself with "Asking the
 server" or draws empty setting rows while four browser requests finish. Aster
 checks its saved margin against the exchange after the page is visible.
 
-The Trading engine card puts its six figures in two rows of three. Price feeds
-sit beneath them as one chip per exchange, or one chip saying Not reported when
-no feed has reported yet. An error appears above the figures
+The Trading engine card keeps its figures and price feeds in a Details card that
+starts folded (Tyler picked it on 30 Dec 2026). The folded heading says when the
+engine was last heard from, or that a restart was asked for. When a price feed
+is not live, it says so in amber instead. Price feeds
+sit beneath the figures as one chip per exchange, or one chip saying Not
+reported when no feed has reported yet. Running or not, an error, the offline
+notice and the three switches always show. An error appears above Details
 and can be dismissed with a small ghost button. Dismiss hides that occurrence
 for the current page visit. A later failure with the same words appears again.
 The engine sends the error time with its heartbeat; refreshing the heartbeat
@@ -79,6 +83,9 @@ count nobody can place in time. Writes go through a queue one at a time,
 because four sites failing in the same instant used to leave four identical
 rows: each of them looked the table up before any of them had inserted
 anything.
+
+On a phone the table slides sideways inside its own card, and the page stays as
+wide as the screen.
 
 The last 500 rows are kept. The oldest go on the insert that passes the mark,
 so the table cannot grow forever on a night nobody is watching. The words go

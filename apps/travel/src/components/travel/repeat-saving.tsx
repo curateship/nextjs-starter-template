@@ -77,7 +77,7 @@ export function RepeatSaves({
   }
 
   const saving: CardSaving = {
-    save: async ({ mustDo: _mustDo, dayPart: _dayPart, nights: _nights, done: _done, startTime, durationMinutes, photoUrl: _url, photoCredit: _credit, ...patch }) => {
+    save: async ({ mustDo: _mustDo, dayPart: _dayPart, nights: _nights, done: _done, startTime, durationMinutes, foundCity: _city, photoUrl: _url, photoCredit: _credit, ...patch }) => {
       const time = { startTime, durationMinutes }
       if (startTime !== undefined || durationMinutes !== undefined) await (onlyTimes(scope) ? saveDays(time) : saveRule(withTime(repeat.rule, slot, time)))
       else if (!onlyTimes(scope)) await saveRepeat({ repeatId: repeat.id, fromDay, patch })

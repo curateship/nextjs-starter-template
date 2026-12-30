@@ -6,6 +6,10 @@ import {
   loadLineAlerts,
   setDrawingAlert,
 } from "@/lib/api/trade/drawings"
+import {
+  getLineAlertsPausedSaveErrorMessage,
+  saveLineAlertsPausedSetting,
+} from "@/lib/api/trade/line-alert-settings"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import type { LineAlert, LineAlertList } from "@/lib/trade/line-alerts"
 
@@ -95,5 +99,18 @@ export function useLineAlerts() {
     [list]
   )
 
-  return { ...list, error, refresh, switchOff }
+  /** Every line alert is watched again: the Line alerts switch in Settings. */
+  const resume = React.useCallback(() => {
+    const show = (paused: boolean) => {
+      revision.current += 1
+      setList((current) => ({ ...current, paused }))
+    }
+    show(false)
+    saveLineAlertsPausedSetting(false).catch((caught: unknown) => {
+      show(true)
+      showErrorToast(getLineAlertsPausedSaveErrorMessage(caught))
+    })
+  }, [])
+
+  return { ...list, error, refresh, switchOff, resume }
 }

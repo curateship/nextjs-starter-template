@@ -1,11 +1,11 @@
 import { and, count, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm"
 
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
-import { storedNotes } from "@/lib/travel/notes"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireTrip } from "@/server/travel/access"
+import { ownNotes } from "@/server/travel/note-places"
 import { travelTripNotes, travelTrips } from "@/server/travel/schema"
 
 const MAX_NOTES = 200
@@ -70,7 +70,7 @@ export async function saveTripNote(userId: string, input: { noteId: string; body
   await requireNote(userId, input.noteId, database)
   await database
     .update(travelTripNotes)
-    .set({ body: storedNotes(input.body), updatedAt: now() })
+    .set({ body: await ownNotes(userId, input.body, database), updatedAt: now() })
     .where(eq(travelTripNotes.id, input.noteId))
 }
 

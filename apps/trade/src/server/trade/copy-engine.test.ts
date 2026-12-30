@@ -80,7 +80,9 @@ vi.mock("@/server/trade/public-profiles", async (importOriginal) => ({
 
 const { copyFreshLiveFills } = await import("@/server/trade/copy-engine")
 const { recordCopiedFills } = await import("@/server/trade/copy-ledger")
-const { loadMyCopiers } = await import("@/server/trade/copy-trading")
+const { loadMyCopiers, saveCopyConfig } = await import(
+  "@/server/trade/copy-trading"
+)
 const { findWallet } = await import("@/server/trade/wallets")
 
 const SOL = "hyperliquid:mainnet:SOL"
@@ -392,6 +394,25 @@ describe("the fee record", () => {
     // Trade collects $0.20 + $0.22 = $0.42; half of it is the trader's.
     expect(mine?.owedUsd).toBeCloseTo((200 + 220) * 0.001 * 0.5, 6)
     expect(mine?.paidUsd).toBe(0)
+  })
+})
+
+describe("the admin's fee and switch", () => {
+  it("keeps real money switched off when a page left open saves a new fee", async () => {
+    const { loadCopyConfig } = await import("@/server/trade/copy-ledger")
+    await saveCopyConfig({ feeRate: 0.001, traderShare: 0.5, realMoney: true })
+    await saveCopyConfig({ feeRate: 0.001, traderShare: 0.5, realMoney: false })
+    await saveCopyConfig({ feeRate: 0.0005, traderShare: 0.4 })
+    expect(await loadCopyConfig()).toEqual({
+      feeRate: 0.0005,
+      traderShare: 0.4,
+      realMoney: false,
+    })
+
+    // And the other way: a new fee does not switch it off either.
+    await saveCopyConfig({ feeRate: 0.0005, traderShare: 0.4, realMoney: true })
+    await saveCopyConfig({ feeRate: 0.0002, traderShare: 0.4 })
+    expect((await loadCopyConfig()).realMoney).toBe(true)
   })
 })
 

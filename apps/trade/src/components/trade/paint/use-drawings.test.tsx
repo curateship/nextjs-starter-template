@@ -673,6 +673,11 @@ it("clears an earlier expiry error when retrying days, including an unchanged va
     )
   }
   await act(async () => root.render(<Controls />))
+  // The folded card still says how long is left.
+  expect(document.body.textContent).toContain("In 2 days")
+  await act(async () =>
+    document.querySelector<HTMLElement>('[aria-label="Show Expiry"]')!.click()
+  )
   const input = document.querySelector<HTMLInputElement>(
     "#line-expiry-expiry-retry-days"
   )!

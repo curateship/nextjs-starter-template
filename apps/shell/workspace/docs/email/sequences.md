@@ -61,12 +61,13 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
   moment the person reaches the automation's step. A move or a delete keeps
   it that way: whichever email ends up first loses its wait, and an email
   moved down from first gets two days. The last email cannot be deleted, so
-  the sequence is deleted from its ⋮ instead. Delete, here or in the email's
-  ⋮, asks first, naming the email ("Delete email 2, "Welcome"?").
+  the sequence is deleted instead. Delete, here or in the open email's
+  footer, asks first, naming the email ("Delete email 2, "Welcome"?").
 - **Pressing a row opens the email** in the newsletter editor (`EmailPage`),
   with the same "/" blocks and typing in place. The header says "Email 2 of
-  3" and its wait, with a back arrow to the list. The email's ⋮ holds the
-  subject, the preview line, the From name, the wait and Delete this email.
+  3" and its wait, with a back arrow to the list. Its
+  Details has the From name and the wait. Its footer has Send myself a test,
+  and the ⋮ adds Delete this email.
 - **An open email has its own send summary above it**, drawn like a
   newsletter's (Tyler, 12 Dec 2026: "each individual email should have its
   stats block too like the broadcast stats"). It scrolls with the email. It
@@ -100,8 +101,10 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
 - **The Used by card** lists the automations whose Send sequence step sends
   it, each opening that automation's canvas. With none, it says to add a Send
   sequence step in Automations.
-- **The sequence's ⋮** has its name, Make a copy and Delete.
-- **The line on top** says Ready, with how many people are partway through and how
+- **Details** has the sequence's name, which only admins see, and when it last
+  changed. The footer has Send myself a test, and the ⋮ adds Make a copy and
+  Delete.
+- **Details' Status line** says Ready, with how many people are partway through and how
   many got every email, or Not ready with the first thing to fix, such as
   "Email 2 needs a subject." Test runs are not counted.
 - **Send myself a test**, at the footer's right, sends one email of the
@@ -129,7 +132,7 @@ in `src/server/email/sequences.ts`). Its one setting is which sequence.
   segment or Member registered. A run about nobody in particular stops at the
   step and says so.
 - **It stops, and says why, when the sequence has been deleted** or has an
-  email that is not ready (Not ready on the line on top).
+  email that is not ready (Details' Status says what is missing).
 - **A retried step cannot start the same person twice.** The sequence's run
   carries a key naming the automation's run and step, and the database
   accepts a key once.
@@ -146,7 +149,7 @@ in `src/server/email/sequences.ts`). Its one setting is which sequence.
   `src/lib/broadcasts/sequence-wait.ts`). A number that isn't a whole
   number from 1, or is past 60 days, is marked red and said, and what was
   typed stays in the box to fix. The box follows the saved wait, so a change
-  made from the row's ⋮ shows in the email's ⋮.
+  made from the row's ⋮ shows in the email's Details.
 - **A click in an email does not stop the series.** The automations' Wait step
   can stop for anyone who clicked a link, and a sequence switches that off.
 - **A sequence has no switch, so its waits never stop for one.** The Wait step

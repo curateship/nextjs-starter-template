@@ -1,4 +1,5 @@
 import { useShownColumns } from "@/components/trade/block-columns"
+import { Tip } from "@/components/trade/tip"
 import { PnlAmount } from "@/components/trade/pnl-amount"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { stickyPanelSectionBarClassName } from "@/lib/layout/panel-section-bar"
@@ -48,9 +49,9 @@ export function OrderPanelTotals({
         <TableCell className="px-1 py-2 font-mono text-xs font-medium tabular-nums">
           <span className="text-muted-foreground">
             {value === null ? (
-              <span title="A complete total is unavailable because a row has no value yet.">
+              <Tip tip="A complete total is unavailable because a row has no value yet.">
                 -
-              </span>
+              </Tip>
             ) : (
               formatWholeUsd(value)
             )}
@@ -60,12 +61,12 @@ export function OrderPanelTotals({
         {shows("pnl") ? (
         <TableCell className="px-1 py-2 font-mono text-xs tabular-nums">
           {pnl === null ? (
-            <span
+            <Tip
               className="text-muted-foreground"
-              title="Nothing listed here has made or lost anything yet."
+              tip="Nothing listed here has made or lost anything yet."
             >
               -
-            </span>
+            </Tip>
           ) : (
             <PnlAmount className={cn("font-medium", moneyTone(pnl))}>
               {formatSignedUsd(pnl)}

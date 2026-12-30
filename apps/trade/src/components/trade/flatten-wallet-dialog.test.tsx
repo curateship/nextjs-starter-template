@@ -3,7 +3,7 @@
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { FlattenWalletDialog } from "@/components/trade/flatten-wallet-dialog"
+import { FlattenWalletView } from "@/components/trade/flatten-wallet-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TradeWallet } from "@/lib/trade/wallets"
 import type { TradePosition } from "@/lib/trade/paper"
@@ -67,7 +67,7 @@ async function render(positions: TradePosition[], busy = false) {
   await act(async () =>
     root.render(
       <TooltipProvider delayDuration={0}>
-        <FlattenWalletDialog
+        <FlattenWalletView
           wallet={wallet}
           positions={positions}
           smartOrders={[]}
@@ -115,4 +115,15 @@ it("confirms a wallet holding a position and blocks repeat clicks while busy", a
   await render([position], true)
   expect(button("Empty the wallet").disabled).toBe(true)
   expect(button("Cancel").disabled).toBe(true)
+})
+
+it("does not have the keyboard on the red button, and ignores a double-click's second click", async () => {
+  await render([position])
+  expect(document.activeElement).not.toBe(button("Empty the wallet"))
+  await act(async () => {
+    button("Empty the wallet").dispatchEvent(
+      new MouseEvent("click", { bubbles: true, detail: 2 })
+    )
+  })
+  expect(confirm).not.toHaveBeenCalled()
 })

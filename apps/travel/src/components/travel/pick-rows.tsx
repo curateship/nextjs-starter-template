@@ -3,6 +3,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react"
 
 import { DayChoices } from "@/components/travel/day-choices"
 import { OneLine } from "@/components/travel/one-line"
+import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -71,6 +72,54 @@ export function PropertyName({ icon, label }: { icon: React.ReactNode; label: st
       {icon}
       <span className="truncate">{label}</span>
     </span>
+  )
+}
+
+/** A "property" row that only reads, such as the weather. A link in it still opens. */
+export function ReadRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+  return (
+    <div className={PROPERTY_ROW}>
+      <PropertyName icon={icon} label={label} />
+      <OneLine>{children}</OneLine>
+    </div>
+  )
+}
+
+/**
+ * A "property" row with a tick box. The box alone says it, with no Yes or No
+ * beside it (Tyler, 20 Dec 2026: "the "must do" checkmark makes no sense"),
+ * and the whole line ticks it.
+ */
+export function TickRow({
+  id,
+  icon,
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string
+  icon: React.ReactNode
+  label: string
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label htmlFor={id} className={cn(PROPERTY_ROW, !disabled && "cursor-pointer hover:bg-muted")}>
+      <PropertyName icon={icon} label={label} />
+      <span className="flex items-center">
+        {/* Black, not the site's main colour (Tyler, 20 Dec 2026: "the must do checkbox should be black"), and no
+            taller than the words on the other lines (28 Dec 2026: "the checkbox is pussing the items out"). */}
+        <Checkbox
+          id={id}
+          className="size-3.5 rounded-[4px] border-foreground data-checked:border-foreground data-checked:bg-foreground data-checked:text-background dark:data-checked:bg-foreground"
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={(next) => onChange(next === true)}
+        />
+      </span>
+    </label>
   )
 }
 
@@ -234,9 +283,13 @@ export function PickDayRow({
  * A row that opens a small box holding its own fields, for what is more than
  * one choice: a typed address, or a whole card such as the Plan. Leaving a
  * field saves it, and Escape closes the box only. A box taller than the room
- * scrolls, such as a repeat's time for each weekday.
+ * scrolls, such as a repeat's time for each weekday. `children` can be given
+ * `close`, for a box that is done with once its button has worked.
  */
-export function PickRow({ children, ...look }: RowLook & { children: React.ReactNode }) {
+export function PickRow({
+  children,
+  ...look
+}: RowLook & { children: React.ReactNode | ((close: () => void) => React.ReactNode) }) {
   const [open, setOpen] = React.useState(false)
   return (
     <Popover
@@ -258,7 +311,7 @@ export function PickRow({ children, ...look }: RowLook & { children: React.React
         className="w-[min(20rem,calc(100vw-2rem))] gap-0 p-0"
       >
         <ScrollArea viewportClassName="max-h-[max(10rem,var(--radix-popover-content-available-height))]">
-          <div className="grid gap-4 p-3">{children}</div>
+          <div className="grid gap-4 p-3">{typeof children === "function" ? children(() => setOpen(false)) : children}</div>
         </ScrollArea>
       </PopoverContent>
     </Popover>

@@ -98,6 +98,8 @@ local setup docs.
 - [Home and dashboards](ui/home-and-dashboards.md)
 - [Dashboard controls](ui/dashboard-controls.md)
 - [Admin](ui/admin.md), the one admin dashboard: Overview, Users and Feedback, with Plans and Announcements in its ⋮
+- [Dropdowns that replaced windows](ui/dropdowns-that-replaced-windows.md)
+- [Changing a value in a table](ui/table-cells.md)
 - [Forms, tables, dialogs, and accessibility](ui/forms-tables-dialogs-and-accessibility.md)
 - [The bar while a page loads](ui/page-loading-bar.md)
 

@@ -59,7 +59,7 @@ export function NewRecordDropdown({
           left"). The form now replaces the choices at once. */}
       <PopoverContent align={align} className={
           choices
-            ? "w-56 p-1.5 transition-none"
+            ? "w-56 p-1 transition-none"
             : wide
               ? "w-[min(30rem,calc(100vw-2rem))] p-3 transition-none"
               : "w-80 p-3 transition-none"

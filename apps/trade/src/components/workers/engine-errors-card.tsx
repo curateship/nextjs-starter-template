@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { ScreenWideTable } from "@/components/trade/screen-wide-table"
 import {
   TradeTableContent,
   type ColumnSpec,
@@ -76,22 +77,24 @@ export function EngineErrorsCard({ errors }: { errors: EngineErrorRow[] }) {
           The viewport is what overflows; capping the frame instead leaves the
           viewport at its full height inside and clips the oldest rows with no
           way to scroll to them. */}
-      <TradeTableContent
-        viewportClassName="max-h-[26rem]"
-        columns={ERROR_COLUMNS}
-        rows={rows}
-        loading={false}
-        failed={false}
-        loadingLabel="Reading the engine's errors"
-        failedWords="The engine's errors could not be loaded."
-        emptyWords={`No errors recorded. The last ${ENGINE_ERROR_KEEP.toLocaleString()} are kept.`}
-        stateClassName="flex min-h-24 items-center justify-center text-sm"
-        onRetry={() => undefined}
-        sort={sort}
-        direction={direction}
-        onSort={toggleSort}
-        renderRow={(row) => <ErrorRow key={row.id} row={row} />}
-      />
+      <ScreenWideTable>
+        <TradeTableContent
+          viewportClassName="max-h-[26rem]"
+          columns={ERROR_COLUMNS}
+          rows={rows}
+          loading={false}
+          failed={false}
+          loadingLabel="Reading the engine's errors"
+          failedWords="The engine's errors could not be loaded."
+          emptyWords={`No errors recorded. The last ${ENGINE_ERROR_KEEP.toLocaleString()} are kept.`}
+          stateClassName="flex min-h-24 items-center justify-center text-sm"
+          onRetry={() => undefined}
+          sort={sort}
+          direction={direction}
+          onSort={toggleSort}
+          renderRow={(row) => <ErrorRow key={row.id} row={row} />}
+        />
+      </ScreenWideTable>
     </Card>
   )
 }

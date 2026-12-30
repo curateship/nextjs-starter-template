@@ -28,6 +28,9 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 const showAtTop = (section: HTMLElement | null) =>
   scrollBoxTo(section?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]') ?? null, section)
 
+const PICK_ROW =
+  "flex min-w-0 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+
 function hasPosition(activity: DrawnCard) {
   return typeof activity.place?.lat === "number" && typeof activity.place?.lng === "number"
 }
@@ -40,7 +43,9 @@ function hasPosition(activity: DrawnCard) {
  * place on the map. While the trip is on, the list opens at today, or at the
  * next day with cards (Travel polish 8, part 15), and a Map whose ticks changed
  * asks before it closes (part 25). Repeats are listed once, before Ideas
- * (Travel features 9, stage 2).
+ * (Travel features 9, stage 2). Place lists his saved places that aren't on the
+ * trip after them, under "Your Places", the trip's cities first (Travel
+ * features 11, part 36).
  */
 export function NoteCardPicker({
   open,
@@ -54,10 +59,11 @@ export function NoteCardPicker({
   /** The cards already on the map, when changing a Map block. */
   picked?: string[]
   onClose: () => void
-  onPick: (activityIds: string[]) => void
+  /** The cards picked, or with `saved` the one saved place. */
+  onPick: (ids: string[], saved?: boolean) => void
 }) {
   const dayLabel = useDayLabel()
-  const { page, typesById } = useTrip()
+  const { page, typesById, places, yours: held } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
   const [query, setQuery] = React.useState("")
@@ -87,6 +93,13 @@ export function NoteCardPicker({
       cards: cards.filter((card) => !words || card.title.toLowerCase().includes(words) || card.place?.name.toLowerCase().includes(words)),
     }))
     .filter((group) => group.cards.length)
+  const saved =
+    mode === "map"
+      ? []
+      : [...places.yours, ...places.noCity, ...places.elsewhere].filter(
+          (item) => item.kind === "saved" && [item.title, item.place?.name, item.city?.name].some((name) => !words || name?.toLowerCase().includes(words))
+        )
+  const nothing = mode === "map" ? "No card matches that search." : "Nothing matches that search."
   // Once something is searched for, the list stays where the person has it.
   const opensAt =
     today === null || searched ? undefined : groups.find((group) => group.day !== null && group.day >= today)?.day
@@ -111,10 +124,10 @@ export function NoteCardPicker({
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{mode === "place" ? "Link a card" : changing ? "Cards on the map" : "Add a map"}</DialogTitle>
+            <DialogTitle>{mode === "place" ? "Link a place" : changing ? "Cards on the map" : "Add a map"}</DialogTitle>
             <DialogDescription>
               {mode === "place"
-                ? "Pick one of the trip's cards. Clicking it in the note opens the card."
+                ? "Pick one of the trip's cards, or a place you saved. A click on it in the note opens it."
                 : "Tick the cards to show on the map. Only cards with a place can go on it."}
             </DialogDescription>
           </DialogHeader>
@@ -122,7 +135,7 @@ export function NoteCardPicker({
             <Card size="sm">
               <CardContent className="grid gap-4">
                 <div className="grid gap-2">
-                  <Label htmlFor="note-card-search">Search cards</Label>
+                  <Label htmlFor="note-card-search">{mode === "place" ? "Search cards and Places" : "Search cards"}</Label>
                   <Input
                     id="note-card-search"
                     value={query}
@@ -135,9 +148,9 @@ export function NoteCardPicker({
                   />
                 </div>
                 <ScrollArea viewportClassName="max-h-80">
-                  {groups.length === 0 ? (
+                  {groups.length + saved.length === 0 ? (
                     <p className="py-2 text-sm text-muted-foreground">
-                      {page.activities.length + repeatsOf(page).length ? "No card matches that search." : "This trip has no cards yet."}
+                      {page.activities.length + repeatsOf(page).length || words ? nothing : "This trip has no cards yet."}
                     </p>
                   ) : (
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -170,7 +183,7 @@ export function NoteCardPicker({
                                 <button
                                   key={card.id}
                                   type="button"
-                                  className="flex min-w-0 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                                  className={PICK_ROW}
                                   onClick={() => onPick([card.id])}
                                 >
                                   {row}
@@ -196,6 +209,21 @@ export function NoteCardPicker({
                           })}
                         </section>
                       ))}
+                      {saved.length ? (
+                        <section className="grid grid-cols-[minmax(0,1fr)] gap-1">
+                          <h3 className="text-xs font-medium text-muted-foreground">Your Places</h3>
+                          {saved.map((item) => (
+                            <button key={item.id} type="button" className={PICK_ROW} onClick={() => onPick([item.id], true)}>
+                              <ActivityTypeIcon type={typeOf(item, typesById)} />
+                              <span className="grid min-w-0 flex-1 text-left">
+                                <span className="truncate text-sm">{item.title}</span>
+                                {item.city ? <span className="truncate text-xs text-muted-foreground">{item.city.name}</span> : null}
+                              </span>
+                            </button>
+                          ))}
+                        </section>
+                      ) : null}
+                      {mode === "place" && held === null ? <p className="text-sm text-muted-foreground">Your saved places could not be read.</p> : null}
                     </div>
                   )}
                 </ScrollArea>

@@ -14,15 +14,15 @@ apps look the same. Tyler: "we still need to have all apps to be standardize".
   screen.
 - **`MenuSection`:** one folding row: its name on the left, what it holds now
   in grey on the right, and an arrow that turns as it opens. The fields under
-  it sit 16px from the menu's edge and save themselves. There is no Save
+  it line up with the row's words and save themselves. There is no Save
   button.
 - **`useOpenSections`:** which folding rows are open. Each opens on its own.
 - **`MenuLine`:** the one line, edge to edge, between the folding rows and the
   actions.
 - **`MenuAction`:** an action under the line, such as Duplicate. `destructive`
   draws it red, for Delete, which always comes last.
-- **Rows:** 32px tall at 13px, with no gap and no line between them, and 8px
-  around them.
+- **Rows:** 28px tall at 14px, with no gap and no line between them, and 4px
+  around them, as every dropdown has (`src/lib/layout/dropdown-look.ts`).
 - **Boxes opened from inside it** (selects, date pickers, the media library)
   don't close the menu.
 
@@ -33,18 +33,17 @@ Two kinds of ⋮ are not a `FoldingMenu`. Both are drawn to the same sizes since
 spacing and font is all different size", and picked "The shell copies
 Directory".
 
-- **A ⋮ made of a `DropdownMenu`** wears `dotsMenuLook`
-  (`src/lib/layout/dots-menu-look.ts`) on its content: 8px around the rows,
-  rows 32px tall with 13px words, and lines edge to edge. The ⋮ in the top row
-  of links, a block's ⋮, a block row's ⋮ and a sequence email's ⋮ wear it. So
-  does the list that drops from a row in a settings ⋮ (`PickMenuRow`).
+- **A ⋮ made of a `DropdownMenu`** needs nothing of its own: the menu's rows are
+  28px tall with 14px words and 4px around them. Until 30 Dec 2026 it wore
+  `dotsMenuLook`, which made it 32px, 13px and 8px, so two dropdowns side by
+  side didn't match (Tyler: "Why is all the drop down uses slightly different
+  padding?").
 - **A settings ⋮** (`TabbedMenu`, a record's ⋮ and a left page's ⋮) has 12px on
   every side of what a tab holds, and 12px between its parts. A tab's content
   is one `grid gap-3 p-3`, and the menu adds no space of its own.
   - The red row comes last, under `MenuRedLine`. Both are children of that
     grid, so the row has 12px on all four sides. Never put a margin on either.
-  - Words are 13px: headings, grouped rows, action rows and footers. The same
-    grouped rows on a page, outside a ⋮, stay 14px.
+  - Words are 14px everywhere in it.
 
 ## Where it is used
 

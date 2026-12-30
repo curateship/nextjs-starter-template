@@ -31,6 +31,9 @@ opens Trip settings.
   small"). Writing that opens a side panel keeps 15px above its first line,
   here and in an activity's notes ("needs more spacing here"), and a block that
   opens it sits straight under the header.
+- **The Places block** is on every trip's left page, at the top until it is moved. It lists the
+  trip's types with how many places each has, and a click opens that list in the middle
+  ([Places on a trip](places-on-a-trip.md)). It works while the blocks are locked.
 - **Lock blocks** in the ⋮ makes the description read only, its words and
   its blocks, until Unlock blocks (Tyler, 7 Nov 2026: "add lock blocks
   button"), as Project's Lock the notes does for a page. While it's locked

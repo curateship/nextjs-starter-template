@@ -10,7 +10,7 @@ import { TripsMap } from "@/components/travel/trips-map"
 import { TripsOverview } from "@/components/travel/trips-overview"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { fillSavedPlace, makeSavedPlaceFromLink } from "@/lib/api/travel/maps-link"
-import { addManySavedPlaces, editSavedPlace, loadSavedPlaces, makeSavedPlace } from "@/lib/api/travel/saved-places"
+import { addManyPlaces, editSavedPlace, loadSavedPlaces, makeSavedPlace } from "@/lib/api/travel/saved-places"
 import { loadVisited } from "@/lib/api/travel/trip-admin"
 import { loadTripPlaces } from "@/lib/api/travel/trips-dashboard"
 import type { TripListRow } from "@/lib/api/travel/trips"
@@ -25,7 +25,7 @@ vi.mock("@/lib/api/travel/country-marks", () => ({ loadCountryMarks: vi.fn(async
 vi.mock("@/lib/api/travel/maps-link", () => ({ fillSavedPlace: vi.fn(), makeSavedPlaceFromLink: vi.fn() }))
 vi.mock("@/lib/api/travel/saved-places", () => ({
   addGoAgain: vi.fn(),
-  addManySavedPlaces: vi.fn(),
+  addManyPlaces: vi.fn(),
   addSavedPlace: vi.fn(),
   changeSavedPlaceList: vi.fn(),
   editSavedPlace: vi.fn(async () => undefined),
@@ -130,6 +130,14 @@ function typeInto(input: HTMLElement, value: string) {
     Object.getOwnPropertyDescriptor(kind.prototype, "value")!.set!.call(input, value)
     input.dispatchEvent(new Event("input", { bubbles: true }))
   })
+}
+/** A line of the open place's details, by its name. */
+const line = (name: string) =>
+  [...host.querySelectorAll<HTMLElement>('aside [class*="@container/details"] > *')].find((each) => each.textContent?.startsWith(name))
+/** Opens a line's box, or shuts it. */
+const openLine = async (name: string) => {
+  await act(async () => line(name)!.click())
+  await settle()
 }
 const leave = async (input: HTMLElement) => {
   await act(async () => void input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
@@ -236,7 +244,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     await click("New place")
     typeInto(field("new-place-links"), LINKS[0])
     await click("Create saved place")
-    expect(said()).toBe("Fuunji is already in Saved places.")
+    expect(said()).toBe("Fuunji is already in Places.")
     expect(field("new-place-links").value).toBe(LINKS[0])
     typeInto(field("new-place-links"), "https://example.com/ramen")
     await click("Create saved place")
@@ -283,7 +291,7 @@ describe("New place from a Google Maps link (part 1)", () => {
     typeInto(field("new-place-links"), LINKS.slice(0, 3).join(" "))
     await click("Create saved place")
     expect(text()).toContain("Added 1 of 3")
-    expect(text()).toContain("Already in Saved places: Fuunji.")
+    expect(text()).toContain("Already in Places: Fuunji.")
     expect(text()).toContain(`${LINKS[1]}${TRAVEL_ERRORS.mapsLinkNoPlace}`)
     await click("Done")
     expect(where.open).toBe("C")
@@ -372,31 +380,35 @@ describe("adding several to a trip (part 2)", () => {
   }
 
   it("copies them in the order listed and opens the trip on the first, saying nothing", async () => {
-    vi.mocked(addManySavedPlaces).mockResolvedValue({ firstId: "copy-1", added: 3, already: 0, gone: 0 })
+    vi.mocked(addManyPlaces).mockResolvedValue({ firstId: "copy-1", added: 3, already: 0, gone: 0 })
     await pickAll("name")
     expect(field("add-many-to-trip-trip").textContent).toBe("Tokyo")
     await click("Add to trip")
-    expect(addManySavedPlaces).toHaveBeenCalledWith("tokyo", ["Ramen", "Sushi", "Tofu"], { day: null, startTime: null })
+    expect(addManyPlaces).toHaveBeenCalledWith(
+      "tokyo",
+      ["Ramen", "Sushi", "Tofu"].map((id) => ({ id, from: "saved", startTime: null, nights: null })),
+      { day: null, mustDo: false, city: null }
+    )
     expect(navigate).toHaveBeenLastCalledWith({ to: "/trips/$tripId", params: { tripId: "tokyo" }, search: { open: "copy-1" } })
     expect(toast.error).not.toHaveBeenCalled()
     expect(button("3 selected")).toBeUndefined()
   })
 
   it("says how many were skipped, and stays with the ticks when every one was", async () => {
-    vi.mocked(addManySavedPlaces).mockResolvedValueOnce({ firstId: null, added: 0, already: 3, gone: 0 })
+    vi.mocked(addManyPlaces).mockResolvedValueOnce({ firstId: null, added: 0, already: 3, gone: 0 })
     await pickAll()
     await click("Add to trip")
     expect(said()).toBe("All 3 are already on Tokyo.")
     expect(navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/trips/$tripId" }))
     expect(button("3 selected")).toBeDefined()
-    vi.mocked(addManySavedPlaces).mockResolvedValueOnce({ firstId: "copy-1", added: 1, already: 2, gone: 0 })
+    vi.mocked(addManyPlaces).mockResolvedValueOnce({ firstId: "copy-1", added: 1, already: 2, gone: 0 })
     await click("Add to trip")
     expect(said()).toBe("1 added. 2 were already on Tokyo.")
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { open: "copy-1" } }))
   })
 
   it("says it only once the trip is open, since a change of address clears an error toast", async () => {
-    vi.mocked(addManySavedPlaces).mockResolvedValueOnce({ firstId: "copy-1", added: 1, already: 2, gone: 0 })
+    vi.mocked(addManyPlaces).mockResolvedValueOnce({ firstId: "copy-1", added: 1, already: 2, gone: 0 })
     await pickAll()
     let arrive = () => {}
     navigate.mockImplementationOnce(() => new Promise<void>((resolve) => { arrive = resolve }))
@@ -419,32 +431,85 @@ describe("adding several to a trip (part 2)", () => {
 
 describe("changing a saved place (part 3)", () => {
   it("saves its phone, website and menu when each is left", async () => {
-    saved = [place("Tofu")]
+    saved = [place("Tofu", { typeId: "type-food" })]
     await draw()
-    for (const [id, typed, patch] of [
-      ["saved-Tofu-phone", "+81 3", { phone: "+81 3" }],
-      ["saved-Tofu-website", "tofu.example", { website: "https://tofu.example" }],
-      ["saved-Tofu-menu", "https://tofu.example/menu", { menuUrl: "https://tofu.example/menu" }],
+    for (const [name, typed, patch, shown] of [
+      ["Website", "tofu.example", { website: "https://tofu.example" }, "tofu.example"],
+      ["Menu", "https://www.tofu.example/menu/", { menuUrl: "https://www.tofu.example/menu/" }, "tofu.example/menu"],
+      ["Phone", "+81 3", { phone: "+81 3" }, "+81 3"],
     ] as const) {
+      expect(line(name)!.textContent).toBe(`${name}Add`)
+      await openLine(name)
+      const id = `saved-Tofu-${name.toLowerCase()}`
       typeInto(field(id), typed)
       await leave(field(id))
       expect(editSavedPlace).toHaveBeenLastCalledWith({ savedPlaceId: "Tofu", ...patch })
+      expect(line(name)!.textContent).toBe(`${name}${shown}`)
+      if (name === "Phone") expect(document.body.querySelector('[aria-label="Call +81 3"]')).not.toBeNull()
+      await openLine(name)
+      expect(field(id)).toBeNull()
     }
-    expect(host.querySelector('[aria-label="Call +81 3"]')).not.toBeNull()
+  })
+
+  it("saves what is typed in a line's box when the box is shut", async () => {
+    saved = [place("Tofu")]
+    await draw()
+    await openLine("Phone")
+    act(() => field("saved-Tofu-phone").focus())
+    typeInto(field("saved-Tofu-phone"), "+81 3")
+    await openLine("Phone")
+    expect(field("saved-Tofu-phone")).toBeNull()
+    expect(editSavedPlace).toHaveBeenLastCalledWith({ savedPlaceId: "Tofu", phone: "+81 3" })
+    expect(line("Phone")!.textContent).toBe("Phone+81 3")
+  })
+
+  it("has a line for each detail, with Menu only on a food place or one that has a menu", async () => {
+    saved = [
+      place("Tofu", { typeId: "type-food" }),
+      place("Temple", { typeId: "type-sight", place: { ...at("Kiyomizu-dera", "Kyoto, Japan"), rating: 4.6, ratingCount: 2300 } }),
+      place("Museum", { typeId: "type-sight", menuUrl: "https://museum.example/cafe" }),
+    ]
+    const lines = () => [...host.querySelectorAll('aside [class*="@container/details"] > *')].map((each) => each.textContent)
+    await draw({ open: "Tofu" })
+    expect(lines()).toEqual(["TypeRestaurant", "Been here", "AddressAdd", "CityAdd", "WebsiteAdd", "MenuAdd", "PhoneAdd", "Maps linkPaste to fill in"])
+    act(() => root.render(null))
+    await draw({ open: "Temple" })
+    expect(lines()).toEqual([
+      "TypeSight", "Been here", "AddressKyoto, Japan", "CityKyoto", "RatingGoogle 4.6 (2,300)", "WebsiteAdd", "PhoneAdd", "Maps linkPaste to fill in",
+    ])
+    // The header has the name alone, since the address is a line.
+    expect(host.querySelector("aside h2")!.parentElement!.textContent).toBe("Temple")
+    act(() => root.render(null))
+    await draw({ open: "Museum" })
+    expect(line("Menu")!.textContent).toBe("Menumuseum.example/cafe")
+  })
+
+  it("changes the type from its line", async () => {
+    saved = [place("Tofu")]
+    await draw()
+    await act(async () => void line("Type")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    await settle()
+    const food = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === "Restaurant")!
+    await act(async () => food.click())
+    await settle()
+    expect(editSavedPlace).toHaveBeenLastCalledWith({ savedPlaceId: "Tofu", typeId: "type-food" })
+    expect(line("Type")!.textContent).toBe("TypeRestaurant")
   })
 
   it("clears the place when it is emptied, and goes back to it when the new one is refused", async () => {
     saved = [place("Tofu", { place: at("Okutan", "Kyoto, Japan") })]
     await draw()
+    await openLine("Address")
     vi.mocked(editSavedPlace).mockRejectedValueOnce(new Error(alreadySavedMessage("Fuunji")))
     typeInto(field("saved-Tofu-place"), "Fuunji")
     await leave(field("saved-Tofu-place"))
-    expect(said()).toBe("Fuunji is already in Saved places.")
+    expect(said()).toBe("Fuunji is already in Places.")
     expect(field("saved-Tofu-place").value).toBe("Okutan")
+    expect(line("Address")!.textContent).toBe("AddressKyoto, Japan")
     typeInto(field("saved-Tofu-place"), "")
     await leave(field("saved-Tofu-place"))
     expect(editSavedPlace).toHaveBeenLastCalledWith({ savedPlaceId: "Tofu", place: null })
-    expect(host.querySelector("aside")!.textContent).not.toContain("Kyoto, Japan")
+    expect(line("Address")!.textContent).toBe("AddressAdd")
   })
 
   it("a Maps link replaces the name in the header, and the place", async () => {
@@ -452,28 +517,39 @@ describe("changing a saved place (part 3)", () => {
     vi.mocked(fillSavedPlace).mockResolvedValue({
       place: place("Fuunji", { id: "Ramen place", place: at("Fuunji", "Yoyogi, Tokyo, Japan"), phone: "+81 3" }) as never,
       missing: ["website", "phone"],
+      onTrips: null,
     })
     await draw()
+    await openLine("Maps link")
     typeInto(field("saved-Ramen place-maps-link"), LINKS[0])
     await click("Fill")
+    // What it filled is on the lines, so its box shuts.
+    expect(field("saved-Ramen place-maps-link")).toBeNull()
     expect(fillSavedPlace).toHaveBeenCalledWith("Ramen place", LINKS[0])
     // The name is written in the header, so there is no Name box (Travel polish 7, part 22).
     expect(field("saved-Ramen place-name")).toBeNull()
     expect(button("Rename Fuunji")!.textContent).toBe("Fuunji")
-    expect(field("saved-Ramen place-place").value).toBe("Fuunji")
-    expect(field("saved-Ramen place-phone").value).toBe("+81 3")
+    expect(line("Address")!.textContent).toBe("AddressYoyogi, Tokyo, Japan")
+    expect(line("Phone")!.textContent).toBe("Phone+81 3")
     expect(list()).toEqual(["Fuunji"])
     expect(said()).toBe("Filled the name and place. Website and phone need a Google Maps key.")
     expect(editSavedPlace).not.toHaveBeenCalled()
   })
 
-  it("only reads with no signal", async () => {
-    offline.now = true
-    saved = [place("Tofu", { place: at("Okutan", "Kyoto, Japan"), website: "https://tofu.example" })]
-    await draw()
-    expect(field("saved-Tofu-place")).toBeNull()
-    expect(host.querySelector("aside")!.textContent).toContain("Kyoto, Japan")
-    expect(host.querySelector("aside")!.textContent).toContain("Website")
+  it.each(["with no signal", "in the Bin"])("only reads %s, and its website still opens", async (where) => {
+    offline.now = where === "with no signal"
+    const deletedAt = where === "in the Bin" ? new Date().toISOString() : null
+    saved = [place("Tofu", { place: at("Okutan", "Kyoto, Japan"), website: "https://tofu.example", been: true, deletedAt })]
+    await draw(deletedAt ? { tab: "bin" } : {})
+    expect(line("Address")!.textContent).toBe("AddressKyoto, Japan")
+    expect(line("Website")!.querySelector("a")!.getAttribute("href")).toBe("https://tofu.example")
+    expect(field("saved-Tofu-been").matches(":disabled")).toBe(true)
+    // Nothing saved, so nothing to read, and no Add where nothing can be added.
+    expect(line("Phone")).toBeUndefined()
+    expect(line("Maps link")).toBeUndefined()
+    expect(button("Add a photo")).toBeUndefined()
+    for (const name of ["Type", "Address", "Website"]) await openLine(name)
+    expect(document.body.querySelector("[data-slot=popover-content], [role=menu]")).toBeNull()
     expect(button("New place")).toBeUndefined()
   })
 })
@@ -624,8 +700,8 @@ describe("By country (part 5)", () => {
     saved = some()
     await draw({ group: "country" })
     const spans = () => [...host.querySelectorAll("tbody td[colspan]")].map((cell) => cell.getAttribute("colspan"))
-    expect(new Set(spans())).toEqual(new Set(["3"]))
-    await click("Mass select")
     expect(new Set(spans())).toEqual(new Set(["4"]))
+    await click("Mass select")
+    expect(new Set(spans())).toEqual(new Set(["5"]))
   })
 })

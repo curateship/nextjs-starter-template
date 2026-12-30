@@ -17,7 +17,7 @@ describe("remembered card folds", () => {
 
   it("refuses a request that would fill the column up", () => {
     const many: Record<string, boolean> = {}
-    for (let i = 0; i < 61; i += 1) many[`card-${i}`] = false
+    for (let i = 0; i < 121; i += 1) many[`card-${i}`] = false
     expect(cardFoldsSchema.safeParse(many).success).toBe(false)
     expect(cardFoldsSchema.safeParse({ "smart-ladder": false }).success).toBe(true)
   })

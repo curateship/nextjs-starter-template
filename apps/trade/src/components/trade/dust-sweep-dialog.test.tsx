@@ -4,7 +4,7 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { DustSweepDialog } from "@/components/trade/dust-sweep-dialog"
+import { DustSweepView } from "@/components/trade/dust-sweep-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   loadDustSweepPreview,
@@ -17,6 +17,11 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 vi.mock("@/lib/api/trade/dust-sweep", () => ({
   loadDustSweepPreview: vi.fn(),
   sweepDustCoinApi: vi.fn(),
+}))
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
 }))
 vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: vi.fn(),
@@ -103,7 +108,7 @@ async function open(onSwept = vi.fn()) {
   await act(async () =>
     root.render(
       <TooltipProvider>
-        <DustSweepDialog
+        <DustSweepView
           wallet={wallet}
           markets={markets}
           onClose={() => {}}
@@ -118,9 +123,10 @@ async function open(onSwept = vi.fn()) {
 }
 
 function sweepButton() {
-  return [...document.body.querySelectorAll<HTMLElement>("button")].find(
-    (button) => button.textContent?.startsWith("Sweep ")
-  )
+  // The last one: the back arrow is named "Sweep leftovers" too.
+  return [...document.body.querySelectorAll<HTMLElement>("button")]
+    .filter((button) => button.textContent?.startsWith("Sweep "))
+    .at(-1)
 }
 
 it("lists each leftover and offers to sweep only the ones that pass", async () => {
@@ -157,6 +163,10 @@ it("sends nothing while real money is off and says why", async () => {
   vi.mocked(loadDustSweepPreview).mockResolvedValue({ ...preview, realMoneyOn: false })
   await open()
   expect(document.body.textContent).toContain("Real-money trading is switched off")
+  expect(
+    document.querySelector('a[href="/admin/settings/trading-engine"]')
+      ?.textContent
+  ).toBe("Settings, Trading engine")
   await act(async () => sweepButton()?.click())
   expect(sweepDustCoinApi).not.toHaveBeenCalled()
   expect(showErrorToast).toHaveBeenCalledWith(

@@ -12,7 +12,7 @@ import type { AskAi } from "@/server/travel/ai"
 import { loadCalendarFeed, makeCalendarLink } from "@/server/travel/calendar"
 import { listRepeatVisits } from "@/server/travel/repeat-visits"
 import { binRepeat, createRepeat, setRepeatDays, updateRepeat } from "@/server/travel/repeats"
-import { addGoAgainToTrip, listGoAgain } from "@/server/travel/saved-places"
+import { addGoAgainToTrip } from "@/server/travel/saved-places"
 import { travelTrips } from "@/server/travel/schema"
 import { loadVisitedPins } from "@/server/travel/trip-admin"
 import { draftTripPlan, fillTripDay, suggestTripIdeas } from "@/server/travel/trip-draft"
@@ -214,7 +214,7 @@ describe("places been to, a repeat once", () => {
 
   it("is in Go again once ticked, and is copied to a trip as a card", async () => {
     const id = await make({ place: GYM, goAgain: true })
-    expect(await listGoAgain(anna.id, database)).toMatchObject([{ id, title: "Gym", tripName: "Canada" }])
+    expect((await listRepeatVisits(anna.id, database)).map(({ id: visit, goAgain }) => ({ visit, goAgain }))).toEqual([{ visit: id, goAgain: true }])
     const later = await elsewhere()
     await addGoAgainToTrip(anna.id, { tripId: later, activityId: id, day: 2 }, database)
     expect((await loadTripPage(anna.id, later, database)).activities).toMatchObject([{ title: "Gym", day: 2, place: GYM }])

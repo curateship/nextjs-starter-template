@@ -1,7 +1,6 @@
 import * as React from "react"
 import {
   ArchiveIcon,
-  ChevronDownIcon,
   CreditCardIcon,
   EllipsisVerticalIcon,
   InfoIcon,
@@ -12,6 +11,7 @@ import {
   ListXIcon,
 } from "lucide-react"
 
+import { DropdownView } from "@/components/trade/dropdown-view"
 import { KeyPermissionNotice } from "@/components/trade/key-permission-notice"
 import { PanelPlaceholder } from "@/components/trade/panel-placeholder"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -20,28 +20,13 @@ import { TradeBadge } from "@/components/trade/trade-badge"
 import type { useTradeAccount } from "@/components/trade/use-trade-account"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { SlideBar } from "@/components/shared/notes/side-rows"
 import { focusRingInset } from "@/lib/layout/focus-ring"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   DashboardCardTab,
   DashboardCardTabsHeader,
 } from "@/components/shared/dashboard-card-header"
 import { LoadingRow } from "@/components/ui/loading-row"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import {
@@ -78,9 +63,9 @@ import {
 import { cn } from "@/lib/utils"
 
 /**
- * The chart header's wallet picker and its management popover. Purely a view:
- * the state comes from the one `useTradeAccount` the workspace owns, and the
- * add, details and edit windows belong to the workspace too.
+ * The list of wallets and one wallet's details, as `wallet-menu.tsx` shows them
+ * inside the middle header's ⋮. Purely views: the state comes from the one
+ * `useTradeAccount` the workspace owns.
  */
 
 export function KindBadge({ wallet }: { wallet: TradeWallet }) {
@@ -290,8 +275,11 @@ function ActiveWalletRow({
   summary,
   selected,
   onSelect,
+  cameFrom = false,
   onOpenDetails,
 }: {
+  /** This wallet's details were just left, so its ⋮ gets the keyboard back. */
+  cameFrom?: boolean
   usingCache?: boolean
   wallet: TradeWallet
   summary: WalletAccountSummary | null
@@ -356,14 +344,15 @@ function ActiveWalletRow({
           size="icon-sm"
           variant="ghost"
           aria-label={`Open ${wallet.label} wallet details`}
+          autoFocus={cameFrom}
           onClick={onOpenDetails}
         >
           <EllipsisVerticalIcon className="size-4" />
         </Button>
       </DisabledReason>
       {/* A safe key says nothing on a row; only a key that can withdraw
-          money, or one nobody could check, speaks up here. The wallet window
-          states the safe answer. */}
+          money, or one nobody could check, speaks up here. The wallet's
+          details state the safe answer. */}
       <KeyPermissionNotice
         wallet={wallet}
         sayWhenSafe={false}
@@ -378,8 +367,11 @@ function WalletCard({
   usingCache = false,
   summary,
   active,
+  cameFrom = false,
   onOpenDetails,
 }: {
+  /** This wallet's details were just left, so its ⋮ gets the keyboard back. */
+  cameFrom?: boolean
   usingCache?: boolean
   wallet: TradeWallet
   summary: WalletAccountSummary | null
@@ -415,14 +407,15 @@ function WalletCard({
           size="icon-sm"
           variant="ghost"
           aria-label={`Open ${wallet.label} wallet details`}
+          autoFocus={cameFrom}
           onClick={onOpenDetails}
         >
           <EllipsisVerticalIcon className="size-4" />
         </Button>
       </DisabledReason>
       {/* A safe key says nothing on a row; only a key that can withdraw
-          money, or one nobody could check, speaks up here. The wallet window
-          states the safe answer. */}
+          money, or one nobody could check, speaks up here. The wallet's
+          details state the safe answer. */}
       <KeyPermissionNotice
         wallet={wallet}
         sayWhenSafe={false}
@@ -437,9 +430,12 @@ export function ActiveWalletsView({
   usingCache = false,
   summaryOf,
   activeWalletId,
+  cameFrom = null,
   onUseWallet,
   onOpenWalletDetails,
 }: {
+  /** The wallet whose details were just left. */
+  cameFrom?: string | null
   usingCache?: boolean
   wallets: TradeWallet[]
   summaryOf: (walletId: string) => WalletAccountSummary | null
@@ -456,6 +452,7 @@ export function ActiveWalletsView({
           wallet={wallet}
           summary={summaryOf(wallet.id)}
           selected={wallet.id === activeWalletId}
+          cameFrom={wallet.id === cameFrom}
           onSelect={() => onUseWallet(wallet.id)}
           onOpenDetails={() => onOpenWalletDetails(wallet)}
         />
@@ -469,8 +466,11 @@ export function AllWalletsView({
   usingCache = false,
   summaryOf,
   activeWalletId,
+  cameFrom = null,
   onOpenWalletDetails,
 }: {
+  /** The wallet whose details were just left. */
+  cameFrom?: string | null
   usingCache?: boolean
   wallets: TradeWallet[]
   summaryOf: (walletId: string) => WalletAccountSummary | null
@@ -496,6 +496,7 @@ export function AllWalletsView({
             wallet={wallet}
             summary={summaryOf(wallet.id)}
             active={wallet.id === activeWalletId}
+            cameFrom={wallet.id === cameFrom}
             onOpenDetails={() => onOpenWalletDetails(wallet)}
           />
         ))}
@@ -503,328 +504,220 @@ export function AllWalletsView({
   )
 }
 
-export function WalletDetailsDialog({
+/** One wallet's figures, with the buttons that open its other views. */
+export function WalletDetailsView({
   wallet,
   summary,
   positions,
   fallbackMarks,
-  onClose,
-  onOpenWallet,
-  onFlattenWallet,
+  onBack,
+  onEdit,
+  onEmpty,
   onSweepLeftovers,
   onRetry,
-  walletButtonRef,
 }: {
-  wallet: TradeWallet | null
+  wallet: TradeWallet
   summary: WalletAccountSummary | null
   positions: readonly TradePosition[]
   fallbackMarks: ReadonlyMap<string, number>
-  onClose: () => void
-  onOpenWallet: (wallet: TradeWallet) => void
-  onFlattenWallet: (wallet: TradeWallet) => void
-  onSweepLeftovers: (wallet: TradeWallet) => void
+  onBack: () => void
+  onEdit: () => void
+  onEmpty: () => void
+  onSweepLeftovers: () => void
   onRetry: () => void
-  walletButtonRef?: React.RefObject<HTMLButtonElement | null>
 }) {
-  const donePressed = React.useRef(false)
-  const walletPositions = wallet
-    ? positions.filter((position) => position.walletId === wallet.id)
-    : []
+  const walletPositions = positions.filter(
+    (position) => position.walletId === wallet.id
+  )
   const marks = useLiveMarks(
     walletPositions.map((position) => position.marketKey)
   )
-  const marginHealth = wallet
-    ? walletMarginHealth(walletPositions, marks, fallbackMarks, wallet.id)
-    : null
-  if (!wallet) return null
+  const marginHealth = walletMarginHealth(
+    walletPositions,
+    marks,
+    fallbackMarks,
+    wallet.id
+  )
 
   const state = walletRowState(summary)
   const { figures, inactive, refusal, unread } = state
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        variant="admin"
-        className="sm:max-w-lg"
-        onCloseAutoFocus={(event) => {
-          if (donePressed.current && walletButtonRef?.current) {
-            event.preventDefault()
-            walletButtonRef.current.focus()
-          }
-          donePressed.current = false
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <span className="truncate">{wallet.label}</span>
-            <WalletStatusDot state={state} />
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {state.status}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <Card size="sm">
-            <CardContent className="grid gap-4">
-              <p className="text-sm text-muted-foreground">
-                {walletPositionModeLabel(wallet.positionMode)}
-              </p>
-              <KeyPermissionNotice wallet={wallet} />
-              {wallet.status === "active" ? (
-                <KeyExpiryNotice wallet={wallet} />
-              ) : null}
-              {figures?.feeCoin?.warning ? (
-                <p
-                  className={cn(
-                    "rounded-md px-2.5 py-1.5 text-xs",
-                    WARNING_SURFACE
-                  )}
-                >
-                  {figures.feeCoin.warning}
-                </p>
-              ) : null}
-              {figures ? (
-                <div className="grid gap-2">
-                  <FigureRow label="Free">
-                    <span className="font-mono tabular-nums">
-                      {formatUsd(figures.free)}
-                    </span>
-                  </FigureRow>
-                  <FigureRow label="In trades">
-                    <span className="font-mono tabular-nums">
-                      {formatUsd(figures.inTrades)}
-                    </span>
-                  </FigureRow>
-                  {figures.feeCoin ? (
-                    // A chain wallet pays its own fees in a coin, so the
-                    // amount kept for them is a figure of its own.
-                    <FigureRow label={`${figures.feeCoin.symbol} for fees`}>
-                      <span className="font-mono tabular-nums">
-                        {formatSize(figures.feeCoin.amount)}{" "}
-                        {figures.feeCoin.symbol}
-                      </span>
-                    </FigureRow>
-                  ) : null}
-                  <FigureRow label="Margin used">
-                    <span className="font-mono tabular-nums">
-                      {marginHealth ? formatUsd(marginHealth.marginUsed) : "-"}
-                    </span>
-                  </FigureRow>
-                  <FigureRow label="Nearest position">
-                    <span className="text-right font-mono tabular-nums">
-                      {marginHealth?.nearest
-                        ? `${formatAway(marginHealth.nearest.away)} away on ${marketSymbol(marginHealth.nearest.marketKey)}`
-                        : "-"}
-                    </span>
-                  </FigureRow>
-                  <FigureRow label="Open profit">
-                    <SignedUsd
-                      value={figures.openProfit}
-                      className="font-mono"
-                    />
-                  </FigureRow>
-                  <FigureRow
-                    label={
-                      <span className="flex items-center gap-1">
-                        Settled
-                        {figures.unpricedFills ? (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <button
-                                type="button"
-                                aria-label="About settled profit"
-                                className="text-muted-foreground transition-colors hover:text-foreground"
-                              >
-                                <InfoIcon className="size-3" />
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent className="max-w-64">
-                              Settled and Made or lost are short of{" "}
-                              {figures.unpricedFills.toLocaleString()}{" "}
-                              {figures.unpricedFills === 1 ? "trade" : "trades"}{" "}
-                              whose profit the exchange has not stated.
-                            </TooltipContent>
-                          </Tooltip>
-                        ) : null}
-                      </span>
-                    }
-                  >
-                    <SignedUsd value={figures.settled} className="font-mono" />
-                  </FigureRow>
-                  <FigureRow label="Made or lost">
-                    <SignedUsd
-                      value={figures.madeOrLost}
-                      className="font-mono"
-                    />
-                  </FigureRow>
-                </div>
-              ) : inactive ? (
-                <p className="text-sm text-muted-foreground">
-                  This wallet is not switched on. Edit the wallet to make it
-                  active again.
-                </p>
-              ) : unread ? (
-                <p className="text-sm text-muted-foreground">{unread}</p>
-              ) : refusal ? (
-                <p className="text-sm text-muted-foreground">{refusal}</p>
-              ) : (
-                <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-                  <p>
-                    The exchange did not answer for this wallet, so there are no
-                    figures to show. Showing zeros would be making them up.
-                  </p>
-                  <Button size="sm" variant="outline" onClick={onRetry}>
-                    Try again
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </DialogBody>
-        <DialogFooter>
+    <DropdownView
+      title={
+        <span className="flex items-center gap-2">
+          <span className="truncate">{wallet.label}</span>
+          <WalletStatusDot state={state} />
+          <span className="sr-only">{state.status}</span>
+        </span>
+      }
+      label={`Back to wallets from ${wallet.label}. ${state.status}.`}
+      onLeave={onBack}
+      footer={
+        <>
           <Button
             type="button"
             variant="destructive"
             className="mr-auto"
-            onClick={() => {
-              onClose()
-              onFlattenWallet(wallet)
-            }}
+            onClick={onEmpty}
           >
             <ListXIcon className="size-4" />
             Empty wallet
           </Button>
           {sweepDollarCoin(wallet) ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                onClose()
-                onSweepLeftovers(wallet)
-              }}
-            >
+            <Button type="button" variant="outline" onClick={onSweepLeftovers}>
               <BrushCleaningIcon className="size-4" />
               Sweep leftovers
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              onClose()
-              onOpenWallet(wallet)
-            }}
-          >
+          <Button type="button" variant="outline" onClick={onEdit}>
             <SettingsIcon className="size-4" />
             Edit wallet
           </Button>
-          <Button
-            type="button"
-            onClick={() => {
-              donePressed.current = true
-              onClose()
-            }}
-          >
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-type WalletMenuContentProps = {
-  account: ReturnType<typeof useTradeAccount>
-  cacheScope: string
-  onAddWallet: () => void
-  onOpenWalletDetails: (wallet: TradeWallet) => void
-}
-
-type WalletManagementProps = WalletMenuContentProps & {
-  detailsOpen: boolean
-  walletButtonRef?: React.RefObject<HTMLButtonElement | null>
-  /** A line in the phone's market menu, in place of the wallet button. */
-  trigger?: React.ReactElement
-}
-
-export function WalletManagement({
-  walletButtonRef,
-  trigger,
-  ...props
-}: WalletManagementProps) {
-  const [open, setOpen] = React.useState(false)
-  const { account } = props
-  const activeWallet = account.activeWallet
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen && props.detailsOpen) return
-        setOpen(nextOpen)
-      }}
+        </>
+      }
     >
-      {trigger ? (
-        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <p className="text-sm text-muted-foreground">
+        {walletPositionModeLabel(wallet.positionMode)}
+      </p>
+      <KeyPermissionNotice wallet={wallet} />
+      {wallet.status === "active" ? (
+        <KeyExpiryNotice wallet={wallet} />
+      ) : null}
+      {figures?.feeCoin?.warning ? (
+        <p
+          className={cn(
+            "rounded-md px-2.5 py-1.5 text-xs",
+            WARNING_SURFACE
+          )}
+        >
+          {figures.feeCoin.warning}
+        </p>
+      ) : null}
+      {figures ? (
+        <div className="grid gap-2">
+          <FigureRow label="Free">
+            <span className="font-mono tabular-nums">
+              {formatUsd(figures.free)}
+            </span>
+          </FigureRow>
+          <FigureRow label="In trades">
+            <span className="font-mono tabular-nums">
+              {formatUsd(figures.inTrades)}
+            </span>
+          </FigureRow>
+          {figures.feeCoin ? (
+            // A chain wallet pays its own fees in a coin, so the
+            // amount kept for them is a figure of its own.
+            <FigureRow label={`${figures.feeCoin.symbol} for fees`}>
+              <span className="font-mono tabular-nums">
+                {formatSize(figures.feeCoin.amount)}{" "}
+                {figures.feeCoin.symbol}
+              </span>
+            </FigureRow>
+          ) : null}
+          <FigureRow label="Margin used">
+            <span className="font-mono tabular-nums">
+              {marginHealth ? formatUsd(marginHealth.marginUsed) : "-"}
+            </span>
+          </FigureRow>
+          <FigureRow label="Nearest position">
+            <span className="text-right font-mono tabular-nums">
+              {marginHealth?.nearest
+                ? `${formatAway(marginHealth.nearest.away)} away on ${marketSymbol(marginHealth.nearest.marketKey)}`
+                : "-"}
+            </span>
+          </FigureRow>
+          <FigureRow label="Open profit">
+            <SignedUsd
+              value={figures.openProfit}
+              className="font-mono"
+            />
+          </FigureRow>
+          <FigureRow
+            label={
+              <span className="flex items-center gap-1">
+                Settled
+                {figures.unpricedFills ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="About settled profit"
+                        className="text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <InfoIcon className="size-3" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-64">
+                      Settled and Made or lost are short of{" "}
+                      {figures.unpricedFills.toLocaleString()}{" "}
+                      {figures.unpricedFills === 1 ? "trade" : "trades"}{" "}
+                      whose profit the exchange has not stated.
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+              </span>
+            }
+          >
+            <SignedUsd value={figures.settled} className="font-mono" />
+          </FigureRow>
+          <FigureRow label="Made or lost">
+            <SignedUsd
+              value={figures.madeOrLost}
+              className="font-mono"
+            />
+          </FigureRow>
+        </div>
+      ) : inactive ? (
+        <p className="text-sm text-muted-foreground">
+          This wallet is not switched on. Edit the wallet to make it
+          active again.
+        </p>
+      ) : unread ? (
+        <p className="text-sm text-muted-foreground">{unread}</p>
+      ) : refusal ? (
+        <p className="text-sm text-muted-foreground">{refusal}</p>
       ) : (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>
-              <Button
-                ref={walletButtonRef}
-                type="button"
-                variant="ghost"
-                aria-label={
-                  activeWallet
-                    ? `Manage wallets. ${activeWallet.label} is in use.`
-                    : "Manage wallets"
-                }
-                className="max-w-72 min-w-0"
-              >
-                <CreditCardIcon className="size-4" />
-                {/* The wallet's name only (Tyler, 15 Oct 2026: "Show the
-                    wallet name only"). Its money is one press away, in the
-                    menu this button opens. */}
-                <span className="max-w-48 truncate max-sm:sr-only">
-                  {activeWallet?.label ?? "Wallets"}
-                </span>
-                <ChevronDownIcon
-                  className={cn(
-                    "size-4 text-muted-foreground transition-transform max-sm:hidden",
-                    open && "rotate-180"
-                  )}
-                />
-              </Button>
-            </PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Manage wallets</TooltipContent>
-        </Tooltip>
+        <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+          <p>
+            The exchange did not answer for this wallet, so there are no
+            figures to show. Showing zeros would be making them up.
+          </p>
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            Try again
+          </Button>
+        </div>
       )}
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        className="w-[calc(100vw-1rem)] max-w-sm gap-0 overflow-hidden p-0"
-      >
-        <WalletMenuContent
-          {...props}
-          onAddWallet={() => {
-            setOpen(false)
-            props.onAddWallet()
-          }}
-          onOpenWalletDetails={props.onOpenWalletDetails}
-        />
-      </PopoverContent>
-    </Popover>
+    </DropdownView>
   )
 }
+
+/** 320px of wallets, or what a short window leaves under the two header rows. */
+const listHeightClassName =
+  "max-h-[min(20rem,calc(var(--radix-popover-content-available-height,100vh)-7rem))]"
+
+export type WalletTab = "active" | "all" | "inactive"
 
 export function WalletMenuContent({
   account,
   cacheScope,
+  tab,
+  cameFrom = null,
+  onTabChange,
   onAddWallet,
   onOpenWalletDetails,
-}: WalletMenuContentProps) {
-  const [tab, setTab] = React.useState<"active" | "all" | "inactive">("active")
+}: {
+  account: ReturnType<typeof useTradeAccount>
+  cacheScope: string
+  /** Held by the menu, so going back from a wallet lands on the same tab. */
+  tab: WalletTab
+  /** What was just left: a wallet's id, or "add". */
+  cameFrom?: string | null
+  onTabChange: (tab: WalletTab) => void
+  onAddWallet: () => void
+  onOpenWalletDetails: (wallet: TradeWallet) => void
+}) {
   const { wallets, activeWallet, summaryOf, loading, failed, refresh } = account
   const [cached, setCached] = React.useState(
     () => null as ReturnType<typeof readWalletPanelCache>
@@ -854,7 +747,7 @@ export function WalletMenuContent({
   return (
     <Tabs
       value={tab}
-      onValueChange={(value) => setTab(value as "active" | "all" | "inactive")}
+      onValueChange={(value) => onTabChange(value as WalletTab)}
       className="min-w-0 gap-0 overflow-hidden bg-popover"
     >
       <DashboardCardTabsHeader
@@ -866,6 +759,7 @@ export function WalletMenuContent({
                 variant="outline"
                 size="icon"
                 aria-label="Add wallet"
+                autoFocus={cameFrom === "add"}
                 className="bg-muted/60 dark:bg-muted/60"
                 onClick={onAddWallet}
               >
@@ -897,7 +791,7 @@ export function WalletMenuContent({
       ) : null}
 
       <TabsContent value="active" className="min-h-0 flex-1">
-        <ScrollArea className="max-h-80" viewportClassName="max-h-80">
+        <ScrollArea viewportClassName={listHeightClassName}>
           {loading && !usingCache ? (
             <PanelLoading />
           ) : failed && !usingCache ? (
@@ -907,6 +801,7 @@ export function WalletMenuContent({
               wallets={activeWallets}
               summaryOf={shownSummaryOf}
               activeWalletId={shownActiveWalletId}
+              cameFrom={cameFrom}
               usingCache={usingCache}
               onUseWallet={account.switchWallet}
               onOpenWalletDetails={onOpenWalletDetails}
@@ -918,7 +813,7 @@ export function WalletMenuContent({
       </TabsContent>
 
       <TabsContent value="inactive" className="min-h-0 flex-1">
-        <ScrollArea className="max-h-80" viewportClassName="max-h-80">
+        <ScrollArea viewportClassName={listHeightClassName}>
           {loading && !usingCache ? (
             <PanelLoading />
           ) : failed && !usingCache ? (
@@ -929,6 +824,7 @@ export function WalletMenuContent({
               wallets={inactiveWallets}
               summaryOf={shownSummaryOf}
               activeWalletId={null}
+              cameFrom={cameFrom}
               onOpenWalletDetails={onOpenWalletDetails}
             />
           ) : (
@@ -944,7 +840,7 @@ export function WalletMenuContent({
       </TabsContent>
 
       <TabsContent value="all" className="min-h-0 flex-1">
-        <ScrollArea className="max-h-80" viewportClassName="max-h-80">
+        <ScrollArea viewportClassName={listHeightClassName}>
           {loading && !usingCache ? (
             <PanelLoading />
           ) : failed && !usingCache ? (
@@ -955,6 +851,7 @@ export function WalletMenuContent({
               wallets={shownWallets}
               summaryOf={shownSummaryOf}
               activeWalletId={shownActiveWalletId}
+              cameFrom={cameFrom}
               onOpenWalletDetails={onOpenWalletDetails}
             />
           ) : (

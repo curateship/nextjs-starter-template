@@ -70,6 +70,7 @@ export function LineAlertPopover({
   wide,
   autoFocus,
   paused,
+  onResume,
   onOpenChange,
   onSetAlert,
   onSetExtend,
@@ -98,6 +99,8 @@ export function LineAlertPopover({
   autoFocus: boolean
   /** The master switch in Settings is off. */
   paused: boolean
+  /** Switches it back on, for every line. */
+  onResume?: () => void
   onOpenChange: (open: boolean) => void
   onSetAlert: (on: boolean) => void
   /** Draw a trendline on to the right edge, or stop. Never asked of a level. */
@@ -144,6 +147,7 @@ export function LineAlertPopover({
       linePrice={linePrice}
       currentPrice={currentPrice}
       paused={paused}
+      onResume={onResume}
       headerClassName={headerClassName}
       scroll={scroll}
       onSetAlert={onSetAlert}
@@ -229,6 +233,7 @@ function LineAlertBody({
   linePrice,
   currentPrice,
   paused,
+  onResume,
   headerClassName,
   scroll,
   onSetAlert,
@@ -242,6 +247,7 @@ function LineAlertBody({
   linePrice: number | null
   currentPrice: number | null
   paused: boolean
+  onResume?: () => void
   /** Pulls the header's divider out to whichever frame is holding it. */
   headerClassName: string
   /**
@@ -261,6 +267,10 @@ function LineAlertBody({
     retest?: boolean
   }) => void
 }) {
+  /** Boxes holding something that can't be saved keep their card open. */
+  const [badBuffer, setBadBuffer] = React.useState(false)
+  const [badExpiry, setBadExpiry] = React.useState(false)
+  const [openedAt] = React.useState(() => Date.now())
   const armed = drawingAlertArmed(drawing.alert)
   const fired = drawing.alert?.firedAt ?? null
   const firedPrice = drawing.alert?.firedPrice
@@ -281,10 +291,22 @@ function LineAlertBody({
   const fields = (
     <>
       {supportsAlert && paused ? (
-        <p role="status" className="text-xs text-muted-foreground">
-          Paused in Settings. No line alert fires until the Line alerts switch
-          there goes back on.
-        </p>
+        <div className="grid gap-1 rounded-lg border p-2.5">
+          <div className="flex items-center justify-between gap-4">
+            <label htmlFor={`${switchId}-every`} className="text-sm font-medium">
+              Line alerts, every line
+            </label>
+            <Switch
+              id={`${switchId}-every`}
+              checked={false}
+              onCheckedChange={() => onResume?.()}
+            />
+          </div>
+          <p role="status" className="text-xs text-muted-foreground">
+            Paused, so no line alert on this account fires. This switch turns
+            them all back on, not only this one.
+          </p>
+        </div>
       ) : null}
       {supportsAlert ? (
         <div className="flex items-center justify-between gap-4">
@@ -314,35 +336,52 @@ function LineAlertBody({
         </div>
       ) : null}
       {/* Only offered while the alert is on, because that is the record every
-          one of these rules is kept on. Fire on comes first: it decides
+          one of these rules is kept on. What fires it comes first: it decides
           whether the volume condition below it means anything at all. */}
       {supportsAlert && armed && drawing.alert ? (
-        <div className="grid gap-2">
-          <FieldLabel
-            htmlFor={`line-mode-${drawing.id}`}
-            hint="Break then retest watches live prices. The price must pass the break buffer, then return within the buffer from the new side. Crossing back through the line starts over."
-          >
-            Alert mode
-          </FieldLabel>
-          <Select
-            value={drawing.alert.retest ? "retest" : "cross"}
-            onValueChange={(mode) =>
-              onSetRules({
-                retest: mode === "retest",
-                closeInterval: null,
-                volumeMultiple: null,
-              })
-            }
-          >
-            <SelectTrigger id={`line-mode-${drawing.id}`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="cross">Cross the line</SelectItem>
-              <SelectItem value="retest">Break then retest</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <OptionCard
+          id={`line-fires-${drawing.id}`}
+          foldId="line-alert-fires"
+          title="When it fires"
+          summary={drawing.alert.retest ? "Break then retest" : "Cross the line"}
+          problem={badBuffer}
+        >
+          <div className="grid gap-2">
+            <FieldLabel
+              htmlFor={`line-mode-${drawing.id}`}
+              hint="Break then retest watches live prices. The price must pass the break buffer, then return within the buffer from the new side. Crossing back through the line starts over."
+            >
+              Alert mode
+            </FieldLabel>
+            <Select
+              value={drawing.alert.retest ? "retest" : "cross"}
+              onValueChange={(mode) =>
+                onSetRules({
+                  retest: mode === "retest",
+                  closeInterval: null,
+                  volumeMultiple: null,
+                })
+              }
+            >
+              <SelectTrigger id={`line-mode-${drawing.id}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="cross">Cross the line</SelectItem>
+                <SelectItem value="retest">Break then retest</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <BufferField
+            id={bufferId}
+            noun={noun}
+            key={`buffer-${drawing.alert.buffer ?? ""}`}
+            buffer={drawing.alert.buffer}
+            direction={drawing.alert.direction}
+            onSetBuffer={onSetBuffer}
+            onBad={setBadBuffer}
+          />
+        </OptionCard>
       ) : null}
       {supportsAlert && armed && drawing.alert && !drawing.alert.retest ? (
         <CloseRuleCard
@@ -356,25 +395,22 @@ function LineAlertBody({
         />
       ) : null}
       {supportsAlert && armed && drawing.alert ? (
-        <BufferField
-          id={bufferId}
-          noun={noun}
-          // Prefixed, because the field below is keyed the same way and two
-          // siblings both keyed "" is a collision React resolves by drawing
-          // one of them twice.
-          key={`buffer-${drawing.alert.buffer ?? ""}`}
-          buffer={drawing.alert.buffer}
-          direction={drawing.alert.direction}
-          onSetBuffer={onSetBuffer}
-        />
-      ) : null}
-      {supportsAlert && armed && drawing.alert ? (
-        <ExpiryField
-          key={`expiry-${drawing.id}-${drawing.alert.expiresAt ?? "never"}`}
-          id={`line-expiry-${drawing.id}`}
-          drawing={drawing}
-          onSetExpiry={onSetExpiry}
-        />
+        <OptionCard
+          id={`line-expires-${drawing.id}`}
+          foldId="line-alert-expiry"
+          title="Expiry"
+          summary={expiryWords(drawing.alert, openedAt)}
+          defaultOpen={false}
+          problem={badExpiry}
+        >
+          <ExpiryField
+            key={`expiry-${drawing.id}-${drawing.alert.expiresAt ?? "never"}`}
+            id={`line-expiry-${drawing.id}`}
+            drawing={drawing}
+            onSetExpiry={onSetExpiry}
+            onBad={setBadExpiry}
+          />
+        </OptionCard>
       ) : null}
       {/* Only once there is something to say. A line with no alert used to
           carry a sentence explaining what the switch above it would do, which
@@ -388,12 +424,25 @@ function LineAlertBody({
           {`Fired ${formatTimeAgo(new Date(fired))}${firedPrice === undefined ? "" : ` at ${formatPrice(firedPrice)}`}. Switch it on again to watch the ${noun} once more.`}
         </p>
       ) : null}
-      <DescriptionField
-        id={descriptionId}
-        key={`name-${shape.name ?? ""}`}
-        name={shape.name ?? ""}
-        onSetName={onSetName}
-      />
+      <OptionCard
+        id={`line-described-${drawing.id}`}
+        foldId="line-alert-description"
+        title="Description"
+        summary={
+          shape.name ? (
+            <span className="block max-w-28 truncate">{shape.name}</span>
+          ) : (
+            "None"
+          )
+        }
+      >
+        <DescriptionField
+          id={descriptionId}
+          key={`name-${shape.name ?? ""}`}
+          name={shape.name ?? ""}
+          onSetName={onSetName}
+        />
+      </OptionCard>
     </>
   )
 
@@ -424,6 +473,28 @@ function LineAlertBody({
       )}
     </>
   )
+}
+
+/** The Expiry card's answer while it is folded. */
+function expiryWords(
+  alert: NonNullable<Drawing["alert"]>,
+  now: number
+): string {
+  if (alert.expiresAt === undefined) return "Never"
+  if (alert.expiresAtLineEnd) return "At line end"
+  const days = Math.max(
+    0,
+    Math.ceil((alert.expiresAt - now) / DRAWING_EXPIRY_DAY_MS)
+  )
+  return days === 0 ? "Expired" : `In ${days} ${days === 1 ? "day" : "days"}`
+}
+
+/** Tells the card around a box that the box holds something refused. */
+function useReportBad(bad: boolean, onBad: (bad: boolean) => void) {
+  React.useEffect(() => {
+    onBad(bad)
+    return () => onBad(false)
+  }, [bad, onBad])
 }
 
 /**
@@ -494,13 +565,16 @@ function CloseRuleCard({
     alert.volumeMultiple ?? DEFAULT_DRAWING_VOLUME_MULTIPLE
   )
 
+  const [badMultiple, setBadMultiple] = React.useState(false)
   const volumeId = `${id}-volume`
   const multipleId = `${id}-multiple`
 
   return (
     <OptionCard
       id={id}
+      foldId="line-alert-close"
       title="Wait for a close"
+      problem={badMultiple}
       hint={`A finished candle has to close on the far side of the ${noun}, instead of the alert firing the moment the price touches it. A close is what most people mean by a break; firing on the touch means being woken by every wick.`}
       foldWhenOff={false}
       // The card's own answer, so a folded one still says what it will do.
@@ -576,6 +650,7 @@ function CloseRuleCard({
               id={multipleId}
               key={`multiple-${alert.volumeMultiple}`}
               multiple={alert.volumeMultiple}
+              onBad={setBadMultiple}
               onSetMultiple={(multiple) => {
                 if (multiple !== null) setLastMultiple(multiple)
                 onSetRules({
@@ -604,14 +679,17 @@ function MultipleField({
   id,
   multiple,
   onSetMultiple,
+  onBad,
 }: {
   id: string
   multiple: number
   onSetMultiple: (multiple: number | null) => void
+  onBad: (bad: boolean) => void
 }) {
   const [draft, setDraft] = React.useState(String(multiple))
   const typed = readDrawingVolumeMultiple(draft)
   const unreadable = typed === false
+  useReportBad(unreadable, onBad)
 
   const commit = () => {
     if (unreadable) {
@@ -668,6 +746,7 @@ function BufferField({
   buffer,
   direction,
   onSetBuffer,
+  onBad,
 }: {
   id: string
   /** What this drawing is called in a sentence: "line" or "level". */
@@ -676,6 +755,7 @@ function BufferField({
   buffer: number | undefined
   direction: "above" | "below"
   onSetBuffer: (buffer: number | null) => void
+  onBad: (bad: boolean) => void
 }) {
   const saved = buffer ?? null
   const [draft, setDraft] = React.useState(
@@ -683,6 +763,7 @@ function BufferField({
   )
   const typed = readDrawingBuffer(draft)
   const unreadable = typed === false
+  useReportBad(unreadable, onBad)
 
   const commit = () => {
     if (unreadable) {
@@ -769,11 +850,9 @@ function DescriptionField({
 
   return (
     <div className="grid gap-2">
-      <label htmlFor={id} className="text-sm">
-        Description
-      </label>
       <Textarea
         id={id}
+        aria-label="Description"
         rows={1}
         value={draft}
         maxLength={MAX_DRAWING_DESCRIPTION_LENGTH}
@@ -790,10 +869,12 @@ function ExpiryField({
   id,
   drawing,
   onSetExpiry,
+  onBad,
 }: {
   id: string
   drawing: Drawing
   onSetExpiry: (expiry: DrawingExpiry) => Promise<boolean>
+  onBad: (bad: boolean) => void
 }) {
   const expiresAt = drawing.alert?.expiresAt
   const savedMode =
@@ -812,6 +893,7 @@ function ExpiryField({
     savedMode === "days" ? String(remaining) : ""
   )
   const [invalid, setInvalid] = React.useState(false)
+  useReportBad(invalid, onBad)
   const [busy, setBusy] = React.useState(false)
   const save = async (expiry: DrawingExpiry) => {
     setBusy(true)

@@ -100,8 +100,8 @@
   selects, sheets, toasts — used to miss those settings because the variables
   only lived inside the page. ShellLayout now also writes them on the document
   root (`useBorderStyleVars` in `src/components/shell/shell-layout.tsx`), and
-  `src/theme.css` redraws the popover and dropdown hairline from the card
-  border settings the same way it does for modals. A component never copies a
+  `src/theme.css` draws every dropdown's edge, and the cards and buttons in it,
+  in one line, Styling → Modal and popover → Border. A component never copies a
   computed border across by hand.
 
 ## The selected link in the left menu and the top bar

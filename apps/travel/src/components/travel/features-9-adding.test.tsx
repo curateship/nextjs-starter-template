@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AddManyToTrip } from "@/components/travel/add-to-trip"
 import {
-  button, card, click, column, formField, lines, openPanel, press, repeat, screenIs, settle, startPanel, stopPanel, timeRow, type, typeBox, types, type PanelOptions,
+  addNewOn, button, card, choices, click, column, formField, lines, newField, openPanel, press, repeat, screenIs, sendNew, settle, startPanel, stopPanel, timeRow, type, types, type PanelOptions,
 } from "@/components/travel/panel-test-support"
 import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
 import { StartTimeField } from "@/components/travel/start-time-field"
 import { readBooking } from "@/lib/api/travel/booking-email"
 import { makeRepeat } from "@/lib/api/travel/repeats"
-import { addManySavedPlaces } from "@/lib/api/travel/saved-places"
+import { addManyPlaces } from "@/lib/api/travel/saved-places"
 import { loadTrip, makeActivity } from "@/lib/api/travel/trips"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { todayIn } from "@/lib/travel/dates"
@@ -29,7 +29,7 @@ vi.mock("@/lib/api/travel/booking-email", () => ({ readBooking: vi.fn() }))
 vi.mock("@/lib/api/travel/calendar", () => ({}))
 vi.mock("@/lib/api/travel/saved-places", () => ({
   loadSavedPlaces: vi.fn(async () => []),
-  addManySavedPlaces: vi.fn(async () => ({ firstId: "copy", added: 2, already: 0, gone: 0 })),
+  addManyPlaces: vi.fn(async () => ({ firstId: "copy", added: 2, already: 0, gone: 0 })),
 }))
 vi.mock("@/lib/api/travel/services", () => ({ searchPlaces: vi.fn(async () => []) }))
 vi.mock("@/lib/api/travel/types", () => ({}))
@@ -233,24 +233,27 @@ describe('a day\'s "+" and Create and add another (parts 40 and 43)', () => {
 })
 
 describe("on the Board (parts 41, 42 and 46)", () => {
-  it('opens New activity where a card ends from "1h 15m free"', async () => {
+  it('opens the two choices where a card ends from "1h 15m free"', async () => {
     openPanel([card("Tea", 1, { startTime: "09:45", durationMinutes: 30 }), card("Museum", 1, { startTime: "11:30" })])
     await click("More for this trip")
     await click("Hide times")
     await click("1h 15m free. Add an activity at 10:15 AM")
-    expect(formField("time").value).toBe("10:15 AM")
+    expect(choices()!.getAttribute("aria-label")).toBe("Day 1 at 10:15 AM")
+    expect([...choices()!.querySelectorAll("button")].map((each) => each.textContent)).toEqual(["Search your Places", "Add a new one"])
   })
 
-  it("types right on a time, and Enter saves it there", async () => {
+  it("adds a new one on the time clicked, with its type and must do, and leaves the right panel", async () => {
     const now = openPanel([LUNCH])
-    await act(async () => timeRow(2, "8:30 AM").click())
-    await type(typeBox()!, "Walk")
-    await press(typeBox()!, "Enter")
-    await settle()
+    await addNewOn(timeRow(2, "8:30 AM"))
+    expect(document.activeElement).toBe(newField("name"))
+    await type(newField("name")!, "Walk")
+    await act(async () => choices()!.querySelector<HTMLElement>('[role="checkbox"]')!.click())
+    await sendNew()
     expect(made()).toEqual([["Walk", 2, "08:30", null]])
+    expect(vi.mocked(makeActivity).mock.calls[0][0]).toMatchObject({ mustDo: true, typeId: null, nights: null })
     // It isn't opened, which would take the keyboard to its notes.
     expect(now.opened).toEqual([])
-    expect(typeBox()).toBeUndefined()
+    expect(choices()).toBeUndefined()
     // The keyboard is on the next free time, to go on from.
     await settle(40)
     expect(document.activeElement).toBe(timeRow(2, "9:00 AM"))
@@ -258,41 +261,29 @@ describe("on the Board (parts 41, 42 and 46)", () => {
 
   it("reads a time in the name there too", async () => {
     openPanel([LUNCH])
-    await act(async () => timeRow(2, "8:30 AM").click())
-    await type(typeBox()!, "3-5pm Editing")
-    await press(typeBox()!, "Enter")
-    await settle(40)
+    await addNewOn(timeRow(2, "8:30 AM"))
+    await type(newField("name")!, "3-5pm Editing")
+    await sendNew()
     expect(made()).toEqual([["Editing", 2, "15:00", 120]])
   })
 
-  it("makes nothing on Escape, on an empty Enter or on leaving it empty", async () => {
+  it("makes nothing on Escape, which gives the keyboard back to the time, and with no name", async () => {
     openPanel([LUNCH])
-    for (const close of [() => press(typeBox()!, "Escape"), () => press(typeBox()!, "Enter"), () => act(async () => typeBox()!.blur())]) {
-      await act(async () => timeRow(2, "8:30 AM").click())
-      expect(document.activeElement).toBe(typeBox())
-      await close()
-      expect(typeBox()).toBeUndefined()
-    }
+    await addNewOn(timeRow(2, "8:30 AM"))
+    await sendNew()
+    expect(newField("name")!.getAttribute("aria-invalid")).toBe("true")
+    await press(newField("name")!, "Escape")
+    await settle(40)
+    expect(choices()).toBeUndefined()
+    expect(document.activeElement).toBe(timeRow(2, "8:30 AM"))
     expect(makeActivity).not.toHaveBeenCalled()
-  })
-
-  it("keeps a typed name when clicked away from, and More takes it to the whole form", async () => {
-    openPanel([LUNCH])
-    await act(async () => timeRow(2, "8:30 AM").click())
-    await type(typeBox()!, "Walk")
-    await act(async () => typeBox()!.blur())
-    expect(typeBox()!.value).toBe("Walk")
-    await click("More", column(2))
-    expect([formField("title").value, formField("time").value]).toEqual(["Walk", "8:30 AM"])
-    expect(typeBox()).toBeUndefined()
   })
 
   it("opens the whole form for a repeat typed there", async () => {
     openPanel([LUNCH])
-    await act(async () => timeRow(2, "8:30 AM").click())
-    await type(typeBox()!, "every day 3pm Editing")
-    await press(typeBox()!, "Enter")
-    await settle()
+    await addNewOn(timeRow(2, "8:30 AM"))
+    await type(newField("name")!, "every day 3pm Editing")
+    await sendNew()
     expect(document.body.querySelector('[id$="-repeat"]')!.textContent).toBe("Every day")
     expect(formField("time").value).toBe("3:00 PM")
     expect(makeActivity).not.toHaveBeenCalled()
@@ -331,7 +322,7 @@ describe("the other ways to add (parts 44 and 45)", () => {
   it("adds many places from a start time, with the taken ones marked, and no time in Ideas", async () => {
     vi.mocked(loadTrip).mockResolvedValue({ trip: { id: "rome", days: 3, startDate: null, timeZone: null }, activities: [{ ...LUNCH, day: 2 }], repeats: [repeat("Gym")], types } as never)
     const trip = { id: "rome", name: "Rome", days: 3, startDate: null, timeZone: null, status: "planning", archivedAt: null, deletedAt: null }
-    openPanel([], {}, <AddManyToTrip trips={[trip as never]} placeIds={["a", "b"]} onDone={() => {}} />)
+    openPanel([], {}, <AddManyToTrip trips={[trip as never]} places={["a", "b"].map((id) => ({ id, from: "saved", typeId: null, city: null }))} onDone={() => {}} />)
     expect(document.getElementById("add-many-to-trip-time")).toBeNull()
     await choose("add-many-to-trip-day", "Day 2")
     const box = document.getElementById("add-many-to-trip-time") as HTMLInputElement
@@ -340,7 +331,11 @@ describe("the other ways to add (parts 44 and 45)", () => {
     expect(rows()[10]).toBe("1:00 PMtaken")
     await act(async () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')][2].click())
     await click("Add to trip")
-    expect(addManySavedPlaces).toHaveBeenCalledWith("rome", ["a", "b"], { day: 2, startTime: "09:00" })
+    expect(addManyPlaces).toHaveBeenCalledWith(
+      "rome",
+      [{ id: "a", from: "saved", startTime: "09:00", nights: null }, { id: "b", from: "saved", startTime: "10:00", nights: null }],
+      { day: 2, mustDo: false, city: null }
+    )
   })
 
   it("says what a pasted booking overlaps, before it is made", async () => {
@@ -363,7 +358,7 @@ describe("the other ways to add (parts 44 and 45)", () => {
 it("the times stay plain with no signal: no box, no menu and no button on the free line", async () => {
   openPanel([card("Tea", 1, { startTime: "09:45", durationMinutes: 30 }), card("Museum", 1, { startTime: "11:30" })], { value: { readOnly: true } })
   await act(async () => timeRow(2, "8:30 AM").click())
-  expect(typeBox()).toBeUndefined()
+  expect(choices()).toBeUndefined()
   await click("More for this trip")
   await click("Hide times")
   expect(lines(1)).toEqual(["Tea", "Museum"])

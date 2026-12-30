@@ -106,7 +106,8 @@ All of them are in `src/components/shared/`.
 - **`SidePanelCollapseButton`, in `three-panels.tsx`.** The collapse button at
   a side panel header's outer edge (the Admin 3 panel design; Tyler, 7 Nov
   2026: "add a collasible icon here to collapse the left panel"). Put it
-  first in the left header and last in the right one. It shuts the panel the
+  first in the left header and last in the right one, after the icon that folds
+  every section (`RecordCollapseAllButton`, `collapse-all.tsx`). It shuts the panel the
   way a double-click on blank space does. It draws nothing under 1280px,
   where one panel shows at a time.
 - **`SideTogglesProvider`, in `three-panels.tsx`.** For an app whose screen

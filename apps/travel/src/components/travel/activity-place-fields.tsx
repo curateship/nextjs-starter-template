@@ -2,6 +2,7 @@ import * as React from "react"
 import { ClockIcon, MapIcon, TriangleAlertIcon } from "lucide-react"
 
 import { useBoardActions } from "@/components/travel/board-actions"
+import { useAskToCopy } from "@/components/travel/copy-question"
 import { HoursList, PlaceLines } from "@/components/travel/place-lines"
 import { LinkField, MapsLinkField, PhoneField } from "@/components/travel/place-link-fields"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
@@ -78,6 +79,7 @@ export function ActivityPlaceFields({ activity }: { activity: DrawnCard }) {
   const { page, refresh } = useTrip()
   const [save] = useSaveActivity(activity.id)
   const { fillFromLink, fillPhoto } = useCardSaving(activity.id)
+  const ask = useAskToCopy()
   const [editingHours, setEditingHours] = React.useState(false)
   const idBase = `activity-${activity.id}`
   const date = activity.day === null ? null : dateOfDay(page.trip.startDate, activity.day)
@@ -99,7 +101,8 @@ export function ActivityPlaceFields({ activity }: { activity: DrawnCard }) {
         <MapsLinkField
           id={`${idBase}-maps-link`}
           fill={async (link) => {
-            const { missing } = await fillFromLink(link)
+            const { missing, inPlaces } = await fillFromLink(link)
+            ask(activity.id, inPlaces)
             await refresh()
             return missing
           }}
@@ -124,6 +127,7 @@ export function ActivityPlaceFields({ activity }: { activity: DrawnCard }) {
               const fromGoogle = details.place.placeId !== null
               void save({
                 place: details.place.name || details.place.address ? details.place : null,
+                foundCity: details.city,
                 ...(fromGoogle
                   ? {
                       openingHours: details.openingHours,

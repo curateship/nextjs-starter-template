@@ -135,12 +135,14 @@ export const TYPE_ICON_LABEL: Record<TypeIcon, string> = {
   cake: "Cake",
 }
 
-export type BuiltinType = "flight" | "hotel" | "food" | "sight" | "transport" | "work" | "other"
+export type BuiltinType = "flight" | "hotel" | "food" | "cafe" | "sight" | "transport" | "work" | "other"
 
 export const DEFAULT_TYPES: readonly { builtin: BuiltinType; name: string; icon: TypeIcon; color: TypeColor }[] = [
   { builtin: "flight", name: "Flight", icon: "plane", color: "blue" },
   { builtin: "hotel", name: "Hotel", icon: "bed", color: "violet" },
-  { builtin: "food", name: "Food", icon: "utensils", color: "orange" },
+  // Stored as "food" and called Restaurant (Travel features 11, part 4; Tyler, 29 Dec 2026: "Restaurant everywhere").
+  { builtin: "food", name: "Restaurant", icon: "utensils", color: "orange" },
+  { builtin: "cafe", name: "Cafe", icon: "coffee", color: "amber" },
   { builtin: "sight", name: "Sight", icon: "landmark", color: "green" },
   { builtin: "transport", name: "Transport", icon: "train", color: "teal" },
   { builtin: "work", name: "Work", icon: "briefcase", color: "pink" },
@@ -157,6 +159,9 @@ export type ActivityType = {
 }
 
 export const MAX_TYPES = 30
+
+/** Somewhere to eat or drink, which has a menu and may be shut on a holiday. */
+export const isEatery = (builtin: BuiltinType | null | undefined) => builtin === "food" || builtin === "cafe"
 
 export function readTypeIcon(value: string): TypeIcon {
   return (TYPE_ICONS as readonly string[]).includes(value) ? (value as TypeIcon) : "map-pin"

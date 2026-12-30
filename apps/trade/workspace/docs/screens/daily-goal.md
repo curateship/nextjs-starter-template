@@ -9,7 +9,10 @@ rather than as a number typed again every time the account grows.
 
 ## Setting it
 
-Settings → Goals. One switch, one choice, one number.
+From its own button in the header, or in Settings → Goals. One switch, one
+choice, one number, and both places always show the same goal, because both
+read one copy (`use-goal.ts`). It saves itself half a second after the last
+change (Tyler, 30 Dec 2026).
 
 - **A percent of all my wallets.** 0.1 means a tenth of one percent. Wallets
   worth $25,000 make today's target $25.
@@ -43,15 +46,17 @@ room it took.
   offers Try again, so their age is never hidden.
 - **The member and admin headers always show the goal control.** Before the
   first answer it says "Set goal" while loading. When the goal is switched off,
-  opening it points to Settings → Goals instead of hiding the control.
+  opening it shows the switch, percent or dollars, and the amount. The wallets
+  are asked what they are worth then, and not before.
 - Its place in the row is set in Settings → Top right menu, where it can be
   dragged or hidden like any other button.
 
-Clicking it opens a panel holding today's target and where it came from, money
+With a goal set, clicking it opens a dropdown holding today's target and where it came from, money
 made today, what is still to go, what the open positions are up or down, and
 any exchange that did not answer. What the open positions are up or down wears
-the same green and red as every other figure of money. One link from there
-opens P&L.
+the same green and red as every other figure of money. Under the figures, the
+goal's settings are a card that folds. It starts open when there was no goal, so
+it does not shut while the goal is being set.
 
 ## What counts as money made
 

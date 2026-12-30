@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { useAskToCopy } from "@/components/travel/copy-question"
 import { useTrip } from "@/components/travel/trip-context"
 import { useDayPlan } from "@/components/travel/use-day-plan"
 import { useTripAction } from "@/components/travel/use-trip-action"
@@ -14,7 +15,7 @@ import {
   saveCardTimes,
   splitTripActivity,
 } from "@/lib/api/travel/days"
-import { saveManyAsPlaces } from "@/lib/api/travel/saved-places"
+import { saveManyAsPlaces, takeOffTrip } from "@/lib/api/travel/saved-places"
 import { binActivityList, markActivityListDone, placeActivity, saveActivity, type Activity } from "@/lib/api/travel/trips"
 import { boardColumns } from "@/lib/travel/board"
 import { timeOfMinutes } from "@/lib/travel/day-hours"
@@ -30,8 +31,9 @@ import type { SplitActivityInput } from "@/lib/travel/schemas"
  * the success toasts go, Undo bars included).
  */
 export function useBoardActions() {
-  const { page, refresh, openActivity, openActivityId } = useTrip()
+  const { page, places, refresh, list, openActivity, openActivityId } = useTrip()
   const [run, busy] = useTripAction(getTravelErrorMessage)
+  const ask = useAskToCopy()
   const plan = useDayPlan()
   const tripId = page.trip.id
 
@@ -45,14 +47,16 @@ export function useBoardActions() {
     [refresh, run]
   )
 
-  /** The card after this one on the board, to open once it goes, so the right panel is never left empty. */
+  /** When the open card goes, the one after it on the board, to open so the right panel is never left empty. */
   const nextAfter = React.useCallback(
     (ids: string[]) => {
+      // A list of places opens its own first one.
+      if (list?.key || !openActivityId || !ids.includes(openActivityId)) return undefined
       const order = [...boardColumns(page.trip.days, page.activities).values()].flat().map((activity) => activity.id)
       const at = Math.max(...ids.map((id) => order.indexOf(id)))
       return order.slice(at + 1).find((id) => !ids.includes(id)) ?? order.find((id) => !ids.includes(id))
     },
-    [page.activities, page.trip.days]
+    [list?.key, openActivityId, page.activities, page.trip.days]
   )
 
   return {
@@ -73,7 +77,7 @@ export function useBoardActions() {
     moveMany: (ids: string[], day: number | null) =>
       apply(() => moveManyActivities(ids, day)),
     remove: async (ids: string[]) => {
-      const next = openActivityId && ids.includes(openActivityId) ? nextAfter(ids) : undefined
+      const next = nextAfter(ids)
       const ok = await apply(() => binActivityList(ids))
       if (ok && next) openActivity(next)
       return ok
@@ -108,10 +112,21 @@ export function useBoardActions() {
         await refresh()
       })
     },
-    /** Save to saved places, for one card or every ticked one (Travel features 6, part 8). */
+    /** Take it off the trip: into Places if it isn't there, and off to the trip's bin (Travel features 11, part 14). */
+    takeOff: async (activity: Activity) => {
+      const next = nextAfter([activity.id])
+      const ok = await apply(() => takeOffTrip(activity.id, activity.day === null ? null : places.cities.ofDay[activity.day - 1]))
+      if (ok && next) openActivity(next)
+      return ok
+    },
+    /** Save to Places, for one card or every ticked one (Travel features 6, part 8). */
     savePlaces: (ids: string[]) =>
       run(async () => {
-        await saveManyAsPlaces(ids)
+        const cities = page.activities.flatMap(({ id, day }) => {
+          const city = ids.includes(id) && day !== null ? places.cities.ofDay[day - 1] : null
+          return city ? [[id, city] as const] : []
+        })
+        await saveManyAsPlaces(ids, Object.fromEntries(cities))
         await refresh()
       }),
     /** Done, Must do, the lock, the name and the times are plain field changes, just saved. */
@@ -128,7 +143,8 @@ export function useBoardActions() {
       }
     ) =>
       run(async () => {
-        await saveActivity({ activityId: activity.id, ...patch })
+        const answer = await saveActivity({ activityId: activity.id, ...patch })
+        ask(activity.id, answer?.inPlaces)
         await refresh()
       }),
   }

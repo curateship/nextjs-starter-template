@@ -1,29 +1,12 @@
 import * as React from "react"
+import { Link } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { DropdownView } from "@/components/trade/dropdown-view"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import {
   loadDustSweepPreview,
   sweepDustCoinApi,
@@ -58,61 +41,22 @@ type Answer = Exclude<Preview, { status: "loading" }> & { asked: string }
  * Sweep leftovers: the small coin balances in a Solana or BNB Chain wallet,
  * swapped back into its dollar coin. `workspace/docs/wallets/dust-sweeper.md`.
  *
- * The window is the preview and the confirm in one. It lists every leftover
+ * The view is the preview and the confirm in one. It lists every leftover
  * with its worth, the fee and what comes back, then sweeps the ones marked to
- * go one at a time, each row saying how it went as soon as it is done.
+ * go one at a time, each row saying how it went as soon as it is done. It
+ * cannot be left while a sweep runs, so its results are seen.
  */
-export function DustSweepDialog({
+export function DustSweepView({
   wallet,
   markets,
   onClose,
   onSwept,
-}: {
-  /** Null keeps the window closed. */
-  wallet: TradeWallet | null
-  markets: ReadonlyMap<string, MarketRow>
-  onClose: () => void
-  /** After a sweep that sold anything, so the wallet's figures reload. */
-  onSwept: () => void
-}) {
-  // A sweep under way finishes in the window that started it, so its
-  // results are seen. The window's own buttons are held the same way.
-  const sweeping = React.useRef(false)
-  return (
-    <Dialog
-      open={wallet !== null}
-      onOpenChange={(open) => {
-        if (!open && !sweeping.current) onClose()
-      }}
-    >
-      {wallet ? (
-        <SweepContent
-          key={wallet.id}
-          wallet={wallet}
-          markets={markets}
-          onClose={onClose}
-          onSwept={onSwept}
-          onBusyChange={(busy) => {
-            sweeping.current = busy
-          }}
-        />
-      ) : null}
-    </Dialog>
-  )
-}
-
-function SweepContent({
-  wallet,
-  markets,
-  onClose,
-  onSwept,
-  onBusyChange,
 }: {
   wallet: TradeWallet
   markets: ReadonlyMap<string, MarketRow>
   onClose: () => void
+  /** After a sweep that sold anything, so the wallet's figures reload. */
   onSwept: () => void
-  onBusyChange: (busy: boolean) => void
 }) {
   const [limitUsd, setLimitUsd] = React.useState(DEFAULT_LEFTOVER_LIMIT_USD)
   const [answer, setAnswer] = React.useState<Answer | null>(null)
@@ -176,7 +120,6 @@ function SweepContent({
       return
     }
     setPhase("sweeping")
-    onBusyChange(true)
     let sold = false
     // One at a time, in the order shown. Each coin's answer lands on its row
     // before the next coin is asked, and a refusal never stops the rest.
@@ -202,109 +145,19 @@ function SweepContent({
       setOutcomes((now) => new Map(now).set(row.marketKey, outcome))
     }
     setPhase("done")
-    onBusyChange(false)
     if (sold) onSwept()
   }
 
   const symbolOf = (key: string) => markets.get(key)?.symbol ?? marketSymbol(key)
 
   return (
-    <DialogContent
-      variant="admin"
-      className="sm:max-w-2xl"
-    >
-      <DialogHeader>
-        <DialogTitle>Sweep leftovers</DialogTitle>
-        <DialogDescription>
-          Small balances in {wallet.label} are swapped back into{" "}
-          {data?.dollarCoin ?? "the wallet's dollar coin"}, one coin at a time.
-          A coin is left alone when the fee is more than half of what it is
-          worth.
-        </DialogDescription>
-      </DialogHeader>
-      <DialogBody>
-        <Card size="sm">
-          <CardContent className="grid gap-4">
-            <NumberField
-              id="dust-sweep-limit"
-              label="Leftover limit in dollars"
-              hint="A coin worth less than this counts as a leftover."
-              value={limitUsd}
-              min={1}
-              max={MAX_LEFTOVER_LIMIT_USD}
-              disabled={phase !== "preview"}
-              className="sm:max-w-48"
-              onChange={setLimitUsd}
-            />
-          </CardContent>
-        </Card>
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Leftovers</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            {preview.status === "loading" ? (
-              <LoadingRow label="Quoting each leftover" />
-            ) : preview.status === "error" ? (
-              <ErrorRow
-                message={preview.message}
-                onRetry={() => setAttempt((n) => n + 1)}
-              />
-            ) : rows.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Nothing in this wallet is worth less than{" "}
-                {formatUsd(limitUsd)}, so there is nothing to sweep.
-              </p>
-            ) : (
-              <>
-                {data && !data.realMoneyOn ? (
-                  <p
-                    className={cn(
-                      "rounded-md px-2.5 py-1.5 text-xs",
-                      WARNING_SURFACE
-                    )}
-                  >
-                    Real-money trading is switched off, so nothing will be
-                    sent. Turn it on in Settings to sweep.
-                  </p>
-                ) : null}
-                <ScrollArea className="max-h-80">
-                  <Table containerClassName="overflow-visible">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Coin</TableHead>
-                        <TableHead className="text-right">Worth</TableHead>
-                        <TableHead className="text-right">Fee</TableHead>
-                        <TableHead className="text-right">Back</TableHead>
-                        <TableHead>Result</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((row) => (
-                        <LeftoverLine
-                          key={row.marketKey}
-                          row={row}
-                          symbol={symbolOf(row.marketKey)}
-                          outcome={outcomes.get(row.marketKey)}
-                        />
-                      ))}
-                    </TableBody>
-                  </Table>
-                  <ScrollBar orientation="horizontal" />
-                </ScrollArea>
-                <SweepSummary
-                  rows={rows}
-                  outcomes={outcomes}
-                  dollarCoin={data?.dollarCoin ?? "USDC"}
-                  phase={phase}
-                />
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </DialogBody>
-      <DialogFooter>
-        {phase === "done" ? (
+    <DropdownView
+      title="Sweep leftovers"
+      label={`Back to ${wallet.label} from Sweep leftovers`}
+      busy={busy}
+      onLeave={onClose}
+      footer={
+        phase === "done" ? (
           <Button type="button" onClick={onClose}>
             Done
           </Button>
@@ -327,9 +180,72 @@ function SweepContent({
                   : `Sweep ${toSweep.length} coins`}
             </Button>
           </>
-        )}
-      </DialogFooter>
-    </DialogContent>
+        )
+      }
+    >
+      <p className="text-muted-foreground">
+        Small balances in {wallet.label} are swapped back into{" "}
+        {data?.dollarCoin ?? "the wallet's dollar coin"}, one coin at a time. A
+        coin is left alone when the fee is more than half of what it is worth.
+      </p>
+      <NumberField
+        id="dust-sweep-limit"
+        label="Leftover limit in dollars"
+        hint="A coin worth less than this counts as a leftover."
+        value={limitUsd}
+        min={1}
+        max={MAX_LEFTOVER_LIMIT_USD}
+        disabled={phase !== "preview"}
+        onChange={setLimitUsd}
+      />
+      {preview.status === "loading" ? (
+        <LoadingRow label="Quoting each leftover" />
+      ) : preview.status === "error" ? (
+        <ErrorRow
+          message={preview.message}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      ) : rows.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          Nothing in this wallet is worth less than {formatUsd(limitUsd)}, so
+          there is nothing to sweep.
+        </p>
+      ) : (
+        <>
+          {data && !data.realMoneyOn ? (
+            <p
+              className={cn("rounded-md px-2.5 py-1.5 text-xs", WARNING_SURFACE)}
+            >
+              Real-money trading is switched off, so nothing will be sent. Turn
+              it on in{" "}
+              <Link
+                to="/admin/settings/trading-engine"
+                className="underline underline-offset-2"
+              >
+                Settings, Trading engine
+              </Link>{" "}
+              to sweep.
+            </p>
+          ) : null}
+          <ul className="divide-y rounded-lg border">
+            {rows.map((row) => (
+              <LeftoverLine
+                key={row.marketKey}
+                row={row}
+                symbol={symbolOf(row.marketKey)}
+                outcome={outcomes.get(row.marketKey)}
+              />
+            ))}
+          </ul>
+          <SweepSummary
+            rows={rows}
+            outcomes={outcomes}
+            dollarCoin={data?.dollarCoin ?? "USDC"}
+            phase={phase}
+          />
+        </>
+      )}
+    </DropdownView>
   )
 }
 
@@ -349,21 +265,22 @@ function LeftoverLine({
   outcome: Outcome | undefined
 }) {
   return (
-    <TableRow>
-      <TableCell className="font-medium">{symbol}</TableCell>
-      <TableCell className="text-right font-mono tabular-nums">
-        {money(row.valueUsd)}
-      </TableCell>
-      <TableCell className="text-right font-mono tabular-nums">
-        {money(row.feeUsd)}
-      </TableCell>
-      <TableCell className="text-right font-mono tabular-nums">
-        {money(row.backUsd)}
-      </TableCell>
-      <TableCell className="max-w-64 text-xs whitespace-normal">
-        <ResultText row={row} outcome={outcome} />
-      </TableCell>
-    </TableRow>
+    <li className="grid gap-1 px-3 py-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate font-medium">{symbol}</span>
+        <span className="shrink-0 font-mono tabular-nums">
+          {money(row.valueUsd)}
+        </span>
+      </div>
+      <div className="flex items-start justify-between gap-3 text-xs">
+        <span className="min-w-0">
+          <ResultText row={row} outcome={outcome} />
+        </span>
+        <span className="shrink-0 text-muted-foreground tabular-nums">
+          Fee {money(row.feeUsd)}, back {money(row.backUsd)}
+        </span>
+      </div>
+    </li>
   )
 }
 

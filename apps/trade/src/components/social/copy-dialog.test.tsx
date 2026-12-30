@@ -94,7 +94,6 @@ async function open(value: ViewerRelation) {
           open
           handle="sam"
           relation={value}
-          copy={null}
           onClose={onClose}
           onSaved={onSaved}
         />

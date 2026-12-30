@@ -57,7 +57,7 @@ export const TRAVEL_ERRORS = {
   fillTooManyDays: "AI plans at most 14 days at a time. Untick some first.",
   timeTaken: "Something is on at that time now. Pick another one.",
   fillNothingFitsAnywhere: "None of the AI's ideas fit the free time on those days. Try again in a minute.",
-  tipsNotesFull: "This activity's notes are too long to add tips to. Shorten them, then try again.",
+  tipsNotesFull: "These notes are too long to add tips to. Shorten them, then try again.",
   tipsFailed: "The AI didn't send back tips it could use. Try again in a minute.",
   draftNeedsDestination: "Give the trip a destination first, in Trip settings, so the AI knows where to plan.",
   draftNoEmptyDays: "Every day already has something on it. A drafted plan only fills days with nothing planned.",
@@ -75,6 +75,7 @@ export const TRAVEL_ERRORS = {
   mapsLinkNoPlace: "Google couldn't find a place from that link. Open the place itself in Google Maps and copy its link.",
   tooManyPhotos: "A card can hold at most 30 photos. Remove one to add another.",
   ideasFailed: "The AI didn't send back places it could use. Try again in a minute.",
+  suggestedNoneNew: "You already have every place the AI suggested. Try again for others.",
   ideasNoneNew: "Every place the AI suggested is already on the trip. Try again for others.",
 } as const
 
@@ -118,12 +119,12 @@ export function isAlreadyOnTrip(message: string) {
 
 /** A saved place made or changed into one already kept is refused, naming it (Travel features 7, parts 1 and 3). */
 export function alreadySavedMessage(title: string) {
-  return `${title.slice(0, 200)} is already in Saved places.`
+  return `${title.slice(0, 200)} is already in Places.`
 }
 
 /** The place named in the message `alreadySavedMessage` writes, or null for any other message. */
 export function alreadySavedName(message: string) {
-  return /^([\s\S]{1,200}) is already in Saved places\.$/.exec(message)?.[1] ?? null
+  return /^([\s\S]{1,200}) is already in Places\.$/.exec(message)?.[1] ?? null
 }
 
 /** What a failure with no sentence of the app's own shows. */

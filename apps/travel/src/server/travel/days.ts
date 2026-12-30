@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 
+import { cityRecordOf } from "@/lib/travel/city"
 import { sortColumn } from "@/lib/travel/board"
 import { daysBetween } from "@/lib/travel/dates"
 import { MAX_TRIP_DAYS, partOfTime } from "@/lib/travel/rules"
@@ -313,6 +314,7 @@ export async function splitActivity(userId: string, input: SplitActivityInput, d
       title: activity.title,
       typeId: activity.typeId,
       place: activity.place,
+      ...cityRecordOf(activity),
       openingHours: activity.openingHours,
       website: activity.website,
       menuUrl: activity.menuUrl,

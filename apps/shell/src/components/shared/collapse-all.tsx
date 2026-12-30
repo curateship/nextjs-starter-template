@@ -2,7 +2,7 @@ import * as React from "react"
 import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
 
 /*
  * The shut-every-card button in a side panel's header, and each card's half
@@ -50,44 +50,38 @@ export function useInspectorCollapseAll() {
 }
 
 /**
- * The button itself, for a panel header's `action` slot.
- *
- * Here rather than written out in each panel, so the two panels of the page
- * editor — a block's settings and the page's own — cannot drift into saying
- * different things or wearing different icons for the same press.
+ * The button itself. A record's header draws it through
+ * `RecordCollapseAllButton`; apps' own panels put it in their header themselves.
  */
 export function InspectorCollapseAllButton({
   nextOpen,
   onPress,
   noun = "setting",
+  className,
 }: {
   /** What the next press does, from `useInspectorCollapseAll`. */
   nextOpen: boolean
   onPress: () => void
   /** What the cards are, in its label: "Open every card" on a run's panel. */
   noun?: string
+  className?: string
 }) {
   const label = nextOpen ? `Open every ${noun}` : `Shut every ${noun}`
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-8"
-          aria-label={label}
-          onClick={onPress}
-        >
-          {nextOpen ? (
-            <ChevronsUpDownIcon className="size-4" />
-          ) : (
-            <ChevronsDownUpIcon className="size-4" />
-          )}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={cn("size-8", className)}
+      aria-label={label}
+      onClick={onPress}
+    >
+      {nextOpen ? (
+        <ChevronsUpDownIcon className="size-4" />
+      ) : (
+        <ChevronsDownUpIcon className="size-4" />
+      )}
+    </Button>
   )
 }
 
@@ -106,6 +100,54 @@ export function InspectorCollapseAllProvider({
   )
 }
 
+/** What a record's cards and groups tell its header: which are open. */
+const FoldsContext = React.createContext<{
+  report: (id: string, open: boolean | null) => void
+  nextOpen: boolean | null
+  press: () => void
+} | null>(null)
+
+const nothingReported: ReadonlyMap<string, boolean> = new Map()
+
+/**
+ * A record's own collapse-all: wrap the record in it and put
+ * `RecordCollapseAllButton` in the header, before the button that hides the
+ * panel (Tyler, 30 Dec 2026: "replace it with this collapse and uncollapse all
+ * toggles", of an icon that showed and hid Details). Every `PanelCard` and `PropertyGroup` in it says
+ * whether they are open, so the button always does something: it shuts them
+ * while any is open, and opens them all once none is.
+ */
+export function RecordCollapseAll({ children }: { children: React.ReactNode }) {
+  const { signal, setAll } = useInspectorCollapseAll()
+  const [folds, setFolds] = React.useState(nothingReported)
+  const report = React.useCallback((id: string, open: boolean | null) => {
+    setFolds((current) => {
+      if ((current.get(id) ?? null) === open) return current
+      const next = new Map(current)
+      if (open === null) next.delete(id)
+      else next.set(id, open)
+      return next
+    })
+  }, [])
+  const nextOpen = folds.size === 0 ? null : ![...folds.values()].some(Boolean)
+  const value = React.useMemo(
+    () => ({ report, nextOpen, press: () => setAll(nextOpen ?? true) }),
+    [report, nextOpen, setAll]
+  )
+  return (
+    <FoldsContext.Provider value={value}>
+      <InspectorCollapseAllProvider signal={signal}>{children}</InspectorCollapseAllProvider>
+    </FoldsContext.Provider>
+  )
+}
+
+/** In a record's header, just before the button that hides the panel. Nothing while the record has nothing that folds. */
+export function RecordCollapseAllButton() {
+  const folds = React.useContext(FoldsContext)
+  if (!folds || folds.nextOpen === null) return null
+  return <InspectorCollapseAllButton nextOpen={folds.nextOpen} onPress={folds.press} noun="section" className="-mr-2 shrink-0 rounded-lg" />
+}
+
 /**
  * A card's half of the header's shut-everything button: each new press sets
  * the card open or shut. Acting on it writes the card's own remembered state,
@@ -113,9 +155,15 @@ export function InspectorCollapseAllProvider({
  * each card had been clicked. The ref starts at whatever press the panel is
  * already on, so a card that appears later opens on its own remembered state
  * rather than on a press that happened before it existed. `PanelCard` hears
- * it too.
+ * it too. `open` is what the card tells a `RecordCollapseAll` around it.
  */
-export function useCollapseAllCommand(setOpen: (open: boolean) => void) {
+export function useCollapseAllCommand(setOpen: (open: boolean) => void, open?: boolean) {
+  const id = React.useId()
+  const report = React.useContext(FoldsContext)?.report
+  React.useEffect(() => {
+    if (open !== undefined) report?.(id, open)
+  }, [report, id, open])
+  React.useEffect(() => () => report?.(id, null), [report, id])
   const collapseAll = React.useContext(CollapseAllContext)
   const actedOn = React.useRef(collapseAll?.at ?? 0)
   React.useEffect(() => {

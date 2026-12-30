@@ -4,7 +4,7 @@ A live or practice position can hold up to three Exit targets. Each row
 sets the exact price and dollar amount sold there. The sizes together may cover
 all or part of the position, but never more than the position holds.
 
-The Stop and exit window names its rows Exit 1 to Exit 3. It shows the profit
+The Stop and exit dropdown, beside its button on the position row, names its rows Exit 1 to Exit 3. It shows the profit
 banked by each row and the running dollar coverage at the entry price. The chart draws one green line per target.
 Each line names its sale value and profit. Dragging or removing one line changes
 only that target and keeps the others.
@@ -52,7 +52,7 @@ Measured on the real account on 1 Oct 2026: a LIT position on Lighter holding
 selling 410 coins between them. Why six legs, and the socket that caused it:
 see "A position's legs were read short" in `../protocols/lighter.md`.
 
-The Stop and exit window lists every leg the exchange holds, one row each, so
+Stop and exit lists every leg the exchange holds, one row each, so
 deleting the stray rows and saving clears them in one go.
 
 ## Replacing live targets

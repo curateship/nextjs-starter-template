@@ -1,4 +1,3 @@
-import { BracesIcon, SlidersHorizontalIcon } from "lucide-react"
 import {
   InspectorCard,
   InspectorNote,
@@ -27,7 +26,7 @@ export default function WebhookFields({
 
   return (
     <>
-      <InspectorCard icon={<SlidersHorizontalIcon />} title="Settings">
+      <InspectorCard title="Details">
         <div className="grid gap-2">
           <FieldLabel
             htmlFor={`webhook-${node.id}-url`}
@@ -73,7 +72,7 @@ export default function WebhookFields({
         </InspectorNote>
       </InspectorCard>
 
-      <InspectorCard icon={<BracesIcon />} title="Payload preview">
+      <InspectorCard title="Payload preview">
         <InspectorNote>
           <pre className="font-mono text-[11px] break-all whitespace-pre-wrap text-foreground">
             {JSON.stringify(WEBHOOK_PAYLOAD_PREVIEW, null, 2)}

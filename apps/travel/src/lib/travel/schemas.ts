@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { MAX_COVER_IMAGES } from "@/lib/notes/page-cover"
 import { MAX_TYPES } from "@/lib/travel/activity-types"
+import { citySchema } from "@/lib/travel/city"
 import { MAX_REPEATS, overlapOkSchema } from "@/lib/travel/repeat-rules"
 import {
   CARD_TIME_PATTERN,
@@ -64,6 +65,8 @@ export const createTripSchema = z.object({
   destination: z.string().trim().max(120).nullable().optional(),
   /** The last trip's repeats to bring along (Travel features 9, part 135). */
   repeatIds: z.array(id).max(MAX_REPEATS).optional(),
+  /** Saved places for its Ideas, in the order they are listed there (Travel features 11, part 33). */
+  placeIds: z.array(id).max(500).optional(),
 })
 export type CreateTripInput = z.infer<typeof createTripSchema>
 
@@ -140,6 +143,8 @@ export const createActivitySchema = z.object({
   startTime: startTime.optional(),
   durationMinutes: duration.optional(),
   costCents: money.nullable().optional(),
+  mustDo: z.boolean().optional(),
+  nights: z.number().int().min(1).max(MAX_TRIP_DAYS).nullable().optional(),
 })
 export type CreateActivityInput = z.infer<typeof createActivitySchema>
 
@@ -153,6 +158,8 @@ export const updateActivitySchema = z.object({
   durationMinutes: duration.optional(),
   nights: z.number().int().min(1).max(MAX_TRIP_DAYS).nullable().optional(),
   place: placeSchema.nullable().optional(),
+  /** Google's own city for a place just picked, kept beside it (Travel features 11, part 2). */
+  foundCity: citySchema.nullable().optional(),
   openingHours: openingHoursSchema.nullable().optional(),
   website: webAddress.nullable().optional(),
   menuUrl: webAddress.nullable().optional(),

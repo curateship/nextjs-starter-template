@@ -8,16 +8,15 @@ import { toast } from "sonner"
 import { ActivityCardContent } from "@/components/travel/activity-card"
 import { BinDialog } from "@/components/travel/bin-dialog"
 import GoogleUseSettings from "@/components/travel/google-use-settings"
-import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripNotesList } from "@/components/travel/trip-notes-list"
 import { TripsYearView } from "@/components/travel/trips-year-view"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { editSavedPlace, type SavedPlace } from "@/lib/api/travel/saved-places"
 import { readLink } from "@/lib/api/travel/link-preview"
 import { purgeNote, removeNote, restoreNote } from "@/lib/api/travel/trip-notes"
 import type { Activity, TripListRow, TripNote, TripPage } from "@/lib/api/travel/trips"
+import { NO_CITY } from "@/lib/travel/city"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { DEFAULT_TRIP_HOURS } from "@/lib/travel/rules"
 
@@ -109,6 +108,7 @@ function card(patch: Partial<Activity> = {}): Activity {
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -140,6 +140,7 @@ function tripPage(patch: Partial<TripPage> = {}): TripPage {
       id: "trip-1",
       name: "Tokyo",
       destination: "Tokyo",
+      destinationCountry: null,
       days: 3,
       startDate: null,
       currency: "JPY",
@@ -427,57 +428,5 @@ describe("Google use (part 4)", () => {
     expect(host.textContent).toContain("This month340")
     expect(host.textContent).toContain("Anna")
     expect(host.textContent).toContain("200")
-  })
-})
-
-describe("editing a saved place (part 11)", () => {
-  const place: SavedPlace = {
-    id: "s1",
-    title: "Okutan",
-    typeId: "type-food",
-    place: null,
-    website: null,
-    menuUrl: null,
-    phone: null,
-    been: false,
-    notes: "",
-    photoUrl: null,
-    photoCredit: null,
-    createdAt: "2099-01-01T00:00:00.000Z",
-    deletedAt: null,
-  }
-
-  it("saves a new name after a pause, and refuses an empty one", async () => {
-    const changed: [string, Partial<SavedPlace>][] = []
-    act(() =>
-      root.render(
-        <TooltipProvider>
-          <SavedPlaceEditor place={place} types={types} onChange={(id, change) => changed.push([id, change])} onBack={() => {}} />
-        </TooltipProvider>
-      )
-    )
-    const name = host.querySelector<HTMLInputElement>("#saved-s1-name")!
-    typeInto(name, "Okutan, Nanzen-ji")
-    await settle(800)
-    expect(editSavedPlace).toHaveBeenCalledWith({ savedPlaceId: "s1", title: "Okutan, Nanzen-ji" })
-    expect(changed).toEqual([["s1", { title: "Okutan, Nanzen-ji" }]])
-    typeInto(name, "  ")
-    act(() => name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
-    expect(name.getAttribute("aria-invalid")).toBe("true")
-    expect(editSavedPlace).toHaveBeenCalledTimes(1)
-  })
-
-  it("saves a name still waiting on its pause when the window closes", async () => {
-    act(() =>
-      root.render(
-        <TooltipProvider>
-          <SavedPlaceEditor place={place} types={types} onChange={() => {}} onBack={() => {}} />
-        </TooltipProvider>
-      )
-    )
-    typeInto(host.querySelector<HTMLInputElement>("#saved-s1-name")!, "Okutan tofu")
-    act(() => root.render(<TooltipProvider>{null}</TooltipProvider>))
-    await settle()
-    expect(editSavedPlace).toHaveBeenCalledWith({ savedPlaceId: "s1", title: "Okutan tofu" })
   })
 })

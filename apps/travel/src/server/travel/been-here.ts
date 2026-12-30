@@ -1,11 +1,12 @@
 import { and, eq, isNull, ne } from "drizzle-orm"
 
+import { cityRecordOf, type CityRecord } from "@/lib/travel/city"
 import { dateOfDay } from "@/lib/travel/dates"
 import { samePlace } from "@/lib/travel/same-place"
 import type { Place } from "@/lib/travel/rules"
 import { db, type CustomShellDb } from "@/server/db"
 import { listRepeatVisits } from "@/server/travel/repeat-visits"
-import { travelActivities, travelTrips } from "@/server/travel/schema"
+import { activityCity, travelActivities, travelTrips } from "@/server/travel/schema"
 
 /** A card's place done on another trip (Travel features 3, part 10). */
 export type BeenHere = {
@@ -22,7 +23,7 @@ export type BeenHere = {
   more: number
 }
 
-type Visit = { id: string; title: string; place: Place | null; tripId: string; tripName: string; date: string | null; rating: number | null; at: Date }
+type Visit = CityRecord & { id: string; title: string; place: Place | null; tripId: string; tripName: string; date: string | null; rating: number | null; at: Date }
 
 /**
  * The cards on this trip whose place was marked Done on another of the
@@ -37,7 +38,7 @@ type Visit = { id: string; title: string; place: Place | null; tripId: string; t
 export async function listBeenHere(
   userId: string,
   tripId: string,
-  cards: readonly { id: string; title: string; place: Place | null }[],
+  cards: readonly (CityRecord & { id: string; title: string; place: Place | null })[],
   database: Pick<CustomShellDb, "select"> = db
 ): Promise<BeenHere[]> {
   const placed = cards.filter((card) => card.place?.placeId || card.place?.name)
@@ -47,6 +48,7 @@ export async function listBeenHere(
       id: travelActivities.id,
       title: travelActivities.title,
       place: travelActivities.place,
+      ...activityCity,
       rating: travelActivities.rating,
       day: travelActivities.day,
       at: travelActivities.updatedAt,
@@ -72,6 +74,7 @@ export async function listBeenHere(
       id: row.id,
       title: row.title,
       place: row.place,
+      ...cityRecordOf(row),
       tripId: row.tripId,
       tripName: row.tripName,
       date: row.day === null ? null : dateOfDay(row.startDate, row.day),

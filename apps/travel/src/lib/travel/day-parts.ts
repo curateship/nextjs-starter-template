@@ -43,8 +43,7 @@ function spanOfPart(part: DayPart): Span {
  * The lines a day draws, from the ones it has. Only a folded part leaves its
  * times out. Today lists the ones already gone too, and so does Compact cards
  * (Tyler, 27 Dec 2026: "Why do I have to click on this to open the times", then
- * "why is today col different"). `keep` are times with something being typed on
- * them, which keep their part open.
+ * "why is today col different").
  */
 export function boardRows<T>(
   rows: readonly DayRow<T>[],
@@ -52,13 +51,11 @@ export function boardRows<T>(
     hours,
     taken,
     isFolded,
-    keep = [],
   }: {
     hours: DayHours
     /** The time something is on, for the free time a folded part says. */
     taken: readonly Span[]
     isFolded: (part: DayPart) => boolean
-    keep?: readonly number[]
   }
 ): BoardRow<T>[] {
   return [-1, ...DAY_PARTS.keys()].flatMap((at): BoardRow<T>[] => {
@@ -70,8 +67,7 @@ export function boardRows<T>(
     const { start, end } = spanOfPart(part)
     const inside = { start: Math.max(start, hours.start), end: Math.min(end, hours.end) }
     const free = freeMinutes(taken, { ...inside, gap: hours.gap })
-    // Something being typed keeps its part open, or the words would go out of sight.
-    const folded = isFolded(part) && !times.some((minutes) => keep.includes(minutes))
+    const folded = isFolded(part)
     return [{ kind: "part", part, folded, count, free, firstTime: times[0] ?? null }, ...(folded ? [] : own)]
   })
 }

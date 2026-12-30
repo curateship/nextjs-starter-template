@@ -1,14 +1,13 @@
 import * as React from "react"
-import { EllipsisVerticalIcon } from "lucide-react"
+import { ChevronRightIcon, EllipsisVerticalIcon } from "lucide-react"
 
-import { keepOpenForInnerBoxes } from "@/components/trade/notes/pick-rows"
+import {
+  DropdownViews,
+  DropdownViewsContent,
+} from "@/components/trade/dropdown-view"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+import { PopoverTrigger } from "@/components/ui/popover"
 import {
   Tooltip,
   TooltipContent,
@@ -19,10 +18,9 @@ import { cn } from "@/lib/utils"
 /**
  * One line in the middle panel's ⋮: a picture, a word, and sometimes a quiet
  * detail such as the wallet in use, or chips such as the market's folders. It
- * is the trigger the wallet menu and Close all are handed, so each still opens
- * its own box, unchanged. Rows are 32px, one step tighter than the 36px they
- * were (Tyler, 10 Nov 2026: "Reduce the spacing a bit and give the folders
- * label a chip design").
+ * is also the trigger Close all is handed, which opens its own box. Rows are
+ * 32px, one step tighter than the 36px they were (Tyler, 10 Nov 2026: "Reduce
+ * the spacing a bit and give the folders label a chip design").
  */
 export const MenuRow = React.forwardRef<
   HTMLButtonElement,
@@ -36,8 +34,10 @@ export const MenuRow = React.forwardRef<
      * room for one.
      */
     chips?: readonly string[]
+    /** Opens a view in the same menu, which the arrow at its end says. */
+    opensView?: boolean
   }
->(({ icon, label, detail, chips, className, ...props }, ref) => (
+>(({ icon, label, detail, chips, opensView, className, ...props }, ref) => (
   <button
     ref={ref}
     type="button"
@@ -64,23 +64,66 @@ export const MenuRow = React.forwardRef<
       <span className="min-w-0 flex-1 truncate text-right text-muted-foreground">
         {detail}
       </span>
+    ) : opensView ? (
+      <span className="flex-1" />
+    ) : null}
+    {opensView ? (
+      <ChevronRightIcon
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden
+      />
     ) : null}
   </button>
 ))
 MenuRow.displayName = "MenuRow"
+
+/** A row of the ⋮ that opens a view in the menu's place. */
+export type MiddleMenuView = Pick<
+  React.ComponentProps<typeof MenuRow>,
+  "icon" | "label" | "detail" | "chips"
+> & {
+  id: string
+  /** `onBack` returns to the menu's rows. */
+  content: (onBack: () => void) => React.ReactNode
+}
 
 /**
  * The ⋮ at the end of the dashboard's one middle header (Tyler, 7 Nov 2026:
  * "Move the close all into a 3 dotted dropdown in the middle header", then
  * "Move the wallet into the 3 dotted dropdown"), and since 8 Nov 2026 the
  * market's Folders and Pin to top, from the right panel that went. It is the
- * last thing in the header, as the Admin 3 panel design puts it. A box a row opens stays open
- * over it, so the menu does not close under the wallet list or Close all.
+ * last thing in the header, as the Admin 3 panel design puts it.
+ *
+ * Wallet and Folders open as views in the menu's place, under a back arrow
+ * (Tyler, 30 Dec 2026). Close all still opens its own box over the menu.
+ * The box is one width for the rows and every view, so it never jumps (Tyler,
+ * 30 Dec 2026: "the wallet and folder should keep teh same width").
  */
-export function MiddleMenu({ children }: { children: React.ReactNode }) {
+export function MiddleMenu({
+  views = [],
+  children,
+}: {
+  views?: readonly MiddleMenuView[]
+  children?: React.ReactNode
+}) {
   const [open, setOpen] = React.useState(false)
+  const [viewId, setViewId] = React.useState<string | null>(null)
+  const [cameFrom, setCameFrom] = React.useState<string | null>(null)
+  // Looked up on every render: Folders goes away with the market it is about.
+  const view = views.find((one) => one.id === viewId)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <DropdownViews
+      open={open}
+      onOpenChange={(next) => {
+        // Put back to the rows as it opens, not as it closes, or the rows
+        // would flash while the menu fades out.
+        if (next) {
+          setViewId(null)
+          setCameFrom(null)
+        }
+        setOpen(next)
+      }}
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
@@ -89,7 +132,7 @@ export function MiddleMenu({ children }: { children: React.ReactNode }) {
               variant="ghost"
               size="icon"
               aria-label="More for this dashboard"
-// The panel header nudges a ⋮ into the gaps beside it, so it
+              // The panel header nudges a ⋮ into the gaps beside it, so it
               // sits 24px from the icons before it (`DashboardCardHeader`).
               data-more-button=""
               className={cn("shrink-0 rounded-lg", open && "bg-muted")}
@@ -100,14 +143,35 @@ export function MiddleMenu({ children }: { children: React.ReactNode }) {
         </TooltipTrigger>
         <TooltipContent>Wallet, Folders, Pin to top and Close all</TooltipContent>
       </Tooltip>
-      <PopoverContent
+      <DropdownViewsContent
         align="end"
-        collisionPadding={16}
-        onInteractOutside={keepOpenForInnerBoxes}
-        className="grid w-60 gap-0.5 p-1"
+        aria-label={view?.label ?? "More for this dashboard"}
+        // What a wallet's row needs: any narrower cuts its name to a letter.
+        className="w-96"
       >
-        {children}
-      </PopoverContent>
-    </Popover>
+        {view ? (
+          view.content(() => {
+            setCameFrom(view.id)
+            setViewId(null)
+          })
+        ) : (
+          <div className="grid gap-0.5 p-1">
+            {views.map((one) => (
+              <MenuRow
+                key={one.id}
+                icon={one.icon}
+                label={one.label}
+                detail={one.detail}
+                chips={one.chips}
+                opensView
+                autoFocus={cameFrom === one.id}
+                onClick={() => setViewId(one.id)}
+              />
+            ))}
+            {children}
+          </div>
+        )}
+      </DropdownViewsContent>
+    </DropdownViews>
   )
 }

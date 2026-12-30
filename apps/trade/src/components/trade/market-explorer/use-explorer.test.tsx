@@ -64,6 +64,7 @@ it("releases deselected feeds, excludes them from refreshes and fetches newly en
   }
   const opening: ExplorerOpening = {
     prefs: defaultExplorerPrefs(),
+    minimumVolume: 0,
     availableVenues: [
       { protocol: "aster", protocolLabel: "Aster" },
       { protocol: "phemex", protocolLabel: "Phemex" },

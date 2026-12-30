@@ -2,19 +2,11 @@ import * as React from "react"
 import { CheckIcon, CopyIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 
 import { KeyPermissionNotice } from "@/components/trade/key-permission-notice"
+import { DropdownView } from "@/components/trade/dropdown-view"
+import { OptionCard } from "@/components/trade/option-card"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
@@ -26,6 +18,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { focusRing } from "@/lib/layout/focus-ring"
 import {
   protocolLabel,
   type CredentialForm,
@@ -60,14 +58,14 @@ import {
 import { cn } from "@/lib/utils"
 
 /**
- * The two wallet windows: adding one, and the card-click window that edits,
- * switches to, or deletes one.
+ * The two wallet views that hold typed work: adding a wallet, and editing or
+ * deleting one. Both open inside the wallet dropdown (`wallet-menu.tsx`).
  *
  * The credential is written here and nowhere else — typed into password
- * fields, sent once, never shown back. The edit window's fields are always
+ * fields, sent once, never shown back. The edit view's fields are always
  * empty on open; blank means "keep the one that is stored".
  *
- * Both windows belong to ONE exchange — the dashboard they were opened on.
+ * Both belong to ONE exchange — the dashboard they were opened on.
  * A wallet made here is that exchange's wallet, practice ones included, so
  * it shows up on the page that made it. Which fields a live wallet asks for
  * is the exchange's own answer: each protocol describes its sign-in as data
@@ -83,8 +81,8 @@ const NETWORK_LABELS: Record<NetworkId, string> = {
 
 /**
  * The exchange descriptions, fetched once per page and shared by both
- * windows. Module-level on purpose: the list is fixed at build time, so the
- * second window opening should not ask again.
+ * views. Module-level on purpose: the list is fixed at build time, so the
+ * second one opening should not ask again.
  */
 let protocolsPromise: Promise<ProtocolDescription[]> | null = null
 
@@ -104,26 +102,26 @@ function walletProtocols(): Promise<ProtocolDescription[]> {
   return protocolsPromise
 }
 
-function useWalletProtocols(open: boolean): ProtocolDescription[] | null {
+function useWalletProtocols(wanted: boolean): ProtocolDescription[] | null {
   const [protocols, setProtocols] = React.useState<
     ProtocolDescription[] | null
   >(null)
   React.useEffect(() => {
-    if (!open || protocols) return
+    if (!wanted || protocols) return
     let gone = false
     walletProtocols()
       .then((list) => {
         if (!gone) setProtocols(list)
       })
       .catch(() => {
-        // The window still works for practice wallets; the live pane says the
+        // Practice wallets can still be added; the live pane says the
         // list would not come and the next open retries.
         if (!gone) setProtocols([])
       })
     return () => {
       gone = true
     }
-  }, [open, protocols])
+  }, [wanted, protocols])
   return protocols
 }
 
@@ -231,7 +229,7 @@ function KindChoice({
 
 /**
  * The sign-in fields for one exchange, drawn from its own form. Shared by
- * the add window (all fields) and the edit window (replacement secret only).
+ * Add wallet (all fields) and Edit wallet (the replacement secret only).
  */
 function CredentialInputs({
   form,
@@ -286,20 +284,18 @@ function CredentialInputs({
   )
 }
 
-export function AddWalletDialog({
+export function AddWalletView({
   protocol,
-  open,
   onClose,
   onAdded,
 }: {
   /** The dashboard's exchange — the only one a wallet made here can be on. */
   protocol: ProtocolId
-  open: boolean
   onClose: () => void
   /** The new wallet, already saved — the caller makes it active and refreshes. */
   onAdded: (wallet: TradeWallet) => void
 }) {
-  const protocols = useWalletProtocols(open)
+  const protocols = useWalletProtocols(true)
   const [kind, setKind] = React.useState<WalletKind>("paper")
   const [label, setLabel] = React.useState("Practice")
   const [labelTouched, setLabelTouched] = React.useState(false)
@@ -310,30 +306,12 @@ export function AddWalletDialog({
   const [passphrase, setPassphrase] = React.useState("")
   const [saving, setSaving] = React.useState(false)
   /**
-   * A wallet the exchange just made, already saved. The window then shows
-   * its address to copy instead of closing, because the address is the one
+   * A wallet the exchange just made, already saved. The view then shows
+   * its address to copy instead of going back, because the address is the one
    * thing the person needs next and nowhere else prints it whole.
    */
   const [saved, setSaved] = React.useState<TradeWallet | null>(null)
   const [made, setMade] = React.useState<TradeWallet | null>(null)
-
-  // A fresh window each time it opens, not the leftovers of the last add.
-  const [wasOpen, setWasOpen] = React.useState(open)
-  if (wasOpen !== open) {
-    setWasOpen(open)
-    if (open) {
-      setKind("paper")
-      setLabel("Practice")
-      setLabelTouched(false)
-      setStartingBalance("10000")
-      setNetwork("mainnet")
-      setAddress("")
-      setSecret("")
-      setPassphrase("")
-      setMade(null)
-      setSaved(null)
-    }
-  }
 
   const chosen = (protocols ?? []).find((one) => one.id === protocol) ?? null
   const form = chosen?.credentialForm ?? null
@@ -345,15 +323,13 @@ export function AddWalletDialog({
     if (!labelTouched) setLabel(next === "paper" ? "Practice" : "Real")
   }
 
-  // Once a wallet is made and saved there is nothing left to lose.
   const dirty =
-    made === null &&
-    (labelTouched ||
-      kind !== "paper" ||
-      startingBalance !== "10000" ||
-      address !== "" ||
-      secret !== "" ||
-      passphrase !== "")
+    labelTouched ||
+    kind !== "paper" ||
+    startingBalance !== "10000" ||
+    address !== "" ||
+    secret !== "" ||
+    passphrase !== ""
 
   const balanceNumber = Number(startingBalance)
   const refusal =
@@ -366,7 +342,7 @@ export function AddWalletDialog({
           ? "Enter the cash a practice wallet starts with."
           : null
         : !chosen || !form
-          ? "The exchange list has not loaded. Close the window and try again."
+          ? "The exchange list has not loaded. Go back and open Add wallet again."
           : !new RegExp(form.addressPattern).test(address.trim())
             ? `Enter the ${form.addressLabel.toLowerCase()} the way the exchange shows it.`
             : secret.trim() === ""
@@ -451,264 +427,218 @@ export function AddWalletDialog({
     }
   }
 
-  if (saved)
-    return <SavedWalletDialog wallet={saved} open={open} onClose={onClose} />
+  if (saved) return <SavedWalletView wallet={saved} onClose={onClose} />
 
   if (made) {
     return (
-      <FormDialog open={open} dirty={false} busy={false} onClose={onClose}>
-        {() => (
-          <DialogContent variant="admin" className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Your new {venue} wallet</DialogTitle>
-              <DialogDescription>
-                "{made.label}" is saved. Send the coins you mean to trade to
-                this address. The secret key was made on the server, is stored
-                encrypted, and is never shown.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogBody>
-              <Card size="sm">
-                <CardContent className="grid gap-4">
-                  <KeyPermissionNotice wallet={made} />
-                  <div className="grid gap-2">
-                    <Label htmlFor="wallet-made-address">
-                      {form?.addressLabel ?? "Wallet address"}
-                    </Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="wallet-made-address"
-                        readOnly
-                        value={made.address ?? ""}
-                        className="font-mono"
-                        onFocus={(event) => event.currentTarget.select()}
-                      />
-                      <CopyButton value={made.address ?? ""} what="address" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" onClick={onClose}>
-                Done
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </FormDialog>
+      <DropdownView
+        title={`Your new ${venue} wallet`}
+        onLeave={onClose}
+        footer={
+          <Button type="button" onClick={onClose}>
+            Done
+          </Button>
+        }
+      >
+        <p className="text-muted-foreground">
+          "{made.label}" is saved. Send the coins you mean to trade to this
+          address. The secret key was made on the server, is stored encrypted,
+          and is never shown.
+        </p>
+        <KeyPermissionNotice wallet={made} />
+        <div className="grid gap-2">
+          <Label htmlFor="wallet-made-address">
+            {form?.addressLabel ?? "Wallet address"}
+          </Label>
+          <div className="flex gap-2">
+            <Input
+              id="wallet-made-address"
+              readOnly
+              value={made.address ?? ""}
+              className="font-mono"
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <CopyButton value={made.address ?? ""} what="address" />
+          </div>
+        </div>
+      </DropdownView>
     )
   }
 
   return (
-    <FormDialog open={open} dirty={dirty} busy={saving} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add a wallet</DialogTitle>
-            <DialogDescription>
-              A practice wallet trades pretend cash at {venue} prices. A live
-              one is your own {venue} account.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              void handleAdd()
-            }}
+    <DropdownView
+      title="Add a wallet"
+      dirty={dirty}
+      busy={saving}
+      onLeave={onClose}
+      onSubmit={() => void handleAdd()}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={onClose}
           >
-            <DialogBody>
-              <Card size="sm">
-                <CardContent className="grid gap-4">
-                  <KindChoice venue={venue} kind={kind} onChange={pickKind} />
-                  <div className="grid gap-2">
-                    <Label htmlFor="wallet-label">Name</Label>
-                    <Input
-                      id="wallet-label"
-                      value={label}
-                      maxLength={WALLET_LABEL_MAX}
-                      autoFocus
-                      aria-invalid={label.trim().length === 0 || undefined}
-                      onChange={(event) => {
-                        setLabel(event.target.value)
-                        setLabelTouched(true)
-                      }}
-                    />
-                  </div>
-                  {kind === "paper" ? (
-                    <div className="grid gap-2">
-                      <Label htmlFor="wallet-balance">Starting cash</Label>
-                      <Input
-                        id="wallet-balance"
-                        inputMode="decimal"
-                        value={startingBalance}
-                        aria-invalid={
-                          !(
-                            balanceNumber > 0 &&
-                            balanceNumber <= MAX_STARTING_BALANCE
-                          ) || undefined
-                        }
-                        onChange={(event) =>
-                          setStartingBalance(event.target.value)
-                        }
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        In dollars. It can be changed or reset later.
-                      </p>
-                    </div>
-                  ) : protocols === null ? (
-                    <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
-                      <Loader2Icon
-                        className="size-4 animate-spin"
-                        aria-hidden
-                      />
-                      Asking which exchanges this build carries…
-                    </div>
-                  ) : !chosen || !form ? (
-                    <p className="py-2 text-sm text-muted-foreground">
-                      The exchange list would not load. Close this window and
-                      open it again.
-                    </p>
-                  ) : (
-                    <>
-                      {chosen.networks.length > 1 ? (
-                        <div className="grid gap-2">
-                          <Label htmlFor="wallet-network">Network</Label>
-                          <Select
-                            value={network}
-                            onValueChange={(value) =>
-                              setNetwork(value as NetworkId)
-                            }
-                          >
-                            <SelectTrigger id="wallet-network">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {chosen.networks.map((option) => (
-                                <SelectItem key={option} value={option}>
-                                  {NETWORK_LABELS[option]}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      ) : null}
-                      <div className="grid gap-2">
-                        <Label htmlFor="wallet-address">
-                          {form.addressLabel}
-                        </Label>
-                        <Input
-                          id="wallet-address"
-                          value={address}
-                          placeholder={form.addressHint}
-                          spellCheck={false}
-                          aria-invalid={
-                            (address !== "" &&
-                              !new RegExp(form.addressPattern).test(
-                                address.trim()
-                              )) ||
-                            undefined
-                          }
-                          onChange={(event) => setAddress(event.target.value)}
-                        />
-                      </div>
-                      <CredentialInputs
-                        form={form}
-                        idPrefix="wallet"
-                        secret={secret}
-                        passphrase={passphrase}
-                        onSecret={setSecret}
-                        onPassphrase={setPassphrase}
-                      />
-                      {form.canMakeWallet ? (
-                        // The divider runs edge to edge: pulled out by the
-                        // small card's 12px padding and the inset restored.
-                        <div className="-mx-3 grid gap-2 border-t px-3 pt-4">
-                          <p className="text-xs text-muted-foreground">
-                            Or let Trade make a wallet for you. Only the address
-                            is shown; the secret key is made on the server and
-                            stored encrypted there.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={saving}
-                            onClick={() => void handleMake()}
-                          >
-                            {saving ? (
-                              <Loader2Icon className="size-4 animate-spin" />
-                            ) : null}
-                            Make a new wallet
-                          </Button>
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={requestClose}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? (
-                  <Loader2Icon className="size-4 animate-spin" />
-                ) : null}
-                Add wallet
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            Add wallet
+          </Button>
+        </>
+      }
+    >
+      <p className="text-muted-foreground">
+        A practice wallet trades pretend cash at {venue} prices. A live one is
+        your own {venue} account.
+      </p>
+      <div className="grid gap-4">
+        <KindChoice venue={venue} kind={kind} onChange={pickKind} />
+        <div className="grid gap-2">
+          <Label htmlFor="wallet-label">Name</Label>
+          <Input
+            id="wallet-label"
+            value={label}
+            maxLength={WALLET_LABEL_MAX}
+            autoFocus
+            aria-invalid={label.trim().length === 0 || undefined}
+            onChange={(event) => {
+              setLabel(event.target.value)
+              setLabelTouched(true)
+            }}
+          />
+        </div>
+        {kind === "paper" ? (
+          <div className="grid gap-2">
+            <Label htmlFor="wallet-balance">Starting cash</Label>
+            <Input
+              id="wallet-balance"
+              inputMode="decimal"
+              value={startingBalance}
+              aria-invalid={
+                !(
+                  balanceNumber > 0 &&
+                  balanceNumber <= MAX_STARTING_BALANCE
+                ) || undefined
+              }
+              onChange={(event) =>
+                setStartingBalance(event.target.value)
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              In dollars. It can be changed or reset later.
+            </p>
+          </div>
+        ) : protocols === null ? (
+          <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2Icon
+              className="size-4 animate-spin"
+              aria-hidden
+            />
+            Asking which exchanges this build carries…
+          </div>
+        ) : !chosen || !form ? (
+          <p className="py-2 text-sm text-muted-foreground">
+            The exchange list would not load. Go back and open Add wallet
+            again.
+          </p>
+        ) : (
+          <>
+            {chosen.networks.length > 1 ? (
+              <div className="grid gap-2">
+                <Label htmlFor="wallet-network">Network</Label>
+                <Select
+                  value={network}
+                  onValueChange={(value) =>
+                    setNetwork(value as NetworkId)
+                  }
+                >
+                  <SelectTrigger id="wallet-network">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {chosen.networks.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {NETWORK_LABELS[option]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+            <div className="grid gap-2">
+              <Label htmlFor="wallet-address">
+                {form.addressLabel}
+              </Label>
+              <Input
+                id="wallet-address"
+                value={address}
+                placeholder={form.addressHint}
+                spellCheck={false}
+                aria-invalid={
+                  (address !== "" &&
+                    !new RegExp(form.addressPattern).test(
+                      address.trim()
+                    )) ||
+                  undefined
+                }
+                onChange={(event) => setAddress(event.target.value)}
+              />
+            </div>
+            <CredentialInputs
+              form={form}
+              idPrefix="wallet"
+              secret={secret}
+              passphrase={passphrase}
+              onSecret={setSecret}
+              onPassphrase={setPassphrase}
+            />
+            {form.canMakeWallet ? (
+              // The divider runs edge to edge: pulled out by the
+              // dropdown's 12px padding and the inset restored.
+              <div className="-mx-3 grid gap-2 border-t px-3 pt-4">
+                <p className="text-xs text-muted-foreground">
+                  Or let Trade make a wallet for you. Only the address
+                  is shown; the secret key is made on the server and
+                  stored encrypted there.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => void handleMake()}
+                >
+                  {saving ? (
+                    <Loader2Icon className="size-4 animate-spin" />
+                  ) : null}
+                  Make a new wallet
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
+    </DropdownView>
   )
 }
 
-export function WalletSettingsDialog({
+/** Keyed by wallet where it is drawn, so edits never carry to another one. */
+export function EditWalletView({
   wallet,
   active,
   onClose,
-  onChanged,
-  onUse,
-}: {
-  /** Null keeps the window closed; the card click passes the wallet in. */
-  wallet: TradeWallet | null
-  /** Whether this wallet is the active one already. */
-  active: boolean
-  onClose: () => void
-  /** Something was saved or deleted — the caller refreshes. */
-  onChanged: () => void
-  onUse: (walletId: string) => void
-}) {
-  return wallet ? (
-    <WalletSettingsWindow
-      // Keyed by wallet so switching cards can never carry edits across.
-      key={wallet.id}
-      wallet={wallet}
-      active={active}
-      onClose={onClose}
-      onChanged={onChanged}
-      onUse={onUse}
-    />
-  ) : null
-}
-
-function WalletSettingsWindow({
-  wallet,
-  active,
-  onClose,
+  onDeleted,
   onChanged,
   onUse,
 }: {
   wallet: TradeWallet
+  /** Whether this wallet is the active one already. */
   active: boolean
+  /** Back to the wallet's details. */
   onClose: () => void
+  onDeleted: () => void
+  /** Something was saved or deleted — the caller refreshes. */
   onChanged: () => void
   onUse: (walletId: string) => void
 }) {
@@ -841,7 +771,7 @@ function WalletSettingsWindow({
       await deleteWallet(wallet.id)
       setConfirmingDelete(false)
       onChanged()
-      onClose()
+      onDeleted()
     } catch (error) {
       showErrorToast(getWalletErrorMessage(error))
     } finally {
@@ -849,239 +779,232 @@ function WalletSettingsWindow({
     }
   }
 
-  if (saved) return <SavedWalletDialog wallet={saved} open onClose={onClose} />
+  if (saved) return <SavedWalletView wallet={saved} onClose={onClose} />
 
   return (
-    <>
-      <FormDialog
-        open
-        dirty={dirty}
-        busy={saving || deleting}
-        onClose={onClose}
-      >
-        {(requestClose) => (
-          <DialogContent variant="admin" className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <span className="min-w-0 truncate">{wallet.label}</span>
-                {/* Being the wallet an order would go to is a state, not an
-                    action, so it is said here rather than sitting in the form
-                    among the things you can change. */}
-                {active ? (
-                  <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground">
-                    <span
-                      className={`size-1.5 rounded-full ${MADE_MONEY_DOT}`}
-                      aria-hidden
-                    />
-                    This wallet is active
-                  </span>
-                ) : null}
-              </DialogTitle>
-              <DialogDescription>
-                {wallet.kind === "paper"
-                  ? "A practice wallet: pretend cash at real prices."
-                  : `A real ${venueLabel(wallet.protocol, wallet.network)} account.`}
-              </DialogDescription>
-            </DialogHeader>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                void handleSave()
-              }}
-            >
-              <DialogBody>
-                <Card size="sm">
-                  <CardContent className="grid gap-4">
-                    {active || status === "inactive" ? null : (
-                      <div className="flex items-start gap-2.5">
-                        <Checkbox
-                          id="wallet-edit-active"
-                          checked={makeActive}
-                          onCheckedChange={(checked) =>
-                            setMakeActive(checked === true)
-                          }
-                        />
-                        <div className="grid gap-1">
-                          <Label htmlFor="wallet-edit-active">
-                            Trade with this wallet
-                          </Label>
-                          <p className="text-xs text-muted-foreground">
-                            Orders go to whichever wallet is active.
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                    <div className="grid gap-2">
-                      <Label htmlFor="wallet-edit-status">Status</Label>
-                      <Select
-                        value={status}
-                        onValueChange={(value) => {
-                          const next = value as WalletStatus
-                          setStatus(next)
-                          if (next === "inactive") setMakeActive(false)
-                        }}
-                      >
-                        <SelectTrigger id="wallet-edit-status">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="active">Active</SelectItem>
-                          <SelectItem value="inactive">Inactive</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="wallet-edit-label">Name</Label>
-                      <Input
-                        id="wallet-edit-label"
-                        value={label}
-                        maxLength={WALLET_LABEL_MAX}
-                        aria-invalid={label.trim().length === 0 || undefined}
-                        onChange={(event) => setLabel(event.target.value)}
-                      />
-                    </div>
-                    {wallet.kind === "paper" ? (
-                      <div className="grid gap-2">
-                        <Label htmlFor="wallet-edit-balance">
-                          Starting cash
-                        </Label>
-                        <Input
-                          id="wallet-edit-balance"
-                          inputMode="decimal"
-                          value={startingBalance}
-                          aria-invalid={
-                            !(
-                              balanceNumber > 0 &&
-                              balanceNumber <= MAX_STARTING_BALANCE
-                            ) || undefined
-                          }
-                          onChange={(event) =>
-                            setStartingBalance(event.target.value)
-                          }
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          What this wallet measures itself against.
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="grid gap-2">
-                          <KeyPermissionNotice wallet={wallet} />
-                          <Label>{form?.addressLabel ?? "Account"}</Label>
-                          <div className="flex items-center gap-2">
-                            <p
-                              className="min-w-0 flex-1 text-sm text-muted-foreground"
-                              title={wallet.address ?? undefined}
-                            >
-                              {wallet.address
-                                ? shortenAddress(wallet.address)
-                                : "-"}
-                            </p>
-                            {/* The whole address, not the short one shown. */}
-                            {wallet.address ? (
-                              <CopyButton value={wallet.address} what="address" />
-                            ) : null}
-                          </div>
-                        </div>
-                        {form ? (
-                          <CredentialInputs
-                            form={form}
-                            idPrefix="wallet-edit"
-                            secret={secret}
-                            passphrase={passphrase}
-                            secretPlaceholder="Leave blank to keep the current key"
-                            onSecret={setSecret}
-                            onPassphrase={setPassphrase}
-                          />
-                        ) : (
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <Loader2Icon
-                              className="size-4 animate-spin"
-                              aria-hidden
-                            />
-                            Asking the exchange how its key is replaced…
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>Warn before liquidation</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4 sm:grid-cols-2">
-                    <div className="grid gap-2">
-                      <FieldLabel
-                        htmlFor="wallet-warning-usd"
-                        hint="Price dollars away from liquidation. Leave blank to use the account dollar distance."
-                      >
-                        Dollars away
-                      </FieldLabel>
-                      <Input
-                        id="wallet-warning-usd"
-                        inputMode="decimal"
-                        placeholder="Use account setting"
-                        value={warningUsd}
-                        disabled={saving}
-                        aria-invalid={warningAttempted && invalidWarningUsd}
-                        onBlur={() => setWarningAttempted(true)}
-                        onChange={(event) => setWarningUsd(event.target.value)}
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <FieldLabel
-                        htmlFor="wallet-warning-pct"
-                        hint="The price gap divided by the current price, out of 100. Leave blank to use the account distance."
-                      >
-                        Out of 100 away
-                      </FieldLabel>
-                      <Input
-                        id="wallet-warning-pct"
-                        inputMode="decimal"
-                        placeholder="Use account setting"
-                        value={warningPct}
-                        disabled={saving}
-                        aria-invalid={warningAttempted && invalidWarningPct}
-                        onBlur={() => setWarningAttempted(true)}
-                        onChange={(event) => setWarningPct(event.target.value)}
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-              </DialogBody>
-              <DialogFooter>
-                {/* Hard left, so the button that throws the wallet away can
-                    never be mistaken for the one that saves it. */}
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="mr-auto"
-                  disabled={saving || deleting}
-                  onClick={() => setConfirmingDelete(true)}
-                >
-                  <Trash2Icon className="size-4" />
-                  Delete
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={saving || deleting}
-                  onClick={requestClose}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={saving || deleting}>
-                  {saving ? (
-                    <Loader2Icon className="size-4 animate-spin" />
-                  ) : null}
-                  Save changes
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
+    <DropdownView
+      title={`Edit ${wallet.label}`}
+      label={`Back to ${wallet.label} from Edit wallet`}
+      dirty={dirty}
+      busy={saving || deleting}
+      onLeave={onClose}
+      onSubmit={() => void handleSave()}
+      footer={
+        <>
+          {/* Hard left, so the button that throws the wallet away can
+              never be mistaken for the one that saves it. */}
+          <Button
+            type="button"
+            variant="destructive"
+            className="mr-auto"
+            disabled={saving || deleting}
+            onClick={() => setConfirmingDelete(true)}
+          >
+            <Trash2Icon className="size-4" />
+            Delete
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving || deleting}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving || deleting}>
+            {saving ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            Save changes
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-1 text-muted-foreground">
+        <p>
+          {wallet.kind === "paper"
+            ? "A practice wallet: pretend cash at real prices."
+            : `A real ${venueLabel(wallet.protocol, wallet.network)} account.`}
+        </p>
+        {/* Being the wallet an order would go to is a state, not an action, so
+            it is said here rather than among the things you can change. */}
+        {active ? (
+          <p className="flex items-center gap-1.5 text-xs">
+            <span
+              className={`size-1.5 rounded-full ${MADE_MONEY_DOT}`}
+              aria-hidden
+            />
+            This wallet is active
+          </p>
+        ) : null}
+      </div>
+      <div className="grid gap-4">
+        {active || status === "inactive" ? null : (
+          <div className="flex items-start gap-2.5">
+            <Checkbox
+              id="wallet-edit-active"
+              checked={makeActive}
+              onCheckedChange={(checked) =>
+                setMakeActive(checked === true)
+              }
+            />
+            <div className="grid gap-1">
+              <Label htmlFor="wallet-edit-active">
+                Trade with this wallet
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Orders go to whichever wallet is active.
+              </p>
+            </div>
+          </div>
         )}
-      </FormDialog>
+        <div className="grid gap-2">
+          <Label htmlFor="wallet-edit-status">Status</Label>
+          <Select
+            value={status}
+            onValueChange={(value) => {
+              const next = value as WalletStatus
+              setStatus(next)
+              if (next === "inactive") setMakeActive(false)
+            }}
+          >
+            <SelectTrigger id="wallet-edit-status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="wallet-edit-label">Name</Label>
+          <Input
+            id="wallet-edit-label"
+            value={label}
+            maxLength={WALLET_LABEL_MAX}
+            aria-invalid={label.trim().length === 0 || undefined}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+        </div>
+        {wallet.kind === "paper" ? (
+          <div className="grid gap-2">
+            <Label htmlFor="wallet-edit-balance">
+              Starting cash
+            </Label>
+            <Input
+              id="wallet-edit-balance"
+              inputMode="decimal"
+              value={startingBalance}
+              aria-invalid={
+                !(
+                  balanceNumber > 0 &&
+                  balanceNumber <= MAX_STARTING_BALANCE
+                ) || undefined
+              }
+              onChange={(event) =>
+                setStartingBalance(event.target.value)
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              What this wallet measures itself against.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-2">
+              <KeyPermissionNotice wallet={wallet} />
+              <Label>{form?.addressLabel ?? "Account"}</Label>
+              <div className="flex items-center gap-2">
+                {wallet.address ? (
+                  <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span
+                          tabIndex={0}
+                          className={cn("rounded-sm", focusRing)}
+                        >
+                          {shortenAddress(wallet.address)}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="break-all">
+                        {wallet.address}
+                      </TooltipContent>
+                    </Tooltip>
+                  </span>
+                ) : (
+                  <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                    -
+                  </p>
+                )}
+                {/* The whole address, not the short one shown. */}
+                {wallet.address ? (
+                  <CopyButton value={wallet.address} what="address" />
+                ) : null}
+              </div>
+            </div>
+            {form ? (
+              <CredentialInputs
+                form={form}
+                idPrefix="wallet-edit"
+                secret={secret}
+                passphrase={passphrase}
+                secretPlaceholder="Leave blank to keep the current key"
+                onSecret={setSecret}
+                onPassphrase={setPassphrase}
+              />
+            ) : (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2Icon
+                  className="size-4 animate-spin"
+                  aria-hidden
+                />
+                Asking the exchange how its key is replaced…
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      <OptionCard
+        id="wallet-warning"
+        title="Warn before liquidation"
+        problem={warningAttempted && (invalidWarningUsd || invalidWarningPct)}
+      >
+        <div className="grid gap-2">
+          <FieldLabel
+            htmlFor="wallet-warning-usd"
+            hint="Price dollars away from liquidation. Leave blank to use the account dollar distance."
+          >
+            Dollars away
+          </FieldLabel>
+          <Input
+            id="wallet-warning-usd"
+            inputMode="decimal"
+            placeholder="Use account setting"
+            value={warningUsd}
+            disabled={saving}
+            aria-invalid={warningAttempted && invalidWarningUsd}
+            onBlur={() => setWarningAttempted(true)}
+            onChange={(event) => setWarningUsd(event.target.value)}
+          />
+        </div>
+        <div className="grid gap-2">
+          <FieldLabel
+            htmlFor="wallet-warning-pct"
+            hint="The price gap divided by the current price, out of 100. Leave blank to use the account distance."
+          >
+            Out of 100 away
+          </FieldLabel>
+          <Input
+            id="wallet-warning-pct"
+            inputMode="decimal"
+            placeholder="Use account setting"
+            value={warningPct}
+            disabled={saving}
+            aria-invalid={warningAttempted && invalidWarningPct}
+            onBlur={() => setWarningAttempted(true)}
+            onChange={(event) => setWarningPct(event.target.value)}
+          />
+        </div>
+      </OptionCard>
       <ConfirmDialog
         open={confirmingDelete}
         onOpenChange={setConfirmingDelete}
@@ -1095,44 +1018,32 @@ function WalletSettingsWindow({
         loading={deleting}
         onConfirm={() => void handleDelete()}
       />
-    </>
+    </DropdownView>
   )
 }
 
-function SavedWalletDialog({
+/** What a key just saved may do, said where the form was. */
+function SavedWalletView({
   wallet,
-  open,
   onClose,
 }: {
   wallet: TradeWallet
-  open: boolean
   onClose: () => void
 }) {
   return (
-    <FormDialog open={open} dirty={false} busy={false} onClose={onClose}>
-      {() => (
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>Wallet saved</DialogTitle>
-            <DialogDescription>
-              "{wallet.label}" is saved. Review the key permissions below.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Key permissions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <KeyPermissionNotice wallet={wallet} />
-              </CardContent>
-            </Card>
-          </DialogBody>
-          <DialogFooter>
-            <Button onClick={onClose}>Done</Button>
-          </DialogFooter>
-        </DialogContent>
-      )}
-    </FormDialog>
+    <DropdownView
+      title="Wallet saved"
+      onLeave={onClose}
+      footer={
+        <Button type="button" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      <p className="text-muted-foreground">
+        "{wallet.label}" is saved. Review the key permissions below.
+      </p>
+      <KeyPermissionNotice wallet={wallet} />
+    </DropdownView>
   )
 }

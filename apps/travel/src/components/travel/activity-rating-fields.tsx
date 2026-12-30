@@ -21,9 +21,9 @@ export function canRate(activity: DrawnCard, trip: { startDate: string | null; t
 
 /**
  * Stars and "Would go again" for an activity that's done (task part 26), and
- * a one-press "Save to saved places" (task part 41) so a good one can come
- * on the next trip. The button reads "Saved" while the place is in Saved
- * places, and pressing it then adds nothing (Travel polish 3, part 22). Pressing the star already set clears the rating.
+ * a one-press "Save to Places" (task part 41) so a good one can come
+ * on the next trip. The button reads "Saved" while the place is in Places,
+ * and pressing it then adds nothing (Travel polish 3, part 22). Pressing the star already set clears the rating.
  */
 export function ActivityRatingFields({ activity }: { activity: DrawnCard }) {
   const [save] = useSaveActivity(activity.id)
@@ -89,7 +89,7 @@ export function ActivityRatingFields({ activity }: { activity: DrawnCard }) {
             ) : (
               <BookmarkPlusIcon className="size-4" />
             )}
-            {saved ? "Saved" : "Save to saved places"}
+            {saved ? "Saved" : "Save to Places"}
           </Button>
         </div>}
       </div>

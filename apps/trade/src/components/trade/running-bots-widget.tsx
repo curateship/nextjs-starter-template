@@ -164,13 +164,12 @@ function BotRow({
           <button
             type="button"
             onClick={onOpen}
-            className={cn("block max-w-48 truncate rounded-sm text-left text-xs font-medium hover:underline", focusRing)}
-            title={bot.name}
+            className={cn("block max-w-48 rounded-sm text-left text-xs font-medium wrap-break-word whitespace-normal hover:underline", focusRing)}
           >
             {bot.name}
           </button>
         ) : (
-          <span className="block max-w-48 truncate text-xs font-medium" title={bot.name}>
+          <span className="block max-w-48 text-xs font-medium wrap-break-word whitespace-normal">
             {bot.name}
           </span>
         )}
@@ -178,7 +177,7 @@ function BotRow({
       <TableCell column="meta" className="py-2.5 text-xs text-muted-foreground">
         <span className="block">{state}</span>
         {bot.statusWords ? (
-          <span className="block max-w-64 truncate" title={bot.statusWords}>
+          <span className="block max-w-64 wrap-break-word whitespace-normal">
             {bot.statusWords}
           </span>
         ) : null}

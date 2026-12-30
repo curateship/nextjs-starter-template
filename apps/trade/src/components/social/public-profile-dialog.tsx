@@ -2,6 +2,8 @@ import * as React from "react"
 import { ExternalLinkIcon, Loader2Icon, RotateCcwIcon } from "lucide-react"
 
 import { CopiersCard } from "@/components/social/copiers-card"
+import { PageCardFolds } from "@/components/trade/card-folds"
+import { OptionCard } from "@/components/trade/option-card"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Button } from "@/components/ui/button"
 import {
@@ -46,6 +48,7 @@ import {
   type PublicProfileInput,
   type PublicWallet,
 } from "@/lib/trade/public-profile/profile"
+import { WARNING } from "@/lib/trade/money-tone"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 type Form = PublicProfileInput
@@ -256,123 +259,125 @@ export function PublicProfileDialog({
     <FormDialog open={open} dirty={dirty} busy={working} onClose={onClose}>
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Public profile</DialogTitle>
-            <DialogDescription>
-              A page anyone can open, showing what your real wallets made and
-              lost. Trade works the figures out from the trades it recorded.
-            </DialogDescription>
-          </DialogHeader>
-          {!form || !data ? (
-            <>
-              <DialogBody>
-                <Card size="sm">
-                  <CardContent className="grid justify-items-center gap-3 py-4 text-sm text-muted-foreground">
-                    {loadError ? (
-                      <>
-                        <p>{loadError}</p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setLoadError(null)
-                            setAttempt((count) => count + 1)
-                          }}
-                        >
-                          <RotateCcwIcon className="size-4" />
-                          Try again
-                        </Button>
-                      </>
-                    ) : (
-                      <Loader2Icon
-                        className="size-4 animate-spin"
-                        aria-label="Reading your profile"
-                      />
-                    )}
-                  </CardContent>
-                </Card>
-              </DialogBody>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={requestClose}>
-                  Cancel
-                </Button>
-              </DialogFooter>
-            </>
-          ) : step === "confirm" ? (
-            <SwitchOnStep
-              wallets={data.wallets}
-              busy={busy === "switch"}
-              onBack={() => setStep("edit")}
-              onConfirm={() => void switchOn()}
-            />
-          ) : (
-            <form
-              // The body scrolls only as a flex child of the window.
-              className="flex min-h-0 flex-1 flex-col"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void save()
-              }}
-            >
-              <DialogBody>
-                {data.profile?.hiddenAt ? (
+          <PageCardFolds>
+            <DialogHeader>
+              <DialogTitle>Public profile</DialogTitle>
+              <DialogDescription>
+                A page anyone can open, showing what your real wallets made and
+                lost. Trade works the figures out from the trades it recorded.
+              </DialogDescription>
+            </DialogHeader>
+            {!form || !data ? (
+              <>
+                <DialogBody>
                   <Card size="sm">
-                    <CardHeader>
-                      <CardTitle as="h3">Hidden by an admin</CardTitle>
-                      <CardDescription>
-                        Since {formatDate(new Date(data.profile.hiddenAt))}.
-                        Nobody can open the page and it is off the leaderboard.
-                        Your record is untouched.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="text-sm">
-                      {data.profile.hiddenReason}
+                    <CardContent className="grid justify-items-center gap-3 py-4 text-sm text-muted-foreground">
+                      {loadError ? (
+                        <>
+                          <p>{loadError}</p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              setLoadError(null)
+                              setAttempt((count) => count + 1)
+                            }}
+                          >
+                            <RotateCcwIcon className="size-4" />
+                            Try again
+                          </Button>
+                        </>
+                      ) : (
+                        <Loader2Icon
+                          className="size-4 animate-spin"
+                          aria-label="Reading your profile"
+                        />
+                      )}
                     </CardContent>
                   </Card>
-                ) : null}
+                </DialogBody>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={requestClose}>
+                    Cancel
+                  </Button>
+                </DialogFooter>
+              </>
+            ) : step === "confirm" ? (
+              <SwitchOnStep
+                wallets={data.wallets}
+                busy={busy === "switch"}
+                onBack={() => setStep("edit")}
+                onConfirm={() => void switchOn()}
+              />
+            ) : (
+              <form
+                // The body scrolls only as a flex child of the window.
+                className="flex min-h-0 flex-1 flex-col"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void save()
+                }}
+              >
+                {/* Above the part that scrolls, so it is never out of sight. */}
+                <div className="mb-4 flex shrink-0 items-start justify-between gap-3 border-b px-6 pb-4">
+                  <div className="grid gap-1 text-sm">
+                    <Label htmlFor="profile-enabled">Public page</Label>
+                    {enabled && handle ? (
+                      <a
+                        href={`/t/${handle}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-4"
+                      >
+                        /t/{handle}
+                        <ExternalLinkIcon className="size-3.5" />
+                      </a>
+                    ) : (
+                      <p className="text-muted-foreground">
+                        Off. Nobody can open it.
+                      </p>
+                    )}
+                  </div>
+                  <Switch
+                    id="profile-enabled"
+                    checked={enabled}
+                    disabled={working}
+                    onCheckedChange={(next) => {
+                      if (!next) {
+                        void switchOff()
+                        return
+                      }
+                      void saveIfNeeded().then((ok) => {
+                        if (ok) setStep("confirm")
+                      })
+                    }}
+                  />
+                </div>
+                <DialogBody>
+                  {data.profile?.hiddenAt ? (
+                    <Card size="sm">
+                      <CardHeader>
+                        <CardTitle as="h3">Hidden by an admin</CardTitle>
+                        <CardDescription>
+                          Since {formatDate(new Date(data.profile.hiddenAt))}.
+                          Nobody can open the page and it is off the leaderboard.
+                          Your record is untouched.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="text-sm">
+                        {data.profile.hiddenReason}
+                      </CardContent>
+                    </Card>
+                  ) : null}
 
-                <Card size="sm">
-                  <CardContent className="flex items-start justify-between gap-3">
-                    <div className="grid gap-1 text-sm">
-                      <Label htmlFor="profile-enabled">Public page</Label>
-                      {enabled && handle ? (
-                        <a
-                          href={`/t/${handle}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-4"
-                        >
-                          /t/{handle}
-                          <ExternalLinkIcon className="size-3.5" />
-                        </a>
-                      ) : (
-                        <p className="text-muted-foreground">
-                          Off. Nobody can open it.
-                        </p>
-                      )}
-                    </div>
-                    <Switch
-                      id="profile-enabled"
-                      checked={enabled}
-                      disabled={working}
-                      onCheckedChange={(next) => {
-                        if (!next) {
-                          void switchOff()
-                          return
-                        }
-                        void saveIfNeeded().then((ok) => {
-                          if (ok) setStep("confirm")
-                        })
-                      }}
-                    />
-                  </CardContent>
-                </Card>
-
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle as="h3">Profile</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
+                  <OptionCard
+                    id="public-profile"
+                    title="Profile"
+                    summary={
+                      form.handle.trim() ? `@${normalizeHandle(form.handle)}` : null
+                    }
+                    problem={invalid !== null}
+                  >
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                       <ImageUpload
                         label="Picture"
@@ -473,19 +478,19 @@ export function PublicProfileDialog({
                         Let search engines list me
                       </Label>
                     </div>
-                  </CardContent>
-                </Card>
+                  </OptionCard>
 
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle as="h3">Wallets on this profile</CardTitle>
-                    <CardDescription>
+                  <OptionCard
+                    id="public-profile-wallets"
+                    title="Wallets on this profile"
+                    summary={walletSummary(data.wallets)}
+                    defaultOpen={false}
+                  >
+                    <p className="text-sm text-muted-foreground">
                       Every real-money wallet you have, and every one you add
                       later. None can be taken off. Practice and testnet wallets
                       never count.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid gap-3">
+                    </p>
                     {data.wallets.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
                         No real-money wallets yet.
@@ -511,33 +516,45 @@ export function PublicProfileDialog({
                       )}
                       Check wallets again
                     </Button>
-                  </CardContent>
-                </Card>
+                  </OptionCard>
 
-                {data.profile ? <CopiersCard /> : null}
-              </DialogBody>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={working}
-                  onClick={requestClose}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={working}>
-                  {busy === "save" ? (
-                    <Loader2Icon className="size-4 animate-spin" />
-                  ) : null}
-                  {data.profile ? "Save changes" : "Create profile"}
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
+                  {data.profile ? <CopiersCard /> : null}
+                </DialogBody>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={working}
+                    onClick={requestClose}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={working}>
+                    {busy === "save" ? (
+                      <Loader2Icon className="size-4 animate-spin" />
+                    ) : null}
+                    {data.profile ? "Save changes" : "Create profile"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            )}
+          </PageCardFolds>
         </DialogContent>
       )}
     </FormDialog>
   )
+}
+
+/** How many wallets count, and first how many do not. */
+function walletSummary(wallets: readonly PublicWallet[]) {
+  const failed = wallets.filter((wallet) => wallet.check === "failed").length
+  if (failed > 0)
+    return (
+      <span className={WARNING}>
+        {failed} {failed === 1 ? "does" : "do"} not count
+      </span>
+    )
+  return `${wallets.length} ${wallets.length === 1 ? "wallet" : "wallets"}`
 }
 
 function WalletLine({ wallet }: { wallet: PublicWallet }) {

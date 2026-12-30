@@ -36,12 +36,8 @@ vi.mock("@tanstack/react-router", () => ({
   }),
 }))
 
-vi.mock("@/components/trade/account-panel", () => ({
-  WalletDetailsDialog: () => null,
-  WalletManagement: () => null,
-}))
-vi.mock("@/components/trade/flatten-wallet-dialog", () => ({
-  FlattenWalletDialog: () => null,
+vi.mock("@/components/trade/wallet-menu", () => ({
+  WalletMenu: () => null,
 }))
 vi.mock("@/components/trade/use-protocol-abilities", () => ({
   allowed: () => false,
@@ -130,10 +126,6 @@ vi.mock("@/components/trade/use-trade-account", () => ({
     refresh: vi.fn(),
   }),
 }))
-vi.mock("@/components/trade/wallet-dialogs", () => ({
-  AddWalletDialog: () => null,
-  WalletSettingsDialog: () => null,
-}))
 vi.mock("@/components/trade/chart-options-menu", () => ({
   ChartOptionsMenu: () => null,
 }))
@@ -216,7 +208,7 @@ vi.mock("@/components/trade/notes/trade-block-views", async (importOriginal) => 
   ),
 }))
 vi.mock("@/components/trade/notes/page-menus", () => ({
-  FoldersMenuRow: () => <button type="button" aria-label="Folders" />,
+  FoldersView: () => null,
   PinMenuRow: () => <button type="button" aria-label="Pin to top" />,
 }))
 vi.mock("@/components/trade/market-scanner-panel", () => ({
@@ -328,6 +320,7 @@ vi.mock("@/lib/remembered-choice", () => ({
     React.useState(initial),
 }))
 vi.mock("@/lib/trade/market-folders", () => ({
+  foldersInOrder: () => [],
   favFolder: () => null,
 }))
 vi.mock("@/lib/trade/market-volume", () => ({

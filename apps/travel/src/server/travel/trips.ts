@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
 
-import type { ActivityType } from "@/lib/travel/activity-types"
+import type { ActivityType, BuiltinType } from "@/lib/travel/activity-types"
 import { droppedOrder, sortColumn } from "@/lib/travel/board"
 import { alreadyOnTripMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
@@ -21,9 +21,11 @@ import {
   requireActivity,
   requireTrip,
   type ActivityRow,
+  type TravelDb,
   type TripRow,
 } from "@/server/travel/access"
 import {
+  activityCity,
   travelActivities,
   travelActivityTypes,
   travelTripNotes,
@@ -36,10 +38,14 @@ import type { SavedView } from "@/lib/saved-views"
 import { hoursOfTrip, sameHours, spanOfHours } from "@/lib/travel/day-times"
 import { LATEST_END, readTripHours, type DayInfo, type HoursSpan } from "@/lib/travel/rules"
 import { describeDays, readDayInfo, stretchDescription } from "@/lib/travel/trip-days"
-import { countryAt } from "@/lib/travel/trips-lists"
+import type { SavedCopy } from "@/lib/travel/place-copies"
+import { tripCities } from "@/lib/travel/trip-cities"
+import { cityFields, countryAt, NO_CITY, type City } from "@/lib/travel/city"
 import { ALL_TRIPS_VIEW_SCREEN, shownTripViews, tripViewScreen } from "@/lib/travel/trip-views"
 import { deleteSavedViewsFor, listSavedViews } from "@/server/saved-views"
-import { storedNotes } from "@/lib/travel/notes"
+import { citiesAreDue } from "@/server/travel/place-cities"
+import { ownNotes } from "@/server/travel/note-places"
+import { savedCopyOf } from "@/server/travel/place-copies"
 import { checkTypeId, listTypes } from "@/server/travel/types"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { listTripPhotos, type ActivityPhoto } from "@/server/travel/activity-photos"
@@ -77,6 +83,8 @@ export type TripListRow = {
   /** The average of the stars given to its cards, or null with none rated (the Trips table's Rating column). */
   rating: number | null
   timeZone: string | null
+  /** The cities it goes to, in the order he visits them (Travel features 11, part 30). A copy kept in the browser from before has none. */
+  cities?: City[]
   createdAt: string
 }
 
@@ -84,6 +92,8 @@ export type TripsPage = {
   trips: TripListRow[]
   /** Some trip's destination was never looked up for its country, or the search failed (`fillTripCountries`). */
   countriesDue: boolean
+  /** A place still needs its city read, which the dashboard asks for once it has loaded (Travel features 11, part 2). */
+  citiesDue: boolean
 }
 
 export type Activity = Omit<ActivityRow, "createdAt" | "updatedAt" | "deletedAt"> & {
@@ -102,10 +112,11 @@ type ServerOnly =
   | "deletedAt"
   | "calendarToken"
   | "timeZoneGuessed"
-  | "destinationCountry"
   | "destinationCountryFor"
 
 export type Trip = Omit<TripRow, ServerOnly> & {
+  /** The destination's country as two letters, or null while it isn't known for the destination as it is now. */
+  destinationCountry: string | null
   archived: boolean
   hasCalendarLink: boolean
 }
@@ -125,7 +136,7 @@ export type TripPage = {
   repeats?: Repeat[]
   /** Cards whose place was done on another trip (Travel features 3, part 10). */
   beenHere: BeenHere[]
-  /** Cards whose place is already in Saved places. */
+  /** Cards whose place is already in Places. */
   savedIds: string[]
   /**
    * Every tag on the person's trips outside the bin, A to Z, for Trip settings to offer (Travel polish 4,
@@ -143,11 +154,16 @@ function toTrip(row: TripRow): Trip {
     deletedAt: _deleted,
     calendarToken,
     timeZoneGuessed: _guessed,
-    destinationCountry: _country,
-    destinationCountryFor: _countryFor,
+    destinationCountry,
+    destinationCountryFor,
     ...rest
   } = row
-  return { ...rest, archived: archivedAt !== null, hasCalendarLink: calendarToken !== null }
+  return {
+    ...rest,
+    destinationCountry: destinationCountryFor === row.destination ? destinationCountry : null,
+    archived: archivedAt !== null,
+    hasCalendarLink: calendarToken !== null,
+  }
 }
 
 export function toActivity(row: ActivityRow): Activity {
@@ -183,9 +199,45 @@ async function countriesOnDays(userId: string, database: CustomShellDb) {
   return byTrip
 }
 
+/** The cards on each trip's days that say which cities it goes to, for the trips not in the bin. */
+async function cityCards(userId: string, database: CustomShellDb) {
+  const rows = await database
+    .select({
+      id: travelActivities.id,
+      tripId: travelActivities.tripId,
+      day: travelActivities.day,
+      position: travelActivities.position,
+      startTime: travelActivities.startTime,
+      durationMinutes: travelActivities.durationMinutes,
+      dayPart: travelActivities.dayPart,
+      nights: travelActivities.nights,
+      typeId: travelActivities.typeId,
+      builtin: sql<BuiltinType | null>`${travelActivityTypes.builtin}`,
+      place: travelActivities.place,
+      ...activityCity,
+    })
+    .from(travelActivities)
+    .innerJoin(travelTrips, eq(travelTrips.id, travelActivities.tripId))
+    .leftJoin(travelActivityTypes, eq(travelActivityTypes.id, travelActivities.typeId))
+    .where(
+      and(
+        eq(travelTrips.ownerUserId, userId),
+        isNull(travelTrips.deletedAt),
+        isNull(travelActivities.deletedAt),
+        isNotNull(travelActivities.day),
+        or(isNotNull(travelActivities.city), sql`${travelActivities.place}->>'address' <> ''`)
+      )
+    )
+  const byTrip = new Map<string, typeof rows>()
+  for (const row of rows) byTrip.set(row.tripId, [...(byTrip.get(row.tripId) ?? []), row])
+  return byTrip
+}
+
 export async function loadTripsPage(userId: string, database: CustomShellDb = db): Promise<TripsPage> {
-  const [onDays, rows] = await Promise.all([
+  const [onDays, cityCardsOf, citiesDue, rows] = await Promise.all([
     countriesOnDays(userId, database),
+    cityCards(userId, database),
+    citiesAreDue(userId, database),
     database
       .select({
         trip: travelTrips,
@@ -204,7 +256,9 @@ export async function loadTripsPage(userId: string, database: CustomShellDb = db
   // One looked up for another destination says nothing of this one.
   const looked = (trip: TripRow) => trip.destinationCountryFor === trip.destination
   const countryOf = (trip: TripRow) => (trip.destination && looked(trip) ? trip.destinationCountry : null)
+  const typesById = new Map([...cityCardsOf.values()].flat().flatMap(({ typeId, builtin }) => (typeId ? [[typeId, { builtin }] as const] : [])))
   return {
+    citiesDue,
     countriesDue: rows.some(({ trip }) => trip.destination && !looked(trip)),
     trips: rows.map(({ trip, activityCount, hasRepeats, rating }) => ({
       id: trip.id,
@@ -225,6 +279,7 @@ export async function loadTripsPage(userId: string, database: CustomShellDb = db
       hasRepeats,
       rating,
       timeZone: trip.timeZone,
+      cities: tripCities({ days: trip.days, destination: trip.destination, destinationCountry: countryOf(trip) }, cityCardsOf.get(trip.id) ?? [], typesById).cities,
       createdAt: trip.createdAt.toISOString(),
     })),
   }
@@ -397,7 +452,7 @@ export async function updateTrip(userId: string, input: UpdateTripInput, databas
       .where(and(eq(travelTrips.ownerUserId, userId), ne(travelTrips.id, tripId), isNull(travelTrips.deletedAt)))
     values.tags = spellTags(patch.tags, trip.tags, others.map((other) => other.tags))
   }
-  if (patch.description !== undefined) values.description = storedNotes(patch.description, { tripNotes: true })
+  if (patch.description !== undefined) values.description = await ownNotes(userId, patch.description, database, { tripNotes: true })
   await database.update(travelTrips).set(values).where(eq(travelTrips.id, tripId))
 }
 
@@ -549,9 +604,19 @@ export async function createActivity(userId: string, input: CreateActivityInput,
     startTime: input.startTime ?? null,
     durationMinutes: input.durationMinutes ?? null,
     costCents: input.costCents ?? null,
+    mustDo: input.mustDo ?? false,
+    nights: nightsOn(trip, input.day, input.nights),
   })
   await touchTrip(trip.id, database)
   return { id }
+}
+
+/**
+ * The nights a stay added to a day keeps (Travel features 11, part 10): cut short at the trip's last night, and at least
+ * one. Ideas have no nights.
+ */
+export function nightsOn(trip: { days: number }, day: number | null, nights: number | null | undefined) {
+  return day === null || !nights ? null : Math.max(1, Math.min(nights, trip.days - day))
 }
 
 /** Every field an activity starts with, before what the person typed. */
@@ -564,6 +629,7 @@ export function blankActivity(tripId: string, at: Date): Omit<ActivityRow, "id" 
     durationMinutes: null,
     nights: null,
     place: null,
+    ...NO_CITY,
     openingHours: null,
     website: null,
     menuUrl: null,
@@ -596,7 +662,7 @@ export async function refuseSamePlace(
   database: Pick<CustomShellDb, "select"> = db
 ) {
   const rows = await database
-    .select({ id: travelActivities.id, title: travelActivities.title, place: travelActivities.place, day: travelActivities.day })
+    .select({ id: travelActivities.id, title: travelActivities.title, place: travelActivities.place, ...activityCity, day: travelActivities.day })
     .from(travelActivities)
     .where(and(eq(travelActivities.tripId, tripId), isNull(travelActivities.deletedAt)))
   const same = findSamePlace(
@@ -606,23 +672,36 @@ export async function refuseSamePlace(
   if (same) throw new Error(alreadyOnTripMessage(card.place?.name || card.title, same.day))
 }
 
-export async function updateActivity(userId: string, input: UpdateActivityInput, database: CustomShellDb = db) {
+/**
+ * Changes an activity: only what `input` holds. Answers with the same place in
+ * Places when a detail kept there too was changed, for the panel to ask about
+ * it (Travel features 11, part 29).
+ */
+export async function updateActivity(userId: string, input: UpdateActivityInput, database: TravelDb = db): Promise<{ inPlaces: SavedCopy | null }> {
   const { activity } = await requireActivity(userId, input.activityId, database)
   await checkTypeId(userId, input.typeId, database)
   // A place picked from Google's search that is already on the trip is skipped (More Travel features part 3).
   // A typed address is the person's own words, and never refused.
   if (input.place?.placeId && input.place.placeId !== activity.place?.placeId) {
-    await refuseSamePlace(activity.tripId, { title: activity.title, place: input.place }, activity.id, database)
+    await refuseSamePlace(activity.tripId, { title: activity.title, place: input.place, ...cityFields(input.place, input.foundCity) }, activity.id, database)
   }
   if (input.photoUrl !== undefined) await checkPicture(userId, input.photoUrl, input.photoCredit, database)
-  const { activityId, ...patch } = input
-  const values: Partial<ActivityRow> = { ...patch, updatedAt: now() }
-  if (patch.notes !== undefined) values.notes = storedNotes(patch.notes)
+  const { activityId, foundCity, ...patch } = input
+  const values: Partial<ActivityRow> = {
+    ...patch,
+    // A card has no City line to put right, so a new place always brings its own city (Travel features 11, part 2).
+    ...(patch.place !== undefined ? cityFields(patch.place, foundCity) : {}),
+    updatedAt: now(),
+  }
+  if (patch.notes !== undefined) values.notes = await ownNotes(userId, patch.notes, database)
   if (patch.photoUrl === null) values.photoCredit = null
   // A part of the day is for a card with no start time: a time, new or kept, clears it (Travel features part 2).
   if ((patch.startTime !== undefined ? patch.startTime : activity.startTime) !== null) values.dayPart = null
+  // Looked for from the activity as it was, since a new name or address is another place.
+  const inPlaces = await savedCopyOf(userId, activity, { ...activity, ...values }, database)
   await database.update(travelActivities).set(values).where(eq(travelActivities.id, activityId))
   await touchTrip(activity.tripId, database)
+  return { inPlaces }
 }
 
 /**
@@ -743,6 +822,6 @@ export async function markActivitiesDone(
   return { changed: changed.length, skipped: asked.length - changed.length }
 }
 
-async function touchTrip(tripId: string, database: Pick<CustomShellDb, "update">) {
+export async function touchTrip(tripId: string, database: Pick<CustomShellDb, "update">) {
   await database.update(travelTrips).set({ updatedAt: now() }).where(eq(travelTrips.id, tripId))
 }

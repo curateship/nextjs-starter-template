@@ -4,7 +4,6 @@ import { SettingsIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { useCollapseAllCommand } from "@/components/shared/collapse-all"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { collapseStorageKey, useRememberedCollapse } from "@/lib/remembered-choice"
 import { cn } from "@/lib/utils"
@@ -97,7 +96,7 @@ export function PanelCard({
 }) {
   const [open, setOpen, noFlashKey] = useRememberedCollapse(collapseStorageKey.settingsCard(storageId))
   const [footerOpen, setFooterOpen] = React.useState(false)
-  useCollapseAllCommand(setOpen)
+  useCollapseAllCommand(setOpen, open)
   // After the remembered state is read, so on arrival the card opens over it.
   React.useEffect(() => {
     if (openWhen) setOpen(true)
@@ -136,33 +135,28 @@ export function PanelCard({
         {badge}
         {action ? <span className={cn("flex", !actionOpen && quietClass)}>{action}</span> : null}
         {settings ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`${title} settings`}
-                aria-expanded={open && footerOpen}
-                // On a folded card the cog opens the card with its buttons showing.
-                onClick={() => {
-                  if (!open) {
-                    setOpen(true)
-                    setFooterOpen(true)
-                  } else setFooterOpen((shown) => !shown)
-                }}
-                // No background, open or not (Tyler, 14 Oct 2026); kept in view
-                // while its footer is open, so it can close it again.
-                className={cn(
-                  "text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-foreground dark:hover:bg-transparent",
-                  !(open && footerOpen) && quietClass
-                )}
-              >
-                <SettingsIcon className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{open && footerOpen ? "Hide the buttons" : "Show the buttons"}</TooltipContent>
-          </Tooltip>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${title} settings`}
+            aria-expanded={open && footerOpen}
+            // On a folded card the cog opens the card with its buttons showing.
+            onClick={() => {
+              if (!open) {
+                setOpen(true)
+                setFooterOpen(true)
+              } else setFooterOpen((shown) => !shown)
+            }}
+            // No background, open or not (Tyler, 14 Oct 2026); kept in view
+            // while its footer is open, so it can close it again.
+            className={cn(
+              "text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-foreground dark:hover:bg-transparent",
+              !(open && footerOpen) && quietClass
+            )}
+          >
+            <SettingsIcon className="size-4" />
+          </Button>
         ) : null}
       </div>
       </div>

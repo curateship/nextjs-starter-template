@@ -129,7 +129,7 @@ the tab is hidden. Test runs never count.
   narrows the totals in every card: passed, failed, sent, opened, clicked,
   let in, finished and dropped out. It never narrows the numbers
   about now: who is in the flow, held, waiting, or next in line.
-- **One card per step, in the order the steps run.** Each says how many are
+- **One card per step, a section with a heading that folds (30 Dec 2026), in the order the steps run.** Each says how many are
   on it now, how many passed, how many failed, and the newest failure in its
   own words.
 - **Pressing a step on the canvas** scrolls the panel to that step's card and
@@ -162,8 +162,7 @@ the tab is hidden. Test runs never count.
   time, its number and how many are held ("Batch 3 · 40 held now"), and
   "Outside sending hours, resumes ..." when the
   hours are why. With nobody held it reads "None, nobody is waiting for a batch",
-  and "Outside sending hours until ..." under it while the hours are shut. The tiles meet the heading with no strip between: the card
-  body's top space from Panel cards is taken back above them. Then, each
+  and "Outside sending hours until ..." under it while the hours are shut. Then, each
   under a line: Schedule as three boxes (people at
   a time, minutes apart, sending hours and timezone, ", weekdays" when
   weekends are off); Bounces, "1 of 80 · 1.25%", over a bar that is full at

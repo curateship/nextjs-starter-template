@@ -268,13 +268,20 @@ its options replaces all of this with its own page.
 With no block selected the right panel holds what belongs to the page rather
 than to anything on it:
 
-- **This page.** On a page an admin added, its name, its address, its
+Each part has the same heading that folds as every other right panel (Tyler, 30 Dec
+2026: "change pages panel so it all matches"), with its explanation behind an "i".
+
+The header is the one every record has: collapse all, then hide the panel, which the
+middle's header brings back. A picked block's panel has a back arrow at its left,
+which returns to these settings.
+
+- **Details.** On a page an admin added, its name, its address, its
   description, its picture and the two search settings below are fields, and one **Save page** at the
   foot of the panel writes all of them; changing the address
-  changes where the page answers and the old one stops working. On the front page both are facts: they
-  live in its own file. Underneath either is who can see the page, except on the
-  front page, which cannot be switched off and says so in a sentence rather than
-  offering a dropdown that could never be used.
+  changes where the page answers and the old one stops working. On the front page both are lines that only say: they
+  live in its own file. Under either is Shown to, the same line the Pages list
+  has. The front page cannot be switched off, so there it only says who sees it,
+  and why is behind its "i".
 - **Search engines.** A page an admin added can be hidden from search engines
   and can name a canonical address. The front page instead has the title and
   description used only for it; both were in Settings > Public > SEO until

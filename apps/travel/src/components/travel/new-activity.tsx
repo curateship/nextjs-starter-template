@@ -1,12 +1,15 @@
 import * as React from "react"
 
 import { LengthField } from "@/components/travel/length-field"
+import { NamePlaces } from "@/components/travel/name-places"
+import { NightsField, TickRow } from "@/components/travel/place-choices"
 import { ClashChoices, clashLine, useFindClash, type Clash } from "@/components/travel/repeat-clash"
 import { EVERY_DAY, RepeatFields, type RepeatDays } from "@/components/travel/repeat-fields"
 import { StartTimeField } from "@/components/travel/start-time-field"
-import { UsedWords } from "@/components/travel/used-words"
+import { UsedPlace, UsedWords } from "@/components/travel/used-words"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
 import { useTrip } from "@/components/travel/trip-context"
+import { useAddPlaces } from "@/components/travel/use-add-places"
 import { useDayLabel } from "@/components/travel/use-day-label"
 import { useDayPlan } from "@/components/travel/use-day-plan"
 import { useTripAction } from "@/components/travel/use-trip-action"
@@ -17,7 +20,8 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { makeActivityFromLink, makeRepeatFromLink } from "@/lib/api/travel/maps-link"
-import { makeRepeat } from "@/lib/api/travel/repeats"
+import { makeRepeat, saveRepeat } from "@/lib/api/travel/repeats"
+import { addGoAgain, addSavedPlace, saveAsPlace } from "@/lib/api/travel/saved-places"
 import { makeActivity } from "@/lib/api/travel/trips"
 import { formatTime, minutesOf } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
@@ -32,6 +36,7 @@ import { newRule } from "@/lib/travel/repeat-rules"
 import type { ClashDays } from "@/lib/travel/repeat-schemas"
 import { REPEAT_STARTS, startPattern, startWithin, type RepeatStart } from "@/lib/travel/repeat-starts"
 import { NEW_REPEAT, planRepeats, type Repeat } from "@/lib/travel/repeats"
+import type { YourItem } from "@/lib/travel/trip-places"
 import { readName, type KeptWords, type RepeatPattern } from "@/lib/travel/typed-times"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -80,8 +85,11 @@ type Boxes = "all" | "no link" | "link"
 export type NewActivity = ((key: string, startDay: number | null, trigger: React.ReactNode) => React.ReactNode) & {
   open: (key: string, startDay: number | null, at?: string, more?: OpenWith) => void
   /** Makes one from a name typed on a time, without opening it, so the next can be typed. "form" when it needs the whole form: a repeat, or a Maps link. */
-  quick: (day: number, at: string, text: string) => Promise<"made" | "form" | "refused">
+  quick: (day: number, at: string, text: string, more?: QuickWith) => Promise<"made" | "form" | "refused">
 }
+
+/** What Add a new one on a time has beside the name (Travel features 11, part 5). */
+type QuickWith = { typeId: string | null; nights: number | null; mustDo: boolean; save: boolean }
 
 const asRepeat = (pattern: RepeatPattern): RepeatDays => ({ ...EVERY_DAY, ...pattern })
 
@@ -99,8 +107,9 @@ const asRepeat = (pattern: RepeatPattern): RepeatDays => ({ ...EVERY_DAY, ...pat
  */
 export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean) => void): NewActivity {
   const dayLabel = useDayLabel()
-  const { page, repeats, refresh, openActivity } = useTrip()
+  const { page, places, repeats, refresh, openActivity } = useTrip()
   const plan = useDayPlan()
+  const { hotels, isHotel } = useAddPlaces()
   const dated = page.trip.startDate !== null
   const today = todaysDay(page.trip)
   const [anchor, setAnchor] = React.useState<string | null>(null)
@@ -120,6 +129,12 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
   const findClash = useFindClash()
   const [link, setLink] = React.useState("")
   const [boxes, setBoxes] = React.useState<Boxes>("all")
+  // One of his places picked under Name, which the new activity is a copy of (Travel features 11, part 6).
+  const [from, setFrom] = React.useState<YourItem | null>(null)
+  const [nights, setNights] = React.useState(1)
+  const [mustDo, setMustDo] = React.useState(false)
+  // Off each time, so "Lunch" is never saved by accident (part 7).
+  const [save, setSave] = React.useState(false)
   const [invalid, setInvalid] = React.useState(false)
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const nameBox = React.useRef<HTMLInputElement>(null)
@@ -132,6 +147,8 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
   const durationMinutes = untilNext && next ? next.start - minutesOf(startTime) : untilNext ? null : length
   const reading = (text: string, keep: KeptWords, on = plannedDay) => readName(text, { hours: plan.hoursOn(on), dated, kept: keep })
   const read = reading(title, kept)
+  // A hotel on a day is asked how many nights in place of how long (Travel features 11, part 10).
+  const asksNights = !repeat && onDay !== null && isHotel({ typeId })
 
   // What the boxes held before words in the name filled them, to go back to when those words go.
   const [before, setBefore] = React.useState<{ startTime: string; length: number | null; untilNext: boolean; repeat: RepeatDays | null }>({
@@ -172,6 +189,34 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
     return true
   }
 
+  /** One of his places fills the form, and the day and time already set stay. */
+  function fillFrom(item: YourItem) {
+    setFrom(item)
+    setTitle(item.title)
+    // Its name is a name, whatever it reads as.
+    setKept({ time: true, repeat: true })
+    setTypeId(item.typeId)
+    setSave(false)
+    setInvalid(false)
+    nameBox.current?.focus()
+  }
+
+  /** Saves the activity just made in his Places too. The activity stays when only this fails, and the answer says why (part 7). */
+  async function saveToo(id: string, on: number | null) {
+    return saveAsPlace(id, on === null ? null : places.cities.ofDay[on - 1]).then(
+      () => null,
+      (error: unknown) => getTravelErrorMessage(error)
+    )
+  }
+
+  /** What every opening, and every one made, starts without. */
+  function clearExtras() {
+    setFrom(null)
+    setNights(1)
+    setMustDo(false)
+    setSave(false)
+  }
+
   /** The form empty again on the same day, on the next free time after the one just made (part 43). */
   function another() {
     const made = onDay === null ? null : takenSpan({ startTime: startTime || null, durationMinutes })
@@ -184,6 +229,7 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
     setLength(null)
     setUntilNext(false)
     setRepeat(null)
+    clearExtras()
     nameBox.current?.focus()
   }
 
@@ -191,7 +237,7 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
    * Makes a repeat (Travel features 9, part 11). One that clashes is asked about first, and `answer` is what was
    * picked. It opens on the day it was added from, or on the next day it is on.
    */
-  async function createRepeat(name: string, from: string, picked: RepeatDays, stay: boolean, answer?: ClashDays) {
+  async function createRepeat(name: string, fromLink: string, picked: RepeatDays, stay: boolean, answer?: ClashDays) {
     const rule = newRule({ startTime: startTime || null, durationMinutes }, picked)
     const draft: Repeat = { ...NEW_REPEAT, id: "new", seriesId: "new", title: name || "New place", typeId, rule, photos: [], days: [] }
     const found = answer ? null : findClash(draft)
@@ -202,7 +248,12 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
     let made: { id: string; missing?: string[]; failed?: string } | null = null
     await run(async () => {
       const input = { tripId: page.trip.id, title: name, typeId, rule, days: answer }
-      made = await (from ? makeRepeatFromLink({ ...input, link: from }) : makeRepeat(input))
+      made = await (fromLink ? makeRepeatFromLink({ ...input, link: fromLink }) : makeRepeat(input))
+      const source = from?.kind === "saved" ? from.saved : from?.visits[0]
+      if (source && !fromLink) {
+        const { place, website, menuUrl, phone } = source
+        await saveRepeat({ repeatId: made.id, fromDay: null, patch: { place, website, menuUrl, phone } })
+      }
       await refresh()
     })
     const done = made as { id: string; missing?: string[]; failed?: string } | null
@@ -231,27 +282,32 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
     const inName = !linkOnly && moveLink(title)
     // The box alone has no name to see, so one typed before in the form isn't used.
     const name = inName || linkOnly ? "" : read.title
-    const from = inName ? title.trim() : link.trim()
+    const fromLink = inName ? title.trim() : link.trim()
     // With a Maps link the name comes from Google, so it may be left empty.
-    if (!name && !from) {
+    if (!name && !fromLink) {
       setInvalid(true)
       showErrorToast(linkOnly ? "Paste a Google Maps link." : boxes === "all" ? "Give the activity a name, or paste a Google Maps link." : "Give the activity a name.")
       return
     }
     if (repeat) {
-      await createRepeat(name, from, repeat, stay)
+      await createRepeat(name, fromLink, repeat, stay)
       return
     }
     let id = ""
     let filled: { missing: string[]; failed?: string } | null = null
-    const input = { tripId: page.trip.id, day: onDay, title: name, typeId, startTime: startTime || null, durationMinutes }
+    let unsaved: string | null = null
+    const on = { day: onDay, startTime: startTime || null, durationMinutes, mustDo, nights: asksNights ? nights : null }
     await run(async () => {
-      if (from) {
+      if (fromLink) {
         // Filled from the link on the server. One already on the trip makes no card and says where it is.
-        const result = await makeActivityFromLink({ ...input, link: from })
+        const result = await makeActivityFromLink({ ...on, tripId: page.trip.id, title: name, typeId, link: fromLink })
         filled = result
         id = result.id
-      } else id = (await makeActivity(input)).id
+      } else if (from) {
+        const copy = { ...on, title: name, typeId, city: onDay === null ? null : places.cities.ofDay[onDay - 1] }
+        id = (await (from.kind === "saved" ? addSavedPlace(page.trip.id, from.id, copy) : addGoAgain(page.trip.id, from.id, copy))).id
+      } else id = (await makeActivity({ ...on, tripId: page.trip.id, title: name, typeId })).id
+      if (save) unsaved = await saveToo(id, onDay)
       await refresh()
     })
     // Made, even when the link couldn't be read: it closes and opens, and the error toast says why.
@@ -265,11 +321,11 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
       await openActivity(id)
       onMade?.(onDay, onDay === columnDay)
     }
-    const line = made?.failed ? getTravelErrorMessage(new Error(made.failed)) : missingLine(made?.missing ?? [], name !== "")
+    const line = (made?.failed ? getTravelErrorMessage(new Error(made.failed)) : missingLine(made?.missing ?? [], name !== "")) ?? unsaved
     if (line) showErrorToast(line)
   }
 
-  async function quick(on: number, at: string, text: string): Promise<"made" | "form" | "refused"> {
+  async function quick(on: number, at: string, text: string, more?: QuickWith): Promise<"made" | "form" | "refused"> {
     const { title: name, time, repeat: repeats } = reading(text, {}, on)
     if (repeats || isMapsLink(text)) return "form"
     if (!name) {
@@ -277,12 +333,24 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
       return "refused"
     }
     let id = ""
+    let unsaved: string | null = null
     await run(async () => {
       id = (
-        await makeActivity({ tripId: page.trip.id, day: on, title: name, typeId: null, startTime: time?.startTime ?? at, durationMinutes: time?.durationMinutes ?? null })
+        await makeActivity({
+          tripId: page.trip.id,
+          day: on,
+          title: name,
+          typeId: more?.typeId ?? null,
+          startTime: time?.startTime ?? at,
+          durationMinutes: time?.durationMinutes ?? null,
+          nights: more?.nights ?? null,
+          mustDo: more?.mustDo ?? false,
+        })
       ).id
+      if (more?.save) unsaved = await saveToo(id, on)
       await refresh()
     })
+    if (unsaved) showErrorToast(unsaved)
     return id ? "made" : "refused"
   }
 
@@ -311,6 +379,7 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
     setLink("")
     setBoxes(more.boxes ?? "all")
     setInvalid(false)
+    clearExtras()
   }
 
   /** A ready-made repeat fills the form (part 48). A name already typed stays. */
@@ -385,25 +454,28 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
               <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-1">
                 <div className="grid gap-2">
                   <Label htmlFor={`${idBase}-title`}>Name</Label>
-                  <Input
-                    id={`${idBase}-title`}
-                    ref={nameBox}
-                    autoFocus
-                    value={title}
-                    maxLength={200}
-                    placeholder="Senso-ji temple"
-                    aria-invalid={invalid || undefined}
-                    onChange={(event) => rename(event.target.value)}
-                    // Read off the clipboard, since Name cuts at 200 letters and Google's long links run past that.
-                    onPaste={(event) => {
-                      const { value, selectionStart, selectionEnd } = event.currentTarget
-                      const pasted = event.clipboardData.getData("text")
-                      const whole = value.slice(0, selectionStart ?? value.length) + pasted + value.slice(selectionEnd ?? value.length)
-                      if (moveLink(whole)) event.preventDefault()
-                    }}
-                    // Not where the form would change shape under a click on its button, which reads the link in Name itself.
-                    onBlur={() => (boxes === "all" ? moveLink(title) : undefined)}
-                  />
+                  <NamePlaces words={from ? "" : read.title} day={onDay} onPick={fillFrom}>
+                    <Input
+                      id={`${idBase}-title`}
+                      ref={nameBox}
+                      autoFocus
+                      value={title}
+                      maxLength={200}
+                      placeholder="Senso-ji temple"
+                      aria-invalid={invalid || undefined}
+                      onChange={(event) => rename(event.target.value)}
+                      // Read off the clipboard, since Name cuts at 200 letters and Google's long links run past that.
+                      onPaste={(event) => {
+                        const { value, selectionStart, selectionEnd } = event.currentTarget
+                        const pasted = event.clipboardData.getData("text")
+                        const whole = value.slice(0, selectionStart ?? value.length) + pasted + value.slice(selectionEnd ?? value.length)
+                        if (moveLink(whole)) event.preventDefault()
+                      }}
+                      // Not where the form would change shape under a click on its button, which reads the link in Name itself.
+                      onBlur={() => (boxes === "all" ? moveLink(title) : undefined)}
+                    />
+                  </NamePlaces>
+                  {from ? <UsedPlace name={from.title} onDrop={() => setFrom(null)} /> : null}
                   <UsedWords
                     words={[
                       read.time ? { key: "time", text: read.time.words } : null,
@@ -452,21 +524,32 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
                   ) : null}
                 </div>
                 <div className="grid grid-cols-2 gap-3 *:min-w-0">
-                  <LengthField
-                    id={`${idBase}-length`}
-                    value={durationMinutes}
-                    until={next ? formatTime(timeOfMinutes(next.start)) : null}
-                    untilNext={untilNext}
-                    onChange={(minutes, toNext) => {
-                      setLength(minutes)
-                      setUntilNext(toNext)
-                    }}
-                  />
+                  {asksNights ? (
+                    <NightsField id={`${idBase}-nights`} days={page.trip.days} day={onDay} value={nights} hotels={hotels} onChange={setNights} />
+                  ) : (
+                    <LengthField
+                      id={`${idBase}-length`}
+                      value={durationMinutes}
+                      until={next ? formatTime(timeOfMinutes(next.start)) : null}
+                      untilNext={untilNext}
+                      onChange={(minutes, toNext) => {
+                        setLength(minutes)
+                        setUntilNext(toNext)
+                      }}
+                    />
+                  )}
                   <div className="grid content-start gap-2">
                     <Label htmlFor={`${idBase}-type`}>Type</Label>
                     <ActivityTypeSelect id={`${idBase}-type`} types={page.types} value={typeId} onChange={setTypeId} />
                   </div>
                 </div>
+                {/* A repeat is never a must do, and isn't kept in Places. */}
+                {repeat ? null : (
+                  <div className="grid gap-3">
+                    <TickRow label="Must do" checked={mustDo} onChange={setMustDo} />
+                    {from ? null : <TickRow label="Save it to Places too" checked={save} onChange={setSave} />}
+                  </div>
+                )}
                 <RepeatFields
                   id={idBase}
                   optional

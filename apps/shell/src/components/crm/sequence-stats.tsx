@@ -1,7 +1,6 @@
 import * as React from "react"
-import { BarChart3Icon } from "lucide-react"
 
-import { PanelCard } from "@/components/shared/panel-card"
+import { RecordSection } from "@/components/shared/record-details"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Meter, type MeterProps } from "@/components/ui/meter"
 import { getSequenceErrorMessage, loadSequenceStats } from "@/lib/api/email/sequences"
@@ -65,13 +64,13 @@ export function SequenceStatsCard({
   const number = (value: number) => (stats ? value.toLocaleString("en-US") : "-")
   if (error) {
     return (
-      <PanelCard icon={<BarChart3Icon />} storageId="crm-sequence-stats" title="Statistics">
+      <RecordSection storageId="crm-sequence-stats" title="Statistics">
         <ErrorRow message={error} onRetry={onRetry} className="py-4" />
-      </PanelCard>
+      </RecordSection>
     )
   }
   return (
-    <PanelCard icon={<BarChart3Icon />} storageId="crm-sequence-stats" title="Statistics">
+    <RecordSection storageId="crm-sequence-stats" title="Statistics">
       <div className="grid gap-4">
         <div className="grid grid-cols-2 gap-2">
           <div className="grid content-start gap-0.5 rounded-lg bg-muted/60 p-3">
@@ -81,9 +80,9 @@ export function SequenceStatsCard({
           </div>
           <div className="grid content-start gap-0.5 rounded-lg bg-muted/60 p-3">
             <span className="text-xs text-muted-foreground">Finished</span>
-            <span className="flex items-baseline gap-1">
+            <span className="flex min-w-0 items-baseline gap-1 overflow-hidden whitespace-nowrap">
               <span className="text-2xl font-semibold tabular-nums">{number(finished)}</span>
-              <span className="text-xs tabular-nums text-muted-foreground">/ {number(people)}</span>
+              <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">/{number(people)}</span>
             </span>
             <Meter
               value={finished}
@@ -106,6 +105,6 @@ export function SequenceStatsCard({
           ))}
         </dl>
       </div>
-    </PanelCard>
+    </RecordSection>
   )
 }
