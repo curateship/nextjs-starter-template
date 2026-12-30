@@ -8,12 +8,12 @@ in one place per site, and there was no good reason. There is one now.
 
 The shell owns the row: its heading, the line under it, how wide it sits, where
 it sits across the page, whether it is hidden, and which screens it draws on.
-This app adds eight kinds of row to that builder, and this file is about those
-eight. The shell's own kinds — plain text, a hero, the plans on sale,
+This app adds ten kinds of row to that builder, and this file is about those
+ten. The shell's own kinds — plain text, a hero, the plans on sale,
 testimonials, an FAQ, a logo strip and screenshots — are the same on every app
 built from the shell and are documented once in the repo's `docs/shell/`.
 
-## The eight kinds this app adds
+## The ten kinds this app adds
 
 - **Listings.** Cards for individual listings, narrowed to a category, ordered
   newest, featured only, top rated, A to Z or most viewed this week, and drawn
@@ -34,6 +34,13 @@ built from the shell and are documented once in the repo's `docs/shell/`.
   coming up. One that is over is never on the row.
 - **Properties.** The newest properties for sale or for rent, as the cards the
   Real estate page draws: the photo, the price, the rooms and where it is.
+- **People.** Cards for people, one role or every role, ordered newest, most
+  viewed this week, or by name (`people-pages.md`).
+- **Spotlight.** One person, large, with the start of their write-up. "The
+  Spotlight" below has the rest.
+- **Role cards.** A card per role, in the order of the Roles list, with how many
+  people hold it. The photo is its most viewed person's, and without one the
+  card is the role's colour. A role with nobody published has no card.
 
 Upcoming events, Current deals and Latest posts are set up the same way: a
 category or "every one of them", how many, 1 to 12, and how many columns.
@@ -46,6 +53,8 @@ Properties picks For sale or For rent, then a kind or "Every kind", a
 neighbourhood or "Every neighbourhood", how many, and how many columns. The
 Kind box is left out on a site with no kinds, and the Neighbourhood box on a
 site that named no neighbourhood category.
+People picks a role or "Every role", an order, how many, and how many columns.
+Role cards picks only the columns.
 Listings adds an order and an arrangement; Category cards picks its categories
 instead of filtering by one.
 
@@ -63,6 +72,19 @@ instead of filtering by one.
 - **A row saved before 29 Dec 2026** is still Newest, photo cards, none large.
 - **On a copied site** a row of picked posts or of one series becomes Newest,
   because neither comes across.
+
+## The Spotlight
+
+Tyler, 29 Dec 2026: "You, or it changes weekly".
+
+- **With somebody picked** it shows that person until the pick changes. Once they
+  leave the lists, the row goes back to changing by itself.
+- **With nobody picked** it changes every Monday, by the site's clock, among
+  people with a photo and a write-up. Whoever was shown longest ago is next, so
+  nobody shows two weeks running while there is another choice.
+- **The week's person is kept** in `directory_people_spotlights`, so somebody new
+  on a Wednesday doesn't change it. When this week's person leaves the lists,
+  another one takes over.
 
 ## How many columns
 
@@ -92,7 +114,9 @@ row's heading line, and it carries the row's own filter — a row narrowed to
 Cafés opens the browse page on Cafés. Festivals carries **Browse festivals**, which opens
 `/festivals`. Properties carries **Browse properties**, which opens
 the Real estate page on the row's tab with its kind and neighbourhood.
-Category cards have none: every card on that row is already a way in.
+People carries **Browse people**, or **Browse chefs** and that role's page when
+one is picked. A featured person gets no better place on these rows.
+Category cards and Role cards have none: every card on that row is already a way in.
 
 ## Rules that hold for every one of them
 
@@ -103,15 +127,17 @@ Category cards have none: every card on that row is already a way in.
   empty space. The app answers "nothing" and the shell leaves the row off.
 - **A row follows the page it leads to.** A row of events is left off for a
   visitor who may not see the Events page, and the same goes for deals, posts,
-  festivals and properties. Festivals also need the Events page open
+  festivals, properties and the three rows of people. Festivals also need the Events page open
   (`festivals.md`). Every card on those rows leads to that page, so a row that survived
   would be a set of closed doors.
 - **A map row needs a map key.** Without one it draws as a grid of the same
   listings, and the key is read when the page is drawn rather than stored with
   the row.
 - **Each row is read on its own and remembered for two minutes.** Saving a
-  listing, an event, a festival, a deal, a post or a property clears that memory, so a record published
-  a minute ago is on the page.
+  listing, an event, a festival, a deal, a post, a property or a person clears
+  that memory, so a record published a minute ago is on the page.
+- **On a copied site** a People row keeps its role, because roles are copied. A
+  Spotlight's pick is taken off, because people are not.
 - **There is no limit on how many rows**, and no sample data: a site with
   nothing to show has no rows, not a row of examples.
 - **A site with no rows draws its header and its footer with nothing between
@@ -123,7 +149,7 @@ Category cards have none: every card on that row is already a way in.
 draws with, and holds the rule that a phone gets one card.
 `src/lib/directory/front-page-kinds.ts` decides what one of these rows may
 hold, and the editor panel, the public component and the server's reader all
-clean what they are given through it. `src/app/options.ts` registers the eight
+clean what they are given through it. `src/app/options.ts` registers the ten
 kinds with the shell and `src/app/server-options.ts` registers what fills them.
 The panels are `src/components/directory/front-page-row-panels.tsx`, the public
 side is `src/components/directory/public/front-page-row-content.tsx`, and the

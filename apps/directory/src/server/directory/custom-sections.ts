@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import {
+  cardRivals,
   cleanCustomFields,
   customKeyFromLabel,
   freeCustomKey,
@@ -9,6 +10,7 @@ import {
   kindHasFieldFilters,
   CUSTOM_SECTION_NAME_MAX,
   MAX_CUSTOM_SECTIONS,
+  oneToACard,
   type CustomField,
   type CustomSection,
   type CustomSectionKind,
@@ -22,6 +24,7 @@ import {
   directoryListings,
   type DirectoryCustomSectionRow,
 } from "@/server/directory/schema"
+import { directoryPeople } from "@/server/directory-people/schema"
 import { siteEvents } from "@/server/events/schema"
 import { siteJobs } from "@/server/jobs/schema"
 import { sitePosts } from "@/server/posts/schema"
@@ -54,7 +57,7 @@ function toSection(row: DirectoryCustomSectionRow): CustomSection {
     displayOrder: row.displayOrder,
     // Cleaned on the way out as well as in: a row edited straight in the
     // database still only describes fields this app knows how to draw.
-    fields: cleanCustomFields(row.fields, { filterable: kindHasFieldFilters(kind) }),
+    fields: cleanCustomFields(row.fields, { filterable: kindHasFieldFilters(kind), forRoles: kind === "person" }),
   }
 }
 
@@ -81,6 +84,12 @@ function answersOf(kind: CustomSectionKind) {
         table: sitePosts,
         values: sitePosts.customValues,
         onSite: (workspaceId: string) => eq(sitePosts.workspaceId, workspaceId),
+      }
+    case "person":
+      return {
+        table: directoryPeople,
+        values: directoryPeople.customValues,
+        onSite: (workspaceId: string) => eq(directoryPeople.workspaceId, workspaceId),
       }
     case "event":
       return {
@@ -231,7 +240,7 @@ export async function updateCustomSection(
   input: { name?: string; layout?: CustomSectionLayout; fields?: unknown },
   database: CustomShellDb = db
 ): Promise<CustomSection> {
-  const values: Record<string, unknown> = { updatedAt: now() }
+  const values: Partial<typeof directoryCustomSections.$inferInsert> = { updatedAt: now() }
   if (input.name !== undefined) values.name = cleanName(input.name)
   if (input.layout !== undefined) values.layout = input.layout
   // The slug is deliberately never in here. It is the key every listing's
@@ -239,25 +248,45 @@ export async function updateCustomSection(
   if (input.fields !== undefined) {
     const current = await findCustomSection(workspaceId, id, database)
     if (!current) throw new Error("That section no longer exists.")
-    values.fields = cleanCustomFields(input.fields, {
+    const fields = cleanCustomFields(input.fields, {
       filterable: kindHasFieldFilters(current.kind),
+      forRoles: current.kind === "person",
     })
+    // A person's card has room for one answer, and the one saved last has it.
+    values.fields = current.kind === "person" ? oneToACard(fields) : fields
   }
 
-  const [row] = await database
-    .update(directoryCustomSections)
-    .set(values)
-    .where(
-      and(
-        eq(directoryCustomSections.id, id),
-        eq(directoryCustomSections.workspaceId, workspaceId)
+  const row = await database.transaction(async (tx) => {
+    const [saved] = await tx
+      .update(directoryCustomSections)
+      .set(values)
+      .where(
+        and(
+          eq(directoryCustomSections.id, id),
+          eq(directoryCustomSections.workspaceId, workspaceId)
+        )
       )
-    )
-    .returning()
+      .returning()
+    if (saved?.kind === "person" && input.fields !== undefined) await takeOffCards(workspaceId, toSection(saved), tx)
+    return saved
+  })
 
   if (!row) throw new Error("That section no longer exists.")
   clearPublicDirectoryCache(workspaceId)
   return toSection(row)
+}
+
+/** Unticks "Show on the card" in the site's other sections where this one's fields took the place. */
+async function takeOffCards(workspaceId: string, saved: CustomSection, tx: CustomShellDb) {
+  const shown = saved.fields.filter((field) => field.type !== "repeater" && field.card)
+  if (!shown.length) return
+  for (const other of await listCustomSections(workspaceId, tx, "person")) {
+    if (other.id === saved.id || !other.fields.some((field) => cardRivals(field, shown).length && field.type !== "repeater" && field.card)) continue
+    await tx
+      .update(directoryCustomSections)
+      .set({ fields: oneToACard(other.fields, shown), updatedAt: now() })
+      .where(eq(directoryCustomSections.id, other.id))
+  }
 }
 
 /**

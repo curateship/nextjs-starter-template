@@ -107,7 +107,7 @@ export function LeadRecord({
               value: "general",
               label: "General",
               content: (
-                <div className="grid gap-4 p-3">
+                <div className="grid gap-3 p-3">
                   <LeadFactGroups lead={lead} siteTags={bundle.siteTags} save={save} onLeadChanged={changed} />
                   {lead.contactId ? null : (
                     <div className="grid">

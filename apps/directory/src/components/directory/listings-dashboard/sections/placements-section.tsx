@@ -276,7 +276,7 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
 }
 
 /** What a placement features, as a row's chip and the record's label. */
-const KIND_WORDS: Record<Placement["kind"], string> = { listing: "Listing", event: "Event", deal: "Deal", property: "Property" }
+const KIND_WORDS: Record<Placement["kind"], string> = { listing: "Listing", event: "Event", deal: "Deal", property: "Property", person: "Person" }
 
 /** What a monthly placement's renewal says on its record. */
 const RENEWAL_WORDS: Record<NonNullable<Placement["renewal"]>, string> = {
@@ -298,6 +298,8 @@ function PlacementRecord({ placement, actions, busy }: { placement: Placement; a
           ? void navigate({ to: "/admin/listings", search: { section: "promotions", open: placement.promotionId } })
           : placement.propertyId
             ? void navigate({ to: "/admin/real-estate", search: { section: "featured", open: placement.id, spots: "all" } })
+            : placement.personId
+              ? void navigate({ to: "/admin/people", search: { section: "featured", open: placement.id, spots: "all" } })
             : undefined
   return (
     <RecordFrame

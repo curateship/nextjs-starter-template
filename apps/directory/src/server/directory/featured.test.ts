@@ -1058,6 +1058,7 @@ describe("what an owner may be offered to feature", () => {
     expect(await featuredOnSaleFor(user.id, database)).toEqual({
       listingIds: [listing.id],
       propertyIds: [],
+      personIds: [],
       eventSiteIds: [],
       dealSiteIds: [],
     })

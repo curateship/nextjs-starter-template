@@ -1,6 +1,8 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
 import { cleanContactLinks } from "@/lib/directory/contact-links"
+import type { ListingTypeColor } from "@/lib/directory/listing-types"
+import { LEFT_REASON_PAGE_WORDS, personFullName, type PhotoFocus } from "@/lib/directory-people/person-fields"
 import { endedWordsFor, priceText, shownAddressText } from "@/lib/real-estate/real-estate-fields"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -11,26 +13,32 @@ import {
 } from "@/server/directory/schema"
 import { customShellUsers, customShellWorkspaces } from "@/server/schema"
 import { directorySiteUrl } from "@/server/directory/site-url"
+import { isUniqueClash } from "@/server/directory/unique-clash"
 import {
   publicListingCardsByIds,
   type PublicListingCard,
   type PublicSite,
 } from "@/server/directory/public"
+import { readPeople } from "@/server/directory-people/people"
+import { directoryPeople } from "@/server/directory-people/schema"
 import { isAProperty } from "@/server/real-estate/lister"
 import { siteRealEstate } from "@/server/real-estate/schema"
 
 /**
- * What one saved item holds: one of the site's listings, or a property (task
- * real-estate/01, Part 39). `server/real-estate/saves.ts` checks the property
- * and calls the three `...Of`, `...Subject...` and `...Holding` functions
- * below with one.
+ * What one saved item holds: one of the site's listings, a property (task
+ * real-estate/01, Part 39) or a person (task people/01, Part 37).
+ * `server/real-estate/saves.ts` and `server/directory-people/saves.ts` check
+ * theirs and call the three `...Of`, `...Subject...` and `...Holding`
+ * functions below with one.
  */
-export type SaveSubject = { listingId: string } | { propertyId: string }
+export type SaveSubject = { listingId: string } | { propertyId: string } | { personId: string }
 
 const itemHolds = (subject: SaveSubject) =>
   "propertyId" in subject
     ? eq(directorySaveItems.propertyId, subject.propertyId)
-    : eq(directorySaveItems.listingId, subject.listingId)
+    : "personId" in subject
+      ? eq(directorySaveItems.personId, subject.personId)
+      : eq(directorySaveItems.listingId, subject.listingId)
 
 export type SaveCollectionState = {
   id: string
@@ -68,6 +76,28 @@ export type SavedProperty = {
   savedAt: Date
 }
 
+/**
+ * A saved person. Somebody off the lists stays in the list, greyed, with the
+ * reason. Only its owner and an admin ever see it: a public profile leaves
+ * people out.
+ */
+export type SavedPerson = {
+  id: string
+  name: string
+  /** Their page on their own site. */
+  url: string
+  photo: string
+  photoFocus: PhotoFocus
+  firstName: string
+  lastName: string
+  color: ListingTypeColor
+  /** Their main role, or empty. */
+  role: string
+  /** Empty while they are on the lists. Then "Retired" or whatever their page says. */
+  left: string
+  savedAt: Date
+}
+
 export type SavedCollection = {
   id: string
   name: string
@@ -79,6 +109,7 @@ export type SavedCollection = {
   profileUrl: string
   items: SavedListing[]
   properties: SavedProperty[]
+  people: SavedPerson[]
 }
 
 export type PublicSavedCollection = {
@@ -213,7 +244,7 @@ export async function saveStateOf(
 }
 
 /**
- * Which of these listings and properties are in any of this account's lists on
+ * Which of these listings, properties and people are in any of this account's lists on
  * this site. For the bookmarks on a public page, which ask once it has drawn.
  */
 export async function savedAmong(
@@ -227,6 +258,7 @@ export async function savedAmong(
     .select({
       listingId: directorySaveItems.listingId,
       propertyId: directorySaveItems.propertyId,
+      personId: directorySaveItems.personId,
     })
     .from(directorySaveItems)
     .where(
@@ -235,11 +267,12 @@ export async function savedAmong(
         eq(directorySaveItems.userId, userId),
         or(
           inArray(directorySaveItems.listingId, ids),
-          inArray(directorySaveItems.propertyId, ids)
+          inArray(directorySaveItems.propertyId, ids),
+          inArray(directorySaveItems.personId, ids)
         )
       )
     )
-  return [...new Set(rows.map((row) => row.listingId ?? row.propertyId!))]
+  return [...new Set(rows.map((row) => row.listingId ?? row.propertyId ?? row.personId!))]
 }
 
 /** Add or remove one listing. Every id is checked against the account and site. */
@@ -432,6 +465,53 @@ async function savedPropertiesIn(
   return found
 }
 
+/** The people in these lists, newest save first. A draft is left out, as a draft listing is. */
+async function savedPeopleIn(siteUrls: ReadonlyMap<string, string>, database: CustomShellDb): Promise<Map<string, SavedPerson[]>> {
+  const found = new Map<string, SavedPerson[]>()
+  if (siteUrls.size === 0) return found
+  const rows = await database
+    .select({
+      collectionId: directorySaveItems.collectionId,
+      personId: directoryPeople.id,
+      savedAt: directorySaveItems.createdAt,
+    })
+    .from(directorySaveItems)
+    .innerJoin(
+      directoryPeople,
+      and(
+        eq(directoryPeople.id, directorySaveItems.personId),
+        eq(directoryPeople.workspaceId, directorySaveItems.workspaceId),
+        inArray(directoryPeople.status, ["published", "left"])
+      )
+    )
+    .where(inArray(directorySaveItems.collectionId, [...siteUrls.keys()]))
+    .orderBy(desc(directorySaveItems.createdAt), asc(directorySaveItems.id))
+  if (!rows.length) return found
+  const people = await readPeople(inArray(directoryPeople.id, [...new Set(rows.map((row) => row.personId))]), database)
+  const byId = new Map(people.map((person) => [person.id, person]))
+  for (const { collectionId, personId, savedAt } of rows) {
+    const person = byId.get(personId)
+    if (!person) continue
+    const [main] = person.roles
+    const list = found.get(collectionId) ?? []
+    list.push({
+      id: person.id,
+      name: personFullName(person),
+      url: `${siteUrls.get(collectionId)}/people/${person.slug}`,
+      photo: person.photo,
+      photoFocus: person.photoFocus,
+      firstName: person.firstName,
+      lastName: person.lastName,
+      color: main?.color ?? "slate",
+      role: main?.name ?? "",
+      left: person.status === "left" ? LEFT_REASON_PAGE_WORDS[person.leftReason ?? "none"] : "",
+      savedAt,
+    })
+    found.set(collectionId, list)
+  }
+  return found
+}
+
 /** All saved folders for an account, grouped by site by the caller. */
 export async function savedCollectionsForUser(
   userId: string,
@@ -498,6 +578,7 @@ export async function savedCollectionsForUser(
         profileUrl: `${siteUrl}/profile/${userId}`,
         items: [],
         properties: [],
+        people: [],
       }
       collections.set(row.collectionId, collection)
     }
@@ -513,11 +594,12 @@ export async function savedCollectionsForUser(
       })
     }
   }
-  const properties = await savedPropertiesIn(
-    new Map([...collections.values()].map((collection) => [collection.id, collection.siteUrl])),
-    database
-  )
-  for (const collection of collections.values()) collection.properties = properties.get(collection.id) ?? []
+  const urls = new Map([...collections.values()].map((collection) => [collection.id, collection.siteUrl]))
+  const [properties, people] = await Promise.all([savedPropertiesIn(urls, database), savedPeopleIn(urls, database)])
+  for (const collection of collections.values()) {
+    collection.properties = properties.get(collection.id) ?? []
+    collection.people = people.get(collection.id) ?? []
+  }
   return [...collections.values()]
 }
 
@@ -636,7 +718,7 @@ async function renameEditableSaveCollection(
       .set({ name, updatedAt: now() })
       .where(eq(directorySaveCollections.id, collection.id))
   } catch (error) {
-    if (isSavedListNameClash(error)) {
+    if (isUniqueClash(error, SAVED_LIST_NAME_INDEX)) {
       throw new Error("That account already has a saved list with that name.")
     }
     throw error
@@ -645,27 +727,6 @@ async function renameEditableSaveCollection(
 }
 
 const SAVED_LIST_NAME_INDEX = "ux_directory_save_collections_site_user_name"
-
-function isSavedListNameClash(error: unknown): boolean {
-  for (let step: unknown = error, depth = 0; step && depth < 5; depth += 1) {
-    if (typeof step !== "object") return false
-    const detail = step as {
-      code?: unknown
-      constraint?: unknown
-      constraint_name?: unknown
-      message?: unknown
-      cause?: unknown
-    }
-    const named = String(
-      detail.constraint ?? detail.constraint_name ?? detail.message ?? ""
-    )
-    if (detail.code === "23505" && named.includes(SAVED_LIST_NAME_INDEX)) {
-      return true
-    }
-    step = detail.cause
-  }
-  return false
-}
 
 export function renameSaveCollection(
   workspaceId: string,
@@ -796,8 +857,8 @@ export async function savedCollectionPageForWorkspace(
     if (searchFilter) filters.push(searchFilter)
   }
   const where = and(...filters)
-  // What the opened list shows: its published listings, and its properties that are up or ended.
-  const itemCount = sql<number>`(count(${directoryListings.id}) + count(${siteRealEstate.id}))::int`
+  // What the opened list shows: its published listings, its properties that are up or ended, and its people with a page.
+  const itemCount = sql<number>`(count(${directoryListings.id}) + count(${siteRealEstate.id}) + count(${directoryPeople.id}))::int`
   const order = options.direction === "desc" ? desc : asc
   const column = {
     name: directorySaveCollections.name,
@@ -843,6 +904,14 @@ export async function savedCollectionPageForWorkspace(
           eq(siteRealEstate.workspaceId, workspaceId),
           isAProperty,
           inArray(siteRealEstate.status, ["active", "ended"])
+        )
+      )
+      .leftJoin(
+        directoryPeople,
+        and(
+          eq(directoryPeople.id, directorySaveItems.personId),
+          eq(directoryPeople.workspaceId, workspaceId),
+          inArray(directoryPeople.status, ["published", "left"])
         )
       )
       .where(where)
@@ -949,6 +1018,7 @@ export async function savedCollectionForWorkspace(
         profileUrl: `${siteUrl}/profile/${row.ownerId}`,
         items: [],
         properties: [],
+        people: [],
       }
       collections.set(row.collectionId, collection)
     }
@@ -966,8 +1036,10 @@ export async function savedCollectionForWorkspace(
   }
   const collection = collections.get(collectionId)
   if (!collection) return null
-  collection.properties =
-    (await savedPropertiesIn(new Map([[collection.id, collection.siteUrl]]), database)).get(collection.id) ?? []
+  const urls = new Map([[collection.id, collection.siteUrl]])
+  const [properties, people] = await Promise.all([savedPropertiesIn(urls, database), savedPeopleIn(urls, database)])
+  collection.properties = properties.get(collection.id) ?? []
+  collection.people = people.get(collection.id) ?? []
   return collection
 }
 

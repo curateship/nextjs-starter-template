@@ -35,9 +35,12 @@ import {
   realEstateSearchResults,
   realEstateSitemapFiles,
 } from "@/server/real-estate/public-lists"
+import { readPeopleRow, readRolesRow, readSpotlightRow } from "@/server/directory-people/home-rows"
+import { peopleRoleSitemapEntries, peopleSearchResults, peopleSitemapFiles } from "@/server/directory-people/public-lists"
 import { jobsTick } from "@/server/jobs/upkeep"
 import { handleRealEstateStripeEvent } from "@/server/real-estate/decisions"
 import { realEstateMailTick } from "@/server/real-estate/alert-mail"
+import { peopleTick } from "@/server/directory-people/suggestions"
 import { realEstateTick } from "@/server/real-estate/upkeep"
 import { postSearchResults, postSitemapFiles } from "@/server/posts/public"
 import { postListSitemapEntries } from "@/server/posts/public-lists"
@@ -94,6 +97,10 @@ export const appServerOptions: AppServerOptions = {
         readPropertiesRow(workspaceId, settings),
       festivals: ({ settings, workspaceId }) =>
         readFestivalsRow(workspaceId, settings),
+      people: ({ settings, workspaceId }) => readPeopleRow(workspaceId, settings),
+      spotlight: ({ settings, workspaceId }) =>
+        readSpotlightRow(workspaceId, settings),
+      roles: ({ workspaceId }) => readRolesRow(workspaceId),
     },
   },
   automations: {
@@ -110,10 +117,10 @@ export const appServerOptions: AppServerOptions = {
     onCopy: copyDirectoryWorkspace,
   },
   sitemap: {
-    // Category pages, festivals, series and kinds of post, and
-    // neighbourhoods with a property, of
-    // which no site has thousands. Listings, events, posts, open jobs and active
-    // properties are in the numbered files below.
+    // Category pages, festivals, series and kinds of post, neighbourhoods with
+    // a property, and roles with enough people, of which no site has
+    // thousands. Listings, events, posts, open jobs, active properties and
+    // people are in the numbered files below.
     extraEntries: async (workspaceId) =>
       (
         await Promise.all([
@@ -121,6 +128,7 @@ export const appServerOptions: AppServerOptions = {
           festivalSitemapEntries(workspaceId),
           postListSitemapEntries(workspaceId),
           realEstateNeighbourhoodSitemapEntries(workspaceId),
+          peopleRoleSitemapEntries(workspaceId),
         ])
       ).flat(),
     chunkFiles: async (workspaceId) =>
@@ -131,6 +139,7 @@ export const appServerOptions: AppServerOptions = {
           postSitemapFiles(workspaceId),
           jobSitemapFiles(workspaceId),
           realEstateSitemapFiles(workspaceId),
+          peopleSitemapFiles(workspaceId),
         ])
       ).flat(),
   },
@@ -142,6 +151,7 @@ export const appServerOptions: AppServerOptions = {
       festivalSearchResults,
       jobSearchResults,
       realEstateSearchResults,
+      peopleSearchResults,
     ],
   },
   background: {
@@ -193,6 +203,13 @@ export const appServerOptions: AppServerOptions = {
         // ends, and rental applications 30 days after (Part 38).
         name: "properties ending and their reminders",
         tick: realEstateTick,
+      },
+      {
+        // At most once an hour: deletes a suggested person whose sender never
+        // confirmed their email, with the photo they sent (task people/01,
+        // Part 52).
+        name: "unconfirmed suggested people clean-up",
+        tick: peopleTick,
       },
       {
         // At most one pass every ten minutes: the one real estate email a day

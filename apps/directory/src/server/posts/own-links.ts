@@ -8,6 +8,8 @@ import { addressesThatOpen } from "@/server/directory/old-addresses"
 import { directorySearchResults, siteById } from "@/server/directory/public"
 import { categories, directoryListings } from "@/server/directory/schema"
 import { directorySiteUrl } from "@/server/directory/site-url"
+import { peopleArePublic } from "@/server/directory-people/access"
+import { readPeopleSuggestions } from "@/server/directory-people/public-lists"
 import { eventSearchResults } from "@/server/events/public"
 import { festivalSearchResults } from "@/server/events/public-festivals"
 import { jobSearchResults } from "@/server/jobs/public"
@@ -28,6 +30,8 @@ const PAGE_OF: Record<OwnPageKind, string> = {
   promotion: "/deals",
   job: "/jobs",
   property: "/real-estate",
+  person: "/people",
+  "person-role": "/people",
 }
 
 async function readSiteAddress(workspaceId: string, database: CustomShellDb) {
@@ -104,7 +108,8 @@ export async function searchLinkTargets(
   const site = query ? await siteById(workspaceId, database) : null
   if (!site) return []
   const directoryIsOpen = (await readPageVisibility(workspaceId, "/directory", database)) === "everyone"
-  const found = await Promise.all([
+  const [people, ...pages] = await Promise.all([
+    peopleByName(workspaceId, query, database),
     directoryIsOpen ? directorySearchResults(workspaceId, query, EACH, database) : [],
     eventSearchResults(workspaceId, query, EACH, database),
     festivalSearchResults(workspaceId, query, EACH, database),
@@ -116,10 +121,16 @@ export async function searchLinkTargets(
   ])
   // The site's search also reads descriptions. Here a page is asked for by name.
   const words = query.toLowerCase()
-  return found
-    .flat()
-    .filter((page) => page.title.toLowerCase().includes(words))
-    .map(({ type, title, path }) => ({ type, title, path }))
+  const named = pages.flat().filter((page) => page.title.toLowerCase().includes(words))
+  // People are matched on every name they go by, which their title doesn't hold.
+  return [...named.map(({ type, title, path }) => ({ type, title, path })), ...people]
+}
+
+/** Found by any of their names, as the search box on the directory finds them. */
+async function peopleByName(workspaceId: string, query: string, database: CustomShellDb): Promise<LinkTarget[]> {
+  if (!(await peopleArePublic(workspaceId, database))) return []
+  const people = await readPeopleSuggestions(workspaceId, query, EACH, database)
+  return people.map((person) => ({ type: person.role || "Person", title: person.title, path: `/people/${person.slug}` }))
 }
 
 async function categoriesByName(workspaceId: string, query: string, database: CustomShellDb): Promise<LinkTarget[]> {

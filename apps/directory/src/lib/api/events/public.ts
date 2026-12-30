@@ -67,6 +67,8 @@ import {
   withFestivalNames,
   type PartOfFestival,
 } from "@/server/events/open-festivals"
+import type { PublicPersonCard } from "@/lib/directory-people/person-card"
+import { peopleCardsOnEvents } from "@/server/directory-people/event-people"
 import { signUpBoxFor, type SignUpBox } from "@/server/events/sign-ups"
 
 /**
@@ -491,6 +493,8 @@ type PublicEventView = PublicEventPage & {
   atPlace: EventNeighbourRow[]
   /** The festival it is part of, when this visitor can open it. */
   partOf: PartOfFestival | null
+  /** The people on it, while the People page is open to this visitor (task people/01, Part 43). */
+  people: PublicPersonCard[]
 }
 
 /** One row of "Also on" or "Also at", its words written by the server. */
@@ -516,7 +520,7 @@ const readEventFn = createServerFn({ method: "GET" })
     const at = new Date()
     const now = wallClockAt(page.timeZone, at)
     const ended = eventHasEnded(page.event, page.timeZone, at)
-    const [mapKey, signUps, neighbours, [named], moreComingUp] = await Promise.all([
+    const [mapKey, signUps, neighbours, [named], people, moreComingUp] = await Promise.all([
       page.event.position ? directoryMapDisplayKey(open.site.id) : null,
       signUpBoxFor(open.site.id, page.event.id, page.timeZone, at),
       readEventNeighbours(
@@ -525,6 +529,7 @@ const readEventFn = createServerFn({ method: "GET" })
         now
       ),
       withFestivalNames(open.site.id, [{ id: page.event.id }], someoneIsSignedIn),
+      peopleCardsOnEvents(open.site.id, [page.event.id], someoneIsSignedIn),
       // Only asked where the page says the event is off or over.
       ended || page.event.scheduleStatus === "cancelled"
         ? readUpcomingEvents(open.site, 1, now).then((upcoming) =>
@@ -550,6 +555,7 @@ const readEventFn = createServerFn({ method: "GET" })
       otherDates: neighbours.dates.map(asRow),
       atPlace: neighbours.atPlace.map(asRow),
       partOf: named?.partOf ?? null,
+      people,
     }
   })
 

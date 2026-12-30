@@ -25,7 +25,8 @@ export const LISTING_SHARE_IMAGE_NOT_FOUND_CACHE =
 const IMAGE_HEADERS = {
   "Content-Type": "image/svg+xml; charset=utf-8",
   "X-Content-Type-Options": "nosniff",
-  "Content-Security-Policy": "default-src 'none'; style-src 'none'; sandbox",
+  // A person's card carries the photo inside itself, as a data address (task people/01, Part 33).
+  "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'none'; sandbox",
 }
 
 export type DrawShareImage = typeof renderListingShareImage

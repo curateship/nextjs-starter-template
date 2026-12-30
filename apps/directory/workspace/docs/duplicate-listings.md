@@ -66,9 +66,12 @@ One database transaction, so a failure halfway changes nothing.
   other one.
 - **Everything that pointed at the other one moves to it**: saves, follows,
   events held there, event suggestions, deals and deal requests, jobs,
-  properties, reports, owner messages, owner change requests, claim invitations
-  sent, and the submission it came from.
-- **Held once.** A saved list holding both, a person following both
+  properties, people, reports, owner messages, owner change requests, claim
+  invitations sent, and the submission it came from. Where
+  the merged listing proved a claim on a person's page, or a waiting page change
+  asks for it as a place, the kept one takes over.
+- **Held once.** Somebody who works at both, a saved list holding both, a person
+  following both
   and an invitation sent to one address about both keep a single
   copy, on the kept listing.
 - **Listing cards in posts** hold the listing's id and nothing else, so the

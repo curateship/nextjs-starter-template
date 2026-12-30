@@ -35,7 +35,8 @@ export function PostShare({
   )
 }
 
-function ShareButtons({ title, url }: { title: string; url: string }) {
+/** Copy link, Share, Facebook and Email. A person's page draws the same four (task people/01, Part 32). */
+export function ShareButtons({ title, url }: { title: string; url: string }) {
   const [copied, setCopied] = React.useState(false)
   // Only a browser that has a share list of its own gets the button. The server can't know, so it draws none.
   const canShare = React.useSyncExternalStore(

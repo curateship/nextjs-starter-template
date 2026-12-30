@@ -22,8 +22,9 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { TableCell } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { useNavigate } from "@tanstack/react-router"
+import { capitalise } from "@/lib/app-options"
 import { decideSubmission, getAdminSubmissionErrorMessage, type SubmissionsPage } from "@/lib/api/directory/submissions"
-import { waitedText } from "@/lib/directory/listings-dashboard-page"
+import { waitingWords } from "@/lib/directory/listings-dashboard-page"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { REVIEW_STATUS_LABELS, REVIEW_STATUSES } from "@/lib/directory/review-status"
 import { submissionDecisionMessage } from "@/lib/directory/submission-decision-message"
@@ -347,7 +348,7 @@ function SubmissionRecord({
     <RecordFrame
       avatar={<InboxIcon aria-hidden />}
       title={submission.businessName}
-      line={decided ? REVIEW_STATUS_LABELS[submission.status] : `Waiting ${waitedText(submission.verifiedAt ?? submission.createdAt)}`}
+      line={decided ? REVIEW_STATUS_LABELS[submission.status] : capitalise(waitingWords(submission.verifiedAt ?? submission.createdAt))}
       hideLabel="Hide the submission"
       actions={
         menuActions.length ? <RecordMenu label="Submission menu" actions={menuActions} /> : undefined

@@ -51,6 +51,7 @@ import {
 } from "@/lib/bulk-change"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { copyEventPeople } from "@/server/directory-people/event-people"
 import {
   categoryIdsFor,
   categoryNamesFor,
@@ -1193,7 +1194,7 @@ const COPY_SUFFIX = " (copy)"
 
 /**
  * A copy to start from, for an event that happens again on a new day: the
- * same content, when, where, categories and public or private setting,
+ * same content, when, where, categories, people and public or private setting,
  * "(copy)" on the title, a fresh address from that title, and always a draft
  * with no published date, so nothing new is public until the admin publishes
  * it.
@@ -1263,6 +1264,7 @@ export async function duplicateEvent(
       .returning()
     if (!created) throw new Error("The event was not copied.")
     await releaseAddress(tx, workspaceId, "event", [created.slug])
+    await copyEventPeople(tx, workspaceId, id, [created.id])
 
     if (categoryIds.length) {
       await tx.insert(categoryRelationships).values(

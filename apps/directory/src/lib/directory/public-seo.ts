@@ -14,6 +14,7 @@ import {
   LISTING_WEEKDAY_LABELS,
 } from "@/lib/directory/listing-details"
 import { eventShareImageUrl } from "@/lib/events/event-share-image"
+import { personShareImagePath } from "@/lib/directory-people/person-share-image"
 import { realEstateShareImageUrl } from "@/lib/real-estate/real-estate-share-image"
 import { eventMomentText, type EventWhen } from "@/lib/events/event-time"
 import { festivalShareImageUrl } from "@/lib/events/festivals"
@@ -158,6 +159,16 @@ export function realEstatePageShareImage(input: {
   }
 }
 
+/** The drawn card with a person's photo or initials on it (task people/01, Part 33). */
+export function personPageShareImage(input: { siteUrl: string; slug: string; version: string }): DirectoryHeadImage {
+  return {
+    url: new URL(personShareImagePath(input.slug, input.version), input.siteUrl).toString(),
+    type: LISTING_SHARE_IMAGE_TYPE,
+    width: LISTING_SHARE_IMAGE_WIDTH,
+    height: LISTING_SHARE_IMAGE_HEIGHT,
+  }
+}
+
 /** The meta tags a public page adds, in the shape a route's `head` wants. */
 export function directoryHead(
   title: string,
@@ -170,7 +181,7 @@ export function directoryHead(
       {
         rel: "alternate",
         type: "application/rss+xml",
-        title: "New listings, posts, events, festivals, jobs and properties",
+        title: "New listings, posts, events, festivals, jobs, properties and people",
         href: "/feed.xml",
       },
     ],
@@ -592,6 +603,46 @@ function graph(nodes: JsonLdNode[]): JsonLdNode {
 
 function asDate(value: Date | string) {
   return value instanceof Date ? value.toISOString() : value
+}
+
+/**
+ * What a search engine is told about a person (task people/01, Part 9).
+ *
+ * It is a plain `Person` and not Google's `ProfilePage`. Google keeps that one
+ * for people who belong to the site itself, such as its authors or staff, and
+ * gives a review site's page about somebody else as a wrong use of it (its
+ * profile page guide, read 29 Dec 2026).
+ */
+export function personJsonLd(input: {
+  siteUrl: string
+  slug: string
+  name: string
+  otherNames: string[]
+  role: string
+  photo: string
+  tagline: string
+  website: string
+  profiles: string[]
+  places: { name: string; slug: string | null }[]
+}): JsonLdNode {
+  const worksFor = input.places.map((place) => ({
+    "@type": "Organization",
+    name: place.name,
+    ...(place.slug ? { url: siteUrlFor(input.siteUrl, `/directory/${place.slug}`) } : {}),
+  }))
+  const sameAs = [input.website, ...input.profiles].filter(Boolean)
+  return {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: input.name,
+    url: siteUrlFor(input.siteUrl, `/people/${input.slug}`),
+    ...(input.otherNames.length ? { alternateName: input.otherNames } : {}),
+    ...(input.role ? { jobTitle: input.role } : {}),
+    ...(input.tagline ? { description: input.tagline } : {}),
+    ...(input.photo ? { image: input.photo } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+    ...(worksFor.length ? { worksFor } : {}),
+  }
 }
 
 /**

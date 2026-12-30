@@ -136,6 +136,7 @@ it("asks before a place comes out of a visitor's list, and names the list about 
     ...savedList,
     items: [{ id: "l1", title: "Cafe Uno", address: "1 King St" }],
     properties: [{ id: "h1", title: "Lake flat", address: "" }],
+    people: [],
   })
   await draw(SavedSection, { savedLists: { ...page, collections: [savedList] } }, "s1")
   await click("Take Cafe Uno out of the list")

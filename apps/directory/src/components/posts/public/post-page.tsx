@@ -51,11 +51,13 @@ const WORDS = cn(
 export function PostPage({
   page,
   signUp,
+  people,
   editButton,
   preview = false,
 }: {
   page: PublicPostPage
   signUp: PostPageLoad["signUp"]
+  people: PostPageLoad["people"]
   editButton?: React.ReactNode
   /** An admin's look: the sign-up box is drawn and takes nothing. */
   preview?: boolean
@@ -128,6 +130,7 @@ export function PostPage({
         <PostBody
           body={post.body}
           listingCards={listingCards}
+          people={people}
           signUp={box}
           wordsClassName={WORDS}
           onOpenPicture={(picture) => setOpenPicture(pictures.findIndex((each) => each === picture))}

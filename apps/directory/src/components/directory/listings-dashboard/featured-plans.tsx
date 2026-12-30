@@ -46,7 +46,7 @@ import { WrappedTitle } from "@/components/directory/wrapped-title"
 /** The Category value when a plan sells the whole directory. */
 const WHOLE_DIRECTORY = "all"
 
-const KIND_LABELS: Record<FeaturedPlanKind, string> = { listing: "Listings", event: "Events", deal: "Deals", property: "Properties" }
+const KIND_LABELS: Record<FeaturedPlanKind, string> = { listing: "Listings", event: "Events", deal: "Deals", property: "Properties", person: "People" }
 
 type PlanDraft = {
   kind: FeaturedPlanKind
@@ -147,7 +147,7 @@ export function FeaturedPlansGroup({ version, onOpen }: { version: number; onOpe
       })}
       <button
         type="button"
-        className={cn("flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted", focusRingInset)}
+        className={cn("flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-muted", focusRingInset)}
         onClick={() => onOpen({ plan: null })}
       >
         <PlusIcon className="size-4" aria-hidden />
@@ -393,6 +393,11 @@ export function FeaturedPlanDialog({
                     <CardDescription>
                       A property's spot starts when its agent pays and runs for these days, or until the property ends if that comes first.
                       Only a listing's owner can buy one, for a property they posted from My listings.
+                    </CardDescription>
+                  ) : draft.kind === "person" ? (
+                    <CardDescription>
+                      A person's spot starts when they pay and runs for these days. It ends sooner, with no refund, if they come off the
+                      lists. Only somebody with a claimed page can buy one, from My listings.
                     </CardDescription>
                   ) : null}
                 </CardHeader>

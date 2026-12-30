@@ -13,8 +13,8 @@ import { templateBody, type PostTemplate } from "@/lib/posts/post-templates"
 import { MAX_TEMPLATE_NAME } from "@/lib/posts/post-limits"
 
 /** A template holds headings and words. What belongs to one post stays in the post. */
-const NOT_IN_A_TEMPLATE = ["picture", "gallery", "video", "card"]
-const NO_LISTINGS = new Map()
+const NOT_IN_A_TEMPLATE = ["picture", "gallery", "video", "card", "person"]
+const NO_CARDS = new Map()
 
 /**
  * One template on the right of the Posts dashboard (task posts/01, Part 11): its
@@ -58,7 +58,7 @@ export function TemplateRecord({
       body={
         <ScrollArea className="min-h-0 flex-1">
           <WordsTitle id="template-name" label="Name" value={name} max={MAX_TEMPLATE_NAME} onChange={setName} />
-          <PostEditorWords handle={handle} listings={NO_LISTINGS} onListingPicked={() => undefined} />
+          <PostEditorWords handle={handle} listings={NO_CARDS} onListingPicked={() => undefined} people={NO_CARDS} onPersonPicked={() => undefined} />
         </ScrollArea>
       }
       state={

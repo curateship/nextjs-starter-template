@@ -114,10 +114,26 @@ export const PROPERTY_REPORT_REASON_LABELS: Record<PropertyReportReason, string>
 export const URGENT_PROPERTY_REPORT_REASONS = ["fake", "unfair_wording"] as const satisfies readonly PropertyReportReason[]
 
 /**
+ * A person's reasons (task people/01, Part 9). "This is me" asks for an email,
+ * because an admin has to be able to answer, and the page stays up until they
+ * decide (Tyler, 29 Dec 2026: "Stays up until you decide").
+ */
+export const PERSON_REPORT_REASONS = ["wrong_details", "not_here", "take_down", "other"] as const
+
+export type PersonReportReason = (typeof PERSON_REPORT_REASONS)[number]
+
+export const PERSON_REPORT_REASON_LABELS: Record<PersonReportReason, string> = {
+  wrong_details: "Wrong details",
+  not_here: "No longer works here",
+  take_down: "This is me and I want it taken down",
+  other: "Something else",
+}
+
+/**
  * What a report is about. The queue shows every kind in one list. A deal is
  * stored as "promotion", its name in Admin; visitors and the queue say "Deal".
  */
-export const REPORT_KINDS = ["listing", "event", "promotion", "job", "property"] as const
+export const REPORT_KINDS = ["listing", "event", "promotion", "job", "property", "person"] as const
 
 export type ReportKind = (typeof REPORT_KINDS)[number]
 
@@ -127,6 +143,7 @@ export const REPORT_KIND_LABELS: Record<ReportKind, string> = {
   promotion: "Deal",
   job: "Job",
   property: "Property",
+  person: "Person",
 }
 
 export type ReportReason =
@@ -135,6 +152,7 @@ export type ReportReason =
   | PromotionReportReason
   | JobReportReason
   | PropertyReportReason
+  | PersonReportReason
 
 /** Any stored reason's label, for the queue that shows every kind. */
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
@@ -143,16 +161,19 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   ...PROMOTION_REPORT_REASON_LABELS,
   ...JOB_REPORT_REASON_LABELS,
   ...PROPERTY_REPORT_REASON_LABELS,
+  ...PERSON_REPORT_REASON_LABELS,
 }
 
 /**
  * What is wrong with each box of a report, checked by the window and by the
  * server. "Something else" with nothing said gives the admin nothing to act
- * on, and an email is optional but has to be one.
+ * on, and an email is optional but has to be one. Asking for your own page to
+ * come down needs one, so somebody can answer.
  */
 export function reportProblems(input: { reason: string; note: string; email: string }): { note?: string; email?: string } {
   const problems: { note?: string; email?: string } = {}
   if (input.reason === "other" && !input.note.trim()) problems.note = "Tell us in a line or two what is wrong."
+  if (input.reason === "take_down" && !input.email.trim()) problems.email = "Add your email, so the site can answer you."
   if (input.email.trim() && !looksLikeEmail(input.email)) problems.email = "That does not look like an email address."
   return problems
 }

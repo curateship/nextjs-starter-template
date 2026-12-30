@@ -20,6 +20,9 @@ import type {
 import type { DirectoryFrontPageLayout } from "@/lib/directory/front-page"
 import type { DealCardView } from "@/lib/promotions/deal-content"
 import type { PublicFestivalCard } from "@/lib/events/festivals"
+import type { ListingTypeColor } from "@/lib/directory/listing-types"
+import type { PublicPersonCard } from "@/lib/directory-people/person-card"
+import type { PersonCardStyle, PhotoFocus } from "@/lib/directory-people/person-fields"
 import type { PublicRealEstateCard } from "@/lib/real-estate/real-estate-card"
 
 /**
@@ -73,4 +76,35 @@ export type PropertiesRowData = {
 export type FestivalsRowData = {
   action: FrontPageRowAction
   festivals: PublicFestivalCard[]
+}
+
+export type PeopleRowData = {
+  action: FrontPageRowAction
+  people: PublicPersonCard[]
+  /** The picked role's own style, or the site's for a row of every role. */
+  style: PersonCardStyle
+  showRole: boolean
+}
+
+/** Its heading has no button: the card is the way to the person's page. */
+export type SpotlightRowData = {
+  person: PublicPersonCard
+  tagline: string
+  /** The start of their write-up. */
+  words: string
+}
+
+export type RolesRowData = {
+  action: FrontPageRowAction
+  roles: {
+    id: string
+    name: string
+    pluralName: string
+    slug: string
+    color: ListingTypeColor
+    people: number
+    /** Its most viewed person's. Empty draws the role's colour. */
+    photo: string
+    photoFocus: PhotoFocus
+  }[]
 }

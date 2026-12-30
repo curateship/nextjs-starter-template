@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { EVENT_PEOPLE_MAX } from "@/lib/directory-people/person-fields"
 import {
   EVENT_SORT_COLUMNS,
   type EventSortColumn,
@@ -24,6 +25,8 @@ import {
   statusChangeInput,
 } from "@/lib/api/bulk-change-input"
 import { withoutType, type BulkChange, type BulkRecordChange } from "@/lib/bulk-change"
+import { eventPeopleForEdit } from "@/server/directory-people/event-people"
+import type { PickedPerson } from "@/server/directory-people/listing-people"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   activeEventSpot,
@@ -172,6 +175,8 @@ export type EventForEdit = {
   timeZone: string
   /** The site's festivals, and the one this event and each of its dates is in. */
   festivals: EventFestivals
+  /** The people on it, in order, drafts included (task people/01, Part 43). */
+  people: PickedPerson[]
 }
 
 const loadEventForEditFn = createServerFn({ method: "GET" })
@@ -196,6 +201,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       rawCustomValues,
       timeZone,
       festivals,
+      people,
     ] = await Promise.all([
       listingChoicesForBody(site, event.body),
       seriesForEdit(site, event),
@@ -209,6 +215,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       eventCustomValues(site, event.id),
       siteTimeZone(site),
       festivalsForEvent(site, event.id),
+      eventPeopleForEdit(site, event.id),
     ])
     return {
       event,
@@ -224,6 +231,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       customValues: cleanCustomValues(customSections, rawCustomValues),
       timeZone,
       festivals,
+      people,
     }
   })
 
@@ -287,6 +295,7 @@ const updateEventFn = createServerFn({ method: "POST" })
       // cleaner says better than a schema.
       body: z.unknown().optional(),
       categoryIds: z.array(idInput).max(50).optional(),
+      peopleIds: z.array(idInput).max(EVENT_PEOPLE_MAX).optional(),
       // Checked by `parseRepeatRule`, which refuses anything else in words.
       repeat: z.unknown().optional(),
       tellMovedTo: z.object({ startDate: z.string().max(10), startTime: z.string().max(8) }).nullable().optional(),
@@ -339,6 +348,8 @@ export function saveEvent(input: {
   customValues?: unknown
   body?: unknown
   categoryIds?: string[]
+  /** The people on it, in order. */
+  peopleIds?: string[]
   /** Null stops repeating; left out keeps the repeat as it is. */
   repeat?: RepeatRule | null
   /** The start the admin agreed to email everybody on the list about. */

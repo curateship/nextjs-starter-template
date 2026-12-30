@@ -7,6 +7,7 @@ import {
   TicketIcon,
 } from "lucide-react"
 
+import { PersonRow } from "@/components/directory-people/public/person-cards"
 import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
 import { MissingRecord } from "@/components/directory/public/missing-record"
@@ -99,6 +100,7 @@ function EventRoute() {
     otherDates,
     atPlace,
     partOf,
+    people,
   } = Route.useLoaderData()
   // A cancelled or postponed event offers no way to go: no tickets, no
   // calendar entry and no directions (task events/27).
@@ -287,6 +289,21 @@ function EventRoute() {
           {postBodyIsEmpty(event.body) ? null : (
             <PostBody body={event.body} listingCards={listingCards} />
           )}
+
+          {people.length ? (
+            <section aria-labelledby="event-people" className="grid gap-3">
+              <h2 id="event-people" className="text-base font-semibold">
+                People
+              </h2>
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {people.map((person) => (
+                  <li key={person.id} className="min-w-0">
+                    <PersonRow person={person} showRole />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <EventNeighbours
             otherDates={otherDates}

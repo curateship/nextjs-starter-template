@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { PersonCards } from "@/components/directory-people/public/person-cards"
 import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
@@ -65,7 +66,7 @@ export const Route = createFileRoute("/festivals_/$slug")({
 })
 
 function FestivalRoute() {
-  const { site, festival, events, zone, today, ended, moreComingUp, places, calendar } = Route.useLoaderData()
+  const { site, festival, events, zone, today, ended, moreComingUp, places, people, peopleStyle, calendar } = Route.useLoaderData()
   // Read again, because the router keeps address words the reader dropped.
   const search = readFestivalScheduleSearch(Route.useSearch())
   const paragraphs = festivalParagraphs(festival.body)
@@ -169,6 +170,12 @@ function FestivalRoute() {
         <section className="flex flex-col gap-4 pt-6">
           <h2 className="text-xl font-semibold">Places taking part</h2>
           <ListingGrid listings={places} emptyMessage="" />
+        </section>
+      ) : null}
+      {people.length ? (
+        <section className="flex flex-col gap-4 pt-6">
+          <h2 className="text-xl font-semibold">Who's appearing</h2>
+          <PersonCards people={people} style={peopleStyle} showRole />
         </section>
       ) : null}
     </DirectoryFrame>

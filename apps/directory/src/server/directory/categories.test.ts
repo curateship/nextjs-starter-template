@@ -130,6 +130,7 @@ describe("deleting", () => {
       listings: 1,
       posts: 0,
       events: 0,
+      people: 0,
     })
   })
 

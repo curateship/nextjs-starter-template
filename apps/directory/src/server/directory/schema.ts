@@ -703,6 +703,8 @@ export const directorySaveItems = pgTable(
     ),
     /** A saved property (real estate, Part 39). Deleting the property deletes this row. */
     propertyId: varchar("property_id", { length: 36 }),
+    /** A saved person (people, Part 37). Deleting them deletes this row. */
+    personId: varchar("person_id", { length: 36 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -714,12 +716,19 @@ export const directorySaveItems = pgTable(
       table.collectionId,
       table.propertyId
     ),
+    uniqueIndex("ux_directory_save_items_collection_person").on(
+      table.collectionId,
+      table.personId
+    ),
+    index("ix_directory_save_items_person")
+      .on(table.personId)
+      .where(sql`${table.personId} IS NOT NULL`),
     index("ix_directory_save_items_property")
       .on(table.propertyId)
       .where(sql`${table.propertyId} IS NOT NULL`),
     check(
       "directory_save_items_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.propertyId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.propertyId}, ${table.personId}) = 1`
     ),
     index("ix_directory_save_items_site_listing").on(
       table.workspaceId,
@@ -753,13 +762,13 @@ export const directoryFeaturedPlans = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /** 'listing', 'event', 'deal' or 'property'. Fixed when the plan is made. */
+    /** 'listing', 'event', 'deal', 'property' or 'person'. Fixed when the plan is made. */
     kind: varchar("kind", { length: 20 }).notNull().default("listing"),
     name: varchar("name", { length: 120 }).notNull(),
     description: varchar("description", { length: 500 }).notNull().default(""),
     priceCents: integer("price_cents").notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("usd"),
-    /** A listing, deal or property plan's days. Null on an event plan. */
+    /** A listing, deal, property or person plan's days. Null on an event plan. */
     durationDays: integer("duration_days"),
     /**
      * The one category this plan sells the top of, or null for the whole
@@ -788,11 +797,11 @@ export const directoryFeaturedPlans = pgTable(
     check("directory_featured_plans_price_check", sql`${table.priceCents} > 0`),
     check(
       "directory_featured_plans_duration_check",
-      sql`(${table.kind} = 'listing' AND ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'listing' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650) OR (${table.kind} = 'event' AND NOT ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} IN ('deal', 'property') AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650)`
+      sql`(${table.kind} = 'listing' AND ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'listing' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650) OR (${table.kind} = 'event' AND NOT ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} IN ('deal', 'property', 'person') AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650)`
     ),
     check(
       "directory_featured_plans_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'deal', 'property')`
+      sql`${table.kind} IN ('listing', 'event', 'deal', 'property', 'person')`
     ),
     index("ix_directory_featured_plans_category").on(
       table.workspaceId,
@@ -839,9 +848,14 @@ export const directoryFeaturedCheckouts = pgTable(
     promotionId: varchar("promotion_id", { length: 36 }),
     /** The property (real estate). Deleting it is refused while this row is open. */
     propertyId: varchar("property_id", { length: 36 }),
-    claimId: varchar("claim_id", { length: 36 })
-      .notNull()
-      .references(() => directoryClaims.id, { onDelete: "cascade" }),
+    /** The person, with their own claim. Their foreign keys live in the SQL. */
+    personId: varchar("person_id", { length: 36 }),
+    /** The listing's claim it was bought through. Null on a person's, which has `personClaimId`. */
+    claimId: varchar("claim_id", { length: 36 }).references(
+      () => directoryClaims.id,
+      { onDelete: "cascade" }
+    ),
+    personClaimId: varchar("person_claim_id", { length: 36 }),
     buyerUserId: varchar("buyer_user_id", { length: 36 })
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
@@ -891,7 +905,15 @@ export const directoryFeaturedCheckouts = pgTable(
     index("ix_directory_featured_checkouts_plan").on(table.planId),
     check(
       "directory_featured_checkouts_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.propertyId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.propertyId}, ${table.personId}) = 1`
+    ),
+    uniqueIndex("ux_directory_featured_checkouts_person").on(
+      table.workspaceId,
+      table.personId
+    ),
+    check(
+      "directory_featured_checkouts_claim_check",
+      sql`num_nonnulls(${table.claimId}, ${table.personClaimId}) = 1 AND (${table.personId} IS NULL) = (${table.personClaimId} IS NULL)`
     ),
     index("ix_directory_featured_checkouts_category").on(
       table.workspaceId,
@@ -937,9 +959,14 @@ export const directoryFeaturedEntitlements = pgTable(
      * comes first. Null on every other spot.
      */
     paidEndsAt: timestamp("paid_ends_at", { withTimezone: true }),
-    claimId: varchar("claim_id", { length: 36 })
-      .notNull()
-      .references(() => directoryClaims.id, { onDelete: "cascade" }),
+    /** The person, with their own claim. Their foreign keys live in the SQL. */
+    personId: varchar("person_id", { length: 36 }),
+    /** The listing's claim it was bought through. Null on a person's, which has `personClaimId`. */
+    claimId: varchar("claim_id", { length: 36 }).references(
+      () => directoryClaims.id,
+      { onDelete: "cascade" }
+    ),
+    personClaimId: varchar("person_claim_id", { length: 36 }),
     buyerUserId: varchar("buyer_user_id", { length: 36 })
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
@@ -1014,7 +1041,16 @@ export const directoryFeaturedEntitlements = pgTable(
     ),
     check(
       "directory_featured_entitlements_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.propertyId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.propertyId}, ${table.personId}) = 1`
+    ),
+    check(
+      "directory_featured_entitlements_claim_check",
+      sql`num_nonnulls(${table.claimId}, ${table.personClaimId}) = 1 AND (${table.personId} IS NULL) = (${table.personClaimId} IS NULL)`
+    ),
+    index("ix_directory_featured_entitlements_person_active").on(
+      table.personId,
+      table.status,
+      table.endsAt
     ),
     check(
       "directory_featured_entitlements_paid_ends_check",
@@ -1151,6 +1187,8 @@ export const directoryListingReports = pgTable(
     jobId: varchar("job_id", { length: 36 }),
     /** The property, for a report about one, from migration 0179, linked in the SQL as the three above are. */
     propertyId: varchar("property_id", { length: 36 }),
+    /** The person, for a report about one, from migration 0187, linked in the SQL as the four above are. */
+    personId: varchar("person_id", { length: 36 }),
     /** One of the fixed reasons in `lib/directory/report-reasons.ts`. */
     reason: varchar("reason", { length: 30 }).notNull(),
     note: varchar("note", { length: 1000 }).notNull().default(""),
@@ -1182,13 +1220,14 @@ export const directoryListingReports = pgTable(
     index("ix_directory_listing_reports_promotion").on(table.promotionId),
     index("ix_directory_listing_reports_job").on(table.jobId),
     index("ix_directory_listing_reports_property").on(table.propertyId),
+    index("ix_directory_listing_reports_person").on(table.personId),
     check(
       "directory_listing_reports_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.jobId}, ${table.propertyId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.jobId}, ${table.propertyId}, ${table.personId}) = 1`
     ),
     check(
       "directory_listing_reports_reason_check",
-      sql`(${table.listingId} IS NOT NULL AND ${table.reason} IN ('wrong_hours', 'wrong_contact', 'closed', 'other')) OR (${table.eventId} IS NOT NULL AND ${table.reason} IN ('wrong_time', 'cancelled', 'wrong_place', 'other')) OR (${table.promotionId} IS NOT NULL AND ${table.reason} IN ('not_honoured', 'ended', 'wrong_details', 'other')) OR (${table.jobId} IS NOT NULL AND ${table.reason} IN ('filled', 'wrong_details', 'fake', 'other')) OR (${table.propertyId} IS NOT NULL AND ${table.reason} IN ('gone', 'wrong_details', 'fake', 'unfair_wording', 'other'))`
+      sql`(${table.listingId} IS NOT NULL AND ${table.reason} IN ('wrong_hours', 'wrong_contact', 'closed', 'other')) OR (${table.eventId} IS NOT NULL AND ${table.reason} IN ('wrong_time', 'cancelled', 'wrong_place', 'other')) OR (${table.promotionId} IS NOT NULL AND ${table.reason} IN ('not_honoured', 'ended', 'wrong_details', 'other')) OR (${table.jobId} IS NOT NULL AND ${table.reason} IN ('filled', 'wrong_details', 'fake', 'other')) OR (${table.propertyId} IS NOT NULL AND ${table.reason} IN ('gone', 'wrong_details', 'fake', 'unfair_wording', 'other')) OR (${table.personId} IS NOT NULL AND ${table.reason} IN ('wrong_details', 'not_here', 'take_down', 'other'))`
     ),
     check(
       "directory_listing_reports_status_check",
@@ -1222,6 +1261,8 @@ export const directoryOwnerMessages = pgTable(
     ),
     /** Its foreign key to `jobs` lives in the SQL, because the jobs schema imports this file. */
     jobId: varchar("job_id", { length: 36 }),
+    /** Somebody with a claimed page (people, Part 54). Its foreign key lives in the SQL too. */
+    personId: varchar("person_id", { length: 36 }),
     senderName: varchar("sender_name", { length: 120 }).notNull().default(""),
     senderEmail: varchar("sender_email", { length: 255 })
       .notNull()
@@ -1243,7 +1284,7 @@ export const directoryOwnerMessages = pgTable(
     index("ix_directory_owner_messages_job").on(table.jobId),
     check(
       "directory_owner_messages_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.jobId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.jobId}, ${table.personId}) = 1`
     ),
     check(
       "directory_owner_messages_status_check",

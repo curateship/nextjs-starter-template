@@ -48,6 +48,7 @@ export function ListingPhotosRow({
   max = MAX_LISTING_GALLERY_IMAGES,
   name = "Photos",
   one = "gallery photo",
+  main = "featured photo",
   onFeaturedImage,
   onGallery,
 }: {
@@ -60,6 +61,8 @@ export function ListingPhotosRow({
   /** What the row is called, and what one of its squares holds, for the labels. */
   name?: string
   one?: string
+  /** What the first square holds. */
+  main?: string
   onFeaturedImage?: (url: string) => void
   onGallery: (gallery: string[]) => void
 }) {
@@ -95,11 +98,11 @@ export function ListingPhotosRow({
     <div role="group" aria-label={name} className="flex flex-wrap items-center gap-2">
       {!onFeaturedImage ? null : featuredImage ? (
         <Square>
-          <PhotoButton url={featuredImage} label="Change the featured photo" hint="The featured photo" onClick={() => setPicking("featured")} />
-          <RemoveButton label="Remove the featured photo" onClick={() => onFeaturedImage("")} />
+          <PhotoButton url={featuredImage} label={`Change the ${main}`} hint={`The ${main}`} onClick={() => setPicking("featured")} />
+          <RemoveButton label={`Remove the ${main}`} onClick={() => onFeaturedImage("")} />
         </Square>
       ) : (
-        <EmptySquare label="Add the featured photo" icon={<ImageIcon className="size-4" />} onClick={() => setPicking("featured")} />
+        <EmptySquare label={`Add the ${main}`} icon={<ImageIcon className="size-4" />} onClick={() => setPicking("featured")} />
       )}
       {/* A fixed id, so the page drawn on the server and in the browser name the drag area alike. One per row on a page. */}
       <DndContext id={`listing-gallery-${one.replace(/\s+/g, "-")}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

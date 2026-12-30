@@ -68,7 +68,7 @@ type Data = Extract<ListingsLoaded, { section: "listings" }>
  * - **Header:** the tabs, the "N selected" menu (Set a category, Set a type,
  *   Publish, Unpublish, Delete), the search box (names, address parts, street
  *   addresses and category names), Select, Filter (the range the Views
- *   column counts, and a category picked in the Categories block), and New
+ *   column counts, listings with nobody linked, and a category picked in the Categories block), and New
  *   listing.
  * - **Rows:** Duplicate, the cog and the bin; a right-click menu of Mass
  *   select, Duplicate and Delete (Tyler, 18 Nov 2026: "Make sure right click
@@ -103,7 +103,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
     await onChanged()
   }, [onChanged])
 
-  const listKey = `${q}|${status}|${search.category ?? ""}|${sort}|${direction}|${page.page}|${page.pageSize}`
+  const listKey = `${q}|${status}|${search.category ?? ""}|${search.people ?? ""}|${sort}|${direction}|${page.page}|${page.pageSize}`
   useClearSelectionOnListChange(selection.setSelected, listKey)
 
   const rows = page.listings
@@ -163,7 +163,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
     if (tickId) selection.setSelected(new Set([tickId]))
   }
 
-  const filterCount = (viewDays !== "all" ? 1 : 0) + (search.category ? 1 : 0)
+  const filterCount = (viewDays !== "all" ? 1 : 0) + (search.category ? 1 : 0) + (search.people ? 1 : 0)
   const viewsLabel = viewDays === "all" ? "Views" : viewDays === 365 ? "Year views" : `${viewDays}-day views`
 
   const rightClicked = rightClick ? rows.find((listing) => listing.id === rightClick.id) : undefined
@@ -251,7 +251,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
           <FilterPopover
             contentClassName="w-60"
             count={filterCount}
-            onClear={() => setListSearch({ days: undefined, category: undefined, page: undefined })}
+            onClear={() => setListSearch({ days: undefined, category: undefined, people: undefined, page: undefined })}
             save={null}
           >
             <FilterRow id="listings-views" label="Views counted over">
@@ -268,6 +268,20 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
                       {LISTING_VIEW_RANGE_LABELS[days]}
                     </SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+            </FilterRow>
+            <FilterRow id="listings-people" label="People">
+              <Select
+                value={search.people ?? "any"}
+                onValueChange={(value) => setListSearch({ people: value === "none" ? "none" : undefined, page: undefined })}
+              >
+                <SelectTrigger id="listings-people" className="h-8 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Any</SelectItem>
+                  <SelectItem value="none">Nobody linked</SelectItem>
                 </SelectContent>
               </Select>
             </FilterRow>
@@ -303,7 +317,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
             <NoMatches
               words={q}
               noun="listings"
-              onClear={() => setListSearch({ q: undefined, days: undefined, category: undefined, page: undefined })}
+              onClear={() => setListSearch({ q: undefined, days: undefined, category: undefined, people: undefined, page: undefined })}
             />
           ) : page.statusCounts.published + page.statusCounts.draft + page.statusCounts.closed > 0 ? (
             `No ${DIRECTORY_LISTING_STATUS_LABELS[status].toLowerCase()} listings.`

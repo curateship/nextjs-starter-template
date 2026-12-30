@@ -54,6 +54,11 @@ time, and whether the email to the owner was sent or failed.
 - **A failed copy to the visitor** changes nothing. The owner already has the
   message.
 
+A person who looks after their own page can get messages the same way: the same
+three boxes, limits, human check and 30 days, and rows in the same table with the
+person in place of the listing. Its switch is in Settings → Directory → People,
+and they can turn it off for their own page (`people-claims.md`).
+
 There is no admin screen for these rows yet. Questions from "Ask about this
 job" are kept in the same table, with the job in place of the listing
 (`jobs.md`).

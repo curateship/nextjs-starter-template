@@ -2,6 +2,7 @@ import { db } from "@/server/db"
 import { plainLinkPage as page } from "@/server/directory/plain-page"
 import {
   tellAdminsAboutClaim,
+  tellAdminsAboutPerson,
   tellAdminsAboutSubmission,
 } from "@/server/directory/notify"
 import { listOfWords } from "@/lib/directory/awards"
@@ -11,12 +12,14 @@ import {
   listingTitlesFor,
   verifySubmission,
 } from "@/server/directory/submissions"
+import { verifyPersonClaim } from "@/server/directory-people/claims"
+import { verifyPersonSuggestion } from "@/server/directory-people/suggestions"
 import { tellAdminsAboutPostedProperty } from "@/server/real-estate/posting-site"
 import { confirmPostedRealEstate, manageUrlFor } from "@/server/real-estate/submissions"
 
 /**
  * The link at the bottom of a "confirm your email" message: a submission, a
- * claim, or a readers' choice ballot.
+ * claim, a readers' choice ballot, a property, or a person.
  *
  * No sign-in and no origin check, and both on purpose: this is opened from
  * inside a mail client, often by somebody who has never had an account here.
@@ -31,6 +34,8 @@ import { confirmPostedRealEstate, manageUrlFor } from "@/server/real-estate/subm
 /** For one an admin has already answered: it is no longer waiting. */
 const ALREADY_CONFIRMED = "Your email address was confirmed the first time you opened this link. There is nothing more to do."
 
+const KINDS = ["submission", "claim", "vote", "property", "person-claim", "person-suggestion"]
+
 export async function handleDirectoryVerifyRequest(
   request: Request
 ): Promise<Response> {
@@ -38,7 +43,7 @@ export async function handleDirectoryVerifyRequest(
   const kind = url.searchParams.get("kind")
   const token = url.searchParams.get("token") ?? ""
 
-  if (!token || (kind !== "submission" && kind !== "claim" && kind !== "vote" && kind !== "property")) {
+  if (!token || !KINDS.includes(kind ?? "")) {
     return page(
       "That link does not look right",
       "Check you copied the whole address from the email.",
@@ -48,6 +53,8 @@ export async function handleDirectoryVerifyRequest(
 
   if (kind === "vote") return voteLinkPage(token)
   if (kind === "property") return propertyLinkPage(token)
+  if (kind === "person-claim") return personClaimLinkPage(token)
+  if (kind === "person-suggestion") return personSuggestionLinkPage(token)
 
   if (kind === "submission") {
     const result = await verifySubmission(token, db)
@@ -125,6 +132,64 @@ export async function handleDirectoryVerifyRequest(
 
 const listingLink = (listing: { slug: string } | undefined) =>
   listing ? { label: "Back to the listing", href: `/directory/${listing.slug}` } : undefined
+
+/** The link from "Is this you?" on a person's page (`people-claims.md`). */
+async function personClaimLinkPage(token: string): Promise<Response> {
+  const result = await verifyPersonClaim(token, db)
+  switch (result.outcome) {
+    case "verified":
+      await tellAdminsAboutPerson(result.siteId, { kind: "claim", name: result.personName })
+      return page("Thanks, that is confirmed", "An admin now checks the request by hand. You will hear back by email.", 200, {
+        label: "Back to the page",
+        href: `/people/${result.slug}`,
+      })
+    case "already":
+      return page(
+        "That is already confirmed",
+        result.waiting ? "There is nothing more to do. Your request is waiting to be looked at." : ALREADY_CONFIRMED,
+        200
+      )
+    case "expired":
+      return page(
+        "That link has run out",
+        "Links last three days. On the person's page, click Send it again and we will email you a fresh one.",
+        410,
+        { label: "Back to the page", href: `/people/${result.slug}` }
+      )
+    case "unknown":
+      return unknownLink()
+  }
+}
+
+/** The link from Suggest a person. Only now does it reach the admins. */
+async function personSuggestionLinkPage(token: string): Promise<Response> {
+  const result = await verifyPersonSuggestion(token, db)
+  switch (result.outcome) {
+    case "verified":
+      await tellAdminsAboutPerson(result.siteId, { kind: "suggestion", name: result.personName })
+      return page(
+        "Thanks, that is confirmed",
+        `We have what you sent about ${result.personName}. Somebody reads each one by hand, and you will hear back by email.`,
+        200
+      )
+    case "already":
+      return page(
+        "That is already confirmed",
+        result.waiting ? "There is nothing more to do. What you sent is waiting to be read." : ALREADY_CONFIRMED,
+        200
+      )
+    case "expired":
+      return page("That link has run out", "Links last three days. Send the form again and we will email you a fresh one.", 410, {
+        label: "Suggest a person",
+        href: "/add-person",
+      })
+    case "unknown":
+      return unknownLink()
+  }
+}
+
+const unknownLink = () =>
+  page("We do not recognise that link", "It may already have been used. Check you copied the whole address from the email.", 404)
 
 /**
  * The link from Post a property (`real-estate.md`). The property joins the

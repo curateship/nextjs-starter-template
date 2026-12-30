@@ -12,7 +12,7 @@ import {
 import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -246,7 +246,7 @@ function AnnouncementForm({
                     value: "general",
                     label: "General",
                     content: (
-                      <div className="grid gap-4 p-3">
+                      <div className="grid gap-3 p-3">
                         <PickGroup title="Announcement">
                           <PickRow label="Status" value={announcementStatusLabels[status]} disabled>
                             {null}
@@ -255,16 +255,15 @@ function AnnouncementForm({
                             {null}
                           </PickRow>
                         </PickGroup>
-                        <div className="grid">
-                          {status === "ended" ? null : (
-                            <MenuActionRow icon={<ArchiveIcon />} onClick={fromMenu("retire")}>
-                              Retire now
-                            </MenuActionRow>
-                          )}
-                          <MenuActionRow icon={<Trash2Icon />} destructive onClick={fromMenu("delete")}>
-                            Delete announcement
+                        {status === "ended" ? null : (
+                          <MenuActionRow icon={<ArchiveIcon />} onClick={fromMenu("retire")}>
+                            Retire now
                           </MenuActionRow>
-                        </div>
+                        )}
+                        <MenuRedLine />
+                        <MenuActionRow icon={<Trash2Icon />} destructive onClick={fromMenu("delete")}>
+                          Delete announcement
+                        </MenuActionRow>
                       </div>
                     ),
                   },

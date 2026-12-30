@@ -395,6 +395,7 @@ export async function mergeListings(
       "directory_owner_messages",
       "directory_listing_reports",
       "directory_submissions",
+      "directory_person_suggestions",
       "events",
       "event_submissions",
       "promotions",
@@ -410,6 +411,7 @@ export async function mergeListings(
       ["directory_save_items", "collection_id"],
       ["listing_follows", "user_id"],
       ["directory_claim_outreach", "to_email"],
+      ["directory_person_places", "person_id"],
     ]
     for (const [table, by] of once) {
       const name = sql.identifier(table)
@@ -421,6 +423,13 @@ export async function mergeListings(
       `)
       await run(sql`UPDATE ${name} SET listing_id = ${keepId} WHERE listing_id = ${mergeId}`)
     }
+
+    // What waits on somebody's page: which listing proved a claim, and the places a change asks for.
+    await run(sql`UPDATE directory_person_claims SET proved_by_listing_id = ${keepId} WHERE proved_by_listing_id = ${mergeId}`)
+    await run(sql`
+      UPDATE directory_person_edits SET changes = replace(changes::text, ${mergeId}, ${keepId})::jsonb
+      WHERE workspace_id = ${workspaceId} AND changes::text LIKE ${`%${mergeId}%`}
+    `)
 
     // A post's listing card holds the listing's id and nothing else, with no
     // key to follow, so the id is swapped in the post's own text: the words

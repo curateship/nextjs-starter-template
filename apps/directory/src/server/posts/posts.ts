@@ -460,7 +460,9 @@ export async function listingChoice(
 export async function searchListingChoices(
   workspaceId: string,
   search: string,
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  /** Left out, a draft and a closed listing are offered too, each marked. */
+  only?: ListingStatus
 ): Promise<ListingChoice[]> {
   const text = search.trim()
   const rows = await database
@@ -469,7 +471,8 @@ export async function searchListingChoices(
     .where(
       and(
         eq(directoryListings.workspaceId, workspaceId),
-        text ? ilike(directoryListings.title, siteSearchPattern(text)) : undefined
+        text ? ilike(directoryListings.title, siteSearchPattern(text)) : undefined,
+        only ? eq(directoryListings.status, only) : undefined
       )
     )
     .orderBy(asc(directoryListings.title), asc(directoryListings.id))

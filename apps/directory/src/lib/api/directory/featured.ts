@@ -8,6 +8,7 @@ import {
   createDealFeaturedCheckout,
   createEventFeaturedCheckout,
   createFeaturedCheckout,
+  createPersonFeaturedCheckout,
   createPropertyFeaturedCheckout,
   dealFeaturedPurchaseState,
   deleteFeaturedPlan,
@@ -15,6 +16,7 @@ import {
   featuredAdminOverview,
   featuredOnSaleFor,
   featuredPurchaseState,
+  personFeaturedPurchaseState,
   propertyFeaturedPurchaseState,
   revokeFeaturedEntitlement,
   saveFeaturedPlan,
@@ -31,7 +33,7 @@ export function getFeaturedErrorMessage(error: unknown) {
     ["BILLING_NOT_CONFIGURED", "Stripe is not configured yet."],
     ["CHECKOUT_FAILED", "Stripe could not start checkout. Please try again."],
     ["CHECKOUT_NOT_FOUND", "Stripe could not find that checkout. Please try again from My listings."],
-    ["CHECKOUT_ALREADY_STARTED", "Another checkout is already open for this listing, event, deal or property."],
+    ["CHECKOUT_ALREADY_STARTED", "Another checkout is already open for this listing, event, deal, property or page."],
     ["CHECKOUT_PAYMENT_PROCESSING", "Stripe is still processing that payment. Try again shortly."],
     ["No such subscription", "Stripe could not find this monthly plan. Please try again."],
   ] as const
@@ -82,7 +84,7 @@ const saveFeaturedPlanFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       id: id.optional(),
-      kind: z.enum(["listing", "event", "deal", "property"]).optional(),
+      kind: z.enum(["listing", "event", "deal", "property", "person"]).optional(),
       name: z.string().max(120),
       description: z.string().max(500).optional(),
       priceCents: z.number().int().min(1).max(100_000_000),
@@ -264,6 +266,32 @@ const startPropertyFeaturedCheckoutFn = createServerFn({ method: "POST" })
 
 export function startPropertyFeaturedCheckout(propertyId: string, planId: string) {
   return startPropertyFeaturedCheckoutFn({ data: { propertyId, planId } })
+}
+
+const loadPersonFeaturedPurchaseFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(z.object({ personId: id }))
+  .handler(({ data, context }) => personFeaturedPurchaseState(context.user.id, data.personId))
+
+/** The person plans somebody can buy for the page they look after, and whether they can now. */
+export function loadPersonFeaturedPurchase(personId: string) {
+  return loadPersonFeaturedPurchaseFn({ data: { personId } })
+}
+
+const startPersonFeaturedCheckoutFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ personId: id, planId: id }))
+  .handler(async ({ data, context }) => {
+    // The same count as every other kind's, so switching between them buys nobody more attempts.
+    await enforceRateLimit(`directory-featured-start:${context.user.id}`, {
+      maxAttempts: 10,
+      windowSeconds: 15 * 60,
+    })
+    return createPersonFeaturedCheckout(context.user, data)
+  })
+
+export function startPersonFeaturedCheckout(personId: string, planId: string) {
+  return startPersonFeaturedCheckoutFn({ data: { personId, planId } })
 }
 
 const confirmFeaturedCheckoutFn = createServerFn({ method: "POST" })

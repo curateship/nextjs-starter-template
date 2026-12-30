@@ -24,6 +24,7 @@ import { CategoryCombobox } from "@/components/directory/category-combobox"
 import { MenuLinksFields, SocialLinksFields } from "@/components/directory/contact-links-fields"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { MapPinFields } from "@/components/directory/listing-details-fields"
+import { ListingPeopleCard } from "@/components/directory-people/listing-people-card"
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
@@ -61,6 +62,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Textarea } from "@/components/ui/textarea"
+import { capitalise } from "@/lib/app-options"
 import type { Category } from "@/lib/api/directory/categories"
 import type { ListingType } from "@/lib/api/directory/listing-types"
 import { getListingErrorMessage, loadFeaturedSpotEnd, saveListing, type ListingForEdit } from "@/lib/api/directory/listings"
@@ -90,7 +92,7 @@ import {
   type ListingStatus,
 } from "@/lib/directory/listing-status"
 import { LISTING_TYPE_COLOR_CHIPS } from "@/lib/directory/listing-types"
-import { waitedText } from "@/lib/directory/listings-dashboard-page"
+import { waitedText, waitingWords } from "@/lib/directory/listings-dashboard-page"
 import type { ListingsSection } from "@/lib/directory/listings-dashboard-search"
 import { hasWords, listingGaps, type NeedsWorkGap } from "@/lib/directory/needs-work"
 import { LISTING_REPORT_REASON_LABELS } from "@/lib/directory/report-reasons"
@@ -137,7 +139,7 @@ type Facts = { data: ListingRecordFacts | null; error: string | null; retry: () 
  *   dropdown. I want to bring it out into the right panel. I want to list
  *   things like this"). That replaced his 24 Nov 2026 rule that kept every
  *   field in the ⋮. A line opens a small box, or a window for the write-up.
- *   Then the folding cards: one for each of the site's own sections, Claims
+ *   Then the folding cards: one for each of the site's own sections, People, Claims
  *   and reports, left out when it has no rows.
  * - **Footer:** whether it is saved, and Publish or Unpublish. When a field
  *   stops the save, its words open that field.
@@ -644,6 +646,7 @@ function ListingForm({
             <div className="grid grid-cols-[minmax(0,1fr)]">
               {/* In the site's own order, the same place they sit on the public page. */}
               <ListingCustomCards sections={customSections} values={customValues} onChange={setCustomValues} />
+              <ListingPeopleCard listingId={listing.id} />
               <ClaimsCard facts={facts} />
             </div>
           </>
@@ -910,7 +913,7 @@ function ClaimsCard({ facts }: { facts: Facts }) {
           <OpenRow name={`${data.owner.name}'s claim`} line="Approved" section="claims" id={data.owner.id} search={{ status: "all" }} />
         ) : null}
         {data.waitingClaims.map((claim) => (
-          <OpenRow key={claim.id} name={`${claim.name}'s claim`} line={`Waiting ${waitedText(claim.at)}`} section="claims" id={claim.id} />
+          <OpenRow key={claim.id} name={`${claim.name}'s claim`} line={capitalise(waitingWords(claim.at))} section="claims" id={claim.id} />
         ))}
         {data.reports.map((report) => (
           <OpenRow

@@ -82,6 +82,7 @@ function record(changes: object = {}, more: object = {}) {
     customSections: [],
     customValues: {},
     festivals: { choices: [], festivalId: null, dates: {} },
+    people: [],
     timeZone: "America/Toronto",
     ...more,
   }

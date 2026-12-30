@@ -38,6 +38,7 @@ import {
   getListingReportErrorMessage,
   reportListingProblem,
 } from "@/lib/api/directory/reports"
+import { reportPersonProblem } from "@/lib/api/directory-people/reports"
 import { reportEventProblem } from "@/lib/api/events/reports"
 import { reportJobProblem } from "@/lib/api/jobs/reports"
 import { reportDealProblem } from "@/lib/api/promotions/reports"
@@ -47,6 +48,7 @@ import {
   EVENT_REPORT_REASONS,
   JOB_REPORT_REASONS,
   LISTING_REPORT_REASONS,
+  PERSON_REPORT_REASONS,
   PROMOTION_REPORT_REASONS,
   PROPERTY_REPORT_REASONS,
   REPORT_REASON_LABELS,
@@ -54,6 +56,7 @@ import {
   type EventReportReason,
   type JobReportReason,
   type ListingReportReason,
+  type PersonReportReason,
   type PromotionReportReason,
   type PropertyReportReason,
   type ReportKind,
@@ -102,6 +105,11 @@ const FORM_FOR: Record<
     first: "gone",
     example: "The agent told me it sold last week.",
   },
+  person: {
+    reasons: PERSON_REPORT_REASONS,
+    first: "wrong_details",
+    example: "They moved to the clinic on Main Street.",
+  },
 }
 
 /**
@@ -126,15 +134,18 @@ export function ReportProblemButton({
   subjectId,
   title,
   asRow = false,
+  startOn,
 }: {
   kind: ReportKind
-  /** The listing's, the event's, the deal's, the job's or the property's id. */
+  /** The listing's, the event's, the deal's, the job's, the property's or the person's id. */
   subjectId: string
   title: string
   /** Drawn as a line of the listing's card rather than as a small link. */
   asRow?: boolean
+  /** Opens the window on arrival with this reason picked, for a link in an email. */
+  startOn?: ReportReason
 }) {
-  const [open, setOpen] = React.useState(false)
+  const [open, setOpen] = React.useState(Boolean(startOn))
   const [sent, setSent] = React.useState(false)
 
   if (sent) {
@@ -178,6 +189,7 @@ export function ReportProblemButton({
         kind={kind}
         subjectId={subjectId}
         title={title}
+        first={startOn ?? FORM_FOR[kind].first}
         onClose={() => setOpen(false)}
         onSent={() => {
           setOpen(false)
@@ -193,6 +205,7 @@ function ReportProblemDialog({
   kind,
   subjectId,
   title,
+  first: firstReason,
   onClose,
   onSent,
 }: {
@@ -200,11 +213,13 @@ function ReportProblemDialog({
   kind: ReportKind
   subjectId: string
   title: string
+  /** The reason the picker starts on. */
+  first: ReportReason
   onClose: () => void
   onSent: () => void
 }) {
   const form = FORM_FOR[kind]
-  const [reason, setReason] = React.useState<ReportReason>(form.first)
+  const [reason, setReason] = React.useState<ReportReason>(firstReason)
   const [note, setNote] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [sending, setSending] = React.useState(false)
@@ -218,7 +233,7 @@ function ReportProblemDialog({
   const key = open ? subjectId : null
   if (openedFor !== key) {
     setOpenedFor(key)
-    setReason(form.first)
+    setReason(firstReason)
     setNote("")
     setEmail("")
     boxes.startAgain()
@@ -237,7 +252,14 @@ function ReportProblemDialog({
     }
     setSending(true)
     try {
-      if (kind === "property") {
+      if (kind === "person") {
+        await reportPersonProblem({
+          personId: subjectId,
+          reason: reason as PersonReportReason,
+          note,
+          reporterEmail: email,
+        })
+      } else if (kind === "property") {
         await reportRealEstateProblem({
           propertyId: subjectId,
           reason: reason as PropertyReportReason,
@@ -348,7 +370,7 @@ function ReportProblemDialog({
                     id="report-note"
                     rows={1}
                     maxLength={LISTING_REPORT_NOTE_MAX}
-                    placeholder={form.example}
+                    placeholder={reason === "take_down" ? "Anything that helps us check it is you." : form.example}
                     value={note}
                     disabled={sending}
                     aria-invalid={Boolean(problems.note)}
@@ -363,10 +385,11 @@ function ReportProblemDialog({
 
             <Card size="sm">
               <CardHeader>
-                <CardTitle>If you want a reply</CardTitle>
+                <CardTitle>{reason === "take_down" ? "How to reach you" : "If you want a reply"}</CardTitle>
                 <CardDescription>
-                  Optional. Nothing is sent to it automatically, and it is never
-                  shown on the site.
+                  {reason === "take_down"
+                    ? "Needed, so the people who run the site can check it is you. It is never shown on the site."
+                    : "Optional. Nothing is sent to it automatically, and it is never shown on the site."}
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4 pb-1">

@@ -10,6 +10,7 @@ import {
 
 import { BrowseDirectoryButton } from "@/components/directory/browse-directory-button"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
+import { PersonPhoto } from "@/components/directory-people/person-photo"
 import { CopyCodeButton } from "@/components/promotions/public/copy-code-button"
 import { RealEstateMailCard } from "@/components/real-estate/real-estate-mail-card"
 import { BoxProblem } from "@/components/shared/box-problem"
@@ -42,8 +43,10 @@ import {
   removeFromSaved,
   setSavedListPublic,
   type SavedCollection,
+  type SavedPerson,
   type SavedProperty,
 } from "@/lib/api/directory/saves"
+import { removePersonFromSaved } from "@/lib/api/directory-people/saves"
 import { removePropertyFromSaved, type SiteRealEstateMail } from "@/lib/api/real-estate/saves"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -166,10 +169,11 @@ export function SavedListings({
                     {collection.properties.length
                       ? `, ${collection.properties.length} ${collection.properties.length === 1 ? "property" : "properties"}`
                       : ""}
-                    {/* A public list shows its listings and never its properties. */}
-                    {collection.isPublic && collection.properties.length
-                      ? ". Properties stay off your profile."
+                    {collection.people.length
+                      ? `, ${collection.people.length} ${collection.people.length === 1 ? "person" : "people"}`
                       : ""}
+                    {/* A public list shows its listings, and never its properties or people. */}
+                    {collection.isPublic ? staysOffProfile(collection) : ""}
                   </CardDescription>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -223,7 +227,7 @@ export function SavedListings({
                 </div>
               </CardHeader>
               <CardContent>
-                {collection.items.length || collection.properties.length ? (
+                {collection.items.length || collection.properties.length || collection.people.length ? (
                   <ul className="divide-y">
                     {collection.items.map((item) => (
                       <li
@@ -326,6 +330,30 @@ export function SavedListings({
                         }
                       />
                     ))}
+                    {collection.people.map((item) => (
+                      <SavedPersonRow
+                        key={item.id}
+                        item={item}
+                        listName={collection.name}
+                        busy={busy}
+                        onRemove={() =>
+                          void run(async () => {
+                            await removePersonFromSaved({
+                              workspaceId: collection.siteId,
+                              collectionId: collection.id,
+                              personId: item.id,
+                            })
+                            setCollections((current) =>
+                              current.map((row) =>
+                                row.id === collection.id
+                                  ? { ...row, people: row.people.filter((saved) => saved.id !== item.id) }
+                                  : row
+                              )
+                            )
+                          })
+                        }
+                      />
+                    ))}
                   </ul>
                 ) : (
                   <p className="py-4 text-sm text-muted-foreground">
@@ -366,7 +394,7 @@ export function SavedListings({
           if (!open) setDeleting(null)
         }}
         title={<WrappedTitle>Delete {lastDeleting ? quoteOneLine(lastDeleting.name) : "this saved list"}?</WrappedTitle>}
-        description="The list and everything saved in it will be removed. The listings and properties themselves are not changed."
+        description="The list and everything saved in it will be removed. The listings, properties and people themselves are not changed."
         confirmLabel="Delete saved list"
         loading={busy}
         onConfirm={() =>
@@ -435,6 +463,56 @@ function SavedPropertyRow({
         variant="ghost"
         disabled={busy}
         aria-label={`Remove ${item.title} from ${listName}`}
+        onClick={onRemove}
+      >
+        <Trash2Icon />
+      </Button>
+    </li>
+  )
+}
+
+/** ". Properties and people stay off your profile.", naming only what this list holds. */
+function staysOffProfile({ properties, people }: SavedCollection): string {
+  if (properties.length && people.length) return ". Properties and people stay off your profile."
+  if (properties.length) return ". Properties stay off your profile."
+  return people.length ? ". People stay off your profile." : ""
+}
+
+/**
+ * A saved person (task people/01, Part 37). Somebody off the lists stays,
+ * greyed, with the reason where their role was. Their page still opens and
+ * says the same.
+ */
+function SavedPersonRow({
+  item,
+  listName,
+  busy,
+  onRemove,
+}: {
+  item: SavedPerson
+  listName: string
+  busy: boolean
+  onRemove: () => void
+}) {
+  const line = [item.left, item.role].filter(Boolean).join(" · ")
+  return (
+    <li className="flex min-h-12 items-center gap-3 py-2">
+      <a
+        href={item.url}
+        className={`-my-1 flex min-w-0 flex-1 items-center gap-3 rounded-md py-1 hover:bg-accent/40 ${focusRing} ${item.left ? "opacity-60" : ""}`}
+      >
+        <PersonPhoto person={item} color={item.color} sizes="40px" className="size-10 rounded-full text-sm" />
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate text-sm font-medium">{item.name}</span>
+          {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
+        </span>
+      </a>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        disabled={busy}
+        aria-label={`Remove ${item.name} from ${listName}`}
         onClick={onRemove}
       >
         <Trash2Icon />

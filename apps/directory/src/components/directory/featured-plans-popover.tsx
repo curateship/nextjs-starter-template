@@ -26,7 +26,7 @@ type PurchaseState = {
 
 /**
  * The owner's Feature button on My listings, for a listing or one of their
- * events, deals or properties. The plans load when it first opens, and a plan's
+ * events, deals or properties, and for somebody's own page. The plans load when it first opens, and a plan's
  * button goes straight to Stripe's checkout.
  */
 export function FeaturedPlansPopover({
@@ -39,8 +39,8 @@ export function FeaturedPlansPopover({
 }: {
   /** What the page already knows, until the popover has asked the server. */
   featuredNow: boolean
-  /** "listing", "event", "deal" or "property", for the button and the messages. */
-  noun: "listing" | "event" | "deal" | "property"
+  /** What it features, for the button and the messages. "page" is somebody's own page. */
+  noun: "listing" | "event" | "deal" | "property" | "page"
   /** The record's own name, read aloud after the button's words where a page has several of these. */
   of?: string
   load: () => Promise<PurchaseState>
@@ -163,6 +163,7 @@ const ALREADY_FEATURED = {
   event: "This event is already featured. It stays at the top of the Events page until it ends.",
   deal: "This deal is already featured. It stays at the top of the Deals page until its spot or the deal ends.",
   property: "This property is already featured. It comes first until its spot or the property ends.",
+  page: "Your page is already featured. Another spot can be bought after it ends.",
 } as const
 
 const NOTHING_ON_SALE = {
@@ -170,6 +171,7 @@ const NOTHING_ON_SALE = {
   event: "This site is not offering featured events yet.",
   deal: "This site is not offering featured deals yet.",
   property: "This site is not offering featured properties yet.",
+  page: "This site is not offering featured people yet.",
 } as const
 
 /**
@@ -192,6 +194,8 @@ function planTerms(plan: FeaturedPlanOffer) {
           `${plan.durationDays} days from today, or until the deal ends`
         : plan.kind === "property"
           ? `${plan.durationDays} days from today, or until the property ends`
+          : plan.kind === "person"
+            ? `${plan.durationDays} days from today, first on the People page`
           : `${plan.durationDays} days`
   if (!plan.categoryName) return length
   const left =

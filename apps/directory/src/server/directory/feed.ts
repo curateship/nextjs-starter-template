@@ -16,6 +16,7 @@ import {
 } from "@/server/directory/schema"
 import { newestEventsForFeed } from "@/server/events/public"
 import { newestFestivalsForFeed } from "@/server/events/public-festivals"
+import { newestPeopleForFeed } from "@/server/directory-people/public-lists"
 import { newestJobsForFeed } from "@/server/jobs/public"
 import { newestRealEstateForFeed } from "@/server/real-estate/public-lists"
 import { newestPostsForFeed } from "@/server/posts/public"
@@ -27,10 +28,10 @@ export const DIRECTORY_FEED_CACHE_CONTROL =
   "public, max-age=120, stale-while-revalidate=120"
 
 /**
- * A new listing, post, event, festival, open job or active property.
+ * A new listing, post, event, festival, open job, active property or person.
  * `path` is where it lives on the site. An event or a festival is placed by the
  * day it was first published, not the day it happens, a job by the day it
- * opened and a property by the day it went up, so the feed stays "what is new
+ * opened, a property by the day it went up and a person by the day they were first published, so the feed stays "what is new
  * on the site".
  */
 export type DirectoryFeedEntry = {
@@ -45,7 +46,7 @@ async function readDirectoryFeedUncached(
   siteId: string,
   database: CustomShellDb
 ): Promise<DirectoryFeedEntry[]> {
-  const [listings, posts, events, festivals, jobs, properties] = await Promise.all([
+  const [listings, posts, events, festivals, jobs, properties, people] = await Promise.all([
     database
       .select({
         id: directoryListings.id,
@@ -69,6 +70,7 @@ async function readDirectoryFeedUncached(
     newestFestivalsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestJobsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestRealEstateForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
+    newestPeopleForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
   ])
 
   const categoryFor = new Map<string, string>()
@@ -130,6 +132,13 @@ async function readDirectoryFeedUncached(
       category: property.kind ?? "Property",
       description: firstSentence(property.description),
     })),
+    ...people.map((person) => ({
+      title: person.name,
+      path: `/people/${person.slug}`,
+      publishedAt: person.publishedAt,
+      category: person.role ?? "Person",
+      description: person.description,
+    })),
   ]
     .sort(
       (left, right) => right.publishedAt.getTime() - left.publishedAt.getTime()
@@ -168,8 +177,8 @@ async function listingCategoryRows(
 }
 
 /**
- * The newest published listings, posts, events, festivals, open jobs
- * and properties on one site, held by the public-page cache.
+ * The newest published listings, posts, events, festivals, open jobs,
+ * properties and people on one site, held by the public-page cache.
  */
 export function readDirectoryFeed(
   siteId: string,
@@ -228,7 +237,7 @@ export function renderDirectoryFeedXml(input: {
       .join("")
   })
 
-  const title = `${input.siteName}: New listings, posts, events, festivals, jobs and properties`
+  const title = `${input.siteName}: New listings, posts, events, festivals, jobs, properties and people`
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',

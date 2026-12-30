@@ -13,6 +13,7 @@ import {
   OWNER_MESSAGE_NEEDS_TEXT,
   OWNER_MESSAGE_VISITOR_BUSY,
   OWNER_MESSAGES_CLOSED,
+  PERSON_MESSAGE_BUSY,
   isOneOwnerMessageEmail,
 } from "@/lib/directory/owner-message-sentences"
 import { now, uuid } from "@/server/auth/security"
@@ -53,6 +54,9 @@ const PER_VISITOR_PER_HOUR = 9
 const PER_LISTING_PER_HOUR = 20
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** What a message is about: a listing, a job, or a person's own page. */
+export type MessageAbout = { listingId: string } | { jobId: string } | { personId: string }
 
 export type OwnerMessageInput = {
   name: string
@@ -121,7 +125,7 @@ export async function countOwnerMessageAttempt(
   siteId: string,
   from: string,
   email: string,
-  about: { listingId: string } | { jobId: string },
+  about: MessageAbout,
   database: CustomShellDb = db
 ) {
   await countAttempt(
@@ -138,19 +142,13 @@ export async function countOwnerMessageAttempt(
   )
   // A visitor's own two counts are shared with messages to owners, so writing
   // to a job and to its listing is not twice the allowance.
-  await ("jobId" in about
-    ? countAttempt(
-        `directory-owner-message-job:${siteId}:${about.jobId}`,
-        PER_LISTING_PER_HOUR,
-        JOB_QUESTION_BUSY,
-        database
-      )
-    : countAttempt(
-        `directory-owner-message-listing:${siteId}:${about.listingId}`,
-        PER_LISTING_PER_HOUR,
-        OWNER_MESSAGE_LISTING_BUSY,
-        database
-      ))
+  const [what, id, refusal] =
+    "jobId" in about
+      ? ["job", about.jobId, JOB_QUESTION_BUSY]
+      : "personId" in about
+        ? ["person", about.personId, PERSON_MESSAGE_BUSY]
+        : ["listing", about.listingId, OWNER_MESSAGE_LISTING_BUSY]
+  await countAttempt(`directory-owner-message-${what}:${siteId}:${id}`, PER_LISTING_PER_HOUR, refusal, database)
 }
 
 /**
@@ -212,7 +210,7 @@ type PassOnOptions = { database?: CustomShellDb; send?: SendEmail; timestamp?: D
 export async function passMessageOn(
   message: {
     siteId: string
-    about: { listingId: string } | { jobId: string }
+    about: MessageAbout
     from: OwnerMessageInput
     to: Pick<DirectoryEmail, "to" | "subject" | "lines" | "action">
     copy: Pick<DirectoryEmail, "subject" | "lines">

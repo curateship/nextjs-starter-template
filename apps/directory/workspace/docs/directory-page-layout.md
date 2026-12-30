@@ -44,9 +44,9 @@ page is 1152px at its widest.
   looking at that card, and it is still the quietest line on it.
 - **The wide column, on the left**, holds the photo gallery, the write-up, the
   fields this site invented, "Deals here" with up to three of the listing's
-  live deals, "What's on here" with the next events held at the listing, and
-  "Also nearby". `promotions.md` covers the deals box and
-  `events.md` the events box. A listing with no live deal has no deals box and
+  live deals, "What's on here" with the next events held at the listing,
+  "People" with who works there, and "Also nearby". `promotions.md` covers the
+  deals box, `events.md` the events box and `people-pages.md` the People box. A listing with no live deal has no deals box and
   no heading.
 - **A listing's card in the directory** carries a small Deal tag with the
   headline, like "20% off", while one of its deals is on. `promotions.md`
@@ -369,6 +369,9 @@ of the site"). Filters turns bold while anything in it is on.
   is given.
 - **A listing with no photo keeps its category** in the row of tags above the
   name.
+- **Up to three faces and "+4"** show who works there, on the directory and the
+  category pages only (Tyler, 29 Dec 2026). A home page row and a map pin have
+  none (`people-pages.md`).
 - **Saving a listing is the bookmark at the bottom right of the photo.** It
   moved there because the rating chip owns the top right. It appears on hover
   on a screen with a mouse and is always there on a touch screen, an iPad

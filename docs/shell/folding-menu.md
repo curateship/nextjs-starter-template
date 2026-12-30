@@ -21,9 +21,30 @@ apps look the same. Tyler: "we still need to have all apps to be standardize".
   actions.
 - **`MenuAction`:** an action under the line, such as Duplicate. `destructive`
   draws it red, for Delete, which always comes last.
-- **Rows:** 32px tall at 13px, with no gap and no line between them.
+- **Rows:** 32px tall at 13px, with no gap and no line between them, and 8px
+  around them.
 - **Boxes opened from inside it** (selects, date pickers, the media library)
   don't close the menu.
+
+## The other ⋮ menus match it
+
+Two kinds of ⋮ are not a `FoldingMenu`. Both are drawn to the same sizes since
+30 Dec 2026, when Tyler said of Directory's menus and the shell's: "the
+spacing and font is all different size", and picked "The shell copies
+Directory".
+
+- **A ⋮ made of a `DropdownMenu`** wears `dotsMenuLook`
+  (`src/lib/layout/dots-menu-look.ts`) on its content: 8px around the rows,
+  rows 32px tall with 13px words, and lines edge to edge. The ⋮ in the top row
+  of links, a block's ⋮, a block row's ⋮ and a sequence email's ⋮ wear it. So
+  does the list that drops from a row in a settings ⋮ (`PickMenuRow`).
+- **A settings ⋮** (`TabbedMenu`, a record's ⋮ and a left page's ⋮) has 12px on
+  every side of what a tab holds, and 12px between its parts. A tab's content
+  is one `grid gap-3 p-3`, and the menu adds no space of its own.
+  - The red row comes last, under `MenuRedLine`. Both are children of that
+    grid, so the row has 12px on all four sides. Never put a margin on either.
+  - Words are 13px: headings, grouped rows, action rows and footers. The same
+    grouped rows on a page, outside a ⋮, stay 14px.
 
 ## Where it is used
 

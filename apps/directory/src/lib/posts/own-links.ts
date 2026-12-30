@@ -15,13 +15,17 @@ export type OwnPageKind =
   | "promotion"
   | "job"
   | "property"
+  | "person"
+  | "person-role"
 
 /** Longest first, so /directory/category/pizza is a category and not a listing. */
 const PLACES: [prefix: string, kind: OwnPageKind][] = [
   ["/directory/category/", "category"],
   ["/posts/series/", "series"],
   ["/posts/kind/", "post-kind"],
+  ["/people/role/", "person-role"],
   ["/directory/", "listing"],
+  ["/people/", "person"],
   ["/festivals/", "festival"],
   ["/events/", "event"],
   ["/posts/", "post"],

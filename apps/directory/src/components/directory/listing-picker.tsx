@@ -36,6 +36,7 @@ export function ListingPicker({
   picked,
   changes = false,
   defaultOpen = false,
+  find = findListingChoices,
 }: {
   /** The button's words, like "Listing card". */
   label: string
@@ -55,6 +56,8 @@ export function ListingPicker({
   changes?: boolean
   /** Opens the list at once, for a card just added that has no listing yet. */
   defaultOpen?: boolean
+  /** Where the list comes from, for somebody who isn't an admin. Kept the same between draws. */
+  find?: (search: string) => Promise<ListingChoice[]>
 }) {
   const [open, setOpen] = React.useState(defaultOpen)
   const [query, setQuery] = React.useState("")
@@ -68,7 +71,7 @@ export function ListingPicker({
     let cancelled = false
     const timer = setTimeout(
       () => {
-        findListingChoices(query).then(
+        find(query).then(
           (found) => {
             if (cancelled) return
             setResults(found)
@@ -85,7 +88,7 @@ export function ListingPicker({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [open, query, tries])
+  }, [open, query, tries, find])
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

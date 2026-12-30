@@ -15,6 +15,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { ShellSpacerStyle } from "@/lib/custom-shell"
 import { isExternalHref, toLinkProps } from "@/lib/nav/nav-href"
+import { dotsMenuLook } from "@/lib/layout/dots-menu-look"
 import { cn } from "@/lib/utils"
 
 export type StickyHeaderLeftNavLink = {
@@ -314,7 +315,7 @@ export function StickyHeaderLeftNav({
           {/* Sized to its own labels. A menu matches its button's width by
               default, and this button is a 32px square, so the names inside
               were being cut off mid-word. */}
-          <DropdownMenuContent align="start" className="w-auto min-w-40">
+          <DropdownMenuContent align="start" className={cn(dotsMenuLook, "w-auto min-w-40")}>
             <NavMenuItems links={overflowLinks} />
           </DropdownMenuContent>
         </DropdownMenu>

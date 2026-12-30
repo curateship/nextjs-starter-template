@@ -43,6 +43,7 @@ import {
   CUSTOM_SECTION_NAME_MAX,
   MAX_CUSTOM_FIELDS_PER_SECTION,
   MAX_CUSTOM_SECTIONS,
+  cardRivals,
   kindHasFieldFilters,
   type CustomField,
   type CustomSectionKind,
@@ -94,6 +95,13 @@ const NOUNS: Record<
     page: "a post's page",
     shows: "A post shows only the ones it has filled in.",
   },
+  person: {
+    one: "person",
+    many: "people",
+    page: "a person's page",
+    shows: "A person shows only the ones they have filled in.",
+    filter: "Visitors can narrow the People page to those who gave this answer.",
+  },
 }
 
 /** An example name for a new section. */
@@ -103,6 +111,7 @@ const SECTION_EXAMPLES: Record<CustomSectionKind, string> = {
   job: "Perks",
   property: "The building",
   post: "Before you go",
+  person: "Training",
 }
 
 /**
@@ -125,12 +134,15 @@ const SECTION_EXAMPLES: Record<CustomSectionKind, string> = {
 export function FieldsSection({
   kind,
   data,
+  roles,
   search,
   frame,
   onChanged,
 }: {
   kind: CustomSectionKind
   data: CustomSectionSummary[]
+  /** The site's roles, for people's fields: each says who it is for. */
+  roles?: { id: string; name: string }[]
   search: { q?: string; open?: string }
   frame: CrmFrame
   onChanged: () => Promise<unknown>
@@ -349,7 +361,9 @@ export function FieldsSection({
         <SectionRecord
           key={openSection.id}
           section={openSection}
+          others={data.filter((section) => section.id !== openSection.id)}
           noun={noun}
+          roles={roles}
           actions={actionsFor(openSection)}
           busy={busy}
           onSaved={() => void onChanged()}
@@ -497,13 +511,18 @@ function NewSectionDropdown({
 /** One section on the right: its name and fields, saving by themselves; its arrangement in the ⋮. */
 function SectionRecord({
   section,
+  others,
   noun,
+  roles,
   actions,
   busy,
   onSaved,
 }: {
   section: CustomSectionSummary
+  /** The site's other sections of the same kind. */
+  others: CustomSectionSummary[]
   noun: (typeof NOUNS)[CustomSectionKind]
+  roles?: { id: string; name: string }[]
   actions: RowMenuItem[]
   busy: boolean
   onSaved: () => void
@@ -534,6 +553,30 @@ function SectionRecord({
 
   const update = (id: string, patch: Partial<CustomField>) =>
     setFields((current) => current.map((field) => (field.id === id ? ({ ...field, ...patch } as CustomField) : field)))
+  /** A person's card has room for one answer, so a second one asks to take the first one's place (task people/01, Part 21). */
+  const [replacing, setReplacing] = React.useState<{ field: CustomField; patch: Partial<CustomField>; rivals: CustomField[] } | null>(null)
+  const lastReplacing = useLastValue(replacing)
+  const change = (field: CustomField, patch: Partial<CustomField>) => {
+    const next = { ...field, ...patch } as CustomField
+    const rivals =
+      ("card" in patch || "roles" in patch) && next.type !== "repeater" && next.card
+        ? cardRivals(next, [...fields, ...others.flatMap((section) => section.fields)])
+        : []
+    if (rivals.length) setReplacing({ field: next, patch, rivals })
+    else update(field.id, patch)
+  }
+  const replace = () => {
+    if (!replacing) return
+    const gone = new Set(replacing.rivals.map((rival) => rival.id))
+    // One in another section comes off when this one is saved, on the server.
+    setFields((current) =>
+      current.map((field) => {
+        if (field.id === replacing.field.id) return { ...field, ...replacing.patch } as CustomField
+        return gone.has(field.id) ? ({ ...field, card: undefined } as CustomField) : field
+      })
+    )
+    setReplacing(null)
+  }
   const moveField = (id: string, by: -1 | 1) =>
     setFields((current) => {
       const index = current.findIndex((field) => field.id === id)
@@ -621,8 +664,9 @@ function SectionRecord({
                     index={index}
                     count={fields.length}
                     filterHint={kindHasFieldFilters(section.kind) ? (noun.filter ?? null) : null}
+                    roles={roles}
                     disabled={false}
-                    onChange={(patch) => update(field.id, patch)}
+                    onChange={(patch) => change(field, patch)}
                     onMove={(by) => moveField(field.id, by)}
                     onRemove={() => void askToRemove(field)}
                   />
@@ -659,6 +703,17 @@ function SectionRecord({
             </span>
           </>
         }
+      />
+      <ConfirmDialog
+        open={replacing !== null}
+        onOpenChange={(open) => {
+          if (!open) setReplacing(null)
+        }}
+        title={`Show "${lastReplacing?.field.label || "this field"}" on the card instead?`}
+        description={`A card has room for one answer. ${(lastReplacing?.rivals ?? []).map((rival) => `"${rival.label}"`).join(", ")} ${plural(lastReplacing?.rivals.length ?? 1, "comes", "come")} off every card.`}
+        confirmLabel="Replace"
+        destructive={false}
+        onConfirm={replace}
       />
       <ConfirmDialog
         open={dropping !== null}

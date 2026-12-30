@@ -1,9 +1,7 @@
 import * as React from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
-  ImagePlus,
   Loader2Icon,
-  XIcon,
 } from "lucide-react"
 
 import { CharacterCount } from "@/components/shared/character-count"
@@ -13,6 +11,7 @@ import {
   type DirectorySuggestionBox,
 } from "@/components/directory/public/directory-suggestions"
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { PhotoFileField } from "@/components/directory/public/photo-file-field"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -40,7 +39,6 @@ import {
   eventPhotoProblem,
   type EventSubmissionField,
 } from "@/lib/events/event-submission-fields"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * The boxes themselves, in three cards: the event, when and where, and about
@@ -103,7 +101,11 @@ export function EventSubmissionFields({
             {...field("description")}
           />
           {form.photosAllowed ? (
-            <PhotoField
+            <PhotoFileField
+              id="suggest-photo"
+              hint="A JPG, PNG or WebP picture up to 5 MB, like the poster or a photo from last time."
+              types={EVENT_PHOTO_TYPES}
+              check={eventPhotoProblem}
               photo={box.photo}
               disabled={box.sending}
               onChange={box.setPhoto}
@@ -314,103 +316,6 @@ function TextField({
       {suggestions ? (
         <DirectorySuggestionList box={suggestions} label="Places on this site" />
       ) : null}
-    </div>
-  )
-}
-
-/**
- * One picture, kept in the browser until Send. Drawn like the shared image
- * box: a dashed frame with the picture in it, and a round button to take it
- * off.
- */
-function PhotoField({
-  photo,
-  disabled,
-  onChange,
-}: {
-  photo: File | null
-  disabled: boolean
-  onChange: (photo: File | null) => void
-}) {
-  const input = React.useRef<HTMLInputElement>(null)
-  // Worked out from the photo, and let go of when it changes or the form
-  // goes, so a picked picture never stays held in the browser's memory.
-  const preview = React.useMemo(
-    () => (photo ? URL.createObjectURL(photo) : null),
-    [photo]
-  )
-  React.useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview)
-    },
-    [preview]
-  )
-
-  return (
-    <div className="grid gap-2">
-      <FieldLabel
-        htmlFor="suggest-photo"
-        hint="A JPG, PNG or WebP picture up to 5 MB, like the poster or a photo from last time."
-      >
-        Photo (optional)
-      </FieldLabel>
-      <input
-        ref={input}
-        type="file"
-        accept={EVENT_PHOTO_TYPES.join(",")}
-        className="hidden"
-        tabIndex={-1}
-        onChange={(event) => {
-          const file = event.target.files?.[0] ?? null
-          event.target.value = ""
-          if (!file) return
-          const problem = eventPhotoProblem(file)
-          if (problem) {
-            showErrorToast(problem)
-            return
-          }
-          dismissErrorToast()
-          onChange(file)
-        }}
-      />
-      {/* Capped, or on a wide screen the picture takes the whole page. */}
-      <div className="group relative w-full sm:max-w-sm">
-        <button
-          id="suggest-photo"
-          type="button"
-          disabled={disabled}
-          onClick={() => input.current?.click()}
-          className="block w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed transition-colors outline-none focus-visible:border-ring disabled:cursor-default disabled:opacity-50"
-        >
-          {preview ? (
-            <img
-              src={preview}
-              alt={photo?.name ?? "The photo"}
-              className="aspect-video w-full bg-muted/50 object-cover"
-            />
-          ) : (
-            <div className="flex aspect-video flex-col items-center justify-center gap-2 bg-muted/50 transition-colors group-hover:bg-muted">
-              <ImagePlus className="size-5 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground">
-                Choose a photo
-              </span>
-            </div>
-          )}
-        </button>
-        {photo ? (
-          <Button
-            type="button"
-            variant="destructive"
-            size="icon-sm"
-            disabled={disabled}
-            className="absolute top-0 right-0 translate-x-1/2 -translate-y-1/2 rounded-full shadow-md ring-2 ring-background"
-            onClick={() => onChange(null)}
-          >
-            <XIcon className="size-4" />
-            <span className="sr-only">Remove the photo</span>
-          </Button>
-        ) : null}
-      </div>
     </div>
   )
 }

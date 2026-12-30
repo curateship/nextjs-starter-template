@@ -26,6 +26,7 @@ import {
   MAX_CUSTOM_OPTIONS,
   MAX_CUSTOM_REPEATER_FIELDS,
   canFilterByType,
+  canShowOnCard,
   type CustomField,
   type CustomFieldOption,
   type CustomFieldType,
@@ -74,6 +75,7 @@ export function FieldRow({
   index,
   count,
   filterHint,
+  roles,
   disabled,
   onChange,
   onMove,
@@ -88,6 +90,8 @@ export function FieldRow({
    * a property's the Real estate page; an event's and a job's filter nothing.
    */
   filterHint: string | null
+  /** The site's roles, for a person's field: "For" and "Show on the card" (task people/01, Parts 7 and 21). */
+  roles?: { id: string; name: string }[]
   disabled: boolean
   onChange: (patch: Partial<CustomField>) => void
   onMove: (by: -1 | 1) => void
@@ -192,6 +196,8 @@ export function FieldRow({
         </div>
       ) : null}
 
+      {roles ? <PersonFieldChoices field={field} roles={roles} disabled={disabled} onChange={onChange} /> : null}
+
       {field.type === "select" ? (
         <OptionsEditor
           field={field}
@@ -213,6 +219,68 @@ export function FieldRow({
   )
 }
 
+/** Who a person's field is for, every role or the ones ticked, and whether their card shows its answer. */
+function PersonFieldChoices({
+  field,
+  roles,
+  disabled,
+  onChange,
+}: {
+  field: CustomField
+  roles: { id: string; name: string }[]
+  disabled: boolean
+  onChange: (patch: Partial<CustomField>) => void
+}) {
+  const known = field.roles?.filter((id) => roles.some((role) => role.id === id)) ?? []
+  const id = `custom-field-for-${field.id}`
+  // Every role leaves `roles` out. A list with nobody in it would hide the field from everybody.
+  const setRoles = (next: string[]) => onChange({ roles: next.length ? next : undefined })
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label id={id}>For</Label>
+        <div role="group" aria-labelledby={id} className="flex flex-wrap gap-x-4 gap-y-2">
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={!field.roles} disabled={disabled || !field.roles} onCheckedChange={() => setRoles([])} />
+            Every role
+          </label>
+          {roles.map((role) => (
+            <label key={role.id} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={known.includes(role.id)}
+                disabled={disabled}
+                onCheckedChange={(checked) =>
+                  setRoles(checked === true ? [...known, role.id] : known.filter((each) => each !== role.id))
+                }
+              />
+              {role.name}
+            </label>
+          ))}
+        </div>
+        {field.roles && !known.length ? (
+          <p className="text-xs text-destructive">Its role was deleted, so nobody has this field now.</p>
+        ) : null}
+      </div>
+      {field.type !== "repeater" && canShowOnCard(field.type) ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={`custom-field-card-${field.id}`}
+            checked={field.card === true}
+            disabled={disabled}
+            onCheckedChange={(checked) => onChange({ card: checked === true ? true : undefined } as Partial<CustomField>)}
+          />
+          <FieldLabel
+            htmlFor={`custom-field-card-${field.id}`}
+            hint="Under the name, on the card of anybody whose main role this is for. A card has room for one answer."
+          >
+            Show on the card
+          </FieldLabel>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 /**
  * Changing a field's kind keeps its name and its key. The parts that only
  * belong to one kind are cleared, because a repeater's rows mean nothing to a
@@ -231,7 +299,8 @@ function patchForType(
     // Only a yes or no and a choice can be filtered on, so a field turned into
     // anything else stops being a filter rather than keeping a hidden tick.
     filter: canFilterByType(type) && field.type !== "repeater" && field.filter,
-  }
+    ...(field.type !== "repeater" && field.card && !canShowOnCard(type) ? { card: undefined } : {}),
+  } as Partial<CustomField>
 }
 
 /** A choice's or a row field's counter, only near the limit: one on every row crowds a narrow panel. */

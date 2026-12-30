@@ -29,9 +29,9 @@ export function PostGoogleTab({ form }: { form: PostForm }) {
   const shownTitle = draft.seoTitle.trim() || title
   const shownDescription = draft.seoDescription.trim() || summary
   return (
-    <div className="grid gap-5 p-3 text-sm">
+    <div className="grid gap-5 p-3 text-[13px]">
       <section className="grid gap-2" aria-label="On Google">
-        <h3 className="text-sm font-medium text-muted-foreground">How Google may show it</h3>
+        <h3 className="text-[13px] font-medium text-muted-foreground">How Google may show it</h3>
         <div className="grid gap-0.5 rounded-xl border bg-background p-3">
           <p className="truncate text-xs text-muted-foreground">
             {site} › {postPath(address.address).slice(1).replaceAll("/", " › ")}
@@ -78,7 +78,7 @@ export function PostGoogleTab({ form }: { form: PostForm }) {
         </div>
       </section>
       <section className="grid gap-2" aria-label="A shared link">
-        <h3 className="text-sm font-medium text-muted-foreground">A shared link</h3>
+        <h3 className="text-[13px] font-medium text-muted-foreground">A shared link</h3>
         <div className="overflow-hidden rounded-xl border bg-background">
           {draft.coverImage ? (
             <img
@@ -104,7 +104,7 @@ export function PostGoogleTab({ form }: { form: PostForm }) {
         )}
       </section>
       <section className="grid gap-2" aria-label="On cards">
-        <h3 className="text-sm font-medium text-muted-foreground">On this site's cards</h3>
+        <h3 className="text-[13px] font-medium text-muted-foreground">On this site's cards</h3>
         <div className="flex items-center justify-between gap-2">
           <FieldLabel htmlFor="post-card-title" hint="The post's page, Google and search keep the full title.">
             Short title for cards

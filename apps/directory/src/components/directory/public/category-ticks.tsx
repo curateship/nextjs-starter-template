@@ -22,13 +22,16 @@ export function CategoryTicks({
   categories,
   chosen,
   disabled,
+  noun = "category",
   onChange,
 }: {
   categories: Category[]
   chosen: string[]
   disabled: boolean
+  noun?: "category" | "area"
   onChange: (chosen: string[]) => void
 }) {
+  const many = noun === "area" ? "areas" : "categories"
   const [search, setSearch] = React.useState("")
   const rows = React.useMemo(() => categoryTreeOrder(categories), [categories])
   const needle = search.trim().toLowerCase()
@@ -73,7 +76,7 @@ export function CategoryTicks({
   return (
     <div className="grid gap-3">
       {ticked.length ? (
-        <ul aria-label="Picked categories" className="flex flex-wrap gap-2">
+        <ul aria-label={`Picked ${many}`} className="flex flex-wrap gap-2">
           {ticked.map(({ category }) => (
             <li key={category.id} className="max-w-full">
               <Button
@@ -96,8 +99,8 @@ export function CategoryTicks({
         type="search"
         value={search}
         disabled={disabled}
-        aria-label="Search categories"
-        placeholder="Search categories"
+        aria-label={`Search ${many}`}
+        placeholder={`Search ${many}`}
         onChange={(event) => setSearch(event.target.value)}
         onKeyDown={(event) => {
           // Enter here is "find it", never "send the form".
@@ -111,7 +114,7 @@ export function CategoryTicks({
         </ScrollArea>
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
-          No category matches.
+          No {noun} matches.
         </p>
       )}
     </div>

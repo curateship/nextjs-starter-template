@@ -284,7 +284,7 @@ export function EventDatesList({
             disabled={disabled}
             onClick={() => onOpenDate(date.id)}
             className={cn(
-              "flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent/40",
+              "flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left text-sm in-data-[slot=popover-content]:text-[13px] hover:bg-accent/40",
               focusRingInset
             )}
           >

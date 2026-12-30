@@ -43,6 +43,7 @@ import { PostedByLine } from "@/components/directory/posted-by-line"
 import {
   PropertyBoxRow,
   PropertyButton,
+  PropertyChange,
   PropertyFact,
   PropertyMenuRow,
   PropertyRows,
@@ -314,23 +315,7 @@ function ChangeRecord({
             <PropertyRows>
               <PostedByLine postedBy={record.postedBy} />
               {differences.map((line) => (
-                <PropertyFact
-                  key={line.label}
-                  icon={CHANGE_ICONS[line.label] ?? <ListIcon />}
-                  label={line.label}
-                  value={
-                    <span className="grid min-w-0">
-                      <span className="whitespace-pre-line text-muted-foreground line-through">
-                        <span className="sr-only">Was: </span>
-                        {line.was}
-                      </span>
-                      <span className="whitespace-pre-line">
-                        <span className="sr-only">Now: </span>
-                        {line.now}
-                      </span>
-                    </span>
-                  }
-                />
+                <PropertyChange key={line.label} icon={CHANGE_ICONS[line.label] ?? <ListIcon />} label={line.label} was={line.was} now={line.now} />
               ))}
             </PropertyRows>
             {differences.length ? null : <DetailNote>The live job already says all of this.</DetailNote>}

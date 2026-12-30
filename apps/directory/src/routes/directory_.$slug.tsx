@@ -16,6 +16,7 @@ import { JsonLd } from "@/components/directory/public/json-ld"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import { ListingCustomSections } from "@/components/directory/public/listing-custom-sections"
 import { ListingEventsBox } from "@/components/directory/public/listing-events"
+import { ListingPeopleBox } from "@/components/directory-people/public/listing-people"
 import { ListingRealEstateBox } from "@/components/real-estate/public/listing-real-estate"
 import { FollowButton } from "@/components/promotions/public/follow-button"
 import { ListingDealsBox } from "@/components/promotions/public/listing-deals"
@@ -117,6 +118,7 @@ function ListingRoute() {
     whatsOn,
     dealsHere,
     propertiesHere,
+    peopleHere,
     follow,
     awards,
   } = Route.useLoaderData()
@@ -147,6 +149,7 @@ function ListingRoute() {
     listing.customSections.length > 0 ||
     Boolean(whatsOn?.events.length) ||
     Boolean(propertiesHere?.cards.length) ||
+    Boolean(peopleHere?.people.length) ||
     Boolean(dealsHere?.length) ||
     nearby.length > 0
 
@@ -201,6 +204,7 @@ function ListingRoute() {
           sections never arrive here — the server leaves them out. */}
       <ListingCustomSections sections={listing.customSections} />
 
+      <ListingPeopleBox here={peopleHere} listingSlug={listing.slug} />
       <ListingDealsBox deals={dealsHere} />
       <ListingEventsBox whatsOn={whatsOn} listingSlug={listing.slug} />
       <ListingRealEstateBox properties={propertiesHere} listingSlug={listing.slug} />

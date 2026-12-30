@@ -8,6 +8,7 @@ import {
   cleanPostDocument,
   postDocumentLinks,
   postDocumentListingIds,
+  postDocumentPeopleIds,
 } from "@/lib/posts/post-blocks"
 import { POST_CONTENT_KEYS, readCoverShape, type PostContent } from "@/lib/posts/post-content"
 import { postFirstSentence } from "@/lib/posts/first-sentence"
@@ -25,6 +26,7 @@ import { categoryIdsFor, setContentCategories } from "@/server/directory/content
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { recordAddressChange } from "@/server/directory/old-addresses"
 import { categories } from "@/server/directory/schema"
+import { setPostPeople } from "@/server/directory-people/post-people"
 import { requireFreeSlug } from "@/server/directory/slug-rules"
 import { takePostAddress } from "@/server/posts/addresses"
 import { requirePostKind } from "@/server/posts/kinds"
@@ -251,6 +253,7 @@ export async function writeLiveContent(
     await recordAddressChange(tx, row.workspaceId, "post", row.slug, updated.slug)
     await takePostAddress(tx, row.workspaceId, row.id, updated.slug)
   }
+  if (body) await setPostPeople(tx, row.workspaceId, row.id, postDocumentPeopleIds(body))
   if (categoryIds) {
     await setContentCategories(row.workspaceId, POST_CONTENT_TYPE, row.id, categoryIds, tx)
     await dropPinsOutside(tx, row.id, categoryIds)
