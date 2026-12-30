@@ -9,7 +9,6 @@ import {
   PlusIcon,
   SettingsIcon,
   Trash2Icon,
-  WalletIcon,
   XIcon,
 } from "lucide-react"
 
@@ -31,10 +30,19 @@ import {
   type TradeMaker,
 } from "@/lib/trade/trade-maker"
 
-import { BracketsDialog } from "@/components/trade/brackets-dialog"
+import { BracketsView } from "@/components/trade/brackets-dialog"
+import { ClosePositionView } from "@/components/trade/close-position-dialog"
+import { DropdownAt } from "@/components/trade/dropdown-view"
+import {
+  useDropdownAt,
+  type DropdownSpot,
+} from "@/components/trade/use-dropdown-at"
 import { CloseAllMenu } from "@/components/trade/close-all-menu"
-import { MenuRow, MiddleMenu } from "@/components/trade/middle-menu"
-import { LazyDialogFallback } from "@/components/trade/lazy-window-fallback"
+import {
+  MenuRow,
+  MiddleMenu,
+  type MiddleMenuView,
+} from "@/components/trade/middle-menu"
 import {
   OpenOrdersTable,
   PositionsTable,
@@ -108,13 +116,17 @@ import {
   positionValue,
   type TradePosition,
 } from "@/lib/trade/paper"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { cn } from "@/lib/utils"
 
-const PositionMarginDialog = React.lazy(() =>
+const PositionMarginView = React.lazy(() =>
   import("@/components/trade/position-margin-dialog").then((module) => ({
-    default: module.PositionMarginDialog,
+    default: module.PositionMarginView,
   }))
 )
+
+/** What a position's dropdown is for. Only one is open at a time. */
+type PositionAsk = { kind: "margin" | "exits" | "close"; id: string }
 
 /**
  * Which of the bottom panel's tabs is showing.
@@ -297,7 +309,7 @@ export function ActivityPanel({
   fit,
   chart,
   controls,
-  wallet,
+  menuViews,
   menuRows,
   lead,
   detailsSlot,
@@ -339,10 +351,9 @@ export function ActivityPanel({
    * the uncollapse here like how shell does it").
    */
   lead?: React.ReactNode
-  /**
-   * The market's own rows in the ⋮, after Wallet: Folders and Pin to top
-   * (8 Nov 2026, from the right panel that went).
-   */
+  /** The ⋮'s rows that open a view in its place: Wallet and Folders. */
+  menuViews?: readonly MiddleMenuView[]
+  /** The market's own rows in the ⋮, after those: Pin to top (8 Nov 2026). */
   menuRows?: React.ReactNode
   /**
    * The chart's controls in the one middle header (Tyler, 7 Nov 2026: "There
@@ -352,11 +363,6 @@ export function ActivityPanel({
    * Filter and Mass select, drawn just before Indicators.
    */
   controls?: (narrow: boolean, tableIcons: React.ReactNode) => React.ReactNode
-  /** The wallet menu, opened from its row in the ⋮, and the wallet in use. */
-  wallet?: {
-    name: string | null
-    menu: (trigger: React.ReactElement) => React.ReactNode
-  }
   /**
    * The first tab: the market's chart under its header row, named after the
    * market ("BTC-USD chart").
@@ -402,9 +408,17 @@ export function ActivityPanel({
 }) {
   // What shows: the chart alone under 1280px, whatever the wide screen left.
   const shownTab: ActivityTab = chartOnly ? "chart" : tab
-  const [editing, setEditing] = React.useState<TradePosition | null>(null)
-  const [changingMargin, setChangingMargin] =
-    React.useState<TradePosition | null>(null)
+  const {
+    shown: positionAsk,
+    show: showPositionAsk,
+    viewRef: positionAskRef,
+  } = useDropdownAt<PositionAsk>()
+  const askMargin = (position: TradePosition, spot: DropdownSpot) =>
+    showPositionAsk({ kind: "margin", id: position.id }, spot)
+  const askExits = (position: TradePosition, spot: DropdownSpot) =>
+    showPositionAsk({ kind: "exits", id: position.id }, spot)
+  const askClose = (position: TradePosition, spot: DropdownSpot) =>
+    showPositionAsk({ kind: "close", id: position.id }, spot)
   // Offered when the exchange allows either of the two. The window itself says
   // which half it cannot do, so one refused half never hides the other.
   const canChangeMargin = canChangeLeverage || canAdjustMargin
@@ -589,7 +603,6 @@ export function ActivityPanel({
     })
   }, [visible, setPositionTicks])
   const [closingTicked, setClosingTicked] = React.useState<TradePosition[] | null>(null)
-  const [confirmingClose, setConfirmingClose] = React.useState<TradePosition | null>(null)
   const [positionMenu, setPositionMenu] = React.useState<{
     position: TradePosition
     x: number
@@ -610,12 +623,10 @@ export function ActivityPanel({
   }
 
   // Resolved against the live list every render, so a position closed by its
-  // own stop while its window is open closes the window instead of editing
-  // something that is no longer there.
-  const editingNow =
-    trading.positions.find((one) => one.id === editing?.id) ?? null
-  const marginNow =
-    trading.positions.find((one) => one.id === changingMargin?.id) ?? null
+  // own stop while its dropdown is open closes the dropdown instead of
+  // editing something that is no longer there.
+  const askedAbout =
+    trading.positions.find((one) => one.id === positionAsk?.what.id) ?? null
 
   /**
    * The Close all list, opened from whatever is handed in: the middle
@@ -889,7 +900,6 @@ export function ActivityPanel({
             // What a real position's fee total is added up from.
             fills={trading.fills}
             smartOrders={trading.smartOrders}
-            walletName={walletName}
             realWallets={realWallets}
             busy={trading.busy}
             settled={trading.settled}
@@ -897,13 +907,10 @@ export function ActivityPanel({
             onRetry={trading.retry}
             onSelectMarket={onSelectMarket}
             onAdd={onAddToPosition}
-            onMargin={canChangeMargin ? setChangingMargin : null}
-            onEdit={setEditing}
+            onMargin={canChangeMargin ? askMargin : null}
+            onEdit={askExits}
             onFlip={setFlipping}
-            onClose={(position) => void trading.close(position)}
-            onClosePart={(position, ask) =>
-              void trading.closePart(position, ask)
-            }
+            onClose={askClose}
             openId={shownPositionId}
             onOpen={openPosition}
             onRows={setPositionRows}
@@ -918,8 +925,6 @@ export function ActivityPanel({
                   }
                 : null
             }
-            confirming={confirmingClose}
-            onConfirmingChange={setConfirmingClose}
           />
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
@@ -1020,16 +1025,7 @@ export function ActivityPanel({
               : chartOnly
                 ? null
                 : tableIcons}
-            <MiddleMenu>
-              {wallet
-                ? wallet.menu(
-                    <MenuRow
-                      icon={<WalletIcon />}
-                      label="Wallet"
-                      detail={wallet.name ?? undefined}
-                    />
-                  )
-                : null}
+            <MiddleMenu views={menuViews}>
               {menuRows}
             {/* The emergency button: one press opens the list of what can go,
                 a second press does it. Positions, watched prices and smart
@@ -1096,16 +1092,17 @@ export function ActivityPanel({
               ? []
               : [
                   {
-                    label: "Stop and target",
+                    label: "Stop and exit",
                     icon: <SettingsIcon className="size-4" />,
-                    onSelect: () => setEditing(positionMenu.position),
+                    // Where the menu was, which is where the pointer is.
+                    onSelect: () => askExits(positionMenu.position, positionMenu),
                   },
                 ]),
             {
               label: positionMenu.position.owned ? "Sell all" : "Close position",
               icon: <XIcon className="size-4" />,
               destructive: true,
-              onSelect: () => setConfirmingClose(positionMenu.position),
+              onSelect: () => askClose(positionMenu.position, positionMenu),
             },
           ]}
           onClose={() => setPositionMenu(null)}
@@ -1184,10 +1181,10 @@ export function ActivityPanel({
                 busy: trading.busy,
               }}
               actions={{
-                onClose: setConfirmingClose,
+                onClose: askClose,
                 closeAll: closeAllMenu,
                 onAdd: onAddToPosition,
-                onEdit: setEditing,
+                onEdit: askExits,
                 onShowOnChart: (trade) => onShowOnChart?.(trade),
                 onRemove: (trade) => setRemovingTrades([trade]),
                 onOpenTrade: (trade) => {
@@ -1234,38 +1231,67 @@ export function ActivityPanel({
         }}
       />
 
-      {marginNow ? (
-        <React.Suspense
-          fallback={
-            <LazyDialogFallback
-              title="Change position margin"
-              onClose={() => setChangingMargin(null)}
-            />
-          }
+      {/* One dropdown for every row, drawn out here: a row is redrawn on every
+          price, and a click in a dropdown inside it would also be a click on
+          the row. */}
+      {positionAsk && askedAbout ? (
+        <DropdownAt
+          key={positionAsk.nth}
+          spot={positionAsk.spot}
+          viewRef={positionAskRef}
+          label={`${marketSymbol(askedAbout.marketKey)} position`}
+          onClose={positionAsk.close}
         >
-          <PositionMarginDialog
-            position={marginNow}
-            maxLeverage={markets.get(marginNow.marketKey)?.maxLeverage ?? null}
-            walletName={walletName(marginNow.walletId)}
-            canChangeLeverage={canChangeLeverage}
-            leverageRefusal={leverageRefusal}
-            canAdjustMargin={canAdjustMargin}
-            marginRefusal={marginRefusal}
-            busy={trading.busy}
-            onSetLeverage={trading.setPositionLeverage}
-            onAdjustMargin={trading.adjustPositionMargin}
-            onDismiss={() => setChangingMargin(null)}
-          />
-        </React.Suspense>
+          {positionAsk.what.kind === "margin" ? (
+            <React.Suspense
+              fallback={
+                // As tall as what is coming, so the dropdown picks the side
+                // with room for it straight away.
+                <LoadingRow
+                  label="Opening leverage and margin"
+                  className="h-104"
+                />
+              }
+            >
+              <PositionMarginView
+                position={askedAbout}
+                maxLeverage={
+                  markets.get(askedAbout.marketKey)?.maxLeverage ?? null
+                }
+                walletName={walletName(askedAbout.walletId)}
+                canChangeLeverage={canChangeLeverage}
+                leverageRefusal={leverageRefusal}
+                canAdjustMargin={canAdjustMargin}
+                marginRefusal={marginRefusal}
+                busy={trading.busy}
+                onSetLeverage={trading.setPositionLeverage}
+                onAdjustMargin={trading.adjustPositionMargin}
+                onDismiss={positionAsk.close}
+              />
+            </React.Suspense>
+          ) : positionAsk.what.kind === "exits" ? (
+            <BracketsView
+              position={askedAbout}
+              fills={trading.fills}
+              busy={trading.busy}
+              onSave={trading.setBrackets}
+              onClose={positionAsk.close}
+            />
+          ) : (
+            <CloseAtLivePrice
+              position={askedAbout}
+              lastPrice={markets.get(askedAbout.marketKey)?.price ?? null}
+              walletName={walletName(askedAbout.walletId)}
+              busy={trading.busy}
+              onCloseAll={(position) => void trading.close(position)}
+              onClosePart={(position, ask) =>
+                void trading.closePart(position, ask)
+              }
+              onDismiss={positionAsk.close}
+            />
+          )}
+        </DropdownAt>
       ) : null}
-
-      <BracketsDialog
-        position={editingNow}
-        fills={trading.fills}
-        busy={trading.busy}
-        onSave={trading.setBrackets}
-        onClose={() => setEditing(null)}
-      />
 
       <ConfirmDialog
         open={flipping !== null}
@@ -1286,6 +1312,26 @@ export function ActivityPanel({
         }}
       />
     </Tabs>
+  )
+}
+
+/**
+ * Today's price as the Positions table reads it: the live feed, else the
+ * market list's last price, else the entry.
+ */
+function CloseAtLivePrice({
+  lastPrice,
+  ...props
+}: Omit<React.ComponentProps<typeof ClosePositionView>, "mark"> & {
+  lastPrice: number | null
+}) {
+  const { marketKey, entryPx } = props.position
+  const marks = useLiveMarks([marketKey])
+  return (
+    <ClosePositionView
+      {...props}
+      mark={marks.get(marketKey) ?? lastPrice ?? entryPx}
+    />
   )
 }
 

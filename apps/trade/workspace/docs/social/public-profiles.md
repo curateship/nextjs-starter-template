@@ -191,6 +191,10 @@ vanish as it opened. The window is drawn instead by
 `PublicProfileDialogHost`, which the header's pinned-markets strip puts on
 every signed-in page. The row only asks it to open.
 
+The Public page switch sits above the part that scrolls, so it is always in
+view. Under it are three cards that fold: Profile, Wallets on this profile and
+Copiers. A folded Wallets card says how many wallets do not count.
+
 The window holds the on/off switch, the handle, display name, picture, a bio
 of up to 280 characters, up to three links, the search engine tick box, and
 the wallet list. Switching on first saves the form, then shows one screen
@@ -200,14 +204,16 @@ amounts. Only then does the page go public.
 
 ## Reports and hiding
 
-Every profile has a Report link. Anyone can send one without an account, at
+Every profile has a Report button, which opens a dropdown. Anyone can send one without an account, at
 most five an hour from one internet address. A report changes nothing on the
 page.
 
 Admin → Profiles (`/admin/profiles`) lists every saved profile with its
-report count and latest report. Hide asks for a reason and takes the page and
+report count and latest report. Hide asks for a reason in a dropdown beside it and takes the page and
 its leaderboard row away. The member reads the reason in their own Public
 profile window. Show again brings it back. Hiding never touches the record.
+A reason or a report too long for its row is cut short there. A click on it shows
+all of it.
 An admin adds the link to the admin sidebar by hand, like every other admin
 page here.
 

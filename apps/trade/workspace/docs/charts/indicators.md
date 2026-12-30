@@ -45,8 +45,10 @@ switched on in a round count.
 - **The labeled View options row opens the View options dropdown.** It
   was a window with Save and Cancel buttons until 29 Aug 2026; now it is a
   small dropdown like the Indicators menu, and every change lands as it is
-  made. Chart, Your activity and Timezone are its three sections. The five
-  checkboxes show or hide the chart grid, volume bars, crosshair, order arrows
+  made. Chart, Your activity and Timezone are cards that fold (Tyler, 30 Dec
+  2026). Chart starts open, and each stays how it was left. Reset to defaults
+  stays at the foot. The five
+  switches show or hide the chart grid, volume bars, crosshair, order arrows
   and your drawings. The Chart section also chooses candles, a line through
   the real closing prices, or Heikin-Ashi candles. Candles are the default.
   The choice follows the account just like the five visibility choices.

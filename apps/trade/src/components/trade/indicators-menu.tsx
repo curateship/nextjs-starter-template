@@ -1,6 +1,11 @@
 import * as React from "react"
-import { ArrowLeftIcon, ChartNoAxesCombinedIcon } from "lucide-react"
+import { ChartNoAxesCombinedIcon } from "lucide-react"
 
+import {
+  DropdownView,
+  DropdownViews,
+  DropdownViewsContent,
+} from "@/components/trade/dropdown-view"
 import { IndicatorSettingsCards } from "@/components/trade/indicator-fields"
 import { OptionCard } from "@/components/trade/option-card"
 import { TrendLineFolders } from "@/components/trade/trend-line-folders"
@@ -11,12 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ColorSwatch } from "@/components/ui/color-swatch"
 import { Input } from "@/components/ui/input"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import type { MarketKey } from "@/lib/protocols/contracts"
@@ -388,69 +388,12 @@ function IndicatorView({
   const onSet = (key: string, value: number | boolean | string) =>
     indicators.setParam(module.kind, key, value)
 
-  // Escape goes back to the list. It is heard before the menu, which would
-  // close on it, and an open pick list still gets its own.
-  const goBack = React.useRef(onBack)
-  React.useEffect(() => {
-    goBack.current = onBack
-  }, [onBack])
-  React.useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
-      if (document.querySelector('[data-slot="select-content"]')) return
-      event.preventDefault()
-      event.stopPropagation()
-      goBack.current()
-    }
-    window.addEventListener("keydown", onKeyDown, true)
-    return () => window.removeEventListener("keydown", onKeyDown, true)
-  }, [])
-
   return (
-    <>
-      <div className="border-b p-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          // The row that had the keyboard is gone.
-          autoFocus
-          aria-label={`Back to indicators from ${module.label}`}
-          className="w-full justify-start"
-          onClick={onBack}
-        >
-          <ArrowLeftIcon className="size-4" />
-          {module.label}
-        </Button>
-      </div>
-      {/* The viewport holds the height, less the strips above and below it, so
-          a long list of cards scrolls inside the screen. */}
-      <ScrollArea viewportClassName="max-h-[min(40rem,calc(var(--radix-popover-content-available-height)-6.5rem))]">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 p-3">
-          <p className="px-1 text-xs text-muted-foreground">
-            {module.description}
-          </p>
-          {notes.map((note) => (
-            <p key={note} className="px-1 text-xs">
-              {note}
-            </p>
-          ))}
-          {before}
-          {module.kind === "ema" ? (
-            <EmaSettingsCards params={params} onSet={onSet} />
-          ) : (
-            <IndicatorSettingsCards
-              module={module}
-              params={params}
-              context={context}
-              idPrefix={idPrefixOf(module.kind)}
-              after={after}
-              onSet={onSet}
-            />
-          )}
-        </div>
-      </ScrollArea>
-      <div className="flex justify-end border-t p-2">
+    <DropdownView
+      title={module.label}
+      label={`Back to indicators from ${module.label}`}
+      onLeave={onBack}
+      footer={
         <Button
           type="button"
           variant="ghost"
@@ -462,8 +405,32 @@ function IndicatorView({
         >
           Reset to defaults
         </Button>
+      }
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        <p className="px-1 text-xs text-muted-foreground">
+          {module.description}
+        </p>
+        {notes.map((note) => (
+          <p key={note} className="px-1 text-xs">
+            {note}
+          </p>
+        ))}
+        {before}
+        {module.kind === "ema" ? (
+          <EmaSettingsCards params={params} onSet={onSet} />
+        ) : (
+          <IndicatorSettingsCards
+            module={module}
+            params={params}
+            context={context}
+            idPrefix={idPrefixOf(module.kind)}
+            after={after}
+            onSet={onSet}
+          />
+        )}
       </div>
-    </>
+    </DropdownView>
   )
 }
 
@@ -543,6 +510,7 @@ export function IndicatorsMenu({
   marketKey?: MarketKey | null
 }) {
   const on = indicatorsOn(indicators.settings)
+  const [open, setOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<string | null>(null)
   const [cameFrom, setCameFrom] = React.useState<string | null>(null)
   const module = INDICATOR_LIST.find((one) => one.kind === editing)
@@ -580,13 +548,16 @@ export function IndicatorsMenu({
   }
 
   return (
-    <Popover
-      onOpenChange={(open) => {
+    <DropdownViews
+      open={open}
+      onOpenChange={(next) => {
         // Put back to the list as it opens, not as it closes, or the list
         // would flash while the menu fades out.
-        if (!open) return
-        setEditing(null)
-        setCameFrom(null)
+        if (next) {
+          setEditing(null)
+          setCameFrom(null)
+        }
+        setOpen(next)
       }}
     >
       <Tooltip>
@@ -611,16 +582,9 @@ export function IndicatorsMenu({
         </TooltipTrigger>
         <TooltipContent>Indicators</TooltipContent>
       </Tooltip>
-      <PopoverContent
-        side="bottom"
-        align="end"
-        sideOffset={4}
-        collisionPadding={8}
-        aria-label="Indicators"
-        className="w-80 max-w-[calc(100vw-1rem)] gap-0 p-0"
-      >
+      <DropdownViewsContent align="end" aria-label="Indicators">
         {view()}
-      </PopoverContent>
-    </Popover>
+      </DropdownViewsContent>
+    </DropdownViews>
   )
 }

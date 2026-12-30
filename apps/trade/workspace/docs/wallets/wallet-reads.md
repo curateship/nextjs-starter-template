@@ -1,8 +1,8 @@
 # Wallet figures — who is asked, how often, and what a miss means
 
-The wallet details window shows the wallet's address, shortened, with a Copy
+Edit wallet shows the wallet's address, shortened, with a Copy
 button beside it that copies the whole address and reads "Copied" for two
-seconds. A wallet with no address has no Copy button. Under it the window shows
+seconds. A wallet with no address has no Copy button. The wallet's details show
 Free, In trades, Margin used, Nearest position,
 Open profit, Settled, and Made or lost. The exchange supplies the account and
 open-position figures.
@@ -46,7 +46,7 @@ sweep), each exchange folder's `account.ts`,
 ## Trading-key expiry
 
 Hyperliquid states when an agent key expires. An active wallet shows the days
-left in its details window, turns the line amber for the final 14 days, and
+left in its details, turns the line amber for the final 14 days, and
 turns it red after the date passes. An expired line says that the wallet's
 ladders and grids
 will not act. Their rows say the same thing in place of a normal waiting
@@ -179,7 +179,7 @@ wallet nobody is using, the other is a wallet that would not answer.
 **A wallet the app cannot read yet is not a failure either.** A venue with
 no `account` block in the registry never has its wallets asked. They answer
 `state: "unread"`, the row says "Holdings not read yet", the worth shows a
-dash, and the details window says the wallet is saved and its address is
+dash, and the details say the wallet is saved and its address is
 ready to receive coins. Nothing is retried and the row never counts as a
 missed read. No venue is in that state today; Solana was until 4 Sep 2026.
 
@@ -270,7 +270,7 @@ double-incremented by a re-render.
 
 Every way a wallet read can start goes through the same gate in
 `use-trade-account.ts`: the fifteen-second poll, the nudge after a trade, and
-a dialog saving a wallet all first look for a read already on its way, and
+saving a wallet all first look for a read already on its way, and
 join it instead of starting a second one. On a slow or rate-limited exchange
 a read can outlast the gap between polls, and stacking them spends a database
 connection per waiting request until the pool is gone and every read in the
@@ -313,7 +313,7 @@ alike.
 
 ## Position mode in wallet details
 
-The wallet details window shows the saved position mode, even when figures
+The wallet's details show the saved position mode, even when figures
 are unavailable. The Active, All and Inactive dropdown rows omit the mode
 sentence. Tyler's rule is "Dont need to see it in the drop down".
 The browser preserves the saved mode with the wallet list.

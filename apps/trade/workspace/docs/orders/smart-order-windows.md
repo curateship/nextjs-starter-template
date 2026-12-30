@@ -500,7 +500,7 @@ did not change, because renaming a saved field breaks records already saved.
   exit set."
 - **DCA window:** the Exit menu's percent field is Exit %. It has no Price
   choice, because the average-price exit moves after every fill.
-- **Stop and exit window (Brackets):** its rows read Exit 1, Exit 2 and Exit 3,
+- **Stop and exit (Brackets), a dropdown since 30 Dec 2026:** its rows read Exit 1, Exit 2 and Exit 3,
   each with a price and a dollar size. Whether it also gets a Percent choice is
   still open.
 

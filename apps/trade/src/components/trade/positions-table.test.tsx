@@ -196,7 +196,6 @@ function drawPositions(state: { settled: boolean; failed: boolean }): string {
       onEdit={() => {}}
       onFlip={() => {}}
       onClose={() => {}}
-      onClosePart={() => {}}
       onMargin={null}
     />
   )
@@ -297,7 +296,6 @@ describe("the bottom panel's tables say what they know", () => {
         onEdit={() => {}}
         onFlip={() => {}}
         onClose={() => {}}
-        onClosePart={() => {}}
         onMargin={null}
       />
     )
@@ -613,7 +611,6 @@ describe("the bottom panel's tables say what they know", () => {
           onEdit={() => {}}
           onFlip={() => {}}
           onClose={() => {}}
-          onClosePart={() => {}}
           onMargin={null}
         />
       </TooltipProvider>
@@ -659,7 +656,6 @@ describe("the bottom panel's tables say what they know", () => {
         onEdit={() => {}}
         onFlip={() => {}}
         onClose={() => {}}
-        onClosePart={() => {}}
         onMargin={null}
       />
     )
@@ -705,7 +701,6 @@ describe("the bottom panel's tables say what they know", () => {
         onEdit={() => {}}
         onFlip={() => {}}
         onClose={() => {}}
-        onClosePart={() => {}}
         onMargin={null}
       />
     )
@@ -744,7 +739,6 @@ describe("the bottom panel's tables say what they know", () => {
         onEdit={() => {}}
         onFlip={() => {}}
         onClose={() => {}}
-        onClosePart={() => {}}
         onMargin={null}
       />
     )
@@ -762,7 +756,7 @@ describe("the bottom panel's tables say what they know", () => {
     expect(html).toContain("Add to the")
     expect(html).toContain("Sell all the")
     expect(html).not.toContain("Close the")
-    expect(html).not.toContain("stop and target")
+    expect(html).not.toContain("stop and exit")
     expect(html).not.toContain("leverage and margin")
     expect(html).not.toContain("position around")
   })
@@ -784,7 +778,6 @@ describe("the bottom panel's tables say what they know", () => {
             onEdit={() => {}}
             onFlip={() => {}}
             onClose={() => {}}
-            onClosePart={() => {}}
             onMargin={null}
           />
         </TooltipProvider>
@@ -818,7 +811,6 @@ describe("the bottom panel's tables say what they know", () => {
         onEdit={() => {}}
         onFlip={() => {}}
         onClose={() => {}}
-        onClosePart={() => {}}
         onMargin={null}
       />
     )
@@ -840,7 +832,6 @@ describe("the bottom panel's tables say what they know", () => {
           onEdit={() => {}}
           onFlip={() => {}}
           onClose={() => {}}
-          onClosePart={() => {}}
           onMargin={null}
         />
       )
@@ -884,7 +875,6 @@ describe("the bottom panel's tables say what they know", () => {
         onEdit={() => {}}
         onFlip={() => {}}
         onClose={() => {}}
-        onClosePart={() => {}}
         onMargin={null}
       />
     )
@@ -915,7 +905,6 @@ describe("the bottom panel's tables say what they know", () => {
             onEdit={() => {}}
             onFlip={() => {}}
             onClose={() => {}}
-            onClosePart={() => {}}
             onMargin={null}
           />
         </TooltipProvider>
@@ -985,7 +974,6 @@ describe("the bottom panel's tables say what they know", () => {
             onEdit={() => {}}
             onFlip={() => {}}
             onClose={() => {}}
-            onClosePart={() => {}}
             onMargin={null}
           />
         </TooltipProvider>
@@ -1021,7 +1009,6 @@ describe("the bottom panel's tables say what they know", () => {
         onEdit={() => {}}
         onFlip={() => {}}
         onClose={() => {}}
-        onClosePart={() => {}}
         onMargin={null}
       />
     )
@@ -1115,7 +1102,7 @@ describe("position and order totals", () => {
       markets={new Map(rows.map((row) => [row.marketKey, market(row.id, price)]))}
       positions={rows} fills={fills} settled={settled} failed={failed}
       onAdd={() => {}} onEdit={() => {}} onFlip={() => {}} onClose={() => {}}
-      onClosePart={() => {}} onMargin={null}
+      onMargin={null}
     />)
     return host
   }
@@ -1247,14 +1234,14 @@ describe("the flip position action", () => {
         <TooltipProvider delayDuration={0}>
           <PositionsTable {...positionsShared} positions={[position("BTC", 2)]}
             settled failed={false} onAdd={() => {}} onMargin={() => {}} onEdit={() => {}}
-            onFlip={() => {}} onClose={() => {}} onClosePart={() => {}} />
+            onFlip={() => {}} onClose={() => {}} />
         </TooltipProvider>
       ))
       for (const [name, tooltip] of [
         ["Flip the BTC position to short", "Flip trade"],
         ["Change the BTC leverage and margin", "Leverage and margin"],
         ["Add to the BTC position", "Add to position"],
-        ["Change the BTC stop and target", "Stop and target"],
+        ["Change the BTC stop and exit", "Stop and exit"],
         ["Close the BTC position", "Close position"],
       ]) {
         const button = host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
@@ -1305,7 +1292,7 @@ describe("the flip position action", () => {
     const render = (busy: boolean) => (
       <TooltipProvider><PositionsTable {...positionsShared} positions={[long, short, owned]} busy={busy}
         settled failed={false} onAdd={() => {}} onMargin={null} onEdit={() => {}}
-        onFlip={(row) => clicked.push(row)} onClose={() => {}} onClosePart={() => {}} />
+        onFlip={(row) => clicked.push(row)} onClose={() => {}} />
       </TooltipProvider>
     )
     try {
@@ -1356,7 +1343,6 @@ describe("every position, and the right panel's rows (10 Nov 2026)", () => {
         onEdit={() => {}}
         onFlip={() => {}}
         onClose={() => {}}
-        onClosePart={() => {}}
         onMargin={null}
       />
     )

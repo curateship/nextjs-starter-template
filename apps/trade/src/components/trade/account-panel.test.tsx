@@ -9,10 +9,8 @@ import {
   ActiveWalletsView,
   AllWalletsView,
   KindBadge,
-  WalletDetailsDialog,
-  WalletManagement,
+  WalletDetailsView,
 } from "@/components/trade/account-panel"
-import type { TradeAccount } from "@/components/trade/use-trade-account"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TradeWallet, WalletAccountSummary } from "@/lib/trade/wallets"
 
@@ -204,74 +202,10 @@ describe("the active wallet picker", () => {
   })
 })
 
-describe("wallet management in the chart header", () => {
-  it("opens the tabs and adds from the plus in the tab row", async () => {
-    const onAddWallet = vi.fn()
-    const onOpenWalletDetails = vi.fn()
-    const account: TradeAccount = {
-      loading: false,
-      failed: false,
-      wallets,
-      activeWallet: wallets[0],
-      summaryOf: (walletId) => summaries.get(walletId) ?? null,
-      refresh: async () => {},
-      switchWallet: () => {},
-    }
-
-    await act(async () =>
-      root.render(
-        <TooltipProvider>
-          <WalletManagement
-            account={account}
-            cacheScope="person:hyperliquid"
-            detailsOpen={false}
-            onAddWallet={onAddWallet}
-            onOpenWalletDetails={onOpenWalletDetails}
-          />
-        </TooltipProvider>
-      )
-    )
-
-    const trigger = host.querySelector<HTMLElement>(
-      '[aria-label="Manage wallets. Main is in use."]'
-    )
-    // The button names the wallet and nothing else (Tyler, 15 Oct 2026).
-    expect(trigger?.textContent).toBe("Main")
-    await act(async () => trigger?.click())
-
-    expect(document.body.textContent).toContain("ActiveAllInactive")
-    // No footer any more: no total across wallets in the menu.
-    expect(document.body.textContent).not.toContain("$15,300.00")
-    expect(
-      document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
-        ?.className
-    ).toContain("max-w-sm")
-    expect(
-      document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
-        ?.className
-    ).toContain("overflow-hidden")
-    await act(async () =>
-      document.body
-        .querySelector<HTMLElement>('[aria-label="Open Main wallet details"]')
-        ?.click()
-    )
-    expect(onOpenWalletDetails).toHaveBeenCalledWith(wallets[0])
-    expect(
-      document.body.querySelector('[data-slot="popover-content"]')
-    ).not.toBeNull()
-    const add = document.body.querySelector<HTMLElement>(
-      'button[aria-label="Add wallet"]'
-    )
-    await act(async () => add?.click())
-    expect(onAddWallet).toHaveBeenCalledOnce()
-  })
-})
-
-describe("the wallet details window", () => {
+describe("the wallet details", () => {
   it("shows figures and key expiry, then hands off its two actions", async () => {
-    const onClose = vi.fn()
-    const onOpenWallet = vi.fn()
-    const onFlattenWallet = vi.fn()
+    const onEdit = vi.fn()
+    const onEmpty = vi.fn()
     const expiring = {
       ...wallets[0],
       keyValidUntil: Date.now() + 30 * 86_400_000,
@@ -280,14 +214,14 @@ describe("the wallet details window", () => {
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <WalletDetailsDialog
+          <WalletDetailsView
             wallet={expiring}
             summary={summaries.get("main") ?? null}
             positions={[]}
             fallbackMarks={new Map()}
-            onClose={onClose}
-            onOpenWallet={onOpenWallet}
-            onFlattenWallet={onFlattenWallet}
+            onBack={() => {}}
+            onEdit={onEdit}
+            onEmpty={onEmpty}
             onSweepLeftovers={() => {}}
             onRetry={() => {}}
           />
@@ -302,37 +236,16 @@ describe("the wallet details window", () => {
     expect(document.body.textContent).toContain("Margin used-")
     expect(document.body.textContent).toContain("Made or lost+$75.00")
 
-    const edit = [
-      ...document.body.querySelectorAll<HTMLElement>("button"),
-    ].find((button) => button.textContent?.includes("Edit wallet"))
-    await act(async () => edit?.click())
-    expect(onClose).toHaveBeenCalledOnce()
-    expect(onOpenWallet).toHaveBeenCalledWith(expiring)
-
-    onClose.mockClear()
-    await act(async () =>
-      root.render(
-        <TooltipProvider>
-          <WalletDetailsDialog
-            wallet={expiring}
-            summary={summaries.get("main") ?? null}
-            positions={[]}
-            fallbackMarks={new Map()}
-            onClose={onClose}
-            onOpenWallet={onOpenWallet}
-            onFlattenWallet={onFlattenWallet}
-            onSweepLeftovers={() => {}}
-            onRetry={() => {}}
-          />
-        </TooltipProvider>
+    const click = (text: string) =>
+      act(async () =>
+        [...document.body.querySelectorAll<HTMLElement>("button")]
+          .find((button) => button.textContent?.includes(text))
+          ?.click()
       )
-    )
-    const empty = [
-      ...document.body.querySelectorAll<HTMLElement>("button"),
-    ].find((button) => button.textContent?.includes("Empty wallet"))
-    await act(async () => empty?.click())
-    expect(onClose).toHaveBeenCalledOnce()
-    expect(onFlattenWallet).toHaveBeenCalledWith(expiring)
+    await click("Edit wallet")
+    expect(onEdit).toHaveBeenCalledOnce()
+    await click("Empty wallet")
+    expect(onEmpty).toHaveBeenCalledOnce()
   })
 
   it("explains an inactive wallet without stale expiry or figures", async () => {
@@ -344,14 +257,14 @@ describe("the wallet details window", () => {
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <WalletDetailsDialog
+          <WalletDetailsView
             wallet={inactive}
             summary={{ walletId: inactive.id, state: "inactive" }}
             positions={[]}
             fallbackMarks={new Map()}
-            onClose={() => {}}
-            onOpenWallet={() => {}}
-            onFlattenWallet={() => {}}
+            onBack={() => {}}
+            onEdit={() => {}}
+            onEmpty={() => {}}
             onSweepLeftovers={() => {}}
             onRetry={() => {}}
           />
@@ -464,21 +377,21 @@ describe("wallet position mode", () => {
       await act(async () =>
         root.render(
           <TooltipProvider>
-            <WalletDetailsDialog
+            <WalletDetailsView
               wallet={{ ...wallet, status: "inactive" }}
               summary={{ walletId: wallet.id, state: "inactive" }}
               positions={[]}
               fallbackMarks={new Map()}
-              onClose={() => {}}
-              onOpenWallet={() => {}}
-              onFlattenWallet={() => {}}
+              onBack={() => {}}
+              onEdit={() => {}}
+              onEmpty={() => {}}
               onSweepLeftovers={() => {}}
               onRetry={() => {}}
             />
           </TooltipProvider>
         )
       )
-      expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      expect(host.textContent).toContain(
         sentence
       )
     }

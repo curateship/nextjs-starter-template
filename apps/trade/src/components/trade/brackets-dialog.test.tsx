@@ -4,7 +4,7 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { BracketsDialog } from "@/components/trade/brackets-dialog"
+import { BracketsView } from "@/components/trade/brackets-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TradePosition } from "@/lib/trade/paper"
 
@@ -67,12 +67,12 @@ function saveButton(): HTMLButtonElement | null {
   )
 }
 
-describe("the stop-and-target window says why it will not save", () => {
+describe("the Stop and exit dropdown says why it will not save", () => {
   it("names the box, outlines it, and points the button at the reason", async () => {
     await act(async () => {
       root.render(
         <TooltipProvider>
-          <BracketsDialog
+          <BracketsView
             position={position}
             fills={[]}
             busy={false}
@@ -132,7 +132,7 @@ describe("loss-taking exit targets", () => {
       await act(async () =>
         root.render(
           <TooltipProvider>
-            <BracketsDialog
+            <BracketsView
               position={{ ...position, szi: direction }}
               fills={[]}
               busy={false}
@@ -161,32 +161,6 @@ describe("loss-taking exit targets", () => {
   )
 })
 
-describe("the stop-and-target window's clicked price", () => {
-  it("prefills the stop from the chart without inventing a target", async () => {
-    await act(async () => {
-      root.render(
-        <TooltipProvider>
-          <BracketsDialog
-            position={position}
-            fills={[]}
-            startSlPx={95}
-            busy={false}
-            onSave={async () => true}
-            onClose={() => {}}
-          />
-        </TooltipProvider>
-      )
-    })
-
-    expect(
-      document.querySelector<HTMLInputElement>("#brackets-stop")?.value
-    ).toBe("5")
-    expect(
-      document.querySelectorAll('[id^="brackets-target-price-"]')
-    ).toHaveLength(0)
-  })
-})
-
 describe("several take-profit levels", () => {
   it("saves three fixed slices and shows their running coverage", async () => {
     const onSave = vi.fn(async () => true)
@@ -194,7 +168,7 @@ describe("several take-profit levels", () => {
     await act(async () => {
       root.render(
         <TooltipProvider>
-          <BracketsDialog
+          <BracketsView
             position={{ ...position, szi: 12 }}
             fills={[]}
             busy={false}
@@ -258,7 +232,7 @@ describe("saving the stop and exit from the keyboard", () => {
       act(async () =>
         root.render(
           <TooltipProvider>
-            <BracketsDialog
+            <BracketsView
               position={position}
               fills={[]}
               busy={busy}

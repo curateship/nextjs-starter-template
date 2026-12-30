@@ -122,7 +122,7 @@ type Line = {
    */
   allows?: (price: number) => boolean
   /** The × throws it away. */
-  onRemove?: () => void
+  onRemove?: (button: Element) => void
   /** The ⚙ opens whatever settings the thing behind it has. */
   onSettings?: (anchor: Element) => void
   /** Words that belong on hover, not in the pill. */
@@ -320,7 +320,7 @@ export const TradeLinesLayer = React.memo(function TradeLinesLayer({
    * first — the panel owns that question, the same one the Positions table
    * asks, rather than a second wording living here.
    */
-  onClosePosition?: (position: TradePosition) => void
+  onClosePosition?: (position: TradePosition, button: Element) => void
   /**
    * Pressing a waiting order's bar: its size and where it gets out. Only the
    * order's id — the window reads the row itself, which carries its wallet.
@@ -488,7 +488,9 @@ export const TradeLinesLayer = React.memo(function TradeLinesLayer({
       // ever mean one thing.
       onRemove:
         badge?.onRemove ??
-        (onClosePosition ? () => onClosePosition(position) : undefined),
+        (onClosePosition
+          ? (button: Element) => onClosePosition(position, button)
+          : undefined),
     })
 
     // A real position's liquidation price is the exchange's own answer; the
@@ -1162,7 +1164,7 @@ export const TradeLinesLayer = React.memo(function TradeLinesLayer({
                   onKeyDown={(event) => {
                     if (event.key === "Delete" || event.key === "Backspace") {
                       event.preventDefault()
-                      line.onRemove?.()
+                      line.onRemove?.(event.currentTarget)
                     }
                   }}
                 />
@@ -1271,7 +1273,7 @@ function RemoveButton({
   y: number
   color: string
   label: string
-  onRemove: () => void
+  onRemove: (button: Element) => void
 }) {
   return (
     <g
@@ -1284,12 +1286,12 @@ function RemoveButton({
       // started.
       onPointerDown={(event) => {
         event.stopPropagation()
-        onRemove()
+        onRemove(event.currentTarget)
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault()
-          onRemove()
+          onRemove(event.currentTarget)
         }
       }}
     >

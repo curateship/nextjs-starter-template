@@ -4,7 +4,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { describe, expect, it } from "vitest"
 
-import { PositionMarginDialog } from "@/components/trade/position-margin-dialog"
+import { PositionMarginView } from "@/components/trade/position-margin-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TradePosition } from "@/lib/trade/paper"
 
@@ -64,7 +64,7 @@ async function open(
   await act(async () => {
     root.render(
       <TooltipProvider>
-        <PositionMarginDialog
+        <PositionMarginView
           position={position}
           maxLeverage={maxLeverage}
           walletName="Main"
@@ -93,7 +93,7 @@ async function open(
     document.querySelector<T>(selector)
   // React tracks a controlled input's value itself, so assigning `.value`
   // changes the DOM and nothing else. The prototype setter is what React
-  // watches — the same trick the stop-and-target window's tests use.
+  // watches — the same trick the Stop and exit dropdown's tests use.
   const type = async (selector: string, value: string) => {
     const box = find<HTMLInputElement>(selector)
     if (!box) throw new Error(`no ${selector}`)
@@ -341,7 +341,7 @@ describe("changing leverage and margin on an open position", () => {
     await act(async () => {
       root.render(
         <TooltipProvider>
-          <PositionMarginDialog
+          <PositionMarginView
             position={live()}
             maxLeverage={20}
             walletName="Main"

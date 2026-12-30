@@ -49,6 +49,12 @@ vi.mock("@/lib/api/trade/market-folders", async (importOriginal) => ({
     setHiddenMarket(input),
 }))
 
+const showErrorToast = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/toast/error-toast", () => ({
+  showErrorToast,
+  dismissErrorToast: vi.fn(),
+}))
+
 const fav: MarketFolder = {
   id: "00000000-0000-4000-8000-000000000001",
   name: "Fav",
@@ -119,6 +125,12 @@ let host: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  // jsdom has no screen to ask how wide it is.
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -127,6 +139,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
+  vi.unstubAllGlobals()
 })
 
 function click(element: Element) {
@@ -197,6 +210,12 @@ describe("the market folder controls", () => {
     const input = document.body.querySelector<HTMLInputElement>(
       'input[aria-label="Folder name"]'
     )!
+    await act(async () =>
+      click(document.body.querySelector('button[aria-label="Create folder"]')!)
+    )
+    expect(showErrorToast).toHaveBeenCalledWith("Type the folder's name first.")
+    expect(input.getAttribute("aria-invalid")).toBe("true")
+    expect(createFolder).not.toHaveBeenCalled()
     const setValue = Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       "value"
@@ -255,10 +274,20 @@ describe("the market folder controls", () => {
             {...shared}
             folders={[fav]}
             catalogs={catalogs}
+            panelRows={{
+              ...DEFAULT_MARKET_PANEL_ROWS,
+              hiddenMarketKeys: [btc.key],
+            }}
           />
         </TooltipProvider>
       )
     })
+
+    const count = () =>
+      document.querySelector('[aria-label="Show Hidden markets"]')
+        ?.parentElement?.textContent
+    expect(count()).toContain("1 market")
+    expect(document.querySelector('[aria-label="Show BTC"]')).toBeNull()
 
     // Inside the window, not the panel behind it: both list a row called Fav.
     const dialog = document.body.querySelector('[role="dialog"]')!

@@ -8,7 +8,7 @@ import {
   UserMinusIcon,
 } from "lucide-react"
 
-import { CopyDialog } from "@/components/social/copy-dialog"
+import { CopySettingsView } from "@/components/social/copy-settings-view"
 import { DashboardTable } from "@/components/shared/dashboard-table"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import {
@@ -17,35 +17,28 @@ import {
   type TableHeaderColumn,
 } from "@/components/shared/sortable-table-header"
 import { useShellRuntime } from "@/components/shell/shell-layout"
+import { PageCardFolds } from "@/components/trade/card-folds"
+import { DropdownAt, DropdownView } from "@/components/trade/dropdown-view"
+import { onSingleClick } from "@/components/trade/on-single-click"
 import { PnlAmount } from "@/components/trade/pnl-amount"
 import {
   EmptyTableWords,
   ScreenWideTable,
 } from "@/components/trade/screen-wide-table"
+import { useDropdownAt } from "@/components/trade/use-dropdown-at"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { TableCell, TableHead, TableRow } from "@/components/ui/table"
 import {
   getCopyErrorMessage,
-  readViewerRelation,
   resumeCopying,
   setFollowing,
   stopCopying,
   unfollowMany,
 } from "@/lib/api/trade/copy-trading"
-import type { FollowingRow, ViewerRelation } from "@/lib/trade/copy/copy-rules"
+import type { FollowingRow } from "@/lib/trade/copy/copy-rules"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 import { formatWholeUsd } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
@@ -77,19 +70,25 @@ function copyRank(row: FollowingRow): number {
 
 /**
  * Everybody the member follows or copies, with each trader's 30-day figure
- * and each copy's state. A copy's Settings changes its limits; the bin stops
- * it, asking the one question stopping needs.
+ * and each copy's state. A copy's cog changes its limits and its bin stops it,
+ * both in a dropdown beside the button.
  */
 export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
+  return (
+    <PageCardFolds>
+      <Following rows={rows} />
+    </PageCardFolds>
+  )
+}
+
+function Following({ rows }: { rows: FollowingRow[] }) {
   const router = useRouter()
   const { config } = useShellRuntime()
   const selection = useSelection()
   const [busy, setBusy] = React.useState<string | null>(null)
-  const [stopping, setStopping] = React.useState<FollowingRow | null>(null)
-  const [editing, setEditing] = React.useState<{
-    row: FollowingRow
-    relation: ViewerRelation
-  } | null>(null)
+  /** The cog's settings, or the bin's question, for one trader's row. */
+  const ask = useDropdownAt<{ kind: "settings" | "stop"; handle: string }>()
+  const asked = rows.find((row) => row.handle === ask.shown?.what.handle)
   const { sort, direction, toggleSort } = useTableSort<Column>(
     "copy",
     "asc",
@@ -166,18 +165,6 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
     try {
       await resumeCopying(row.copy.id)
       await refresh()
-    } catch (error) {
-      showErrorToast(getCopyErrorMessage(error))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  async function openSettings(row: FollowingRow) {
-    setBusy(row.handle)
-    try {
-      const relation = await readViewerRelation(row.handle)
-      if (relation) setEditing({ row, relation })
     } catch (error) {
       showErrorToast(getCopyErrorMessage(error))
     } finally {
@@ -291,10 +278,7 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
                       {row.copy.walletKind === "paper" ? " (practice)" : ""}
                     </span>
                     {row.copy.pausedWords ? (
-                      <span
-                        className="mt-1 block max-w-64 text-xs text-muted-foreground"
-                        title={row.copy.pausedWords}
-                      >
+                      <span className="mt-1 block max-w-64 text-xs text-muted-foreground">
                         {row.copy.pausedWords}
                       </span>
                     ) : null}
@@ -344,7 +328,12 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
                       variant="ghost"
                       disabled={busy !== null}
                       aria-label={`Copy settings for @${row.handle}`}
-                      onClick={() => void openSettings(row)}
+                      onClick={(event) =>
+                        ask.show(
+                          { kind: "settings", handle: row.handle },
+                          event.currentTarget
+                        )
+                      }
                     >
                       <SettingsIcon className="size-4" />
                     </Button>
@@ -359,8 +348,13 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
                         ? `Stop copying @${row.handle}`
                         : `Unfollow @${row.handle}`
                     }
-                    onClick={() =>
-                      row.copy ? setStopping(row) : void unfollow(row)
+                    onClick={(event) =>
+                      row.copy
+                        ? ask.show(
+                            { kind: "stop", handle: row.handle },
+                            event.currentTarget
+                          )
+                        : void unfollow(row)
                     }
                   >
                     <Trash2Icon className="size-4" />
@@ -372,20 +366,34 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
         </DashboardTable>
       </ScreenWideTable>
 
-      <StopCopyDialog
-        row={stopping}
-        onClose={() => setStopping(null)}
-        onStopped={refresh}
-      />
-      {editing?.row.copy ? (
-        <CopyDialog
-          open
-          handle={editing.row.handle}
-          relation={editing.relation}
-          copy={editing.row.copy}
-          onClose={() => setEditing(null)}
-          onSaved={refresh}
-        />
+      {asked?.copy && ask.shown ? (
+        <DropdownAt
+          key={ask.shown.nth}
+          spot={ask.shown.spot}
+          viewRef={ask.viewRef}
+          label={
+            ask.shown.what.kind === "stop"
+              ? `Stop copying @${asked.handle}`
+              : `Copy settings for @${asked.handle}`
+          }
+          onClose={ask.shown.close}
+        >
+          {ask.shown.what.kind === "stop" ? (
+            <StopCopyView
+              handle={asked.handle}
+              copyId={asked.copy.id}
+              onLeave={ask.shown.close}
+              onStopped={refresh}
+            />
+          ) : (
+            <CopySettingsView
+              handle={asked.handle}
+              copy={asked.copy}
+              onLeave={ask.shown.close}
+              onSaved={refresh}
+            />
+          )}
+        </DropdownAt>
       ) : null}
     </>
   )
@@ -395,25 +403,30 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
  * Stopping a copy asks one question: close the copied positions now, or leave
  * them open and only stop new copies. Closing uses the chased limit order a
  * part close uses, never a market order.
+ *
+ * It asks in a dropdown beside the bin, not in a confirm window. That is one of
+ * Tyler's two exceptions to the rule (30 Dec 2026).
  */
-function StopCopyDialog({
-  row,
-  onClose,
+function StopCopyView({
+  handle,
+  copyId,
+  onLeave,
   onStopped,
 }: {
-  row: FollowingRow | null
-  onClose: () => void
+  handle: string
+  copyId: string
+  onLeave: () => void
   onStopped: () => Promise<void>
 }) {
   const [busy, setBusy] = React.useState<"close" | "leave" | null>(null)
 
   async function stop(closePositions: boolean) {
-    if (!row?.copy) return
+    if (busy) return
     setBusy(closePositions ? "close" : "leave")
     try {
-      await stopCopying(row.copy.id, closePositions)
+      await stopCopying(copyId, closePositions)
       await onStopped()
-      onClose()
+      onLeave()
     } catch (error) {
       showErrorToast(getCopyErrorMessage(error))
     } finally {
@@ -422,49 +435,28 @@ function StopCopyDialog({
   }
 
   return (
-    <Dialog
-      open={row !== null}
-      onOpenChange={(open) => {
-        if (!open && busy === null) onClose()
-      }}
-    >
-      <DialogContent variant="admin" className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Stop copying @{row?.handle}</DialogTitle>
-          <DialogDescription>
-            No new trades are copied from now on. What happens to the positions
-            the copy already opened is your choice.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <Card size="sm">
-            <CardContent className="grid gap-2 text-sm">
-              <p>
-                <span className="font-medium">Close them now</span> sells each
-                copied position with a limit order that follows the price until
-                it fills.
-              </p>
-              <p>
-                <span className="font-medium">Leave them open</span> keeps them
-                in your wallet, with any stop you set, to close yourself.
-              </p>
-            </CardContent>
-          </Card>
-        </DialogBody>
-        <DialogFooter>
+    <DropdownView
+      title={`Stop copying @${handle}`}
+      back={false}
+      busy={busy !== null}
+      onLeave={onLeave}
+      footer={
+        <>
           <Button
             type="button"
+            size="sm"
             variant="outline"
             disabled={busy !== null}
-            onClick={onClose}
+            onClick={onLeave}
           >
             Cancel
           </Button>
           <Button
             type="button"
+            size="sm"
             variant="outline"
             disabled={busy !== null}
-            onClick={() => void stop(false)}
+            onClick={onSingleClick(() => void stop(false))}
           >
             {busy === "leave" ? (
               <Loader2Icon className="size-4 animate-spin" />
@@ -473,16 +465,32 @@ function StopCopyDialog({
           </Button>
           <Button
             type="button"
+            size="sm"
             disabled={busy !== null}
-            onClick={() => void stop(true)}
+            onClick={onSingleClick(() => void stop(true))}
           >
             {busy === "close" ? (
               <Loader2Icon className="size-4 animate-spin" />
             ) : null}
             Close them now
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="grid gap-2 px-1 text-sm">
+        <p className="text-muted-foreground">
+          No new trades are copied from now on. What happens to the positions
+          the copy already opened is your choice.
+        </p>
+        <p>
+          <span className="font-medium">Close them now</span> sells each copied
+          position with a limit order that follows the price until it fills.
+        </p>
+        <p>
+          <span className="font-medium">Leave them open</span> keeps them in your
+          wallet, with any stop you set, to close yourself.
+        </p>
+      </div>
+    </DropdownView>
   )
 }

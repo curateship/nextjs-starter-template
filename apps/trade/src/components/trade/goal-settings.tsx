@@ -1,36 +1,14 @@
 import * as React from "react"
 
 import { useTradePageTitle } from "@/app/page-title"
+import { GoalFields } from "@/components/trade/goal-fields"
 import { useTradeSettingsBootstrap } from "@/components/trade/trade-settings-context"
+import { useGoal } from "@/components/trade/use-goal"
 import { Card, CardContent, CardFooter, CardGroup } from "@/components/ui/card"
-import { FieldLabel } from "@/components/ui/field-label"
-import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import {
-  getGoalLoadErrorMessage,
-  getGoalSaveErrorMessage,
-  loadGoalWallets,
-  saveGoalSetting,
-} from "@/lib/api/trade/goal"
+import { getGoalLoadErrorMessage, loadGoalWallets } from "@/lib/api/trade/goal"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import {
-  GOAL_MODES,
-  GOAL_MODE_LABELS,
-  goalSource,
-  goalTarget,
-  type Goal,
-  type GoalMode,
-} from "@/lib/trade/goal"
-import { formatWholeUsd } from "@/lib/trade/format"
-
-const SETTLE_MS = 500
+import type { Goal } from "@/lib/trade/goal"
 
 /**
  * The Goals tab: one switch, one choice, one number.
@@ -45,7 +23,7 @@ export default function GoalSettings() {
   useTradePageTitle("Settings")
   const bootstrap = useTradeSettingsBootstrap()
   const goal = bootstrap?.goal ?? null
-  const [walletsWorth, setWalletsWorth] = React.useState<number | null>(null)
+  const [walletsWorth, setWalletsWorth] = React.useState<number | null>()
 
   // The saved goal rides the page in. Asking the exchanges what the wallets
   // are worth is the slow half, so it happens after the panel is drawn and
@@ -59,6 +37,7 @@ export default function GoalSettings() {
         if (!stopped) setWalletsWorth(read.walletsWorth)
       })
       .catch((error: unknown) => {
+        if (!stopped) setWalletsWorth(null)
         showErrorToast(getGoalLoadErrorMessage(error))
       })
     return () => {
@@ -86,10 +65,9 @@ function GoalCard({
   walletsWorth,
 }: {
   initial: Goal
-  walletsWorth: number | null
+  walletsWorth: number | null | undefined
 }) {
   const { goal, setGoal } = useGoal(initial)
-  const target = goalTarget(goal, walletsWorth)
 
   return (
     <CardGroup>
@@ -120,168 +98,16 @@ function GoalCard({
           <CardFooter className="grid gap-3">
             {/* Indented by the switch's width and the gap, so the first box
                 starts under the first letter of the title. */}
-            <div className="flex flex-wrap items-end gap-4 pl-15">
-              <div className="grid gap-2">
-                <FieldLabel htmlFor="goal-mode">Set the goal as</FieldLabel>
-                <Select
-                  value={goal.mode}
-                  onValueChange={(mode) => setGoal({ mode: mode as GoalMode })}
-                >
-                  <SelectTrigger id="goal-mode" className="w-fit">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {GOAL_MODES.map((mode) => (
-                      <SelectItem key={mode} value={mode}>
-                        {GOAL_MODE_LABELS[mode]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {goal.mode === "percent" ? (
-                <AmountField
-                  id="goal-percent"
-                  label="Percent of all wallets, a day"
-                  value={goal.percent}
-                  min={0.01}
-                  max={100}
-                  suffix="%"
-                  onChange={(percent) => setGoal({ percent })}
-                />
-              ) : (
-                <AmountField
-                  id="goal-dollars"
-                  label="Money made, a day"
-                  value={goal.dollars}
-                  min={0.01}
-                  max={1_000_000}
-                  suffix="$"
-                  onChange={(dollars) => setGoal({ dollars })}
-                />
-              )}
+            <div className="grid gap-3 pl-15">
+              <GoalFields
+                goal={goal}
+                walletsWorth={walletsWorth}
+                onChange={setGoal}
+              />
             </div>
-            <p className="pl-15 text-sm text-muted-foreground">
-              {target === null
-                ? goalSource(goal, walletsWorth)
-                : `Today that is ${formatWholeUsd(target)}. ${goalSource(goal, walletsWorth)}`}
-            </p>
           </CardFooter>
         ) : null}
       </Card>
     </CardGroup>
   )
-}
-
-/**
- * A number that may have a decimal in it. The box keeps whatever is typed and
- * only a reading inside the limits is saved, so clearing the field to type a
- * new number never writes a blank or a zero over the goal.
- */
-function AmountField({
-  id,
-  label,
-  value,
-  min,
-  max,
-  suffix,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: number
-  min: number
-  max: number
-  suffix: string
-  onChange: (value: number) => void
-}) {
-  const [text, setText] = React.useState(() => String(value))
-  const [lastValue, setLastValue] = React.useState(value)
-  if (lastValue !== value) {
-    setLastValue(value)
-    setText(String(value))
-  }
-
-  const parsed = Number(text.trim())
-  const valid =
-    text.trim() !== "" &&
-    Number.isFinite(parsed) &&
-    parsed >= min &&
-    parsed <= max
-
-  return (
-    <div className="grid gap-2">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className="flex items-center gap-2">
-        <Input
-          id={id}
-          inputMode="decimal"
-          className="w-40"
-          value={text}
-          aria-invalid={!valid || undefined}
-          aria-describedby={valid ? undefined : `${id}-problem`}
-          onChange={(event) => {
-            setText(event.target.value)
-            const next = Number(event.target.value.trim())
-            if (
-              event.target.value.trim() !== "" &&
-              Number.isFinite(next) &&
-              next >= min &&
-              next <= max
-            ) {
-              onChange(next)
-            }
-          }}
-        />
-        <span className="shrink-0 text-sm text-muted-foreground">{suffix}</span>
-      </div>
-      {valid ? null : (
-        <p id={`${id}-problem`} className="text-xs text-destructive">
-          {`Enter a number from ${min.toLocaleString()} to ${max.toLocaleString()}. Your last one is still in use.`}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/**
- * The goal, changed at once on screen and written once the typing settles, so
- * a number typed digit by digit is one save rather than four. The same shape
- * as `useTradingRules`.
- */
-function useGoal(initial: Goal) {
-  const [goal, setGoalState] = React.useState(initial)
-  const goalRef = React.useRef(initial)
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const write = React.useCallback((next: Goal) => {
-    saveGoalSetting(next).catch((error: unknown) => {
-      showErrorToast(getGoalSaveErrorMessage(error))
-    })
-  }, [])
-
-  React.useEffect(() => {
-    return () => {
-      if (!timerRef.current) return
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-      write(goalRef.current)
-    }
-  }, [write])
-
-  const setGoal = React.useCallback(
-    (patch: Partial<Goal>) => {
-      const next = { ...goalRef.current, ...patch }
-      goalRef.current = next
-      setGoalState(next)
-      if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null
-        write(next)
-      }, SETTLE_MS)
-    },
-    [write]
-  )
-
-  return { goal, setGoal }
 }

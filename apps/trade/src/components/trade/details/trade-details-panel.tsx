@@ -76,11 +76,11 @@ export type DetailsSubject =
   | { kind: "coin"; marketKey: string }
 
 export type DetailsActions = {
-  onClose: (position: TradePosition) => void
+  onClose: (position: TradePosition, button: Element) => void
   /** The Close all list, opened from the trigger handed in. */
   closeAll: (trigger: React.ReactElement) => React.ReactNode
   onAdd: (position: TradePosition) => void
-  onEdit: (position: TradePosition) => void
+  onEdit: (position: TradePosition, button: Element) => void
   /** Draws the trade on the chart and goes to the chart tab. */
   onShowOnChart: (trade: LiveTrade) => void
   onRemove: (trade: RemovableTradeHistory) => void
@@ -252,11 +252,19 @@ function PositionDetails({
   const maker = positionMaker(order, fills)
   const flowRunId = order?.flowRunId ?? tradeFlowRunId(fills)
 
+  // The menu shuts as its row is clicked, so what it opens hangs from its ⋮.
+  const menuRef = React.useRef<HTMLSpanElement>(null)
+  const fromMenu = (
+    open: (position: TradePosition, button: Element) => void
+  ) => {
+    const button = menuRef.current?.querySelector("button")
+    if (button) open(position, button)
+  }
   const menuActions: RecordAction[] = [
     { label: "Add to position", icon: <PlusIcon className="size-4" />, onClick: () => actions.onAdd(position), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE },
     ...(position.owned
       ? []
-      : [{ label: "Stop and target", icon: <SettingsIcon className="size-4" />, onClick: () => actions.onEdit(position), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE }]),
+      : [{ label: "Stop and exit", icon: <SettingsIcon className="size-4" />, onClick: () => fromMenu(actions.onEdit), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE }]),
     {
       label: "Share as a picture",
       icon: <ImageDownIcon className="size-4" />,
@@ -265,7 +273,7 @@ function PositionDetails({
     {
       label: position.owned ? "Sell all" : "Close position",
       icon: <XIcon className="size-4" />,
-      onClick: () => actions.onClose(position),
+      onClick: () => fromMenu(actions.onClose),
       disabled: data.busy,
       disabledReason: WAITING_ON_EXCHANGE,
       destructive: true,
@@ -277,17 +285,21 @@ function PositionDetails({
       title={symbol}
       icon={ReceiptTextIcon}
       hideLabel="Hide the trade"
-      menu={<RecordMenu label={`${symbol} position menu`} actions={menuActions} />}
+      menu={
+        <span ref={menuRef} className="contents">
+          <RecordMenu label={`${symbol} position menu`} actions={menuActions} />
+        </span>
+      }
       footer={
         <>
           {/* Two buttons and nothing else (Tyler, 11 Nov 2026: "The footer
               should only have 2 buttons with icon [Close trade] [Close all
-              trades]"); Add and Stop and target are in the ⋮. Side by side
+              trades]"); Add and Stop and exit are in the ⋮. Side by side
               with room, one under the other without. */}
           <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
             {/* `grid`, so the greyed button still fills its half of the row. */}
             <DisabledReason reason={WAITING_ON_EXCHANGE} disabled={data.busy} className="grid">
-              <Button type="button" disabled={data.busy} onClick={() => actions.onClose(position)}>
+              <Button type="button" disabled={data.busy} onClick={(event) => actions.onClose(position, event.currentTarget)}>
                 <XIcon className="size-4" />
                 {position.owned ? "Sell all" : "Close trade"}
               </Button>

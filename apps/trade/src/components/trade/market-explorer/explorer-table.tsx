@@ -5,6 +5,7 @@ import { useSelection } from "@/lib/hooks/use-selection"
 import { isSurging } from "@/lib/trade/market-discovery"
 import { ExplorerSparkline } from "./explorer-sparkline"
 import { DashboardTablePagination } from "@/components/shared/dashboard-table"
+import { Tip } from "@/components/trade/tip"
 import { CautionBadge } from "@/components/trade/caution-badge"
 import { TradeBadge } from "@/components/trade/trade-badge"
 import { TableStateRow } from "@/components/trade/trade-table"
@@ -55,6 +56,21 @@ const rowIdentity = (row: ExplorerRow) => row.displayKey ?? row.key
 const ESTIMATE =
   "Estimated from the change in 24-hour volume. Trades from yesterday fall off the same total, so a quiet window may read as zero."
 
+const WINDOWED = /^(move|traded|pace)/
+
+/**
+ * What a heading says about its column, and what a dash under it means. Said
+ * once here: a tooltip on every dash was hundreds of them on one page.
+ */
+function headingTip(column: ExplorerColumn): string {
+  const sort = `Sort by ${EXPLORER_LABELS[column]}.`
+  if (column === "listed") return `When this app first saw the market. ${sort}`
+  if (column === "folders" || column === "sparkline") return sort
+  if (WINDOWED.test(column))
+    return `${column.startsWith("traded") ? `${ESTIMATE} ` : ""}A dash is waiting for a complete uninterrupted window. Exchanges without an all-market live feed cannot report this figure.`
+  return `${sort} A dash means the exchange does not report this figure.`
+}
+
 function ExplorerSortButton({
   column,
   view,
@@ -100,38 +116,17 @@ function ExplorerSortButton({
 function Figure({ row, column }: { row: ExplorerRow; column: ExplorerColumn }) {
   if (column === "sparkline") return <ExplorerSparkline marketKey={row.key} />
   if (column === "folders")
-    return (
-      <span title={row.folders?.join(", ")}>
-        {row.folders?.join(", ") || "-"}
-      </span>
-    )
+    return row.folders?.join(", ") || "-"
   if (column === "listed")
-    return row.listed ? (
-      <span
-        title={`First seen by this app on ${new Date(row.listed).toLocaleDateString()}`}
-      >
-        {new Date(row.listed).toLocaleDateString(undefined, {
+    return row.listed
+      ? new Date(row.listed).toLocaleDateString(undefined, {
           month: "short",
           day: "numeric",
-        })}
-      </span>
-    ) : (
-      "-"
-    )
+        })
+      : "-"
   const value = explorerValue(row, column)
   if (value === null)
-    return (
-      <span
-        className="text-muted-foreground/50"
-        title={
-          column.startsWith("move") || column.startsWith("traded")
-            ? "Waiting for a complete uninterrupted window. Exchanges without an all-market live feed cannot report this figure."
-            : "The exchange does not report this figure."
-        }
-      >
-        -
-      </span>
-    )
+    return <span className="text-muted-foreground/50">-</span>
   const number = Number(value)
   if (column === "pace")
     return (
@@ -479,10 +474,8 @@ export function ExplorerTable({
                           {EXPLORER_LABELS[column]}
                         </ExplorerSortButton>
                       </TooltipTrigger>
-                      <TooltipContent>
-                        {column.startsWith("traded")
-                          ? ESTIMATE
-                          : `Sort by ${EXPLORER_LABELS[column]}`}
+                      <TooltipContent className="max-w-72">
+                        {headingTip(column)}
                       </TooltipContent>
                     </Tooltip>
                   </TableHead>
@@ -586,7 +579,6 @@ export function ExplorerTable({
                               {href ? (
                                 <a
                                   data-market-index={start + offset}
-                                  title={`${row.subExchange ?? ""} ${row.symbol}`.trim()}
                                   className="block max-w-full truncate font-semibold hover:underline"
                                   href={href}
                                 >
@@ -596,12 +588,12 @@ export function ExplorerTable({
                                   {row.symbol}
                                 </a>
                               ) : (
-                                <span
+                                <Tip
+                                  tip="This exchange has no chart page yet."
                                   className="block max-w-full truncate font-semibold"
-                                  title="This exchange has no chart page yet."
                                 >
                                   {row.symbol}
-                                </span>
+                                </Tip>
                               )}
                               <div className="flex items-center gap-1 text-xs text-muted-foreground max-md:max-w-full max-md:overflow-hidden">
                                 {row.venue.catalog?.picker.marketKinds ===
@@ -622,15 +614,13 @@ export function ExplorerTable({
                                 {!!lastVisit &&
                                   !!row.listed &&
                                   row.listed > lastVisit && (
-                                    <span title="First seen by this app since your last visit">
-                                      <TradeBadge>
-                                        New since your last visit
-                                      </TradeBadge>
-                                    </span>
+                                    <TradeBadge>
+                                      New since your last visit
+                                    </TradeBadge>
                                   )}
                                 {!!row.holdings?.length && (
-                                  <span
-                                    title={row.holdings
+                                  <Tip
+                                    tip={row.holdings
                                       .map(
                                         (mark) =>
                                           `${mark.wallet}: ${mark.size === null ? "Waiting" : `${mark.size} coins held`}`
@@ -644,10 +634,10 @@ export function ExplorerTable({
                                         ? `Held ${row.holdings.reduce((sum, mark) => sum + Math.abs(mark.size ?? 0), 0)} coins`
                                         : "Waiting"}
                                     </TradeBadge>
-                                  </span>
+                                  </Tip>
                                 )}
                                 {row.children.length > 0 && !child && (
-                                  <span title="Prices are compared per coin, after contract multipliers.">
+                                  <span>
                                     {row.children.length} exchanges · gap{" "}
                                     {row.gap === null
                                       ? "-"

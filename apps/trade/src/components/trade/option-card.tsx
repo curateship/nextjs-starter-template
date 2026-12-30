@@ -33,6 +33,9 @@ export function OptionCard({
   summary,
   defaultOpen = true,
   foldWhenOff = true,
+  problem = false,
+  foldId = id,
+  styled = false,
   footer,
   children,
 }: {
@@ -50,6 +53,16 @@ export function OptionCard({
   /** Whether an unchecked card still offers its empty settings fold. */
   foldWhenOff?: boolean
   /**
+   * Something inside is refused or needs reading. The card opens for it, and
+   * can't be shut until it is put right. It stays open then too, so it never
+   * shuts under the box being typed in. The remembered fold is left as it was.
+   */
+  problem?: boolean
+  /** What the fold is remembered as, when `id` is one record's own. */
+  foldId?: string
+  /** Follows Settings, Styling the way a card on a page does. */
+  styled?: boolean
+  /**
    * Drawn under the fold rather than inside it — for a note that explains
    * something printed elsewhere on the window. A warning nobody can see
    * because the card is shut warns nobody.
@@ -59,11 +72,20 @@ export function OptionCard({
 }) {
   // Remembered against the account when a `CardFolds` sits above this, and
   // just for as long as the window is open when one does not.
-  const [open, setOpen] = useCardFold(id, defaultOpen)
+  const [remembered, remember] = useCardFold(foldId, defaultOpen)
+  const [openedForProblem, setOpenedForProblem] = React.useState(problem)
+  if (problem && !openedForProblem) setOpenedForProblem(true)
+  const open = remembered || openedForProblem
+  const setOpen = (next: boolean) => {
+    if (problem && !next) return
+    setOpenedForProblem(false)
+    remember(next)
+  }
   const canFold = foldWhenOff || !toggle || toggle.checked
 
   return (
     <Collapsible
+      data-slot={styled ? "card" : "collapsible"}
       open={canFold && open}
       onOpenChange={setOpen}
       className="grid gap-4 rounded-lg border bg-muted/30 p-3"

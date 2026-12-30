@@ -2,12 +2,12 @@ import * as React from "react"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 
 import { TradeNumberField } from "@/components/recipes/trade-number-field"
+import { OptionCard } from "@/components/trade/option-card"
 import { Button } from "@/components/ui/button"
 import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -85,9 +85,9 @@ const VWAP_CHECK_LABELS: Record<VwapCheck, string> = {
  * The anatomy of the contact segment builder
  * (`src/components/broadcasts/segment-rule-builder.tsx`), copied rather than
  * shared, because that one only knows contact conditions and is a shell file.
- * A heading card holds "Add a condition" and the all-or-any choice; each
- * condition is a card of its own below it, with the bin on the card it
- * removes. No nested groups: a rule nobody can read back is not a rule.
+ * One card that folds holds the all-or-any choice, a card per condition with
+ * the bin on the card it removes, and "Add a condition" at its foot. No nested
+ * groups: a rule nobody can read back is not a rule.
  */
 export function TradingRuleBuilder({
   idPrefix,
@@ -104,41 +104,13 @@ export function TradingRuleBuilder({
 }) {
   const full = cards.length >= MAX_RULE_CARDS
   return (
-    <>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>Conditions</CardTitle>
-          <CardDescription>
-            What must be true before you trade. When it is not, the rule warns
-            or blocks.
-          </CardDescription>
-          <CardAction>
-            <DisabledReason
-              disabled={full}
-              reason={`A rule can hold up to ${MAX_RULE_CARDS} conditions.`}
-            >
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" disabled={full}>
-                    <PlusIcon className="size-4" />
-                    Add a condition
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-72">
-                  {ADDABLE_CARD_TYPES.map((type) => (
-                    <DropdownMenuItem
-                      key={type}
-                      onSelect={() => onCardsChange([...cards, newRuleCard(type)])}
-                    >
-                      {RULE_CARD_TITLES[type]}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </DisabledReason>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="grid gap-4">
+      <OptionCard
+        id="rule-conditions"
+        title="Conditions"
+        hint="What must be true before you trade. When it is not, the rule warns or blocks."
+        summary={cards.length === 0 ? "None" : String(cards.length)}
+        problem={cards.some((card) => card.type === "unreadable")}
+      >
           <div className="grid gap-2">
             <FieldLabel
               htmlFor={`${idPrefix}-match`}
@@ -164,22 +136,50 @@ export function TradingRuleBuilder({
               No conditions yet, so this rule never warns or blocks anything.
             </span>
           ) : null}
-        </CardContent>
-      </Card>
-
-      {cards.map((card, index) => (
-        <ConditionCard
-          key={index}
-          id={`${idPrefix}-${index}`}
-          index={index}
-          card={card}
-          onChange={(next) =>
-            onCardsChange(cards.map((current, at) => (at === index ? next : current)))
-          }
-          onRemove={() => onCardsChange(cards.filter((_, at) => at !== index))}
-        />
-      ))}
-    </>
+        {cards.map((card, index) => (
+          <ConditionCard
+            key={index}
+            id={`${idPrefix}-${index}`}
+            index={index}
+            card={card}
+            onChange={(next) =>
+              onCardsChange(
+                cards.map((current, at) => (at === index ? next : current))
+              )
+            }
+            onRemove={() => onCardsChange(cards.filter((_, at) => at !== index))}
+          />
+        ))}
+        <DisabledReason
+          disabled={full}
+          reason={`A rule can hold up to ${MAX_RULE_CARDS} conditions.`}
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="justify-self-start"
+                disabled={full}
+              >
+                <PlusIcon className="size-4" />
+                Add a condition
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-72">
+              {ADDABLE_CARD_TYPES.map((type) => (
+                <DropdownMenuItem
+                  key={type}
+                  onSelect={() => onCardsChange([...cards, newRuleCard(type)])}
+                >
+                  {RULE_CARD_TITLES[type]}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </DisabledReason>
+      </OptionCard>
   )
 }
 

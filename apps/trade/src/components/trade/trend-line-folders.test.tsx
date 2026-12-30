@@ -127,7 +127,11 @@ describe("an indicator's settings", () => {
     await openSettings("Base")
     await act(async () =>
       document.activeElement?.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        })
       )
     )
     expect(

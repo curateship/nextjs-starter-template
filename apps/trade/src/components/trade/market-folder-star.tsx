@@ -15,6 +15,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { focusRingInset } from "@/lib/layout/focus-ring"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import type { MarketFolder } from "@/lib/trade/market-folders"
 import { cn } from "@/lib/utils"
 
@@ -56,8 +57,12 @@ export function MarketFolderStar({
   }
 
   async function create() {
+    if (busy) return
     setAttempted(true)
-    if (!name.trim() || busy) return
+    if (!name.trim()) {
+      showErrorToast("Type the folder's name first.")
+      return
+    }
     const created = await onCreate(name)
     if (!created) return
     setName("")

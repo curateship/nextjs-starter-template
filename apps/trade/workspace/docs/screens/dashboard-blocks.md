@@ -376,7 +376,9 @@ right").
   all while there is something for it to take off. Its rows are 32px high
   (36px before 10 Nov 2026, when Tyler asked to "Reduce the spacing a bit").
   The Folders row shows the market's first folder as a grey chip, then a
-  second chip counting the rest, such as "+1", or "None". Folders lists every folder
+  second chip counting the rest, such as "+1", or "None". Wallet and Folders
+  open in the menu's place, under a back arrow (`dropdown-views.md`). Close all
+  opens its own box over the menu. Folders lists every folder
   of this exchange with the market's ticked; one press adds or removes it and
   the list stays open, and "New folder" at the foot starts a folder with this
   market in it. Pin to top is On or Off, one press, `pinned-markets.md`.

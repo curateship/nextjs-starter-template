@@ -75,7 +75,7 @@ same explicit confirmation as a finished trade.
 
 Every icon button in a position row and an open-order row names itself on
 hover and on keyboard focus (`positions-table.tsx`). A position row reads, left
-to right, Flip trade, Add to position, Leverage and margin, Stop and target and
+to right, Flip trade, Add to position, Leverage and margin, Stop and exit and
 Close position. An owned coin's last button says Sell all. An open order's
 button says Cancel order.
 
@@ -83,8 +83,14 @@ Close is an X, not a bin. Closing a position ends the trade, and a bin
 reads as deleting a record. The bin stays on Cancel order and on the Journal's
 Remove, where a row really is thrown away.
 
-The Leverage and margin tooltip used to say "Add margin". The window behind it
-changes leverage too, so the short name now matches what it opens.
+The Leverage and margin tooltip used to say "Add margin". What it opens
+changes leverage too, so the short name now matches.
+
+Leverage and margin, Stop and exit and Close position each open a dropdown
+beside their button (30 Dec 2026). There is one at a time for the whole table.
+It stays open while the table's figures move, and closes if its position is
+gone. A second click on the button closes it. A click on another row's button
+moves to that row, unless something typed is not saved yet.
 
 While the row waits on the exchange, the whole group of buttons says "Waiting
 on the exchange." instead of the button's own name.

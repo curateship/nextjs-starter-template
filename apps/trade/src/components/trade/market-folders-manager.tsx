@@ -13,15 +13,9 @@ import {
   useSortableRow,
 } from "@/components/settings/nav-editor-shared"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { OptionCard } from "@/components/trade/option-card"
 import { keepOpenForInnerBoxes } from "@/components/trade/notes/pick-rows"
 import { Popover as PopoverPrimitive } from "radix-ui"
 import { Popover, PopoverContent } from "@/components/ui/popover"
@@ -71,15 +65,19 @@ type PanelRow = {
 }
 
 function CreateFolderForm({
+  name,
+  onName,
   busy,
   onCreate,
   inputId = "new-market-folder-name",
 }: {
+  /** Kept by the dropdown, so folding the card or closing it loses nothing. */
+  name: string
+  onName: (name: string) => void
   busy: boolean
   onCreate: (name: string) => Promise<void>
   inputId?: string
 }) {
-  const [name, setName] = React.useState("")
   const [attempted, setAttempted] = React.useState(false)
 
   async function submit(event: React.FormEvent) {
@@ -91,7 +89,7 @@ function CreateFolderForm({
       return
     }
     // The box clears at once: the folder is already in the list while it saves.
-    setName("")
+    onName("")
     setAttempted(false)
     await onCreate(trimmed)
   }
@@ -107,7 +105,7 @@ function CreateFolderForm({
           value={name}
           maxLength={80}
           disabled={busy}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => onName(event.target.value)}
         />
         <Button type="submit" disabled={busy}>
           Create folder
@@ -156,6 +154,7 @@ export function MarketFoldersManager({
   const [localManageOpen, setLocalManageOpen] = React.useState(false)
   const managing = manageOpen ?? localManageOpen
   const setManaging = onManageOpenChange ?? setLocalManageOpen
+  const [newName, setNewName] = React.useState("")
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [deleting, setDeleting] = React.useState<MarketFolder | null>(null)
   const [busy, setBusy] = React.useState(false)
@@ -178,6 +177,7 @@ export function MarketFoldersManager({
     [marketRows, hiddenByHand]
   )
   const sensors = useNavSensors()
+  const phone = useIsMobile()
   const hideRequest = React.useRef(0)
 
   // Every row of the panel, drawn one way: saved folders, then the catalogue.
@@ -340,10 +340,12 @@ export function MarketFoldersManager({
           <span aria-hidden className="pointer-events-none absolute top-0 right-0 size-0" />
         </PopoverPrimitive.Anchor>
         <PopoverContent
-          side="right"
-          align="start"
-          sideOffset={16}
-          collisionPadding={16}
+          // On a phone there is no room beside the block, so it hangs under
+          // its corner instead.
+          side={phone ? "bottom" : "right"}
+          align={phone ? "end" : "start"}
+          sideOffset={phone ? 4 : 16}
+          collisionPadding={phone ? 8 : 16}
           onInteractOutside={keepOpenForInnerBoxes}
           aria-label="Manage folders"
           // Its cards follow Settings → Styling, as cards on the page do
@@ -351,7 +353,7 @@ export function MarketFoldersManager({
           // The styling's values reach a popover; its card rule looks for
           // this mark, which the page's content area carries.
           data-content-styling=""
-          className="flex max-h-[min(80vh,44rem)] w-[26rem] flex-col gap-0 p-0"
+          className="flex max-h-[min(80vh,44rem,var(--radix-popover-content-available-height))] w-[26rem] max-w-[calc(100vw-1rem)] flex-col gap-0 p-0"
         >
           {/* The name alone: the line explaining the controls went (Tyler,
               8 Nov 2026: "remove ..."). */}
@@ -372,31 +374,22 @@ export function MarketFoldersManager({
             viewportClassName="h-auto min-h-0 flex-1"
           >
           <div className="grid gap-3 p-3">
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>New folder</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-2">
-                <CreateFolderForm
-                  busy={busy}
-                  onCreate={createNewFolder}
-                  inputId="manage-market-folder-name"
-                />
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Order</CardTitle>
-                <CardDescription>
-                  Drag to reorder. This is the order rows appear in the folder
-                  menu. A row with a line through its eye is switched off and
-                  keeps everything it holds.
-                </CardDescription>
-                <CardAction className="text-xs text-muted-foreground tabular-nums">
-                  {folders.length} {folders.length === 1 ? "folder" : "folders"}
-                </CardAction>
-              </CardHeader>
-              <CardContent className="grid gap-2">
+            <OptionCard id="folders-new" title="New folder" styled>
+              <CreateFolderForm
+                name={newName}
+                onName={setNewName}
+                busy={busy}
+                onCreate={createNewFolder}
+                inputId="manage-market-folder-name"
+              />
+            </OptionCard>
+            <OptionCard
+              id="folders-order"
+              title="Order"
+              hint="Drag to reorder. This is the order rows appear in the folder menu. A row with a line through its eye is switched off and keeps everything it holds."
+              summary={`${folders.length} ${folders.length === 1 ? "folder" : "folders"}`}
+              styled
+            >
                 <DndContext
                   id="trade-market-folders"
                   sensors={sensors}
@@ -429,22 +422,16 @@ export function MarketFoldersManager({
                     </div>
                   </SortableContext>
                 </DndContext>
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Hidden markets</CardTitle>
-                <CardDescription>
-                  Previously hidden markets. Markets under your daily volume
-                  setting are a different list and come back on their own when
-                  the setting changes.
-                </CardDescription>
-                <CardAction className="text-xs text-muted-foreground tabular-nums">
-                  {hiddenByHandRows.length}{" "}
-                  {hiddenByHandRows.length === 1 ? "market" : "markets"}
-                </CardAction>
-              </CardHeader>
-              <CardContent className="grid gap-2">
+            </OptionCard>
+            <OptionCard
+              id="folders-hidden-markets"
+              title="Hidden markets"
+              hint="Previously hidden markets. Markets under your daily volume setting are a different list and come back on their own when the setting changes."
+              summary={`${hiddenByHandRows.length} ${hiddenByHandRows.length === 1 ? "market" : "markets"}`}
+              defaultOpen={false}
+              styled
+            >
+              <div className="grid gap-2">
                 {hiddenByHandRows.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     Nothing is hidden by hand.
@@ -470,8 +457,8 @@ export function MarketFoldersManager({
                     </div>
                   ))
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </OptionCard>
           </div>
           </ScrollArea>
           <div className="flex shrink-0 justify-end border-t p-3">

@@ -1,6 +1,7 @@
 import * as React from "react"
 
-
+import { PageCardFolds } from "@/components/trade/card-folds"
+import { OptionCard } from "@/components/trade/option-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -36,6 +37,7 @@ import {
   saveRememberedOrderStyle,
 } from "@/lib/api/trade/quick-order"
 import { DEFAULT_ORDER_STYLE, type OrderStyle } from "@/lib/trade/order-style"
+import { WARNING } from "@/lib/trade/money-tone"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   WORKER_STATE_LABELS,
@@ -87,6 +89,14 @@ const STATE_DOT: Record<WorkerState, string> = {
 }
 
 export default function WorkersSettings() {
+  return (
+    <PageCardFolds>
+      <EngineSettings />
+    </PageCardFolds>
+  )
+}
+
+function EngineSettings() {
   const bootstrap = useTradingEngineSettingsBootstrap()
   const [data, setData] = React.useState<WorkersDashboard | null>(
     bootstrap?.workers ?? null
@@ -302,44 +312,37 @@ export default function WorkersSettings() {
                 </Notice>
               ) : null}
 
-              <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
-                <Line
-                  label="Doing now"
-                  value={
-                    worker.restartRequested
-                      ? "Restart requested"
-                      : worker.activity
-                  }
-                />
-                <Line
-                  label="Running since"
-                  value={
-                    worker.startedAt
-                      ? formatRelativeTime(worker.startedAt)
-                      : "-"
-                  }
-                />
-                <Line
-                  label="Ladders working"
-                  value={figures["Ladders working"] ?? "-"}
-                />
-                <Line
-                  label="Last heard from"
-                  value={
-                    worker.lastSeenAt
-                      ? formatRelativeTime(worker.lastSeenAt)
-                      : "Never"
-                  }
-                />
-                <Line label="Where" value={worker.host ?? "-"} />
-                <Line label="Build" value={figures.Build ?? "Not reported"} />
-                <Line
-                  label="Copies alive"
-                  value={figures["Copies alive"] ?? "-"}
-                />
-              </dl>
+              <OptionCard
+                id="engine-details"
+                title="Details"
+                defaultOpen={false}
+                summary={engineSummary(worker, figures.Prices)}
+              >
+                <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
+                  <Line label="Doing now" value={doingNow(worker)} />
+                  <Line
+                    label="Running since"
+                    value={
+                      worker.startedAt
+                        ? formatRelativeTime(worker.startedAt)
+                        : "-"
+                    }
+                  />
+                  <Line
+                    label="Ladders working"
+                    value={figures["Ladders working"] ?? "-"}
+                  />
+                  <Line label="Last heard from" value={lastHeard(worker)} />
+                  <Line label="Where" value={worker.host ?? "-"} />
+                  <Line label="Build" value={figures.Build ?? "Not reported"} />
+                  <Line
+                    label="Copies alive"
+                    value={figures["Copies alive"] ?? "-"}
+                  />
+                </dl>
 
-              <PriceFeeds value={figures.Prices ?? "Not reported"} />
+                <PriceFeeds value={figures.Prices ?? "Not reported"} />
+              </OptionCard>
             </CardContent>
 
             <CardFooter className="flex flex-wrap gap-x-8 gap-y-3 p-4">
@@ -578,32 +581,59 @@ function Line({ label, value }: { label: string; value: string }) {
       <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {label}
       </dt>
-      <dd className="mt-1 font-medium tabular-nums" title={value}>
+      <dd className="mt-1 font-medium tabular-nums">
         {value}
       </dd>
     </div>
   )
 }
 
-function PriceFeeds({ value }: { value: string }) {
-  const feeds = value.split(" · ").map((feed) => {
+function doingNow(worker: WorkerStatus): string {
+  return worker.restartRequested ? "Restart requested" : worker.activity
+}
+
+function lastHeard(worker: WorkerStatus): string {
+  return worker.lastSeenAt ? formatRelativeTime(worker.lastSeenAt) : "Never"
+}
+
+/** What the folded card still says: a feed that is down before anything else. */
+function engineSummary(worker: WorkerStatus, prices: string | undefined) {
+  const down = priceFeeds(prices ?? "").filter(
+    (feed) => feed.detail && !feed.live
+  )
+  if (down.length > 0) {
+    return (
+      <span className={WARNING}>
+        {down.length === 1
+          ? `${down[0].name} prices are not live`
+          : `${down.length} price feeds are not live`}
+      </span>
+    )
+  }
+  if (worker.restartRequested) return doingNow(worker)
+  return worker.lastSeenAt
+    ? `Last heard from ${lastHeard(worker)}`
+    : "Never heard from"
+}
+
+function priceFeeds(value: string) {
+  return value.split(" · ").map((feed) => {
     const [name, ...rest] = feed.split(": ")
     // With no feed reported yet, the whole figure is these two words.
-    return {
-      name,
-      detail:
-        rest.join(": ") || (name === "Not reported" ? "" : "Not reported"),
-    }
+    const detail =
+      rest.join(": ") || (!name || name === "Not reported" ? "" : "Not reported")
+    return { name, detail, live: detail.startsWith("live") }
   })
+}
 
+function PriceFeeds({ value }: { value: string }) {
   return (
     <div>
       <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
         Prices
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
-        {feeds.map((feed) => {
-          const live = feed.detail.startsWith("live")
+        {priceFeeds(value).map((feed) => {
           return (
             <Badge
               key={`${feed.name}-${feed.detail}`}
@@ -613,7 +643,7 @@ function PriceFeeds({ value }: { value: string }) {
               <span
                 className={cn(
                   "size-1.5 rounded-full",
-                  live ? "bg-emerald-600" : "bg-amber-500"
+                  feed.live ? "bg-emerald-600" : "bg-amber-500"
                 )}
                 aria-hidden="true"
               />

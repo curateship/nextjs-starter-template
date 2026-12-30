@@ -15,6 +15,11 @@ vi.mock("@/lib/api/trade/quick-order", () => ({
   loadRememberedOrderStyle: vi.fn(),
   saveRememberedOrderStyle: vi.fn(),
 }))
+vi.mock("@/lib/api/trade/card-folds", () => ({
+  loadRememberedFolds: vi.fn(async () => ({ folds: {} })),
+  saveRememberedFolds: vi.fn(async () => ({ saved: true })),
+  getCardFoldsErrorMessage: vi.fn(),
+}))
 vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: vi.fn(),
 }))
@@ -59,6 +64,13 @@ afterEach(async () => {
   vi.clearAllMocks()
   vi.useRealTimers()
 })
+
+// A fold is remembered for as long as the tab is open, so a test may find the
+// card the way the one before it left it.
+const foldDetails = (name: "Show Details" | "Hide Details") =>
+  act(async () =>
+    host.querySelector<HTMLElement>(`[aria-label="${name}"]`)?.click()
+  )
 
 describe("the trading engine error", () => {
   it("dismisses one occurrence but shows the same message on a later failure", async () => {
@@ -185,6 +197,7 @@ describe("the trading engine error", () => {
     expect(host.textContent).toContain(
       "Last error · Wallet Main wallet has been working for 2 minutes and has not finished."
     )
+    await foldDetails("Show Details")
     // The build the copy runs, so a container left on an old build is read
     // off the card rather than guessed at.
     expect(host.textContent).toContain("Build")
@@ -319,7 +332,19 @@ describe("the risky switches ask first", () => {
       { label: "Prices", value: "Not reported" },
     ]
     await show(data)
+    await foldDetails("Show Details")
     expect(host.textContent?.match(/Not reported/g)).toHaveLength(1)
+  })
+
+  it("says on the folded Details card that a price feed is down", async () => {
+    const data = dashboard({ enabled: true, paused: false }, false)
+    data.workers[0].figures = [
+      { label: "Prices", value: "Hyperliquid: live · Aster: reconnecting" },
+    ]
+    await show(data)
+    await foldDetails("Hide Details")
+    expect(host.textContent).toContain("Aster prices are not live")
+    expect(host.textContent).not.toContain("Doing now")
   })
 
   it("asks before real money goes on, never before it goes off", async () => {

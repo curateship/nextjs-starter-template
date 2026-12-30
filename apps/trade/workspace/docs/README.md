@@ -36,6 +36,9 @@ screen: anything not written there has not been agreed yet.
 
 - `page-loading-bar.md` — the thin line at the top of the window while the
   next page loads, the 200ms wait before it shows, and what never shows it.
+- `dropdown-views.md` — the dropdowns that replaced windows: how back, Escape
+  and a click outside work, when typed work holds one open, cards that fold,
+  and what still opens a window.
 - `hiding-profit-and-loss.md` — the one switch in the header's settings cog
   that blurs every figure saying what you made or lost, what it deliberately
   leaves readable, and how it is remembered.

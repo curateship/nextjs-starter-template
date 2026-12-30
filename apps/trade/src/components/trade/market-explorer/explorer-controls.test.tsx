@@ -83,7 +83,8 @@ const venues = [venue("aster", "Aster"), venue("lighter", "Lighter", false)]
 
 async function draw(
   view: Partial<ExplorerView> = {},
-  views: ExplorerPrefs["views"] = []
+  views: ExplorerPrefs["views"] = [],
+  status?: React.ComponentProps<typeof ExplorerControls>["status"]
 ) {
   function Page() {
     const [held, setHeld] = React.useState<ExplorerPrefs>({
@@ -111,6 +112,7 @@ async function draw(
             { availableVenues: venues, venues: [] } as unknown as ExplorerOpening
           }
           venues={venues}
+          status={status}
         />
       </TooltipProvider>
     )
@@ -214,11 +216,12 @@ it("says which exchange gives no kinds, only when a ticked kind hides it", async
 
 async function nameWindow(item: "Save view" | "Rename view") {
   await click(button("View"))
-  await openMenu(button("View options"))
   await click(button(item))
 }
 const nameBox = () =>
-  document.querySelector<HTMLInputElement>("#explorer-view-name")!
+  document.querySelector<HTMLInputElement>(
+    '[data-slot="popover-content"] form input'
+  )!
 const submit = () => act(async () => nameBox().form!.requestSubmit())
 const saved = (id: string, name: string) => ({
   id,
@@ -262,27 +265,77 @@ it("renames a view with Save changes, and its own name is not a repeat", async (
   expect(prefs.views[0].name).toBe("BIG coins")
 })
 
-it("greys the arrows that cannot move a column and keeps the keyboard on it", async () => {
-  // No exchange here gives open interest, so its column is not in the list.
+it("refuses a 21st view, and asks before throwing a typed name away", async () => {
+  await draw(
+    {},
+    Array.from({ length: 20 }, (_, at) => saved(`v${at}`, `View ${at}`))
+  )
+  await nameWindow("Save view")
+  await type(nameBox(), "One more")
+  await submit()
+  expect(showErrorToast).toHaveBeenLastCalledWith(
+    "You can save up to 20 views. Delete a view before adding another."
+  )
+  expect(changed).not.toHaveBeenCalled()
+  // Still there, so a view can be deleted first and the name is not lost.
+  expect(nameBox().value).toBe("One more")
+  await click(button("Save view"))
+  expect(document.body.textContent).toContain("Discard changes?")
+  await click(button("Discard changes"))
+  expect(nameBox()).toBeNull()
+  expect(document.activeElement).toBe(button("Save view"))
+})
+
+it("moves a column with the keyboard, keeps the keyboard on it, and leaves a column no exchange gives where it was", async () => {
+  // jsdom lays nothing out, and the drag works from where the rows are.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      const handles = [...document.querySelectorAll('[aria-label^="Move "]')]
+      const at = handles.findIndex(
+        (one) => one === this || one.parentElement === this
+      )
+      const top = Math.max(at, 0) * 32
+      return {
+        x: 0, y: top, left: 0, top, width: 200, height: 32,
+        right: 200, bottom: top + 32, toJSON: () => ({}),
+      }
+    }
+  )
   await draw({ columns: ["price", "openInterestUsd", "volume24hUsd"] })
   await click(button("View"))
-  const greyed = (name: string) =>
-    button(name).getAttribute("aria-disabled") === "true"
-  expect(greyed("Move Price up")).toBe(true)
-  expect(greyed("Move Price down")).toBe(false)
-  expect(greyed("Move 24h volume down")).toBe(true)
+  await click(button("Show Columns"))
+  // No exchange here gives open interest, so its column is not in the list.
+  expect(button("Move Open interest")).toBeUndefined()
 
-  await click(button("Move Price up"))
-  expect(changed).not.toHaveBeenCalled()
-
-  const down = button("Move Price down")
-  down.focus()
-  await click(down)
+  const key = (target: Element, code: string) =>
+    act(async () => {
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { code, key: code, bubbles: true })
+      )
+      await new Promise((done) => setTimeout(done, 30))
+    })
+  const handle = button("Move Price")
+  handle.focus()
+  await key(handle, "Space")
+  await key(handle, "ArrowDown")
+  await key(handle, "Space")
   expect(prefs.current.columns).toEqual([
     "volume24hUsd",
     "openInterestUsd",
     "price",
   ])
-  expect(greyed("Move Price down")).toBe(true)
-  expect(document.activeElement).toBe(button("Move Price down"))
+  expect(document.activeElement).toBe(button("Move Price"))
+  vi.restoreAllMocks()
+})
+
+it("marks the View button when something needs attention", async () => {
+  await draw({}, [], {
+    summary: "2 exchanges",
+    attention: true,
+    content: <p>Aster did not answer.</p>,
+  })
+  await click(button("View, status needs attention"))
+  const card = document.querySelector('[data-slot="popover-content"]')!
+  expect(card.textContent).toContain("Needs attention")
+  expect(card.textContent).toContain("Aster did not answer.")
 })

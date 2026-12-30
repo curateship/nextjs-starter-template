@@ -15,7 +15,8 @@ one at a time, so the last number typed is the one that stays.
 
 ## Each wallet's distances
 
-Wallet settings has two optional fields under Warn before liquidation. Each
+Edit wallet has two optional fields in its Warn before liquidation card.
+A refused number opens the card if it was folded. Each
 blank field uses the matching account setting. A wallet with $50 saved uses
 $50 even when the account dollar distance is $200. If the wallet's out of 100
 field is blank, the account's out of 100 distance can still cause an earlier

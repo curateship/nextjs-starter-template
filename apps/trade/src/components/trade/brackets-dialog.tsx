@@ -1,18 +1,10 @@
 import * as React from "react"
 import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
+import { DropdownView } from "@/components/trade/dropdown-view"
+import { OptionCard } from "@/components/trade/option-card"
 import { OrderRefusal } from "@/components/trade/order-refusal"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { marketSymbol } from "@/lib/protocols/contracts"
@@ -42,78 +34,16 @@ import { formatDateTime } from "@/lib/format/format-time"
  * every target row clears the targets.
  */
 
-export function BracketsDialog({
+export function BracketsView({
   position,
   fills,
-  startTpPx = null,
-  startSlPx = null,
-  busy,
-  onSave,
-  onClose,
-}: {
-  position: TradePosition | null
-  /** Every execution on hand — what the fee total is added up from. */
-  fills: readonly LiveFill[]
-  /**
-   * A price to start the take-profit box from when the position has no target
-   * yet — the level right-clicked on the chart. A target already on the
-   * position wins over it.
-   */
-  startTpPx?: number | null
-  /**
-   * A price to start the stop-loss box from when the position has no stop yet.
-   */
-  startSlPx?: number | null
-  busy: boolean
-  onSave: (
-    position: TradePosition,
-    brackets: {
-      targets: Array<{ px: number; sz: number | null }>
-      slPx: number | null
-    }
-  ) => Promise<boolean>
-  onClose: () => void
-}) {
-  return (
-    <Dialog
-      open={position !== null}
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose()
-      }}
-    >
-      <DialogContent variant="admin" className="sm:max-w-lg">
-        {position ? (
-          <BracketsForm
-            // Keyed by the position, so opening a different one starts from
-            // its own figures rather than the last one's.
-            key={position.id}
-            position={position}
-            fills={fills}
-            startTpPx={startTpPx}
-            startSlPx={startSlPx}
-            busy={busy}
-            onSave={onSave}
-            onClose={onClose}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function BracketsForm({
-  position,
-  fills,
-  startTpPx,
-  startSlPx,
   busy,
   onSave,
   onClose,
 }: {
   position: TradePosition
+  /** Every execution on hand — what the fee total is added up from. */
   fills: readonly LiveFill[]
-  startTpPx: number | null
-  startSlPx: number | null
   busy: boolean
   onSave: (
     position: TradePosition,
@@ -125,22 +55,22 @@ function BracketsForm({
   onClose: () => void
 }) {
   const [stopPct, setStopPct] = React.useState(() =>
-    bracketPercent(position.entryPx, position.slPx ?? startSlPx)
+    bracketPercent(position.entryPx, position.slPx)
   )
   const heldSz = Math.abs(position.szi)
   const [targets, setTargets] = React.useState(() => {
-    const existing =
-      position.targets.length > 0
-        ? position.targets
-        : startTpPx !== null
-          ? [{ px: startTpPx, sz: null, orderId: null }]
-          : []
-    return existing.map((target) => ({
+    return position.targets.map((target) => ({
       id: crypto.randomUUID(),
       price: String(target.px),
       dollars: String(Number(((target.sz ?? heldSz) * target.px).toFixed(2))),
     }))
   })
+  // What it opened with, to tell whether anything here is unsaved.
+  const typed = JSON.stringify([
+    stopPct.trim(),
+    targets.map((one) => [one.price.trim(), one.dollars.trim()]),
+  ])
+  const [opened] = React.useState(typed)
   const [touched, setTouched] = React.useState<ReadonlySet<string>>(new Set())
   const [attempted, setAttempted] = React.useState(false)
   const touch = (key: string) =>
@@ -163,7 +93,9 @@ function BracketsForm({
     return {
       ...target,
       px,
-      dollars,
+      // Its own name, so the box keeps showing what was typed: "10." read
+      // back as a number is "10", and a decimal point could never be typed.
+      usd: dollars,
       sz: validPx && validDollars ? dollars / px : 0,
       validPx,
       validDollars,
@@ -178,7 +110,7 @@ function BracketsForm({
   const refusal = badTarget
     ? "Each exit needs a price and a dollar size above zero."
     : tooMuch
-      ? `The exits add up to ${formatUsd(parsedTargets.reduce((sum, target) => sum + target.dollars, 0))} at their prices, but the position holds ${formatUsd(heldSz * position.entryPx)} bought at the entry. Lower one or more exit sizes.`
+      ? `The exits add up to ${formatUsd(parsedTargets.reduce((sum, target) => sum + target.usd, 0))} at their prices, but the position holds ${formatUsd(heldSz * position.entryPx)} bought at the entry. Lower one or more exit sizes.`
       : badStop
         ? long
           ? "Stop loss % has to be above zero and under 100. 100% below the entry is a price of nothing. Leave it empty for no stop."
@@ -204,28 +136,52 @@ function BracketsForm({
   }
 
   return (
-    <form
-      noValidate
-      className="flex min-h-0 flex-1 flex-col"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void save()
-      }}
+    <DropdownView
+      title={`Stop and exit for ${symbol}`}
+      back={false}
+      dirty={typed !== opened}
+      busy={busy}
+      onLeave={onClose}
+      onSubmit={() => void save()}
+      footer={
+        <>
+          {/* Over the buttons rather than under the fields: the middle
+              scrolls, and a refusal that scrolls away is one the button can be
+              clicked without ever seeing. */}
+          <OrderRefusal id="brackets-refusal" className="w-full">
+            {refusal}
+          </OrderRefusal>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            aria-describedby={refusal ? "brackets-refusal" : undefined}
+            disabled={busy}
+          >
+            {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            Save changes
+          </Button>
+        </>
+      }
     >
-      <DialogHeader>
-        <DialogTitle>Stop and exit for {symbol}</DialogTitle>
-        <DialogDescription>
-          {long ? "Long" : "Short"} {Math.abs(position.szi)} at{" "}
-          {formatPrice(position.entryPx)}, on {position.leverage}× leverage.
-        </DialogDescription>
-      </DialogHeader>
+      <p className="text-xs text-muted-foreground">
+        {long ? "Long" : "Short"} {Math.abs(position.szi)} at{" "}
+        {formatPrice(position.entryPx)}, on {position.leverage}× leverage.
+      </p>
 
-      <DialogBody>
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Where it gets out</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4">
+      <OptionCard
+        id="position-exits"
+        title="Where it gets out"
+        problem={refusal !== null}
+      >
             <div className="grid gap-4">
               {parsedTargets.map((target, index) => (
                 <div
@@ -382,39 +338,10 @@ function BracketsForm({
                   : "No stop set."}
               </p>
             </div>
-          </CardContent>
-        </Card>
+      </OptionCard>
 
-        <PositionCost position={position} fills={fills} />
-      </DialogBody>
-
-      <DialogFooter>
-        {/* Left of the buttons rather than under the fields: the body scrolls,
-            and a refusal that scrolls away is one the button can be pressed
-            without ever seeing. */}
-        <OrderRefusal id="brackets-refusal" className="mr-auto min-w-0 flex-1">
-          {refusal}
-        </OrderRefusal>
-        <Button
-          type="button"
-          variant="outline"
-          className="shrink-0"
-          disabled={busy}
-          onClick={onClose}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          className="shrink-0"
-          aria-describedby={refusal ? "brackets-refusal" : undefined}
-          disabled={busy}
-        >
-          {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-          Save changes
-        </Button>
-      </DialogFooter>
-    </form>
+      <PositionCost position={position} fills={fills} />
+    </DropdownView>
   )
 }
 
@@ -445,11 +372,13 @@ function PositionCost({
   const paid = position.live ? fees?.paid : position.feesPaid
 
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>What it has cost so far</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-1">
+    <OptionCard
+      id="position-cost"
+      title="What it has cost so far"
+      summary={paid === undefined ? "-" : formatFeeUsd(paid)}
+      defaultOpen={false}
+    >
+      <div className="grid gap-1">
         <p className="text-sm tabular-nums">
           {paid === undefined ? "-" : formatFeeUsd(paid)}{" "}
           <span className="text-xs text-muted-foreground">in fees</span>
@@ -469,8 +398,8 @@ function PositionCost({
             thousand fills rather than an account&rsquo;s whole history.
           </p>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </OptionCard>
   )
 }
 

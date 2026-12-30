@@ -1,12 +1,11 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { ExternalLinkIcon, FlagIcon } from "lucide-react"
+import { ExternalLinkIcon } from "lucide-react"
 
 import { PnlMonthGrid } from "@/components/pnl/pnl-month-grid"
-import { ReportProfileDialog } from "@/components/social/report-profile-dialog"
+import { ReportProfile } from "@/components/social/report-profile-dialog"
 import { PnlAmount, ShowPublicFigures } from "@/components/trade/pnl-amount"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -47,7 +46,6 @@ export function PublicProfileContent({
   /** Follow and Copy, for the page at `/t/<handle>`. */
   actions?: React.ReactNode
 }) {
-  const [reporting, setReporting] = React.useState(false)
   const [month, setMonth] = React.useState(() => currentMonth(view.readAt))
   const since = view.recordStart ?? view.readAt
   const days = React.useMemo(
@@ -76,15 +74,7 @@ export function PublicProfileContent({
                   : ""}
               </p>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setReporting(true)}
-            >
-              <FlagIcon className="size-4" />
-              Report
-            </Button>
+            <ReportProfile handle={view.handle} />
           </div>
           {actions}
           {view.bio ? (
@@ -218,11 +208,6 @@ export function PublicProfileContent({
         )}
       </p>
 
-      <ReportProfileDialog
-        handle={view.handle}
-        open={reporting}
-        onClose={() => setReporting(false)}
-      />
     </ShowPublicFigures>
   )
 }
