@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ChevronDownIcon } from "lucide-react"
 
+import { OptionCard } from "@/components/trade/option-card"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -82,7 +83,11 @@ function cardsOf(
   })
 }
 
-/** The settings body shared by every indicator window. */
+/**
+ * One indicator's settings in the Indicators menu, a fold card for each group.
+ * Only the first starts open: every card of VWAP open at once is 2,300px to
+ * scroll through. After that the page's `CardFolds` remembers each one.
+ */
 export function IndicatorSettingsCards({
   module,
   params,
@@ -103,21 +108,23 @@ export function IndicatorSettingsCards({
 
   return (
     <>
-      {cardsOf(module, params, context).map(({ title, fields }) => (
-        <SettingsCard
+      {cardsOf(module, params, context).map(({ title, fields }, index) => (
+        <OptionCard
           key={title}
+          id={`${idPrefix}-${title}`}
           title={title}
-          open
-          foldable={false}
-          onOpenChange={() => {}}
-          fields={fields}
-          idPrefix={idPrefix}
-          params={params}
-          after={after?.[title]}
-          onSet={onSet}
-        />
+          defaultOpen={index === 0}
+        >
+          <SettingsFields
+            fields={fields}
+            idPrefix={idPrefix}
+            params={params}
+            onSet={onSet}
+          />
+          {after?.[title]}
+        </OptionCard>
       ))}
-      {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
+      {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
     </>
   )
 }
@@ -242,75 +249,73 @@ function SettingsCard({
   title,
   open,
   onOpenChange,
-  fields,
-  idPrefix,
-  params,
-  after,
-  onSet,
-  foldable = true,
+  ...fields
 }: {
   title: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  fields: { field: IndicatorField; note: string | null }[]
-  idPrefix: string
-  params: IndicatorParams
-  after?: React.ReactNode
-  onSet: (key: string, value: number | boolean | string) => void
-  foldable?: boolean
-}) {
-  const heading = foldable ? (
-    <CollapsibleTrigger asChild>
-      <button
-        type="button"
-        className={cn(
-          "group/card flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left select-none",
-          focusRingInset
-        )}
-      >
-        <CardTitle>{title}</CardTitle>
-        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=closed]/card:-rotate-90" />
-      </button>
-    </CollapsibleTrigger>
-  ) : (
-    <CardTitle>{title}</CardTitle>
-  )
-
+} & SettingsFieldsProps) {
   return (
     // The shared Card, not a hand-drawn grey block: everything that styles a
-    // card finds it by `data-slot="card"`, and the EMA window's cards are
-    // already this — one window must not hold two kinds of card. The fold
-    // sits INSIDE the card as `display: contents`, because wrapping the card
-    // in the Collapsible (asChild) let the collapsible's own `data-slot`
-    // overwrite the card's, and the element stopped being a card to CSS.
+    // card finds it by `data-slot="card"`. The fold sits INSIDE the card as
+    // `display: contents`, because wrapping the card in the Collapsible
+    // (asChild) let the collapsible's own `data-slot` overwrite the card's,
+    // and the element stopped being a card to CSS.
     <Card size="sm">
       <Collapsible
         open={open}
         onOpenChange={onOpenChange}
         className="contents"
       >
-        <CardHeader>{heading}</CardHeader>
+        <CardHeader>
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                "group/card flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left select-none",
+                focusRingInset
+              )}
+            >
+              <CardTitle>{title}</CardTitle>
+              <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=closed]/card:-rotate-90" />
+            </button>
+          </CollapsibleTrigger>
+        </CardHeader>
         <CollapsibleContent asChild>
           <CardContent className="grid gap-4">
-            {fields.map(({ field, note }) => (
-              <div key={field.key} className="grid gap-2">
-                <Setting
-                  id={`${idPrefix}-${field.key}`}
-                  field={field}
-                  value={params[field.key]}
-                  onSet={(value) => onSet(field.key, value)}
-                />
-                {note ? (
-                  <p className="text-xs text-muted-foreground">{note}</p>
-                ) : null}
-              </div>
-            ))}
-            {after}
+            <SettingsFields {...fields} />
           </CardContent>
         </CollapsibleContent>
       </Collapsible>
     </Card>
   )
+}
+
+type SettingsFieldsProps = {
+  fields: { field: IndicatorField; note: string | null }[]
+  idPrefix: string
+  params: IndicatorParams
+  onSet: (key: string, value: number | boolean | string) => void
+}
+
+/** The settings on one card, each with its sentence when it has one. */
+function SettingsFields({
+  fields,
+  idPrefix,
+  params,
+  onSet,
+}: SettingsFieldsProps) {
+  return fields.map(({ field, note }) => (
+    <div key={field.key} className="grid gap-2">
+      <Setting
+        id={`${idPrefix}-${field.key}`}
+        field={field}
+        value={params[field.key]}
+        onSet={(value) => onSet(field.key, value)}
+      />
+      {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+    </div>
+  ))
 }
 
 function Setting({

@@ -179,10 +179,11 @@ covering it, so a drag that starts on a line still pans.
 
 - **The cards** are Lines, Timeframes, Look, Alerts and Drawing by hand. They
   are remembered for the account.
-- **The top of the window says why a chart has no lines:** the timeframe is off,
+- **The top of the settings says why a chart has no lines:** the timeframe is off,
   the coin has too few closed candles, or nobody keeps candles for it.
 - **The folder list** is under the Alerts card's settings, grouped by exchange.
-  Fav is not in it, because Fav always counts.
+  Fav is not in it, because Fav always counts. A tick saves itself, and the
+  number of coins watched updates after it.
 - **Snap to the code's points** is described in `drawing.md`.
 
 ## Where it lives

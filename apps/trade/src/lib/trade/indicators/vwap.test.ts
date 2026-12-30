@@ -24,35 +24,38 @@ const candles = (extra: Partial<VwapCandles>): VwapCandles => ({
   source: "recent",
   ...extra,
 })
-const ready = (extra: Partial<VwapCandles> = {}) => ({
+const ready = (extra: Partial<VwapCandles> = {}, from = NOW - 40 * DAY) => ({
   status: "ready" as const,
+  from,
   candles: candles(extra),
 })
 
 describe("why a VWAP line isn't on the chart", () => {
   it("asks for nothing on 1d with the starting settings, and says why", () => {
     expect(vwapChartLines(readVwapSettings({}), "1d")).toEqual([])
-    expect(vwapNotes({}, "1d", null, [])).toEqual([
+    expect(vwapNotes({}, "1d", null)).toEqual([
       "The day line is off on 1d. Change it under Timeframes.",
     ])
-    expect(vwapNotes({}, "1w", null, [])).toHaveLength(1)
+    expect(vwapNotes({}, "1w", null)).toHaveLength(1)
   })
 
   it("names a line whose first candle isn't there", () => {
     const month = { dayLine: false, monthLine: true }
-    expect(vwapNotes(month, "4h", ready(), ["month"])[0]).toContain(
+    expect(vwapNotes(month, "4h", ready())[0]).toContain(
       "The month line can't be drawn yet"
     )
-    // Saved candles, for a line the chart hasn't asked for yet.
-    expect(vwapNotes(month, "4h", ready({ source: "stored" }), ["day"])).toEqual([])
+    // The month line was just switched on, and only the day's candles are here.
+    expect(
+      vwapNotes(month, "4h", ready({ source: "stored" }, NOW - 10 * DAY))
+    ).toEqual(["The month line's candles are still loading."])
     // A coin listed this month.
     expect(
-      vwapNotes(month, "4h", ready({ source: "stored" }), ["month"])[0]
+      vwapNotes(month, "4h", ready({ source: "stored" }))[0]
     ).toContain("This market's candles start after it.")
   })
 
   it("says a coin without volume gets a plain average", () => {
-    expect(vwapNotes({}, "1h", ready({ source: "recorded" }), ["day"])[0]).toContain(
+    expect(vwapNotes({}, "1h", ready({ source: "recorded" }))[0]).toContain(
       "no recorded volume"
     )
   })

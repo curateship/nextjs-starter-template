@@ -15,7 +15,7 @@ import { z } from "zod"
 export type CardFolds = Record<string, boolean>
 
 /** Ids are short and there are few cards; both caps are far above real use. */
-const MAX_CARDS = 60
+const MAX_CARDS = 120
 const MAX_ID = 60
 
 export function readCardFolds(value: unknown): CardFolds {

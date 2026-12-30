@@ -1,31 +1,24 @@
 import * as React from "react"
-import { ChartNoAxesCombinedIcon, SettingsIcon } from "lucide-react"
+import { ArrowLeftIcon, ChartNoAxesCombinedIcon } from "lucide-react"
 
 import { IndicatorSettingsCards } from "@/components/trade/indicator-fields"
+import { OptionCard } from "@/components/trade/option-card"
 import { TrendLineFolders } from "@/components/trade/trend-line-folders"
 import type { ChartIndicators } from "@/components/trade/use-indicators"
 import { useTrendLineFolders } from "@/components/trade/use-trend-line-folders"
 import { useVwapCandles } from "@/components/trade/use-vwap-candles"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ColorSwatch } from "@/components/ui/color-swatch"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
+import { focusRingInset } from "@/lib/layout/focus-ring"
 import type { MarketKey } from "@/lib/protocols/contracts"
 import { MADE_MONEY_DOT } from "@/lib/trade/money-tone"
 import {
@@ -48,7 +41,6 @@ import type {
 } from "@/lib/trade/indicators/contract"
 import {
   defaultIndicatorSettings,
-  defaultParamsOf,
   INDICATOR_LIST,
   indicatorsOn,
 } from "@/lib/trade/indicators/registry"
@@ -60,6 +52,7 @@ import {
   vwapChartLines,
   vwapNotes,
 } from "@/lib/trade/indicators/vwap"
+import { cn } from "@/lib/utils"
 
 function IndicatorMark({
   module,
@@ -166,14 +159,17 @@ export function EmaPeriodInput({
   )
 }
 
+/** Where every settings view's field ids and remembered folds start. */
+const idPrefixOf = (kind: string) => `indicator-menu-${kind}`
+
 function EmaSettingsCards({
-  draft,
+  params,
   onSet,
 }: {
-  draft: IndicatorParams
+  params: IndicatorParams
   onSet: (key: string, value: number | boolean | string) => void
 }) {
-  const period = (key: string) => Number(draft[key])
+  const period = (key: string) => Number(params[key])
   const pairLabels = {
     "fast-medium": `${period("period20")} × ${period("period50")}`,
     "fast-slow": `${period("period20")} × ${period("period200")}`,
@@ -182,157 +178,141 @@ function EmaSettingsCards({
 
   return (
     <>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>Lines</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Each line can be hidden, re-timed and recoloured on its own.
-          </p>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          {EMA_ROWS.map((row) => {
-            const shown = draft[row.show] === true
-            const color = String(draft[row.color])
-            const value = period(row.period)
-            return (
-              <div
-                key={row.show}
-                className="grid grid-cols-[6rem_3.5rem_5rem] items-center gap-2 sm:grid-cols-[10rem_5rem_8rem]"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <Checkbox
-                    id={`ema-${row.show}`}
-                    checked={shown}
-                    onCheckedChange={(checked) =>
-                      onSet(row.show, checked === true)
-                    }
-                  />
-                  <label
-                    htmlFor={`ema-${row.show}`}
-                    className="flex min-w-0 items-center gap-1.5 text-xs sm:gap-2 sm:text-sm"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-1 w-4 shrink-0 rounded-full sm:w-6"
-                      style={{ backgroundColor: shown ? color : undefined }}
-                    />
-                    <span className="truncate">EMA {value}</span>
-                  </label>
-                </div>
-                <EmaPeriodInput
-                  value={value}
-                  disabled={!shown}
-                  onCommit={(next) => onSet(row.period, next)}
+      <OptionCard
+        id={`${idPrefixOf("ema")}-Lines`}
+        title="Lines"
+        hint="Each line can be hidden, re-timed and recoloured on its own."
+      >
+        {EMA_ROWS.map((row) => {
+          const shown = params[row.show] === true
+          const color = String(params[row.color])
+          const value = period(row.period)
+          return (
+            <div
+              key={row.show}
+              className="grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem] items-center gap-2"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <Checkbox
+                  id={`ema-${row.show}`}
+                  checked={shown}
+                  onCheckedChange={(checked) =>
+                    onSet(row.show, checked === true)
+                  }
                 />
-                <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-                  <ColorSwatch
-                    aria-label={`EMA ${value} color`}
-                    value={color}
-                    disabled={!shown}
-                    className="w-8 sm:w-12"
-                    onChange={(event) => onSet(row.color, event.target.value)}
-                  />
-                  <span className="truncate text-xs text-muted-foreground sm:text-sm">
-                    {color.replace("#", "").toUpperCase()}
-                  </span>
-                </div>
+                <label
+                  htmlFor={`ema-${row.show}`}
+                  className="min-w-0 truncate text-sm"
+                >
+                  EMA {value}
+                </label>
               </div>
-            )
-          })}
-        </CardContent>
-      </Card>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>Signals</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="flex items-center justify-between gap-4">
-            <label htmlFor="ema-cross-signals" className="text-sm">
-              Cross signals
-            </label>
-            <Switch
-              id="ema-cross-signals"
-              checked={draft.showSignals === true}
-              onCheckedChange={(checked) => onSet("showSignals", checked)}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <label
-              htmlFor="ema-signal-pair"
-              className="text-sm text-muted-foreground"
-            >
-              Arrow when these cross
-            </label>
-            <Select
-              value={String(draft.signalPair)}
-              onValueChange={(value) => onSet("signalPair", value)}
-              disabled={draft.showSignals !== true}
-            >
-              <SelectTrigger id="ema-signal-pair">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(pairLabels).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
+              <EmaPeriodInput
+                value={value}
+                disabled={!shown}
+                onCommit={(next) => onSet(row.period, next)}
+              />
+              <div className="flex min-w-0 items-center gap-1.5">
+                <ColorSwatch
+                  aria-label={`EMA ${value} color`}
+                  value={color}
+                  disabled={!shown}
+                  className="w-8"
+                  onChange={(event) => onSet(row.color, event.target.value)}
+                />
+                <span className="truncate text-xs text-muted-foreground">
+                  {color.replace("#", "").toUpperCase()}
+                </span>
+              </div>
+            </div>
+          )
+        })}
+      </OptionCard>
+      <OptionCard
+        id={`${idPrefixOf("ema")}-Signals`}
+        title="Signals"
+        defaultOpen={false}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <label htmlFor="ema-cross-signals" className="text-sm">
+            Cross signals
+          </label>
+          <Switch
+            id="ema-cross-signals"
+            checked={params.showSignals === true}
+            onCheckedChange={(checked) => onSet("showSignals", checked)}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <label
+            htmlFor="ema-signal-pair"
+            className="text-sm text-muted-foreground"
+          >
+            Arrow when these cross
+          </label>
+          <Select
+            value={String(params.signalPair)}
+            onValueChange={(value) => onSet("signalPair", value)}
+            disabled={params.showSignals !== true}
+          >
+            <SelectTrigger id="ema-signal-pair">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(pairLabels).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </OptionCard>
     </>
   )
 }
 
-type IndicatorDialogProps = {
+type IndicatorViewProps = {
   module: IndicatorModule
   indicators: ChartIndicators
   context: IndicatorContext
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  onBack: () => void
 }
 
 /**
  * Trend lines' settings. The folders that send alerts and the reasons a chart
- * has no lines come from the server, so they are loaded as the window opens.
+ * has no lines come from the server, so they are loaded as the view opens.
  */
-function TrendLinesDialog({
+function TrendLinesView({
   chart,
   ...props
-}: IndicatorDialogProps & { chart: TrendLineChart }) {
+}: IndicatorViewProps & { chart: TrendLineChart }) {
   const folders = useTrendLineFolders(chart)
+  const { params } = props.indicators.settings[TREND_LINES]
+  const off = trendLinesOffNote(params, chart.interval)
   return (
-    <IndicatorDialog
+    <IndicatorView
       {...props}
-      notesOf={(params) => {
-        const off = trendLinesOffNote(params, chart.interval)
-        return off ? [off, ...folders.notes] : folders.notes
-      }}
+      notes={off ? [off, ...folders.notes] : folders.notes}
       after={{ Alerts: <TrendLineFolders {...folders} /> }}
-      onSave={folders.save}
       onReset={() => folders.pick([])}
     />
   )
 }
 
-/** The buttons that fill the whole window in at once. */
+/** The buttons that fill all of VWAP's settings in at once. */
 function VwapSetups({
   onPick,
 }: {
   onPick: (params: IndicatorParams) => void
 }) {
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Setups</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Fills in the settings below. Nothing changes on the chart until you
-          save.
-        </p>
-      </CardHeader>
-      <CardContent className="flex flex-wrap gap-2">
+    <OptionCard
+      id={`${idPrefixOf(VWAP)}-Setups`}
+      title="Setups"
+      hint="Each one fills in the settings below and changes the chart."
+    >
+      <div className="flex flex-wrap gap-2">
         {VWAP_SETUPS.map((setup) => (
           <Tooltip key={setup.id}>
             <TooltipTrigger asChild>
@@ -347,137 +327,208 @@ function VwapSetups({
             <TooltipContent className="max-w-64">{setup.hint}</TooltipContent>
           </Tooltip>
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </OptionCard>
   )
 }
 
 /** VWAP's settings, with the reason a line that is on isn't on this chart. */
-function VwapDialog({
+function VwapView({
   marketKey,
   ...props
-}: IndicatorDialogProps & { marketKey: MarketKey | null }) {
+}: IndicatorViewProps & { marketKey: MarketKey | null }) {
   const { interval } = props.context
   const load = useVwapCandles(marketKey, interval, null)
-  const { on, params: saved } = props.indicators.settings[VWAP]
-  const asked = on
-    ? vwapChartLines(readVwapSettings(saved), interval)
-    : []
+  const { on, params } = props.indicators.settings[VWAP]
+  const asks =
+    on && vwapChartLines(readVwapSettings(params), interval).length > 0
   // With nothing asked for, nothing is loading.
-  const loaded = marketKey && asked.length > 0 ? load : null
+  const loaded = marketKey && asks ? load : null
   return (
-    <IndicatorDialog
+    <IndicatorView
       {...props}
-      notesOf={(params) =>
-        vwapNotes(params, interval, loaded, asked)
+      notes={vwapNotes(params, interval, loaded)}
+      before={
+        <VwapSetups
+          onPick={(setup) => {
+            for (const [key, value] of Object.entries(setup)) {
+              props.indicators.setParam(VWAP, key, value)
+            }
+          }}
+        />
       }
-      before={(fill) => <VwapSetups onPick={fill} />}
     />
   )
 }
 
-function IndicatorDialog({
+/**
+ * One indicator's settings, in the menu's place, under a back arrow. There is
+ * no Save button: every change is on the chart as it is made, as it is in the
+ * View options menu beside this one.
+ */
+function IndicatorView({
   module,
   indicators,
   context,
-  open,
-  onOpenChange,
-  notesOf,
+  onBack,
+  notes = [],
   before,
   after,
-  onSave,
   onReset,
-}: IndicatorDialogProps & {
+}: IndicatorViewProps & {
   /** Sentences about these settings, said above the cards. */
-  notesOf?: (params: IndicatorParams) => string[]
-  /** A card above the others, which can fill the settings in. */
-  before?: (fill: (params: IndicatorParams) => void) => React.ReactNode
+  notes?: string[]
+  /** A card above the others. */
+  before?: React.ReactNode
   after?: Record<string, React.ReactNode>
-  /** Saves and resets what the settings themselves can't hold. */
-  onSave?: () => void
+  /** Resets what the settings themselves can't hold. */
   onReset?: () => void
 }) {
-  const saved = indicators.settings[module.kind].params
-  const [draft, setDraft] = React.useState<IndicatorParams>(saved)
+  const { params } = indicators.settings[module.kind]
+  const onSet = (key: string, value: number | boolean | string) =>
+    indicators.setParam(module.kind, key, value)
 
-  function save() {
-    for (const [key, value] of Object.entries(draft)) {
-      if (saved[key] !== value) indicators.setParam(module.kind, key, value)
+  // Escape goes back to the list. It is heard before the menu, which would
+  // close on it, and an open pick list still gets its own.
+  const goBack = React.useRef(onBack)
+  React.useEffect(() => {
+    goBack.current = onBack
+  }, [onBack])
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      if (document.querySelector('[data-slot="select-content"]')) return
+      event.preventDefault()
+      event.stopPropagation()
+      goBack.current()
     }
-    onSave?.()
-    onOpenChange(false)
-  }
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => window.removeEventListener("keydown", onKeyDown, true)
+  }, [])
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent variant="admin" className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{module.label}</DialogTitle>
-          <DialogDescription>{module.description}</DialogDescription>
-        </DialogHeader>
-        <form
-          noValidate
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault()
-            save()
+    <>
+      <div className="border-b p-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          // The row that had the keyboard is gone.
+          autoFocus
+          aria-label={`Back to indicators from ${module.label}`}
+          className="w-full justify-start"
+          onClick={onBack}
+        >
+          <ArrowLeftIcon className="size-4" />
+          {module.label}
+        </Button>
+      </div>
+      {/* The viewport holds the height, less the strips above and below it, so
+          a long list of cards scrolls inside the screen. */}
+      <ScrollArea viewportClassName="max-h-[min(40rem,calc(var(--radix-popover-content-available-height)-6.5rem))]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 p-3">
+          <p className="px-1 text-xs text-muted-foreground">
+            {module.description}
+          </p>
+          {notes.map((note) => (
+            <p key={note} className="px-1 text-xs">
+              {note}
+            </p>
+          ))}
+          {before}
+          {module.kind === "ema" ? (
+            <EmaSettingsCards params={params} onSet={onSet} />
+          ) : (
+            <IndicatorSettingsCards
+              module={module}
+              params={params}
+              context={context}
+              idPrefix={idPrefixOf(module.kind)}
+              after={after}
+              onSet={onSet}
+            />
+          )}
+        </div>
+      </ScrollArea>
+      <div className="flex justify-end border-t p-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            indicators.reset(module.kind)
+            onReset?.()
           }}
         >
-          <DialogBody>
-            {notesOf?.(draft).map((note) => (
-              <p key={note} className="text-sm text-muted-foreground">
-                {note}
-              </p>
-            ))}
-            {before?.((params) =>
-              setDraft((current) => ({ ...current, ...params }))
-            )}
-            {module.kind === "ema" ? (
-              <EmaSettingsCards
-                draft={draft}
-                onSet={(key, value) =>
-                  setDraft((current) => ({ ...current, [key]: value }))
-                }
-              />
-            ) : (
-              <IndicatorSettingsCards
-                module={module}
-                params={draft}
-                context={context}
-                idPrefix={`indicator-dialog-${module.kind}`}
-                after={after}
-                onSet={(key, value) =>
-                  setDraft((current) => ({ ...current, [key]: value }))
-                }
-              />
-            )}
-          </DialogBody>
-          <DialogFooter>
-            {module.fields.length > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="mr-auto"
-                onClick={() => {
-                  setDraft(defaultParamsOf(module.kind))
-                  onReset?.()
-                }}
-              >
-                Reset to defaults
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
+          Reset to defaults
+        </Button>
+      </div>
+    </>
+  )
+}
+
+/** Every indicator's switch and colors. A click on the row opens its settings. */
+function IndicatorList({
+  indicators,
+  cameFrom,
+  onEdit,
+}: {
+  indicators: ChartIndicators
+  /** Whose settings were just left, so the keyboard lands back on its row. */
+  cameFrom: string | null
+  onEdit: (kind: string) => void
+}) {
+  return (
+    <>
+      <div className="grid gap-1 p-2">
+        {INDICATOR_LIST.map((module) => {
+          const state = indicators.settings[module.kind]
+          return (
+            <div
+              key={module.kind}
+              className="relative flex h-8 items-center gap-2 rounded-md pr-2 pl-1.5 hover:bg-muted/60"
             >
-              Cancel
-            </Button>
-            <Button type="submit">Save changes</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              <Switch
+                // Above the row's button, which covers the whole row.
+                className="relative z-10"
+                checked={state.on}
+                onCheckedChange={(next) => indicators.toggle(module.kind, next)}
+                aria-label={`${state.on ? "Hide" : "Show"} ${module.label}`}
+              />
+              <button
+                type="button"
+                autoFocus={cameFrom === module.kind}
+                aria-label={`Settings for ${module.label}`}
+                onClick={() => onEdit(module.kind)}
+                className={cn(
+                  "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left after:absolute after:inset-0",
+                  focusRingInset
+                )}
+              >
+                <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                  {module.label}
+                </span>
+                <IndicatorMark module={module} params={state.params} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      <div className="flex items-center border-t px-3 py-2 text-xs text-muted-foreground">
+        <span>
+          {indicatorsOn(indicators.settings)} of {INDICATOR_LIST.length} on
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="ml-auto"
+          onClick={() => indicators.replace(defaultIndicatorSettings())}
+        >
+          Reset all
+        </Button>
+      </div>
+    </>
   )
 }
 
@@ -493,114 +544,83 @@ export function IndicatorsMenu({
 }) {
   const on = indicatorsOn(indicators.settings)
   const [editing, setEditing] = React.useState<string | null>(null)
+  const [cameFrom, setCameFrom] = React.useState<string | null>(null)
+  const module = INDICATOR_LIST.find((one) => one.kind === editing)
+
+  function view() {
+    if (!module) {
+      return (
+        <IndicatorList
+          indicators={indicators}
+          cameFrom={cameFrom}
+          onEdit={setEditing}
+        />
+      )
+    }
+    const props: IndicatorViewProps = {
+      module,
+      indicators,
+      context,
+      onBack: () => {
+        setCameFrom(module.kind)
+        setEditing(null)
+      },
+    }
+    if (module.kind === VWAP) {
+      return <VwapView {...props} marketKey={marketKey} />
+    }
+    return module.kind === TREND_LINES && marketKey ? (
+      <TrendLinesView
+        {...props}
+        chart={{ marketKey, interval: context.interval }}
+      />
+    ) : (
+      <IndicatorView {...props} />
+    )
+  }
+
   return (
-    <>
-      <Popover>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  // No background and no border, like every button in the chart header.
-                  variant="ghost"
-                  size="icon"
-                  aria-label={on ? `Indicators, ${on} on` : "Indicators"}
-                  className="relative rounded-lg"
-                >
-                  <ChartNoAxesCombinedIcon className="size-4" />
-                  {on ? (
-                    <span className="absolute -top-1 -right-1 flex size-3 items-center justify-center rounded-full bg-foreground text-[8px] leading-none text-background">
-                      {on}
-                    </span>
-                  ) : null}
-                </Button>
-              </PopoverTrigger>
-            </TooltipTrigger>
-            <TooltipContent>Indicators</TooltipContent>
-          </Tooltip>
-        <PopoverContent
-          side="bottom"
-          align="end"
-          sideOffset={4}
-          className="w-80 gap-0 p-2"
-        >
-          <div className="grid gap-1">
-            {INDICATOR_LIST.map((module) => {
-              const state = indicators.settings[module.kind]
-              return (
-                <div
-                  key={module.kind}
-                  className="flex h-8 items-center gap-2 rounded-md px-1.5 hover:bg-muted/60"
-                >
-                  <Switch
-                    checked={state.on}
-                    onCheckedChange={(next) =>
-                      indicators.toggle(module.kind, next)
-                    }
-                    aria-label={`${state.on ? "Hide" : "Show"} ${module.label}`}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                    {module.label}
-                  </span>
-                  <IndicatorMark module={module} params={state.params} />
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Settings for ${module.label}`}
-                        onClick={() => setEditing(module.kind)}
-                      >
-                        <SettingsIcon className="size-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Settings</TooltipContent>
-                  </Tooltip>
-                </div>
-              )
-            })}
-          </div>
-          <div className="-mx-2 mt-2 flex items-center border-t px-3 pt-2 text-xs text-muted-foreground">
-            <span>
-              {on} of {INDICATOR_LIST.length} on
-            </span>
+    <Popover
+      onOpenChange={(open) => {
+        // Put back to the list as it opens, not as it closes, or the list
+        // would flash while the menu fades out.
+        if (!open) return
+        setEditing(null)
+        setCameFrom(null)
+      }}
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
             <Button
               type="button"
+              // No background and no border, like every button in the chart header.
               variant="ghost"
-              size="sm"
-              className="ml-auto"
-              onClick={() => indicators.replace(defaultIndicatorSettings())}
+              size="icon"
+              aria-label={on ? `Indicators, ${on} on` : "Indicators"}
+              className="relative rounded-lg"
             >
-              Reset all
+              <ChartNoAxesCombinedIcon className="size-4" />
+              {on ? (
+                <span className="absolute -top-1 -right-1 flex size-3 items-center justify-center rounded-full bg-foreground text-[8px] leading-none text-background">
+                  {on}
+                </span>
+              ) : null}
             </Button>
-          </div>
-        </PopoverContent>
-      </Popover>
-      {INDICATOR_LIST.map((module) => {
-        if (editing !== module.kind) return null
-        const props: IndicatorDialogProps = {
-          module,
-          indicators,
-          context,
-          open: true,
-          onOpenChange: (open) => setEditing(open ? module.kind : null),
-        }
-        if (module.kind === VWAP) {
-          return (
-            <VwapDialog key={module.kind} {...props} marketKey={marketKey} />
-          )
-        }
-        return module.kind === TREND_LINES && marketKey ? (
-          <TrendLinesDialog
-            key={module.kind}
-            {...props}
-            chart={{ marketKey, interval: context.interval }}
-          />
-        ) : (
-          <IndicatorDialog key={module.kind} {...props} />
-        )
-      })}
-    </>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Indicators</TooltipContent>
+      </Tooltip>
+      <PopoverContent
+        side="bottom"
+        align="end"
+        sideOffset={4}
+        collisionPadding={8}
+        aria-label="Indicators"
+        className="w-80 max-w-[calc(100vw-1rem)] gap-0 p-0"
+      >
+        {view()}
+      </PopoverContent>
+    </Popover>
   )
 }

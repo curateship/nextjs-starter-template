@@ -13,8 +13,8 @@ The indicator draws three lines:
 Each line starts only after the chart has enough closed candles for its period.
 The candle still forming does not count.
 
-The settings window gives each line its own on/off box, candle period and
-colour. Changing a period renames the line in the window and changes the
+The settings give each line its own on/off box, candle period and
+colour. Changing a period renames the line in the settings and changes the
 average drawn on the chart.
 
 The period box holds whatever is typed. A whole number from 1 to 1,000 saves
@@ -25,7 +25,7 @@ with a value that is not valid puts the saved period back.
 
 ## The crossover call
 
-The 50 and 200 lines make the default buy and sell calls. The settings window
+The 50 and 200 lines make the default buy and sell calls. The settings
 can instead use the first and second lines or the first and third lines.
 
 - A buy arrow appears when the 50 line moves from at or below the 200 line to

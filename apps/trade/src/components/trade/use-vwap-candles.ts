@@ -17,7 +17,8 @@ import type { VwapBar, VwapCandles } from "@/lib/trade/vwap"
 export type VwapLoad =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ready"; candles: VwapCandles }
+  /** `from` is how far back was asked for, which can be more than there was. */
+  | { status: "ready"; candles: VwapCandles; from: number }
 
 type Entry = {
   candles: VwapCandles | null
@@ -171,9 +172,10 @@ export function useVwapCandles(
   }, [marketKey, interval, reachAt, entry, tick])
 
   const candles = entry?.candles ?? null
+  const from = entry?.from ?? 0
   const failed = entry?.failed === true
   return React.useMemo(() => {
-    if (candles) return { status: "ready", candles }
+    if (candles) return { status: "ready", candles, from }
     return failed ? FAILED : LOADING
-  }, [candles, failed])
+  }, [candles, from, failed])
 }

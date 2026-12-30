@@ -39,7 +39,8 @@ starts switched off on a new Signals step.
   - ZRO was on 41 and BLUR on 75. On coins like those, set Cross by a set percent
     to 0.5% or more.
 - **No half periods.** A day, week or month whose first candle isn't loaded isn't
-  drawn. The settings window says so.
+  drawn. The top of its settings says so, or says that the line's candles are
+  still loading.
 - **How far back:** 208 days for saved candles, and about 10 days for a coin
   Binance doesn't list. The month line usually can't draw on those.
 - **The newest lines come first.** Arrows and the 24-hour line cover the whole
@@ -91,8 +92,8 @@ it.
   close only records which side price is on.
 - **All lines agree** prints when a close is first above the day, week and month
   lines together, or first below all three.
-- **On 4h the day line has 6 candles a day,** so arrows are rare. The window
-  suggests the week line.
+- **On 4h the day line has 6 candles a day,** so arrows are rare. The
+  settings suggest the week line.
 
 ## Automations and backtests
 
