@@ -17,6 +17,7 @@ import {
   type CategoryRow,
 } from "@/server/directory/schema"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
+import { PERSON_CONTENT_TYPE } from "@/server/directory-people/schema"
 import { EVENT_CONTENT_TYPE } from "@/server/events/schema"
 import { rewritePendingContent } from "@/server/posts/content"
 import { POST_CONTENT_TYPE } from "@/server/posts/schema"
@@ -349,8 +350,8 @@ export async function updateCategory(
 
 /**
  * What deleting this category takes with it, for the confirmation to say:
- * how many subcategories move up a level, and how many listings, posts and
- * events lose the tag.
+ * how many subcategories move up a level, how many listings, posts and events
+ * lose the tag, and how many people serve it as a neighbourhood.
  */
 export async function categoryDeleteImpact(
   workspaceId: string,
@@ -361,6 +362,7 @@ export async function categoryDeleteImpact(
   listings: number
   posts: number
   events: number
+  people: number
 }> {
   const taggedWith = (contentType: string) =>
     database
@@ -373,7 +375,7 @@ export async function categoryDeleteImpact(
           eq(categoryRelationships.contentType, contentType)
         )
       )
-  const [[childRow], [listingRow], [postRow], [eventRow]] = await Promise.all([
+  const [[childRow], [listingRow], [postRow], [eventRow], [personRow]] = await Promise.all([
     database
       .select({ count: sql<number>`count(*)::int` })
       .from(categories)
@@ -386,12 +388,14 @@ export async function categoryDeleteImpact(
     taggedWith(LISTING_CONTENT_TYPE),
     taggedWith(POST_CONTENT_TYPE),
     taggedWith(EVENT_CONTENT_TYPE),
+    taggedWith(PERSON_CONTENT_TYPE),
   ])
   return {
     children: childRow?.count ?? 0,
     listings: listingRow?.count ?? 0,
     posts: postRow?.count ?? 0,
     events: eventRow?.count ?? 0,
+    people: personRow?.count ?? 0,
   }
 }
 

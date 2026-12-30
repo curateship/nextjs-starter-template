@@ -110,6 +110,10 @@ What holds for all three:
 - **Places taking part:** one Directory card for each published listing that
   holds one of its events, A to Z, whatever the filters say. A typed place has
   no card. The row is left out when the Directory page is closed to the visitor.
+- **Who's appearing** comes after the places: everybody on its published, public
+  events, each once, in the order of their first event. The filters don't change
+  it, and it stays after the festival ends. It needs the People page open to the
+  visitor.
 - **Once it is over** the page stays up and says "This festival has ended",
   with a link under it, "See festivals coming up", while there are any. "Add
   all to calendar" is gone, and stays for as long as one event is still to

@@ -1,6 +1,24 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CheckIcon, InboxIcon, MessageSquareTextIcon, PencilRulerIcon, ReplyIcon, StoreIcon, TagIcon, UserRoundIcon, XIcon } from "lucide-react"
+import {
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  FileTextIcon,
+  ImageIcon,
+  InboxIcon,
+  InfoIcon,
+  LockIcon,
+  MessageSquareTextIcon,
+  PercentIcon,
+  ReplyIcon,
+  StoreIcon,
+  TagIcon,
+  TicketIcon,
+  TypeIcon,
+  UserRoundIcon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
@@ -10,6 +28,7 @@ import { DetailNote } from "@/components/directory/listings-dashboard/detail-row
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
 import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { PropertyChange, PropertyFact, PropertyRows } from "@/components/directory/property-rows"
 import { SubmissionDetail as Detail } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -20,13 +39,14 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { TableCell } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { capitalise } from "@/lib/app-options"
 import {
   decidePromotionRequestFor,
   getPromotionRequestErrorMessage,
   type PromotionRequest,
   type PromotionRequestsPage,
 } from "@/lib/api/promotions/requests"
-import { waitedText } from "@/lib/directory/listings-dashboard-page"
+import { waitingWords } from "@/lib/directory/listings-dashboard-page"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { dealRequestDecisionMessage } from "@/lib/directory/submission-decision-message"
 import { formatDate } from "@/lib/format/format-time"
@@ -325,7 +345,7 @@ function DealRequestRecord({ request, note, setNote, onDecided }: { request: Pro
     <RecordFrame
       avatar={request.content.coverImage ? <img src={request.content.coverImage} alt="" className="size-6 rounded-md object-cover" /> : <InboxIcon aria-hidden />}
       title={request.content.title || "Deal"}
-      line={`${isChange ? "Change" : "New deal"} · ${decided ? STATUS_LABELS[request.status] : `Waiting ${waitedText(request.createdAt)}`}`}
+      line={`${isChange ? "Change" : "New deal"} · ${decided ? STATUS_LABELS[request.status] : capitalise(waitingWords(request.createdAt))}`}
       hideLabel="Hide the request"
       actions={
         <RecordMenu
@@ -352,10 +372,10 @@ function DealRequestRecord({ request, note, setNote, onDecided }: { request: Pro
         <>
           {askFirst.dialog}
           {isChange ? (
-            <ChangeCard request={request} />
+            <ChangeLines request={request} />
           ) : (
             <PanelCard storageId="deal-request-sent" icon={<InboxIcon />} title="What was sent">
-              <div className="grid gap-4">
+              <div className="grid gap-2">
                 <p className="text-sm text-muted-foreground">
                   A new deal for their own listing, sent on {formatDate(request.createdAt)}. Approving publishes it on the Deals page
                   straight away.
@@ -364,7 +384,7 @@ function DealRequestRecord({ request, note, setNote, onDecided }: { request: Pro
                   line.label === "Photo" ? (
                     line.value ? (
                       <div key={line.label} className="grid gap-1">
-                        <span className="text-xs font-medium text-muted-foreground">Photo</span>
+                        <span className="text-sm text-muted-foreground">Photo</span>
                         <img src={line.value} alt="" className="aspect-video w-full rounded-md border bg-muted/50 object-cover" />
                       </div>
                     ) : (
@@ -378,7 +398,7 @@ function DealRequestRecord({ request, note, setNote, onDecided }: { request: Pro
             </PanelCard>
           )}
           <PanelCard storageId="deal-request-owner" icon={<UserRoundIcon />} title="Who sent it">
-            <div className="grid gap-4">
+            <div className="grid gap-2">
               <Detail label="Name" value={request.ownerName} />
               <Detail label="Email" value={request.ownerEmail} contact />
               <Detail label="Listing" value={request.listingTitle} />
@@ -430,54 +450,60 @@ function DealRequestRecord({ request, note, setNote, onDecided }: { request: Pro
   )
 }
 
+/** Each line's icon, by its name in `dealContentLines`. */
+const CHANGE_ICONS: Record<string, React.ReactNode> = {
+  Title: <TypeIcon />,
+  Headline: <PercentIcon />,
+  Days: <CalendarIcon />,
+  Times: <ClockIcon />,
+  Claims: <TicketIcon />,
+  "Members only": <LockIcon />,
+  Description: <FileTextIcon />,
+  Code: <TagIcon />,
+  "Small print": <InfoIcon />,
+  Photo: <ImageIcon />,
+}
+
 /**
- * A change: only the lines that differ, what is live now above what the owner
- * asked for, as the Owner changes row shows a listing's.
+ * A change: only the lines that differ, what is live now crossed out above what
+ * the owner asked for, as the Owner changes row shows a listing's.
  */
-function ChangeCard({ request }: { request: PromotionRequest }) {
+function ChangeLines({ request }: { request: PromotionRequest }) {
   const after = dealContentLines(request.content)
   const before = request.live ? dealContentLines(request.live.content) : null
   const changed = after.filter((line, index) => !before || before[index]?.value !== line.value)
   const unchanged = after.filter((line) => !changed.includes(line)).map((line) => line.label.toLowerCase())
 
-  return (
-    <PanelCard storageId="deal-request-change" icon={<PencilRulerIcon />} title="Before and after" meta={changed.length || undefined}>
-      <div className="grid gap-4">
-        <p className="text-sm text-muted-foreground">
-          {before
-            ? `Sent on ${formatDate(request.createdAt)}. The live deal stays as it is until this is approved.${unchanged.length ? ` The ${unchanged.join(", ")} stay as they are.` : ""}`
-            : "The deal this changes has been deleted, so there is nothing to compare it with."}
-        </p>
-        {changed.length === 0 ? (
-          <DetailNote>Nothing differs from the live deal.</DetailNote>
-        ) : (
-          changed.map((line) => {
-            const was = before?.find((each) => each.label === line.label)
-            return (
-              <div key={line.label} className="grid gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{line.label}</span>
-                <Value caption="Now" value={was?.value ?? ""} photo={line.label === "Photo"} faded />
-                <Value caption="Asked for" value={line.value} photo={line.label === "Photo"} />
-              </div>
-            )
-          })
-        )}
-      </div>
-    </PanelCard>
-  )
-}
+  const value = (label: string, words: string) =>
+    label === "Photo" && words ? <img src={words} alt="" className="aspect-video w-full rounded-sm border object-cover" /> : words || "None"
 
-function Value({ caption, value, photo, faded = false }: { caption: string; value: string; photo: boolean; faded?: boolean }) {
   return (
-    <div className="grid min-w-0 gap-1 rounded-md border bg-background p-2">
-      <span className="text-xs text-muted-foreground">{caption}</span>
-      <div className={faded ? "opacity-70" : undefined}>
-        {photo && value ? (
-          <img src={value} alt="" className="aspect-video w-full rounded-sm object-cover" />
-        ) : (
-          <p className={`text-sm whitespace-pre-wrap wrap-anywhere ${value ? "" : "text-muted-foreground"}`}>{value || "Nothing"}</p>
-        )}
-      </div>
-    </div>
+    <>
+      <p className="text-sm text-muted-foreground">
+        {before
+          ? `Sent on ${formatDate(request.createdAt)}. The live deal stays as it is until this is approved.${unchanged.length ? ` The ${unchanged.join(", ")} stay as they are.` : ""}`
+          : "The deal this changes has been deleted, so there is nothing to compare it with."}
+      </p>
+      {changed.length === 0 ? (
+        <DetailNote>Nothing differs from the live deal.</DetailNote>
+      ) : (
+        <PropertyRows>
+          {changed.map((line) => {
+            const now = value(line.label, line.value)
+            return before ? (
+              <PropertyChange
+                key={line.label}
+                icon={CHANGE_ICONS[line.label]}
+                label={line.label}
+                was={value(line.label, before.find((each) => each.label === line.label)?.value ?? "")}
+                now={now}
+              />
+            ) : (
+              <PropertyFact key={line.label} icon={CHANGE_ICONS[line.label]} label={line.label} value={now} />
+            )
+          })}
+        </PropertyRows>
+      )}
+    </>
   )
 }

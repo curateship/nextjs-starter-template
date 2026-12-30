@@ -177,6 +177,8 @@ export type ListingsSearch = {
   days?: ListingViewRange
   /** Listings: one category, picked in the Categories block or from a category's count. */
   category?: string
+  /** Listings: only the ones with no person linked to them (task people/01, Part 12). */
+  people?: "none"
   /** Needs work: only listings missing this. */
   gap?: NeedsWorkGap
   page?: number
@@ -208,6 +210,7 @@ export function readListingsSearch(search: Record<string, unknown>): ListingsSea
   const days = readListingViewRange(search.days)
   if (days !== undefined && days !== "all") out.days = days
   if (typeof search.category === "string" && ID.test(search.category)) out.category = search.category
+  if (search.people === "none") out.people = "none"
   const gap = readOneOf(search.gap, NEEDS_WORK_GAPS)
   if (gap) out.gap = gap
   const page = readPage(search.page)
@@ -281,7 +284,8 @@ export function listingsTabOrder(saved: readonly ListingsTab[]): ListingsTab[] {
   return saved.length === 0 ? [...LISTINGS_TABS] : withMissing(LISTINGS_TABS, saved)
 }
 
-function withMissing<T>(all: readonly T[], saved: readonly T[]): T[] {
+/** A dragged order with everything it lacks put back after what it follows in `all`. */
+export function withMissing<T>(all: readonly T[], saved: readonly T[]): T[] {
   const order = [...saved]
   all.forEach((item, index) => {
     if (order.includes(item)) return

@@ -108,6 +108,8 @@ import {
   type PublicPostCard,
 } from "@/server/posts/cards"
 import { readPostSettings } from "@/server/posts/settings"
+import { peopleArePublic } from "@/server/directory-people/access"
+import { somebodyWorksHere, whoWorksHere, type PersonFace } from "@/server/directory-people/works-here"
 import { postsPageName, type PostSettings } from "@/lib/posts/post-settings"
 
 /**
@@ -248,6 +250,14 @@ export type PublicListingCard = {
    * may see the Deals page.
    */
   dealHeadline?: string
+  /**
+   * The faces of the people there, and "Dr. Anna Lee works here" after a
+   * search for a name. Filled after the page cache by `withPeopleOnCards`, and
+   * only while the visitor may see the People page.
+   */
+  faces?: PersonFace[]
+  morePeople?: number
+  worksHere?: string
 }
 
 /** A category as a link: the two fields anything pointing at one needs. */
@@ -478,8 +488,12 @@ export async function directorySearchResults(
   if (!query || limit < 1) return []
 
   const pattern = siteSearchPattern(query)
+  const ownWords = or(ilike(directoryListings.title, pattern), ilike(directoryListings.metaDescription, pattern))!
+  // Nobody signed in reads this, so people count only while everyone may see them.
+  const people = await peopleArePublic(siteId, database)
   const rows = await database
     .select({
+      id: directoryListings.id,
       title: directoryListings.title,
       slug: directoryListings.slug,
       metaDescription: directoryListings.metaDescription,
@@ -488,23 +502,22 @@ export async function directorySearchResults(
     .where(
       and(
         publishedOnSite(siteId),
-        or(
-          ilike(directoryListings.title, pattern),
-          ilike(directoryListings.metaDescription, pattern)
-        )
+        people ? or(ownWords, somebodyWorksHere(query)) : ownWords
       )
     )
     .orderBy(
       desc(ilike(directoryListings.title, pattern)),
+      desc(ownWords),
       asc(directoryListings.title),
       asc(directoryListings.id)
     )
     .limit(limit)
 
+  const worksHere = people ? await whoWorksHere(siteId, rows.map((row) => row.id), query, database) : null
   return rows.map((row) => ({
     type: "Listing",
     title: row.title,
-    snippet: searchSnippet(row.metaDescription, query),
+    snippet: worksHere?.get(row.id) ?? searchSnippet(row.metaDescription, query),
     path: `/directory/${row.slug}`,
   }))
 }
@@ -514,7 +527,8 @@ export async function directorySearchResults(
  *
  * The same matching rules as the browse list, just fewer rows: a visitor who
  * ignores the suggestions and presses Enter must not get a different set of
- * results from the one they were being offered.
+ * results from the one they were being offered. That goes for a place found by
+ * who works there too, which needs `people`: whether this visitor may see any.
  *
  * The per-visitor limit is the endpoint's, not this function's, so the read
  * itself stays a plain query a test can call a hundred times.
@@ -522,7 +536,8 @@ export async function directorySearchResults(
 export async function readDirectorySuggestions(
   siteId: string,
   rawQuery: string,
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  people = false
 ): Promise<Omit<DirectorySuggestions, "events" | "festivals" | "jobs">> {
   const query = rawQuery.trim()
   if (query.length < DIRECTORY_SUGGESTION_MIN_LENGTH) {
@@ -549,9 +564,11 @@ export async function readDirectorySuggestions(
       )
     )
 
+  const ownWords = or(ilike(directoryListings.title, pattern), ilike(directoryListings.metaDescription, pattern))!
   const [listings, categoryRows] = await Promise.all([
     database
       .select({
+        id: directoryListings.id,
         title: directoryListings.title,
         slug: directoryListings.slug,
       })
@@ -559,16 +576,14 @@ export async function readDirectorySuggestions(
       .where(
         and(
           publishedOnSite(siteId),
-          or(
-            ilike(directoryListings.title, pattern),
-            ilike(directoryListings.metaDescription, pattern)
-          )
+          people ? or(ownWords, somebodyWorksHere(query)) : ownWords
         )
       )
       // A name that matches beats a description that matches, so "Luigi's
       // Pizza" is above a bakery whose blurb happens to mention pizza.
       .orderBy(
         desc(ilike(directoryListings.title, pattern)),
+        desc(ownWords),
         asc(directoryListings.title),
         asc(directoryListings.id)
       )
@@ -587,7 +602,11 @@ export async function readDirectorySuggestions(
       .limit(DIRECTORY_SUGGESTION_CATEGORY_LIMIT),
   ])
 
-  return { listings, categories: categoryRows }
+  const worksHere = people ? await whoWorksHere(siteId, listings.map((row) => row.id), query, database) : null
+  return {
+    listings: listings.map(({ id, ...row }) => ({ ...row, worksHere: worksHere?.get(id) })),
+    categories: categoryRows,
+  }
 }
 
 function orderFor(
@@ -904,6 +923,8 @@ function listingIdsInCategories(
  */
 type BrowseQuery = {
   search?: string
+  /** This visitor may see people, so a place is also found by who works there (task people/01, Part 40). */
+  people?: boolean
   /**
    * The ticked categories, already grouped by the parent they hang under.
    * Either within a group, and across groups: `[[italian, portuguese],
@@ -939,6 +960,7 @@ function browseQuery(
   const filters = [publishedOnSite(siteId)]
 
   const search = options.search?.trim()
+  let byPeople: SQL[] = []
   if (search) {
     const pattern = `%${search}%`
     // Title and the line under it. Not the slug — a visitor searches for what
@@ -947,7 +969,11 @@ function browseQuery(
       ilike(directoryListings.title, pattern),
       ilike(directoryListings.metaDescription, pattern)
     )
-    if (searchFilter) filters.push(searchFilter)
+    if (searchFilter && options.people) {
+      filters.push(or(searchFilter, somebodyWorksHere(search))!)
+      // A place that matches by its own words comes before one found by a name.
+      byPeople = [desc(searchFilter)]
+    } else if (searchFilter) filters.push(searchFilter)
   }
 
   for (const group of options.categoryGroups ?? []) {
@@ -1008,7 +1034,7 @@ function browseQuery(
         ? [sql`${directoryListings.latitude} is null`, ...ordinaryOrder]
         : ordinaryOrder
 
-  return { where: nearWhere, ordered, distanceKm }
+  return { where: nearWhere, ordered: [...byPeople, ...ordered], distanceKm }
 }
 
 /** A time as the hours store it, "09:30". Anything else is not a time. */
@@ -1245,6 +1271,8 @@ async function readPublicBrowseUncached(
     page: number
     near?: DirectoryNearPoint
     radius?: number
+    /** Whether this visitor may see people. */
+    people?: boolean
   },
   database: CustomShellDb = db
 ): Promise<PublicBrowse> {
@@ -1260,6 +1288,7 @@ async function readPublicBrowseUncached(
   // error: a stale link should still show the directory.
   const query = {
     search: options.search,
+    people: options.people,
     page: options.page,
     near: options.near,
     radius: options.radius,
@@ -1320,6 +1349,8 @@ export function readPublicBrowse(
     page: number
     near?: DirectoryNearPoint
     radius?: number
+    /** Whether this visitor may see people. */
+    people?: boolean
   },
   database: CustomShellDb = db
 ): Promise<PublicBrowse> {
@@ -1335,6 +1366,8 @@ export function readPublicBrowse(
     {
       site: { name: site.name, url: site.url },
       search: resolvedOptions.search ?? "",
+      // Only a search reads people, so without one everybody shares an answer.
+      people: Boolean(resolvedOptions.search && resolvedOptions.people),
       // Every filter the answer depends on is in the key. A ticked box left
       // out of it would hand the second visitor the first one's results.
       // Sorted, so two addresses listing the same boxes in a different order
@@ -1377,6 +1410,8 @@ async function readDirectoryMapUncached(
     near?: DirectoryNearPoint
     radius?: number
     dealsOn?: DirectoryMapDealsOn
+    /** Whether this visitor may see people. */
+    people?: boolean
   },
   database: CustomShellDb
 ): Promise<Omit<PublicDirectoryMap, "apiKey"> | null> {
@@ -1401,6 +1436,7 @@ async function readDirectoryMapUncached(
     site.id,
     {
       search: options.search,
+      people: options.people,
       categoryGroups: groupCategorySlugs(placements, options.categories ?? []),
       minRating: options.minRating,
       fieldConditions: fieldFilterConditions(sections, options.fields ?? []),
@@ -1471,6 +1507,8 @@ export async function readDirectoryMap(
     near?: DirectoryNearPoint
     radius?: number
     dealsOn?: DirectoryMapDealsOn
+    /** Whether this visitor may see people. */
+    people?: boolean
   },
   database: CustomShellDb = db
 ): Promise<PublicDirectoryMap | null> {
@@ -1485,6 +1523,8 @@ export async function readDirectoryMap(
     "map",
     {
       search: resolvedOptions.search ?? "",
+      // Only a search reads people, so without one everybody shares an answer.
+      people: Boolean(resolvedOptions.search && resolvedOptions.people),
       categories: [...(resolvedOptions.categories ?? [])].sort().join(","),
       minRating: resolvedOptions.minRating ?? null,
       fields: [...(resolvedOptions.fields ?? [])].sort().join(","),

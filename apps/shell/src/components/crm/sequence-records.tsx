@@ -24,7 +24,7 @@ import { SequenceStatsCard, useSequenceStats } from "@/components/crm/sequence-s
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
 import { keepOpenForInnerBoxes, PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -64,6 +64,7 @@ import { plural } from "@/lib/format/plural"
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { dotsMenuLook } from "@/lib/layout/dots-menu-look"
 import { cn } from "@/lib/utils"
 import type { SequenceEmailStats } from "@/server/email/sequence-stats"
 
@@ -314,7 +315,7 @@ export function SequenceRecord({
                 value: "general",
                 label: "General",
                 content: (
-                  <div className="grid gap-4 p-3">
+                  <div className="grid gap-3 p-3">
                     <PickGroup title="Email">
                       <TextPickRow
                         label="Subject"
@@ -340,18 +341,17 @@ export function SequenceRecord({
                         <WaitRow wait={openEmail.wait} onChange={(wait) => editEmail(openEmail.id, (email) => ({ ...email, wait }))} />
                       </PickGroup>
                     ) : null}
-                    <div className="grid">
-                      <ActionRow
-                        destructive
-                        icon={<Trash2Icon className="size-4" />}
-                        onClick={() => {
-                          setMenuOpen(false)
-                          askToDeleteEmail(openEmail.id)
-                        }}
-                      >
-                        Delete this email
-                      </ActionRow>
-                    </div>
+                    <MenuRedLine />
+                    <ActionRow
+                      destructive
+                      icon={<Trash2Icon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        askToDeleteEmail(openEmail.id)
+                      }}
+                    >
+                      Delete this email
+                    </ActionRow>
                   </div>
                 ),
               },
@@ -414,7 +414,7 @@ export function SequenceRecord({
               value: "general",
               label: "General",
               content: (
-                <div className="grid gap-4 p-3">
+                <div className="grid gap-3 p-3">
                   <PickGroup title="Sequence" after={<p className="px-0.5 text-xs text-muted-foreground">Only you see the name.</p>}>
                     <TextPickRow
                       label="Name"
@@ -433,18 +433,18 @@ export function SequenceRecord({
                     >
                       Make a copy
                     </ActionRow>
-                    <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                    <ActionRow
-                      destructive
-                      icon={<Trash2Icon className="size-4" />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onDelete(sequence)
-                      }}
-                    >
-                      Delete
-                    </ActionRow>
                   </div>
+                  <MenuRedLine />
+                  <ActionRow
+                    destructive
+                    icon={<Trash2Icon className="size-4" />}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onDelete(sequence)
+                    }}
+                  >
+                    Delete
+                  </ActionRow>
                 </div>
               ),
             },
@@ -599,7 +599,7 @@ function EmailRow({
           <DropdownMenuContent
             align="end"
             // As wide as its longest line, so "Add an email after" stays on one.
-            className="w-max"
+            className={cn(dotsMenuLook, "w-max min-w-40")}
             // Closing, the menu hands focus back to its ⋮, which is outside the
             // wait box, and the box takes that as a click away and shuts at once.
             onCloseAutoFocus={(event) => {

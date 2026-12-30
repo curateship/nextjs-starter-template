@@ -44,7 +44,7 @@ afterEach(async () => {
 
 describe("an empty page of somebody's own", () => {
   const link = () => host.querySelector('a[href="/directory"]')?.textContent
-  const nothing = { listings: [], ownerEvents: {}, ownerDeals: {}, ownerJobs: {}, ownerProperties: {} } as unknown as React.ComponentProps<typeof MyListings>
+  const nothing = { listings: [], people: { pages: [], claimable: [] }, ownerEvents: {}, ownerDeals: {}, ownerJobs: {}, ownerProperties: {} } as unknown as React.ComponentProps<typeof MyListings>
 
   it.each([
     ["Saved listings", (on: boolean) => <SavedListings initial={[]} mail={[]} directoryOn={on} />, "click its bookmark"],

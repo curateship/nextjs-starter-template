@@ -13,7 +13,8 @@ import {
   MAX_POST_SUMMARY,
   MAX_POST_TITLE,
 } from "@/lib/posts/post-limits"
-import { cleanPostDocument } from "@/lib/posts/post-blocks"
+import { cleanPostDocument, postDocumentPeopleIds } from "@/lib/posts/post-blocks"
+import type { PublicPersonCard } from "@/lib/directory-people/person-card"
 import type { LinkTarget } from "@/lib/posts/own-links"
 import type { PostKind } from "@/lib/posts/post-kinds"
 import { POST_SORT_COLUMNS, type PostSortColumn } from "@/lib/posts/post-sort"
@@ -24,6 +25,8 @@ import { POST_VIEW_SPANS, type PostViews, type PostViewSpan } from "@/lib/posts/
 import { now } from "@/server/auth/security"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { siteTimeZone } from "@/server/directory/settings"
+import { pickedPeople, type PickedPerson } from "@/server/directory-people/listing-people"
+import { peopleCardsInPost } from "@/server/directory-people/post-people"
 import { adminGet, adminPost } from "@/server/guards"
 import { readPostViews } from "@/server/posts/addresses"
 import { readFromPlaces, type FromPlaces } from "@/server/posts/from-places"
@@ -162,6 +165,8 @@ export function loadPostsPage(input: PostsPageInput) {
 export type PostForEdit = PostWithContent & {
   /** The listings on its cards, drafts and deleted ones told apart by being there or not. */
   listings: ListingChoice[]
+  /** The people on its cards, told apart the same way. */
+  people: PickedPerson[]
   /** What its words point at that readers can't reach. */
   unreachable: { hiddenListingIds: string[]; brokenLinks: string[] }
   pins: PostPinChoice[]
@@ -184,8 +189,9 @@ const loadPostForEditFn = createServerFn({ method: "GET" })
     const site = await workspaceIdForRequest(context.user.id)
     const found = await findPostContent(site, data.id)
     if (!found) return null
-    const [listings, unreachable, pins, kinds, series, sections, timeZone, upkeep, siteUrl] = await Promise.all([
+    const [listings, people, unreachable, pins, kinds, series, sections, timeZone, upkeep, siteUrl] = await Promise.all([
       listingChoicesForBody(site, found.working.body),
+      pickedPeople(site, postDocumentPeopleIds(found.working.body)),
       unreachableIn(site, found.working.body),
       postPinChoices(site, data.id),
       listPostKinds(site),
@@ -200,6 +206,7 @@ const loadPostForEditFn = createServerFn({ method: "GET" })
       siteUrl,
       timeToCheck: upkeep[0]?.timeToCheck ?? false,
       listings,
+      people,
       unreachable,
       pins,
       kinds,
@@ -214,7 +221,7 @@ export function loadPostForEdit(id: string) {
   return loadPostForEditFn({ data: { id } })
 }
 
-type PostPreviewLoad = PostPreview & { signUp: { humanCheckSiteKey: null } | null }
+type PostPreviewLoad = PostPreview & { signUp: { humanCheckSiteKey: null } | null; people: PublicPersonCard[] }
 
 const loadPreviewFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -222,8 +229,13 @@ const loadPreviewFn = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<PostPreviewLoad | null> => {
     const site = await workspaceIdForRequest(context.user.id)
     const [page, canSend] = await Promise.all([readPostPreview(site, data.id), newsletterCanSend(site)])
-    // The box is drawn and takes nothing, so it needs no human check.
-    return page && { ...page, signUp: canSend ? { humanCheckSiteKey: null } : null }
+    if (!page) return null
+    return {
+      ...page,
+      // The box is drawn and takes nothing, so it needs no human check.
+      signUp: canSend ? { humanCheckSiteKey: null } : null,
+      people: await peopleCardsInPost(site, page.post.body, async () => true),
+    }
   })
 
 /** A post as readers will see it, the waiting change included. */

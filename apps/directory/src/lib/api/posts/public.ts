@@ -1,12 +1,14 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import type { PublicPersonCard } from "@/lib/directory-people/person-card"
 import { PUBLIC_POST_SORTS } from "@/lib/posts/post-sort"
 import { getAppLinkStatus } from "@/server/app-url"
 import { findCurrentUser } from "@/server/auth/security"
 import { getHumanCheckSiteKey } from "@/server/auth/turnstile"
 import { readPageVisibility } from "@/server/content/pages"
 import { visitorSite, type VisitorSite } from "@/server/directory/public"
+import { peopleCardsInPost } from "@/server/directory-people/post-people"
 import { newsletterCanSend } from "@/server/newsletter/sign-ups"
 import { readPublicPost, type PublicPost, type PublicPostPage } from "@/server/posts/public"
 import {
@@ -95,6 +97,8 @@ export type PostPageLoad = PublicPostPage & {
   signUp: { humanCheckSiteKey: string | null } | null
   /** Where the Edit button leads. It is a link and nothing more: the page there asks for a sign-in. */
   editUrl: string
+  /** The people whose cards are in its words, while the People page is open to this visitor. */
+  people: PublicPersonCard[]
 }
 
 const readPostFn = createServerFn({ method: "GET" })
@@ -103,13 +107,13 @@ const readPostFn = createServerFn({ method: "GET" })
     const site = await siteWithOpenPosts()
     if (!site) return null
     const [page, canSend] = await Promise.all([readPublicPost(site, data.slug), newsletterCanSend(site.id)])
-    return (
-      page && {
-        ...page,
-        signUp: canSend ? { humanCheckSiteKey: getHumanCheckSiteKey() } : null,
-        editUrl: `${getAppLinkStatus().address}/admin/posts?open=${page.post.id}`,
-      }
-    )
+    if (!page) return null
+    return {
+      ...page,
+      signUp: canSend ? { humanCheckSiteKey: getHumanCheckSiteKey() } : null,
+      editUrl: `${getAppLinkStatus().address}/admin/posts?open=${page.post.id}`,
+      people: await peopleCardsInPost(site.id, page.post.body, async () => Boolean(await findCurrentUser().catch(() => null))),
+    }
   })
 
 /** One published post by its address, or null if there is not one. */

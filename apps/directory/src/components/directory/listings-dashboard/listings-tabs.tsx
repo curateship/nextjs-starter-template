@@ -1,20 +1,9 @@
 import * as React from "react"
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
-import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
-import { CSS } from "@dnd-kit/utilities"
-import { EllipsisVerticalIcon, GripVerticalIcon } from "lucide-react"
 
+import { DotsMenu } from "@/components/directory/listings-dashboard/dots-menu"
+import { TabRows } from "@/components/directory/listings-dashboard/tab-rows"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { TabsCount } from "@/components/ui/tabs"
 import { DIRECTORY_LISTING_STATUS_LABELS, type ListingStatus } from "@/lib/directory/listing-status"
 import {
   LISTINGS_SECTION_LABELS,
@@ -22,7 +11,6 @@ import {
   type ListingsTab,
   type ListingsTabSection,
 } from "@/lib/directory/listings-dashboard-search"
-import { cn } from "@/lib/utils"
 
 const isStatus = (tab: ListingsTab): tab is ListingStatus => tab in DIRECTORY_LISTING_STATUS_LABELS
 
@@ -115,100 +103,22 @@ export function ListingsTabs({
         onValueChange={(next) => pick(next as ListingsTab)}
         tabs={shown.map((tab) => ({ value: tab, label: labelOf(tab), count: countOf(tab) }))}
       />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon" aria-label="More for listings" data-listings-tabs="" className="shrink-0">
-            <EllipsisVerticalIcon className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-52">
-          <TabRows order={order} countOf={countOf} onPick={pick} onReorder={api?.onReorder} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <DotsMenu label="More for listings" hint="Every tab, and the lists that are not tabs" data-listings-tabs="">
+        {(close) => (
+          <TabRows
+            id="listings-tab-rows"
+            order={order}
+            shown={LISTINGS_TABS_SHOWN}
+            labelOf={labelOf}
+            countOf={countOf}
+            onPick={(tab) => {
+              close()
+              pick(tab)
+            }}
+            onReorder={api?.onReorder}
+          />
+        )}
+      </DotsMenu>
     </span>
-  )
-}
-
-/** The ⋮'s rows, dragged as the Dashboards block's own ⋮ drags its rows (`block-card.tsx`). */
-function TabRows({
-  order,
-  countOf,
-  onPick,
-  onReorder,
-}: {
-  order: ListingsTab[]
-  countOf: (tab: ListingsTab) => number | undefined
-  onPick: (tab: ListingsTab) => void
-  onReorder?: (order: ListingsTab[]) => void
-}) {
-  const dragged = React.useRef(false)
-  // The pointer only: the menu's own keys move between rows and press one.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
-  // Letting go also clicks the row, which must not open it.
-  const settle = () => {
-    window.setTimeout(() => {
-      dragged.current = false
-    }, 0)
-  }
-  const end = ({ active, over }: DragEndEvent) => {
-    settle()
-    const from = order.indexOf(active.id as ListingsTab)
-    const to = over ? order.indexOf(over.id as ListingsTab) : -1
-    if (from >= 0 && to >= 0 && from !== to) onReorder?.(arrayMove(order, from, to))
-  }
-  return (
-    <DndContext
-      id="listings-tab-rows"
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={() => {
-        dragged.current = true
-      }}
-      onDragCancel={settle}
-      onDragEnd={end}
-    >
-      <SortableContext items={order} strategy={verticalListSortingStrategy}>
-        {order.map((tab, index) => (
-          <React.Fragment key={tab}>
-            {index === LISTINGS_TABS_SHOWN ? <DropdownMenuSeparator /> : null}
-            <TabRow tab={tab} count={countOf(tab)} dragged={dragged} drags={onReorder !== undefined} onPick={() => onPick(tab)} />
-          </React.Fragment>
-        ))}
-      </SortableContext>
-    </DndContext>
-  )
-}
-
-function TabRow({
-  tab,
-  count,
-  dragged,
-  drags,
-  onPick,
-}: {
-  tab: ListingsTab
-  count: number | undefined
-  dragged: React.RefObject<boolean>
-  drags: boolean
-  onPick: () => void
-}) {
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab, disabled: !drags })
-  return (
-    <DropdownMenuItem
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("touch-none", isDragging && "relative z-10 bg-accent")}
-      // Only the pointer handlers: the drag's own role and tab stop would
-      // take the row's place in the menu for a screen reader.
-      {...listeners}
-      onSelect={(event) => {
-        if (dragged.current) event.preventDefault()
-        else onPick()
-      }}
-    >
-      {drags ? <GripVerticalIcon aria-hidden className="-ml-1 size-3.5 text-muted-foreground/60" /> : null}
-      {labelOf(tab)}
-      {count === undefined ? null : <TabsCount className="ml-auto">{count.toLocaleString()}</TabsCount>}
-    </DropdownMenuItem>
   )
 }

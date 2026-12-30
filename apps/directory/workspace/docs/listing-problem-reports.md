@@ -4,10 +4,10 @@ A visitor who spots something wrong on a listing can tell the site. They pick
 what is wrong, add a line about it, and it lands in an admin queue. The listing
 does not change, and nothing the visitor wrote is ever shown to the public.
 
-Events, deals, jobs and properties have the same link, feeding the same queue.
+Events, deals, jobs, properties and people have the same link, feeding the same queue.
 "Reporting a problem on an event" in `events.md`, "Report a problem on a deal"
-in `promotions.md`, "Reporting a job" in `jobs.md` and "Report a problem" in
-`real-estate-property-page.md` cover what is different about them: their
+in `promotions.md`, "Reporting a job" in `jobs.md`, "Report a problem" in
+`real-estate-property-page.md` and "Reporting a problem" in `people-pages.md` cover what is different about them: their
 reasons, their page's switch, and the queue's Kind filter.
 
 ## What a visitor sees
@@ -99,7 +99,7 @@ address, so a filtered view can be reloaded or handed to somebody else.
 Each row shows the listing or event, the first line of the note, whether it is
 a listing, an event, a deal, a job or a property, the reason, the status and the
 date. The Kind filter narrows the list to listings, events, deals
-(`?kind=promotion`), jobs (`?kind=job`) or properties (`?kind=property`).
+(`?kind=promotion`), jobs (`?kind=job`), properties (`?kind=property`) or people (`?kind=person`).
 Opening a row shows the whole note,
 the reporter's email if they left one, a button to edit the listing or event
 and a button to see the public page.
@@ -116,6 +116,10 @@ to avoid.
 
 Nothing is emailed to the reporter either way. A report is a tip-off, not a
 support ticket.
+
+**Somebody asking for their own page to come down** is different. It is answered
+on Admin → People, first under Needs you, and its answer is emailed to them
+(`people-dashboard.md`).
 
 The count of what is still waiting sits in the queue's own toolbar, the same
 place the claims and submissions queues put theirs, and it drops the moment a

@@ -67,6 +67,40 @@ export function PropertyFact(look: PropertyLook) {
   )
 }
 
+/**
+ * A line somebody asked to change: the old answer crossed out over the new
+ * one, under the same icon and name as the record's own line. Every waiting
+ * change is drawn with it: a person's page, a listing, a deal, a job and a
+ * property (Tyler, 30 Dec 2026: "the spacing and font is all different size").
+ *
+ * An empty answer is the word "None". An old one is left out, so a line that
+ * had nothing shows only what is new, and a new one reads in grey.
+ */
+export function PropertyChange({ icon, label, was, now }: Omit<PropertyLook, "value" | "tone"> & { was: React.ReactNode; now: React.ReactNode }) {
+  return (
+    <div className={cn(PROPERTY_ROW, "items-start")}>
+      <NameAndValue
+        icon={icon}
+        label={label}
+        value={
+          <div className="grid min-w-0 flex-1 whitespace-pre-line">
+            {was === "None" ? null : (
+              <div className="min-w-0 text-muted-foreground line-through [&_img]:opacity-50">
+                <span className="sr-only">Was: </span>
+                {was}
+              </div>
+            )}
+            <div className={cn("min-w-0", now === "None" && TONES.empty)}>
+              <span className="sr-only">Now: </span>
+              {now}
+            </div>
+          </div>
+        }
+      />
+    </div>
+  )
+}
+
 /** A line to click. */
 export const PropertyButton = React.forwardRef<
   HTMLButtonElement,

@@ -3,6 +3,8 @@ import { z } from "zod"
 
 import { listedEventsAt, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import type { PublicFestivalCard } from "@/lib/events/festivals"
+import type { PersonCardStyle } from "@/lib/directory-people/person-fields"
+import type { PublicPersonCard } from "@/lib/directory-people/person-card"
 import { findCurrentUser } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
 import {
@@ -12,6 +14,8 @@ import {
   type PublicSite,
 } from "@/server/directory/public"
 import { siteTimeZone } from "@/server/directory/settings"
+import { peopleCardsOnEvents } from "@/server/directory-people/event-people"
+import { readPeopleSettings } from "@/server/directory-people/settings"
 import { festivalsAccessFor } from "@/server/events/open-festivals"
 import type { FestivalScheduleEvent, ListedEvent } from "@/server/events/public"
 import {
@@ -73,6 +77,9 @@ export type PublicFestivalView = {
   moreComingUp: boolean
   /** "Places taking part", A to Z. Empty while the Directory page is closed to this visitor. */
   places: PublicListingCard[]
+  /** "Who's appearing": everybody on its events, each once, by their first (task people/01, Part 44). */
+  people: PublicPersonCard[]
+  peopleStyle: PersonCardStyle
   /**
    * The calendar file, and whether a calendar app can subscribe to it. It can
    * only while the page is open to everyone, because an app never signs in.
@@ -106,6 +113,8 @@ const readFestivalFn = createServerFn({ method: "GET" })
       ended,
       moreComingUp: ended && (await readUpcomingFestivals(site, now, 1)).length > 0,
       places: await placesTakingPart(site.id, events),
+      people: await peopleCardsOnEvents(site.id, events.map((event) => event.id), someoneIsSignedIn),
+      peopleStyle: (await readPeopleSettings(site.id)).cardStyle,
       calendar: {
         url: `${site.url}/festivals/${page.festival.slug}/calendar.ics`,
         canSubscribe: open.access === "everyone",

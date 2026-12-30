@@ -21,8 +21,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { TableCell } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { capitalise } from "@/lib/app-options"
 import { decideClaim, getClaimErrorMessage, type ClaimsScreen } from "@/lib/api/directory/claims"
-import { waitedText } from "@/lib/directory/listings-dashboard-page"
+import { waitingWords } from "@/lib/directory/listings-dashboard-page"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { REVIEW_STATUS_LABELS, REVIEW_STATUSES } from "@/lib/directory/review-status"
 import { claimDecisionMessage } from "@/lib/directory/submission-decision-message"
@@ -308,7 +309,7 @@ function ClaimRecord({ claim, note, setNote, onDecided }: { claim: Claim } & Ans
     <RecordFrame
       avatar={<BadgeCheckIcon aria-hidden />}
       title={claim.listingTitle}
-      line={decided ? REVIEW_STATUS_LABELS[claim.status] : `Waiting ${waitedText(claim.createdAt)}`}
+      line={decided ? REVIEW_STATUS_LABELS[claim.status] : capitalise(waitingWords(claim.createdAt))}
       hideLabel="Hide the claim"
       actions={
         <RecordMenu

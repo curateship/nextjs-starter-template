@@ -33,6 +33,7 @@ import {
 import { stopFeaturedRenewalsForListings } from "@/server/directory/featured-renewals"
 import { saveImpactForListings } from "@/server/directory/saves"
 import { listingPanelSettings } from "@/server/directory/settings"
+import { peopleImpactForListings } from "@/server/directory-people/listing-people"
 import { jobsAtListings } from "@/server/jobs/jobs"
 import { realEstateAtListings } from "@/server/real-estate/real-estate"
 import { dealImpactForListings } from "@/server/promotions/promotions"
@@ -108,6 +109,7 @@ const loadListingsPageFn = createServerFn({ method: "GET" })
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
       categoryId: z.string().min(1).max(36).optional(),
+      nobodyLinked: z.boolean().optional(),
     })
   )
   .handler(async ({ data, context }): Promise<ListingsPage> => {
@@ -127,10 +129,11 @@ const loadListingsPageFn = createServerFn({ method: "GET" })
         direction: data.direction,
         viewDays: data.days,
         categoryId: data.categoryId,
+        nobodyLinked: data.nobodyLinked,
         limit: pageSize,
         offset: (page - 1) * pageSize,
       }),
-      listingStatusCounts(site, { search: data.search, categoryId: data.categoryId }),
+      listingStatusCounts(site, { search: data.search, categoryId: data.categoryId, nobodyLinked: data.nobodyLinked }),
     ])
     return { listings, total, page, pageSize, statusCounts }
   })
@@ -144,6 +147,7 @@ export function loadListingsPage(input: {
   page?: number
   limit?: number
   categoryId?: string
+  nobodyLinked?: boolean
 }) {
   return loadListingsPageFn({ data: input })
 }
@@ -362,7 +366,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
     // function lives beside `updateListing`, which the claims module already
     // calls, and having it call back into claims would make the two modules
     // import each other.
-    const [listings, claims, saves, featured, pendingFeatured, deals, jobs, properties] =
+    const [listings, claims, saves, featured, pendingFeatured, deals, jobs, properties, people] =
       await Promise.all([
         listingDeleteImpact(site, data.ids),
         claimImpactForListings(site, data.ids),
@@ -372,6 +376,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
         dealImpactForListings(site, data.ids),
         jobsAtListings(site, data.ids),
         realEstateAtListings(site, data.ids),
+        peopleImpactForListings(site, data.ids),
       ])
     return {
       ...listings,
@@ -382,6 +387,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
       ...deals,
       ...jobs,
       properties,
+      ...people,
     }
   })
 

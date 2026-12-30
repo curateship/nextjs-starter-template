@@ -13,7 +13,7 @@ import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { OrphanPreview } from "@/components/media/media-orphan-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import type { AdminMediaItem, MediaOrphan } from "@/lib/api/media/admin-media"
@@ -141,7 +141,7 @@ function FileMenu({
           value: "general",
           label: "General",
           content: (
-            <div className="grid gap-4 p-3">
+            <div className="grid gap-3 p-3">
               <PickGroup
                 title="File"
                 after={
@@ -173,7 +173,8 @@ function FileMenu({
                   </PickRow>
                 )}
               </PickGroup>
-              <div className="grid gap-1 border-t pt-3">
+              <MenuRedLine />
+              <div className="grid gap-1">
                 <MenuActionRow
                   icon={<Trash2Icon />}
                   destructive

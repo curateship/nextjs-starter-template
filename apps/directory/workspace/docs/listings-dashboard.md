@@ -119,6 +119,10 @@ orders").
 - **The same tabs and ⋮ start all thirteen headers** (Listings and the twelve), so
   switching never moves them. `ListingsTabs` in
   `src/components/directory/listings-dashboard/listings-tabs.tsx` draws them.
+- **How the ⋮ looks:** it is the shell's standard ⋮ menu
+  (`docs/shell/folding-menu.md`), through `DotsMenu` in `dots-menu.tsx` beside
+  it, and its rows are `TabRows` in `tab-rows.tsx`. The People dashboard's ⋮ uses
+  the same two files.
 - **The counts:** on Listings, Published, Draft and Closed count the
   listings for the search and category in view. On the twelve, they count every
   listing on the site, read with the left page's counts.
@@ -357,8 +361,19 @@ opens the first row, and after that the dashboard remembers the record.
   the box threw away a point or a minus as it was typed, so 1.5 saved as 15
   and -3 as 3. The same box is on events, jobs, properties and an owner's
   own form (`listing-custom-fields.tsx`).
-- **The record ⋮** has a General tab of grouped rows, then actions, then the
-  red one under a line.
+- **The record ⋮** has grouped rows, then actions, then the red one under a
+  line. Tabs show only when there are two or more. A ⋮ with actions alone, such
+  as a claim's, is the plain ⋮ menu, as wide as its longest row, and a record
+  with nothing to do has no ⋮. `RecordMenu` in `section-parts.tsx` picks the
+  look, for every Directory dashboard.
+  In a ⋮ with settings, what is inside sits 12px from every edge, and the red
+  row has 12px between it and the line above.
+- **A waiting change** (an owner's change, a changed deal, a person's page, a
+  job, a property) shows only the lines that differ, with the record's own
+  icons: the old answer crossed out over the new one. `PropertyChange` in
+  `property-rows.tsx` draws all five.
+- **A fact in a card** (`detail-rows.tsx`) has its value under its label in a
+  panel too narrow for both, starting from the left.
 - **A listing's fields are lines in the panel** (see "The open listing"
   below). Its ⋮ holds Search description, Address part and Display order, then
   Owner, Saved by and Views, then Where it appears, then Duplicate and Delete
@@ -463,8 +478,9 @@ and Views ("move these back into the 3 dot dropdown"), and Where it appears.
   2. The row of photos. A property's Photos and Floor plans are the same row
      with its own limit (`real-estate-dashboard.md`).
   3. Featured and Looks like, each only when it applies.
-  4. The folding cards: one for each of the site's own sections, then Claims
-     and reports.
+  4. The folding cards: one for each of the site's own sections, then People,
+     then Claims and reports. The People card links somebody, makes a new one,
+     and sets their order here (`people-dashboard.md`).
 - **The header** has the name and what the place is, such as "Portuguese ·
   Dovercourt Village": the primary category, then the category under the one
   the site picked in Settings → Directory → Listing pages. A click on the name

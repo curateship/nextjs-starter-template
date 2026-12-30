@@ -32,11 +32,13 @@ import {
   ToolbarDivider,
   WRITING_STYLES,
 } from "@/components/posts/post-editor"
+import { PeopleChoicesContext } from "@/components/posts/post-person-node"
 import { ListingPickedContext, POST_NODES } from "@/components/posts/post-editor-nodes"
 import { useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
 import { NoteBlocksMenu } from "@/components/shared/notes/note-blocks-menu"
 import { useSlashList, type SlashList } from "@/components/shared/notes/use-note-blocks"
 import { Button } from "@/components/ui/button"
+import type { PickedPerson } from "@/lib/api/directory-people/listing-people"
 import type { ListingChoice } from "@/lib/api/posts/posts"
 import { plural } from "@/lib/format/plural"
 import { focusRing, focusRingInset } from "@/lib/layout/focus-ring"
@@ -145,28 +147,35 @@ export function PostEditorWords({
   handle: { editor, blocks },
   listings,
   onListingPicked,
+  people,
+  onPersonPicked,
   className,
 }: {
   handle: PostEditorHandle
   /** The listings its cards point at, so each one can be named. */
   listings: Map<string, ListingChoice>
   onListingPicked: (listing: ListingChoice) => void
+  /** The people its cards point at. */
+  people: Map<string, PickedPerson>
+  onPersonPicked: (person: PickedPerson) => void
   className?: string
 }) {
   return (
     <ListingChoicesContext.Provider value={listings}>
       <ListingPickedContext.Provider value={onListingPicked}>
-        <style>{WRITING_STYLES + POST_STYLES}</style>
-        {editor?.isEditable ? (
-          <>
-            <SelectionToolbar editor={editor} findPages />
-            <TableToolbar editor={editor} />
-            <NoteBlocksMenu blocks={blocks} labels={{ basic: "Add" }} />
-          </>
-        ) : null}
-        <div className={cn("post-rte post-doc", className)}>
-          <EditorContent editor={editor} />
-        </div>
+        <PeopleChoicesContext.Provider value={{ people, onPicked: onPersonPicked }}>
+          <style>{WRITING_STYLES + POST_STYLES}</style>
+          {editor?.isEditable ? (
+            <>
+              <SelectionToolbar editor={editor} findPages />
+              <TableToolbar editor={editor} />
+              <NoteBlocksMenu blocks={blocks} labels={{ basic: "Add" }} />
+            </>
+          ) : null}
+          <div className={cn("post-rte post-doc", className)}>
+            <EditorContent editor={editor} />
+          </div>
+        </PeopleChoicesContext.Provider>
       </ListingPickedContext.Provider>
     </ListingChoicesContext.Provider>
   )

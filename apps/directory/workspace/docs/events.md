@@ -211,7 +211,7 @@ Thursdays. An event on a fixed pattern is a repeating event instead.
 - **One click:** the copy is made and opens on the right under Draft, so the
   admin can change the date.
 - **What comes across:** the summary, cover image, body, start and end, place,
-  street address, categories and the public or private setting.
+  street address, categories, people and the public or private setting.
 - **The new title and address:** " (copy)" goes on the end of the title, so
   "Trivia night" becomes "Trivia night (copy)". The address comes from that
   title, like `trivia-night-copy`, and `trivia-night-copy-2` when that is taken.
@@ -550,6 +550,19 @@ opens Eventbrite in a new tab.
 - **Copied** by Duplicate and to every date of a repeat.
 - **Paid tickets later.** When task 32 lets the site sell its own tickets, an
   event selling them hides this button.
+
+### People on an event
+
+- **Who sets it:** only an admin, in the People card of the open event. Up to 20,
+  dragged into order. An owner's event form and Suggest an event don't have it.
+- **On the event's page** they show as small cards, while the People page is open
+  to that visitor. Lists and the month don't change.
+- **On the person's page,** Upcoming events shows the next six and a line with how
+  many are over. A private event or a draft is never there.
+- **A repeating event** passes its people on to its dates, as it does its place
+  and categories. A date changed on its own keeps its own people.
+- **Duplicating an event** copies its people.
+- **Where it lives:** `src/server/directory-people/event-people.ts`.
 
 ### Also on and Also at
 

@@ -18,7 +18,7 @@ import {
   PickMenuRow,
   PickRow,
 } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -120,7 +120,7 @@ export function CrmRecordMenu({
           value: "general",
           label: "General",
           content: lead ? (
-            <div className="grid gap-4 p-3">
+            <div className="grid gap-3 p-3">
               <LeadFactGroups lead={lead} siteTags={siteTags} save={save} onLeadChanged={onLeadChanged} />
 
               <div className="grid">
@@ -177,18 +177,18 @@ export function CrmRecordMenu({
                 ) : (
                   <AddToContactsRow leadId={lead.id} onAdded={onLeadChanged} />
                 )}
-                <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                <ActionRow
-                  destructive
-                  icon={<BanIcon className="size-4" />}
-                  onClick={() => {
-                    setOpen(false)
-                    onBlock()
-                  }}
-                >
-                  Block this address
-                </ActionRow>
               </div>
+              <MenuRedLine />
+              <ActionRow
+                destructive
+                icon={<BanIcon className="size-4" />}
+                onClick={() => {
+                  setOpen(false)
+                  onBlock()
+                }}
+              >
+                Block this address
+              </ActionRow>
             </div>
           ) : (
             <p className="p-4 text-sm text-muted-foreground">Reading…</p>
@@ -207,7 +207,7 @@ export function CrmRecordMenu({
                 {files.map(({ key, attachment, when, outbound }) => (
                   <li
                     key={key}
-                    className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm"
+                    className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-[13px]"
                   >
                     <PaperclipIcon
                       className="size-4 shrink-0 text-muted-foreground"
@@ -355,8 +355,8 @@ export const ActionRow = React.forwardRef<
       variant="ghost"
       className={
         destructive
-          ? "w-full justify-start gap-2 px-2 font-normal text-destructive hover:text-destructive"
-          : "w-full justify-start gap-2 px-2 font-normal"
+          ? "w-full justify-start gap-2 px-2 text-[13px] font-normal text-destructive hover:text-destructive"
+          : "w-full justify-start gap-2 px-2 text-[13px] font-normal"
       }
       {...props}
     >

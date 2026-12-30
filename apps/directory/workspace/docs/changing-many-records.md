@@ -1,6 +1,6 @@
 # Changing many records at once
 
-Tick several rows on Listings, Events, Posts or Promotions and change them
+Tick several rows on Listings, Events, Posts, Promotions or People and change them
 together. Deleting many already worked this way. Now setting a category,
 setting a type, publishing, unpublishing and featuring do too.
 
@@ -26,6 +26,11 @@ greyed out. The questions they ask are `useBulkChangeAsk` in
 | Events | yes | no | yes | yes | yes |
 | Posts | yes | no | yes | yes | no |
 | Promotions | no | no | yes | no | no |
+
+People have their own set: Set a role, Publish, Unpublish, Feature, Stop
+featuring and Delete (`people-dashboard.md`). Set a role makes it the main one and
+keeps the others. Publish leaves out anybody with no role, anybody off the
+lists, and anybody who asked for their page to come down, and says why.
 
 - **Only listings have a type** (`listing-types.md`). It joined on 21 Dec 2026,
   because every listing from before then starts with none.

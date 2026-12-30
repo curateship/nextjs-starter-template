@@ -33,6 +33,7 @@ import {
 } from "@/server/directory/schema"
 import { awardsForOwnedListings, type OwnedListingAwards } from "@/server/directory/awards"
 import { directorySiteUrl } from "@/server/directory/site-url"
+import { isUniqueClash } from "@/server/directory/unique-clash"
 import { listingCategoryRank } from "@/server/directory/views"
 import type { ListingRank } from "@/lib/directory/listing-rank"
 import { customShellUsers, customShellWorkspaces } from "@/server/schema"
@@ -142,38 +143,6 @@ export function emailMatchesWebsite(email: string, website: string): boolean {
 
 /** The index whose refusal is the one thing this file turns into a sentence. */
 const APPROVED_CLAIM_INDEX = "ux_directory_claims_approved_listing"
-
-/**
- * Whether this is the database refusing a second owner for one listing.
- *
- * **Walks the cause chain**, because the query builder wraps the driver's error
- * in its own "Failed query" one — matching only the outer error would mean this
- * never returns true and the useful sentence never gets shown.
- *
- * Both the code and the index name have to match. `23505` is *any* unique
- * violation, so a clash on some future index on this table is a different
- * problem and must not be reported as this one.
- */
-function isApprovedClaimClash(error: unknown): boolean {
-  for (let step: unknown = error, depth = 0; step && depth < 5; depth += 1) {
-    if (typeof step !== "object") return false
-    const detail = step as {
-      code?: unknown
-      constraint?: unknown
-      constraint_name?: unknown
-      message?: unknown
-      cause?: unknown
-    }
-    const named = String(
-      detail.constraint ?? detail.constraint_name ?? detail.message ?? ""
-    )
-    if (detail.code === "23505" && named.includes(APPROVED_CLAIM_INDEX)) {
-      return true
-    }
-    step = detail.cause
-  }
-  return false
-}
 
 export type ClaimState = {
   /** Somebody already owns this listing. Says nothing about who. */
@@ -296,8 +265,8 @@ async function claimableListing(workspaceId: string, listingId: string, database
   return listing
 }
 
-/** A fresh link's token and the part of the row it lives in. The link before it stops working. */
-function freshLink(at: Date) {
+/** A fresh link's token and the part of the row it lives in. The link before it stops working. People's claims and suggestions use it too. */
+export function freshLink(at: Date) {
   const token = createSecretToken()
   return {
     token,
@@ -629,7 +598,7 @@ export async function reviewClaim(
     // fallen over as "somebody else got there first", which is a plausible,
     // wrong answer — the worst kind to give somebody trying to work out what
     // happened. Anything else is re-thrown as it is.
-    if (!isApprovedClaimClash(error)) throw error
+    if (!isUniqueClash(error, APPROVED_CLAIM_INDEX)) throw error
     throw new Error("Somebody else has already been given this listing.")
   }
 

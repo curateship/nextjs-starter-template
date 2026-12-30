@@ -45,7 +45,7 @@ function Writing({ value }: { value: PostDocument }) {
   const editor = usePostEditor({ value, onChange: (next) => void (saved = next) })
   // eslint-disable-next-line react-hooks/globals -- The test drives the editor from outside.
   handle = editor
-  return <PostEditorWords handle={editor} listings={new Map()} onListingPicked={() => {}} />
+  return <PostEditorWords handle={editor} listings={new Map()} onListingPicked={() => {}} people={new Map()} onPersonPicked={() => {}} />
 }
 
 async function open(content: unknown[]) {

@@ -52,7 +52,7 @@ describe("titles and descriptions", () => {
     expect(head.links).toContainEqual({
       rel: "alternate",
       type: "application/rss+xml",
-      title: "New listings, posts, events, festivals, jobs and properties",
+      title: "New listings, posts, events, festivals, jobs, properties and people",
       href: "/feed.xml",
     })
   })

@@ -5,7 +5,7 @@ import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { Chip } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { EmptyRow } from "@/components/shared/feed-card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -152,7 +152,7 @@ function OpenThread({
                 value: "general",
                 label: "General",
                 content: (
-                  <div className="grid gap-4 p-3">
+                  <div className="grid gap-3 p-3">
                     <PickGroup title="Feedback">
                       <PickRow label="From" value={feedback.author_name} disabled>
                         {null}
@@ -176,11 +176,11 @@ function OpenThread({
                       <MenuActionRow icon={<GitMergeIcon />} onClick={fromMenu(() => onMerge(feedback))}>
                         Merge into another item
                       </MenuActionRow>
-                      <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                      <MenuActionRow icon={<Trash2Icon />} destructive onClick={fromMenu(() => onDelete(feedback))}>
-                        Delete feedback
-                      </MenuActionRow>
                     </div>
+                    <MenuRedLine />
+                    <MenuActionRow icon={<Trash2Icon />} destructive onClick={fromMenu(() => onDelete(feedback))}>
+                      Delete feedback
+                    </MenuActionRow>
                   </div>
                 ),
               },

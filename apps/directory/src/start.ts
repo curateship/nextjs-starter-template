@@ -8,15 +8,15 @@ import { getRequest, setResponseHeader } from "@tanstack/react-start/server"
 // Personal's dev server. On this Mac, Personal shows CMS screens in its middle
 // panel (apps/personal/workspace/docs/app-panels.md), so in development CMS lets
 // that one address frame it as well as itself. The live site still refuses
-// every frame but its own and the listing badge's.
+// every frame but its own and the listing and person badges'.
 const PERSONAL_DEV_ORIGIN = "http://localhost:3021"
 
 const securityHeaders = createMiddleware().server(async ({ next }) => {
   const pathname = new URL(getRequest().url).pathname
-  const isListingBadge = /^\/embed\/listing\/[^/]+\/?$/.test(pathname)
+  const isBadge = /^\/embed\/(?:listing|person)\/[^/]+\/?$/.test(pathname)
 
   setResponseHeader("X-DNS-Prefetch-Control", "on")
-  if (!isListingBadge) {
+  if (!isBadge) {
     if (process.env.NODE_ENV === "production") {
       setResponseHeader("X-Frame-Options", "SAMEORIGIN")
     } else {
@@ -34,7 +34,7 @@ const securityHeaders = createMiddleware().server(async ({ next }) => {
     "camera=(), microphone=(), geolocation=(self)"
   )
 
-  if (process.env.NODE_ENV === "production" && !isListingBadge) {
+  if (process.env.NODE_ENV === "production" && !isBadge) {
     setResponseHeader(
       "Strict-Transport-Security",
       "max-age=63072000; includeSubDomains; preload"

@@ -192,3 +192,40 @@ export async function tellAdminsAboutDealRequest(
     // The request is in the queue either way.
   }
 }
+
+/**
+ * What waits on the People dashboard's Needs you tab (task people/01, Parts 49
+ * to 52): a claim, a change to a claimed page, or a suggestion. Wrapped whole
+ * for the same reason as an event suggestion: it is saved already.
+ */
+export async function tellAdminsAboutPerson(
+  workspaceId: string,
+  about: { kind: "claim" | "change" | "suggestion"; name: string; provedBy?: string },
+  database: CustomShellDb = db
+) {
+  const { name, provedBy } = about
+  const words = {
+    claim: {
+      subject: `Claim to review: ${name}`,
+      line: provedBy
+        ? `The owner of ${provedBy} says ${name} is them, and asks to look after the page.`
+        : `Somebody confirmed their email and asks to look after ${name}'s page.`,
+    },
+    change: { subject: `Change requested for ${name}`, line: `${name} asked for a change to their page. Nothing is live until it is approved.` },
+    suggestion: { subject: `New person suggested: ${name}`, line: `Somebody suggested ${name} and confirmed their email.` },
+  }[about.kind]
+  try {
+    await notifyAdmins(
+      {
+        workspaceId,
+        subject: words.subject,
+        lines: [words.line, "It is waiting under Needs you on the People dashboard."],
+        url: appUrlFor("/admin/people?tab=needs"),
+      },
+      await adminEmails(database),
+      database
+    )
+  } catch {
+    // It is on the Needs you tab either way.
+  }
+}

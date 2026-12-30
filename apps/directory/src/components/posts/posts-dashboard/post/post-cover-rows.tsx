@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
+import { PhotoFocusPicker } from "@/components/directory/photo-focus-picker"
 import type { PostForm } from "@/components/posts/posts-dashboard/post/use-post-form"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -14,7 +15,6 @@ import { focusRing } from "@/lib/layout/focus-ring"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 import { readVideoLink, VIDEO_SITE_LABEL, videoLinkProblem } from "@/lib/notes/video-links"
 import { POST_CREDIT_MAX, POST_CREDIT_URL_MAX } from "@/lib/posts/post-blocks"
-import { coverFocusStyle } from "@/lib/posts/post-card"
 import { POST_COVER_SHAPE_LABELS, POST_COVER_SHAPES, readCoverShape } from "@/lib/posts/post-content"
 import { cn } from "@/lib/utils"
 
@@ -78,10 +78,14 @@ export function PostCoverRows({ form, places }: { form: PostForm; places: FromPl
       </PickRow>
       {draft.coverImage ? (
         <PickRow label="Focus" value={centred ? "Middle" : "Moved"} empty={centred}>
-          <FocusPicker
+          <PhotoFocusPicker
             url={draft.coverImage}
             x={draft.coverFocusX}
             y={draft.coverFocusY}
+            previews={[
+              { label: "On its page", className: "flex-3", shape: "aspect-[3/1] rounded-md" },
+              { label: "On a card", className: "flex-1", shape: "aspect-[4/5] rounded-md" },
+            ]}
             onChange={(x, y) => set({ coverFocusX: x, coverFocusY: y })}
           />
         </PickRow>
@@ -196,79 +200,6 @@ function CreditBoxes({ credit, url, onChange }: { credit: string; url: string; o
         </div>
       ) : (
         <DetailNote>Name who took it, and a box for their link shows here.</DetailNote>
-      )}
-    </div>
-  )
-}
-
-const STEP = 5
-const ARROWS: Record<string, [number, number]> = {
-  ArrowLeft: [-STEP, 0],
-  ArrowRight: [STEP, 0],
-  ArrowUp: [0, -STEP],
-  ArrowDown: [0, STEP],
-}
-const within = (value: number) => Math.min(100, Math.max(0, Math.round(value)))
-
-/** The spot every crop keeps in view: a dot dragged on the photo, or moved with the arrow keys. */
-function FocusPicker({ url, x, y, onChange }: { url: string; x: number; y: number; onChange: (x: number, y: number) => void }) {
-  const box = React.useRef<HTMLDivElement>(null)
-  const follow = (event: React.PointerEvent) => {
-    const edges = box.current?.getBoundingClientRect()
-    if (!edges?.width || !edges.height) return
-    onChange(
-      within(((event.clientX - edges.left) / edges.width) * 100),
-      within(((event.clientY - edges.top) / edges.height) * 100)
-    )
-  }
-  const position = coverFocusStyle({ x, y })
-  return (
-    <div className="grid gap-4">
-      <div className="grid gap-2">
-        <FieldLabel hint="Every place that crops the photo keeps this spot in view.">Drag the dot to what matters</FieldLabel>
-        <div
-          ref={box}
-          className="relative cursor-crosshair touch-none overflow-hidden rounded-md"
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId)
-            follow(event)
-          }}
-          onPointerMove={(event) => {
-            if (event.currentTarget.hasPointerCapture(event.pointerId)) follow(event)
-          }}
-        >
-          <img src={url} srcSet={mediaImageSrcSet(url)} sizes="296px" alt="" draggable={false} className="block w-full" />
-          <button
-            type="button"
-            aria-label={`Focus, ${x}% across and ${y}% down. Move it with the arrow keys.`}
-            className={cn(
-              "absolute size-6 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-white bg-black/40 shadow-md",
-              focusRing
-            )}
-            style={{ left: `${x}%`, top: `${y}%` }}
-            onKeyDown={(event) => {
-              const by = ARROWS[event.key]
-              if (!by) return
-              event.preventDefault()
-              onChange(within(x + by[0]), within(y + by[1]))
-            }}
-          />
-        </div>
-      </div>
-      <div className="grid grid-cols-[3fr_1fr] items-end gap-3">
-        <figure className="grid gap-1">
-          <img src={url} alt="" className="aspect-[3/1] w-full rounded-md object-cover" style={position} />
-          <figcaption className="text-xs text-muted-foreground">On its page</figcaption>
-        </figure>
-        <figure className="grid gap-1">
-          <img src={url} alt="" className="aspect-[4/5] w-full rounded-md object-cover" style={position} />
-          <figcaption className="text-xs text-muted-foreground">On a card</figcaption>
-        </figure>
-      </div>
-      {x === 50 && y === 50 ? null : (
-        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChange(50, 50)}>
-          Back to the middle
-        </Button>
       )}
     </div>
   )

@@ -7,7 +7,7 @@ import { aiAllowanceText, targetOfDetail, viewAsRefusal } from "@/components/adm
 import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { CancelSubscriptionDialog } from "@/components/admin/cancel-subscription-dialog"
 import { PickDayRow, PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -106,7 +106,7 @@ export function UserMenu({
             value: "general",
             label: "General",
             content: (
-              <div className="grid gap-4 p-3">
+              <div className="grid gap-3 p-3">
                 <PickGroup
                   title="Access"
                   after={
@@ -257,19 +257,19 @@ export function UserMenu({
                       Restore account
                     </MenuActionRow>
                   ) : null}
-                  {profile.id === currentUserId ? null : (
-                    <>
-                      <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                      <MenuActionRow
-                        icon={<Trash2Icon />}
-                        destructive
-                        onClick={fromMenu(() => onAsk({ kind: "delete", account: targetOfDetail(detail) }))}
-                      >
-                        {pendingDeletion ? "Delete for good" : "Delete account"}
-                      </MenuActionRow>
-                    </>
-                  )}
                 </div>
+                {profile.id === currentUserId ? null : (
+                  <>
+                    <MenuRedLine />
+                    <MenuActionRow
+                      icon={<Trash2Icon />}
+                      destructive
+                      onClick={fromMenu(() => onAsk({ kind: "delete", account: targetOfDetail(detail) }))}
+                    >
+                      {pendingDeletion ? "Delete for good" : "Delete account"}
+                    </MenuActionRow>
+                  </>
+                )}
               </div>
             ),
           },

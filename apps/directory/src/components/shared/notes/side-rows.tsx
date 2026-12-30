@@ -68,7 +68,7 @@ export function SlideBar({ on }: { on: boolean }) {
 const ROWS_SHOWN = 5
 
 const ROW_CLASS =
-  "grid min-h-9 w-full min-w-0 grid-cols-[auto_minmax(0.375rem,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-1 text-left text-sm"
+  "grid min-h-9 w-full min-w-0 grid-cols-[auto_minmax(0.375rem,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-1 text-left text-sm in-data-[slot=popover-content]:text-[13px]"
 
 export function SideRows({
   rows,

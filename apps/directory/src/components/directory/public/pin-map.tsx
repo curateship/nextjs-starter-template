@@ -10,6 +10,7 @@ import {
   type GoogleMarker,
 } from "@/lib/directory/google-maps"
 import { focusRing } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
 
 /** What every pin needs: something to name it by and a place on the map. */
 export type MapPin = {
@@ -39,6 +40,7 @@ export function PinMap<Pin extends MapPin>({
   pinLabel,
   pinIcon,
   renderCard,
+  small = false,
 }: {
   apiKey: string
   pins: Pin[]
@@ -62,6 +64,8 @@ export function PinMap<Pin extends MapPin>({
   pinIcon?: (pin: Pin) => string | { url: string; centre: { x: number; y: number } } | undefined
   /** The card that opens behind a pin. */
   renderCard: (pin: Pin) => React.ReactNode
+  /** A low map inside a card of a page, where the map is not the page. */
+  small?: boolean
 }) {
   const containerRef = React.useRef<HTMLDivElement | null>(null)
   const mapRef = React.useRef<GoogleMap | null>(null)
@@ -247,7 +251,7 @@ export function PinMap<Pin extends MapPin>({
           // Focusable only on purpose, never by tabbing: it is somewhere to put
           // focus when a card closes and there is nowhere else to send it.
           tabIndex={-1}
-          className="h-[380px] w-full focus:outline-none md:h-[560px]"
+          className={cn("w-full focus:outline-none", small ? "h-56" : "h-[380px] md:h-[560px]")}
         />
 
         {!ready ? (

@@ -40,6 +40,9 @@ export function deleteWords(confirm: DeleteImpact) {
     confirm.properties
       ? `${confirm.properties === 1 ? "One property goes" : `${confirm.properties} properties go`} with it, because a property belongs to whoever listed it.`
       : null,
+    confirm.people
+      ? `${confirm.people === 1 ? "One person who works there stays" : `${confirm.people} people who work there stay`} on the site without this place.`
+      : null,
     confirm.pendingFeatured
       ? `${plural(confirm.pendingFeatured, "One featured checkout is still open", `${confirm.pendingFeatured} featured checkouts are still open`)}, so deleting waits until ${confirm.pendingFeatured === 1 ? "it finishes or expires" : "they finish or expire"}.`
       : null,

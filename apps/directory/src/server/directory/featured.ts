@@ -55,6 +55,7 @@ import {
 } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
 import { eventSubmissions, siteEvents } from "@/server/events/schema"
+import { directoryPeople, directoryPersonClaims } from "@/server/directory-people/schema"
 import { sitePromotions } from "@/server/promotions/schema"
 import { siteNeighbourhoods } from "@/server/real-estate/neighbourhoods"
 import { siteRealEstate } from "@/server/real-estate/schema"
@@ -88,7 +89,8 @@ type FeaturedCheckoutReservation =
  * days; an event's names the event and has no days, because its spot ends
  * when the event does; a deal's names the deal and the days, because its
  * spot ends after them or with the deal, whichever comes first, and a
- * property's does the same.
+ * property's does the same. A person's names their own claim instead of a
+ * listing's.
  */
 function featuredCheckoutMetadata(reservation: FeaturedCheckoutReservation) {
   return {
@@ -100,8 +102,10 @@ function featuredCheckoutMetadata(reservation: FeaturedCheckoutReservation) {
         ? { promotionId: reservation.promotionId }
         : reservation.propertyId
           ? { propertyId: reservation.propertyId }
-          : { listingId: reservation.listingId ?? "" }),
-    claimId: reservation.claimId,
+          : reservation.personId
+            ? { personId: reservation.personId }
+            : { listingId: reservation.listingId ?? "" }),
+    ...(reservation.personClaimId ? { personClaimId: reservation.personClaimId } : { claimId: reservation.claimId ?? "" }),
     planId: reservation.planId,
     userId: reservation.buyerUserId,
     priceCents: String(reservation.priceCents),
@@ -186,11 +190,11 @@ async function sessionForFeaturedCheckout(
 }
 
 /** What a plan sells spots on. */
-export type FeaturedPlanKind = "listing" | "event" | "deal" | "property"
+export type FeaturedPlanKind = "listing" | "event" | "deal" | "property" | "person"
 
 /** A stored kind, read the one way every read reads it. Anything unknown is a listing's, the default. */
 function planKindOf(kind: string): FeaturedPlanKind {
-  return kind === "event" || kind === "deal" || kind === "property" ? kind : "listing"
+  return kind === "event" || kind === "deal" || kind === "property" || kind === "person" ? kind : "listing"
 }
 
 export type FeaturedPlan = {
@@ -201,7 +205,7 @@ export type FeaturedPlan = {
   priceCents: number
   currency: string
   /**
-   * A listing, deal or property plan's days. Null on an event plan, which
+   * A listing, deal, property or person plan's days. Null on an event plan, which
    * lasts until the event ends. A deal's spot also ends when the deal does,
    * and a property's when the property does, if sooner.
    */
@@ -238,13 +242,14 @@ export type FeaturedPlanOffer = FeaturedPlan & {
 export type FeaturedEntitlement = {
   id: string
   kind: FeaturedPlanKind
-  /** The listing it features, or null for an event's, a deal's or a property's. */
+  /** The listing it features, or null when it features something else. */
   listingId: string | null
   eventId: string | null
   promotionId: string | null
   propertyId: string | null
+  personId: string | null
   planId: string
-  /** The listing's, the event's, the deal's or the property's title. */
+  /** The listing's, the event's, the deal's or the property's title, or the person's name. */
   title: string
   buyerEmail: string
   planName: string
@@ -323,7 +328,7 @@ export async function saveFeaturedPlan(
     description?: string
     priceCents: number
     currency: string
-    /** A listing, deal or property plan's days. Ignored on an event plan. */
+    /** A listing, deal, property or person plan's days. Ignored on an event plan. */
     durationDays?: number | null
     /** The one category to sell the top of, or null. A property plan's must be a neighbourhood. */
     categoryId?: string | null
@@ -507,6 +512,9 @@ export async function deleteFeaturedPlan(
   return deleted.id
 }
 
+/** A person's name in the spots' list, empty on every other spot. */
+const featuredPersonName = sql<string>`trim(concat(${directoryPeople.firstName}, ' ', ${directoryPeople.lastName}))`
+
 const derivedStatus = sql<"active" | "expired" | "revoked">`
   case
     when ${directoryFeaturedEntitlements.status} = 'revoked' then 'revoked'
@@ -550,6 +558,7 @@ export async function featuredAdminOverview(
       ilike(siteEvents.title, pattern),
       ilike(sitePromotions.title, pattern),
       ilike(siteRealEstate.title, pattern),
+      ilike(featuredPersonName, pattern),
       ilike(customShellUsers.email, pattern)
     )
     if (searchFilter) filters.push(searchFilter)
@@ -561,13 +570,14 @@ export async function featuredAdminOverview(
     database
       .select({
         id: directoryFeaturedEntitlements.id,
-        kind: sql<FeaturedPlanKind>`case when ${directoryFeaturedEntitlements.eventId} is not null then 'event' when ${directoryFeaturedEntitlements.promotionId} is not null then 'deal' when ${directoryFeaturedEntitlements.propertyId} is not null then 'property' else 'listing' end`,
+        kind: sql<FeaturedPlanKind>`case when ${directoryFeaturedEntitlements.eventId} is not null then 'event' when ${directoryFeaturedEntitlements.promotionId} is not null then 'deal' when ${directoryFeaturedEntitlements.propertyId} is not null then 'property' when ${directoryFeaturedEntitlements.personId} is not null then 'person' else 'listing' end`,
         listingId: directoryFeaturedEntitlements.listingId,
         eventId: directoryFeaturedEntitlements.eventId,
         promotionId: directoryFeaturedEntitlements.promotionId,
         propertyId: directoryFeaturedEntitlements.propertyId,
+        personId: directoryFeaturedEntitlements.personId,
         planId: directoryFeaturedEntitlements.planId,
-        title: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteRealEstate.title}, '')`,
+        title: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteRealEstate.title}, nullif(${featuredPersonName}, ''), '')`,
         buyerEmail: customShellUsers.email,
         planName: directoryFeaturedPlans.name,
         amountTotal: directoryFeaturedEntitlements.amountTotal,
@@ -584,6 +594,7 @@ export async function featuredAdminOverview(
       .leftJoin(siteEvents, eq(siteEvents.id, directoryFeaturedEntitlements.eventId))
       .leftJoin(sitePromotions, eq(sitePromotions.id, directoryFeaturedEntitlements.promotionId))
       .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryFeaturedEntitlements.propertyId))
+      .leftJoin(directoryPeople, eq(directoryPeople.id, directoryFeaturedEntitlements.personId))
       .innerJoin(customShellUsers, eq(customShellUsers.id, directoryFeaturedEntitlements.buyerUserId))
       .innerJoin(directoryFeaturedPlans, eq(directoryFeaturedPlans.id, directoryFeaturedEntitlements.planId))
       .where(where)
@@ -605,6 +616,7 @@ export async function featuredAdminOverview(
       .leftJoin(siteEvents, eq(siteEvents.id, directoryFeaturedEntitlements.eventId))
       .leftJoin(sitePromotions, eq(sitePromotions.id, directoryFeaturedEntitlements.promotionId))
       .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryFeaturedEntitlements.propertyId))
+      .leftJoin(directoryPeople, eq(directoryPeople.id, directoryFeaturedEntitlements.personId))
       .innerJoin(customShellUsers, eq(customShellUsers.id, directoryFeaturedEntitlements.buyerUserId))
       .where(where),
     // "Active now" is the whole site's figure, not this page's. Counting the
@@ -932,6 +944,8 @@ export type FeaturedOnSale = {
   listingIds: string[]
   /** Its properties with a plan they can buy, by id. */
   propertyIds: string[]
+  /** Its claimed people with a plan it can buy, by id. */
+  personIds: string[]
   /**
    * The sites selling an event plan, and a deal plan. Neither kind ever names
    * a category, so one on sale is on sale to every event or deal there.
@@ -954,7 +968,18 @@ export async function featuredOnSaleFor(
     .from(directoryClaims)
     .innerJoin(directoryListings, eq(directoryListings.id, directoryClaims.listingId))
     .where(and(eq(directoryClaims.userId, userId), eq(directoryClaims.status, "approved")))
-  const siteIds = [...new Set(listings.map((listing) => listing.workspaceId))]
+  const people = await database
+    .select({ id: directoryPeople.id, workspaceId: directoryPeople.workspaceId })
+    .from(directoryPersonClaims)
+    .innerJoin(directoryPeople, eq(directoryPeople.id, directoryPersonClaims.personId))
+    .where(
+      and(
+        eq(directoryPersonClaims.userId, userId),
+        eq(directoryPersonClaims.status, "approved"),
+        eq(directoryPeople.status, "published")
+      )
+    )
+  const siteIds = [...new Set([...listings, ...people].map((each) => each.workspaceId))]
   const plans = new Map(
     await Promise.all(
       siteIds.map(async (id) => [id, await listFeaturedPlans(id, { activeOnly: true }, database)] as const)
@@ -1015,6 +1040,7 @@ export async function featuredOnSaleFor(
         selling(property.workspaceId, "property").some((plan) => planIsFor(plan, neighbourhoodOf(property)))
       )
       .map((property) => property.id),
+    personIds: people.filter((person) => selling(person.workspaceId, "person").length > 0).map((person) => person.id),
     eventSiteIds: sitesSelling("event"),
     dealSiteIds: sitesSelling("deal"),
   }
@@ -1922,6 +1948,173 @@ export function propertyIsFeatured(scope: PropertySpotScope) {
   ))`
 }
 
+/**
+ * Whether a person is featured now, for any read that selects from
+ * `directory_people` (task people/01, Part 55): an admin switched it on, or
+ * they have a paid spot running and their page is still theirs. Every read
+ * that asks is about somebody in the site's lists, and leaving them ends a
+ * paid spot (`endPersonSpots`).
+ */
+export const personIsFeatured = sql<boolean>`("directory_people"."featured" or exists (
+  select 1
+  from directory_featured_entitlements fe
+  inner join directory_person_claims fc
+    on fc.id = fe.person_claim_id
+    and fc.status = 'approved'
+    and fc.user_id = fe.buyer_user_id
+  where fe.person_id = "directory_people"."id"
+    and fe.status = 'active'
+    and fe.starts_at <= now()
+    and fe.ends_at > now()
+))`
+
+/** A claimed page of this account's, for buying a spot on it. */
+async function ownedPerson(userId: string, personId: string, database: CustomShellDb) {
+  const [row] = await database
+    .select({
+      workspaceId: directoryPeople.workspaceId,
+      claimId: directoryPersonClaims.id,
+      name: featuredPersonName,
+      status: directoryPeople.status,
+      featured: personIsFeatured,
+    })
+    .from(directoryPeople)
+    .innerJoin(
+      directoryPersonClaims,
+      and(
+        eq(directoryPersonClaims.personId, directoryPeople.id),
+        eq(directoryPersonClaims.userId, userId),
+        eq(directoryPersonClaims.status, "approved")
+      )
+    )
+    .where(eq(directoryPeople.id, personId))
+    .limit(1)
+  return row ?? null
+}
+
+const NOT_YOUR_PAGE = "You do not look after that page."
+
+/** Why somebody cannot pay to feature their page now, in words for them, or null when they can. */
+async function personFeatureProblem(
+  person: { workspaceId: string; status: string },
+  database: CustomShellDb
+): Promise<string | null> {
+  if (person.status !== "published") return "Only a page that is up on the site can be featured."
+  if ((await readPageVisibility(person.workspaceId, "/people", database)) === "off") {
+    return "This site has its People page switched off."
+  }
+  return null
+}
+
+/** What the Feature button on somebody's own page offers: the site's person plans, and why they can't buy one, if so. */
+export async function personFeaturedPurchaseState(
+  userId: string,
+  personId: string,
+  database: CustomShellDb = db
+): Promise<{ plans: FeaturedPlanOffer[]; active: boolean; problem: string | null }> {
+  const person = await ownedPerson(userId, personId, database)
+  if (!person) throw new Error(NOT_YOUR_PAGE)
+  const [plans, problem] = await Promise.all([
+    listFeaturedPlans(person.workspaceId, { activeOnly: true, kind: "person" }, database),
+    personFeatureProblem(person, database),
+  ])
+  // A person plan can never name a category, so nothing is ever sold out.
+  return { plans: plans.map((plan) => ({ ...plan, spotsLeft: null })), active: person.featured, problem }
+}
+
+/** Starts somebody's payment for a featured spot on their own page. */
+export async function createPersonFeaturedCheckout(
+  user: { id: string; email: string },
+  input: { personId: string; planId: string },
+  database: CustomShellDb = db,
+  stripeCheckout?: FeaturedCheckoutStripe
+) {
+  const person = await ownedPerson(user.id, input.personId, database)
+  if (!person) throw new Error(NOT_YOUR_PAGE)
+  const problem = await personFeatureProblem(person, database)
+  if (problem) throw new Error(problem)
+  if (person.featured) throw new Error("This page is already featured.")
+
+  return openFeaturedCheckout(
+    user.id,
+    and(
+      eq(directoryFeaturedCheckouts.workspaceId, person.workspaceId),
+      eq(directoryFeaturedCheckouts.personId, input.personId)
+    ),
+    async (tx) => {
+      const [plan] = await tx
+        .select()
+        .from(directoryFeaturedPlans)
+        .where(
+          and(
+            eq(directoryFeaturedPlans.id, input.planId),
+            eq(directoryFeaturedPlans.workspaceId, person.workspaceId),
+            eq(directoryFeaturedPlans.kind, "person"),
+            eq(directoryFeaturedPlans.active, true)
+          )
+        )
+        .limit(1)
+      if (!plan || !plan.durationDays) throw new Error("That featured plan is not available for this page.")
+      const at = now()
+      return {
+        id: uuid(),
+        workspaceId: person.workspaceId,
+        personId: input.personId,
+        personClaimId: person.claimId,
+        buyerUserId: user.id,
+        planId: plan.id,
+        priceCents: plan.priceCents,
+        currency: plan.currency,
+        durationDays: plan.durationDays,
+        productName: `${person.name}: ${plan.name}`,
+        customerEmail: user.email,
+        successUrl: appUrlFor(FEATURED_SUCCESS_URL),
+        cancelUrl: appUrlFor(FEATURED_CANCEL_URL),
+        createdAt: at,
+        updatedAt: at,
+      }
+    },
+    database,
+    stripeCheckout ?? (await featuredCheckoutStripe())
+  )
+}
+
+/** The words an ended spot carries once its person went off the lists. */
+export const LEFT_LISTS_REVOKE_NOTE = "Ended because they were taken off the lists. No refund."
+
+/** When this person's paid spot runs out, or null. Said in the window before they are taken off the lists. */
+export async function personSpotEndsAt(workspaceId: string, personId: string, database: CustomShellDb = db): Promise<Date | null> {
+  const [row] = await database
+    .select({ endsAt: directoryFeaturedEntitlements.endsAt })
+    .from(directoryFeaturedEntitlements)
+    .where(runningPersonSpots(workspaceId, personId))
+    .orderBy(desc(directoryFeaturedEntitlements.endsAt))
+    .limit(1)
+  return row?.endsAt ?? null
+}
+
+const runningPersonSpots = (workspaceId: string, personId: string, at = now()) =>
+  and(
+    eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
+    eq(directoryFeaturedEntitlements.personId, personId),
+    eq(directoryFeaturedEntitlements.status, "active"),
+    gt(directoryFeaturedEntitlements.endsAt, at)
+  )
+
+/** Ends a person's paid spots, because they are off every list. No refund, as for a closed listing. */
+export async function endPersonSpots(
+  workspaceId: string,
+  personId: string,
+  adminId: string,
+  database: Pick<CustomShellDb, "update"> = db
+): Promise<void> {
+  const at = now()
+  await database
+    .update(directoryFeaturedEntitlements)
+    .set({ status: "revoked", revokedByUserId: adminId, revokedAt: at, revokeNote: LEFT_LISTS_REVOKE_NOTE, updatedAt: at })
+    .where(runningPersonSpots(workspaceId, personId, at))
+}
+
 /** Which of these properties are featured now, by either kind of spot. */
 export async function featuredPropertyIds(
   propertyIds: string[],
@@ -2278,7 +2471,9 @@ export async function activateFeaturedSession(
       ? await paidDealTarget(userId, metadata, database)
       : metadata.propertyId
         ? await paidPropertyTarget(userId, metadata, database)
-        : await paidListingTarget(userId, metadata, database)
+        : metadata.personId
+          ? await paidPersonTarget(userId, metadata, database)
+          : await paidListingTarget(userId, metadata, database)
 
   // New checkouts carry the server-chosen terms in Stripe's signed session so
   // a later admin edit cannot strand a payment before the buyer returns. Older
@@ -2311,9 +2506,11 @@ export async function activateFeaturedSession(
         eventId: target.eventId,
         promotionId: target.promotionId,
         propertyId: target.propertyId,
+        personId: target.personId ?? null,
         paidEndsAt: target.paidEndsAt?.(at) ?? null,
         categoryId: target.categoryId,
-        claimId: metadata.claimId!,
+        claimId: target.personId ? null : metadata.claimId!,
+        personClaimId: target.personId ? metadata.personClaimId! : null,
         buyerUserId: userId,
         planId: metadata.planId!,
         stripeSessionId: session.id,
@@ -2357,7 +2554,7 @@ export async function activateFeaturedSession(
   clearPublicDirectoryCache(target.workspaceId)
   return {
     id: entitlement.id,
-    kind: target.eventId ? "event" : target.promotionId ? "deal" : target.propertyId ? "property" : "listing",
+    kind: target.eventId ? "event" : target.promotionId ? "deal" : target.propertyId ? "property" : target.personId ? "person" : "listing",
   }
 }
 
@@ -2389,13 +2586,15 @@ type PaidTarget = {
   eventId: string | null
   promotionId: string | null
   propertyId: string | null
+  /** Set only on a person's own spot. */
+  personId?: string
   /** The category the spot was bought for, or null for the whole directory. */
   categoryId: string | null
   /** The plan's terms now, for a session too old to carry its own. */
   priceCents: number
   currency: string
   endsAt: (startsAt: Date) => Date
-  /** A deal's or a property's only: when its paid days alone run out. */
+  /** A deal's, a property's or a person's only: when its paid days alone run out. */
   paidEndsAt?: (startsAt: Date) => Date
 }
 
@@ -2642,6 +2841,53 @@ async function paidPropertyTarget(
       if (!propertyEnds || paid <= propertyEnds) return paid
       return propertyEnds > startsAt ? propertyEnds : startsAt
     },
+  }
+}
+
+/**
+ * A person's paid session. The spot is recorded even if they left the lists
+ * while paying, so the payment is never lost from the admin's list. It runs
+ * for the plan's days from the payment.
+ */
+async function paidPersonTarget(userId: string, metadata: FeaturedMetadata, database: CustomShellDb): Promise<PaidTarget> {
+  const refused = "The paid placement no longer matches a page you look after."
+  const person = await ownedPerson(userId, metadata.personId ?? "", database)
+  if (!person || person.claimId !== metadata.personClaimId || person.workspaceId !== metadata.workspaceId) {
+    throw new FeaturedSaleRefused(refused)
+  }
+  const [plan] = await database
+    .select({
+      priceCents: directoryFeaturedPlans.priceCents,
+      currency: directoryFeaturedPlans.currency,
+      durationDays: directoryFeaturedPlans.durationDays,
+    })
+    .from(directoryFeaturedPlans)
+    .where(
+      and(
+        eq(directoryFeaturedPlans.id, metadata.planId ?? ""),
+        eq(directoryFeaturedPlans.workspaceId, person.workspaceId),
+        eq(directoryFeaturedPlans.kind, "person")
+      )
+    )
+    .limit(1)
+  if (!plan) throw new FeaturedSaleRefused(refused)
+  // The days they saw when they paid, kept on Stripe's signed session.
+  const snapshotDays = Number(metadata.durationDays)
+  const days =
+    Number.isInteger(snapshotDays) && snapshotDays >= 1 && snapshotDays <= 3650 ? snapshotDays : (plan.durationDays ?? 0)
+  if (days < 1) throw new FeaturedSaleRefused(refused)
+  return {
+    workspaceId: person.workspaceId,
+    listingId: null,
+    eventId: null,
+    promotionId: null,
+    propertyId: null,
+    personId: metadata.personId!,
+    categoryId: null,
+    priceCents: plan.priceCents,
+    currency: plan.currency,
+    // Nothing cuts it to fit something else, so `paidEndsAt` stays empty, which the database checks.
+    endsAt: (startsAt) => new Date(startsAt.getTime() + days * DAY_MS),
   }
 }
 
@@ -2939,6 +3185,22 @@ export async function prepareFeaturedPropertiesForDeletion(
       inArray(directoryFeaturedCheckouts.propertyId, propertyIds)
     ),
     "The agent has just paid to feature this property. Deleting it now deletes that paid spot too, so check with them first.",
+    database,
+    stripeCheckout
+  )
+}
+
+/** The same for people, before Admin → People deletes them. */
+export async function prepareFeaturedPeopleForDeletion(
+  workspaceId: string,
+  personIds: string[],
+  database: CustomShellDb = db,
+  stripeCheckout?: FeaturedCheckoutStripe
+) {
+  if (personIds.length === 0) return
+  await settleOpenCheckouts(
+    and(eq(directoryFeaturedCheckouts.workspaceId, workspaceId), inArray(directoryFeaturedCheckouts.personId, personIds)),
+    "This person has just paid to be featured. Deleting them now deletes that paid spot too, so check with them first.",
     database,
     stripeCheckout
   )

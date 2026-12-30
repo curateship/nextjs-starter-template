@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { BookmarkIcon, ExternalLinkIcon, HouseIcon, Trash2Icon, XIcon } from "lucide-react"
+import { BookmarkIcon, ExternalLinkIcon, HouseIcon, Trash2Icon, UserRoundIcon, XIcon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -314,6 +314,7 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
   const [isPublic, setIsPublic] = React.useState(list.isPublic)
   const [items, setItems] = React.useState(list.items)
   const [properties, setProperties] = React.useState(list.properties)
+  const [people, setPeople] = React.useState(list.people)
   const ready = name.trim().length > 0
   const auto = useAutoSave({
     value: { name: name.trim() },
@@ -335,7 +336,7 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
       })
   }
   // It is somebody else's list, and nothing here puts a place back, so the × asks first.
-  const [taking, setTaking] = React.useState<{ id: string; title: string; kind: "listing" | "property" } | null>(null)
+  const [taking, setTaking] = React.useState<{ id: string; title: string; kind: "listing" | "property" | "person" } | null>(null)
   const lastTaking = useLastValue(taking)
   const remove = (listingId: string) => {
     const was = items
@@ -354,6 +355,16 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
       .then(onChanged)
       .catch((error: unknown) => {
         setProperties(was)
+        showErrorToast(getSaveErrorMessage(error))
+      })
+  }
+  const removePerson = (personId: string) => {
+    const was = people
+    setPeople((current) => current.filter((item) => item.id !== personId))
+    adminRemoveSavedItem(list.id, { personId })
+      .then(onChanged)
+      .catch((error: unknown) => {
+        setPeople(was)
         showErrorToast(getSaveErrorMessage(error))
       })
   }
@@ -423,7 +434,7 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
                 ))}
               </div>
             ) : (
-              <DetailNote>{properties.length ? "This saved list holds no listings." : "This saved list is empty."}</DetailNote>
+              <DetailNote>{properties.length || people.length ? "This saved list holds no listings." : "This saved list is empty."}</DetailNote>
             )}
           </PanelCard>
           {/* Only on a list that holds one: most sites have no Real estate page. */}
@@ -458,6 +469,37 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
               </div>
             </PanelCard>
           ) : null}
+          {people.length ? (
+            <PanelCard storageId="saved-list-people" icon={<UserRoundIcon />} title="People" meta={people.length}>
+              <div className="-mx-1.5 grid">
+                {people.map((item) => (
+                  <div key={item.id} className="group/item flex min-w-0 items-center gap-1">
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      onClick={() =>
+                        void navigate({ to: "/admin/people", search: { tab: item.left ? "left" : undefined, open: item.id } })
+                      }
+                    >
+                      <span className={cn("min-w-0 flex-1 truncate", item.left && "text-muted-foreground")}>{item.name}</span>
+                      <span className="hidden max-w-[45%] min-w-0 truncate text-xs text-muted-foreground @xs:inline">
+                        {item.left || item.role}
+                      </span>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Take ${item.name} out of the list`}
+                      onClick={() => setTaking({ id: item.id, title: item.name, kind: "person" })}
+                    >
+                      <XIcon className="size-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </PanelCard>
+          ) : null}
           <ConfirmDialog
             open={taking !== null}
             onOpenChange={(open) => {
@@ -466,14 +508,15 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
             title={<WrappedTitle>Take {lastTaking?.title} out of this list?</WrappedTitle>}
             description={
               <span className="wrap-anywhere">
-                {`${list.ownerName} saved it in ${name.trim() || "Untitled list"}. Only they can put it back. The ${lastTaking?.kind ?? "listing"} itself stays.`}
+                {`${list.ownerName} saved it in ${name.trim() || "Untitled list"}. Only they can put it back. The ${lastTaking?.kind === "person" ? "person's page" : (lastTaking?.kind ?? "listing")} itself stays.`}
               </span>
             }
             confirmLabel="Take it out"
             onConfirm={() => {
               if (!taking) return
               if (taking.kind === "listing") remove(taking.id)
-              else removeProperty(taking.id)
+              else if (taking.kind === "property") removeProperty(taking.id)
+              else removePerson(taking.id)
               setTaking(null)
             }}
           />
@@ -484,8 +527,8 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
           <AutoSaveWords state={auto.state} ready={ready} why="Give it a name to save" />
           {/* Each card above counts its own. With both in the list, the one line that fits is the total. */}
           <span className="text-muted-foreground">
-            {properties.length
-              ? `${items.length + properties.length} in the list`
+            {properties.length || people.length
+              ? `${items.length + properties.length + people.length} in the list`
               : `${items.length} ${plural(items.length, "listing", "listings")}`}
           </span>
         </>

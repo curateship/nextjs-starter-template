@@ -42,14 +42,7 @@ import { focusRing } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-/**
- * "Message the owner", a line of the listing's card, and the window behind it.
- *
- * Only drawn when the site has it switched on and somebody holds the approved
- * claim; the page is told yes or no and never who. The visitor writes, the
- * site emails the owner with the visitor's address to reply to, and the
- * visitor gets a short note that it went.
- */
+/** "Message the owner", a line of the listing's card. */
 export function MessageOwnerButton({
   listingId,
   title,
@@ -59,13 +52,50 @@ export function MessageOwnerButton({
   title: string
   humanCheckSiteKey: string | null
 }) {
+  return (
+    <MessageRow
+      subjectId={listingId}
+      label="Message the owner"
+      sentWords="Message sent. The owner replies to you by email."
+      description={`To the people who look after ${title}. They answer you by email, and their address stays private.`}
+      reader="The owner"
+      placeholder="Do you take bookings for a group of twelve on a Saturday?"
+      humanCheckSiteKey={humanCheckSiteKey}
+      send={(typed) => messageOwner({ listingId, ...typed })}
+    />
+  )
+}
+
+type MessageWords = {
+  /** The listing or the person it is about. */
+  subjectId: string
+  /** The line of the card, and the window's title. */
+  label: string
+  description: string
+  /** Who gets it, starting a sentence: "The owner". */
+  reader: string
+  placeholder: string
+  humanCheckSiteKey: string | null
+  send: (typed: { name: string; email: string; message: string; humanCheckToken?: string }) => Promise<unknown>
+}
+
+/**
+ * A line of a listing's or a person's card, and the window behind it, for a
+ * message the site passes on by email.
+ *
+ * Only drawn when the site has it switched on and somebody holds the approved
+ * claim; the page is told yes or no and never who. The visitor writes, the
+ * site emails the reader with the visitor's address to reply to, and the
+ * visitor gets a short note that it went.
+ */
+export function MessageRow({ sentWords, ...words }: MessageWords & { sentWords: string }) {
   const [open, setOpen] = React.useState(false)
   const [sent, setSent] = React.useState(false)
 
   if (sent) {
     return (
       <p className={`${LISTING_ROW_CLASS} text-muted-foreground`}>
-        Message sent. The owner replies to you by email.
+        {sentWords}
       </p>
     )
   }
@@ -84,13 +114,11 @@ export function MessageOwnerButton({
         onClick={() => setOpen(true)}
       >
         <MailIcon className="size-4 shrink-0" aria-hidden="true" />
-        Message the owner
+        {words.label}
       </button>
-      <MessageOwnerDialog
+      <MessageDialog
         open={open}
-        listingId={listingId}
-        title={title}
-        humanCheckSiteKey={humanCheckSiteKey}
+        {...words}
         onClose={() => setOpen(false)}
         onSent={() => {
           setOpen(false)
@@ -101,18 +129,19 @@ export function MessageOwnerButton({
   )
 }
 
-function MessageOwnerDialog({
+function MessageDialog({
   open,
-  listingId,
-  title,
+  subjectId,
+  label,
+  description,
+  reader,
+  placeholder,
   humanCheckSiteKey,
+  send: pass,
   onClose,
   onSent,
-}: {
+}: MessageWords & {
   open: boolean
-  listingId: string
-  title: string
-  humanCheckSiteKey: string | null
   onClose: () => void
   onSent: () => void
 }) {
@@ -128,7 +157,7 @@ function MessageOwnerDialog({
   // Empty each time it opens, the way the claim and report windows are: a
   // message cancelled yesterday is not one to send to the owner today.
   const [openedFor, setOpenedFor] = React.useState<string | null>(null)
-  const key = open ? listingId : null
+  const key = open ? subjectId : null
   if (openedFor !== key) {
     setOpenedFor(key)
     setName("")
@@ -160,8 +189,7 @@ function MessageOwnerDialog({
         humanCheckRef.current?.reset()
         return
       }
-      await messageOwner({
-        listingId,
+      await pass({
         name,
         email,
         message,
@@ -188,11 +216,8 @@ function MessageOwnerDialog({
             {/* The listing's name sits in the line below, not in the title,
                 for the reason the report window gives: a long name ran under
                 the close button on a phone. */}
-            <DialogTitle>Message the owner</DialogTitle>
-            <DialogDescription>
-              To the people who look after {title}. They answer you by email,
-              and their address stays private.
-            </DialogDescription>
+            <DialogTitle>{label}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
 
           <DialogBody>
@@ -200,7 +225,7 @@ function MessageOwnerDialog({
               <CardHeader>
                 <CardTitle>You</CardTitle>
                 <CardDescription>
-                  The owner sees your name and replies to this address. It is
+                  {reader} sees your name and replies to this address. It is
                   never shown on the site.
                 </CardDescription>
               </CardHeader>
@@ -260,7 +285,7 @@ function MessageOwnerDialog({
                     id="owner-message-message"
                     rows={1}
                     maxLength={OWNER_MESSAGE_MAX}
-                    placeholder="Do you take bookings for a group of twelve on a Saturday?"
+                    placeholder={placeholder}
                     value={message}
                     disabled={sending}
                     aria-invalid={Boolean(problems.message)}

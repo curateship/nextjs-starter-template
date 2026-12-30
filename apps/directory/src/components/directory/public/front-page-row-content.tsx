@@ -1,6 +1,9 @@
 import { CategoryGrid } from "@/components/directory/public/category-grid"
 import { ListingGrid } from "@/components/directory/public/listing-grid"
 import { ListingMap } from "@/components/directory/public/listing-map"
+import { PersonCards } from "@/components/directory-people/public/person-cards"
+import { RoleCards } from "@/components/directory-people/public/role-cards"
+import { PersonSpotlight } from "@/components/directory-people/public/person-spotlight"
 import { EventCardGrid } from "@/components/events/public/event-card"
 import { FestivalGrid } from "@/components/events/public/festival-grid"
 import { PostGrid } from "@/components/posts/public/post-grid"
@@ -10,9 +13,11 @@ import type { AppFrontPageRowProps } from "@/lib/app-options"
 import {
   cleanFestivalsRowSettings,
   cleanListingsRowSettings,
+  cleanPeopleRowSettings,
   cleanPickedRowSettings,
   cleanPostsRowSettings,
   cleanPropertiesRowSettings,
+  cleanRolesRowSettings,
 } from "@/lib/directory/front-page-kinds"
 import type {
   CategoriesRowData,
@@ -20,8 +25,11 @@ import type {
   EventsRowData,
   FestivalsRowData,
   ListingsRowData,
+  PeopleRowData,
   PostsRowData,
   PropertiesRowData,
+  RolesRowData,
+  SpotlightRowData,
 } from "@/lib/directory/front-page-row-data"
 
 /**
@@ -147,4 +155,23 @@ export function FestivalsRowContent({ data, settings }: AppFrontPageRowProps) {
   const { columns } = cleanFestivalsRowSettings(settings)
 
   return <FestivalGrid festivals={row.festivals} columns={columns} />
+}
+
+export function PeopleRowContent({ data, settings }: AppFrontPageRowProps) {
+  if (noData(data)) return null
+  const row = data as PeopleRowData
+  const { columns } = cleanPeopleRowSettings(settings)
+
+  return <PersonCards people={row.people} style={row.style} showRole={row.showRole} columns={columns} />
+}
+
+export function SpotlightRowContent({ data }: AppFrontPageRowProps) {
+  return noData(data) ? null : <PersonSpotlight {...(data as SpotlightRowData)} />
+}
+
+export function RolesRowContent({ data, settings }: AppFrontPageRowProps) {
+  if (noData(data)) return null
+  const row = data as RolesRowData
+
+  return <RoleCards roles={row.roles} columns={cleanRolesRowSettings(settings).columns} />
 }

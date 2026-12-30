@@ -62,6 +62,12 @@ export function editRequestDecisionMessage(decision: "approve" | "reject", email
   return decisionMessage("The changes are live", decision, emailed)
 }
 
+/** The same wording for the three things a person's page waits on (task people/01). */
+export function personDecisionMessage(kind: "claim" | "suggestion" | "change", decision: "approve" | "reject", emailed: boolean): string {
+  const made = { claim: "The page is theirs now", suggestion: "They are added", change: "The changes are live" }[kind]
+  return decisionMessage(made, decision, emailed)
+}
+
 function decisionMessage(
   made: string,
   decision: "approve" | "reject",

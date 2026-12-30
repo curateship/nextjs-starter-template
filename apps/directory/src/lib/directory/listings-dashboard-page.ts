@@ -103,6 +103,11 @@ export function waitedText(at: Date | string, now: number = Date.now()): string 
   return days === 1 ? "1 day" : `${days} days`
 }
 
+/** The same wait inside a sentence: "waiting since today", "waiting 4 days". */
+export function waitingWords(at: Date | string, now: number = Date.now()): string {
+  return daysSince(at, now) === 0 ? "waiting since today" : `waiting ${waitedText(at, now)}`
+}
+
 /** Whether a wait has gone on long enough to turn the row amber. */
 export function waitedTooLong(at: Date | string, now: number = Date.now()): boolean {
   return daysSince(at, now) >= WAITING_AMBER_DAYS

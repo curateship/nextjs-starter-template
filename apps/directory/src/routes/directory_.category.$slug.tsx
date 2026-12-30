@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { PersonCards } from "@/components/directory-people/public/person-cards"
 import {
   DirectoryBreadcrumbs,
   type Crumb,
@@ -132,6 +133,7 @@ function CategoryRoute() {
     upcomingEvents,
     categoryDeals,
     moreCategoryDeals,
+    peopleHere,
   } = Route.useLoaderData()
   const events = upcomingEvents?.events ?? []
   const current = Route.useSearch()
@@ -319,9 +321,9 @@ function CategoryRoute() {
             />
           </div>
 
-          {/* A category holding only posts or events skips the "nothing here"
+          {/* A category holding only posts, events or people skips the "nothing here"
               card, which would be untrue with them right below it. */}
-          {listings.length || total || (!posts.length && !events.length) ? (
+          {listings.length || total || (!posts.length && !events.length && !peopleHere?.people.length) ? (
             <ListingGrid
               listings={listings}
               emptyMessage={
@@ -344,6 +346,24 @@ function CategoryRoute() {
           />
         </div>
       )}
+
+      {peopleHere?.people.length ? (
+        <section className="grid gap-2 md:gap-3" aria-labelledby="people">
+          <h2 id="people" className="text-lg font-semibold">
+            People in {category.name}
+          </h2>
+          <PersonCards people={peopleHere.people} style={peopleHere.style} showRole />
+          {peopleHere.total > peopleHere.people.length ? (
+            <Link
+              to="/people"
+              search={{ category: category.slug }}
+              className={`w-fit rounded-sm text-sm font-medium hover:underline ${focusRing}`}
+            >
+              All people in {category.name}
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
 
       {upcomingEvents && events.length ? (
         <section className="grid gap-2 md:gap-3" aria-labelledby="events">

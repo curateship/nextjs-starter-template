@@ -9,13 +9,14 @@ import {
 import { loadFeaturedOnSale } from "@/lib/api/directory/featured"
 import { titleHere } from "@/lib/api/directory/page-title"
 import { loadDirectoryIsOn } from "@/lib/api/directory/saves"
+import { loadMyPersonPages } from "@/lib/api/directory-people/claims"
 import { loadMyListingEvents } from "@/lib/api/events/submissions"
 import { loadMyListingJobs } from "@/lib/api/jobs/owner"
 import { loadMyListingProperties } from "@/lib/api/real-estate/owner"
 import { loadMyListingDeals } from "@/lib/api/promotions/owner"
 
 /**
- * The listings a signed-in account looks after.
+ * The listings, and the pages about a person, that a signed-in account looks after.
  *
  * A member route, not an admin one, and it answers on **every** host — which
  * matters more than it looks. The session cookie belongs to one host, and an
@@ -57,17 +58,18 @@ export const Route = createFileRoute("/_authenticated/my-listings")({
     applications: readId(search.applications),
   }),
   loader: async () => {
-    const [listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale] = await Promise.all([
+    const [listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale, people] = await Promise.all([
       loadMyListings(),
       loadMyListingEvents(),
       loadMyListingDeals(),
       loadMyListingJobs(),
       loadMyListingProperties(),
       loadFeaturedOnSale(),
+      loadMyPersonPages(),
     ])
     // Only an empty page has a use for the way to the directory.
-    const directoryOn = !listings.length && (await loadDirectoryIsOn())
-    return { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale, directoryOn }
+    const directoryOn = !listings.length && !people.pages.length && (await loadDirectoryIsOn())
+    return { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale, people, directoryOn }
   },
   head: async ({ matches }) => ({ meta: [await titleHere("My listings", matches)] }),
   component: MyListingsRoute,
@@ -75,7 +77,7 @@ export const Route = createFileRoute("/_authenticated/my-listings")({
 })
 
 function MyListingsRoute() {
-  const { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale, directoryOn } = Route.useLoaderData()
+  const { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, onSale, people, directoryOn } = Route.useLoaderData()
   return (
     <MyListings
       listings={listings}
@@ -83,6 +85,7 @@ function MyListingsRoute() {
       ownerDeals={ownerDeals}
       ownerJobs={ownerJobs}
       ownerProperties={ownerProperties}
+      people={people}
       onSale={onSale}
       directoryOn={directoryOn}
       checkout={Route.useSearch()}

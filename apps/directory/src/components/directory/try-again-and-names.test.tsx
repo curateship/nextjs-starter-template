@@ -35,6 +35,7 @@ vi.mock("@/lib/api/jobs/owner", () => ({
   loadMyApplicants: doors.loadMyApplicants,
   getOwnerJobErrorMessage: () => "It could not be read.",
 }))
+vi.mock("@/components/directory-people/people-settings-card", () => ({ PeopleSettingsCard: () => null }))
 vi.mock("@/components/real-estate/real-estate-settings-card", () => ({ RealEstateSettingsCard: () => null }))
 vi.mock("@/components/real-estate/real-estate-mail-card", () => ({ RealEstateMailCard: () => null }))
 vi.mock("@/components/real-estate/public/real-estate-compare", () => ({ useCompareList: () => ({ ids: ["p1"] }) }))
@@ -129,11 +130,12 @@ describe("a saved list", () => {
       profileUrl: "http://site.test/@sam",
       items: [],
       properties: [],
+      people: [],
     }
     await draw(<SavedListings initial={[list]} mail={[]} directoryOn />)
     await click("Delete Homes near the park")
     expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Delete "Homes near the park"?')
-    expect(text()).toContain("The listings and properties themselves are not changed.")
+    expect(text()).toContain("The listings, properties and people themselves are not changed.")
   })
 })
 
@@ -195,7 +197,7 @@ const type = (id: string, value: string) =>
 describe("a shared saved list (task polish/38, Parts 17 and 20)", () => {
   const list = {
     id: "l1", name: "Date night", isPublic: true, siteId: "s1", siteName: "Alpha", siteUrl: "http://site.test",
-    profileUrl: "http://site.test/@sam", items: [], properties: [],
+    profileUrl: "http://site.test/@sam", items: [], properties: [], people: [],
   } as SavedCollection
 
   it("says Copied once its link is on the clipboard", async () => {

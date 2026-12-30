@@ -71,8 +71,8 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `import-eatdrinktoronto.md` — the one-off command that copies one old
   Directory site into one CMS site, and the second command that loads the
   fields it left behind.
-- `sitemap-files.md` — the numbered sitemap files a site's listings, events
-  and posts come in, and what happens at the edges of them.
+- `sitemap-files.md` — the numbered sitemap files a site's listings, events,
+  jobs, posts, properties and people come in, and what happens at the edges of them.
 - `listing-problem-reports.md` — the "Report a problem" link on a listing, what
   stops it being used for spam, and the admin queue that listing and event
   reports land in.
@@ -90,7 +90,7 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `directory-search-suggestions.md` — the listings and categories the public
   search box offers as a visitor types, its keyboard, and how often it asks the
   server.
-- `home-page-rows.md` — the six kinds of row this app adds to the shell's front
+- `home-page-rows.md` — the ten kinds of row this app adds to the shell's front
   page builder, and the rules that hold for every one of them.
 - `image-fields.md` — what happens when an image field is clicked, why the
   picker opens as a window inside an editing window, and the words a screen
@@ -124,6 +124,15 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   the site's own event fields like "Age limit", cancelled and postponed
   events and the emails they send, and the view counts on Admin → Events and
   on an owner's own events.
+- `people.md`: people listed on a site, such as dentists and restaurant owners:
+  Tyler's rules for them, what a person holds, publishing, leaving the lists,
+  and what deleting, merging and copying do to them.
+- `people-dashboard.md`: Admin → People as one three-panel dashboard: its tabs,
+  Roles, the open person, and how each thing that waits is answered.
+- `people-pages.md`: what visitors see: the People page, a role's page, one
+  person's page, and every other page people show on.
+- `people-claims.md`: "Is this you?", changing your own page, Suggest a person,
+  invitations, messages, featured people and the badge.
 - `jobs.md`: each site's jobs: Tyler's rules for them, pay and the switch that
   requires it, how a job opens and closes, owners posting jobs from My
   listings, applying with no account, how a résumé stays private, the 90 days
@@ -170,10 +179,10 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   keeps and hides, the lists it leaves, why it stays in the sitemap, and how
   closing ends a featured spot with no refund.
 - `changing-many-records.md` — the Change button beside Delete on Listings,
-  Events, Posts and Promotions: which actions each screen offers and
+  Events, Posts, Promotions and People: which actions each screen offers and
   why, what "add" and "replace" do to a record's categories, how a part-done
   batch is counted and reported, and why featuring a listing is not among them.
-- `old-addresses.md` — why a renamed listing, event, post, deal or category still opens
+- `old-addresses.md` — why a renamed listing, event, post, deal, person or category still opens
   at its old address: the permanent forward, one hop, reuse, and what deleting
   does to it.
 - `the-root-address.md` — what `/` is on a site's address and on the

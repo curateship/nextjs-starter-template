@@ -47,7 +47,14 @@ export const JOB_QUESTIONS_CLOSED = "This job is not taking questions any more."
 export const JOB_QUESTION_BUSY =
   "This job has had a lot of questions in the last hour. Please try again later."
 
+/** The same form on somebody's own page, "Message Anna" (task people/01, Part 54). */
+export const PERSON_MESSAGES_CLOSED = "This person is not taking messages."
+export const PERSON_MESSAGE_BUSY =
+  "This person has had a lot of messages in the last hour. Please try again later."
+
 const VISITOR_SENTENCES = new Set([
+  PERSON_MESSAGES_CLOSED,
+  PERSON_MESSAGE_BUSY,
   JOB_QUESTIONS_CLOSED,
   JOB_QUESTION_BUSY,
   OWNER_MESSAGES_CLOSED,

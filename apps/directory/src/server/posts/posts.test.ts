@@ -208,6 +208,7 @@ describe("categories", () => {
       listings: 1,
       posts: 1,
       events: 0,
+      people: 0,
     })
   })
 

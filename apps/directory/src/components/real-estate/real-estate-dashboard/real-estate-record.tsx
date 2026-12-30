@@ -18,10 +18,14 @@ import {
   EyeOffIcon,
   FileTextIcon,
   HouseIcon,
+  ImagesIcon,
   KeyRoundIcon,
+  LayoutGridIcon,
   LinkIcon,
   ListChecksIcon,
+  ListIcon,
   MailIcon,
+  MapIcon,
   MapPinIcon,
   MessageSquareIcon,
   PawPrintIcon,
@@ -31,6 +35,7 @@ import {
   StarIcon,
   TagIcon,
   Trash2Icon,
+  TypeIcon,
   UserIcon,
   VideoIcon,
 } from "lucide-react"
@@ -57,6 +62,7 @@ import { PostedByLine } from "@/components/directory/posted-by-line"
 import {
   PropertyBoxRow,
   PropertyButton,
+  PropertyChange,
   PropertyFact,
   PropertyMenuRow,
   PropertyRows,
@@ -360,6 +366,34 @@ function PropertyLink({
   )
 }
 
+/** Each changed line's icon, the same one the property's own line has. A site's own field gets the list icon. */
+const CHANGE_ICONS: Record<string, React.ReactNode> = {
+  "For sale or for rent": <TagIcon />,
+  Title: <TypeIcon />,
+  Price: <DollarSignIcon />,
+  Units: <Building2Icon />,
+  Kind: <ShapesIcon />,
+  Bedrooms: <BedDoubleIcon />,
+  Bathrooms: <BathIcon />,
+  Size: <RulerIcon />,
+  Address: <MapPinIcon />,
+  "Exact address": <MapPinIcon />,
+  Neighbourhood: <MapIcon />,
+  "Free from": <CalendarIcon />,
+  Lease: <KeyRoundIcon />,
+  Furnished: <SofaIcon />,
+  Pets: <PawPrintIcon />,
+  "Rent includes": <ListChecksIcon />,
+  "Apply form": <ClipboardListIcon />,
+  Photos: <ImagesIcon />,
+  "Floor plans": <LayoutGridIcon />,
+  Video: <VideoIcon />,
+  "Enquiries go to": <MailIcon />,
+  Brokerage: <BriefcaseBusinessIcon />,
+  "Agent's title": <BadgeCheckIcon />,
+  "Write-up": <FileTextIcon />,
+}
+
 /** A change to an active property: who sent it, then only the lines it would move. */
 function ChangeRecord({
   record,
@@ -388,31 +422,16 @@ function ChangeRecord({
             <RecordMenu label="Change menu" actions={[deleteAction("Delete change", live.title, actions)]} />
           </>
         }
-        bodyClassName="gap-4 pt-2"
+        bodyClassName="gap-3 pt-2"
         body={
           <>
-            {record.postedBy ? (
-              <PropertyRows>
-                <PostedByLine postedBy={record.postedBy} />
-              </PropertyRows>
-            ) : null}
-            {differences.length ? (
-              differences.map((line) => (
-                <section key={line.label} className="grid gap-1 text-sm">
-                  <h3 className="text-muted-foreground">{line.label}</h3>
-                  <p className="[overflow-wrap:anywhere] whitespace-pre-line text-muted-foreground line-through">
-                    <span className="sr-only">Was: </span>
-                    {line.was}
-                  </p>
-                  <p className="[overflow-wrap:anywhere] whitespace-pre-line">
-                    <span className="sr-only">Now: </span>
-                    {line.now}
-                  </p>
-                </section>
-              ))
-            ) : (
-              <DetailNote>The property on the site already says all of this.</DetailNote>
-            )}
+            <PropertyRows>
+              <PostedByLine postedBy={record.postedBy} />
+              {differences.map((line) => (
+                <PropertyChange key={line.label} icon={CHANGE_ICONS[line.label] ?? <ListIcon />} label={line.label} was={line.was} now={line.now} />
+              ))}
+            </PropertyRows>
+            {differences.length ? null : <DetailNote>The property on the site already says all of this.</DetailNote>}
           </>
         }
         state={

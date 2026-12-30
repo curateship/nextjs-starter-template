@@ -2,8 +2,11 @@ import * as React from "react"
 
 import { CategoryPicker } from "@/components/directory/category-picker"
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { FindPerson } from "@/components/directory-people/picked-people"
+import { PersonPhoto } from "@/components/directory-people/person-photo"
 import { FindPost, PostOrderList } from "@/components/posts/post-order-list"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
@@ -14,6 +17,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
+import { loadPickedPerson, type PickedPerson } from "@/lib/api/directory-people/listing-people"
+import { loadPeopleRoles } from "@/lib/api/directory-people/roles"
 import { findPublishedPosts, loadPostRowChoices, type PostChoice } from "@/lib/api/posts/setup"
 import { loadRealEstateKinds } from "@/lib/api/real-estate/kinds"
 import { loadRealEstateNeighbourhoods } from "@/lib/api/real-estate/real-estate"
@@ -23,9 +28,14 @@ import {
   cleanDealsRowSettings,
   cleanFestivalsRowSettings,
   cleanListingsRowSettings,
+  cleanPeopleRowSettings,
   cleanPickedRowSettings,
   cleanPostsRowSettings,
   cleanPropertiesRowSettings,
+  cleanRolesRowSettings,
+  cleanSpotlightRowSettings,
+  PEOPLE_ROW_ORDER_LABELS,
+  PEOPLE_ROW_ORDERS,
   POSTS_ROW_SHOW_LABELS,
   POSTS_ROW_SHOWS,
 } from "@/lib/directory/front-page-kinds"
@@ -50,7 +60,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * The fields behind each of CMS's own front page rows, inside the shell's row
  * window.
  *
- * One file for all six, because they share the category picker, the "how many"
+ * One file for all of them, because they share the category picker, the "how many"
  * box and the loading of this site's categories. The shell hands each panel the
  * row's saved fields and takes back a whole new set, so nothing here knows how
  * the row is stored.
@@ -799,5 +809,155 @@ export function FestivalsRowPanel({
         onChange={(columns) => onChange({ ...row, columns })}
       />
     </>
+  )
+}
+
+/** The site's roles for the People row's box, loaded once per window. */
+function usePeopleRoles() {
+  const [roles, setRoles] = React.useState<{ id: string; name: string }[]>([])
+
+  React.useEffect(() => {
+    let alive = true
+    void loadPeopleRoles()
+      .then((loaded) => {
+        if (alive) setRoles(loaded.map(({ id, pluralName }) => ({ id, name: pluralName })))
+      })
+      .catch(() => showErrorToast("The roles could not be loaded."))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  return roles
+}
+
+/** A row of people (task people/01, Part 46): one role or every role, an order, how many, and how many on a line. */
+export function PeopleRowPanel({ settings, disabled, onChange }: AppFrontPageRowEditorProps) {
+  const roles = usePeopleRoles()
+  const row = cleanPeopleRowSettings(settings)
+
+  return (
+    <>
+      <PickField
+        id="front-page-row-people-role"
+        label="Role"
+        hint="A row whose role has nobody published in it is left off the page."
+        value={row.roleId}
+        options={roles}
+        everyLabel="Every role"
+        disabled={disabled}
+        onChange={(roleId) => onChange({ ...row, roleId })}
+      />
+      <PickField
+        id="front-page-row-people-order"
+        label="Order"
+        value={row.order}
+        options={PEOPLE_ROW_ORDERS.map((order) => ({ id: order, name: PEOPLE_ROW_ORDER_LABELS[order] }))}
+        disabled={disabled}
+        onChange={(order) => onChange(cleanPeopleRowSettings({ ...row, order }))}
+      />
+      <CountField
+        id="front-page-row-people-count"
+        value={row.count}
+        disabled={disabled}
+        hint={`At most this many people, between ${DIRECTORY_FRONT_PAGE_COUNT_MIN} and ${DIRECTORY_FRONT_PAGE_COUNT_MAX}.`}
+        onChange={(count) => onChange({ ...row, count })}
+      />
+      <ColumnsField
+        id="front-page-row-people-columns"
+        value={row.columns}
+        disabled={disabled}
+        onChange={(columns) => onChange({ ...row, columns })}
+      />
+    </>
+  )
+}
+
+/** Who the picked person is, read once per window. "gone" was deleted since. */
+function usePickedPerson(personId: string | null) {
+  const [first] = React.useState(personId)
+  const [person, setPerson] = React.useState<PickedPerson | "gone" | null>(null)
+
+  React.useEffect(() => {
+    if (!first) return
+    let alive = true
+    void loadPickedPerson(first)
+      .then((loaded) => {
+        // Anybody picked before the answer arrived stays.
+        if (alive) setPerson((now) => now ?? loaded ?? "gone")
+      })
+      .catch(() => showErrorToast("The person could not be loaded."))
+    return () => {
+      alive = false
+    }
+  }, [first])
+
+  return [person, setPerson] as const
+}
+
+/** The Spotlight row (Part 47): somebody picked, or nobody, and then it changes by itself every Monday. */
+export function SpotlightRowPanel({ settings, disabled, onChange }: AppFrontPageRowEditorProps) {
+  const row = cleanSpotlightRowSettings(settings)
+  const [person, setPerson] = usePickedPerson(row.personId)
+  const [finding, setFinding] = React.useState(false)
+
+  return (
+    <div className="grid gap-2">
+      <FieldLabel
+        htmlFor="front-page-row-spotlight-person"
+        hint="With nobody picked it changes every Monday, among people with a photo and a write-up."
+      >
+        Person
+      </FieldLabel>
+      {row.personId === null ? (
+        <p className="text-sm text-muted-foreground">Nobody is picked, so it changes every Monday.</p>
+      ) : person && person !== "gone" ? (
+        <div className="flex items-center gap-3">
+          <PersonPhoto person={person} color={person.color ?? undefined} sizes="32px" className="size-8 rounded-full text-xs" />
+          <div className="grid min-w-0">
+            <p className="truncate text-sm font-medium">{person.name}</p>
+            {person.status === "published" ? null : (
+              <p className="text-xs text-amber-700 dark:text-amber-300">Not on the lists, so the row changes every Monday</p>
+            )}
+          </div>
+        </div>
+      ) : person === "gone" ? (
+        <p className="text-sm text-amber-700 dark:text-amber-300">They were deleted, so the row changes every Monday.</p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <FindPerson
+          id="front-page-row-spotlight-person"
+          add={row.personId ? "Pick somebody else" : "Pick a person"}
+          open={finding}
+          onOpenChange={setFinding}
+          busy={disabled}
+          picked={row.personId ? [row.personId] : []}
+          publishedOnly
+          onPick={(picked) => {
+            setPerson(picked)
+            onChange({ personId: picked.id })
+          }}
+        />
+        {row.personId ? (
+          <Button type="button" variant="outline" disabled={disabled} onClick={() => onChange({ personId: null })}>
+            Change every Monday
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/** Role cards (Part 48): every role with somebody in it, so only how many on a line. */
+export function RolesRowPanel({ settings, disabled, onChange }: AppFrontPageRowEditorProps) {
+  const row = cleanRolesRowSettings(settings)
+
+  return (
+    <ColumnsField
+      id="front-page-row-roles-columns"
+      value={row.columns}
+      disabled={disabled}
+      onChange={(columns) => onChange({ ...row, columns })}
+    />
   )
 }

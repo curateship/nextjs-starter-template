@@ -13,6 +13,8 @@ import type {
   DirectoryDealFilter,
   DirectoryView,
 } from "@/lib/directory/listing-map"
+import type { ListingTypeColor } from "@/lib/directory/listing-types"
+import type { PhotoFocus } from "@/lib/directory-people/person-fields"
 
 /** How a visitor may order the list. The first one is the default. */
 export const DIRECTORY_SORTS = ["order", "newest", "title", "distance"] as const
@@ -243,20 +245,36 @@ export const DIRECTORY_SUGGESTION_EVENT_LIMIT = 3
 export const DIRECTORY_SUGGESTION_FESTIVAL_LIMIT = 3
 export const DIRECTORY_SUGGESTION_JOB_LIMIT = 3
 export const DIRECTORY_SUGGESTION_PROPERTY_LIMIT = 3
+export const DIRECTORY_SUGGESTION_PEOPLE_LIMIT = 3
 
-/** One row under the search box: a listing, a category page, an event, a festival, a post, an open job or an active property. */
+/** One row under the search box: a listing, a category page, an event, a festival, a post, an open job, an active property or a person. */
 export type DirectorySuggestion = {
-  kind: "listing" | "category" | "event" | "festival" | "post" | "job" | "property"
+  kind: "listing" | "category" | "event" | "festival" | "post" | "job" | "property" | "person"
   title: string
   slug: string
   /** An event's first day, "2026-09-26", shown beside its title. */
   startDate?: string
   /** A festival's days, "Jul 3 to 5", shown beside its title. */
   dates?: string
+  /** "Dr. Anna Lee works here", for a listing found by who is there. */
+  worksHere?: string
+  /** A person's main role, shown beside their name. */
+  role?: string
+  /** A person's photo, or what their initials are made of. */
+  face?: PersonSuggestion["face"]
+}
+
+export type PersonSuggestion = {
+  title: string
+  slug: string
+  role: string
+  face: { firstName: string; lastName: string; photo: string; photoFocus: PhotoFocus; color: ListingTypeColor | null }
 }
 
 export type DirectorySuggestions = {
-  listings: Array<{ title: string; slug: string }>
+  listings: Array<{ title: string; slug: string; worksHere?: string }>
+  /** Listed people, matched on their names. Left out while the People page is closed to the visitor. */
+  people?: PersonSuggestion[]
   categories: Array<{ title: string; slug: string }>
   /** Events not over yet, soonest first. */
   events: Array<{ title: string; slug: string; startDate: string }>
@@ -271,7 +289,7 @@ export type DirectorySuggestions = {
 }
 
 /**
- * Categories first, then listings, then events, then festivals, then posts,
+ * Categories first, then listings, then people, then events, then festivals, then posts,
  * then jobs, then properties.
  *
  * A category is a whole page of results and a listing is one shop, so somebody
@@ -285,6 +303,7 @@ export function directorySuggestionRows(
   return [
     ...answer.categories.map((row) => ({ kind: "category" as const, ...row })),
     ...answer.listings.map((row) => ({ kind: "listing" as const, ...row })),
+    ...(answer.people ?? []).map((row) => ({ kind: "person" as const, ...row })),
     ...answer.events.map((row) => ({ kind: "event" as const, ...row })),
     ...answer.festivals.map((row) => ({ kind: "festival" as const, ...row })),
     ...(answer.posts ?? []).map((row) => ({ kind: "post" as const, ...row })),
