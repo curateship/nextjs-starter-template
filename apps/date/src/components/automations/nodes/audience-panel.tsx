@@ -92,7 +92,7 @@ export default function AudienceFields({
     onChange({ ...node, settings: { ...node.settings, ...settings } })
 
   return (
-    <InspectorCard icon={<SlidersHorizontalIcon />} title="Settings">
+    <InspectorCard icon={<SlidersHorizontalIcon />} title="Details">
       <div className="grid gap-1.5">
         <FieldLabel
           htmlFor={`audience-${node.id}-kind`}

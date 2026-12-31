@@ -1,90 +1,67 @@
 import * as React from "react"
-import { CalendarClockIcon, ChevronDownIcon, SunriseIcon } from "lucide-react"
+import { CalendarClockIcon, SunriseIcon } from "lucide-react"
 
+import { DropdownView } from "@/components/shared/dropdown-view"
+import type { ActionView } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatSendAt, mondayMorning, pickedMoment, tomorrowMorning } from "@/lib/crm/send-later"
+import { dropdownRow } from "@/lib/layout/dropdown-look"
+import { focusRingInset } from "@/lib/layout/focus-ring"
+import { onSingleClick } from "@/lib/on-single-click"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /**
- * The small arrow beside Send (CRM task 38, part 6): Tomorrow morning, Monday
- * morning, or Pick a time. Each hands back the exact moment, worked out in
- * the person's own clock.
+ * What the footer's Send later button drops (CRM task 38, part 6; Tyler, 30
+ * Dec 2026: "the send later should be its own button"): Tomorrow morning,
+ * Monday morning, or Pick a time, which opens in the same box. Each hands back
+ * the exact moment, worked out in the person's own clock.
  */
-export function SendLaterButton({
-  disabled,
-  mayOpen,
-  onPick,
-}: {
-  disabled: boolean
-  /** Asked as the menu opens. False keeps it shut, and the asker says why. */
-  mayOpen: () => boolean
-  onPick: (sendAt: Date) => void
-}) {
-  const [choosing, setChoosing] = React.useState(false)
+export function SendLaterView({ back, onLeave, onClose, onPick }: ActionView & { onPick: (sendAt: Date) => void }) {
   const [picking, setPicking] = React.useState(false)
-  const from = new Date()
-  const tomorrow = tomorrowMorning(from)
-  const monday = mondayMorning(from)
-
+  const [from] = React.useState(() => new Date())
+  const pick = (sendAt: Date) => {
+    onClose()
+    onPick(sendAt)
+  }
+  if (picking) {
+    return (
+      <DropdownView key="time" title="Pick a time" onLeave={() => setPicking(false)}>
+        <PickTimeForm submitLabel="Schedule" onPick={pick} />
+      </DropdownView>
+    )
+  }
+  const mornings = [
+    { label: "Tomorrow morning", at: tomorrowMorning(from) },
+    { label: "Monday morning", at: mondayMorning(from) },
+  ]
   return (
-    <Popover open={picking} onOpenChange={setPicking}>
-      <PopoverAnchor asChild>
-        <span className="inline-flex">
-          <DropdownMenu modal={false} open={choosing} onOpenChange={(next) => setChoosing(next && mayOpen())}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" size="icon-sm" variant="outline" disabled={disabled} aria-label="Send later">
-                    <ChevronDownIcon className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Send later</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end" side="top" className="w-60">
-              <DropdownMenuItem onSelect={() => onPick(tomorrow)}>
-                <SunriseIcon className="size-4" />
-                Tomorrow morning
-                <span className="ml-auto text-xs text-muted-foreground">{formatSendAt(tomorrow, from)}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onPick(monday)}>
-                <SunriseIcon className="size-4" />
-                Monday morning
-                <span className="ml-auto text-xs text-muted-foreground">{formatSendAt(monday, from)}</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setPicking(true)}>
-                <CalendarClockIcon className="size-4" />
-                Pick a time…
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </span>
-      </PopoverAnchor>
-      <PopoverContent align="end" side="top" className="w-72 p-3">
-        <PickTimeForm
-          submitLabel="Schedule"
-          onPick={(sendAt) => {
-            setPicking(false)
-            onPick(sendAt)
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <DropdownView key="list" title="Send later" back={back} flush onLeave={onLeave}>
+      <div className="grid p-1.5">
+        {mornings.map(({ label, at }) => (
+          <button key={label} type="button" className={ROW} onClick={onSingleClick(() => pick(at))}>
+            <SunriseIcon />
+            {label}
+            <span className="ml-auto text-xs text-muted-foreground">{formatSendAt(at, from)}</span>
+          </button>
+        ))}
+        <button type="button" className={ROW} onClick={() => setPicking(true)}>
+          <CalendarClockIcon />
+          Pick a time
+        </button>
+      </div>
+    </DropdownView>
   )
 }
+
+const ROW = cn(
+  dropdownRow,
+  "[&_svg]:size-4 [&_svg]:text-muted-foreground",
+  focusRingInset
+)
 
 /**
  * A day and a time, then the button. Send later's Pick a time, and a

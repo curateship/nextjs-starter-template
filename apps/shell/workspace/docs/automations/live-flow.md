@@ -129,7 +129,7 @@ the tab is hidden. Test runs never count.
   narrows the totals in every card: passed, failed, sent, opened, clicked,
   let in, finished and dropped out. It never narrows the numbers
   about now: who is in the flow, held, waiting, or next in line.
-- **One card per step, a section with a heading that folds (30 Dec 2026), in the order the steps run.** Each says how many are
+- **One card per step, in the order the steps run.** Each says how many are
   on it now, how many passed, how many failed, and the newest failure in its
   own words.
 - **Pressing a step on the canvas** scrolls the panel to that step's card and

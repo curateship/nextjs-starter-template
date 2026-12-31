@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { blockAndCloseThread, ConversationRecord } from "@/components/crm/conversation-record"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { OutboxEmailPanel } from "@/components/crm/outbox-panels"
@@ -8,7 +9,6 @@ import {
   type InboxFilters,
   type InboxRowActions,
 } from "@/components/crm/inbox-list-panel"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   getCrmErrorMessage,
   loadInbox,
@@ -21,6 +21,7 @@ import {
   type InboxThread,
   type ManyThreadsResult,
 } from "@/lib/api/crm/inbox"
+import { getLeadErrorMessage, saveLead } from "@/lib/api/crm/leads"
 import type { DevOutboxItem } from "@/lib/api/email/dev-outbox"
 import { CRM_MAX_THREADS_PER_PRESS } from "@/lib/crm/crm"
 import { useReplyStore } from "@/components/crm/reply-store"
@@ -317,7 +318,35 @@ export function CrmWorkspace({
     }
   }
 
+  // A status, tags or follow-up day changed in the list shows at once, on every
+  // conversation with that person, and goes back if the save is refused. The
+  // list is read again only while it is on its first page: reading it drops the
+  // rows Load more brought, and the row just changed could be one of them.
+  const changeLead = async (
+    thread: InboxThread,
+    changed: Partial<Pick<InboxThread, "leadStage" | "tags" | "follow_up_at">>,
+    write?: () => Promise<unknown>
+  ) => {
+    const draw = (fields: typeof changed) =>
+      setThreads((current) => current.map((row) => (row.leadId === thread.leadId ? { ...row, ...fields } : row)))
+    draw(changed)
+    try {
+      await write?.()
+    } catch (error) {
+      draw({ leadStage: thread.leadStage, tags: thread.tags, follow_up_at: thread.follow_up_at })
+      showErrorToast(getLeadErrorMessage(error))
+      return
+    }
+    if (openRow?.leadId === thread.leadId) reloadThread()
+    if (threads.length <= page.threads.length) onReloadInbox()
+  }
+
   const rowActions: InboxRowActions = {
+    onStage: (thread, leadStage) =>
+      changeLead(thread, { leadStage }, () => saveLead({ leadId: thread.leadId, stage: leadStage })),
+    onTags: (thread, tags) => void changeLead(thread, { tags }),
+    onFollowUp: (thread, day) =>
+      changeLead(thread, { follow_up_at: day }, () => saveLead({ leadId: thread.leadId, followUpAt: day })),
     onSave: (thread, saved) => void changeSaved(thread.id, saved),
     onRobot: (thread, robot) => void changeRobot(thread.id, robot),
     onMarkUnread: (thread) => void markUnread(thread.id),
@@ -427,7 +456,7 @@ export function CrmWorkspace({
     },
     windows: (
       <>
-      <ConfirmDialog
+      <QuestionDropdown
         open={markAllAsk}
         onOpenChange={(open) => (open ? undefined : setMarkAllAsk(false))}
         destructive={false}
@@ -437,12 +466,12 @@ export function CrmWorkspace({
         loading={markingAll}
         onConfirm={() => void markAllRead()}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={blockAsk !== null}
         onOpenChange={(open) => (open ? undefined : setBlockAsk(null))}
         destructive={false}
         title="Block mail from this address?"
-        description={`Mail from ${blockAsk?.leadEmail ?? "this address"} stops reaching the inbox and this conversation closes. Nothing is deleted: every message is still recorded, and Settings → Email → Blocked senders unblocks the address in one press.`}
+        description={`Mail from ${blockAsk?.leadEmail ?? "this address"} stops reaching the inbox and this conversation closes. Nothing is deleted: every message is still recorded, and Settings → Email → Blocked senders unblocks the address in one click.`}
         confirmLabel="Block the address"
         loading={blockingRow}
         onConfirm={() => {

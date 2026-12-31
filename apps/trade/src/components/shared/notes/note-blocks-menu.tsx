@@ -4,6 +4,7 @@ import { createPortal } from "react-dom"
 import { BLOCK_GROUP_LABEL, type BlockGroup } from "@/components/shared/notes/note-block-nodes"
 import type { SlashList } from "@/components/shared/notes/use-note-blocks"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { dropdownRow } from "@/lib/layout/dropdown-look"
 import { cn } from "@/lib/utils"
 
 const BLOCK_GROUPS: BlockGroup[] = ["basic", "advanced"]
@@ -43,7 +44,7 @@ export function NoteBlocksMenu({
           <PopoverContent
             align="start"
             aria-label="Blocks"
-            className="w-max min-w-56 gap-0 p-2 text-[13px]"
+            className="w-max min-w-56 gap-0 p-1"
             onOpenAutoFocus={(event) => event.preventDefault()}
             onCloseAutoFocus={(event) => event.preventDefault()}
             // The cursor lives in the note, outside the list, so focus there isn't leaving it. Leaving the
@@ -62,8 +63,8 @@ export function NoteBlocksMenu({
                 return (
                   <div key={group} role="group" aria-labelledby={headingId} className="grid">
                     {/* One line between the groups, edge to edge across the list. */}
-                    {shownBefore ? <div aria-hidden className="-mx-2 my-1.5 border-t" /> : null}
-                    <div id={headingId} className="px-2.5 pt-0.5 pb-1 text-xs font-medium text-muted-foreground">
+                    {shownBefore ? <div aria-hidden className="-mx-1 my-1 border-t" /> : null}
+                    <div id={headingId} className="px-1.5 py-1 text-xs font-medium text-muted-foreground">
                       {labels[group] ?? BLOCK_GROUP_LABEL[group]}
                     </div>
                     {inGroup.map(({ item, index }) => {
@@ -75,7 +76,7 @@ export function NoteBlocksMenu({
                           role="option"
                           aria-selected={index === active}
                           className={cn(
-                            "flex min-h-8 items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-accent",
+                            dropdownRow,
                             index === active && "bg-accent"
                           )}
                           // Pressing the list must not take the cursor out of the note.

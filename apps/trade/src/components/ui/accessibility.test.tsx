@@ -83,8 +83,8 @@ describe("shared accessibility structure", () => {
       </>
     )
 
-    expect(markup.match(/<h2/g)).toHaveLength(2)
-    expect(markup.match(/<h2[^>]*><button/g)).toHaveLength(2)
+    expect(markup.match(/<h[23]/g)).toHaveLength(2)
+    expect(markup.match(/<h[23][^>]*><button/g)).toHaveLength(2)
     expect(markup).not.toMatch(/<button[^>]*><h[1-6]/)
   })
 

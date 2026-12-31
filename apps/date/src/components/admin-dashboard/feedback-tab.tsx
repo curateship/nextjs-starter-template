@@ -3,8 +3,8 @@ import { useRouter } from "@tanstack/react-router"
 import { GitMergeIcon, MessageSquareIcon, PlusIcon, SettingsIcon, ThumbsUpIcon, Trash2Icon } from "lucide-react"
 
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
-import { FeedbackThreadPanel } from "@/components/admin-dashboard/feedback-thread-panel"
-import { EditFeedbackModal, MergeFeedbackDialog } from "@/components/admin-dashboard/feedback-windows"
+import { deleteFeedbackQuestion, FeedbackThreadPanel } from "@/components/admin-dashboard/feedback-thread-panel"
+import { FeedbackSettingsView, MergeFeedbackView } from "@/components/admin-dashboard/feedback-windows"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, Dot, OpenBar } from "@/components/crm/crm-table"
@@ -12,10 +12,11 @@ import { useShellRuntime } from "@/components/shell/shell-layout"
 import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
+import { ChoiceCell } from "@/components/shared/table-cells"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { QuestionDropdown, ViewDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
 import type { AdminFeedbackSearch, AdminSearch, FeedbackSortColumn } from "@/lib/admin-dashboard/admin-search"
@@ -25,14 +26,16 @@ import {
   getFeedbackErrorMessage,
   type FeedbackItem,
   type listFeedback,
+  updateFeedback,
 } from "@/lib/api/feedback"
 import { FEEDBACK_STATUSES, feedbackStatusLabels, type FeedbackStatus } from "@/lib/feedback/feedback-status"
 import { feedbackTagLabels } from "@/lib/feedback/feedback-tags"
-import { feedbackTypeLabels } from "@/lib/feedback/feedback-type"
+import { FEEDBACK_TYPES, feedbackTypeLabels } from "@/lib/feedback/feedback-type"
 import { formatRelativeTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useRowSaves } from "@/lib/hooks/use-row-saves"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
@@ -40,6 +43,9 @@ import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/lis
 
 /** What the route's loader read for the Feedback tab: every item on the board. */
 export type FeedbackLoaded = Awaited<ReturnType<typeof listFeedback>>
+
+const TYPE_CHOICES = FEEDBACK_TYPES.map((type) => ({ value: type, label: feedbackTypeLabels[type] }))
+const STATUS_CHOICES = FEEDBACK_STATUSES.map((status) => ({ value: status, label: feedbackStatusLabels[status] }))
 
 /** A row's dot, in Project's palette: amber waiting, violet planned, blue under way, green done. */
 const STATUS_DOT: Record<FeedbackStatus, string> = {
@@ -152,6 +158,16 @@ export function FeedbackTab({
 
   const replace = (updated: FeedbackItem) =>
     setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+  /** A cell changed in the table: saved at once, with the rest as it was. */
+  const [runChange] = useAsyncAction(getFeedbackErrorMessage)
+  const saveRow = useRowSaves<Pick<FeedbackItem, "type" | "status">>()
+  const change = (item: FeedbackItem, changed: Partial<Pick<FeedbackItem, "type" | "status">>) =>
+    runChange(() =>
+      saveRow(item.id, changed, async (all) => {
+        const { type, status, tags, message } = { ...item, ...all }
+        replace(await updateFeedback({ feedbackId: item.id, type, status, tags, message }))
+      })
+    )
   /** Takes them off the board; an open one leaves the panel for the first row. */
   const removed = (ids: string[]) => {
     const gone = new Set(ids)
@@ -160,14 +176,18 @@ export function FeedbackTab({
     if (listSearch.open && gone.has(listSearch.open)) setListSearch({ open: undefined })
   }
 
-  const removeOne = () => {
-    if (!deleteTarget) return
-    const target = deleteTarget
-    void runDelete(async () => {
-      await deleteFeedback(target.id)
-      removed([target.id])
-      setDeleteTarget(null)
-    })
+  const removeOne = async (target: FeedbackItem) => {
+    await deleteFeedback(target.id)
+    setDeleteTarget(null)
+    removed([target.id])
+  }
+  const merged = (sourceId: string, target: FeedbackItem) => {
+    const wasOpen = openId === sourceId
+    setItems((current) =>
+      current.filter((item) => item.id !== sourceId).map((item) => (item.id === target.id ? target : item))
+    )
+    // The duplicate is gone; the thread that kept everything opens in its place.
+    if (wasOpen) setListSearch({ open: target.id })
   }
 
   const removeTicked = () =>
@@ -193,7 +213,7 @@ export function FeedbackTab({
 
   const rowMenuItems = (item: FeedbackItem): RowMenuItem[] => [
     { label: "Feedback settings", icon: <SettingsIcon className="size-4" />, onSelect: () => setEditing(item) },
-    { label: "Merge into another item", icon: <GitMergeIcon className="size-4" />, onSelect: () => setMerging(item) },
+    { label: "Merge into another", icon: <GitMergeIcon className="size-4" />, onSelect: () => setMerging(item) },
     {
       label: "Delete feedback",
       icon: <Trash2Icon className="size-4" />,
@@ -347,7 +367,14 @@ export function FeedbackTab({
               </TableCell>
               <TableCell column="preview">
                 <span className="flex items-center gap-1 whitespace-nowrap">
-                  <Chip>{feedbackTypeLabels[item.type]}</Chip>
+                  <ChoiceCell
+                    label={`Type of ${quoteOneLine(item.message)}: ${feedbackTypeLabels[item.type]}`}
+                    value={item.type}
+                    options={TYPE_CHOICES}
+                    onPick={(type) => change(item, { type })}
+                  >
+                    {(type) => <Chip>{feedbackTypeLabels[type]}</Chip>}
+                  </ChoiceCell>
                   {item.tags.map((tag) => (
                     <Chip key={tag} muted className="hidden @2xl:inline-flex">
                       {feedbackTagLabels[tag]}
@@ -356,7 +383,14 @@ export function FeedbackTab({
                 </span>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                <Chip muted>{feedbackStatusLabels[item.status]}</Chip>
+                <ChoiceCell
+                  label={`Status of ${quoteOneLine(item.message)}: ${feedbackStatusLabels[item.status]}`}
+                  value={item.status}
+                  options={STATUS_CHOICES}
+                  onPick={(status) => change(item, { status })}
+                >
+                  {(status) => <Chip muted>{feedbackStatusLabels[status]}</Chip>}
+                </ChoiceCell>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @5xl:table-cell">
                 <span className="block max-w-48 truncate text-muted-foreground">{item.author_name}</span>
@@ -412,9 +446,10 @@ export function FeedbackTab({
           key={openId ?? "none"}
           feedback={openFeedback}
           openId={openId}
-          onSettings={setEditing}
-          onMerge={setMerging}
-          onDelete={setDeleteTarget}
+          candidates={items}
+          onUpdated={replace}
+          onMerged={merged}
+          onDelete={removeOne}
           onRepliesChange={(feedbackId, change) =>
             setItems((current) =>
               current.map((item) =>
@@ -429,48 +464,37 @@ export function FeedbackTab({
     openId,
     windows: (
       <>
-        <EditFeedbackModal
-          key={editing?.id ?? "closed-feedback"}
-          feedback={editing}
-          open={editing !== null}
-          onOpenChange={(open) => {
-            if (!open) setEditing(null)
-          }}
-          onUpdated={replace}
-          onDeleted={(feedbackId) => removed([feedbackId])}
-        />
-        <MergeFeedbackDialog
-          feedback={merging}
-          candidates={items}
-          open={merging !== null}
-          onOpenChange={(open) => {
-            if (!open) setMerging(null)
-          }}
-          onMerged={(sourceId, target) => {
-            const wasOpen = listSearch.open === sourceId
-            setItems((current) =>
-              current.filter((item) => item.id !== sourceId).map((item) => (item.id === target.id ? target : item))
-            )
-            // The duplicate is gone; the thread that kept everything opens in its place.
-            if (wasOpen) setListSearch({ open: target.id })
-          }}
-        />
-        <ConfirmDialog
+        {editing ? (
+          <ViewDropdown
+            key={editing.id}
+            label="Feedback settings"
+            onClose={() => setEditing(null)}
+            view={(dropdown) => <FeedbackSettingsView {...dropdown} feedback={editing} onUpdated={replace} />}
+          />
+        ) : null}
+        {merging ? (
+          <ViewDropdown
+            key={merging.id}
+            label="Merge into another item"
+            onClose={() => setMerging(null)}
+            view={(dropdown) => (
+              <MergeFeedbackView {...dropdown} feedback={merging} candidates={items} onMerged={merged} />
+            )}
+          />
+        ) : null}
+        <QuestionDropdown
           open={deleteTarget !== null}
           onOpenChange={(open) => {
             if (!open) setDeleteTarget(null)
           }}
-          title="Delete this feedback item?"
-          description={
-            closingDeleteTarget
-              ? `${quoteOneLine(closingDeleteTarget.message)} goes, along with its replies and votes. ${closingDeleteTarget.author_name} is not told. This cannot be undone.`
-              : null
-          }
-          confirmLabel="Delete item"
+          {...deleteFeedbackQuestion(deleteTarget ?? closingDeleteTarget)}
           loading={deleting}
-          onConfirm={removeOne}
+          onConfirm={() => {
+            const target = deleteTarget
+            if (target) void runDelete(() => removeOne(target))
+          }}
         />
-        <ConfirmDialog
+        <QuestionDropdown
           open={massDeleteOpen}
           onOpenChange={setMassDeleteOpen}
           title={`Delete ${tickedCount} feedback ${plural(tickedCount, "item", "items")}?`}

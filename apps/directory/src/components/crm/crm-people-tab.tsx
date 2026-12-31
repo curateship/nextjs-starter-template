@@ -1,12 +1,12 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { ContactPanel } from "@/components/broadcasts/contact-panel"
 import { SegmentDialog } from "@/components/broadcasts/segment-dialog"
 import { useHandSegmentActions, type CrmFrame } from "@/components/crm/crm-frame"
 import { CrmPeopleList } from "@/components/crm/crm-people-list"
 import type { ViewChoice } from "@/components/shared/view-menu"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   contactFilterOptions,
   getContactErrorMessage,
@@ -111,7 +111,8 @@ export function CrmPeopleTab({
 
   const refresh = React.useCallback(async () => {
     try {
-      await router.invalidate()
+      // `sync` waits for the new rows, so a pick never flashes back to its old value.
+      await router.invalidate({ sync: true })
       setRefreshes((count) => count + 1)
       dismissErrorToast()
     } catch (error) {
@@ -318,7 +319,7 @@ export function CrmPeopleTab({
             }
           }}
         />
-        <ConfirmDialog
+        <QuestionDropdown
           open={deleteTarget !== null}
           onOpenChange={(open) => {
             if (!open) setDeleteTarget(null)

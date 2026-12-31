@@ -1,4 +1,5 @@
 import {
+  MailIcon,
   SettingsIcon,
 } from "lucide-react"
 
@@ -22,7 +23,7 @@ export default function SendEmailFields({
   const parsed = sendEmailDraftSettingsSchema.safeParse(node.settings)
 
   return (
-    <InspectorCard title="Details">
+    <InspectorCard icon={<MailIcon />} title="Details">
       {parsed.success ? (
         <>
           <div className="grid gap-1">

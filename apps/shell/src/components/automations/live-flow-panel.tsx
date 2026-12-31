@@ -1,5 +1,6 @@
 import * as React from "react"
 import {
+  ActivityIcon,
   CalendarRangeIcon,
   CheckIcon,
   CircleAlertIcon,
@@ -12,12 +13,12 @@ import {
   WorkflowIcon,
 } from "lucide-react"
 
+import { AutomationNodeIcon } from "@/components/automations/automation-node-icon"
 import { EmptyRow } from "@/components/shared/feed-card"
 import { InspectorNote } from "@/components/automations/inspector-card"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
-import { RecordSection } from "@/components/shared/record-details"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -29,12 +30,14 @@ import {
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { LIVE_FLOW_PERIODS, type LiveFlowPeriod } from "@/components/automations/use-live-flow-report"
+import { PanelCard } from "@/components/shared/panel-card"
 import type {
   LiveFlowActivityKind,
   LiveFlowEmailRow,
   LiveFlowReport,
   LiveFlowStep,
 } from "@/lib/api/automations/live-flow"
+import { automationNodeIcon } from "@/lib/automations/node-registry"
 import { waitNode } from "@/lib/automations/nodes/wait"
 import { formatClockTime, formatDateTime, formatShortTimeAgo } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -652,13 +655,16 @@ function StepCard({
   focused: boolean
   withActivity: boolean
 }) {
+  const icon = automationNodeIcon({ id: step.nodeId, kind: step.kind, x: 0, y: 0, settings: {} })
   return (
-    <RecordSection
+    <PanelCard
       id={`live-step-${step.nodeId}`}
+      icon={<AutomationNodeIcon icon={icon} />}
       storageId={`automation-live-${step.kind}`}
       title={step.name}
-      action={<DripBadge step={step} />}
+      badge={<DripBadge step={step} />}
       openWhen={focused}
+      className="scroll-mt-3"
     >
       {withActivity ? (
         <CardTabs
@@ -674,19 +680,19 @@ function StepCard({
       ) : (
         <StepBody step={step} report={report} />
       )}
-    </RecordSection>
+    </PanelCard>
   )
 }
 
 /** Activity, with who dropped out on top, for a flow with no Send sequence step to hold them. */
 function ActivityCard({ report }: { report: LiveFlowReport }) {
   return (
-    <RecordSection storageId="automation-live-recent" title="Activity">
+    <PanelCard icon={<ActivityIcon />} storageId="automation-live-recent" title="Activity">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <DroppedOutLine report={report} />
         <ActivityList report={report} />
       </div>
-    </RecordSection>
+    </PanelCard>
   )
 }
 

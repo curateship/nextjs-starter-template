@@ -15,30 +15,35 @@ import {
   DashboardToolbarSearch,
 } from "@/components/shared/dashboard-toolbar"
 import { WorkspaceFormDialog } from "@/components/shared/workspace-form-dialog"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   SelectAllTableHead,
   SortableTableHeader,
   type SortableColumn,
 } from "@/components/shared/sortable-table-header"
+import { BoxCell, ChoiceCell } from "@/components/shared/table-cells"
+import { TextBox } from "@/components/shared/property-text-row"
 import { TableCell, TableHead, TableRow } from "@/components/ui/table"
-import type { WorkspaceStatus } from "@/lib/workspaces/status"
+import { WORKSPACE_STATUSES, type WorkspaceStatus } from "@/lib/workspaces/status"
 import {
   deleteWorkspace,
   deleteWorkspaces,
   getWorkspaceErrorMessage,
+  updateWorkspace,
+  type WorkspaceAddressInput,
   type WorkspaceItem,
   type WorkspaceCopyChoice,
 } from "@/lib/api/people/workspaces"
 import { plural } from "@/lib/format/plural"
 import { renderShellIcon } from "@/lib/custom-shell"
-import { workspaceListedAddress } from "@/lib/workspaces/addresses"
+import { customDomainProblem, subdomainProblem, workspaceListedAddress } from "@/lib/workspaces/addresses"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useRowSaves } from "@/lib/hooks/use-row-saves"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useClientPage } from "@/lib/hooks/use-client-page"
 import { useSelection } from "@/lib/hooks/use-selection"
@@ -78,6 +83,12 @@ const STATUS_ORDER: Record<WorkspaceStatus, number> = {
   active: 0,
   draft: 1,
   inactive: 2,
+}
+
+/** Says why a typed address can't be used. True when it can't. */
+function refused(problem: string | null | undefined) {
+  if (problem) showErrorToast(problem)
+  return Boolean(problem)
 }
 
 export function WorkspacesDashboard({
@@ -222,6 +233,22 @@ export function WorkspacesDashboard({
     })
   }
 
+  /** A cell changed in the table: its address or status, saved with the rest as it was. */
+  const saveRow = useRowSaves<WorkspaceAddressInput>()
+  const changeAddress = (workspace: WorkspaceItem, changed: Partial<WorkspaceAddressInput>) =>
+    run(() =>
+      saveRow(workspace.id, changed, async (all) => {
+        const { subdomain, customDomain, status } = workspace
+        await updateWorkspace(workspace.id, workspace.name, workspace.icon, {
+          subdomain,
+          customDomain,
+          status,
+          ...all,
+        })
+        await router.invalidate({ sync: true })
+      })
+    )
+
   async function confirmDelete() {
     if (!pendingDelete) return
 
@@ -350,6 +377,31 @@ export function WorkspacesDashboard({
                 // says what it is on hover — the two never rely on colour alone
                 // to be told apart.
                 return (
+                  <BoxCell
+                    label={`Address of ${workspace.name}: ${address.text}`}
+                    box={
+                      <>
+                        <TextBox
+                          name={baseDomain ? `Address, before .${baseDomain}` : "Address"}
+                          value={workspace.subdomain}
+                          onCommit={(subdomain) =>
+                            refused(subdomainProblem(subdomain)) ? false : void changeAddress(workspace, { subdomain })
+                          }
+                        />
+                        <TextBox
+                          name="Its own domain"
+                          value={workspace.customDomain}
+                          placeholder="example.com"
+                          focus={false}
+                          onCommit={(customDomain) =>
+                            refused(customDomainProblem(customDomain))
+                              ? false
+                              : void changeAddress(workspace, { customDomain })
+                          }
+                        />
+                      </>
+                    }
+                  >
                   <span
                     className={
                       address.kind === "domain"
@@ -366,13 +418,19 @@ export function WorkspacesDashboard({
                   >
                     {address.text}
                   </span>
+                  </BoxCell>
                 )
               })()}
             </TableCell>
             <TableCell column="preview">
-              <Badge variant={STATUS_BADGES[workspace.status].variant}>
-                {STATUS_BADGES[workspace.status].label}
-              </Badge>
+              <ChoiceCell
+                label={`Status of ${workspace.name}: ${STATUS_BADGES[workspace.status].label}`}
+                value={workspace.status}
+                options={WORKSPACE_STATUSES.map((status) => ({ value: status, label: STATUS_BADGES[status].label }))}
+                onPick={(status) => changeAddress(workspace, { status })}
+              >
+                {(status) => <Badge variant={STATUS_BADGES[status].variant}>{STATUS_BADGES[status].label}</Badge>}
+              </ChoiceCell>
             </TableCell>
             <TableCell column="actions">
                 {/*
@@ -432,7 +490,7 @@ export function WorkspacesDashboard({
         ))}
       </DashboardTable>
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={massDeleteOpen}
         onOpenChange={setMassDeleteOpen}
         title={`Delete ${selectedIds.size} ${plural(selectedIds.size, word.one, word.many)}?`}
@@ -454,7 +512,7 @@ export function WorkspacesDashboard({
         }}
       />
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={Boolean(pendingDelete)}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)

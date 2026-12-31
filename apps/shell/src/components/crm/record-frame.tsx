@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils"
  * - **Header:** the record's avatar or icon, its name and one muted line, then
  *   its own buttons (the record ⋮ last), then the icon that folds or opens
  *   every section, then the button that hides the panel, at the edge.
+ *   In a panel too narrow for a record with buttons of its own, the fold icon
+ *   goes first and then the picture, so the hide button is never cut off.
  *   With `onRename`, a click on the name turns it into a box to rename it.
  *   Wrapped in its own div so the shell's table line never matches it.
  * - **No line under the header** (Tyler, 30 Dec 2026: "remove all these labels
@@ -79,17 +81,22 @@ export function RecordFrame({
     <RecordCollapseAll>
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <RightPanelCover />
-      <div>
+      <div className="@container">
         <DashboardCardHeader className={cn("gap-2", cover && "border-b-transparent")}>
           {typeof avatar === "string" ? (
             // 32px, up from 24 (Tyler, 7 Nov 2026: "increase avatar size").
-            <Avatar className="shrink-0">
+            <Avatar className={cn("shrink-0", actions && "@max-[10.25rem]:hidden")}>
               <AvatarFallback className="text-xs font-medium">{avatar}</AvatarFallback>
             </Avatar>
           ) : (
             // An icon stands on its own, with no circle behind it (Tyler,
             // 7 Nov 2026: "remove icon bg"). A person's initials keep theirs.
-            <span className="ml-1 flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
+            <span
+              className={cn(
+                "ml-1 flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4",
+                actions && "@max-[10.25rem]:hidden"
+              )}
+            >
               {avatar}
             </span>
           )}
@@ -111,7 +118,9 @@ export function RecordFrame({
             {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
           </span>
           {actions}
-          <RecordCollapseAllButton />
+          <span className={cn("contents", actions && "@max-[12.5rem]:hidden")}>
+            <RecordCollapseAllButton />
+          </span>
           {collapse ? <SidePanelCollapseButton side="right" label={hideLabel} /> : null}
         </DashboardCardHeader>
       </div>

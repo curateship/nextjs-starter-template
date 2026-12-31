@@ -1,7 +1,5 @@
 import * as React from "react"
-import {
-  ArrowLeftIcon,
-} from "lucide-react"
+import { ArrowLeftIcon, EyeIcon, InfoIcon, MoveVerticalIcon } from "lucide-react"
 
 import { AppFrontPageRowEditor } from "@/components/pages/app-front-page-row-editor"
 import { FrontPageRowContentEditor } from "@/components/pages/front-page-row-content-editor"
@@ -10,9 +8,9 @@ import {
   type FrontPageListedPageChoice,
 } from "@/components/pages/front-page-listed-pages-editor"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { FieldSection } from "@/components/shared/record-details"
 import { SettingsSliderRow } from "@/components/settings/settings-slider-row"
 import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
+import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { ColorSwatch } from "@/components/ui/color-swatch"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -191,7 +189,8 @@ export function FrontPageBlockInspector({
       line={appKind ? appKind.label : FRONT_PAGE_ROW_KIND_LABELS[kind]}
       body={
         <>
-            <FieldSection
+            <PanelCard
+              icon={<InfoIcon />}
               storageId="front-page-row-content"
               title="Details"
               tip="Every block uses a fixed shape, so the front page stays consistent on phones and larger screens."
@@ -472,7 +471,7 @@ export function FrontPageBlockInspector({
                   </SelectContent>
                 </Select>
               </div>
-            </FieldSection>
+            </PanelCard>
 
             {appKind && draft.kind === APP_FRONT_PAGE_ROW_KIND ? (
               <AppFrontPageRowEditor
@@ -574,7 +573,8 @@ export function FrontPageBlockInspector({
               </InlineError>
             ) : null}
 
-            <FieldSection
+            <PanelCard
+              icon={<MoveVerticalIcon />}
               storageId="front-page-row-spacing"
               title="Spacing"
               tip="How much air this block keeps above and below itself, instead of the page's own."
@@ -632,9 +632,10 @@ export function FrontPageBlockInspector({
                   Follow the page again
                 </Button>
               ) : null}
-            </FieldSection>
+            </PanelCard>
 
-            <FieldSection
+            <PanelCard
+              icon={<EyeIcon />}
               storageId="front-page-row-visibility"
               title="Visibility"
               tip="Switch off a part of the block to leave it out of the public page. The part keeps whatever you typed into it, so switching it back on brings the same words back."
@@ -746,7 +747,7 @@ export function FrontPageBlockInspector({
                   label="Show the captions"
                 />
               ) : null}
-            </FieldSection>
+            </PanelCard>
         </>
       }
     />

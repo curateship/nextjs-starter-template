@@ -2,35 +2,24 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import {
   ExternalLinkIcon,
+  EyeIcon,
   FileTextIcon,
+  InfoIcon,
+  LinkIcon,
   Loader2Icon,
   MoveVerticalIcon,
   SearchIcon,
+  TypeIcon,
 } from "lucide-react"
 
-import {
-  InspectorCard,
-  InspectorCollapseAllButton,
-  InspectorCollapseAllProvider,
-  useInspectorCollapseAll,
-} from "@/components/shared/inspector-card"
+import { RecordFrame } from "@/components/crm/record-frame"
+import { PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
 import { SettingsSliderRow } from "@/components/settings/settings-slider-row"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { cn } from "@/lib/utils"
-import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
   getPageVisibilityErrorMessage,
@@ -64,6 +53,7 @@ import type { ShellConfig } from "@/lib/custom-shell"
 import { useSiteAddress } from "@/lib/hooks/use-site-address"
 import { pageEditSearch } from "@/lib/admin-dashboard/page-edit-search"
 import type { WrittenPageDraft } from "@/components/pages/use-written-page-draft"
+import { PanelCard } from "@/components/shared/panel-card"
 
 /**
  * The right panel with no block selected: the settings that belong to the page
@@ -157,34 +147,21 @@ export function FrontPageSettingsPanel({
     }
   }
 
-  // Every card in this panel, shut or opened from the one button above them,
-  // the same way the block's own settings do it.
-  const collapseAll = useInspectorCollapseAll()
-
   const rowGap = config.publicTheme.frontPageRowGap
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
-      <DashboardCardTitleHeader
-        icon={<FileTextIcon className="size-4" />}
-        title="Page settings"
-        meta="No block selected"
-        action={
-          <InspectorCollapseAllButton
-            nextOpen={collapseAll.nextOpen}
-            onPress={() => collapseAll.setAll(collapseAll.nextOpen)}
-          />
-        }
-      />
-      <ScrollArea className="min-h-0 flex-1">
-        <InspectorCollapseAllProvider signal={collapseAll.signal}>
-          {/* The side panels' own body: 15px at the sides, cards flush, so
-              Panel cards → reach the panel's edges works here too. */}
-          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER)}>
-            <InspectorCard icon={<FileTextIcon />}
+    <RecordFrame
+      hideLabel="Hide the page's settings"
+      avatar={<FileTextIcon aria-hidden />}
+      title="Page settings"
+      line={page.name}
+      body={
+        <>
+            <PanelCard
+              icon={<InfoIcon />}
               storageId="front-page-page-settings"
-              title="This page"
-              description="What this page is called in the app, where it answers, and who may reach it."
+              title="Details"
+              tip="What this page is called in the app, where it answers, and who may reach it."
             >
               {/* A page an admin added owns its name and its address, so both
                   are fields. A page the code declares owns neither: they are in
@@ -270,77 +247,56 @@ export function FrontPageSettingsPanel({
                     }}
                   />
                 </>
-              ) : (
-                <>
-                  <div className="grid gap-1">
-                    <p className="text-sm font-medium">{page.name}</p>
-                    <p className="text-sm text-muted-foreground">{page.summary}</p>
-                  </div>
+              ) : null}
 
-                  <div className="grid gap-2">
-                    <p className="text-sm font-medium">Address</p>
-                    <div className="flex items-center gap-2">
-                      <code className="min-w-0 truncate rounded-md bg-muted px-2 py-1 text-xs">
-                        {page.path}
-                      </code>
-                      <Button asChild variant="outline" size="sm">
-                        <a href={siteAddress(page.path)} target="_blank" rel="noreferrer">
-                          <ExternalLinkIcon className="size-4" />
-                          Open
+              <PropertyRows>
+                {writtenPage ? null : (
+                  <>
+                    <PropertyFact icon={<TypeIcon />} label="Name" value={page.name} tip={page.summary || undefined} />
+                    <PropertyFact
+                      icon={<LinkIcon />}
+                      label="Address"
+                      value={
+                        <a
+                          href={siteAddress(page.path)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {page.path}
                         </a>
-                      </Button>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <div className="grid gap-2">
-                {/* A page that cannot be switched off says so in a sentence. A
-                    dropdown that can never be used is worse than a fact: it
-                    looks broken and it cannot explain itself. */}
-                {page.canSwitchOff ? (
-                  <>
-                    <FieldLabel htmlFor="front-page-visibility">
-                      Who can see it
-                    </FieldLabel>
-                    <Select
-                      value={savingVisibility ?? page.visibility}
-                      disabled={savingVisibility !== null}
-                      onValueChange={(value) =>
-                        void changeVisibility(value as PageVisibility)
                       }
-                    >
-                      <SelectTrigger
-                        id="front-page-visibility"
-                        className="w-full sm:w-fit"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PAGE_VISIBILITIES.map((visibility) => (
-                          <SelectItem key={visibility} value={visibility}>
-                            {PAGE_VISIBILITY_LABELS[visibility]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-sm font-medium">Who can see it</p>
-                    <p className="text-sm text-muted-foreground">
-                      {PAGE_VISIBILITY_LABELS[page.visibility]}. {page.name} is
-                      part of how people reach the app, so it cannot be hidden.
-                    </p>
+                    />
                   </>
                 )}
-              </div>
-            </InspectorCard>
+                {/* The same line the Pages list's own panel has. */}
+                {page.canSwitchOff ? (
+                  <PropertyMenuRow
+                    icon={<EyeIcon />}
+                    label="Shown to"
+                    value={PAGE_VISIBILITY_LABELS[savingVisibility ?? page.visibility]}
+                    busy={savingVisibility !== null}
+                    tip="Members only sends a visitor who is not signed in to the sign-in page first. Switched off answers with the not-found page."
+                    options={PAGE_VISIBILITIES.map((value) => ({ value, label: PAGE_VISIBILITY_LABELS[value] }))}
+                    selected={savingVisibility ?? page.visibility}
+                    onPick={(value) => void changeVisibility(value as PageVisibility)}
+                  />
+                ) : (
+                  <PropertyFact
+                    icon={<EyeIcon />}
+                    label="Shown to"
+                    value={PAGE_VISIBILITY_LABELS[page.visibility]}
+                    tip={`${page.name} is part of how people reach the app, so it cannot be hidden.`}
+                  />
+                )}
+              </PropertyRows>
+            </PanelCard>
 
-            <InspectorCard icon={<SearchIcon />}
+            <PanelCard
+              icon={<SearchIcon />}
               storageId="front-page-page-seo"
               title="Search engines"
-              description={
+              tip={
                 writtenPage
                   ? "What Google is told about this address. Neither setting locks the page: anyone with the link can still open it."
                   : "The browser and search text used only for this page."
@@ -420,12 +376,13 @@ export function FrontPageSettingsPanel({
               </div>
                 </>
               )}
-            </InspectorCard>
+            </PanelCard>
 
-            <InspectorCard icon={<MoveVerticalIcon />}
+            <PanelCard
+              icon={<MoveVerticalIcon />}
               storageId="front-page-page-spacing"
               title="Spacing"
-              description="How much air the page leaves between one block and the next."
+              tip="How much air the page leaves between one block and the next."
             >
               <SettingsSliderRow
                 label="Space between blocks"
@@ -448,22 +405,20 @@ export function FrontPageSettingsPanel({
                   PUBLIC_FRONT_PAGE_ROW_GAP_PHONE_SHARE * 100
                 )}% of it, because a gap that separates two blocks on a desktop is most of a phone screen. Flat mode collapses both.`}
               />
-            </InspectorCard>
-          </div>
-        </InspectorCollapseAllProvider>
-      </ScrollArea>
-
-      {/* The page's own row saves on a button, unlike everything else on this
-          screen: its address is what the editor is keyed by, so a half-typed
-          one must not be written as it is typed.
-
-          It sits at the foot of the panel rather than between two cards, where
-          it used to be — Tyler's call on 6 Oct 2026. A press that writes the
-          whole page belongs under everything it writes, and from here it is on
-          screen whichever card is open and however far the panel is scrolled.
-          The same footer the block panel had, so the two panels measure alike. */}
-      {writtenPage ? (
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t p-3">
+            </PanelCard>
+        </>
+      }
+      // The page's own row saves on a button, unlike everything else on this
+      // screen: its address is what the editor is keyed by, so a half-typed
+      // one must not be written as it is typed.
+      //
+      // It sits at the foot of the panel rather than between two cards, where
+      // it used to be — Tyler's call on 6 Oct 2026. A press that writes the
+      // whole page belongs under everything it writes, and from here it is on
+      // screen whichever card is open and however far the panel is scrolled.
+      // The same footer the block panel had, so the two panels measure alike.
+      footer={
+        writtenPage ? (
           <Button
             type="button"
             disabled={savingPage || !pageDirty}
@@ -474,8 +429,8 @@ export function FrontPageSettingsPanel({
             ) : null}
             Save page
           </Button>
-        </div>
-      ) : null}
-    </div>
+        ) : null
+      }
+    />
   )
 }

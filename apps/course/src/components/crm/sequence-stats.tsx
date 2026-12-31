@@ -81,9 +81,9 @@ export function SequenceStatsCard({
           </div>
           <div className="grid content-start gap-0.5 rounded-lg bg-muted/60 p-3">
             <span className="text-xs text-muted-foreground">Finished</span>
-            <span className="flex items-baseline gap-1">
+            <span className="flex min-w-0 items-baseline gap-1 overflow-hidden whitespace-nowrap">
               <span className="text-2xl font-semibold tabular-nums">{number(finished)}</span>
-              <span className="text-xs tabular-nums text-muted-foreground">/ {number(people)}</span>
+              <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">/{number(people)}</span>
             </span>
             <Meter
               value={finished}

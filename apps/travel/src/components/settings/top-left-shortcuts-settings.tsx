@@ -15,11 +15,6 @@ import {
 import { ADD_CHIP_CLASS, SortableLinkChip } from "@/components/settings/top-right-settings"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
-import {
   isShellEntryNamed,
   type ShellTopLeftShortcut,
 } from "@/lib/custom-shell"
@@ -110,20 +105,15 @@ export function TopLeftShortcutsSettings({
                   }}
                 />
               ))}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={handleAdd}
-                    className={ADD_CHIP_CLASS}
-                    aria-label="Add shortcut"
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    Add
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>Add shortcut</TooltipContent>
-              </Tooltip>
+              <button
+                type="button"
+                onClick={handleAdd}
+                className={ADD_CHIP_CLASS}
+                aria-label="Add shortcut"
+              >
+                <PlusIcon className="h-4 w-4" />
+                Add
+              </button>
             </div>
           </SortableContext>
         </DndContext>

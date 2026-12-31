@@ -28,6 +28,7 @@ describe("dollarsToCents", () => {
 
   it("answers null for something that is not a number", () => {
     // Two decimal points is what a half-typed "1.2.3" looks like.
+    expect(dollarsToCents("abc")).toBeNull()
     expect(dollarsToCents("1.2.3")).toBeNull()
   })
 

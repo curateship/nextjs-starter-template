@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { InfoTip } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 
@@ -32,7 +33,9 @@ export function SettingsSliderRow({
   return (
     <div className="grid gap-2">
       <div className="grid max-w-sm gap-2">
-        <div className="flex items-center justify-between">
+        {/* A name too long to sit beside its value sends the value to a line of its own. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span className="flex min-w-0 max-w-full items-center gap-1.5">
           {/* Radix puts the slider role on a span, so htmlFor cannot name it or
               move focus. The ARIA link and click handler do both jobs. */}
           <Label
@@ -42,7 +45,9 @@ export function SettingsSliderRow({
           >
             {label}
           </Label>
-          <span className="text-xs tabular-nums text-muted-foreground">
+            {help ? <InfoTip about={label} tip={help} labelled /> : null}
+          </span>
+          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
             {valueLabel}
           </span>
         </div>
@@ -60,9 +65,10 @@ export function SettingsSliderRow({
         />
       </div>
       {help ? (
-        <p id={helpId} className="text-xs text-muted-foreground">
+        // Read out with the slider; on screen it is behind the "i".
+        <span id={helpId} className="sr-only">
           {help}
-        </p>
+        </span>
       ) : null}
     </div>
   )

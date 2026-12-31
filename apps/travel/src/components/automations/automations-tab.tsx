@@ -22,8 +22,8 @@ import { NameDialog } from "@/components/shared/dashboard/name-dialog"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { useShellRuntime } from "@/components/shell/shell-layout"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { TableCell } from "@/components/ui/table"
 import { getAutomationRunErrorMessage, runAutomationNow } from "@/lib/api/automations/automation-runs"
 import { loadPeopleInLiveFlows, type LiveFlowPeople } from "@/lib/api/automations/live-flow"
@@ -363,7 +363,7 @@ export function AutomationsTab({
         onClose={() => setRenameTarget(null)}
       />
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleteTargets !== null}
         onOpenChange={(open) => {
           if (!open) setDeleteTargets(null)
@@ -385,7 +385,7 @@ export function AutomationsTab({
         onConfirm={() => void handleDelete()}
       />
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={confirmPauseOpen}
         onOpenChange={(open) => {
           if (!open) setConfirmPauseOpen(false)

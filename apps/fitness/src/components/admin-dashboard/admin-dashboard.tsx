@@ -2,6 +2,7 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import {
+  ChartNoAxesColumnIcon,
   ImageIcon,
   LayoutDashboardIcon,
   MegaphoneIcon,
@@ -13,7 +14,7 @@ import {
 } from "lucide-react"
 
 import type { AdminBlocks } from "@/components/admin-dashboard/admin-blocks"
-import { PlanRows } from "@/components/admin-dashboard/admin-blocks"
+import { PlanMenuRows } from "@/components/admin-dashboard/admin-blocks"
 import { AdminPagePanel } from "@/components/admin-dashboard/admin-page-panel"
 import { OpenPersonProvider } from "@/components/admin-dashboard/admin-parts"
 import { AnnouncementsTab, type AnnouncementsLoaded } from "@/components/admin-dashboard/announcements-tab"
@@ -35,10 +36,12 @@ import { widgetsShown, type WidgetLayout } from "@/lib/admin-dashboard/overview-
 import { useAccountForm } from "@/components/admin/add-account-dropdown"
 import { useAnnouncementForm } from "@/components/admin-dashboard/new-announcement-form"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { PlanDialog } from "@/components/admin/plan-dialog"
+import { PlanView } from "@/components/admin/plan-view"
+import { DropdownAt } from "@/components/shared/dropdown-view"
+import { useDropdownAt } from "@/components/shared/use-dropdown-at"
 import { Button } from "@/components/ui/button"
-import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
-import { MenuFooterButton, useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
+import { MenuBand, MenuChoiceRow, MenuViewFooterButton } from "@/components/shared/notes/menu-views"
+import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
@@ -61,6 +64,7 @@ import {
 } from "@/lib/analytics/range"
 import { getAdminErrorMessage, loadAdminPages, loadAdminSectionCounts } from "@/lib/api/admin-dashboard"
 import { loadAdminPlans, type AdminPlan } from "@/lib/api/billing/admin-plans"
+import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { panelLayoutKey } from "@/lib/layout/panel-layout"
 import type { StoredPage } from "@/lib/notes/page-body"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -165,8 +169,8 @@ function samePlace(a: TabPlace | null, b: TabPlace) {
  *
  * The left panel stays put while the section changes: only the middle and
  * the record on the right are the section's, so the left page, its ⋮ and
- * anything typed there carry on across a switch. Plans open their windows
- * over the dashboard. A member's name, wherever it shows, opens
+ * anything typed there carry on across a switch. A plan opens in a dropdown,
+ * never a window. A member's name, wherever it shows, opens
  * them in Users.
  */
 export function AdminDashboard({
@@ -185,7 +189,8 @@ export function AdminDashboard({
   const pagesRead = useLoad(loadAdminPages, getAdminErrorMessage, { remember: "admin-pages" })
   const plansRead = useLoad(loadAdminPlans, getAdminErrorMessage, { remember: "admin-plans" })
   const pages = pagesRead.data
-  const [planOpen, setPlanOpen] = React.useState<AdminPlan | "new" | null>(null)
+  // A plan opened from the Plans block, in a dropdown beside its row.
+  const { shown: planShown, show: showPlan, viewRef: planViewRef } = useDropdownAt<AdminPlan | "new">()
 
   // The counts beside the Dashboards block's rows, read again on each
   // section switch, after whatever was changed in the last one.
@@ -247,8 +252,8 @@ export function AdminDashboard({
     plans: plansRead.data,
     plansError: plansRead.error,
     onRetryPlans: plansRead.retry,
-    onOpenPlan: (plan) => setPlanOpen(plan),
-    onNewPlan: () => setPlanOpen("new"),
+    onOpenPlan: showPlan,
+    onNewPlan: (spot) => showPlan("new", spot),
   }
 
   // A role picked from Users' tabs. The list starts at its first page, and
@@ -445,8 +450,9 @@ export function AdminDashboard({
                 // Overview's range, in place of the select in its old header
                 // (Tyler, 8 Nov 2026: "move the date filter into general
                 // settings options").
-                <PickGroup title="Overview">
-                  <PickMenuRow
+                <MenuBand storageId="admin-menu-overview" icon={<ChartNoAxesColumnIcon />} title="Overview">
+                  <MenuChoiceRow
+                    id="range"
                     label="Date range"
                     value={ANALYTICS_RANGE_LABELS[days]}
                     options={ANALYTICS_RANGES.map((range) => ({
@@ -456,14 +462,14 @@ export function AdminDashboard({
                     selected={String(days)}
                     onPick={(value) => pickRange(Number(value) as AnalyticsRange)}
                   />
-                </PickGroup>
+                </MenuBand>
               }
               menuTabs={[
                 {
                   value: "plans",
                   label: "Plans",
                   content: plansRead.data ? (
-                    <PlanRows plans={plansRead.data} onOpen={(plan) => setPlanOpen(plan)} />
+                    <PlanMenuRows plans={plansRead.data} onSaved={plansRead.retry} />
                   ) : plansRead.error ? (
                     <ErrorRow message={plansRead.error} onRetry={plansRead.retry} className="py-4" />
                   ) : (
@@ -472,9 +478,23 @@ export function AdminDashboard({
                   // The same footer as General's Lock blocks (Tyler, 9 Nov
                   // 2026: "make both footer the same ui").
                   footer: (
-                    <MenuFooterButton icon={<PlusIcon />} onClick={() => setPlanOpen("new")}>
+                    <MenuViewFooterButton
+                      id="new plan"
+                      icon={<PlusIcon />}
+                      view={(leave) => (
+                        <PlanView
+                          plan={null}
+                          back
+                          onLeave={leave}
+                          onSaved={() => {
+                            leave()
+                            plansRead.retry()
+                          }}
+                        />
+                      )}
+                    >
                       New plan
-                    </MenuFooterButton>
+                    </MenuViewFooterButton>
                   ),
                 },
                 {
@@ -482,6 +502,7 @@ export function AdminDashboard({
                   label: "Widgets",
                   content: (
                     <WidgetSettings
+                      flat
                       board="admin"
                       layout={widgets.layout}
                       error={widgets.error}
@@ -523,16 +544,26 @@ export function AdminDashboard({
               }
         }
       >
-        <PlanDialog
-          key={planOpen === "new" ? "new-plan" : (planOpen?.id ?? "plan-closed")}
-          open={planOpen !== null}
-          plan={planOpen === "new" ? null : planOpen}
-          onClose={() => setPlanOpen(null)}
-          onSaved={async () => {
-            setPlanOpen(null)
-            plansRead.retry()
-          }}
-        />
+        {planShown ? (
+          <DropdownAt
+            key={planShown.nth}
+            spot={planShown.spot}
+            viewRef={planViewRef}
+            label={planShown.what === "new" ? "New plan" : planShown.what.name}
+            beside
+            onClose={planShown.close}
+          >
+            <PlanView
+              plan={planShown.what === "new" ? null : planShown.what}
+              back={false}
+              onLeave={planShown.close}
+              onSaved={() => {
+                planShown.close()
+                plansRead.retry()
+              }}
+            />
+          </DropdownAt>
+        ) : null}
       </ThreePanels>
       </ManageWidgetsProvider>
       </RightCoverProvider>
@@ -608,7 +639,7 @@ function AddMenu({
       type="button"
       role="menuitem"
       variant="ghost"
-      className="w-full justify-start gap-2 px-2 font-normal"
+      className={dropdownAction}
       onClick={() => setMaking(kind)}
     >
       {icon}

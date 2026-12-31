@@ -10,9 +10,9 @@ import {
 
 import { InspectorNote } from "@/components/automations/inspector-card"
 import { AutomationNodeIcon } from "@/components/automations/automation-node-icon"
+import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
-import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { InlineError } from "@/components/ui/inline-error"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -27,6 +27,7 @@ import {
   automationNodeName,
   isSupportedNode,
 } from "@/lib/automations/node-registry"
+import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { cn } from "@/lib/utils"
 
 export function AutomationInspector({
@@ -67,6 +68,7 @@ export function AutomationInspector({
   const cover = useRightCover()
 
   return (
+    <RecordCollapseAll>
     <div
       className={cn(
         "relative isolate flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card",
@@ -113,6 +115,7 @@ export function AutomationInspector({
               )}
             </Button>
           ) : null}
+          <RecordCollapseAllButton />
           <SidePanelCollapseButton side="right" label="Hide the step" />
           </span>
         }
@@ -205,6 +208,7 @@ export function AutomationInspector({
         <ScrollFade edge="bottom" show={fades.bottom} />
       </div>
     </div>
+    </RecordCollapseAll>
   )
 }
 

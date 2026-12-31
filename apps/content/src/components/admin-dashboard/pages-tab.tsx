@@ -4,17 +4,18 @@ import { ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react
 
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
 import { useNewPageForm } from "@/components/admin-dashboard/new-page-form"
-import { PagePanel } from "@/components/admin-dashboard/page-panel"
+import { deletePageQuestion, PagePanel } from "@/components/admin-dashboard/page-panel"
 import { plural } from "@/lib/format/plural"
 import { pageEditSearch } from "@/lib/admin-dashboard/page-edit-search"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
+import { ChoiceCell } from "@/components/shared/table-cells"
 import { Chip, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { TableCell } from "@/components/ui/table"
 import type { AdminPagesSearch, AdminSearch } from "@/lib/admin-dashboard/admin-search"
 import {
@@ -121,7 +122,7 @@ export function PagesTab({
   const [runVisibility] = useAsyncAction(getPageVisibilityErrorMessage)
   const changeVisibility = (row: PublicPageRow, next: PageVisibility) => {
     setSaving({ path: row.path, visibility: next })
-    void runVisibility(async () => {
+    return runVisibility(async () => {
       await savePageVisibility({ path: row.path, visibility: next })
       await router.invalidate()
     }).finally(() => setSaving(null))
@@ -130,16 +131,12 @@ export function PagesTab({
   const [deleting, setDeleting] = React.useState<PublicPageRow | null>(null)
   const closingDelete = useLastValue(deleting)
   const [runDelete, deleteBusy] = useAsyncAction(getWrittenPageErrorMessage)
-  const removePage = () => {
-    const target = deleting
-    if (!target?.writtenPageId) return
-    const id = target.writtenPageId
-    void runDelete(async () => {
-      await removeWrittenPage(id)
-      if (listSearch.open === target.path) setListSearch({ open: undefined })
-      await router.invalidate()
-      setDeleting(null)
-    })
+  const removePage = async (target: PublicPageRow) => {
+    if (!target.writtenPageId) return
+    await removeWrittenPage(target.writtenPageId)
+    if (listSearch.open === target.path) setListSearch({ open: undefined })
+    await router.invalidate()
+    setDeleting(null)
   }
 
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
@@ -174,7 +171,7 @@ export function PagesTab({
   const columns: TableHeaderColumn<PageSort>[] = [
     { key: "page", label: "Page", column: "main", className: "min-w-40" },
     { key: "address", label: "Address", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
-    { key: "status", label: "Who can see it", column: "preview", className: "hidden md:hidden @xl:table-cell" },
+    { key: "status", label: "Shown to", column: "preview", className: "hidden md:hidden @xl:table-cell" },
     { key: "visits", label: `Visits, ${loaded.visitDays} days`, column: "meta" },
   ]
 
@@ -264,7 +261,18 @@ export function PagesTab({
                 <span className="block max-w-48 truncate">{row.path}</span>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-                <Chip>{PAGE_VISIBILITY_LABELS[saving?.path === row.path ? saving.visibility : row.visibility]}</Chip>
+                {row.canSwitchOff ? (
+                  <ChoiceCell
+                    label={`${row.name} is shown to: ${PAGE_VISIBILITY_LABELS[row.visibility]}`}
+                    value={saving?.path === row.path ? saving.visibility : row.visibility}
+                    options={PAGE_VISIBILITIES.map((value) => ({ value, label: PAGE_VISIBILITY_LABELS[value] }))}
+                    onPick={(next) => changeVisibility(row, next)}
+                  >
+                    {(shownTo) => <Chip>{PAGE_VISIBILITY_LABELS[shownTo]}</Chip>}
+                  </ChoiceCell>
+                ) : (
+                  <Chip>{PAGE_VISIBILITY_LABELS[row.visibility]}</Chip>
+                )}
               </TableCell>
               <TableCell column="mutedMeta">{row.visits.toLocaleString()}</TableCell>
             </CrmTableRow>
@@ -292,29 +300,26 @@ export function PagesTab({
           approximate={loaded.approximate}
           saving={saving && openPage && saving.path === openPage.path ? saving.visibility : null}
           onVisibilityChange={(next) => {
-            if (openPage) changeVisibility(openPage, next)
+            if (openPage) void changeVisibility(openPage, next)
           }}
-          onDelete={() => setDeleting(openPage)}
+          onDelete={removePage}
         />
       ),
     },
     ids: shownIds,
     openId,
     windows: (
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleting !== null}
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="Delete this page?"
-        description={
-          closingDelete
-            ? `${closingDelete.name} goes for good, and ${closingDelete.path} stops existing. Anyone following a link to it gets the not-found page.`
-            : null
-        }
-        confirmLabel="Delete page"
+        {...deletePageQuestion(deleting ?? closingDelete)}
         loading={deleteBusy}
-        onConfirm={removePage}
+        onConfirm={() => {
+          const target = deleting
+          if (target) void runDelete(() => removePage(target))
+        }}
       />
     ),
   })

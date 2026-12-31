@@ -465,6 +465,7 @@ export function CrmDashboard({
               menuState={leftMenu}
               widgets={
                 <WidgetSettings
+                  flat
                   board="crm"
                   layout={widgets.layout}
                   error={widgets.error}

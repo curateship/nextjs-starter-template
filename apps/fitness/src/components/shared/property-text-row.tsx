@@ -1,0 +1,130 @@
+import * as React from "react"
+
+import { PropertyBoxRow, type PropertyTone } from "@/components/shared/property-rows"
+import { FieldLabel } from "@/components/ui/field-label"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { useEscaped } from "@/lib/hooks/use-escaped"
+import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
+
+/**
+ * A typed value as a line of a record's Details: the line shows it, or
+ * "None", and its box holds the field (`TextBox`).
+ */
+export function PropertyTextRow({
+  icon,
+  label,
+  shown,
+  tone,
+  busy,
+  id,
+  open,
+  onOpenChange,
+  name = label,
+  ...field
+}: {
+  icon: React.ReactNode
+  label: string
+  /** What the line reads, when it isn't the value itself: "$1,200". */
+  shown?: string
+  tone?: PropertyTone
+  busy?: boolean
+  /** The line's own id, for whatever scrolls to it. */
+  id?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** The name over the field, when it can say more than the line has room for. */
+  name?: string
+} & Omit<React.ComponentProps<typeof TextBox>, "name">) {
+  const words = (shown ?? field.value).trim()
+  return (
+    <PropertyBoxRow
+      id={id}
+      icon={icon}
+      label={label}
+      value={words || "None"}
+      tone={tone ?? (words ? "plain" : "empty")}
+      busy={busy}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <TextBox name={name} {...field} />
+    </PropertyBoxRow>
+  )
+}
+
+/**
+ * The field in a small box, a line's or a table cell's. Leaving it, Enter or
+ * closing the box saves it, and Escape keeps the old words.
+ */
+export function TextBox({
+  name,
+  value,
+  tip,
+  placeholder,
+  before,
+  multiline = false,
+  inputMode,
+  maxLength,
+  focus = true,
+  onCommit,
+}: {
+  /** Over the field. */
+  name: string
+  /** What the field starts on. */
+  value: string
+  /** Behind an "i" beside the field's name. */
+  tip?: string
+  placeholder?: string
+  /** Drawn before the field, such as "$". */
+  before?: string
+  multiline?: boolean
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]
+  maxLength?: number
+  /** Takes the keyboard as the box opens; false for a second field. */
+  focus?: boolean
+  /** Trimmed, and only when it changed. False puts the old words back. */
+  onCommit: (value: string) => void | boolean
+}) {
+  const [text, setText] = useSyncedDraft(value)
+  const fieldId = React.useId()
+  const escaped = useEscaped()
+  const commit = () => {
+    const next = text.trim()
+    if (escaped.current) {
+      setText(value)
+      return
+    }
+    if (next !== value.trim() && onCommit(next) === false) setText(value)
+  }
+  const field = {
+    id: fieldId,
+    autoFocus: focus,
+    value: text,
+    placeholder,
+    maxLength,
+    onBlur: commit,
+  }
+  return (
+    <div className="grid gap-1.5">
+      <FieldLabel htmlFor={fieldId} hint={tip}>
+        {name}
+      </FieldLabel>
+      {multiline ? (
+        <Textarea {...field} rows={3} className="resize-none" onChange={(event) => setText(event.target.value)} />
+      ) : (
+        <div className="flex items-center gap-1.5">
+          {before ? <span className="text-sm text-muted-foreground">{before}</span> : null}
+          <Input
+            {...field}
+            inputMode={inputMode}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur()
+            }}
+          />
+        </div>
+      )}
+    </div>
+  )
+}

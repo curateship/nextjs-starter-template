@@ -9,7 +9,8 @@ import { CRM_MAX_VALUE_CENTS } from "@/lib/crm/crm"
  */
 export function dollarsToCents(value: string): number | null {
   const cleaned = value.replace(/[^0-9.]/g, "")
-  if (!cleaned) return 0
+  // Words are not a price: "abc" is refused rather than saved as nothing.
+  if (!cleaned) return /[a-z]/i.test(value) ? null : 0
   const amount = Number(cleaned)
   if (!Number.isFinite(amount) || amount < 0) return null
   return Math.min(CRM_MAX_VALUE_CENTS, Math.round(amount * 100))

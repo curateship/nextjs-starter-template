@@ -2,7 +2,7 @@ import * as React from "react"
 import { LayoutGridIcon } from "lucide-react"
 import type { ComponentType } from "react"
 
-import { InspectorCard } from "@/components/shared/inspector-card"
+import { PanelCard } from "@/components/shared/panel-card"
 import { LoadingRow } from "@/components/ui/loading-row"
 import type {
   AppFrontPageRowEditorProps,
@@ -53,10 +53,11 @@ export function AppFrontPageRowEditor({
   const Panel = lazyPanelFor(kind)
 
   return (
-    <InspectorCard icon={<LayoutGridIcon />}
+    <PanelCard
+      icon={<LayoutGridIcon />}
       storageId={`front-page-row-app-${kind.key}`}
       title={kind.label}
-      description={kind.hint}
+      tip={kind.hint}
     >
       <React.Suspense fallback={<LoadingRow label={`Loading ${kind.label}…`} />}>
         {/* Built with `createElement` rather than as `<Panel />` so it is plain
@@ -64,6 +65,6 @@ export function AppFrontPageRowEditor({
             here. */}
         {React.createElement(Panel, { settings, disabled: false, onChange })}
       </React.Suspense>
-    </InspectorCard>
+    </PanelCard>
   )
 }

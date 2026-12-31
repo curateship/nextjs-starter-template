@@ -90,8 +90,8 @@ export function EmailPage({
   editable,
   lockedButtonUrl,
   renderStyle = "standard",
-  onOpenSettings,
   above,
+  details,
   subjectReadOnly = false,
 }: {
   fields: EmailEditableFields
@@ -101,13 +101,10 @@ export function EmailPage({
   /** True in the app's own emails, where the button's target is not editable. */
   lockedButtonUrl?: boolean
   renderStyle?: EmailRenderStyle
-  /**
-   * The subject and preview line were pressed: open the email's ⋮. Left out
-   * where the ⋮ holds no subject (a template), so the card is not pressable.
-   */
-  onOpenSettings?: () => void
   /** Drawn over the email at its width and scrolling with it. */
   above?: React.ReactNode
+  /** Its `EmailDetails`, first and the panel's own width. */
+  details?: React.ReactNode
   /**
    * The subject and preview line are drawn but can't be typed in, while the
    * blocks still can: a template has no subject to save (Part 4 of
@@ -203,6 +200,7 @@ export function EmailPage({
       <BroadcastCanvas
         inPanel
         above={above}
+        details={details}
         blocks={fields.blocks}
         subject={fields.subject}
         preheader={fields.preheader}
@@ -241,7 +239,6 @@ export function EmailPage({
         onFieldChange={
           subjectReadOnly ? undefined : (field, value) => change((current) => ({ ...current, [field]: value }))
         }
-        onOpenSettings={onOpenSettings}
         onReorder={(blocks) => change((current) => ({ ...current, blocks }))}
         onInsert={insert}
         onDuplicate={duplicate}

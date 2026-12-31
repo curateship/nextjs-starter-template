@@ -10,7 +10,6 @@ import {
 } from "@/components/broadcasts/send-summary-parts"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   getBroadcastErrorMessage,
   loadBroadcastDeliveries,
@@ -126,25 +125,20 @@ export function BroadcastStatusPanel({
             </p>
           </div>
           {canToggle ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  aria-label={toggleLabel}
-                  disabled={statusBusy}
-                  onClick={() => void toggleStatus()}
-                >
-                  {broadcast.status === "sending" ? (
-                    <PauseIcon className="size-4" />
-                  ) : (
-                    <PlayIcon className="size-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{toggleLabel}</TooltipContent>
-            </Tooltip>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-lg"
+              aria-label={toggleLabel}
+              disabled={statusBusy}
+              onClick={() => void toggleStatus()}
+            >
+              {broadcast.status === "sending" ? (
+                <PauseIcon className="size-4" />
+              ) : (
+                <PlayIcon className="size-4" />
+              )}
+            </Button>
           ) : null}
         </div>
 

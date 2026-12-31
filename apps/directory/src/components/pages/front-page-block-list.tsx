@@ -17,15 +17,11 @@ import {
   useNavSensors,
   useSortableRow,
 } from "@/components/settings/nav-editor-shared"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { EmptyRow } from "@/components/shared/feed-card"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { appFrontPageRowKind } from "@/lib/app-options"
 import { plural } from "@/lib/format/plural"
 import { PUBLIC_DEVICE_LABELS } from "@/lib/pages/public-device"
@@ -173,21 +169,19 @@ export function FrontPageBlockList({
              somebody building it asks constantly. The address is the page's
              own path on the site being edited, the same link the Pages list
              uses. */
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button asChild variant="ghost" size="icon" className="size-8">
-                <a
-                  href={siteAddress(page.path)}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Open ${page.name} in a new tab`}
-                >
-                  <ExternalLinkIcon className="size-4" />
-                </a>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Open the page in a new tab</TooltipContent>
-          </Tooltip>
+          <span className="flex shrink-0 items-center gap-1">
+            <Button asChild variant="ghost" size="icon" className="size-8">
+              <a
+                href={siteAddress(page.path)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open ${page.name} in a new tab`}
+              >
+                <ExternalLinkIcon className="size-4" />
+              </a>
+            </Button>
+            <PanelReopenButton side="right" label="Show the settings" />
+          </span>
         }
       />
       <ScrollArea className="min-h-0 flex-1">

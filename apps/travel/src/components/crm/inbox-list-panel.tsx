@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 
 import { NewEmailButton } from "@/components/crm/new-email-button"
+import { LeadFollowUpCell, LeadStatusCell, LeadTagsCell } from "@/components/crm/lead-cells"
 import { PointAnchor } from "@/components/crm/point-anchor"
 import { CrmListHeader } from "@/components/crm/crm-row"
 import { Chip, CrmGroupRow, CrmTable, CrmTableRow, Dot, DOT, MainCell, useFolds } from "@/components/crm/crm-table"
@@ -78,6 +79,10 @@ export type InboxRowActions = {
   onRobot: (thread: InboxThread, robot: boolean) => void
   onMarkUnread: (thread: InboxThread) => void
   onBlock: (thread: InboxThread) => void
+  onStage: (thread: InboxThread, stage: CrmStage) => Promise<void>
+  /** The tags are saved by then; this draws them. */
+  onTags: (thread: InboxThread, tags: string[]) => void
+  onFollowUp: (thread: InboxThread, day: string | null) => Promise<void>
 }
 
 /**
@@ -554,6 +559,8 @@ export function InboxListPanel({
                       }
                       hasDraft={hasReplyDraft(replyDrafts, thread.id)}
                       unansweredDays={unansweredDays}
+                      siteTags={siteTags}
+                      actions={actions}
                       onOpen={() => onOpen(thread)}
                       onToggleTick={() => onToggleTick(thread.id)}
                       onRightClick={(x, y) => setRightClick({ thread, x, y })}
@@ -669,6 +676,8 @@ function InboxRow({
   addressLabel,
   hasDraft,
   unansweredDays,
+  siteTags,
+  actions,
   onOpen,
   onToggleTick,
   onRightClick,
@@ -684,6 +693,8 @@ function InboxRow({
   /** A reply was started in this conversation and never sent. */
   hasDraft: boolean
   unansweredDays: number
+  siteTags: string[]
+  actions: InboxRowActions
   onOpen: () => void
   onToggleTick: () => void
   onRightClick: (x: number, y: number) => void
@@ -743,18 +754,22 @@ function InboxRow({
         </span>
       </TableCell>
       <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
-        <Chip muted={thread.leadStage === "new"}>{CRM_STAGE_LABELS[thread.leadStage]}</Chip>
+        <LeadStatusCell who={who} stage={thread.leadStage} onPick={(stage) => actions.onStage(thread, stage)} />
       </TableCell>
       <TableCell column="preview" className="hidden md:hidden @5xl:table-cell">
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-2">
           {addressLabel ? <Chip muted>To {addressLabel}</Chip> : null}
-          {thread.tags.slice(0, 2).map((tag) => (
-            <Chip key={tag} muted>{tag}</Chip>
-          ))}
-          {thread.status === "open" && !addressLabel && thread.tags.length === 0 ? (
-            <span className="text-muted-foreground">None</span>
-          ) : null}
+          <LeadTagsCell
+            who={who}
+            leadId={thread.leadId}
+            tags={thread.tags}
+            siteTags={siteTags}
+            onChanged={(tags) => actions.onTags(thread, tags)}
+          />
         </span>
+      </TableCell>
+      <TableCell column="preview" className="hidden md:hidden @5xl:table-cell">
+        <LeadFollowUpCell who={who} day={thread.follow_up_at} onPick={(day) => actions.onFollowUp(thread, day)} />
       </TableCell>
       <TableCell column="mutedMeta">{formatInboxTime(thread.last_message_at)}</TableCell>
     </CrmTableRow>
@@ -762,7 +777,7 @@ function InboxRow({
 }
 
 /** The inbox's columns, as Project's list has them: the name, then the words, then the facts. */
-function INBOX_COLUMNS(sort: CrmInboxSort): TableHeaderColumn<"who" | "words" | "stage" | "more" | "when">[] {
+function INBOX_COLUMNS(sort: CrmInboxSort): TableHeaderColumn<"who" | "words" | "stage" | "more" | "followUp" | "when">[] {
   void sort
   return [
     // From takes only what the names need and Email takes the rest, so the
@@ -779,6 +794,9 @@ function INBOX_COLUMNS(sort: CrmInboxSort): TableHeaderColumn<"who" | "words" | 
     // past it. Each shows only once there is room for every column before it.
     { key: "stage", label: "Status", sortable: false, column: "preview", className: "hidden md:hidden @4xl:table-cell" },
     { key: "more", label: "Tags", sortable: false, column: "preview", className: "hidden md:hidden @5xl:table-cell" },
+    // When is the day of their last email, which nobody can change, so the day
+    // to get back to them has a column of its own (30 Dec 2026).
+    { key: "followUp", label: "Follow up", sortable: false, column: "preview", className: "hidden md:hidden @5xl:table-cell" },
     { key: "when", label: "When", column: "meta" },
   ]
 }

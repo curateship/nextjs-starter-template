@@ -2,10 +2,9 @@ import * as React from "react"
 import { Loader2Icon, PauseIcon, PlayIcon, SquareIcon } from "lucide-react"
 
 import { RainbowEdge } from "@/components/shared/rainbow-edge"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DisabledReason } from "@/components/ui/disabled-reason"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { FlowControl } from "@/lib/api/automations/automations"
 import { plural } from "@/lib/format/plural"
 import { cn } from "@/lib/utils"
@@ -63,7 +62,7 @@ export function FlowRunButton({
   }
   const contacts = people === null ? null : `${people.toLocaleString("en-US")} ${plural(people, "contact", "contacts")}`
   const stopDialog = (
-    <ConfirmDialog
+    <QuestionDropdown
       open={confirmStop}
       onOpenChange={setConfirmStop}
       title={`Stop ${flowName}?`}
@@ -123,7 +122,6 @@ export function FlowRunButton({
     >
       <span className="mr-1 font-medium">{words}</span>
       <IconButton
-        label={paused ? "Resume" : "Pause"}
         ariaLabel={`${paused ? "Resume" : "Pause"} ${flowName}`}
         size={size}
         disabled={locked}
@@ -132,7 +130,6 @@ export function FlowRunButton({
         {busy === "pause" || busy === "resume" ? spinner : paused ? <PlayIcon /> : <PauseIcon />}
       </IconButton>
       <IconButton
-        label="Stop and clear everyone"
         ariaLabel={`Stop ${flowName}`}
         size={size}
         disabled={locked}
@@ -157,14 +154,12 @@ export function FlowRunButton({
 }
 
 function IconButton({
-  label,
   ariaLabel,
   size,
   disabled,
   onClick,
   children,
 }: {
-  label: string
   ariaLabel: string
   size: "default" | "sm"
   disabled: boolean
@@ -172,21 +167,16 @@ function IconButton({
   children: React.ReactNode
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size={size === "sm" ? "icon-xs" : "icon-sm"}
-          disabled={disabled}
-          aria-label={ariaLabel}
-          onClick={onClick}
-          className="focus-visible:ring-inset"
-        >
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      type="button"
+      variant="ghost"
+      size={size === "sm" ? "icon-xs" : "icon-sm"}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      onClick={onClick}
+      className="focus-visible:ring-inset"
+    >
+      {children}
+    </Button>
   )
 }

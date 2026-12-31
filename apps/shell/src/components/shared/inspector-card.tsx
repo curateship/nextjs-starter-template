@@ -13,7 +13,7 @@ export {
 
 /**
  * One card in an app's own options panel, such as Content's editors. The
- * shell's own panels use `RecordSection` instead (30 Dec 2026).
+ * shell's own panels use `PanelCard` itself (30 Dec 2026).
  *
  * It is a `PanelCard`, so it has every side panel card's look from Settings →
  * Styling → Panel cards, rather than the white

@@ -66,10 +66,9 @@ and the canvas cannot save one. A flow sends one with its Send sequence step
   17rem (272px) and the words would not fit ("remove icons and wire the tabs
   styling to the setting", then "return back the icons for when theres no
   room for the tabs text").
-- **A step's settings are sections with a heading that folds**, the first called
+- **A step's settings are panel cards that fold**, the first called
   Details, the same as every other right panel ("The automation right panel HAS
   to match the ui"; 30 Dec 2026: "every panels must have a "Details" toggle").
-  Until then they were grey cards.
 - **The step's settings start straight under its name**, with no line
   describing the step ("all these tooltips are not nesessary"). The canvas
   card still carries that description.

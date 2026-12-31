@@ -6,7 +6,6 @@ import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { focusRingInset } from "@/lib/layout/focus-ring"
-import { dotsMenuLook } from "@/lib/layout/dots-menu-look"
 import { cn } from "@/lib/utils"
 
 /**
@@ -22,7 +21,7 @@ import { cn } from "@/lib/utils"
 export function PickGroup({ title, after, children }: { title: string; after?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="grid gap-2" aria-label={title}>
-      <h3 className="px-0.5 text-sm font-medium text-muted-foreground in-data-[slot=popover-content]:text-[13px]">{title}</h3>
+      <h3 className="px-0.5 text-sm font-medium text-muted-foreground">{title}</h3>
       {/* Light grey, as every settings list is (Tyler, 6 Nov 2026: "make this bg light gray"). */}
       <div className="divide-y overflow-hidden rounded-xl border bg-muted/50">{children}</div>
       {after}
@@ -73,8 +72,6 @@ export const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: b
         disabled={disabled}
         className={cn(
           "flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm enabled:hover:bg-muted disabled:cursor-default",
-          // In a ⋮ the words are 13px, as every ⋮ menu's are. On a page they stay 14px.
-          "in-data-[slot=popover-content]:text-[13px]",
           open && "bg-muted",
           focusRingInset,
           className
@@ -112,7 +109,7 @@ export function PickMenuRow({
       <DropdownMenuTrigger asChild disabled={look.disabled}>
         <RowButton {...look} open={open} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" collisionPadding={16} className={cn(dotsMenuLook, "max-h-[min(60vh,24rem)] min-w-48")}>
+      <DropdownMenuContent align="end" collisionPadding={16} className={"max-h-[min(60vh,24rem)] min-w-48"}>
         {options.map((option) => (
           <DropdownMenuItem key={option.value} onSelect={() => option.value !== selected && onPick(option.value)}>
             {option.label}

@@ -3,7 +3,7 @@ import * as React from "react"
 import { SettingsSliderRow as SliderRow } from "@/components/settings/settings-slider-row"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ColorSwatch } from "@/components/ui/color-swatch"
-import { FieldLabel } from "@/components/ui/field-label"
+import { FieldLabel, InfoTip } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -164,19 +164,26 @@ export function FieldGroup({
   children: React.ReactNode
 }) {
   const labelId = React.useId()
+  const descriptionId = React.useId()
 
   return (
     <div
       role="group"
       aria-labelledby={labelId}
+      aria-describedby={description ? descriptionId : undefined}
       className={cn("grid gap-3", className)}
     >
-      <div className="grid gap-0.5">
+      <div className="flex items-center gap-1.5">
         <span id={labelId} className="text-sm leading-none font-medium">
           {label}
         </span>
         {description ? (
-          <p className="text-xs text-muted-foreground">{description}</p>
+          <>
+            <InfoTip about={label} tip={description} labelled />
+            <span id={descriptionId} className="sr-only">
+              {description}
+            </span>
+          </>
         ) : null}
       </div>
       {children}

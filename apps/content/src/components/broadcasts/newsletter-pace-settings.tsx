@@ -85,9 +85,6 @@ export function NewsletterPaceSettings() {
         flush()
       }}
     >
-      <p className="px-0.5 text-xs text-muted-foreground">
-        Every new newsletter starts from these, and each one can still be changed before it is sent.
-      </p>
       <DripSettingsFields idPrefix="crm-drip-defaults" value={drip} onChange={edit} markClashes={marked} />
     </div>
   )

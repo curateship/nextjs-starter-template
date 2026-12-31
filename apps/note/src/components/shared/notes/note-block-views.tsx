@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { readLink } from "@/lib/api/notes/link-preview"
 import {
   LINK_LABEL_MAX,
@@ -52,21 +51,16 @@ import { cn } from "@/lib/utils"
 /** The bin in a block's top corner. `placed` when it already sits in a row of the block's buttons. */
 function RemoveBlock({ label, onRemove, placed = false }: { label: string; onRemove: () => void; placed?: boolean }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon-sm"
-          aria-label={label}
-          className={placed ? undefined : "absolute top-2 right-2 opacity-0 group-hover/block:opacity-100 group-data-[selected]/block:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}
-          onClick={onRemove}
-        >
-          <Trash2Icon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      type="button"
+      variant="secondary"
+      size="icon-sm"
+      aria-label={label}
+      className={placed ? undefined : "absolute top-2 right-2 opacity-0 group-hover/block:opacity-100 group-data-[selected]/block:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}
+      onClick={onRemove}
+    >
+      <Trash2Icon className="size-4" />
+    </Button>
   )
 }
 
@@ -270,16 +264,11 @@ export function VideoBlockView({ node, editor, selected, updateAttributes, delet
         )}
         {/* Shown on hover, like the bin: a player that won't load still leaves the way to the video. */}
         <div className={BLOCK_TOOLS}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button asChild variant="secondary" size="icon-sm">
-                <a href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${site}`}>
-                  <ExternalLinkIcon className="size-4" />
-                </a>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Open on {site}</TooltipContent>
-          </Tooltip>
+          <Button asChild variant="secondary" size="icon-sm">
+            <a href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${site}`}>
+              <ExternalLinkIcon className="size-4" />
+            </a>
+          </Button>
           {editable ? <RemoveBlock label="Remove video" onRemove={deleteNode} placed /> : null}
         </div>
       </div>
@@ -400,21 +389,16 @@ export function CalloutBlockView({ node, editor, selected, updateAttributes, del
       <div className={cn("flex gap-2.5 rounded-md px-3 py-2.5", editable && "pr-11", look.box, SELECTED)}>
         {editable ? (
           <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    contentEditable={false}
-                    aria-label={`${look.label}. Change the kind of callout`}
-                    className="-m-1 mt-0 h-fit shrink-0 rounded-sm p-1 outline-none hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Icon className={cn("size-4", look.mark)} aria-hidden />
-                  </button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Note, Warning or Decision</TooltipContent>
-            </Tooltip>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                contentEditable={false}
+                aria-label={`${look.label}. Change the kind of callout`}
+                className="-m-1 mt-0 h-fit shrink-0 rounded-sm p-1 outline-none hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Icon className={cn("size-4", look.mark)} aria-hidden />
+              </button>
+            </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {(Object.keys(CALLOUTS) as CalloutKind[]).map((each) => (
                 <DropdownMenuCheckboxItem key={each} checked={each === kind} onCheckedChange={() => updateAttributes({ kind: each })}>
@@ -460,14 +444,9 @@ export function FoldBlockView({ node, editor, selected, deleteNode }: NodeViewPr
       </div>
       {editable ? (
         <div className={cn(BLOCK_TOOLS, "top-0.5")}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button type="button" variant="secondary" size="icon-sm" aria-label="Remove fold section" onClick={deleteNode}>
-                <Trash2Icon className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Remove fold section</TooltipContent>
-          </Tooltip>
+          <Button type="button" variant="secondary" size="icon-sm" aria-label="Remove fold section" onClick={deleteNode}>
+            <Trash2Icon className="size-4" />
+          </Button>
         </div>
       ) : null}
     </BlockFrame>
@@ -576,23 +555,13 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
       {editable ? (
         <div className={BLOCK_TOOLS}>
           {links.length && !changing ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button type="button" variant="secondary" size="icon-sm" aria-label="Change the links" onClick={() => setChanging(true)}>
-                  <SettingsIcon className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Change the links</TooltipContent>
-            </Tooltip>
+            <Button type="button" variant="secondary" size="icon-sm" aria-label="Change the links" onClick={() => setChanging(true)}>
+              <SettingsIcon className="size-4" />
+            </Button>
           ) : null}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button type="button" variant="secondary" size="icon-sm" aria-label="Remove links" onClick={deleteNode}>
-                <Trash2Icon className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Remove links</TooltipContent>
-          </Tooltip>
+          <Button type="button" variant="secondary" size="icon-sm" aria-label="Remove links" onClick={deleteNode}>
+            <Trash2Icon className="size-4" />
+          </Button>
         </div>
       ) : null}
     </BlockFrame>

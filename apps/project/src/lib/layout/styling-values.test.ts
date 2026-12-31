@@ -207,6 +207,24 @@ describe("the Sidebar & Top navigation border shade", () => {
   })
 })
 
+describe("the buttons in a person's footer", () => {
+  it("keeps none ticked as none, cleans the rest, and leaves them unset when never saved", () => {
+    const base = createDefaultStyling()
+    expect(normalizeStyling(base).adminUserFooterButtons).toBeUndefined()
+    expect(normalizeStyling({ ...base, adminUserFooterButtons: [] }).adminUserFooterButtons).toEqual([])
+    const ticked = ["view", "view", 3, "delete"] as string[]
+    expect(normalizeStyling({ ...base, adminUserFooterButtons: ticked }).adminUserFooterButtons).toEqual(["view", "delete"])
+  })
+
+  it("does the same for every other kind of record", () => {
+    const base = createDefaultStyling()
+    expect(normalizeStyling(base).recordFooterButtons).toBeUndefined()
+    const saved = { contact: ["list", "list", 3], page: [], lead: "all" } as unknown as Record<string, string[]>
+    expect(normalizeStyling({ ...base, recordFooterButtons: saved }).recordFooterButtons).toEqual({ contact: ["list"], page: [] })
+    expect(normalizeStyling({ ...base, recordFooterButtons: [] as never }).recordFooterButtons).toBeUndefined()
+  })
+})
+
 describe("the Automations Dashboards block's ⋮", () => {
   it("keeps its hidden sections and order, cleaned, and leaves them unset when never saved", () => {
     const base = createDefaultStyling()

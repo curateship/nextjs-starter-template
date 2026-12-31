@@ -172,6 +172,19 @@ export type ShellStyling = {
    * order.
    */
   adminSectionOrder?: string[]
+  /**
+   * The buttons ticked to show in the footer of a person on Admin → Users
+   * (Tyler, 30 Dec 2026: "Add a checkbox beside each item in the 3 dot
+   * dropdown to show or hide the button in the footer"). For the whole site.
+   * Unset is `DEFAULT_USER_FOOTER_BUTTONS`; an empty list shows none.
+   */
+  adminUserFooterButtons?: string[]
+  /**
+   * The same for every other kind of record's footer, by kind: "contact",
+   * "lead", "page" (30 Dec 2026: "make the same changes to all the
+   * dashboards"). A kind not named shows its own starting buttons.
+   */
+  recordFooterButtons?: Record<string, string[]>
   /** The same for the CRM's Dashboards block (Tyler, 9 Nov 2026: "apply all the design pattern we did for dashboard to crm"). */
   hiddenCrmSections?: string[]
   /** The CRM's section order, as `adminSectionOrder` (9 Nov 2026). */
@@ -540,6 +553,19 @@ export function orderSections<T extends string>(all: readonly T[], saved: readon
   ]
 }
 
+/** The buttons a person's footer starts with, until an admin ticks others. */
+export const DEFAULT_USER_FOOTER_BUTTONS: readonly string[] = ["view", "restore"]
+
+/** Each kind's ticks cleaned as one list is; a kind saved as anything but a list is dropped. */
+function cleanFooterButtons(saved: object): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.entries(saved)
+      .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
+      .slice(0, 40)
+      .map(([kind, ticks]) => [kind, cleanHiddenSections(ticks)])
+  )
+}
+
 function cleanHiddenSections(sections: unknown[]): string[] {
   return [
     ...new Set(sections.filter((section): section is string => typeof section === "string" && section !== "overview")),
@@ -686,6 +712,12 @@ export function normalizeStyling(value: unknown): ShellStyling {
     // The same rule cleans an order: strings, once each, never Overview.
     ...(Array.isArray(styling.adminSectionOrder)
       ? { adminSectionOrder: cleanHiddenSections(styling.adminSectionOrder) }
+      : {}),
+    ...(Array.isArray(styling.adminUserFooterButtons)
+      ? { adminUserFooterButtons: cleanHiddenSections(styling.adminUserFooterButtons) }
+      : {}),
+    ...(styling.recordFooterButtons && typeof styling.recordFooterButtons === "object" && !Array.isArray(styling.recordFooterButtons)
+      ? { recordFooterButtons: cleanFooterButtons(styling.recordFooterButtons) }
       : {}),
     ...(Array.isArray(styling.crmSectionOrder)
       ? { crmSectionOrder: cleanHiddenSections(styling.crmSectionOrder) }

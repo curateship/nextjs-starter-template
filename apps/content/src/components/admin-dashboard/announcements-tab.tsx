@@ -1,9 +1,20 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { ArchiveIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { format } from "date-fns"
+import { ArchiveIcon, BellIcon, GlobeIcon, PanelTopIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
-import { AnnouncementPanel } from "@/components/admin-dashboard/announcement-panel"
+import {
+  AnnouncementPanel,
+  BANNER_TIP,
+  dayOf,
+  deleteAnnouncementQuestion,
+  OnOffRow,
+  retireAnnouncementQuestion,
+  toDateField,
+  TRAY_TIP,
+  VISITORS_TIP,
+} from "@/components/admin-dashboard/announcement-panel"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, Dot, OpenBar } from "@/components/crm/crm-table"
@@ -11,10 +22,12 @@ import { useShellRuntime } from "@/components/shell/shell-layout"
 import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
+import { BoxCell, ChoiceCell, DayCell } from "@/components/shared/table-cells"
+import { PropertyRows } from "@/components/shared/property-rows"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
 import type {
@@ -28,12 +41,15 @@ import {
   deleteAdminAnnouncements,
   getAnnouncementErrorMessage,
   retireAdminAnnouncements,
+  updateAdminAnnouncement,
   type Announcement,
+  type AnnouncementFormInput,
 } from "@/lib/api/content/announcements"
 import { formatUtcDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useRowSaves } from "@/lib/hooks/use-row-saves"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
@@ -197,6 +213,37 @@ export function AnnouncementsTab({
       setDrafting(false)
       setOpen(announcement.id)
     }
+  }
+
+  /**
+   * A cell changed in the table: saved at once, with the rest as it was saved
+   * last. The panel then starts again from what the server holds, so unsaved
+   * changes to that same one are asked about first.
+   */
+  const [cellSaves, setCellSaves] = React.useState(0)
+  const saveRow = useRowSaves<AnnouncementFormInput>()
+  const change = async (item: Announcement, changed: Partial<AnnouncementFormInput>) => {
+    const save = () =>
+      runOne(() =>
+        saveRow(item.id, changed, async (all) => {
+          const { title, body, level, audience, showBanner, notify } = item
+          const next = await updateAdminAnnouncement(item.id, {
+            title,
+            body,
+            level,
+            audience,
+            showBanner,
+            notify,
+            startsOn: toDateField(item.startsAt),
+            endsOn: toDateField(item.endsAt),
+            ...all,
+          })
+          saved(next)
+          if (!drafting && item.id === openId) setCellSaves((count) => count + 1)
+        })
+      )
+    if (!drafting && item.id === openId && dirty.current) setPendingSwitch(() => () => void save())
+    else await save()
   }
 
   const removeOne = () => {
@@ -405,15 +452,72 @@ export function AnnouncementsTab({
                   </span>
                 </TableCell>
                 <TableCell column="preview">
-                  <Chip>{announcementLevelLabels[item.level]}</Chip>
+                  <ChoiceCell
+                    label={`Kind of ${quoteOneLine(item.title)}: ${announcementLevelLabels[item.level]}`}
+                    value={item.level}
+                    options={ANNOUNCEMENT_LEVELS.map((value) => ({ value, label: announcementLevelLabels[value] }))}
+                    onPick={(level) => change(item, { level })}
+                  >
+                    {(level) => <Chip>{announcementLevelLabels[level]}</Chip>}
+                  </ChoiceCell>
                 </TableCell>
                 <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                  <span className="whitespace-nowrap text-muted-foreground">{whereText(item)}</span>
+                  <BoxCell
+                    label={`Where ${quoteOneLine(item.title)} shows: ${whereText(item)}`}
+                    box={
+                      <PropertyRows>
+                        <OnOffRow
+                          icon={<PanelTopIcon />}
+                          label="Banner"
+                          tip={BANNER_TIP}
+                          on={item.showBanner}
+                          // Visitors have no tray, so without a banner there is nothing to show them.
+                          onChange={(showBanner) =>
+                            void change(item, { showBanner, audience: showBanner ? item.audience : "app" })
+                          }
+                        />
+                        <OnOffRow
+                          icon={<BellIcon />}
+                          label="Tray notice"
+                          tip={TRAY_TIP}
+                          on={item.notify}
+                          onChange={(notify) => void change(item, { notify })}
+                        />
+                        {item.showBanner ? (
+                          <OnOffRow
+                            icon={<GlobeIcon />}
+                            label="Visitors"
+                            tip={VISITORS_TIP}
+                            on={item.audience === "everyone"}
+                            onChange={(on) => void change(item, { audience: on ? "everyone" : "app" })}
+                          />
+                        ) : null}
+                      </PropertyRows>
+                    }
+                  >
+                    <span className="whitespace-nowrap text-muted-foreground">{whereText(item)}</span>
+                  </BoxCell>
                 </TableCell>
                 <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
-                  {formatUtcDate(item.startsAt)}
+                  <DayCell
+                    label={`${quoteOneLine(item.title)} starts ${formatUtcDate(item.startsAt)}`}
+                    day={dayOf(toDateField(item.startsAt))}
+                    clearLabel="Start right away"
+                    onPick={(day) => change(item, { startsOn: day ? format(day, "yyyy-MM-dd") : "" })}
+                  >
+                    {(day) => (day ? formatUtcDate(`${format(day, "yyyy-MM-dd")}T00:00:00Z`) : "Right away")}
+                  </DayCell>
                 </TableCell>
-                <TableCell column="mutedMeta">{item.endsAt ? formatUtcDate(item.endsAt) : "Until retired"}</TableCell>
+                <TableCell column="mutedMeta">
+                  <DayCell
+                    label={`${quoteOneLine(item.title)} ends: ${item.endsAt ? formatUtcDate(item.endsAt) : "Until retired"}`}
+                    day={item.endsAt ? dayOf(toDateField(item.endsAt)) : null}
+                    clearLabel="Keep it up until retired"
+                    onPick={(day) => change(item, { endsOn: day ? format(day, "yyyy-MM-dd") : "" })}
+                  >
+                    {(day) => (day ? formatUtcDate(`${format(day, "yyyy-MM-dd")}T00:00:00Z`) : "Until retired")}
+                  </DayCell>
+                </TableCell>
               </CrmTableRow>
             )
           })}
@@ -454,7 +558,7 @@ export function AnnouncementsTab({
       content: (
         <AnnouncementPanel
           // Fresh per announcement, so the draft starts from the right one.
-          key={drafting ? "new" : (openAnnouncement ? `${openAnnouncement.id}:${openAnnouncement.endsAt ?? ""}` : (openId ?? "none"))}
+          key={drafting ? "new" : (openAnnouncement ? `${openAnnouncement.id}:${openAnnouncement.endsAt ?? ""}:${cellSaves}` : (openId ?? "none"))}
           announcement={drafting ? null : openAnnouncement}
           isNew={drafting}
           openId={openId}
@@ -469,7 +573,7 @@ export function AnnouncementsTab({
     openId,
     windows: (
       <>
-        <ConfirmDialog
+        <QuestionDropdown
           open={pendingSwitch !== null}
           onOpenChange={(open) => {
             if (!open) setPendingSwitch(null)
@@ -484,38 +588,25 @@ export function AnnouncementsTab({
             action?.()
           }}
         />
-        <ConfirmDialog
+        <QuestionDropdown
           open={retireTarget !== null}
           onOpenChange={(open) => {
             if (!open) setRetireTarget(null)
           }}
-          title="Take this announcement down?"
-          description={
-            closingRetireTarget
-              ? `${quoteOneLine(closingRetireTarget.title)} disappears from everyone's banner straight away. Notices already in people's trays stay there, and you can put it back up by giving it a new end date.`
-              : null
-          }
-          confirmLabel="Retire"
-          destructive={false}
+          {...retireAnnouncementQuestion(retireTarget ?? closingRetireTarget)}
           loading={oneBusy}
           onConfirm={retireOne}
         />
-        <ConfirmDialog
+        <QuestionDropdown
           open={deleteTarget !== null}
           onOpenChange={(open) => {
             if (!open) setDeleteTarget(null)
           }}
-          title="Delete this announcement?"
-          description={
-            closingDeleteTarget
-              ? `${quoteOneLine(closingDeleteTarget.title)} disappears from everyone's banner and from their notification tray. This cannot be undone.`
-              : null
-          }
-          confirmLabel="Delete announcement"
+          {...deleteAnnouncementQuestion(deleteTarget ?? closingDeleteTarget)}
           loading={oneBusy}
           onConfirm={removeOne}
         />
-        <ConfirmDialog
+        <QuestionDropdown
           open={massAction !== null}
           onOpenChange={(open) => {
             if (!open) setMassAction(null)

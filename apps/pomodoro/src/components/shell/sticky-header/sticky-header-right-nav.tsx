@@ -171,7 +171,7 @@ function AppActionsOverflow({
         align="end"
         sideOffset={8}
         collisionPadding={8}
-        className="grid w-[calc(100vw-1rem)] gap-4 p-4"
+        className="grid w-[calc(100vw-1rem)] gap-4 p-3"
       >
         {sectionsOf(actions).map((section) => (
           <div key={section[0].id} className="min-w-0">

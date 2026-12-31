@@ -2,18 +2,9 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { BookmarkIcon, BookmarkPlusIcon, CheckIcon, Loader2Icon, SettingsIcon, Trash2Icon, XIcon } from "lucide-react"
 
+import { FormDropdown, FormSection } from "@/components/shared/clicked-dropdown"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { RainbowEdge } from "@/components/shared/rainbow-edge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { deleteView, saveView, updateView } from "@/lib/api/saved-views"
@@ -252,7 +242,7 @@ export type EditFields = (input: {
   names: Record<string, string>
 }) => React.ReactNode
 
-/** The Save view window, also for a screen that puts its own Save as view button somewhere else. */
+/** Save view, also for a screen that puts its own Save as view button somewhere else. */
 export function SaveViewDialog({
   open,
   here,
@@ -295,57 +285,32 @@ export function SaveViewDialog({
   }
 
   return (
-    <FormDialog open={open} dirty={name.trim() !== summary} busy={busy} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Save view</DialogTitle>
-            <DialogDescription>
-              Only you see your views. Opening one sets these filters again: {summary}.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void save()
-            }}
-          >
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>View</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-2">
-                  <Label htmlFor="saved-view-name">Name</Label>
-                  <Input
-                    id="saved-view-name"
-                    value={name}
-                    maxLength={SAVED_VIEW_LIMITS.name}
-                    autoFocus
-                    onFocus={(event) => event.currentTarget.select()}
-                    aria-invalid={invalid || undefined}
-                    onChange={(event) => {
-                      setName(event.target.value)
-                      setInvalid(false)
-                    }}
-                  />
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                Save view
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+    <FormDropdown
+      open={open}
+      title="Save view"
+      tip={`Only you see your views. Opening one sets these filters again: ${summary}.`}
+      dirty={name.trim() !== summary}
+      busy={busy}
+      submitLabel="Save view"
+      onSubmit={() => void save()}
+      onClose={onClose}
+    >
+      <div className="grid gap-2">
+        <Label htmlFor="saved-view-name">Name</Label>
+        <Input
+          id="saved-view-name"
+          value={name}
+          maxLength={SAVED_VIEW_LIMITS.name}
+          autoFocus
+          onFocus={(event) => event.currentTarget.select()}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            setName(event.target.value)
+            setInvalid(false)
+          }}
+        />
+      </div>
+    </FormDropdown>
   )
 }
 
@@ -413,60 +378,32 @@ function EditViewDialog({
   }
 
   return (
-    <FormDialog open={view !== null} dirty={dirty} busy={busy} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Edit view</DialogTitle>
-            <DialogDescription>Only you see your views. Opening it sets these filters again.</DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void save()
-            }}
-          >
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>View</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-2">
-                  <Label htmlFor="edit-view-name">Name</Label>
-                  <Input
-                    id="edit-view-name"
-                    value={name}
-                    maxLength={SAVED_VIEW_LIMITS.name}
-                    aria-invalid={invalid || undefined}
-                    onChange={(event) => {
-                      setName(event.target.value)
-                      setInvalid(false)
-                    }}
-                  />
-                </CardContent>
-              </Card>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>What it shows</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                  {editFields({ filters, change, names: view?.names ?? {} })}
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                Save changes
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+    <FormDropdown
+      open={view !== null}
+      title="Edit view"
+      tip="Only you see your views. Opening it sets these filters again."
+      dirty={dirty}
+      busy={busy}
+      submitLabel="Save changes"
+      onSubmit={() => void save()}
+      onClose={onClose}
+    >
+      <div className="grid gap-2">
+        <Label htmlFor="edit-view-name">Name</Label>
+        <Input
+          id="edit-view-name"
+          value={name}
+          maxLength={SAVED_VIEW_LIMITS.name}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            setName(event.target.value)
+            setInvalid(false)
+          }}
+        />
+      </div>
+      <FormSection title="What it shows">
+        <div className="grid gap-4">{editFields({ filters, change, names: view?.names ?? {} })}</div>
+      </FormSection>
+    </FormDropdown>
   )
 }

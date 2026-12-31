@@ -6,13 +6,12 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DisabledReason } from "@/components/ui/disabled-reason"
-import { FieldLabel } from "@/components/ui/field-label"
+import { FieldLabel, InfoTip } from "@/components/ui/field-label"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -107,8 +106,10 @@ export function SegmentRuleBuilder({
     <>
       <Card size="sm">
         <CardHeader>
-          <CardTitle>{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
+          <CardTitle className="flex items-center gap-1.5">
+            {title}
+            <InfoTip about={title} tip={description} />
+          </CardTitle>
           <CardAction>
             <DisabledReason
               disabled={conditions.length >= MAX_SEGMENT_CONDITIONS}
@@ -468,8 +469,9 @@ function AmountInput({
         id={id}
         label={`Number of ${unit} for rule ${index + 1}`}
         labelClassName="sr-only"
-        className="w-24 shrink-0 gap-0"
-        inputClassName="w-24"
+        // Narrow enough for the longest comparison beside it in the 384px Filter.
+        className="w-18 shrink-0 gap-0"
+        inputClassName="w-18"
         min={1}
         max={max}
         value={amount}

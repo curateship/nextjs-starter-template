@@ -34,8 +34,8 @@ export type SideRow = {
   dot?: string
   /** The row's one figure, in a pill on the right. */
   value?: string
-  /** Pressing the row, when it opens something. */
-  onPress?: () => void
+  /** Pressing the row, when it opens something, such as a dropdown hung from it. */
+  onPress?: (row: HTMLElement) => void
   /** Given on a list that picks: whether this row is the one showing. */
   picked?: boolean
   /** The row's own ⋯, in the place of its pill while the row is pointed at. */
@@ -141,7 +141,7 @@ export function SideRows({
         const body = row.onPress ? (
           <button
             type="button"
-            onClick={row.onPress}
+            onClick={(event) => row.onPress?.(event.currentTarget)}
             // A press is the row's, not the page editor's around the block:
             // left to the editor, it selected the whole block and took the
             // focus. The capture runs before the editor's own listener,

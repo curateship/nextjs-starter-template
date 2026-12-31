@@ -3,6 +3,7 @@ import { SettingsIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { InfoTip } from "@/components/ui/field-label"
 import { useCollapseAllCommand } from "@/components/shared/collapse-all"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { collapseStorageKey, useRememberedCollapse } from "@/lib/remembered-choice"
@@ -60,12 +61,14 @@ export function PanelCard({
   storageId,
   icon,
   title,
+  tip,
   meta,
   after,
   badge,
   action,
   actionOpen = false,
   settings = false,
+  startShut = false,
   openWhen = false,
   className,
   children,
@@ -77,6 +80,8 @@ export function PanelCard({
   /** Before the title, 16px, such as a network's mark. */
   icon?: React.ReactNode
   title: string
+  /** Behind an "i" at the heading's right. */
+  tip?: React.ReactNode
   /** Muted, after a dot: "0 of 2 done", "4", "Oct 12 to 13". */
   meta?: React.ReactNode
   /** After the title with a gap and no dot, such as a status: "Status   ● At risk". */
@@ -89,12 +94,14 @@ export function PanelCard({
   actionOpen?: boolean
   /** A cog that opens the footer of buttons. */
   settings?: boolean
+  /** Folded until somebody opens it, for a list read only while it shows. */
+  startShut?: boolean
   /** Opens the card each time this turns true, whatever was remembered. */
   openWhen?: boolean
   className?: string
   children: React.ReactNode
 }) {
-  const [open, setOpen, noFlashKey] = useRememberedCollapse(collapseStorageKey.settingsCard(storageId))
+  const [open, setOpen, noFlashKey] = useRememberedCollapse(collapseStorageKey.settingsCard(storageId), !startShut)
   const [footerOpen, setFooterOpen] = React.useState(false)
   useCollapseAllCommand(setOpen, open)
   // After the remembered state is read, so on arrival the card opens over it.
@@ -132,6 +139,7 @@ export function PanelCard({
             </button>
           </CollapsibleTrigger>
         </h2>
+        {tip ? <InfoTip about={title} tip={tip} /> : null}
         {badge}
         {action ? <span className={cn("flex", !actionOpen && quietClass)}>{action}</span> : null}
         {settings ? (
@@ -162,7 +170,7 @@ export function PanelCard({
       </div>
       <CollapsibleContent data-collapse-key={noFlashKey}>
         <FooterOpen.Provider value={settings ? footerOpen : null}>
-          <div data-panel-card-tile="" className="grid gap-4">
+          <div data-panel-card-tile="" className="grid grid-cols-[minmax(0,1fr)] gap-4">
             {children}
           </div>
         </FooterOpen.Provider>

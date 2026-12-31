@@ -1,9 +1,9 @@
 import * as React from "react"
 import { CircleDotIcon, Trash2Icon } from "lucide-react"
 
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Dot, DOT } from "@/components/crm/crm-table"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { deleteLeads, getLeadErrorMessage, setLeadsStage } from "@/lib/api/crm/leads"
 import { CRM_STAGE_LABELS, CRM_STAGES, type CrmStage } from "@/lib/crm/crm"
 import { plural } from "@/lib/format/plural"
@@ -99,7 +99,7 @@ export function LeadBulkMenu({
           },
         }}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`Delete ${leads}?`}

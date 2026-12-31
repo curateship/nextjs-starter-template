@@ -3,11 +3,6 @@ import { EyeIcon, EyeOffIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 /**
@@ -34,22 +29,17 @@ export function PasswordInput({
         {...props}
       />
       <div className="absolute inset-y-0 right-1 flex items-center">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setVisible((shown) => !shown)}
-              aria-label={label}
-              aria-pressed={visible}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <Icon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setVisible((shown) => !shown)}
+          aria-label={label}
+          aria-pressed={visible}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <Icon />
+        </Button>
       </div>
     </div>
   )

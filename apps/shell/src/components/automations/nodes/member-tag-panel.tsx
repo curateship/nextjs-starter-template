@@ -1,3 +1,5 @@
+import { SlidersHorizontalIcon } from "lucide-react"
+
 import {
   InspectorCard,
   InspectorNote,
@@ -35,7 +37,7 @@ export default function MemberTagFields({
     onChange({ ...node, settings: { ...node.settings, ...settings } })
 
   return (
-    <InspectorCard title="Details">
+    <InspectorCard icon={<SlidersHorizontalIcon />} title="Details">
       <div className="grid gap-2">
         <FieldLabel htmlFor={`member-tag-${node.id}-mode`} className="text-xs">
           Change

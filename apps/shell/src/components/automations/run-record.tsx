@@ -18,8 +18,9 @@ import {
 import { AutomationDeliveryHistory } from "@/components/automations/automation-delivery-history"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ActionQuestion } from "@/components/shared/action-question"
+import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordSection } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { Badge } from "@/components/ui/badge"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -226,13 +227,13 @@ export function RunRecord({
                 {shown.is_test ? <PropertyFact icon={<FlaskConicalIcon />} label="Test" value="Yes" /> : null}
               </PropertyRows>
             </RecordDetails>
-            <RecordSection storageId="automation-run-steps" title="What it did">
+            <PanelCard icon={<HistoryIcon />} storageId="automation-run-steps" title="What it did">
               {error && !detail ? (
                 <ErrorRow message={error} onRetry={() => void load()} />
               ) : (
                 <RunDetailBody detail={detail} active />
               )}
-            </RecordSection>
+            </PanelCard>
           </>
         }
         footer={

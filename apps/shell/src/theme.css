@@ -977,10 +977,11 @@ body:has(
  */
 @layer components {
   [data-slot="panel-card"] {
-    background-color: var(
+    --panel-card-fill: var(
       --shell-panel-card-bg,
       color-mix(in oklab, var(--muted) 40%, transparent)
     );
+    background-color: var(--panel-card-fill);
     border-style: solid;
     border-width: calc(var(--shell-panel-card-border-width, 1) * 1px);
     border-color: var(--shell-panel-card-border-color, var(--border));
@@ -989,6 +990,13 @@ body:has(
     /* Edge to edge: past the panel's side space to its edges. Outside a
        panel that sets --panel-gutter it moves nothing. */
     margin-inline: calc(var(--panel-gutter, 0px) * var(--shell-panel-card-bleed, 0) * -1);
+  }
+
+  /* Folded, a card is the panel's own white, and grey again once it opens
+     (Tyler, 30 Dec 2026: "when collapsed, the bg is white. when uncollapsed,
+     it goes gray"). */
+  [data-slot="panel-card"][data-state="closed"] {
+    --panel-card-fill: var(--card);
   }
 
   /* The tile under a card's heading, where its rows sit, as a block's white
@@ -1076,17 +1084,17 @@ body:has(
     margin-top: -1px;
   }
   /* That one line is see-through and lies on the header's white, so against a
-     grey card it came out the card's own shade and vanished. The card's grey
+     grey card it came out the card's own shade and vanished. An open card's grey
      goes under it, as it is under every other heading's line. */
   [data-slot="dashboard-card-header"]:not(.border-b-transparent) {
     background-origin: border-box;
   }
   [data-slot="dashboard-card-header"]:not(.border-b-transparent):has(
-      + [data-slot="scroll-area"] [data-side-panel-body] [data-slot="panel-card"]:first-of-type
+      + [data-slot="scroll-area"] [data-side-panel-body] [data-slot="panel-card"]:first-of-type:not([data-state="closed"])
     ),
   :has(
-      + [data-slot="scroll-area"] [data-side-panel-body] [data-slot="panel-card"]:first-of-type,
-      + div > [data-slot="scroll-area"]:first-child [data-side-panel-body] [data-slot="panel-card"]:first-of-type
+      + [data-slot="scroll-area"] [data-side-panel-body] [data-slot="panel-card"]:first-of-type:not([data-state="closed"]),
+      + div > [data-slot="scroll-area"]:first-child [data-side-panel-body] [data-slot="panel-card"]:first-of-type:not([data-state="closed"])
     )
     > [data-slot="dashboard-card-header"]:not(.border-b-transparent) {
     background-image: linear-gradient(
@@ -1148,8 +1156,7 @@ body:has(
 [data-side-panel-body] [data-slot="panel-card"]:first-of-type {
   background-color: color-mix(
     in oklab,
-    var(--shell-panel-card-bg, color-mix(in oklab, var(--muted) 40%, transparent))
-      var(--shell-panel-first-opacity, 100%),
+    var(--panel-card-fill) var(--shell-panel-first-opacity, 100%),
     transparent
   );
   backdrop-filter: blur(var(--shell-panel-first-blur, 0px));
@@ -1160,13 +1167,6 @@ body:has(
     var(--shell-panel-card-body, transparent) var(--shell-panel-first-opacity, 100%),
     transparent
   );
-}
-
-/* A record's Details has no card (`RecordDetails`), but a photo behind the panel
-   shows through it by the same Opacity, so its lines can be read. */
-[data-record-details] {
-  background-color: color-mix(in oklab, var(--card) var(--shell-panel-first-opacity, 100%), transparent);
-  backdrop-filter: blur(var(--shell-panel-first-blur, 0px));
 }
 
 /* Cards inside the modal, and inside a link editor's popover (EditPopover),

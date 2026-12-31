@@ -1,25 +1,13 @@
 import * as React from "react"
-import { GitMergeIcon, Loader2Icon, SaveIcon, Trash2Icon } from "lucide-react"
 
 import { FeedbackTagsSelect } from "@/components/feedback/feedback-tags-select"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
+import { FormButtons } from "@/components/shared/clicked-dropdown"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import type { ActionView } from "@/components/shared/record-footer"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  deleteFeedback,
   getFeedbackErrorMessage,
   mergeFeedback,
   updateFeedback,
@@ -31,402 +19,176 @@ import type { FeedbackTag } from "@/lib/feedback/feedback-tags"
 import { feedbackTypeLabels } from "@/lib/feedback/feedback-type"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 /*
- * The two windows the Admin dashboard's Feedback tab opens from a thread's ⋮
- * or a row's right-click: Feedback settings and Merge (Tyler, 8 Nov 2026).
+ * The two forms of the Admin dashboard's Feedback tab, each in a dropdown from
+ * the thread's footer or a row's right-click: Feedback settings and Merge.
  */
 
-export function EditFeedbackModal({
+export function FeedbackSettingsView({
   feedback,
-  open,
-  onOpenChange,
   onUpdated,
-  onDeleted,
-}: {
-  feedback: FeedbackItem | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onUpdated: (feedback: FeedbackItem) => void
-  onDeleted: (feedbackId: string) => void
-}) {
-  const [feedbackType, setFeedbackType] =
-    React.useState<FeedbackType>(feedback?.type ?? "suggestion")
-  const [feedbackStatus, setFeedbackStatus] =
-    React.useState<FeedbackStatus>(feedback?.status ?? "open")
-  const [feedbackTags, setFeedbackTags] = React.useState<FeedbackTag[]>(
-    feedback?.tags ?? []
-  )
-  const [message, setMessage] = React.useState(feedback?.message ?? "")
+  back,
+  onLeave,
+  onClose,
+}: ActionView & { feedback: FeedbackItem; onUpdated: (feedback: FeedbackItem) => void }) {
+  const [type, setType] = React.useState<FeedbackType>(feedback.type)
+  const [status, setStatus] = React.useState<FeedbackStatus>(feedback.status)
+  const [tags, setTags] = React.useState<FeedbackTag[]>(feedback.tags)
+  const [message, setMessage] = React.useState(feedback.message)
   const [run, saving] = useAsyncAction(getFeedbackErrorMessage)
-  const [deleting, setDeleting] = React.useState(false)
-  const [confirmingDelete, setConfirmingDelete] = React.useState(false)
+  const id = React.useId()
 
-  const handleSave = async () => {
-    if (!feedback) return
-    const trimmedMessage = message.trim()
-    if (!trimmedMessage) {
+  const save = () => {
+    if (saving) return
+    if (!message.trim()) {
       showErrorToast("Feedback message is required.")
       return
     }
-
-    await run(async () => {
-      const updated = await updateFeedback({
-        feedbackId: feedback.id,
-        type: feedbackType,
-        status: feedbackStatus,
-        tags: feedbackTags,
-        message: trimmedMessage,
-      })
-      onUpdated(updated)
-      onOpenChange(false)
+    void run(async () => {
+      onUpdated(await updateFeedback({ feedbackId: feedback.id, type, status, tags, message: message.trim() }))
+      onClose()
     })
   }
 
-  const handleDelete = async () => {
-    if (!feedback) return
-
-    setDeleting(true)
-    dismissErrorToast()
-    try {
-      await deleteFeedback(feedback.id)
-      onDeleted(feedback.id)
-      setConfirmingDelete(false)
-      onOpenChange(false)
-    } catch (deleteError) {
-      // The question stays up on a failure, so the answer is still one click
-      // away once the error toast says what went wrong.
-      showErrorToast(getFeedbackErrorMessage(deleteError))
-    } finally {
-      setDeleting(false)
-    }
-  }
-
-  const busy = saving || deleting
-  const dirty = feedback
-    ? message !== feedback.message ||
-      feedbackType !== feedback.type ||
-      feedbackStatus !== feedback.status ||
-      // Compared as sets: picking the same tags in another order is no change.
-      [...feedbackTags].sort().join() !== [...feedback.tags].sort().join()
-    : false
-
   return (
-    <>
-      {/* A save or delete in flight holds the window open, and an edited message
-          is asked about before the X, the overlay or Escape can drop it. */}
-      <FormDialog
-        open={open}
-        dirty={dirty}
-        busy={busy}
-        onClose={() => onOpenChange(false)}
-      >
-        {(requestClose) => (
-          <DialogContent variant="admin">
-            <DialogHeader>
-              <DialogTitle>Edit feedback</DialogTitle>
-              <DialogDescription>
-                Update the message and feedback type.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Feedback</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="feedback-message">Feedback</Label>
-                    <Textarea
-                      id="feedback-message"
-                      value={message}
-                      onChange={(event) => setMessage(event.target.value)}
-                      rows={1}
-                      disabled={busy}
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="grid gap-2">
-                    <Label htmlFor="feedback-type">Type</Label>
-                    <Select
-                      value={feedbackType}
-                      onValueChange={(value) =>
-                        setFeedbackType(value as FeedbackType)
-                      }
-                      disabled={busy}
-                    >
-                      <SelectTrigger
-                        id="feedback-type"
-                        className="w-full sm:w-fit"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(feedbackTypeLabels).map(
-                          ([type, label]) => (
-                            <SelectItem key={type} value={type}>
-                              {label}
-                            </SelectItem>
-                          )
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid gap-2">
-                    <Label htmlFor="feedback-status">Status</Label>
-                    <Select
-                      value={feedbackStatus}
-                      onValueChange={(value) =>
-                        setFeedbackStatus(value as FeedbackStatus)
-                      }
-                      disabled={busy}
-                    >
-                      <SelectTrigger
-                        id="feedback-status"
-                        className="w-full sm:w-fit"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {FEEDBACK_STATUSES.map((status) => (
-                          <SelectItem key={status} value={status}>
-                            {feedbackStatusLabels[status]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid gap-2">
-                    <Label id="feedback-tags-label">Tags</Label>
-                    <FeedbackTagsSelect
-                      value={feedbackTags}
-                      onChange={setFeedbackTags}
-                      disabled={busy}
-                      className="w-full sm:w-fit"
-                    />
-                  </div>
-
-                  {feedback?.attachment_url ? (
-                    <div className="grid gap-2">
-                      <Label>Screenshot</Label>
-                      <a
-                        href={feedback.attachment_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block w-fit rounded-lg"
-                        aria-label="Open the screenshot at full size"
-                      >
-                        <img
-                          src={feedback.attachment_url}
-                          alt="Screenshot attached to this feedback"
-                          loading="lazy"
-                          className="max-h-48 max-w-full rounded-lg border"
-                        />
-                      </a>
-                    </div>
-                  ) : null}
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              {/* Delete asks first, exactly as the thread's ⋮ does; the
-                  spinner lives on the confirmation that is running the delete. */}
-              <Button
-                type="button"
-                variant="destructive"
-                className="mr-auto"
-                onClick={() => setConfirmingDelete(true)}
-                disabled={busy}
-              >
-                <Trash2Icon className="h-4 w-4" />
-                Delete
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={requestClose}
-                disabled={busy}
-              >
-                Cancel
-              </Button>
-              <Button type="button" onClick={handleSave} disabled={busy}>
-                {saving ? (
-                  <Loader2Icon className="h-4 w-4 animate-spin" />
-                ) : (
-                  <SaveIcon className="h-4 w-4" />
-                )}
-                Save changes
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </FormDialog>
-      <ConfirmDialog
-        open={confirmingDelete}
-        onOpenChange={setConfirmingDelete}
-        title="Delete this feedback item?"
-        description={
-          feedback
-            ? `${quoteOneLine(feedback.message)} goes, along with its comments and votes. ${feedback.author_name} is not told. This cannot be undone.`
-            : null
-        }
-        confirmLabel="Delete item"
-        loading={deleting}
-        disabled={!feedback}
-        onConfirm={handleDelete}
-      />
-    </>
+    <DropdownView
+      title="Feedback settings"
+      back={back}
+      dirty={
+        message !== feedback.message ||
+        type !== feedback.type ||
+        status !== feedback.status ||
+        // Compared as sets: picking the same tags in another order is no change.
+        [...tags].sort().join() !== [...feedback.tags].sort().join()
+      }
+      busy={saving}
+      onLeave={onLeave}
+      onSubmit={save}
+      footer={<FormButtons submitLabel="Save changes" busy={saving} onCancel={back ? onClose : onLeave} />}
+    >
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-message`}>Feedback</Label>
+        <Textarea
+          id={`${id}-message`}
+          autoFocus
+          rows={3}
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-type`}>Type</Label>
+        <Select value={type} onValueChange={(value) => setType(value as FeedbackType)}>
+          <SelectTrigger id={`${id}-type`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(feedbackTypeLabels).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-status`}>Status</Label>
+        <Select value={status} onValueChange={(value) => setStatus(value as FeedbackStatus)}>
+          <SelectTrigger id={`${id}-status`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FEEDBACK_STATUSES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {feedbackStatusLabels[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-1.5">
+        <Label>Tags</Label>
+        <FeedbackTagsSelect value={tags} onChange={setTags} className="w-full" />
+      </div>
+    </DropdownView>
   )
 }
 
 /**
- * Folds a duplicate into the item it repeats. One window does the whole job:
- * pick the survivor, read exactly what will happen, and confirm. Its votes
- * combine counting each person once, its comments move across, its author is
- * pointed at the surviving item, and the duplicate itself is deleted.
+ * Folds a duplicate into the item it repeats: pick the one that stays, read
+ * what will happen, and confirm. Its votes combine counting each person once,
+ * its replies move across, its author is pointed at the one that stays, and
+ * the duplicate itself is deleted.
  */
-export function MergeFeedbackDialog({
+export function MergeFeedbackView({
   feedback,
   candidates,
-  open,
-  onOpenChange,
   onMerged,
-}: {
+  back,
+  onLeave,
+  onClose,
+}: ActionView & {
   /** The duplicate that goes away. */
-  feedback: FeedbackItem | null
-  /** Everything on the board; the survivor is picked from these. */
+  feedback: FeedbackItem
+  /** Everything on the board; the one that stays is picked from these. */
   candidates: FeedbackItem[]
-  open: boolean
-  onOpenChange: (open: boolean) => void
   onMerged: (sourceId: string, target: FeedbackItem) => void
 }) {
   const [targetId, setTargetId] = React.useState("")
   const [run, merging] = useAsyncAction(getFeedbackErrorMessage)
+  const id = React.useId()
+  const targets = candidates.filter((item) => item.id !== feedback.id)
 
-  // A fresh pick every time the window opens on a new duplicate: a survivor
-  // chosen for one merge means nothing for the next. Adjusted during render
-  // rather than in an effect so the stale pick never paints first.
-  const [lastFeedbackId, setLastFeedbackId] = React.useState<string | null>(
-    null
-  )
-  const feedbackId = feedback?.id ?? null
-  if (feedbackId !== lastFeedbackId) {
-    setLastFeedbackId(feedbackId)
-    setTargetId("")
-  }
-
-  const targets = candidates.filter((item) => item.id !== feedback?.id)
-  const target = targets.find((item) => item.id === targetId) ?? null
-
-  const handleMerge = async () => {
-    if (!feedback || !target) return
-
-    await run(async () => {
-      const updated = await mergeFeedback({
-        sourceId: feedback.id,
-        targetId: target.id,
-      })
+  const merge = () => {
+    if (merging) return
+    if (!targets.some((item) => item.id === targetId)) {
+      showErrorToast("Pick the item this one merges into first.")
+      return
+    }
+    void run(async () => {
+      const updated = await mergeFeedback({ sourceId: feedback.id, targetId })
+      onClose()
       onMerged(feedback.id, updated)
-      onOpenChange(false)
     })
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        // A merge in flight holds the window open, same as every save.
-        if (!nextOpen && merging) return
-        onOpenChange(nextOpen)
-      }}
+    <DropdownView
+      title="Merge into another item"
+      back={back}
+      dirty={Boolean(targetId)}
+      busy={merging}
+      onLeave={onLeave}
+      onSubmit={merge}
+      footer={
+        <FormButtons destructive submitLabel="Merge items" busy={merging} onCancel={back ? onClose : onLeave} />
+      }
     >
-      <DialogContent variant="admin" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Merge this feedback into another item?</DialogTitle>
-          <DialogDescription className="line-clamp-2">
-            {feedback?.message ?? ""}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Where it goes</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="merge-target">Merge into</Label>
-                <Select
-                  value={targetId}
-                  onValueChange={setTargetId}
-                  disabled={merging || targets.length === 0}
-                >
-                  <SelectTrigger id="merge-target" className="w-full sm:w-fit">
-                    <SelectValue
-                      placeholder={
-                        targets.length
-                          ? "Pick the item that stays"
-                          : "There is no other feedback to merge into"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {targets.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        <span className="block max-w-96 truncate">
-                          {`${feedbackTypeLabels[item.type]} · ${item.message}`}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                The votes from both items combine, counting each person once,
-                and every comment moves across.{" "}
-                {feedback ? `${feedback.author_name} is ` : "The author is "}
-                sent a notice pointing at the surviving item, and this
-                duplicate is deleted. This cannot be undone.
-              </p>
-            </CardContent>
-          </Card>
-        </DialogBody>
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={merging}
-          >
-            Cancel
-          </Button>
-          {/* Merging deletes the duplicate for good, so the button wears the
-              irreversible colour, and stays quiet rather than greyed-out
-              until a survivor is picked. */}
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => {
-              if (!target) {
-                showErrorToast("Pick the item this one merges into first.")
-                return
-              }
-              void handleMerge()
-            }}
-            disabled={merging}
-          >
-            {merging ? (
-              <Loader2Icon className="h-4 w-4 animate-spin" />
-            ) : (
-              <GitMergeIcon className="h-4 w-4" />
-            )}
-            Merge items
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <p className="line-clamp-2 text-sm font-medium">{quoteOneLine(feedback.message)}</p>
+      <div className="grid gap-1.5">
+        <Label htmlFor={id}>Merge into</Label>
+        <Select value={targetId} onValueChange={setTargetId} disabled={targets.length === 0}>
+          <SelectTrigger id={id} className="w-full min-w-0">
+            <SelectValue
+              placeholder={targets.length ? "Pick the item that stays" : "There is no other feedback"}
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {targets.map((item) => (
+              <SelectItem key={item.id} value={item.id}>
+                <span className="block max-w-72 truncate">{`${feedbackTypeLabels[item.type]} · ${item.message}`}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        The votes from both items combine, counting each person once, and every reply moves across.{" "}
+        {feedback.author_name} is sent a notice pointing at the item that stays, and this duplicate is deleted. This
+        cannot be undone.
+      </p>
+    </DropdownView>
   )
 }

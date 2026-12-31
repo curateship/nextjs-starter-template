@@ -13,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   describeDripSchedule,
   DRIP_TIMEZONE_OPTIONS,
@@ -227,27 +226,22 @@ export function DripSettingsFields({
                     />
                   </div>
                   {index > 0 ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Remove this stretch of hours"
-                          disabled={disabled}
-                          onClick={() =>
-                            set({
-                              windows: value.windows.filter(
-                                (_, position) => position !== index
-                              ),
-                            })
-                          }
-                        >
-                          <Trash2Icon className="size-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Remove this stretch of hours</TooltipContent>
-                    </Tooltip>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Remove this stretch of hours"
+                      disabled={disabled}
+                      onClick={() =>
+                        set({
+                          windows: value.windows.filter(
+                            (_, position) => position !== index
+                          ),
+                        })
+                      }
+                    >
+                      <Trash2Icon className="size-4" />
+                    </Button>
                   ) : null}
                 </div>
               ))}

@@ -34,8 +34,8 @@ export type SideRow = {
   dot?: string
   /** The row's one figure, in a pill on the right. */
   value?: string
-  /** Pressing the row, when it opens something. */
-  onPress?: () => void
+  /** Pressing the row, when it opens something, such as a dropdown hung from it. */
+  onPress?: (row: HTMLElement) => void
   /** Given on a list that picks: whether this row is the one showing. */
   picked?: boolean
   /** The row's own ⋯, in the place of its pill while the row is pointed at. */
@@ -68,7 +68,7 @@ export function SlideBar({ on }: { on: boolean }) {
 const ROWS_SHOWN = 5
 
 const ROW_CLASS =
-  "grid min-h-9 w-full min-w-0 grid-cols-[auto_minmax(0.375rem,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-1 text-left text-sm in-data-[slot=popover-content]:text-[13px]"
+  "grid min-h-9 w-full min-w-0 grid-cols-[auto_minmax(0.375rem,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-1 text-left text-sm"
 
 export function SideRows({
   rows,
@@ -141,7 +141,7 @@ export function SideRows({
         const body = row.onPress ? (
           <button
             type="button"
-            onClick={row.onPress}
+            onClick={(event) => row.onPress?.(event.currentTarget)}
             // A press is the row's, not the page editor's around the block:
             // left to the editor, it selected the whole block and took the
             // focus. The capture runs before the editor's own listener,

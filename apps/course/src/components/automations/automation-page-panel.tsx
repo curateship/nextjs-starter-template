@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ImageIcon } from "lucide-react"
 
 import {
   AutomationBlocksProvider,
@@ -9,8 +10,8 @@ import {
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { LockedPageContext } from "@/components/shared/notes/block-card"
 import { PageCover } from "@/components/shared/notes/page-cover"
-import { CoverRow, LockRow } from "@/components/shared/notes/page-rows"
-import { PickGroup } from "@/components/shared/notes/pick-rows"
+import { MenuBand } from "@/components/shared/notes/menu-views"
+import { CoverViewRow, LockRow } from "@/components/shared/notes/page-rows"
 import { SavingDocument } from "@/components/shared/notes/saving-document"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
@@ -115,9 +116,10 @@ export function AutomationPagePanel({
           {actions}
           {page ? (
             <TabbedMenu
+              flat
               label="Automation page settings"
               align="start"
-              width="20.4rem"
+              width="18.4rem"
               open={menuOpen}
               onOpenChange={setMenuOpen}
               tabs={[
@@ -125,9 +127,9 @@ export function AutomationPagePanel({
                   value: "general",
                   label: "General",
                   content: (
-                    <div className="grid gap-3 p-3">
-                      <PickGroup title="Page">
-                        <CoverRow
+                    <div className="grid">
+                      <MenuBand storageId="automation-menu-page" icon={<ImageIcon />} title="Page">
+                        <CoverViewRow
                           cover={{
                             url: page.coverUrl,
                             images: page.coverImages,
@@ -138,7 +140,7 @@ export function AutomationPagePanel({
                             },
                           }}
                         />
-                      </PickGroup>
+                      </MenuBand>
                     </div>
                   ),
                   footer: (

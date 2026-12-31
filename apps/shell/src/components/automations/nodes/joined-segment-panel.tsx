@@ -1,3 +1,5 @@
+import { ListChecksIcon, SlidersHorizontalIcon } from "lucide-react"
+
 
 import {
   InspectorCard,
@@ -42,7 +44,7 @@ export default function JoinedSegmentFields({
 
   return (
     <>
-      <InspectorCard title="Details">
+      <InspectorCard icon={<SlidersHorizontalIcon />} title="Details">
         <SegmentSelectField
           id={`joined-segment-${node.id}`}
           segmentId={segmentId}
@@ -102,7 +104,7 @@ function SegmentDripProgressCard({
   const progress = load.data
 
   return (
-    <InspectorCard title="Progress">
+    <InspectorCard icon={<ListChecksIcon />} title="Progress">
       {load.error ? (
         <ErrorRow
           message={load.error}

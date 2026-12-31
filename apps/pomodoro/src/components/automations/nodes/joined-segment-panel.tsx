@@ -1,5 +1,6 @@
 import { ListChecksIcon, SlidersHorizontalIcon } from "lucide-react"
 
+
 import {
   InspectorCard,
   InspectorNote,
@@ -43,7 +44,7 @@ export default function JoinedSegmentFields({
 
   return (
     <>
-      <InspectorCard icon={<SlidersHorizontalIcon />} title="Settings">
+      <InspectorCard icon={<SlidersHorizontalIcon />} title="Details">
         <SegmentSelectField
           id={`joined-segment-${node.id}`}
           segmentId={segmentId}

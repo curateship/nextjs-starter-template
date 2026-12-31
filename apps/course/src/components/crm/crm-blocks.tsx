@@ -131,7 +131,7 @@ function RowMenu({
           <EllipsisVerticalIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
+      <DropdownMenuContent align="end" className={"w-max min-w-40"}>
         {items.map((item) => (
           <DropdownMenuItem
             key={item.label}

@@ -20,7 +20,6 @@ import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   BROADCAST_BLOCK_META,
   type BroadcastBlock,
@@ -99,26 +98,22 @@ function AlignmentField({
       <FieldLabel>Alignment</FieldLabel>
       <div className="flex gap-1.5">
         {options.map((option) => (
-          <Tooltip key={option.value}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={option.label}
-                aria-pressed={value === option.value}
-                disabled={disabled}
-                onClick={() => onChange(option.value)}
-                className={cn(
-                  "flex size-9 items-center justify-center rounded-lg border transition-colors disabled:opacity-50",
-                  value === option.value
-                    ? "border-foreground bg-foreground text-background"
-                    : "bg-background text-muted-foreground hover:border-foreground/25 hover:text-foreground"
-                )}
-              >
-                <option.icon className="size-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{option.label}</TooltipContent>
-          </Tooltip>
+          <button
+            key={option.value}
+            type="button"
+            aria-label={option.label}
+            aria-pressed={value === option.value}
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "flex size-9 items-center justify-center rounded-lg border transition-colors disabled:opacity-50",
+              value === option.value
+                ? "border-foreground bg-foreground text-background"
+                : "bg-background text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+            )}
+          >
+            <option.icon className="size-4" />
+          </button>
         ))}
       </div>
     </div>

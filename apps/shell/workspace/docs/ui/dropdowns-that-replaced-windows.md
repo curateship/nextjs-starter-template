@@ -58,16 +58,21 @@ because it is the Workspaces dashboard's form.
 - **The fold icon** in the header, before the button that hides the panel, folds
   every section of the record, and opens them all once none is open (Tyler, 30 Dec
   2026: "replace it with this collapse and uncollapse all toggles"). This browser
-  remembers what is open.
-- **Details** has no box: every field is a line straight on the
-  panel, changed right there. A
-  line that can't be changed says why behind its "i". A long list, such as who an
-  email went to, is a group that starts folded and is read when it opens.
-- **Details is the first section of every record**, with a heading that folds (Tyler,
-  30 Dec 2026: "every panels must have a "Details" toggle").
-- **Sections under Details**, such as an announcement's What you want to say, have
-  the same fold heading as the groups in it. An announcement's opens by itself for a
-  new one, or when its title or message is missing.
+  remembers what is open. In a panel too narrow for a record that has header
+  buttons of its own, as Directory's listings do, the fold icon goes first and
+  then the picture, so the button that hides the panel is never cut off.
+- **Every section is a panel card** (`PanelCard`): an icon and a name on a band
+  that folds. Plain headings with no card were tried on 30 Dec 2026, and Tyler had
+  the cards put back the same day ("lets go back to the old right panel header
+  ui"). Admin → Styling → Panel cards sets their look.
+- **A folded section is white and an open one's heading is grey** (Tyler, 30 Dec 2026:
+  "when collapsed, the bg is white. when uncollapsed, it goes gray").
+- **Details is the first section of every record** (Tyler, 30 Dec 2026: "every
+  panels must have a "Details" toggle"). Every field is a line, changed right
+  there. A line that can't be changed says why behind its "i". A long list, such as
+  who an email went to, is a section that starts folded and is read when it opens.
+- **An announcement's What you want to say** opens by itself for a new one, or when
+  its title or message is missing.
 - **The footer** holds the record's actions with the ⋮ last. Each line of the ⋮
   has a checkbox that shows or hides its button, for every admin of the site. The
   row never becomes two: it shows icons with whole names, then whole names, then

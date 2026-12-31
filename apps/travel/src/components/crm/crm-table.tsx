@@ -286,8 +286,8 @@ export function CrmTableRow({
   cog?: { label: string; onPress: () => void; icon?: React.ReactNode } | false
   /** More icon buttons after the cog and before the bin, each with its name. */
   buttons?: readonly { label: string; icon: React.ReactNode; onPress: () => void }[]
-  /** A bin after the open button, as Project's rows have; the caller asks first. */
-  onDelete?: () => void
+  /** A bin after the open button, as Project's rows have; the caller asks first, in a dropdown hung from the bin if it likes. */
+  onDelete?: (bin: HTMLElement) => void
   open: boolean
   /** What the row is, for its open button and tick box: "Jane Okafor". */
   label: string
@@ -358,6 +358,8 @@ export function CrmTableRow({
       {...(ticks ? TICKS_ROW : null)}
       onContextMenu={(event) => {
         if (!onRightClick) return
+        // In a cell's own dropdown, which is drawn elsewhere on the page.
+        if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
         const selected = window.getSelection()
         if (selected && !selected.isCollapsed) return
         event.preventDefault()
@@ -406,7 +408,7 @@ export function CrmTableRow({
             size="icon-sm"
             aria-label={`Delete ${label}`}
             className="hover:text-destructive"
-            onClick={onDelete}
+            onClick={(event) => onDelete(event.currentTarget)}
           >
             <Trash2Icon className="size-4" />
           </Button>

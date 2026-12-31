@@ -12,7 +12,8 @@ export {
 } from "@/components/shared/collapse-all"
 
 /**
- * One card in a workspace screen's right-hand options panel.
+ * One card in an app's own options panel, such as Content's editors. The
+ * shell's own panels use `PanelCard` itself (30 Dec 2026).
  *
  * It is a `PanelCard`, so it has every side panel card's look from Settings →
  * Styling → Panel cards, rather than the white
@@ -20,11 +21,6 @@ export {
  * background it sits on: a settings page is a column of white cards on a grey
  * canvas, while an options panel is a white panel beside a canvas, and a white
  * card on a white panel reads as one long list rather than as a set of groups.
- *
- * It started in the newsletter editor and moved here on 5 October 2026, when
- * the front page editor's panel became the second to use it. Tyler asked for
- * the two to match; before that the page editor's panel was white cards and the
- * newsletter's was these, side by side in the same app.
  *
  * Until 9 Dec 2026 it drew a grey box of its own, with an arrow always shown;
  * Settings → Styling → Panel cards could not reach it.

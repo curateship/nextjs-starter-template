@@ -37,11 +37,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
-import {
   BROADCAST_BLOCK_KINDS,
   BROADCAST_BLOCK_META,
   type BroadcastBlock,
@@ -56,6 +51,7 @@ import {
   type EmailRenderStyle,
 } from "@/lib/broadcasts/render"
 import { BROADCAST_BLOCK_ICONS } from "@/lib/broadcasts/block-icons"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useAppName } from "@/lib/branding"
@@ -114,6 +110,7 @@ export function BroadcastCanvas({
   onDelete,
   inPanel = false,
   above,
+  details,
   onOpenBlockSettings,
   onRichTextChange,
   onRichTextPlaceBlock,
@@ -151,6 +148,8 @@ export function BroadcastCanvas({
    * newsletter's progress and stats sit here.
    */
   above?: React.ReactNode
+  /** The email's Details card, first and the panel's own width, as on every record. */
+  details?: React.ReactNode
   blocks: BroadcastBlock[]
   subject: string
   preheader: string
@@ -208,6 +207,11 @@ export function BroadcastCanvas({
     // and its cover fades in behind the email as the left page's does
     // (Tyler, 8 Nov 2026: "broadcast got cut off").
     <ScrollArea className={cn("h-full min-h-0 flex-1", !inPanel && "bg-muted/30")}>
+      {details ? (
+        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "pb-0")}>
+          {details}
+        </div>
+      ) : null}
       <div
         // In the CRM's panel the space above the email is the space at its
         // sides (Tyler, 7 Nov 2026: "top padding must match sides").
@@ -338,22 +342,17 @@ function SubjectCard({
     )
   }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          data-subject-card=""
-          onClick={onOpenSettings}
-          // Named outright: without this its name would be read out as the whole
-          // block of text inside it, labels and values run together.
-          aria-label="Edit the subject and preview line"
-          className={cn(layout, "hover:bg-neutral-50", focusRing)}
-        >
-          {fields}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>Edit the subject and preview line</TooltipContent>
-    </Tooltip>
+    <button
+      type="button"
+      data-subject-card=""
+      onClick={onOpenSettings}
+      // Named outright: without this its name would be read out as the whole
+      // block of text inside it, labels and values run together.
+      aria-label="Edit the subject and preview line"
+      className={cn(layout, "hover:bg-neutral-50", focusRing)}
+    >
+      {fields}
+    </button>
   )
 }
 
@@ -460,7 +459,6 @@ function EmptyEmail({
       )}
       {disabled ? null : (
         <InsertMenu
-          label="Add the first block"
           onInsert={(kind) => onInsert(kind, 0)}
         >
           <Button
@@ -736,75 +734,55 @@ function BlockControls({
       )}
     >
       {onOpenSettings ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Options for the ${name} block`}
-              onClick={(event) => {
-                event.stopPropagation()
-                const box = event.currentTarget.getBoundingClientRect()
-                onOpenSettings({ x: box.right, y: box.bottom })
-              }}
-            >
-              <SettingsIcon className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Options</TooltipContent>
-        </Tooltip>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Options for the ${name} block`}
+          onClick={(event) => {
+            event.stopPropagation()
+            const box = event.currentTarget.getBoundingClientRect()
+            onOpenSettings({ x: box.right, y: box.bottom })
+          }}
+        >
+          <SettingsIcon className="size-4" />
+        </Button>
       ) : null}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Move the ${name} block`}
-            className="touch-none cursor-grab active:cursor-grabbing"
-            {...attributes}
-            {...listeners}
-          >
-            <GripVerticalIcon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Drag to move</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Copy the ${name} block`}
-            onClick={(event) => {
-              event.stopPropagation()
-              onDuplicate()
-            }}
-          >
-            <CopyIcon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Make a copy</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="destructive"
-            size="icon-sm"
-            aria-label={`Remove the ${name} block`}
-            onClick={(event) => {
-              event.stopPropagation()
-              onDelete()
-            }}
-          >
-            <Trash2Icon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Remove</TooltipContent>
-      </Tooltip>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Move the ${name} block`}
+        className="touch-none cursor-grab active:cursor-grabbing"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVerticalIcon className="size-4" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Copy the ${name} block`}
+        onClick={(event) => {
+          event.stopPropagation()
+          onDuplicate()
+        }}
+      >
+        <CopyIcon className="size-4" />
+      </Button>
+      <Button
+        type="button"
+        variant="destructive"
+        size="icon-sm"
+        aria-label={`Remove the ${name} block`}
+        onClick={(event) => {
+          event.stopPropagation()
+          onDelete()
+        }}
+      >
+        <Trash2Icon className="size-4" />
+      </Button>
     </div>
   )
 }
@@ -823,7 +801,6 @@ function InsertHere({
   return (
     <div className="pointer-events-none absolute inset-x-0 -bottom-3 z-30 flex justify-center">
       <InsertMenu
-        label={`Add a block after the ${name} block`}
         onInsert={onInsert}
       >
         <Button
@@ -845,22 +822,15 @@ function InsertHere({
 }
 
 function InsertMenu({
-  label,
   onInsert,
   children,
 }: {
-  label: string
   onInsert: (kind: BroadcastBlockKind) => void
   children: React.ReactElement
 }) {
   return (
     <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align="center" className="w-44">
         {BROADCAST_BLOCK_KINDS.map((kind) => {
           const Icon = BROADCAST_BLOCK_ICONS[kind]

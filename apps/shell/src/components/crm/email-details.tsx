@@ -1,9 +1,9 @@
 import * as React from "react"
-import { AtSignIcon } from "lucide-react"
+import { AtSignIcon, InfoIcon } from "lucide-react"
 
-import { PropertyFact, PropertyGroup, PropertyRows } from "@/components/shared/property-rows"
+import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordSections } from "@/components/shared/record-details"
 
 /**
  * What an email holds besides its words, over it (Tyler, 30 Dec
@@ -23,12 +23,12 @@ export function EmailDetails({
   children?: React.ReactNode
 }) {
   return (
-    <RecordSections>
-      <PropertyGroup storageId={storageId} title="Details">
+    <>
+      <PanelCard icon={<InfoIcon />} storageId={storageId} title="Details">
         <PropertyRows>{rows}</PropertyRows>
-      </PropertyGroup>
+      </PanelCard>
       {children}
-    </RecordSections>
+    </>
   )
 }
 

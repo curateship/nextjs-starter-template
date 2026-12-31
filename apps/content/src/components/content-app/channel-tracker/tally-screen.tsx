@@ -50,7 +50,6 @@ import { MenuAction } from "@/components/shared/folding-menu"
 import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
-import { InspectorCollapseAllButton, InspectorCollapseAllProvider, useInspectorCollapseAll } from "@/components/shared/inspector-card"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { RunAgainMenu } from "@/components/content-app/channel-tracker/run-again-menu"
@@ -760,25 +759,16 @@ function firstRead(tally: Pick<TallyView, "reading" | "runs">): boolean {
  */
 export function ChannelRecord({ tally, summary, onOpen }: { tally: TallyView; summary?: React.ReactNode; onOpen?: () => void }) {
   const last = tally.runs[tally.runs.length - 1]
-  // Shut or open every card at once, the shell's button for a panel of cards (Misc 3, 29 Nov 2026: "Add
-  // collapase and uncollapsed icon here"). Each card still remembers its own state after a reload.
-  const collapseAll = useInspectorCollapseAll()
   return (
     <RecordFrame
       avatar={<ChannelAvatar url={tally.avatarUrl} className="size-6" />}
       title={tally.title}
       line={tally.isSample ? "Sample" : tally.handle ? `@${tally.handle}` : null}
       hideLabel="Hide the channel"
-      actions={
-        firstRead(tally) ? null : (
-          <InspectorCollapseAllButton nextOpen={collapseAll.nextOpen} onPress={() => collapseAll.setAll(collapseAll.nextOpen)} noun="card" />
-        )
-      }
       body={
         firstRead(tally) ? (
           onOpen ? <p className="p-4 text-sm text-muted-foreground">{notReadLine(tally)}</p> : null
         ) : (
-        <InspectorCollapseAllProvider signal={collapseAll.signal}>
           <div className="grid grid-cols-[minmax(0,1fr)]">
             {tally.notes === null ? null : <TallyNotesCard id={tally.id} notes={tally.notes} save={saveTallyNotes} />}
             <PanelCard icon={<TvIcon />} storageId="channel-tally-channel-runs" title="Channel" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
@@ -802,7 +792,6 @@ export function ChannelRecord({ tally, summary, onOpen }: { tally: TallyView; su
               {summary}
             </PanelCard>
           </div>
-        </InspectorCollapseAllProvider>
         )
       }
       footer={

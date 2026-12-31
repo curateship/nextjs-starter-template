@@ -1,28 +1,31 @@
 import * as React from "react"
-import { EyeIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import { EyeIcon, Loader2Icon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 
-import { AccountActionDialogs, type AccountAsk } from "@/components/admin-dashboard/account-actions"
+import { AccountQuestion, type AccountAsk, type AccountDone } from "@/components/admin-dashboard/account-actions"
 import {
   accountStatusWords,
   describePaidPlans,
-  planCellLabel,
   STANDING_DOT,
   targetOfRow,
   viewAsRefusal,
 } from "@/components/admin-dashboard/account-words"
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
 import { FilterRow, TagChips } from "@/components/admin-dashboard/list-parts"
+import { GrantedPlanCell } from "@/components/admin-dashboard/granted-plan-cell"
+import { MemberTagsBox } from "@/components/admin-dashboard/user-details"
 import { UserPanel } from "@/components/admin-dashboard/user-panel"
 import { AddAccountDropdown } from "@/components/admin/add-account-dropdown"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, Dot, MainCell } from "@/components/crm/crm-table"
 import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { DropdownAt } from "@/components/shared/dropdown-view"
 import { FilterPopover } from "@/components/shared/filter-popover"
+import { BoxCell, ChoiceCell } from "@/components/shared/table-cells"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { useDropdownAt, type DropdownSpot } from "@/components/shared/use-dropdown-at"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
 import { ACCOUNT_RESTORE_DAYS, isPendingDeletion } from "@/lib/account-deletion"
@@ -32,6 +35,9 @@ import {
   getAdminUserErrorMessage,
   listAdminAccounts,
   restoreAccountsAsAdmin,
+  updateAccountMemberTags,
+  updateAccountRole,
+  updateAccountStatus,
   type AccountRow,
   type loadAdminUsersPage,
 } from "@/lib/api/people/admin-users"
@@ -40,9 +46,15 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { onSingleClick } from "@/lib/on-single-click"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
-import { roleLabel } from "@/lib/roles"
+import { roleLabel, rolesWith } from "@/lib/roles"
 import { showErrorToast } from "@/lib/toast/error-toast"
+
+const STATUS_CHOICES: { value: "active" | "suspended"; label: string }[] = [
+  { value: "active", label: "Active" },
+  { value: "suspended", label: "Suspended" },
+]
 
 /** What the route's loader read for the Users tab: the first page, from the address. */
 export type UsersLoaded = Awaited<ReturnType<typeof loadAdminUsersPage>>
@@ -150,6 +162,14 @@ export function UsersTab({
     setRefreshes((count) => count + 1)
   }, [refresh])
 
+  // A cell changed in the table: saved, then the list and the person open are read again.
+  const [runCell] = useAsyncAction(getAdminUserErrorMessage)
+  const saveCell = (work: () => Promise<unknown>) =>
+    runCell(async () => {
+      await work()
+      await changed()
+    })
+
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   useClearSelectionOnListChange(selection.setSelected, listKey)
@@ -171,8 +191,8 @@ export function UsersTab({
   // stops. Ticks clear whenever the list changes, so every one is on this page.
   const tickedPaying = ticked.filter((account) => account.planIsPaid || account.paused).length
 
-  const [ask, setAsk] = React.useState<AccountAsk | null>(null)
-  const [massDeleteOpen, setMassDeleteOpen] = React.useState(false)
+  // One dropdown for every question about one person, hung from whatever asked.
+  const { shown: asked, show: ask, viewRef: askedRef } = useDropdownAt<AccountAsk>()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [runBulk, bulkBusy] = useAsyncAction(getAdminUserErrorMessage)
 
@@ -183,17 +203,30 @@ export function UsersTab({
       await changed()
     })
 
-  const deleteTicked = () =>
+  const deleteTicked = (close: () => void) =>
     void runBulk(async () => {
       await deleteAccountsAsAdmin(ticked.map((account) => account.id))
       // One already scheduled for deletion is gone for good now, so if it was
       // open the panel falls back to the first row.
       const goneOpen = ticked.some((account) => account.id === listSearch.open && isPendingDeletion(account))
       if (goneOpen) setListSearch({ open: undefined })
+      close()
       selection.clear()
-      setMassDeleteOpen(false)
       await changed()
     })
+
+  /** After something was done to one person: their tick goes, and the list and the panel are read again. */
+  const settled = async ({ accountId, goneForGood }: AccountDone) => {
+    // Gone for good, they leave the panel, which falls back to the first row.
+    if (goneForGood && accountId === listSearch.open) setListSearch({ open: undefined })
+    selection.setSelected((current) => {
+      if (!current.has(accountId)) return current
+      const next = new Set(current)
+      next.delete(accountId)
+      return next
+    })
+    await changed()
+  }
 
   const toggleSort = useListSort<UserSortColumn>({ sort, direction }, (column) =>
     column === "created" ? "desc" : "asc"
@@ -231,21 +264,21 @@ export function UsersTab({
   ]
 
   /** What a row offers, in its right-click menu: View as member, Restore, then Delete. */
-  const rowMenuItems = (account: AccountRow): RowMenuItem[] => {
+  const rowMenuItems = (account: AccountRow, at: DropdownSpot): RowMenuItem[] => {
     const target = targetOfRow(account)
     const refusal = viewAsRefusal(target)
     return [
       {
         label: "View as member",
         icon: <EyeIcon className="size-4" />,
-        onSelect: () => (refusal ? showErrorToast(refusal) : setAsk({ kind: "viewAs", account: target })),
+        onSelect: () => (refusal ? showErrorToast(refusal) : ask({ kind: "viewAs", account: target }, at)),
       },
       ...(isPendingDeletion(account)
         ? [
             {
               label: "Restore account",
               icon: <RotateCcwIcon className="size-4" />,
-              onSelect: () => setAsk({ kind: "restore", account: target }),
+              onSelect: () => ask({ kind: "restore", account: target }, at),
             },
           ]
         : []),
@@ -256,7 +289,7 @@ export function UsersTab({
               label: "Delete account",
               icon: <Trash2Icon className="size-4" />,
               destructive: true,
-              onSelect: () => setAsk({ kind: "delete", account: target }),
+              onSelect: () => ask({ kind: "delete", account: target }, at),
             },
           ]),
     ]
@@ -279,7 +312,35 @@ export function UsersTab({
               count={ticked.length}
               busy={bulkBusy}
               onClear={selection.clear}
-              pages={{}}
+              holdWhileBusy
+              contentClassName="w-80"
+              pages={{
+                delete: {
+                  title: `Delete ${ticked.length} ${plural(ticked.length, "account", "accounts")}?`,
+                  content: (menu) => (
+                    <div className="grid gap-3 p-2">
+                      <p className="text-sm text-muted-foreground">
+                        {`Those people are signed out everywhere and cannot sign in. You can restore them for ${ACCOUNT_RESTORE_DAYS} days. Any that were already scheduled for deletion are removed for good now.${describePaidPlans(tickedPaying)}`}
+                      </p>
+                      <div className="-mx-3 -mb-1 flex justify-end gap-2 border-t px-3 pt-2.5 pb-1">
+                        <Button type="button" variant="outline" size="sm" disabled={bulkBusy} onClick={menu.close}>
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          disabled={bulkBusy}
+                          onClick={onSingleClick(() => deleteTicked(menu.close))}
+                        >
+                          {bulkBusy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+                          Delete accounts
+                        </Button>
+                      </div>
+                    </div>
+                  ),
+                },
+              }}
               main={(menu) => (
                 <>
                   {tickedLeaving.length ? (
@@ -295,10 +356,8 @@ export function UsersTab({
                   ) : null}
                   <SelectedMenuRow
                     className="text-destructive"
-                    onClick={() => {
-                      menu.close()
-                      setMassDeleteOpen(true)
-                    }}
+                    page="delete"
+                    onClick={() => menu.step("delete")}
                   >
                     <Trash2Icon className="size-4" />
                     Delete
@@ -423,7 +482,7 @@ export function UsersTab({
                     : null
                 }
                 onOpen={() => setOpen(account.id)}
-                onDelete={own ? undefined : () => setAsk({ kind: "delete", account: targetOfRow(account) })}
+                onDelete={own ? undefined : (bin) => ask({ kind: "delete", account: targetOfRow(account) }, bin)}
                 onRightClick={(x, y) => setRightClick({ id: account.id, x, y })}
               >
                 <MainCell oneLine name={account.name} avatar={{ name: account.name, email: account.email }} lead={<Dot className={STANDING_DOT[words.standing]} label={words.label} />}>
@@ -433,19 +492,54 @@ export function UsersTab({
                   <span className="block truncate text-muted-foreground">{account.email}</span>
                 </TableCell>
                 <TableCell column="preview" className="hidden md:hidden @5xl:table-cell">
-                  <Chip muted={account.role !== "admin"}>{roleLabel(account.role)}</Chip>
+                  {/* Your own role and status are plain words here: one wrong
+                      click would shut you out of Admin. Details still has them. */}
+                  {own ? (
+                    <Chip muted={account.role !== "admin"}>{roleLabel(account.role)}</Chip>
+                  ) : (
+                    <ChoiceCell
+                      label={`Role of ${account.name}: ${roleLabel(account.role)}`}
+                      value={account.role}
+                      options={rolesWith(account.role).map((one) => ({ value: one.id, label: one.label }))}
+                      onPick={(role) => saveCell(() => updateAccountRole(account.id, role))}
+                    >
+                      {(role) => <Chip muted={role !== "admin"}>{roleLabel(role)}</Chip>}
+                    </ChoiceCell>
+                  )}
                 </TableCell>
                 <TableCell column="preview">
                   {/* Grey, as every chip in the list but an admin's role (Tyler, 8 Nov 2026: "the status col and these are not gray"). */}
-                  <Chip muted>{words.label}</Chip>
+                  {own || isPendingDeletion(account) ? (
+                    <Chip muted>{words.label}</Chip>
+                  ) : (
+                    <ChoiceCell
+                      label={`Status of ${account.name}: ${words.label}`}
+                      value={account.status === "suspended" ? "suspended" : "active"}
+                      options={STATUS_CHOICES}
+                      onPick={(status) => saveCell(() => updateAccountStatus(account.id, status))}
+                    >
+                      {(status) => <Chip muted>{accountStatusWords({ ...account, status }).label}</Chip>}
+                    </ChoiceCell>
+                  )}
                 </TableCell>
                 {/* The plan's name alone: whether it was granted or is ending
                     is on the right panel. */}
                 <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
-                  <Chip muted>{planCellLabel(account)}</Chip>
+                  <GrantedPlanCell account={account} save={saveCell} />
                 </TableCell>
                 <TableCell column="preview" className="hidden md:hidden @6xl:table-cell">
-                  <TagChips tags={account.tags} />
+                  <BoxCell
+                    label={`Tags of ${account.name}: ${account.tags.join(", ") || "none"}`}
+                    box={
+                      <MemberTagsBox
+                        key={account.tags.join("\n")}
+                        tags={account.tags}
+                        onSave={(tags) => saveCell(() => updateAccountMemberTags(account.id, tags))}
+                      />
+                    }
+                  >
+                    <TagChips tags={account.tags} />
+                  </BoxCell>
                 </TableCell>
                 <TableCell column="mutedMeta">{formatDate(account.createdAt)}</TableCell>
               </CrmTableRow>
@@ -480,7 +574,7 @@ export function UsersTab({
               on: massSelect,
               onToggle: () => toggleMassSelect(!massSelect && rightClick.id !== currentUserId ? rightClick.id : undefined),
             }}
-            items={rowMenuItems(rightClicked)}
+            items={rowMenuItems(rightClicked, { x: rightClick.x, y: rightClick.y })}
             onClose={() => setRightClick(null)}
           />
         ) : null}
@@ -495,40 +589,23 @@ export function UsersTab({
           refreshes={refreshes}
           currentUserId={currentUserId}
           onChanged={changed}
-          onAsk={setAsk}
+          onDone={settled}
         />
       ),
     },
     ids: accounts.map((account) => account.id),
     openId,
     ready: shownKey === listKey,
-    windows: (
-      <>
-        <AccountActionDialogs
-          ask={ask}
-          onClose={() => setAsk(null)}
-          onDone={async ({ accountId, goneForGood }) => {
-            // Gone for good, they leave the panel, which falls back to the first row.
-            if (goneForGood && accountId === listSearch.open) setListSearch({ open: undefined })
-            selection.setSelected((current) => {
-              if (!current.has(accountId)) return current
-              const next = new Set(current)
-              next.delete(accountId)
-              return next
-            })
-            await changed()
-          }}
-        />
-        <ConfirmDialog
-          open={massDeleteOpen}
-          onOpenChange={setMassDeleteOpen}
-          title={`Delete ${ticked.length} ${plural(ticked.length, "account", "accounts")}?`}
-          description={`Those people are signed out everywhere and cannot sign in. You can restore them for ${ACCOUNT_RESTORE_DAYS} days. Any that were already scheduled for deletion are removed for good now.${describePaidPlans(tickedPaying)}`}
-          confirmLabel="Delete accounts"
-          loading={bulkBusy}
-          onConfirm={deleteTicked}
-        />
-      </>
-    ),
+    windows: asked ? (
+      <DropdownAt
+        key={asked.nth}
+        spot={asked.spot}
+        viewRef={askedRef}
+        label={`Question about ${asked.what.account.name}`}
+        onClose={asked.close}
+      >
+        <AccountQuestion ask={asked.what} back={false} onLeave={asked.close} onClose={asked.close} onDone={settled} />
+      </DropdownAt>
+    ) : null,
   })
 }

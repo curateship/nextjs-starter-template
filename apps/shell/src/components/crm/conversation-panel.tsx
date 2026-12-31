@@ -28,7 +28,6 @@ import {
 } from "@/components/crm/reply-store"
 import { PickTimeForm } from "@/components/crm/send-later"
 import { ActionQuestion } from "@/components/shared/action-question"
-import { PropertyGroup } from "@/components/shared/property-rows"
 import type { RecordAction } from "@/components/shared/record-footer"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -40,6 +39,7 @@ import { formatSendAt } from "@/lib/crm/send-later"
 import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
+import { PanelCard } from "@/components/shared/panel-card"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -321,7 +321,7 @@ export function ConversationPanel({
           them apart from the messages under them (Tyler, 30 Dec 2026: "so that it doesnt blend in
           with the chatbox"). */}
       {lead ? (
-        <ScrollArea className="relative z-10 shrink-0 border-b has-[[data-record-details]_[data-slot=collapsible-content][data-state=open]]:shadow-md shadow-black/10 dark:shadow-black/50" viewportClassName="max-h-[45dvh]">
+        <ScrollArea className="relative z-10 shrink-0 border-b has-[[data-slot=panel-card][data-state=open]]:shadow-md shadow-black/10 dark:shadow-black/50" viewportClassName="max-h-[45dvh]">
           <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "pb-0")}>
             <LeadDetails
               lead={lead}
@@ -457,7 +457,7 @@ function ConversationFiles({ conversation }: { conversation: Conversation }) {
   )
   if (files.length === 0) return null
   return (
-    <PropertyGroup storageId="crm-conversation-files" startShut title="Files" meta={files.length}>
+    <PanelCard icon={<PaperclipIcon />} storageId="crm-conversation-files" startShut title="Files" meta={files.length}>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
         {files.map(({ key, attachment, when, outbound }) => (
           <li key={key} className="flex items-center gap-2.5 py-1 text-sm">
@@ -483,7 +483,7 @@ function ConversationFiles({ conversation }: { conversation: Conversation }) {
           </li>
         ))}
       </ul>
-    </PropertyGroup>
+    </PanelCard>
   )
 }
 

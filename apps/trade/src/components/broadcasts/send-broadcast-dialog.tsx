@@ -1,19 +1,11 @@
 import * as React from "react"
 import { CalendarClockIcon, Loader2Icon, SendIcon } from "lucide-react"
 
+import { FormDropdown, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { DripSettingsFields } from "@/components/shared/drip-settings-fields"
 import { Button } from "@/components/ui/button"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FieldLabel } from "@/components/ui/field-label"
-import { FormDialog } from "@/components/ui/form-dialog"
+import { FieldLabel, InfoTip } from "@/components/ui/field-label"
 import { InlineError } from "@/components/ui/inline-error"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -453,45 +445,67 @@ export function SendBroadcastDialog({
     }
   }
 
+  const close = () => {
+    void flushSave()
+    onOpenChange(false)
+  }
+
   return (
-    <FormDialog
+    <FormDropdown
       open={open}
-      dirty={false}
+      title="Review and send"
+      tip="Check who this goes to before it leaves. Once it starts, the only way to stop it is Pause."
+      width={WIDE_DROPDOWN}
       busy={busy}
-      onClose={() => {
-        void flushSave()
-        onOpenChange(false)
-      }}
+      onClose={close}
+      onSubmit={() => void handleConfirm()}
+      footer={<>
+          {/* Hard left, so the button that calls the whole thing off can never
+              be mistaken for the one that sends it. Cancel stays directly left
+              of the primary. */}
+          {broadcast.status === "scheduled" ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mr-auto"
+              disabled={busy}
+              onClick={() => void handleCancelSchedule()}
+            >
+              Do not send it
+            </Button>
+          ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={close}
+          >
+            Close
+          </Button>
+          <Button type="submit" size="sm" disabled={busy}>
+            {busy ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : mode === "now" ? (
+              <SendIcon className="size-4" />
+            ) : (
+              <CalendarClockIcon className="size-4" />
+            )}
+            {mode === "now" ? "Send it now" : "Schedule it"}
+          </Button>
+        </>}
     >
-      {(requestClose) => (
-      <DialogContent variant="admin" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Review and send</DialogTitle>
-          <DialogDescription>
-            Check who this goes to before it leaves. Once it starts, the only
-            way to stop it is Pause.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          // The form sits between the window and its scrolling body, so it
-          // has to pass the window's height down or the body never scrolls
-          // and the bottom of the window is cut off.
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void handleConfirm()
-          }}
-          // A browser treats Enter in any box as pressing the form's one
-          // submit button, which here mails the whole audience. So Enter in a
-          // box never submits: the newsletter only goes from the footer button.
-          // The test box's own Enter is handled on the box, before this.
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
-              event.preventDefault()
-            }
-          }}
-        >
-        <DialogBody>
+      {/* A browser treats Enter in any box as pressing the form's one submit
+          button, which here mails the whole audience. So Enter in a box never
+          submits: the newsletter only goes from the footer button. The test
+          box's own Enter is handled on the box, before this. */}
+      <div
+        className="grid grid-cols-[minmax(0,1fr)] gap-3"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault()
+        }}
+      >
           {/* Every card folds, and this browser remembers each one. The
               button warning is this card's note rather than its body, so it
               still shows while folded. */}
@@ -621,19 +635,16 @@ export function SendBroadcastDialog({
                           </Button>
                         </div>
                       ) : (
-                      <p className="text-sm">
+                      <p className="flex items-center gap-1.5 text-sm">
                         {countedTotal === null
                           ? "Counting…"
                           : countedTotal === 0
                             ? "Nobody matches that yet."
                             : `${countedTotal.toLocaleString()} ${plural(countedTotal, "person", "people")} will get this.`}
-                      </p>
-                      )}
-                      {countFailed ? null : (
-                      <p className="text-sm text-muted-foreground">
-                        That is who matches right now. It is worked out again for
-                        every batch, so anyone who opts out partway through stops
-                        getting it.
+                        <InfoTip
+                          about="the count"
+                          tip="That is who matches right now. It is worked out again for every batch, so anyone who opts out partway through stops getting it."
+                        />
                       </p>
                       )}
                     </>
@@ -744,44 +755,7 @@ export function SendBroadcastDialog({
               ) : null}
           </CollapsibleSettingsCard>
 
-        </DialogBody>
-        <DialogFooter>
-          {/* Hard left, so the button that calls the whole thing off can never
-              be mistaken for the one that sends it. Cancel stays directly left
-              of the primary. */}
-          {broadcast.status === "scheduled" ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="mr-auto"
-              disabled={busy}
-              onClick={() => void handleCancelSchedule()}
-            >
-              Do not send it
-            </Button>
-          ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={requestClose}
-          >
-            Close
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? (
-              <Loader2Icon className="size-4 animate-spin" />
-            ) : mode === "now" ? (
-              <SendIcon className="size-4" />
-            ) : (
-              <CalendarClockIcon className="size-4" />
-            )}
-            {mode === "now" ? "Send it now" : "Schedule it"}
-          </Button>
-        </DialogFooter>
-        </form>
-      </DialogContent>
-      )}
-    </FormDialog>
+              </div>
+    </FormDropdown>
   )
 }

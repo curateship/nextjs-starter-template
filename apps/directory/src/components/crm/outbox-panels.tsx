@@ -1,11 +1,12 @@
-import { InboxIcon, SendIcon } from "lucide-react"
+import { CircleDotIcon, ClockIcon, InboxIcon, SendIcon } from "lucide-react"
 
 import { CrmTable, CrmTableRow, Dot, DOT, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
 import { TableCell } from "@/components/ui/table"
 import type { DevOutboxItem } from "@/lib/api/email/dev-outbox"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
-import { formatDateTime } from "@/lib/format/format-time"
 
 /**
  * The Inbox's Outbox pill (Tyler, 7 Nov 2026: "an 'Outbox' pill under Inbox,
@@ -53,33 +54,41 @@ export function OutboxEmailPanel({ email }: { email: DevOutboxItem | null }) {
   if (!email) {
     return (
       <EmptyRecord
+        hideLabel="Hide the email"
         title="Email"
         icon={<InboxIcon aria-hidden />}
         line="Click an email to read it here."
-        hideLabel="Hide the email"
       />
     )
   }
   return (
     <RecordFrame
+      hideLabel="Hide the email"
       avatar={<SendIcon aria-hidden />}
       title={email.subject}
       line={`To ${email.toEmail}`}
-      hideLabel="Hide the email"
       body={
-        // Sandboxed with nothing allowed: the app wrote this mail, but it
-        // carries whatever a member typed into it.
-        <iframe
-          title={`Email: ${email.subject}`}
-          srcDoc={email.html}
-          sandbox=""
-          className="h-[70vh] w-full rounded-lg bg-white ring-1 ring-border"
-        />
-      }
-      state={
-        <span className="text-muted-foreground">
-          {formatDateTime(email.created_at)}, not really sent
-        </span>
+        <>
+          <RecordDetails storageId="crm-outbox-details">
+            <PropertyRows>
+              <PropertyFact
+                icon={<CircleDotIcon />}
+                label="Status"
+                value="Not really sent"
+                tip="This server runs on a laptop, so it keeps its mail here instead of sending it."
+              />
+              <PropertyFact icon={<ClockIcon />} label="Written" value={<PropertyDate value={email.created_at} time />} />
+            </PropertyRows>
+          </RecordDetails>
+          {/* Sandboxed with nothing allowed: the app wrote this mail, but it
+              carries whatever a member typed into it. */}
+          <iframe
+            title={`Email: ${email.subject}`}
+            srcDoc={email.html}
+            sandbox=""
+            className="h-[70vh] w-full rounded-lg bg-white ring-1 ring-border"
+          />
+        </>
       }
     />
   )

@@ -4,14 +4,16 @@ import {
   ExternalLinkIcon,
   EyeIcon,
   FileTextIcon,
+  InfoIcon,
   LinkIcon,
   Loader2Icon,
+  MoveVerticalIcon,
+  SearchIcon,
   TypeIcon,
 } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
-import { FieldSection } from "@/components/shared/record-details"
 import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
 import { SettingsSliderRow } from "@/components/settings/settings-slider-row"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -51,6 +53,7 @@ import type { ShellConfig } from "@/lib/custom-shell"
 import { useSiteAddress } from "@/lib/hooks/use-site-address"
 import { pageEditSearch } from "@/lib/admin-dashboard/page-edit-search"
 import type { WrittenPageDraft } from "@/components/pages/use-written-page-draft"
+import { PanelCard } from "@/components/shared/panel-card"
 
 /**
  * The right panel with no block selected: the settings that belong to the page
@@ -154,7 +157,8 @@ export function FrontPageSettingsPanel({
       line={page.name}
       body={
         <>
-            <FieldSection
+            <PanelCard
+              icon={<InfoIcon />}
               storageId="front-page-page-settings"
               title="Details"
               tip="What this page is called in the app, where it answers, and who may reach it."
@@ -286,9 +290,10 @@ export function FrontPageSettingsPanel({
                   />
                 )}
               </PropertyRows>
-            </FieldSection>
+            </PanelCard>
 
-            <FieldSection
+            <PanelCard
+              icon={<SearchIcon />}
               storageId="front-page-page-seo"
               title="Search engines"
               tip={
@@ -371,9 +376,10 @@ export function FrontPageSettingsPanel({
               </div>
                 </>
               )}
-            </FieldSection>
+            </PanelCard>
 
-            <FieldSection
+            <PanelCard
+              icon={<MoveVerticalIcon />}
               storageId="front-page-page-spacing"
               title="Spacing"
               tip="How much air the page leaves between one block and the next."
@@ -399,7 +405,7 @@ export function FrontPageSettingsPanel({
                   PUBLIC_FRONT_PAGE_ROW_GAP_PHONE_SHARE * 100
                 )}% of it, because a gap that separates two blocks on a desktop is most of a phone screen. Flat mode collapses both.`}
               />
-            </FieldSection>
+            </PanelCard>
         </>
       }
       // The page's own row saves on a button, unlike everything else on this
