@@ -135,3 +135,6 @@ export type TrackerNumbersRowData = {
   /** The site's own day, which decides whether the month needs its year. */
   today: string
 }
+
+/** The sign-up box (task newsletters/01, Part 55). The line is the built one, for a row with no line of its own. */
+export type NewsletterRowData = { siteName: string; line: string; humanCheckSiteKey: string | null }

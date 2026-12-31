@@ -27,6 +27,7 @@ import { RowThumbnail } from "@/components/events/events-dashboard/row-thumbnail
 import type { PostsLoaded, PostsSectionProps } from "@/components/posts/posts-dashboard/load-section"
 import { NewPostDropdown } from "@/components/posts/posts-dashboard/new-post-dropdown"
 import { PostRecord, type SaveOpenPost } from "@/components/posts/posts-dashboard/post/post-record"
+import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -113,6 +114,7 @@ export function PostsSection({ data, search, frame, onChanged }: PostsSectionPro
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const newsletters = useNewsletterPicks("posts")
   const [ask, setAsk] = React.useState<Ask | null>(null)
   // Held through the window's closing fade, so its words stay.
   const lastAsk = useLastValue(ask)
@@ -258,6 +260,7 @@ export function PostsSection({ data, search, frame, onChanged }: PostsSectionPro
               busy={busy || bulk.busy}
               onClear={selection.clear}
               pages={{
+                newsletters: newsletters.page(ticked),
                 kind: {
                   title: "Set a kind",
                   content: (menu) => (
@@ -288,6 +291,7 @@ export function PostsSection({ data, search, frame, onChanged }: PostsSectionPro
                     Feature
                   </SelectedMenuRow>
                   <SelectedMenuRow onClick={step(() => change.ask.featured(false))(menu)}>Stop featuring</SelectedMenuRow>
+                  <NewsletterMenuRow menu={menu} />
                   <SelectedMenuSeparator />
                   <SelectedMenuRow className="text-destructive" onClick={step(() => askToDelete(ticked, null))(menu)}>
                     <Trash2Icon className="size-4" />
@@ -442,6 +446,7 @@ export function PostsSection({ data, search, frame, onChanged }: PostsSectionPro
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
           items={[
             { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => duplicate(rightClicked.id) },
+            ...newsletters.items(rightClicked.id),
             {
               label: "Delete",
               icon: <Trash2Icon className="size-4" />,

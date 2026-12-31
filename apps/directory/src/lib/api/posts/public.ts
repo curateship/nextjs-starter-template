@@ -5,11 +5,10 @@ import type { PublicPersonCard } from "@/lib/directory-people/person-card"
 import { PUBLIC_POST_SORTS } from "@/lib/posts/post-sort"
 import { getAppLinkStatus } from "@/server/app-url"
 import { findCurrentUser } from "@/server/auth/security"
-import { getHumanCheckSiteKey } from "@/server/auth/turnstile"
 import { readPageVisibility } from "@/server/content/pages"
 import { visitorSite, type VisitorSite } from "@/server/directory/public"
 import { peopleCardsInPost } from "@/server/directory-people/post-people"
-import { newsletterCanSend } from "@/server/newsletter/sign-ups"
+import { postSignUpBox, type PostSignUpBox } from "@/server/newsletters/boxes"
 import { readPublicPost, type PublicPost, type PublicPostPage } from "@/server/posts/public"
 import {
   readPublicKindPage,
@@ -93,8 +92,8 @@ export function loadPostSeriesPage(slug: string) {
 
 /** What a post's page needs beside the post. The same for every reader. */
 export type PostPageLoad = PublicPostPage & {
-  /** What the sign-up box needs, or null while the site can't send email. */
-  signUp: { humanCheckSiteKey: string | null } | null
+  /** The sign-up box, or null while the site can't send email. */
+  signUp: PostSignUpBox | null
   /** Where the Edit button leads. It is a link and nothing more: the page there asks for a sign-in. */
   editUrl: string
   /** The people whose cards are in its words, while the People page is open to this visitor. */
@@ -106,11 +105,11 @@ const readPostFn = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<PostPageLoad | null> => {
     const site = await siteWithOpenPosts()
     if (!site) return null
-    const [page, canSend] = await Promise.all([readPublicPost(site, data.slug), newsletterCanSend(site.id)])
+    const [page, signUp] = await Promise.all([readPublicPost(site, data.slug), postSignUpBox(site.id)])
     if (!page) return null
     return {
       ...page,
-      signUp: canSend ? { humanCheckSiteKey: getHumanCheckSiteKey() } : null,
+      signUp,
       editUrl: `${getAppLinkStatus().address}/admin/posts?open=${page.post.id}`,
       people: await peopleCardsInPost(site.id, page.post.body, async () => Boolean(await findCurrentUser().catch(() => null))),
     }

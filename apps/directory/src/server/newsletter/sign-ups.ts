@@ -1,6 +1,7 @@
 import { and, eq, isNull, lt, sql } from "drizzle-orm"
 
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
+import { NEWSLETTER_TAG } from "@/lib/newsletters/settings"
 import { createSecretToken, hashToken, now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { sendDirectoryEmail } from "@/server/directory/mail"
@@ -24,9 +25,6 @@ import { customShellContacts } from "@/server/schema"
 
 /** Long enough to survive a weekend, the same as a listing sent in. */
 const CONFIRM_WINDOW_MS = 3 * 24 * 60 * 60 * 1000
-
-/** What People shows on everyone who joined through a box. */
-export const NEWSLETTER_TAG = "Newsletter"
 
 /**
  * Whether the site can send the confirm message. With no sender there is no

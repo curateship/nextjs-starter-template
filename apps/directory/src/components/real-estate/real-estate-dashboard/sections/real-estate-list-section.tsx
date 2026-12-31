@@ -27,6 +27,7 @@ import {
   RealEstateRecord,
   TAKEN_DOWN_WORDS,
 } from "@/components/real-estate/real-estate-dashboard/real-estate-record"
+import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
@@ -112,6 +113,7 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const newsletters = useNewsletterPicks("real-estate")
   const [asked, setAsked] = React.useState<Asked | null>(null)
   const [run, busy] = useAsyncAction(getRealEstateErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
@@ -227,6 +229,7 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
                           End
                         </SelectedMenuRow>
                       ) : null}
+                      <NewsletterMenuRow menu={menu} />
                       <SelectedMenuSeparator />
                     </>
                   )}
@@ -243,6 +246,7 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
                 </>
               )}
               pages={{
+                newsletters: newsletters.page(ticked),
                 kind: {
                   title: "Set a kind",
                   content: (menu) =>
@@ -437,7 +441,7 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
           at={rightClick}
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={actionsFor(rightClicked)}
+          items={[...actionsFor(rightClicked), ...(tab === "waiting" ? [] : newsletters.items(rightClicked.id))]}
           onClose={() => setRightClick(null)}
         />
       ) : null}

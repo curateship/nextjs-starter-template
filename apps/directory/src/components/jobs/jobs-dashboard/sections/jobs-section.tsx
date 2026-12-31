@@ -17,6 +17,7 @@ import {
 import { closeJobsWords, JobRecord } from "@/components/jobs/jobs-dashboard/job-record"
 import type { JobsLoaded, JobsSectionProps } from "@/components/jobs/jobs-dashboard/load-section"
 import { NewJobDropdown } from "@/components/jobs/jobs-dashboard/new-job-dropdown"
+import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
@@ -93,6 +94,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const newsletters = useNewsletterPicks("jobs")
   const [asked, setAsked] = React.useState<Asked | null>(null)
   // Held through the window's closing fade, so its words stay.
   const lastAsked = useLastValue(asked)
@@ -202,6 +204,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
                           Close
                         </SelectedMenuRow>
                       ) : null}
+                      <NewsletterMenuRow menu={menu} />
                       <SelectedMenuSeparator />
                     </>
                   )}
@@ -218,6 +221,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
                 </>
               )}
               pages={{
+                newsletters: newsletters.page(ticked),
                 kind: {
                   title: "Set a kind",
                   content: (menu) =>
@@ -353,7 +357,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
           at={rightClick}
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={actionsFor(rightClicked)}
+          items={[...actionsFor(rightClicked), ...(tab === "waiting" ? [] : newsletters.items(rightClicked.id))]}
           onClose={() => setRightClick(null)}
         />
       ) : null}

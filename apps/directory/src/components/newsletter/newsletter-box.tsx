@@ -8,31 +8,56 @@ import { getNewsletterErrorMessage, joinNewsletter } from "@/lib/api/newsletter/
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { cn } from "@/lib/utils"
 
+/** How many boxes the page itself draws right now, so its footer leaves its own out. */
+let onPage = 0
+const told = new Set<() => void>()
+const countBox = (by: number) => {
+  onPage += by
+  told.forEach((tell) => tell())
+}
+const listen = (tell: () => void) => {
+  told.add(tell)
+  return () => void told.delete(tell)
+}
+/** Whether the page has a box of its own. The server never knows, so it says no. */
+export const usePageHasBox = () => React.useSyncExternalStore(listen, () => onPage > 0, () => false)
+
 /**
  * The box that joins a site's newsletter (task posts/01, Part 17). One box for
  * every place that has one, so the site never has two sign-up systems:
- * `src/server/newsletter/sign-ups.ts` is the other half.
+ * `src/server/newsletter/sign-ups.ts` is the other half. What it says is in
+ * Settings → Newsletters (task newsletters/01, Parts 54 to 56).
  *
  * Nobody joins by typing. They are sent a message and join by the link in it,
  * and the box answers the same whether or not the address was on the list.
  */
 export function NewsletterBox({
   siteName,
-  heading = "Get the next post by email",
+  heading,
+  line,
   source,
   humanCheckSiteKey,
   inert = false,
+  inFooter = false,
 }: {
   siteName: string
-  /** What the box offers where it stands. A post's says the next post. */
-  heading?: string
+  /** What the box offers where it stands. Null on the home page, whose row has a heading of its own. */
+  heading: string | null
+  /** What the newsletter holds, "Every week: events and deals." Empty draws no line. */
+  line: string
   /** Where the box was, kept with whoever joins: "Post: Best patios". */
   source: string
   humanCheckSiteKey: string | null
   /** Drawn to be looked at, as on an admin's look at a draft. */
   inert?: boolean
+  inFooter?: boolean
 }) {
   const id = React.useId()
+  React.useEffect(() => {
+    if (inFooter) return
+    countBox(1)
+    return () => countBox(-1)
+  }, [inFooter])
   const [email, setEmail] = React.useState("")
   const [problem, setProblem] = React.useState<string | null>(null)
   const [sending, setSending] = React.useState(false)
@@ -65,13 +90,21 @@ export function NewsletterBox({
   return (
     <section
       data-newsletter-box
-      aria-labelledby={`${id}-title`}
+      aria-labelledby={heading ? `${id}-title` : undefined}
+      aria-label={heading ? undefined : "Newsletter sign-up"}
       inert={inert}
       className="grid gap-3 rounded-xl border bg-muted p-5"
     >
-      <h2 id={`${id}-title`} className="text-lg font-semibold">
-        {heading}
-      </h2>
+      {heading || line ? (
+        <div className="grid gap-1">
+          {heading ? (
+            <h2 id={`${id}-title`} className="text-lg font-semibold">
+              {heading}
+            </h2>
+          ) : null}
+          {line ? <p className="text-sm text-muted-foreground">{line}</p> : null}
+        </div>
+      ) : null}
       {sentTo ? (
         <p role="status" className="text-sm wrap-anywhere">
           Check your email. We sent a link to {sentTo}, and clicking it puts you on the list. It works for three days.

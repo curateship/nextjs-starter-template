@@ -50,6 +50,7 @@ export const CMS_FRONT_PAGE_ROW_KEYS = [
   "tracker",
   "tracker-kinds",
   "tracker-numbers",
+  "newsletter",
 ] as const
 
 export type CmsFrontPageRowKey = (typeof CMS_FRONT_PAGE_ROW_KEYS)[number]
@@ -68,6 +69,7 @@ export const CMS_FRONT_PAGE_ROW_LABELS: Record<CmsFrontPageRowKey, string> = {
   tracker: "City tracker",
   "tracker-kinds": "Kind cards",
   "tracker-numbers": "City tracker numbers",
+  newsletter: "Newsletter sign-up",
 }
 
 export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
@@ -96,6 +98,8 @@ export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
     "A card per City tracker kind, such as Condos, with a photo and how many places it has. Left off the page while there are none.",
   "tracker-numbers":
     "One line: how many places opened and closed this month, and how many are being built. Left off the page while this month and last month are both empty.",
+  newsletter:
+    "A box where visitors join the newsletter. Left off the page while the site can't send email.",
 }
 
 export function isCmsFrontPageRowKey(
@@ -221,8 +225,8 @@ export type TrackerRowSettings = {
 /** A row of kind cards (Part 52). It shows every kind with something on the page, so only the columns are picked. */
 export type TrackerKindsRowSettings = { columns: number }
 
-/** The numbers row (Part 53) has nothing to pick. */
-export type TrackerNumbersRowSettings = Record<string, never>
+/** The numbers row (Part 53) and the sign-up row (task newsletters/01, Part 55) have nothing to pick. */
+export type NothingToPickRowSettings = Record<string, never>
 
 export type CmsFrontPageRowSettings =
   | ListingsRowSettings
@@ -237,7 +241,7 @@ export type CmsFrontPageRowSettings =
   | RolesRowSettings
   | TrackerRowSettings
   | TrackerKindsRowSettings
-  | TrackerNumbersRowSettings
+  | NothingToPickRowSettings
 
 function cleanCount(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value)) {
@@ -381,6 +385,6 @@ export function cleanCmsFrontPageRowSettings(
   if (key === "roles") return cleanRolesRowSettings(value)
   if (key === "tracker") return cleanTrackerRowSettings(value)
   if (key === "tracker-kinds") return cleanTrackerKindsRowSettings(value)
-  if (key === "tracker-numbers") return {}
+  if (key === "tracker-numbers" || key === "newsletter") return {}
   return cleanPickedRowSettings(value)
 }

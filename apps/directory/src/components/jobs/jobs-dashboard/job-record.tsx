@@ -60,6 +60,7 @@ import {
   JobStartFields,
 } from "@/components/jobs/job-form-fields"
 import { JobDescriptionField } from "@/components/jobs/job-description-field"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import { CharacterCount } from "@/components/shared/character-count"
 import { RowButton } from "@/components/shared/notes/pick-rows"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
@@ -676,6 +677,7 @@ function JobForm({
                   onClick={() => setWriting(true)}
                 />
               ) : null}
+              <NewsletterPickLine kind="jobs" id={job.id} />
             </PropertyRows>
             {editable ? null : (
               <section className="grid gap-1 text-sm">

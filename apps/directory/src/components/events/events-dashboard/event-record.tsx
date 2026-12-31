@@ -25,6 +25,7 @@ import { useJoinFestival } from "@/components/events/events-dashboard/use-join-f
 import { EventScheduleRow } from "@/components/events/event-schedule-row"
 import { EventSignUpsFields } from "@/components/events/event-sign-ups-card"
 import { PostEditor } from "@/components/posts/post-editor"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { PickDayRow, PickMenuRow, PickRow, RowButton } from "@/components/shared/notes/pick-rows"
@@ -858,6 +859,7 @@ function EventForm({
         body={
           <>
             {extra}
+            <NewsletterPickLine kind="events" id={event.id} alone />
             {event.sourceUrl ? (
               <p className="text-sm text-muted-foreground">
                 An automation drafted this from{" "}

@@ -32,7 +32,7 @@ import { readPostViews } from "@/server/posts/addresses"
 import { readFromPlaces, type FromPlaces } from "@/server/posts/from-places"
 import { listPostKinds } from "@/server/posts/kinds"
 import { findPostTemplate } from "@/server/posts/templates"
-import { newsletterCanSend } from "@/server/newsletter/sign-ups"
+import { postSignUpBox, type PostSignUpBox } from "@/server/newsletters/boxes"
 import { readerSiteUrl, searchLinkTargets } from "@/server/posts/own-links"
 import { postPinChoices, setPostPin, type PostPinChoice } from "@/server/posts/pins"
 import {
@@ -221,19 +221,19 @@ export function loadPostForEdit(id: string) {
   return loadPostForEditFn({ data: { id } })
 }
 
-type PostPreviewLoad = PostPreview & { signUp: { humanCheckSiteKey: null } | null; people: PublicPersonCard[] }
+type PostPreviewLoad = PostPreview & { signUp: PostSignUpBox | null; people: PublicPersonCard[] }
 
 const loadPreviewFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(thisPost)
   .handler(async ({ data, context }): Promise<PostPreviewLoad | null> => {
     const site = await workspaceIdForRequest(context.user.id)
-    const [page, canSend] = await Promise.all([readPostPreview(site, data.id), newsletterCanSend(site)])
+    const [page, signUp] = await Promise.all([readPostPreview(site, data.id), postSignUpBox(site)])
     if (!page) return null
     return {
       ...page,
       // The box is drawn and takes nothing, so it needs no human check.
-      signUp: canSend ? { humanCheckSiteKey: null } : null,
+      signUp: signUp && { ...signUp, humanCheckSiteKey: null },
       people: await peopleCardsInPost(site, page.post.body, async () => true),
     }
   })

@@ -11,6 +11,7 @@ import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { DirectoryPagination } from "@/components/directory/public/directory-pagination"
 import { filterChipClass } from "@/components/directory/public/filter-chip"
 import { LineTabRow } from "@/components/directory/public/line-tabs"
+import { PageSignUpBox } from "@/components/newsletter/page-sign-up-box"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -199,6 +200,7 @@ export function PeopleBrowse({
         />
       )}
 
+      {rolePage ? null : <PageSignUpBox place="people" />}
       {rolePage ? null : <RecentlyViewedPeople />}
     </DirectoryFrame>
   )

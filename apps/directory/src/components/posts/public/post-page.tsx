@@ -81,6 +81,8 @@ export function PostPage({
   const box = signUp ? (
     <NewsletterBox
       siteName={site.name}
+      heading={signUp.heading}
+      line={signUp.line}
       source={`Post: ${post.title}`}
       humanCheckSiteKey={signUp.humanCheckSiteKey}
       inert={preview}
@@ -139,7 +141,7 @@ export function PostPage({
       {post.customSections.length ? <ListingCustomSections sections={post.customSections} /> : null}
       <div className="grid gap-6">
         {share}
-        {extras.signUp && !boxInWords ? box : null}
+        {signUp?.atEnd && !boxInWords ? box : null}
         {extras.nextPrevious && (previous || next) ? (
           <Neighbours previous={previous} next={next} inSeries={series !== null} />
         ) : null}

@@ -9,6 +9,7 @@ import { RoleCards } from "@/components/directory-people/public/role-cards"
 import { PersonSpotlight } from "@/components/directory-people/public/person-spotlight"
 import { EventCardGrid } from "@/components/events/public/event-card"
 import { FestivalGrid } from "@/components/events/public/festival-grid"
+import { NewsletterBox } from "@/components/newsletter/newsletter-box"
 import { PostGrid } from "@/components/posts/public/post-grid"
 import { DealGrid } from "@/components/promotions/public/deal-grid"
 import { RealEstateCards } from "@/components/real-estate/public/real-estate-cards"
@@ -30,6 +31,7 @@ import type {
   EventsRowData,
   FestivalsRowData,
   ListingsRowData,
+  NewsletterRowData,
   PeopleRowData,
   PostsRowData,
   PropertiesRowData,
@@ -199,4 +201,10 @@ export function TrackerNumbersRowContent({ data }: AppFrontPageRowProps) {
   if (noData(data)) return null
   const { line, today } = data as TrackerNumbersRowData
   return <TrackerNumbers line={line} today={today} />
+}
+
+export function NewsletterRowContent({ data, intro }: AppFrontPageRowProps) {
+  if (noData(data)) return null
+  const { line, ...box } = data as NewsletterRowData
+  return <NewsletterBox {...box} heading={null} line={intro ? "" : line} source="Home page" />
 }

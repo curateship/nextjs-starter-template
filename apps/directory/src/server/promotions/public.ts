@@ -148,7 +148,7 @@ export type DealsList = {
  * visitor may see of a deal at all. Every read here goes through this one
  * filter, and joins the listing on `listingOfPromotion` for it to read.
  */
-function listedDealsOnSite(siteId: string) {
+export function listedDealsOnSite(siteId: string) {
   return and(
     eq(sitePromotions.workspaceId, siteId),
     eq(sitePromotions.status, "published"),
@@ -257,7 +257,7 @@ function lastNightStillOn(yesterday: string, clock: string) {
  * end day is today or later, or was yesterday while that night still runs.
  * Every public list of deals goes through this, the same rule as `dealStage`.
  */
-function dealIsLiveAt(now: string) {
+export function dealIsLiveAt(now: string) {
   const today = now.slice(0, 10)
   return and(
     isNull(sitePromotions.endedAt),

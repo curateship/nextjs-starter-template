@@ -54,6 +54,7 @@ import {
 } from "@/components/directory/property-rows"
 import { CategoryTicks } from "@/components/directory/public/category-ticks"
 import { ViewsTab } from "@/components/directory/views-tab"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import { CharacterCount } from "@/components/shared/character-count"
 import { PickMenuRow } from "@/components/shared/notes/pick-rows"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
@@ -617,6 +618,7 @@ function PersonForm({ record, roles, actions, onSaved, onReadAgain, onAnswered }
                   />
                 </PropertyBoxRow>
               ) : null}
+              <NewsletterPickLine kind="people" id={person.id} />
             </PropertyRows>
 
             <ListingPhotosRow

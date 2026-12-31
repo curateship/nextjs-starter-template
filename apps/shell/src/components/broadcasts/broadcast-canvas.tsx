@@ -26,21 +26,23 @@ import {
   useNavSensors,
   useSortableRow,
 } from "@/components/settings/nav-editor-shared"
+import { AppEmailBlockDrawing } from "@/components/broadcasts/app-email-block"
+import { EmailBlockItems } from "@/components/broadcasts/email-block-items"
 import { EmailRichText } from "@/components/broadcasts/email-rich-text"
 import type { RichTextParts } from "@/lib/broadcasts/rich-text-split"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import {
-  BROADCAST_BLOCK_KINDS,
-  BROADCAST_BLOCK_META,
-  type BroadcastBlock,
-  type BroadcastBlockKind,
+import type { ChangeAppEmailBlock } from "@/lib/app-options"
+import { emailBlockName } from "@/lib/broadcasts/block-name"
+import type {
+  AppEmailBlockEntry,
+  BroadcastBlock,
+  EmailBlockPick,
 } from "@/lib/broadcasts/blocks"
 import {
   PREVIEW_WIDTHS,
@@ -50,7 +52,6 @@ import {
   renderBroadcastBlockHtml,
   type EmailRenderStyle,
 } from "@/lib/broadcasts/render"
-import { BROADCAST_BLOCK_ICONS } from "@/lib/broadcasts/block-icons"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -75,6 +76,9 @@ function blockIsEmpty(block: BroadcastBlock): boolean {
     case "divider":
     case "spacer":
       return false
+    case "app":
+      // The app draws its own empty block, because only it knows what is missing.
+      return false
     case "footer":
       return (
         !block.content.companyName.trim() &&
@@ -83,6 +87,8 @@ function blockIsEmpty(block: BroadcastBlock): boolean {
       )
   }
 }
+
+const NO_APP_BLOCKS: readonly AppEmailBlockEntry[] = []
 
 /**
  * The middle panel — the email itself, drawn the way it will arrive.
@@ -114,7 +120,9 @@ export function BroadcastCanvas({
   onOpenBlockSettings,
   onRichTextChange,
   onRichTextPlaceBlock,
+  onAppBlockChange,
   onFieldChange,
+  appBlocks = NO_APP_BLOCKS,
 }: {
   /**
    * A cog in each block's bar; only it opens the block's options (Tyler,
@@ -129,7 +137,11 @@ export function BroadcastCanvas({
    * A block picked from the list "/" opens in a Rich text block: it goes
    * where the "/" was, between the words above it and the words below.
    */
-  onRichTextPlaceBlock?: (blockId: string, kind: BroadcastBlockKind, parts: RichTextParts) => void
+  onRichTextPlaceBlock?: (blockId: string, pick: EmailBlockPick, parts: RichTextParts) => void
+  /** An app's own block changed by its drawing in the email, such as a place taken out of it. */
+  onAppBlockChange?: (blockId: string, ...change: Parameters<ChangeAppEmailBlock>) => void
+  /** The app's blocks this email can take, listed over the shell's six. None when unsaid. */
+  appBlocks?: readonly AppEmailBlockEntry[]
   /**
    * The subject and preview line typed straight onto the email rather than
    * in the options (Tyler, 7 Nov 2026: "I should be able to edit the subject
@@ -161,7 +173,7 @@ export function BroadcastCanvas({
   /** Clears the selection, which puts the email's settings in the right panel. */
   onOpenSettings?: () => void
   onReorder: (blocks: BroadcastBlock[]) => void
-  onInsert: (kind: BroadcastBlockKind, index: number) => void
+  onInsert: (pick: EmailBlockPick, index: number) => void
   onDuplicate: (blockId: string) => void
   onDelete: (blockId: string) => void
 }) {
@@ -254,7 +266,7 @@ export function BroadcastCanvas({
             )}
 
             {blocks.length === 0 ? (
-              <EmptyEmail disabled={disabled} onInsert={onInsert} />
+              <EmptyEmail disabled={disabled} appBlocks={appBlocks} onInsert={onInsert} />
             ) : (
               <DndContext
                 // A fixed id keeps the accessibility ids dnd-kit generates the
@@ -279,7 +291,8 @@ export function BroadcastCanvas({
                       disabled={disabled}
                       onSelect={() => onSelect(block.id)}
                       onClearSelection={() => onSelect(null)}
-                      onInsertAfter={(kind) => onInsert(kind, index + 1)}
+                      appBlocks={appBlocks}
+                      onInsertAfter={(pick) => onInsert(pick, index + 1)}
                       onDuplicate={() => onDuplicate(block.id)}
                       onDelete={() => onDelete(block.id)}
                       onOpenSettings={
@@ -290,8 +303,11 @@ export function BroadcastCanvas({
                       }
                       onRichTextPlaceBlock={
                         onRichTextPlaceBlock
-                          ? (kind, parts) => onRichTextPlaceBlock(block.id, kind, parts)
+                          ? (pick, parts) => onRichTextPlaceBlock(block.id, pick, parts)
                           : undefined
+                      }
+                      onAppBlockChange={
+                        onAppBlockChange ? (update) => onAppBlockChange(block.id, update) : undefined
                       }
                     />
                   ))}
@@ -441,10 +457,12 @@ function FieldValue({
 
 function EmptyEmail({
   disabled,
+  appBlocks,
   onInsert,
 }: {
   disabled?: boolean
-  onInsert: (kind: BroadcastBlockKind, index: number) => void
+  appBlocks: readonly AppEmailBlockEntry[]
+  onInsert: (pick: EmailBlockPick, index: number) => void
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-b-lg px-6 py-20 text-center">
@@ -459,7 +477,8 @@ function EmptyEmail({
       )}
       {disabled ? null : (
         <InsertMenu
-          onInsert={(kind) => onInsert(kind, 0)}
+          appBlocks={appBlocks}
+          onInsert={(pick) => onInsert(pick, 0)}
         >
           <Button
             type="button"
@@ -484,6 +503,7 @@ function SortableBlock({
   last,
   selected,
   disabled,
+  appBlocks,
   onSelect,
   onClearSelection,
   onInsertAfter,
@@ -492,10 +512,13 @@ function SortableBlock({
   onOpenSettings,
   onRichTextChange,
   onRichTextPlaceBlock,
+  onAppBlockChange,
 }: {
   onOpenSettings?: (at: { x: number; y: number }) => void
   onRichTextChange?: (html: string) => void
-  onRichTextPlaceBlock?: (kind: BroadcastBlockKind, parts: RichTextParts) => void
+  onRichTextPlaceBlock?: (pick: EmailBlockPick, parts: RichTextParts) => void
+  onAppBlockChange?: ChangeAppEmailBlock
+  appBlocks: readonly AppEmailBlockEntry[]
   block: BroadcastBlock
   appName: string
   renderStyle: EmailRenderStyle
@@ -504,7 +527,7 @@ function SortableBlock({
   disabled?: boolean
   onSelect: () => void
   onClearSelection: () => void
-  onInsertAfter: (kind: BroadcastBlockKind) => void
+  onInsertAfter: (pick: EmailBlockPick) => void
   onDuplicate: () => void
   onDelete: () => void
 }) {
@@ -516,7 +539,7 @@ function SortableBlock({
   // sidebar editor takes the same option for the same reason.
   const { attributes, listeners, setNodeRef, style, isDragging } =
     useSortableRow(block.id, true)
-  const name = BROADCAST_BLOCK_META[block.kind].name
+  const name = emailBlockName(block)
   const empty = blockIsEmpty(block)
 
   return (
@@ -597,9 +620,20 @@ function SortableBlock({
             <EmailRichText
               value={block.content.htmlContent}
               onChange={onRichTextChange}
+              appBlocks={appBlocks}
               onPlaceBlock={onRichTextPlaceBlock}
             />
           </div>
+        ) : block.kind === "app" ? (
+          <AppEmailBlockDrawing
+            appKind={block.appKind}
+            blockId={block.id}
+            content={block.content}
+            appName={appName}
+            disabled={Boolean(disabled) || !onAppBlockChange}
+            selected={selected}
+            onChange={(update) => onAppBlockChange?.(update)}
+          />
         ) : empty ? (
           <EmptyBlock kind={block.kind} name={name} />
         ) : (
@@ -646,7 +680,7 @@ function SortableBlock({
             onDelete={onDelete}
             onOpenSettings={onOpenSettings}
           />
-          <InsertHere name={name} onInsert={onInsertAfter} />
+          <InsertHere name={name} appBlocks={appBlocks} onInsert={onInsertAfter} />
         </>
       )}
     </div>
@@ -793,14 +827,17 @@ function BlockControls({
  */
 function InsertHere({
   name,
+  appBlocks,
   onInsert,
 }: {
   name: string
-  onInsert: (kind: BroadcastBlockKind) => void
+  appBlocks: readonly AppEmailBlockEntry[]
+  onInsert: (pick: EmailBlockPick) => void
 }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 -bottom-3 z-30 flex justify-center">
       <InsertMenu
+        appBlocks={appBlocks}
         onInsert={onInsert}
       >
         <Button
@@ -822,25 +859,19 @@ function InsertHere({
 }
 
 function InsertMenu({
+  appBlocks,
   onInsert,
   children,
 }: {
-  onInsert: (kind: BroadcastBlockKind) => void
+  appBlocks: readonly AppEmailBlockEntry[]
+  onInsert: (pick: EmailBlockPick) => void
   children: React.ReactElement
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align="center" className="w-44">
-        {BROADCAST_BLOCK_KINDS.map((kind) => {
-          const Icon = BROADCAST_BLOCK_ICONS[kind]
-          return (
-            <DropdownMenuItem key={kind} onSelect={() => onInsert(kind)}>
-              <Icon className="size-4 text-muted-foreground" />
-              {BROADCAST_BLOCK_META[kind].name}
-            </DropdownMenuItem>
-          )
-        })}
+        <EmailBlockItems appBlocks={appBlocks} onPick={onInsert} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

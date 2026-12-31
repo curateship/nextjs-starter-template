@@ -30,7 +30,8 @@ opened, 5 closed. 31 being built now."
 - **Sort:** Latest change, Opening soonest, Name and Most viewed. Opening soonest
   leaves out what has opened.
 - **The newsletter box** says "Get city news by email", and whoever joins is kept
-  with the source "City tracker".
+  with the source "City tracker". Its switch and words are in Settings →
+  Newsletters (`post-pages.md`).
 
 ## The other pages
 

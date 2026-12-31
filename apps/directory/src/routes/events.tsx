@@ -26,6 +26,7 @@ import { SuggestEventButton } from "@/components/events/public/suggest-event-but
 import { SubscribeMenu } from "@/components/events/public/calendar-menus"
 import { EventMonth } from "@/components/events/public/event-month"
 import { EventViewSwitch } from "@/components/events/public/event-view-switch"
+import { PageSignUpBox } from "@/components/newsletter/page-sign-up-box"
 import { Button } from "@/components/ui/button"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { loadEventsPage } from "@/lib/api/events/public"
@@ -407,6 +408,7 @@ function EventsRoute() {
           />
         </>
       )}
+      <PageSignUpBox place="events" />
     </DirectoryFrame>
   )
 }

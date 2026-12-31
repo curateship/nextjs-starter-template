@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   createBroadcastBlock,
   type BroadcastBlock,
+  type BroadcastBlockKind,
 } from "@/lib/broadcasts/blocks"
 import {
   personalizeEmail,
@@ -10,7 +11,7 @@ import {
   renderBroadcastEmailHtml,
 } from "@/lib/broadcasts/render"
 
-function block<K extends BroadcastBlock["kind"]>(
+function block<K extends BroadcastBlockKind>(
   kind: K,
   content: Partial<Extract<BroadcastBlock, { kind: K }>["content"]> = {}
 ): BroadcastBlock {
@@ -310,6 +311,25 @@ describe("renderBroadcastEmailHtml", () => {
     })
 
     expect(html).toContain("North &amp; Star")
+  })
+})
+
+describe("an app's own block in the email", () => {
+  const blocks: BroadcastBlock[] = [
+    { id: "a1", kind: "app", appKind: "places", content: { words: "Four new places" } },
+  ]
+
+  it("takes no row when nothing can draw it, or when the app has nothing to show", () => {
+    expect(renderBroadcastEmailHtml(blocks)).toBe(renderBroadcastEmailHtml([]))
+    expect(renderBroadcastEmailHtml(blocks, { renderAppBlock: () => "" })).toBe(renderBroadcastEmailHtml([]))
+  })
+
+  it("is drawn by the app, told the name the email goes out under", () => {
+    const html = renderBroadcastEmailHtml(blocks, {
+      appName: "Harbour News",
+      renderAppBlock: (one, { appName }) => `<p>${String(one.content.words)} in ${appName}</p>`,
+    })
+    expect(html).toContain("<tr><td><p>Four new places in Harbour News</p></td></tr>")
   })
 })
 

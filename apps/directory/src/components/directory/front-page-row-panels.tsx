@@ -1057,3 +1057,12 @@ export function TrackerKindsRowPanel({ settings, disabled, onChange }: AppFrontP
 export function TrackerNumbersRowPanel() {
   return <p className="text-sm text-muted-foreground">This row counts for itself, so there is nothing to set.</p>
 }
+
+/** The sign-up row has nothing to pick: its heading and line are the row's own. */
+export function NewsletterRowPanel() {
+  return (
+    <p className="text-sm text-muted-foreground">
+      The heading and the line are the ones above. With no line, the box says what the newsletter holds.
+    </p>
+  )
+}

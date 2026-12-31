@@ -23,6 +23,7 @@ import {
   useOpenFirstRow,
 } from "@/components/directory/listings-dashboard/section-parts"
 import { useKeptNotes } from "@/components/directory/listings-dashboard/queue-parts"
+import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
@@ -99,6 +100,7 @@ export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionP
   const massSelect = selecting && listing
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const newsletters = useNewsletterPicks("people")
   const [ask, setAsk] = React.useState<Ask | null>(null)
   // Held through the window's closing fade, so its words stay.
   const lastAsk = useLastValue(ask)
@@ -233,6 +235,7 @@ export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionP
               busy={busy || bulk.busy}
               onClear={selection.clear}
               pages={{
+                newsletters: newsletters.page(ticked),
                 role: {
                   title: "Set a role",
                   content: (menu) => (
@@ -256,6 +259,7 @@ export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionP
                   <SelectedMenuRow onClick={step(() => change.ask.status("draft"))(menu)}>Unpublish</SelectedMenuRow>
                   <SelectedMenuRow onClick={step(() => change.ask.featured(true))(menu)}>Feature</SelectedMenuRow>
                   <SelectedMenuRow onClick={step(() => change.ask.featured(false))(menu)}>Stop featuring</SelectedMenuRow>
+                  <NewsletterMenuRow menu={menu} />
                   <SelectedMenuSeparator />
                   <SelectedMenuRow className="text-destructive" onClick={step(() => askToDelete(ticked, null))(menu)}>
                     <Trash2Icon className="size-4" />
@@ -351,6 +355,7 @@ export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionP
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
           items={[
             { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => duplicate(rightClicked.id) },
+            ...newsletters.items(rightClicked.id),
             {
               label: "Delete",
               icon: <Trash2Icon className="size-4" />,

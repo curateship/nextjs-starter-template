@@ -26,7 +26,7 @@ import {
   type MemberTagMode,
 } from "@/lib/automations/nodes/member-tag"
 import type { AutomationRunOutput } from "@/lib/automations/node-descriptor"
-import { appAutomationExecutors } from "@/server/app-options"
+import { appAutomationExecutors, appStepRunsInTest } from "@/server/app-options"
 import {
   personMatchesAutomationAudience,
   countAutomationAudience,
@@ -388,7 +388,8 @@ export const automationExecutors: Record<string, AutomationExecutor> = {
 /**
  * Only these built-in steps may execute during a one-member rehearsal.
  * App-owned and future steps are skipped until they explicitly gain a safe
- * test path, so a new outside action cannot accidentally touch the member.
+ * test path, so a new outside action cannot accidentally touch the member. An
+ * app gives its own step one with `automations.testRunKinds`.
  */
 const TEST_RUN_SAFE_KINDS = new Set([
   "placeholder",
@@ -406,7 +407,7 @@ const TEST_RUN_SAFE_KINDS = new Set([
 ])
 
 export function automationExecutorMayRunInTest(kind: string): boolean {
-  return TEST_RUN_SAFE_KINDS.has(kind)
+  return TEST_RUN_SAFE_KINDS.has(kind) || appStepRunsInTest(kind)
 }
 
 /**
