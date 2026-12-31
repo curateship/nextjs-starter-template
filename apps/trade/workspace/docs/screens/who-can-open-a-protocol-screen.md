@@ -65,7 +65,6 @@ member is still refused them by the layout and by the server call underneath:
 - The Bots dashboard, at `/bots`: Recipes, Backtests and Bots. A member is
   sent to `/home` (Tyler, 9 Nov 2026: "Admins only"), because a backtest and a
   bot both start from a recipe, which only an admin can make.
-- The Markets explorer, at `/admin/markets`.
 - The trading engine's controls and settings tabs, under `/admin/settings`.
 
 A member's sidebar should therefore link to `/trade` and not to these. A link to one of them would be dropped from their sidebar anyway.

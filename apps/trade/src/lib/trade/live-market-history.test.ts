@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { act } from "react"
-import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { LiveFigures, MarketCatalog } from "@/lib/protocols/contracts"
 
@@ -25,20 +23,19 @@ vi.mock("@/lib/api/trade/markets", () => ({ refreshMarketPrices: vi.fn() }))
 
 import {
   clearLiveCatalog,
+  liveFiguresOf,
   liveVenueStatus,
   marketHistory,
   retainMarketHistory,
   startLiveMarketData,
-  useLiveFiguresMap,
 } from "./live-market"
 
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
-describe("explorer live figures", () => {
-  it("uses one live snapshot, expires stale figures and clears windows on recovery", async () => {
+describe("live figures", () => {
+  it("keeps the latest figures, expires stale ones and clears windows on recovery", () => {
     vi.useFakeTimers()
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
       setTimeout(() => callback(Date.now()), 16)
@@ -82,49 +79,38 @@ describe("explorer live figures", () => {
     clearLiveCatalog(catalog)
     const release = retainMarketHistory(),
       stop = startLiveMarketData([catalog], () => {})
-    let snapshot: ReadonlyMap<string, LiveFigures> = new Map()
-    function Probe() {
-      snapshot = useLiveFiguresMap([key])
-      return null
-    }
-    const host = document.createElement("div"),
-      root = createRoot(host)
-    await act(async () => root.render(<Probe />))
     expect(liveVenueStatus(catalog, Date.now())).toBe("connecting")
     for (let second = 0; second <= 5; second++) {
-      await act(async () => {
-        vi.setSystemTime(1_000_000 + second * 1000)
-        feed.figures(
-          new Map([
-            [
-              "BTCUSDT",
-              {
-                price: 100 + second,
-                change24h: 0.1,
-                volume24hUsd: 1000 + second * 100,
-                fundingHourly: null,
-                openInterestUsd: null,
-              },
-            ],
-          ])
-        )
-        vi.advanceTimersByTime(20)
-      })
+      vi.setSystemTime(1_000_000 + second * 1000)
+      feed.figures(
+        new Map([
+          [
+            "BTCUSDT",
+            {
+              price: 100 + second,
+              change24h: 0.1,
+              volume24hUsd: 1000 + second * 100,
+              fundingHourly: null,
+              openInterestUsd: null,
+            },
+          ],
+        ])
+      )
+      vi.advanceTimersByTime(20)
     }
-    expect(snapshot.get(key)?.price).toBe(105)
-    expect(snapshot.get(key)?.volume24hUsd).toBe(1500)
+    expect(liveFiguresOf(key, Date.now())?.value).toMatchObject({
+      price: 105,
+      volume24hUsd: 1500,
+    })
     expect(marketHistory.window(key, Date.now(), 5)?.traded).toBe(500)
     expect(liveVenueStatus(catalog, Date.now())).toBe("live")
-    await act(async () => vi.advanceTimersByTime(31_000))
-    expect(snapshot.has(key)).toBe(false)
+    vi.advanceTimersByTime(31_000)
+    expect(liveFiguresOf(key, Date.now())).toBeNull()
     expect(liveVenueStatus(catalog, Date.now())).toBe("stale")
-    await act(async () => {
-      feed.catchUp()
-      vi.advanceTimersByTime(20)
-    })
+    feed.catchUp()
+    vi.advanceTimersByTime(20)
     expect(marketHistory.window(key, Date.now(), 5)).toBeNull()
     expect(liveVenueStatus(catalog, Date.now(), false)).toBe("paused")
-    await act(async () => root.unmount())
     stop()
     release()
     clearLiveCatalog(catalog)

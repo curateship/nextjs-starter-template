@@ -2,30 +2,22 @@
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import type { ExplorerOpening } from "@/lib/api/trade/market-explorer"
-import { defaultExplorerPrefs } from "@/lib/trade/market-explorer"
+import type { MovingNowOpening } from "@/lib/api/trade/moving-now"
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), window: vi.fn() }))
-vi.mock("@/lib/api/trade/market-explorer", () => ({
-  loadMarketExplorer: mocks.load,
-  saveMarketExplorer: vi.fn(),
-}))
+vi.mock("@/lib/api/trade/moving-now", () => ({ loadMovingNow: mocks.load }))
 vi.mock("@/lib/trade/live-market", () => ({
   clearLiveCatalog: vi.fn(),
   retainMarketHistory: () => () => {},
   startLiveMarketData: () => () => {},
-  useLiveFiguresMap: () => new Map(),
-  marketHistory: { window: mocks.window, quiet: () => false },
+  marketHistory: { window: mocks.window },
 }))
 import { MovingNowWidget } from "./moving-now-widget"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let root: Root, host: HTMLDivElement
-function opening(): ExplorerOpening {
+function opening(): MovingNowOpening {
   return {
-    prefs: defaultExplorerPrefs(),
-    minimumVolume: 0,
-    availableVenues: [{ protocol: "aster", protocolLabel: "Aster" }],
     venues: [
       {
         protocol: "aster",
@@ -33,8 +25,6 @@ function opening(): ExplorerOpening {
         answer: Promise.resolve({
           protocol: "aster",
           protocolLabel: "Aster",
-          hidden: 0,
-          orders: true,
           message: null,
           catalog: {
             protocol: "aster",
@@ -106,6 +96,8 @@ it("shows the ten busiest completed minute windows with chart links in a scroll 
   expect(
     host.querySelector('[data-slot="scroll-area-viewport"] ol')
   ).not.toBeNull()
+  // Discovery is gone, so nothing in the widget may still point at it.
+  expect(host.innerHTML).not.toContain("/admin/markets")
 })
 it("retries a failed load and explains why the first minute is empty", async () => {
   mocks.load.mockRejectedValueOnce(new Error("unavailable"))

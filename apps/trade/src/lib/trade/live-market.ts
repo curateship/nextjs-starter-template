@@ -65,48 +65,6 @@ export function clearLiveCatalog(catalog: MarketCatalog) {
  */
 
 const figures = new Map<string, LiveFigures>()
-const emptyFigures: ReadonlyMap<string, LiveFigures> = new Map()
-
-function figureMapStore(wanted: readonly string[]) {
-  let snapshot: ReadonlyMap<string, LiveFigures> = emptyFigures
-  const refresh = () => {
-    const next = new Map<string, LiveFigures>()
-    const now = Date.now()
-    for (const key of wanted) {
-      const value = figures.get(key)
-      if (value && now - (figureTimes.get(key) ?? 0) <= 30_000) next.set(key, value)
-    }
-    snapshot = next
-  }
-  refresh()
-  return {
-    read: () => snapshot,
-    subscribe: (listener: () => void) => {
-      const changed = () => { refresh(); listener() }
-      for (const key of wanted) {
-        const listeners = keyListeners.get(key) ?? new Set<() => void>()
-        listeners.add(changed)
-        keyListeners.set(key, listeners)
-      }
-      const timer = setInterval(changed, 1000)
-      return () => {
-        clearInterval(timer)
-        for (const key of wanted) {
-          const listeners = keyListeners.get(key)
-          listeners?.delete(changed)
-          if (!listeners?.size) keyListeners.delete(key)
-        }
-      }
-    },
-  }
-}
-
-/** One snapshot for every displayed figure, shared by sorting and cells. */
-export function useLiveFiguresMap(keys: readonly string[]) {
-  const joined = keys.join("|")
-  const store = React.useMemo(() => figureMapStore(joined ? joined.split("|") : []), [joined])
-  return React.useSyncExternalStore(store.subscribe, store.read, () => emptyFigures)
-}
 const keyListeners = new Map<string, Set<() => void>>()
 const catchUpListeners = new Set<() => void>()
 const pendingKeys = new Set<string>()

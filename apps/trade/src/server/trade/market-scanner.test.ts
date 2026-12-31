@@ -3,8 +3,6 @@ import type { PGlite } from "@electric-sql/pglite"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import { defaultScannerSettings } from "@/lib/trade/market-scanner"
 import { loadScannerSettings, saveScannerSettings } from "./market-scanner"
-import { loadExplorerPrefs, saveExplorerPrefs } from "./market-explorer"
-import { defaultExplorerPrefs } from "@/lib/trade/market-explorer"
 let client: PGlite
 beforeEach(async () => {
   const test = await createTestDatabase()
@@ -15,8 +13,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await client.close()
 })
-it("migrates and saves scanner settings without changing Discovery or another account", async () => {
-  await saveExplorerPrefs("scanner-one", defaultExplorerPrefs())
+it("migrates and saves scanner settings without changing another account", async () => {
   const settings = {
     ...defaultScannerSettings(),
     mode: "both" as const,
@@ -27,8 +24,5 @@ it("migrates and saves scanner settings without changing Discovery or another ac
   expect(await loadScannerSettings("scanner-one")).toEqual(settings)
   expect(await loadScannerSettings("scanner-two")).toEqual(
     defaultScannerSettings()
-  )
-  expect((await loadExplorerPrefs("scanner-one")).prefs).toEqual(
-    defaultExplorerPrefs()
   )
 })

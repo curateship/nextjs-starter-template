@@ -29,8 +29,10 @@ panel design, 7 Nov 2026, `dashboard-blocks.md`).
 
 ## Measurements
 
-Volume uses Discovery's shared live history. Estimated dollars traded in the
-last minute are the increase in rolling daily volume. Usual minute volume is
+Volume uses the live history this browser keeps, shared with the Moving now
+widget (`src/lib/trade/market-history.ts`). It holds five minutes for each of
+at most 3,000 markets, about 6.2 MB, and a gap in the feed clears it. Estimated
+dollars traded in the last minute are the increase in rolling daily volume. Usual minute volume is
 the current daily volume divided by 1,440. Rolling totals can lose old trades,
 so this estimate is not exact traded volume.
 
@@ -110,7 +112,7 @@ Disabling or leaving the dashboard releases scanner-owned watches and timers.
 The scanner does not place orders or run as a background server service.
 
 Settings occupy the account's `trade_prefs.market_scanner` column, added by
-migration `0177_trade_market_scanner.sql`. Discovery preferences are independent.
+migration `0177_trade_market_scanner.sql`.
 
 ## Testing the dashboard
 
@@ -130,8 +132,7 @@ migration `0177_trade_market_scanner.sql`. Discovery preferences are independent
 
 ## Verification
 
-The focused scanner, Discovery, folder-menu and workspace checks pass 33 tests
-across 10 files. Scanner files pass lint. The app-wide type check reports errors
+The focused scanner, folder-menu and workspace checks passed when this was built. Scanner files pass lint. The app-wide type check reports errors
 in unrelated order code and tests, with no scanner-file errors.
 
 A Playwright run rendered the real components with controlled data. Keyboard

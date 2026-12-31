@@ -26,7 +26,7 @@ const marketSearchSchema = z.object({
  * list where a pretend dollar could be read as a real one.
  *
  * Catalogs come from `loadRawMarketCatalog`, the same one-minute shared cache
- * the dashboards and the market explorer read, so a search costs the exchanges
+ * the dashboards and Moving now read, so a search costs the exchanges
  * nothing once a screen has already asked. An exchange that will not answer is
  * named in `unavailable` rather than quietly dropped, because "no results" and
  * "Binance is down" are different answers.

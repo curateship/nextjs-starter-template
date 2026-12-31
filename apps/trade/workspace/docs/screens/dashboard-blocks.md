@@ -321,7 +321,7 @@ right").
   a count where it lists rows, its own buttons, and its ⋮ to swap it or
   remove it. The buttons sit in the card's heading beside the ⋮ (Tyler, 8 Nov
   2026: "move the buttons here"): Filter on Active Trades and All trades, the
-  period tabs and dates on PnL Graph, All markets on Moving now. When a card
+  period tabs and dates on PnL Graph. When a card
   is too narrow for them beside its name, they and the ⋮ go to a second line
   under it.
 - **Spacing:** the widgets sit the site's gutter apart, from Settings →

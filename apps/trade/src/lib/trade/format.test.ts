@@ -5,7 +5,6 @@ import {
   formatChange,
   formatCompactUsd,
   formatFeeUsd,
-  formatFunding,
   formatWholeUsd,
   formatPrice,
   formatSignedUsd,
@@ -41,10 +40,6 @@ describe("trade figures", () => {
     expect(formatChange(0.0241)).toBe("+2.41%")
     expect(formatChange(-0.007)).toBe("-0.70%")
     expect(formatChange(0)).toBe("+0.00%")
-  })
-
-  it("prints funding in its fourth decimal", () => {
-    expect(formatFunding(0.0000125)).toBe("0.0013%")
   })
 
   it("prints money someone owns to the cent", () => {

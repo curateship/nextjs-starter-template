@@ -112,7 +112,7 @@ async function tick(volume: number, price = 100) {
     await vi.advanceTimersByTimeAsync(1000)
   })
 }
-it("finds volume without Discovery, keeps detections through gaps and disabling, and releases watches", async () => {
+it("finds volume, keeps detections through gaps and disabling, and releases watches", async () => {
   await act(async () => root.render(<StableProbe />))
   for (let second = 0; second <= 61; second++)
     await tick(14_400_000 + second * 1000)

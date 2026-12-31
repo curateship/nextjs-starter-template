@@ -85,7 +85,7 @@ export type ColumnSpec<Key extends string> = {
  * read has really landed: still reading wins over both, and a failed read says
  * so rather than claiming the table is empty.
  */
-export function TableStateRow({
+function TableStateRow({
   span,
   loading,
   failed,

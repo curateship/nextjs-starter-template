@@ -166,11 +166,3 @@ export function formatChange(fraction: number): string {
 export function formatAway(fraction: number): string {
   return `${(fraction * 100).toFixed(2)}%`
 }
-
-/**
- * An hourly funding rate, from the fraction in the row: 0.0000125 →
- * "0.0013%". Four decimals because funding lives in the fourth one.
- */
-export function formatFunding(fraction: number): string {
-  return `${(fraction * 100).toFixed(4)}%`
-}

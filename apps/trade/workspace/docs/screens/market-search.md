@@ -47,7 +47,7 @@ and to type more letters.
   every exchange", rather than the list blanking on every keystroke.
 - **The exchanges are not asked again.** Every market list comes from
   `loadRawMarketCatalog`, the same one-minute shared cache the dashboards and
-  the market explorer read. A search right after a dashboard has loaded costs
+  the Moving now widget read. A search right after a dashboard has loaded costs
   the exchange nothing.
 
 ## Mainnet only, and no volume cutoff

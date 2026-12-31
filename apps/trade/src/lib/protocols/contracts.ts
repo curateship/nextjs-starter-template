@@ -419,8 +419,6 @@ export type MarketRow = {
  * markets with the same name being read as each other.
  */
 export type MarketCatalog = {
-  firstSeen?: Record<string, number>
-  firstSeenError?: string
   protocol: ProtocolId
   protocolLabel: string
   network: NetworkId
@@ -454,11 +452,6 @@ export type MarketPickerCapabilities = {
   hip3: boolean
   funding: boolean
   openInterest: boolean
-  /**
-   * False where the exchange gives no kind for any of its markets, so every
-   * row is filed as "other". Left out where it does give them.
-   */
-  marketKinds?: false
   /**
    * True where the venue can find a market that is not in the loaded list,
    * by name or address — an open network lists more coins than any list

@@ -1,6 +1,5 @@
 import * as React from "react"
 
-import { WidgetHeadingActions } from "@/components/shared/widgets/widget-card"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { CardTitle } from "@/components/ui/card"
@@ -10,21 +9,20 @@ import { cn } from "@/lib/utils"
 import { BARE_TABLE } from "@/components/trade/trade-table"
 import { LoadingRow } from "@/components/ui/loading-row"
 import {
-  loadMarketExplorer,
-  type ExplorerOpening,
-} from "@/lib/api/trade/market-explorer"
+  loadMovingNow,
+  type MovingNowOpening,
+  type MovingNowVenue,
+} from "@/lib/api/trade/moving-now"
 import { marketChartHref } from "@/lib/protocols/contracts"
 import { formatChange, formatCompactUsd } from "@/lib/trade/format"
-import { marketHistory, useLiveFiguresMap } from "@/lib/trade/live-market"
-import { DEFAULT_EXPLORER_VIEW } from "@/lib/trade/market-explorer"
+import { marketHistory } from "@/lib/trade/live-market"
 import { moneyTone } from "@/lib/trade/money-tone"
-import { explorerRows, sortExplorerRows } from "./explorer-rows"
 import { StreamedVenue } from "./streamed-venue"
 import {
-  useExplorerClock,
-  useExplorerLive,
-  useExplorerVenues,
-} from "./use-explorer"
+  useMovingNowClock,
+  useMovingNowLive,
+  useMovingNowVenues,
+} from "./use-moving-now"
 
 export function MovingNowWidget({
   className,
@@ -37,12 +35,12 @@ export function MovingNowWidget({
    */
   bare?: boolean
 }) {
-  const [opening, setOpening] = React.useState<ExplorerOpening | null>(null)
+  const [opening, setOpening] = React.useState<MovingNowOpening | null>(null)
   const [failed, setFailed] = React.useState(false)
   const [attempt, setAttempt] = React.useState(0)
   React.useEffect(() => {
     let alive = true
-    void loadMarketExplorer()
+    void loadMovingNow()
       .then((answer) => {
         if (alive) setOpening(answer)
       })
@@ -55,18 +53,9 @@ export function MovingNowWidget({
   }, [attempt])
   return (
     <TableSurface className={cn("flex min-h-0 flex-col", className, bare && BARE_TABLE)}>
-      {bare ? (
-        <WidgetHeadingActions>
-          <a className="text-sm underline" href="/admin/markets">
-            All markets
-          </a>
-        </WidgetHeadingActions>
-      ) : (
+      {bare ? null : (
         <DashboardCardHeader>
           <CardTitle>Moving now</CardTitle>
-          <a className="ml-auto text-sm underline" href="/admin/markets">
-            All markets
-          </a>
         </DashboardCardHeader>
       )}
       <ScrollArea className="min-h-0 flex-1">
@@ -94,21 +83,38 @@ export function MovingNowWidget({
     </TableSurface>
   )
 }
-function MovingNowList({ opening }: { opening: ExplorerOpening }) {
-  const now = useExplorerClock()
-  const { venues, accept, retry, retrying, pending } =
-    useExplorerVenues(opening)
-  const catalogs = useExplorerLive(venues, retry)
-  const figures = useLiveFiguresMap(
-    catalogs.flatMap((catalog) => catalog.rows.map((row) => row.key))
-  )
-  const view = { ...DEFAULT_EXPLORER_VIEW, sort: "traded1m" as const }
-  const rows = sortExplorerRows(
-    explorerRows(venues, figures, marketHistory, now, view),
-    view
-  )
-    .filter((row) => row.windows[60])
+
+/** The most dollars traded in the last full minute first. */
+function busiestRows(venues: readonly MovingNowVenue[], now: number) {
+  return venues
+    .flatMap((venue) =>
+      (venue.catalog?.rows ?? []).flatMap((row) => {
+        const minute = marketHistory.window(row.key, now, 60)
+        return minute
+          ? [
+              {
+                key: row.key,
+                name: `${row.symbol} · ${venue.protocolLabel}`,
+                href: marketChartHref(row.key),
+                minute,
+              },
+            ]
+          : []
+      })
+    )
+    .sort(
+      (a, b) =>
+        b.minute.traded - a.minute.traded || a.key.localeCompare(b.key)
+    )
     .slice(0, 10)
+}
+
+function MovingNowList({ opening }: { opening: MovingNowOpening }) {
+  const now = useMovingNowClock()
+  const { venues, accept, retry, retrying, pending } =
+    useMovingNowVenues(opening)
+  useMovingNowLive(venues, retry)
+  const rows = busiestRows(venues, now)
   return (
     <>
       {opening.venues.map((venue) => (
@@ -121,16 +127,17 @@ function MovingNowList({ opening }: { opening: ExplorerOpening }) {
               key={row.key}
               className="flex items-center justify-between gap-2 text-sm"
             >
-              <a
-                className="truncate hover:underline"
-                href={marketChartHref(row.key) ?? "/admin/markets"}
-              >
-                {row.symbol} · {row.venue.protocolLabel}
-              </a>
+              {row.href ? (
+                <a className="truncate hover:underline" href={row.href}>
+                  {row.name}
+                </a>
+              ) : (
+                <span className="truncate">{row.name}</span>
+              )}
               <span className="whitespace-nowrap tabular-nums">
-                {formatCompactUsd(row.windows[60]!.traded)} est.{" "}
-                <span className={moneyTone(row.windows[60]!.fraction)}>
-                  {formatChange(row.windows[60]!.fraction)}
+                {formatCompactUsd(row.minute.traded)} est.{" "}
+                <span className={moneyTone(row.minute.fraction)}>
+                  {formatChange(row.minute.fraction)}
                 </span>
               </span>
             </li>

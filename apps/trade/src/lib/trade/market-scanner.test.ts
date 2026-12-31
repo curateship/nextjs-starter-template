@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   defaultScannerSettings,
+  marketPace,
   scannerMatch,
   scannerMovement,
   scannerSettingsSchema,
@@ -23,6 +24,12 @@ function candles(): CandleBar[] {
   }))
 }
 describe("Market scanner measurements", () => {
+  it("says how many times its usual minute a market traded, or nothing without both numbers", () => {
+    const minute = (traded: number) => ({ traded, move: 0, fraction: 0 })
+    expect(marketPace(14_400_000, minute(60_000))).toBe(6)
+    expect(marketPace(0, minute(10_000))).toBeNull()
+    expect(marketPace(1, null)).toBeNull()
+  })
   it("compares $30,000 with a $10,000 baseline and includes equality", () => {
     const minute = { traded: 30_000, move: 0, fraction: 0 }
     expect(

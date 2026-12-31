@@ -11,7 +11,6 @@ export function DropdownNameView({
   title,
   label,
   submitLabel,
-  opened = "",
   back,
   onSave,
   onLeave,
@@ -20,15 +19,13 @@ export function DropdownNameView({
   /** What the box is called. */
   label: string
   submitLabel: string
-  /** The name it has now, for a rename. */
-  opened?: string
   back?: boolean
   /** Uses the name, or says why it can't. */
   onSave: (name: string) => string | null
   onLeave: () => void
 }) {
   const id = React.useId()
-  const [name, setName] = React.useState(opened)
+  const [name, setName] = React.useState("")
   const [refused, setRefused] = React.useState(false)
   const boxRef = React.useRef<HTMLInputElement>(null)
   // After the back arrow has taken the keyboard, which it does as it is drawn.
@@ -38,7 +35,7 @@ export function DropdownNameView({
     <DropdownView
       title={title}
       back={back}
-      dirty={name !== opened}
+      dirty={name !== ""}
       onLeave={onLeave}
       onSubmit={() => {
         const refusal = onSave(name.trim())

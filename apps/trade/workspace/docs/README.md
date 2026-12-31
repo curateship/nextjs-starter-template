@@ -28,6 +28,8 @@ screen: anything not written there has not been agreed yet.
   carried, the migrations it owes, and the files that stay Trade's own.
 - `running-tests-fast.md` — the focused-test rule, what the two full-suite
   commands include, and why only Tyler decides when either one runs.
+- `first-seen-dates.md` — the day Trade first saw each market, how it is written
+  down, and why it is kept though no screen shows it yet.
 - `database-link-encryption.md` — the TLS on the database connection: what the
   server presents, the exact connection-string suffix, why a bare
   `sslmode=require` refuses, and how to check every connection is encrypted.
@@ -49,9 +51,15 @@ screen: anything not written there has not been agreed yet.
   made today, and how often the exchanges are asked.
 
 - `market-scanner.md` — the Scanner block on the dashboard's left page, its count of new matches, account settings, rolling price-rise rules, retained detections, manual deletion, volume and volatility calculations, and testing steps.
-- `market-explorer.md` — Markets across exchanges, live estimates, filters,
-  standard table header, saved views, grouping, folder stars, discovery filters,
-  pins, map, first-seen migration verification, audit coverage and the Moving now widget.
+- Discovery, the dashboard at `/admin/markets` that listed every exchange's
+  markets in one table, was removed on 30 Dec 2026 along with its doc and its
+  sounds. Migration 0262 takes its link out of saved menus. Its saved views
+  (`trade_prefs.market_explorer`) are still in the database, and nothing reads
+  or writes them. Tyler, 30 Dec 2026: delete them in the release after the one
+  that carries the removal. The release before it still reads that column, so
+  the migration that drops it is not written until the removal is live. The
+  Moving now widget stays, in `trading-overview.md`, and so
+  do the dates in `app/first-seen-dates.md`.
 - `market-search.md` — the header's search field: every exchange's market list
   searched at once, what a row says, how the rows are ordered, mainnet only, and
   what happens when an exchange will not answer.

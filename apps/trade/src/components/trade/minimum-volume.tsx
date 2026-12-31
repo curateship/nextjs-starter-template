@@ -12,7 +12,6 @@ import { MAXIMUM_MARKET_VOLUME_USD } from "@/lib/trade/market-volume"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const FIELD_ID = "minimum-market-volume"
-const DISCOVERY_ROUTE = "/_authenticated/admin/markets"
 
 /** The dollars typed, an empty box counting as none, or null when wrong. */
 function readVolume(input: HTMLInputElement): number | null {
@@ -27,15 +26,9 @@ function readVolume(input: HTMLInputElement): number | null {
 
 /**
  * The least a market has to trade in a day to be listed anywhere. In Settings,
- * Markets, and in Discovery beside the number of markets it hides.
+ * Markets.
  */
-export function MinimumVolume({
-  saved,
-  onSaved,
-}: {
-  saved: number
-  onSaved?: (minimumVolumeUsd: number) => void
-}) {
+export function MinimumVolume({ saved }: { saved: number }) {
   const router = useRouter()
   // Null until something is typed, so the box shows what the account holds.
   const [typed, setTyped] = React.useState<string | null>(null)
@@ -51,12 +44,7 @@ export function MinimumVolume({
       await saveMarketSettings(minimumVolumeUsd)
       // The dashboards keep their market list for a minute. A new cutoff
       // must show on the next visit, not a minute later.
-      // The page this is on is left alone: Discovery asks each exchange again
-      // itself, and reloading it would only read everything twice.
-      void router.invalidate({
-        filter: (match) => !onSaved || match.routeId !== DISCOVERY_ROUTE,
-      })
-      onSaved?.(minimumVolumeUsd)
+      void router.invalidate()
     },
     describeError: getMarketSettingsSaveErrorMessage,
   })

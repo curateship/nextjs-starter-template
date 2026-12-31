@@ -161,7 +161,6 @@ export const tradeMarketFolderItems = pgTable(
  */
 export const tradePrefs = pgTable("trade_prefs", {
   marketScanner: jsonb("market_scanner").$type<import("@/lib/trade/market-scanner").ScannerSettings>(),
-  marketExplorer: jsonb("market_explorer").$type<import("@/lib/trade/market-explorer").ExplorerPrefs>(),
   userId: varchar("user_id", { length: 36 })
     .primaryKey()
     .references(() => customShellUsers.id, { onDelete: "cascade" }),

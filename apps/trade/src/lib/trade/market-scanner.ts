@@ -4,7 +4,6 @@ import {
   KNOWN_PROTOCOLS,
   type CandleBar,
 } from "@/lib/protocols/contracts"
-import { marketPace } from "@/lib/trade/market-discovery"
 import type { MarketWindow } from "@/lib/trade/market-history"
 
 export const scannerSettingsSchema = z.object({
@@ -50,6 +49,13 @@ export const scannerIntervalMs: Record<ScannerSettings["interval"], number> = {
   "1h": 3_600_000,
   "4h": 14_400_000,
   "1d": 86_400_000,
+}
+
+/** How many times its usual minute a market just traded; null when unknown. */
+export function marketPace(volume24h: number, minute: MarketWindow | null) {
+  if (!minute || !Number.isFinite(volume24h) || volume24h <= 0) return null
+  const pace = minute.traded / (volume24h / 1440)
+  return Number.isFinite(pace) ? pace : null
 }
 
 /** All inputs are real exchange candles. The current candle never enters ATR. */

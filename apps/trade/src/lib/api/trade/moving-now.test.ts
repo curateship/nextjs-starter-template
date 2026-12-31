@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import type { MarketCatalog, ProtocolId } from "@/lib/protocols/contracts"
-import { defaultExplorerPrefs } from "@/lib/trade/market-explorer"
 
-const mocks = vi.hoisted(() => ({
-  fetch: vi.fn(),
-  selected: ["aster", "phemex"] as ProtocolId[],
-}))
+const mocks = vi.hoisted(() => ({ fetch: vi.fn() }))
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     const builder = {
@@ -24,7 +20,7 @@ vi.mock("@tanstack/react-start", () => ({
     return builder
   },
 }))
-vi.mock("@/server/guards", () => ({ userGet: {}, userPost: {} }))
+vi.mock("@/server/guards", () => ({ userGet: {} }))
 vi.mock("@/server/protocols/market-catalog", () => ({
   loadRawMarketCatalog: mocks.fetch,
 }))
@@ -50,21 +46,14 @@ vi.mock("@/server/protocols/registry", () => ({
     },
   ],
 }))
-vi.mock("@/server/trade/market-explorer", () => ({
-  loadExplorerPrefs: async () => ({
-    prefs: {
-      ...defaultExplorerPrefs(),
-      current: { ...defaultExplorerPrefs().current, exchanges: mocks.selected },
-    },
-    minimumVolume: 100,
-  }),
-  saveExplorerPrefs: vi.fn(),
+vi.mock("@/server/trade/prefs", () => ({
+  loadMinimumMarketVolume: async () => 100,
 }))
 vi.mock("@/lib/api/trade/markets", () => ({
   getMarketsErrorMessage: () => "The exchange did not answer.",
 }))
 
-import { loadMarketExplorer } from "./market-explorer"
+import { loadMovingNow } from "./moving-now"
 
 describe("the mainnet market fan-out", () => {
   it("streams a fast venue before a slow failure and omits venues without mainnet", async () => {
@@ -78,16 +67,22 @@ describe("the mainnet market fan-out", () => {
           protocol: "aster",
           protocolLabel: "Aster",
           network: "mainnet",
-          rows: [],
+          rows: [
+            { key: "aster:mainnet:QUIET", volume24hUsd: 99 },
+            { key: "aster:mainnet:BUSY", volume24hUsd: 100 },
+          ],
         })
       )
       .mockImplementationOnce(() => slow)
-    const result = await loadMarketExplorer()
+    const result = await loadMovingNow()
     expect(result.venues.map((venue) => venue.protocol)).toEqual([
       "aster",
       "phemex",
     ])
-    expect((await result.venues[0].answer).catalog?.protocol).toBe("aster")
+    // The account's smallest daily volume, $100 here, hides the quiet one.
+    const fast = (await result.venues[0].answer).catalog
+    expect(fast?.protocol).toBe("aster")
+    expect(fast?.rows.map((row) => row.key)).toEqual(["aster:mainnet:BUSY"])
     reject(new Error("down"))
     expect(await result.venues[1].answer).toMatchObject({
       protocolLabel: "Phemex",
@@ -103,30 +98,9 @@ describe("the mainnet market fan-out", () => {
       network: "mainnet",
       rows: [],
     })
-    const result = await loadMarketExplorer("aster")
+    const result = await loadMovingNow("aster")
+    expect(result.venues).toHaveLength(1)
     await result.venues[0].answer
     expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith("aster", "mainnet")
   })
-})
-
-it("omits switched-off exchanges from initial requests while retaining their picker choices", async () => {
-  mocks.selected = ["aster"]
-  mocks.fetch.mockClear().mockResolvedValue({ protocol: "aster", rows: [] })
-  const result = await loadMarketExplorer()
-  await Promise.all(result.venues.map((venue) => venue.answer))
-  expect(result.availableVenues.map((venue) => venue.protocol)).toEqual([
-    "aster",
-    "phemex",
-  ])
-  expect(result.venues.map((venue) => venue.protocol)).toEqual(["aster"])
-  expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith("aster", "mainnet")
-  mocks.selected = []
-  mocks.fetch.mockClear()
-  expect((await loadMarketExplorer()).venues).toEqual([])
-  expect(mocks.fetch).not.toHaveBeenCalled()
-  // Explicitly enabling a venue can fetch before the debounced preference save finishes.
-  const enabled = await loadMarketExplorer("phemex")
-  await enabled.venues[0].answer
-  expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith("phemex", "mainnet")
-  mocks.selected = ["aster", "phemex"]
 })

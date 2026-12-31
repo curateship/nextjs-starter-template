@@ -44,8 +44,7 @@ assumes will hold.
   and it groups cleanly until its seventh group, which holds a bond yield, two
   private-company markets and two memecoins together. Trade does not guess from
   it: every row is filed as "other" and the market picker shows no category
-  tabs. The catalogue says `marketKinds: false`, so Markets prints no kind
-  beside a Lighter market instead of the word other.
+  tabs.
 - Lighter states how many decimal places a price may have, not a tick. BTC
   allows one decimal place, so its price step is $0.10. LAUNCHCOIN allows six,
   so its step is $0.000001. Trade turns the decimal count into the step the

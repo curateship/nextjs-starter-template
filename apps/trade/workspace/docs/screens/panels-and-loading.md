@@ -158,7 +158,7 @@ header for the same failure.
 ## Still reading
 
 Waiting labels use Reading with no trailing dots. Market-folder menus,
-the scanner and market explorer say "Reading the market list". The Fired
+the scanner and the Moving now widget say "Reading the market list". The Fired
 alerts tab says "Reading fired alerts". Settings and account readouts name
 what they are reading. Each waiting surface uses the shared spinner.
 The margin window says "Reading what this exchange allows" with a spinner
@@ -172,7 +172,7 @@ A screen reader hears "Reading candles" on the three charts.
 
 **A busy button keeps its name.** It shows the shared spinner beside the name
 and never swaps the name for another word: Clear all in Alerts, Show older in
-the Journal, Try again on Markets and Duplicate on a recipe all stay as they
+the Journal and Duplicate on a recipe all stay as they
 read. A button that turns into "Clearing..." reads as a different button.
 
 **"Nothing here" and "I have not looked yet" are different answers**, and on a

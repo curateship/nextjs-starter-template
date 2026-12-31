@@ -39,17 +39,14 @@ export function loadRawMarketCatalog(
   const answer = protocol.markets
     .fetch(network)
     .then(async (catalog) => {
+      // Kept for the New listings tracker: a day not written down can never be
+      // filled in later. A date that will not save never costs anyone the list.
       try {
-        const firstSeen = await recordMarketFirstSeen(
-          catalog.rows.map((row) => row.key)
-        )
-        return { ...catalog, firstSeen }
-      } catch {
-        return {
-          ...catalog,
-          firstSeenError: "First-seen dates could not be saved or loaded.",
-        }
+        await recordMarketFirstSeen(catalog.rows.map((row) => row.key))
+      } catch (error) {
+        console.error("First-seen dates could not be saved", error)
       }
+      return catalog
     })
     .catch((error: unknown) => {
       if (catalogs.get(key)?.answer === answer) catalogs.delete(key)

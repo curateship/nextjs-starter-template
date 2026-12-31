@@ -105,7 +105,7 @@ up the left top header widget tab"):
   read Custom. With no history yet the pickers are replaced by a line saying
   so.
 - **The rest** (Running bots, Profit calendar, Moving now): Manage widgets
-  alone. Moving now keeps its All markets link in the heading.
+  alone.
 - **Manage widgets** opens the left page if it was shut, or switches to it on
   a narrow screen, then opens the left page's ⋮ at its Widgets tab.
 
@@ -338,6 +338,33 @@ grid.
   same USELESS run banked $9.55 on the 28th and lost $27.35 on the 29th, so
   the 29th's tile is worse than the run was. The run's own total is the
   Journal row.
+
+Moving now lists the ten markets that traded the most dollars in the last full
+minute, on every mainnet exchange at once. A fresh layout leaves it out, so it
+waits in the Widgets tab until somebody places it. It lives in
+`src/components/trade/moving-now/`.
+
+- **A row:** the market and its exchange, the dollars traded in that minute with
+  "est." after them, and the price move over the same minute. Clicking the name
+  opens the market's chart.
+- **Why it says est.:** the dollars are how much the exchange's own 24-hour
+  volume grew over the minute. A trade from yesterday can drop out of that
+  total in the same minute, so the figure can read low, and never below zero.
+- **The first minute is empty** and says "Waiting for one uninterrupted minute
+  of live figures." A break in the feed starts the minute again.
+- **Which exchanges can rank:** only the ones that push figures for their whole
+  list, which are Hyperliquid, Binance, Phemex, Aster, Lighter, ApeX and edgeX.
+  The others are asked for their list and never have a minute to show.
+- **Which markets are left out:** those under the smallest daily volume in
+  Settings, Markets.
+- **An exchange that does not answer** is named under the list with its own Try
+  again. The others carry on without it.
+- **What it costs:** one live connection per exchange that pushes figures, and
+  each list again once a minute. A hidden tab lets go of all of it, and so does
+  taking the widget off.
+- **Every exchange is always included.** Until 30 Dec 2026 the widget followed
+  the exchanges ticked in Discovery, which was removed that day, so there is no
+  longer anywhere to untick one.
 
 Practice wallets never enter a number on this screen. If one real wallet cannot
 be read, the rest of the screen stays up, the missing exchange is named, and
