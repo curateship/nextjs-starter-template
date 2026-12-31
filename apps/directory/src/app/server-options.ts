@@ -47,6 +47,11 @@ import { peopleTick } from "@/server/directory-people/suggestions"
 import { realEstateTick } from "@/server/real-estate/upkeep"
 import { postSearchResults, postSitemapFiles } from "@/server/posts/public"
 import { postListSitemapEntries } from "@/server/posts/public-lists"
+import { WRITE_NEWSLETTER_KIND } from "@/lib/newsletters/write-newsletter-step"
+import { readNewsletterRow } from "@/server/newsletters/boxes"
+import { NEWSLETTER_EMAIL_BLOCKS } from "@/server/newsletters/email-blocks"
+import { startStoppedDraftJobs } from "@/server/newsletters/jobs"
+import { executeWriteNewsletterStep } from "@/server/newsletters/write-newsletter-step"
 import { DRAFT_EVENTS_KIND } from "@/lib/events/draft-events-step"
 import {
   DIRECTORY_EMAIL_KIND,
@@ -107,19 +112,30 @@ export const appServerOptions: AppServerOptions = {
       tracker: ({ settings, workspaceId }) => readTrackerRow(workspaceId, settings),
       "tracker-kinds": ({ workspaceId }) => readTrackerKindsRow(workspaceId),
       "tracker-numbers": ({ workspaceId }) => readTrackerNumbersRow(workspaceId),
+      newsletter: ({ workspaceId }) => readNewsletterRow(workspaceId),
     },
   },
   automations: {
     executors: {
       [DRAFT_EVENTS_KIND]: executeDraftEventsStep,
       [DIRECTORY_EMAIL_KIND]: executeDirectoryEmailStep,
+      [WRITE_NEWSLETTER_KIND]: executeWriteNewsletterStep,
       ...Object.fromEntries(
         DIRECTORY_TRIGGER_KINDS.map((kind) => [kind, directoryTriggerExecutor])
       ),
     },
+    // A test writes a real draft, marked as a test. A draft goes to nobody.
+    testRunKinds: [WRITE_NEWSLETTER_KIND],
+  },
+  email: {
+    // What draws each block is `email.blockKinds` in `options.ts`.
+    blocks: NEWSLETTER_EMAIL_BLOCKS,
   },
   workspaces: {
-    copyChoices: [{ key: "listings", label: "Copy listings" }],
+    copyChoices: [
+      { key: "listings", label: "Copy listings" },
+      { key: "newsletters", label: "Copy newsletter templates and AI settings" },
+    ],
     onCopy: copyDirectoryWorkspace,
   },
   sitemap: {
@@ -253,6 +269,14 @@ export const appServerOptions: AppServerOptions = {
         // when no published vote is owed an email.
         name: "readers' choice vote emails",
         tick: awardsTick,
+      },
+      {
+        // Every pass, one indexed read: newsletters whose server stopped while
+        // it was writing them. It starts them and never waits for the AI.
+        name: "newsletter drafts a stopped server left",
+        tick: async () => {
+          await startStoppedDraftJobs()
+        },
       },
       {
         // One look every ten minutes across every server, and none at all

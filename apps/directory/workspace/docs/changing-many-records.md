@@ -10,11 +10,10 @@ and saved.
 
 ## Where it is
 
-On Promotions the **Change** button sits in the toolbar, to the left of Delete.
-On the Listings, Events and Posts dashboards the same changes are rows of the
-shell's "N selected" menu, with Delete last (`listings-dashboard.md`,
-`events-dashboard.md`, `posts-dashboard.md`). Either way they appear the moment
-one row is ticked and are gone again when none are, and are never on screen
+The changes are rows of the shell's "N selected" menu, with Delete last
+(`listings-dashboard.md`, `events-dashboard.md`, `posts-dashboard.md`). They
+appear the moment one row is ticked and are gone again when none are, and are
+never on screen
 greyed out. The questions they ask are `useBulkChangeAsk` in
 `src/components/shared/bulk-change-menu.tsx`, one copy for all four.
 
@@ -57,7 +56,14 @@ lists, and anybody who asked for their page to come down, and says why.
 - **Only events join a festival** (`festivals.md`). It joined on 26 Dec 2026.
   It is a page of the "N selected" menu that lists the site's festivals.
 
-## Every action asks first
+- **"Newsletters" is in every one of these menus,** on Promotions, People, Jobs,
+  Real estate and City tracker too. It opens a page of the menu with "Put in the
+  next newsletter" and "Keep out of newsletters", and the way back from each once
+  one of the ticked rows has it. It asks nothing first, because it changes no
+  record and one click undoes it (`newsletters-dashboard.md`). It joined on 30 Dec
+  2026.
+
+## Every other action asks first
 
 A wrong bulk change is as hard to undo as a wrong bulk delete, because nothing
 records what each row held before it. So every action goes through a

@@ -24,16 +24,29 @@ import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const EMPTY_FORM = { email: "", firstName: "", lastName: "" }
+const NO_TAGS: string[] = []
+
+/** For a list of an app's own that is one tag of the CRM's contacts, such as Directory's newsletter subscribers. */
+export type SubscriberFormOptions = {
+  /** Filled in under Tags to start with, and again after each save. They can be taken off. */
+  startTags?: string[]
+  /** The app's own save, in place of the CRM's. */
+  save?: (input: Parameters<typeof saveContact>[0]) => Promise<{ id: string }>
+}
 
 /**
  * The add-subscriber form: the address first, then first and last name, then
  * status and tags, with what Create does. Used by Subscribers' New contact and
  * by the CRM page's + → Add subscriber, so both ask the same things.
  */
-export function useSubscriberForm(knownTags: string[], onCreated: (contactId: string) => Promise<void>) {
+export function useSubscriberForm(
+  knownTags: string[],
+  onCreated: (contactId: string) => Promise<void>,
+  { startTags = NO_TAGS, save = saveContact }: SubscriberFormOptions = {}
+) {
   const [form, setForm] = React.useState(EMPTY_FORM)
   const [status, setStatus] = React.useState<ContactSegmentStatus>("subscribed")
-  const [tags, setTags] = React.useState<string[]>([])
+  const [tags, setTags] = React.useState<string[]>(startTags)
   const [invalid, setInvalid] = React.useState(false)
   const [run, saving] = useAsyncAction(getContactErrorMessage)
 
@@ -52,7 +65,7 @@ export function useSubscriberForm(knownTags: string[], onCreated: (contactId: st
     }
     let created = false
     await run(async () => {
-      const { id } = await saveContact({
+      const { id } = await save({
         email,
         firstName: form.firstName.trim() || null,
         lastName: form.lastName.trim() || null,
@@ -60,7 +73,7 @@ export function useSubscriberForm(knownTags: string[], onCreated: (contactId: st
         status,
       })
       setForm(EMPTY_FORM)
-      setTags([])
+      setTags(startTags)
       setStatus("subscribed")
       setInvalid(false)
       created = true
@@ -146,7 +159,8 @@ export function NewContactDropdown({
   knownTags,
   onCreated,
   onImport,
-}: {
+  ...options
+}: SubscriberFormOptions & {
   /** Every tag in use in the workspace, offered as Tags is typed in. */
   knownTags: string[]
   /** The new person, opened in the right panel once the list has them. */
@@ -156,7 +170,7 @@ export function NewContactDropdown({
 }) {
   const [open, setOpen] = React.useState(false)
   const [choosing, setChoosing] = React.useState(true)
-  const subscriber = useSubscriberForm(knownTags, onCreated)
+  const subscriber = useSubscriberForm(knownTags, onCreated, options)
 
   return (
     <NewRecordDropdown

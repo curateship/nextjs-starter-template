@@ -215,6 +215,10 @@ after the day it was made. It is given once, ever:
 - **Opening an activity doesn't reload the trip.** The route's loader ignores
   the address's search, so only a saved change reloads it, or coming back to the
   page, next.
+- **A saved change reads the trip alone.** Your saved places and the places
+  from your other trips are read when the trip opens and kept in the browser.
+  They are read again only after a change that can change them, such as Save
+  to Places, and when you come back to the page ([Speed](speed.md)).
 - **A trip left open catches up by itself.** Coming back to its tab or window, or
   getting the signal back, reads the trip again. What was changed on another
   device shows, and Today moves to the right day. The tab, the open activity and

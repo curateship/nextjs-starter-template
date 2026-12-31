@@ -131,7 +131,7 @@ export function DayMenu({
   onDayAdded: () => void
 }) {
   const dayLabel = useDayLabel()
-  const { page, refresh } = useTrip()
+  const { page, refreshTrip } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
   const [run, busy] = useTripAction(getTravelErrorMessage)
@@ -149,7 +149,7 @@ export function DayMenu({
   const remove = (cards: LostCards) =>
     run(async () => {
       await removeTripDays(trip.id, [day], cards)
-      await refresh()
+      await refreshTrip()
     })
 
   /** An action that closes the menu first. */

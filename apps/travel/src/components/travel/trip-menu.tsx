@@ -65,7 +65,7 @@ export function TripMenu({ actions = [] }: {
   /** More rows above Rate the trip, from the Trips dashboard's right panel: Copy and Archive. */
   actions?: readonly { label: string; icon: React.ReactNode; onSelect: () => void }[]
 } = {}) {
-  const { page, refresh, openActivity } = useTrip()
+  const { page, refreshTrip, openActivity } = useTrip()
   const { trip } = page
   const repeats = eachRepeat(page)
   const hasAmounts = trip.budgetCents !== null || [...page.activities, ...repeats].some(({ costCents }) => costCents !== null)
@@ -98,7 +98,7 @@ export function TripMenu({ actions = [] }: {
   const saveEnd = (endDate: string, cards: LostCards) =>
     runEnd(async () => {
       await saveTripEnd(trip.id, endDate, cards)
-      await refresh()
+      await refreshTrip()
     })
   function pickEnd(endDate: string) {
     const days = daysBetween(trip.startDate!, endDate) + 1
@@ -325,7 +325,7 @@ export function TripMenu({ actions = [] }: {
  * change once the save is back; a refused save says why.
  */
 function LockBlocksButton() {
-  const { page, refresh } = useTrip()
+  const { page, refreshTrip } = useTrip()
   const { trip } = page
   const locked = trip.descriptionLocked
   const [run, busy] = useTripAction(getTravelErrorMessage)
@@ -339,7 +339,7 @@ function LockBlocksButton() {
         void run(
           async () => {
             await saveTrip({ tripId: trip.id, descriptionLocked: !locked })
-            await refresh()
+            await refreshTrip()
           }
         )
       }

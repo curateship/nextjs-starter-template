@@ -1,7 +1,6 @@
 import * as React from "react"
 
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
@@ -63,33 +62,6 @@ export function SavingInput({
           event.stopPropagation()
           setDraft(null)
         }
-      }}
-    />
-  )
-}
-
-/** The same for a few lines of text. Enter makes a new line; leaving the box saves. */
-export function SavingTextarea({
-  value,
-  onSave,
-  ...props
-}: Omit<React.ComponentProps<typeof Textarea>, "value" | "onChange" | "onBlur" | "defaultValue"> & {
-  value: string
-  onSave: (next: string) => Promise<boolean>
-}) {
-  const [draft, setDraft] = React.useState(value)
-  const [saved, setSaved] = React.useState(value)
-  if (value !== saved) {
-    setSaved(value)
-    setDraft(value)
-  }
-  return (
-    <Textarea
-      {...props}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => {
-        if (draft !== value) void onSave(draft)
       }}
     />
   )

@@ -127,6 +127,12 @@ export const directoryListings = pgTable(
     /** The one-off importer uses these to update the same old listing on reruns. */
     sourceType: varchar("source_type", { length: 60 }),
     sourceId: varchar("source_id", { length: 255 }),
+    /**
+     * Set the first time it is published and kept, so a newsletter can tell a
+     * new listing from one made long ago (`drizzle/0191_cms_newsletters.sql`).
+     * Null for a draft, and for one a script put in: `listingWentUpAt` reads both.
+     */
+    firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -148,6 +154,11 @@ export const directoryListings = pgTable(
       table.status
     ),
     index("ix_directory_listings_created_at").on(table.createdAt),
+    index("ix_directory_listings_first_published").on(
+      table.workspaceId,
+      table.status,
+      table.firstPublishedAt
+    ),
     index("ix_directory_listings_workspace_updated").on(
       table.workspaceId,
       table.updatedAt

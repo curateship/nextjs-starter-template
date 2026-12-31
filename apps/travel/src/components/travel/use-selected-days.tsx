@@ -20,7 +20,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * on screen: a ticked day a filter hides is left alone.
  */
 export function useSelectedDays(showing: readonly number[]) {
-  const { page, refresh } = useTrip()
+  const { page, refreshTrip } = useTrip()
   const { trip } = page
   const dayLabel = useDayLabel()
   const today = todaysDay(trip)
@@ -40,7 +40,7 @@ export function useSelectedDays(showing: readonly number[]) {
   async function save(change: () => Promise<unknown>, saved?: () => void) {
     const ok = await run(async () => {
       await change()
-      await refresh()
+      await refreshTrip()
     })
     if (ok) clear()
     if (ok) saved?.()

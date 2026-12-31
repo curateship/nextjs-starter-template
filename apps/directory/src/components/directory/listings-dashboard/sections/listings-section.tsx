@@ -18,6 +18,7 @@ import {
   useOpenFirstRow,
   type SectionProps,
 } from "@/components/directory/listings-dashboard/section-parts"
+import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
@@ -90,6 +91,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const newsletters = useNewsletterPicks("listings")
   const [confirm, setConfirm] = React.useState<DeleteImpact | null>(null)
   // Held through the window's closing fade, so its words stay.
   const lastConfirm = useLastValue(confirm)
@@ -185,7 +187,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
               count={ticked.length}
               busy={busy || bulk.busy}
               onClear={selection.clear}
-              pages={{}}
+              pages={{ newsletters: newsletters.page(ticked) }}
               main={(menu) => (
                 <>
                   <SelectedMenuRow
@@ -222,6 +224,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
                   >
                     Unpublish
                   </SelectedMenuRow>
+                  <NewsletterMenuRow menu={menu} />
                   <SelectedMenuSeparator />
                   <SelectedMenuRow
                     className="text-destructive"
@@ -367,6 +370,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
           items={[
             { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => duplicate(rightClicked) },
+            ...newsletters.items(rightClicked.id),
             {
               label: "Delete",
               icon: <Trash2Icon className="size-4" />,

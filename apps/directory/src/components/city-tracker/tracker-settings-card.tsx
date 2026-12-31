@@ -1,7 +1,6 @@
 import * as React from "react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
-import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -102,14 +101,6 @@ export function TrackerSettingsCard() {
               </SelectContent>
             </Select>
           </div>
-          <SettingsSwitchRow
-            id="tracker-newsletter"
-            label="Newsletter box on the City tracker page"
-            hint="Somebody who signs up there joins the site's subscribers, marked as coming from City tracker."
-            checked={form.newsletterBox}
-            disabled={saving}
-            onCheckedChange={(newsletterBox) => persist({ newsletterBox }, (from) => ({ newsletterBox: from.newsletterBox }))}
-          />
           <div className="grid max-w-xs gap-2">
             <FieldLabel htmlFor="tracker-city" hint="For the heading of a year's page, Toronto in 2026. Empty, it uses the site's name.">
               City

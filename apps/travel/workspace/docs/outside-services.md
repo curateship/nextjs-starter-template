@@ -189,12 +189,19 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
   destination's country, for its flag and its holidays, and its time zone, which
   New trip and a change of destination use (see
   [Trips and the trip page](trips-and-the-trip-page.md)).
+  - Where it is on the map is kept with the trip, beside the destination it was
+    looked up for (`drizzle/0150_travel_trip_destination_point.sql`). New trip
+    and a change of destination fill it in. The map looks up only a destination
+    it has never placed, five at a time, each once however many trips go there
+    (`fillTripPoints` in `src/server/travel/trip-destination.ts`).
+  - Until 31 Dec 2026 the map asked about every trip, one after another, each
+    time the server had started.
   - A destination that ends in a country's name keeps that country, whatever the
     search says, and the search is asked for the place inside it.
   - A country typed alone is searched by its full English name, since "USA"
     finds a town in North Carolina.
-  - A search that failed is asked again the next time the Trips dashboard opens.
-    A place it doesn't know is not.
+  - A search that failed is asked again the next time the Trips dashboard opens,
+    or the map. A place it doesn't know is not.
 - **Kept answers.** A place is remembered for a day, a forecast for an hour
   and an archive answer for a day, in the server's memory. A failed
   archive answer is kept 10 minutes, so a page that reloads doesn't ask again and

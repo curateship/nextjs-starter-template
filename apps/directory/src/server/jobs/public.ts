@@ -57,7 +57,7 @@ import { jobKinds, siteJobs } from "@/server/jobs/schema"
  */
 
 /** Open on this site at this moment. Every list and every search starts here. */
-function openJobsOnSite(siteId: string, at: Date) {
+export function openJobsOnSite(siteId: string, at: Date) {
   return and(
     eq(siteJobs.workspaceId, siteId),
     isAJob,

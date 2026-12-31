@@ -6,7 +6,7 @@ import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import {
   addedToTripLine,
   beenRows,
-  beenCountriesOf,
+  beenFromPlaces,
   countryGroupsOf,
   mapStatesOf,
   dayOfTripLine,
@@ -22,6 +22,7 @@ import {
   visitLine,
   visitRows,
   tripCountryGroupsOf,
+  withMarkedBeen,
   yearGroupsOf,
 } from "@/lib/travel/trips-lists"
 import { NO_CITY } from "@/lib/travel/city"
@@ -280,19 +281,17 @@ describe("countries been to (Travel features 8, part 3)", () => {
   const card = (title: string, address: string, patch: Partial<TripPlace> = {}) =>
     ({ id: title, title, place: { name: title, address, lat: 1, lng: 1, placeId: title }, done: true, flight: false, tripId: "t", ...patch }) as TripPlace
 
-  it("counts one country in two languages once, and leaves out flights, cards not done and trips in the bin", () => {
-    const { countries, unknown } = beenCountriesOf(
+  // A trip in the bin is left out by the server's read (`trips-dashboard.test.ts`).
+  it("counts one country in two languages once, and leaves out flights and cards not done", () => {
+    const { countries, unknown } = beenFromPlaces(
       [
         card("Ramen", "Yoyogi, Tokyo, Japan"),
         card("Tofu", "Kyoto, 日本"),
         card("Change of planes", "60547 Frankfurt, Germany", { flight: true }),
         card("Later", "Rome, Italy", { done: false }),
-        card("Binned", "Lisbon, Portugal", { tripId: "gone" }),
         card("Typed", ""),
       ],
-      [savedPlace("Louvre", "75001 Paris, France"), savedPlace("Wish", "Oslo, Norway", { been: false })],
-      [trip({ id: "t" }), trip({ id: "gone", deletedAt: "2099-01-01T00:00:00.000Z" })],
-      []
+      [savedPlace("Louvre", "75001 Paris, France"), savedPlace("Wish", "Oslo, Norway", { been: false })]
     )
     expect(countries).toEqual([
       { code: "JP", name: "Japan", cities: ["Kyoto", "Tokyo"], places: 2 },
@@ -307,7 +306,7 @@ describe("countries been to (Travel features 8, part 3)", () => {
       { country: "JP", mark: "been" as const },
       { country: "PE", mark: "want" as const },
     ]
-    const { countries } = beenCountriesOf([card("Ramen", "Yoyogi, Tokyo, Japan")], [], [trip({ id: "t" })], marks)
+    const { countries } = withMarkedBeen(beenFromPlaces([card("Ramen", "Yoyogi, Tokyo, Japan")], []), marks)
     expect(countries).toEqual([
       { code: "JP", name: "Japan", cities: ["Tokyo"], places: 1 },
       { code: "BR", name: "Brazil", cities: [], places: 0 },

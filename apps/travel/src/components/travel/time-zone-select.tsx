@@ -1,10 +1,9 @@
 import * as React from "react"
-import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react"
+import { CheckIcon, SearchIcon } from "lucide-react"
 
 import { useMarkedRow } from "@/components/travel/use-marked-row"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { focusRing, focusRingInset } from "@/lib/layout/focus-ring"
+import { focusRingInset } from "@/lib/layout/focus-ring"
 import { formatTime } from "@/lib/travel/board"
 import { plainText } from "@/lib/travel/countries"
 import { tickedRowRef } from "@/lib/travel/ticked-row"
@@ -16,74 +15,6 @@ type ZoneRow = { value: string; label: string }
 const zoneLabel = (zone: string) => zone.replaceAll("_", " ")
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
-
-/**
- * One time zone, picked from a list you can type into: "tok" finds
- * Asia/Tokyo. Copied from Project's picker, which is Project's own file.
- *
- * `pinned` rows come first, such as "Where I am", then the browser's own
- * zone, then every zone the browser knows in alphabetical order. A saved zone
- * the browser doesn't list is kept and shown at the top, so opening the
- * picker never changes what is stored.
- */
-export function TimeZoneSelect({
-  id,
-  value,
-  onChange,
-  pinned = [],
-  disabled,
-  invalid,
-  className,
-}: {
-  id?: string
-  value: string
-  onChange: (value: string) => void
-  /** Rows above the zones, with values of their own. */
-  pinned?: ZoneRow[]
-  disabled?: boolean
-  invalid?: boolean
-  className?: string
-}) {
-  const [open, setOpen] = React.useState(false)
-  const rows = useZoneRows(value, pinned)
-  const current = rows.find((row) => row.value === value)
-
-  function pick(next: string) {
-    setOpen(false)
-    if (next !== value) onChange(next)
-  }
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-    >
-      <PopoverTrigger asChild>
-        <button
-          id={id}
-          type="button"
-          role="combobox"
-          aria-expanded={open}
-          aria-invalid={invalid || undefined}
-          disabled={disabled}
-          className={cn(
-            "flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm transition-colors outline-none select-none",
-            "aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 disabled:cursor-not-allowed disabled:opacity-50",
-            "dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
-            focusRing,
-            className
-          )}
-        >
-          <span className="truncate">{current?.label ?? zoneLabel(value)}</span>
-          <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-64 p-0">
-        <ZoneChoices rows={rows} value={value} onPick={pick} />
-      </PopoverContent>
-    </Popover>
-  )
-}
 
 /**
  * The zones a picker lists: `pinned` first, then a saved zone the browser
@@ -113,7 +44,7 @@ function timeIn(zone: string, now: Date) {
 const showTicked = tickedRowRef('[data-slot="scroll-area-viewport"]')
 
 /**
- * The search box and the list of zones, each with its time now on the right, for the picker above and for a row
+ * The search box and the list of zones, each with its time now on the right, for a row
  * that opens straight onto them (the trip ⋮'s Time zone, as Project's
  * `ZoneChoices`). Enter takes the marked match, the first until the arrow keys
  * move it, so "tor" then Enter is Toronto. A country finds its zones, after the

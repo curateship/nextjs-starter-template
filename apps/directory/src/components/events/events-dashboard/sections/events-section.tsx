@@ -11,6 +11,7 @@ import type { EventsLoaded, EventsSectionProps } from "@/components/events/event
 import { NewEventDropdown } from "@/components/events/events-dashboard/new-event-dropdown"
 import { RowThumbnail } from "@/components/events/events-dashboard/row-thumbnail"
 import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
+import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -78,6 +79,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const newsletters = useNewsletterPicks("events")
   const [confirm, setConfirm] = React.useState<{ ids: string[]; title: string | null; dates: number; people: People } | null>(null)
   // Held through the window's closing fade, so its words stay.
   const lastConfirm = useLastValue(confirm)
@@ -193,6 +195,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
               busy={busy || bulk.busy || festivals.busy}
               onClear={selection.clear}
               pages={{
+                newsletters: newsletters.page(ticked),
                 festival: {
                   title: "Add to a festival",
                   content: (menu) => (
@@ -222,6 +225,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
                     Feature
                   </SelectedMenuRow>
                   <SelectedMenuRow onClick={ask(() => change.ask.featured(false))(menu)}>Stop featuring</SelectedMenuRow>
+                  <NewsletterMenuRow menu={menu} />
                   <SelectedMenuSeparator />
                   <SelectedMenuRow className="text-destructive" onClick={ask(() => askToDelete(ticked, null))(menu)}>
                     <Trash2Icon className="size-4" />
@@ -350,6 +354,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
           items={[
             { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => duplicate(rightClicked) },
+            ...newsletters.items(rightClicked.id),
             {
               label: "Delete",
               icon: <Trash2Icon className="size-4" />,

@@ -44,7 +44,7 @@ const PointAnchor = React.forwardRef<HTMLSpanElement, { x: number; y: number }>(
  * the left panel.
  */
 export function TripNotesList() {
-  const { page, refresh, readOnly, openTripNote } = useTrip()
+  const { page, refreshTrip, readOnly, openTripNote } = useTrip()
   const [menu, setMenu] = React.useState<{ note: TripNote; at: { x: number; y: number } } | null>(null)
   const [run, busy] = useTripAction(getTravelErrorMessage)
 
@@ -52,7 +52,7 @@ export function TripNotesList() {
     let id = ""
     const ok = await run(async () => {
       id = (await newTripNote(page.trip.id)).id
-      await refresh()
+      await refreshTrip()
     })
     if (ok) openTripNote(id, { fresh: true })
   }
@@ -60,7 +60,7 @@ export function TripNotesList() {
   const change = (work: () => Promise<unknown>) =>
     void run(async () => {
       await work()
-      await refresh()
+      await refreshTrip()
     })
 
   if (page.notes.length === 0 && readOnly) return <p className="m-0! p-4 text-sm text-muted-foreground">No notes yet.</p>

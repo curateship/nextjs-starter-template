@@ -2,6 +2,7 @@ import {
   bigint,
   boolean,
   date,
+  doublePrecision,
   integer,
   jsonb,
   pgTable,
@@ -59,6 +60,10 @@ export const travelTrips = pgTable("travel_trips", {
   /** The destination's country as two letters, and the destination it was looked up for (`drizzle/0140_travel_trip_country.sql`). */
   destinationCountry: varchar("destination_country", { length: 2 }),
   destinationCountryFor: text("destination_country_for"),
+  /** Where the destination is, for the Trips map, and the destination that was looked up for (`drizzle/0150_travel_trip_destination_point.sql`). */
+  destinationLat: doublePrecision("destination_lat"),
+  destinationLng: doublePrecision("destination_lng"),
+  destinationPointFor: text("destination_point_for"),
   days: smallint("days").notNull(),
   startDate: date("start_date", { mode: "string" }),
   currency: varchar("currency", { length: 3 }).notNull(),

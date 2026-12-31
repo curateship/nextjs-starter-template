@@ -87,15 +87,4 @@ export function photoHeadingFor(groups: readonly TripPhotoGroup[], key: string):
   return (days.find((group) => Number(group.day) >= day) ?? days.at(-1))?.key ?? null
 }
 
-/** A smaller copy for the grid when the host makes one (Unsplash); an uploaded photo is shown as it is. */
-export function smallPhoto(url: string) {
-  try {
-    const parsed = new URL(url)
-    if (parsed.hostname !== "images.unsplash.com") return url
-    parsed.searchParams.set("w", "480")
-    parsed.searchParams.set("q", "70")
-    return parsed.toString()
-  } catch {
-    return url
-  }
-}
+export { smallPhoto } from "@/lib/travel/small-photo"

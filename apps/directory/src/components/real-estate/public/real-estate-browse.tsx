@@ -6,6 +6,7 @@ import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { DirectoryPagination } from "@/components/directory/public/directory-pagination"
 import { filterChipClass } from "@/components/directory/public/filter-chip"
 import { LineTabRow } from "@/components/directory/public/line-tabs"
+import { PageSignUpBox } from "@/components/newsletter/page-sign-up-box"
 import { OpenHousesSubscribeMenu } from "@/components/real-estate/public/open-house-lines"
 import {
   RealEstateCards,
@@ -232,6 +233,7 @@ export function RealEstateBrowse({
         </nav>
       ) : null}
 
+      {fixedArea ? null : <PageSignUpBox place="real-estate" />}
       {fixedArea ? null : <RecentlyViewedRealEstate />}
       <CompareBar />
     </DirectoryFrame>

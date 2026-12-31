@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm"
 
 import { db, type CustomShellDb } from "@/server/db"
 import { requireTrip } from "@/server/travel/access"
@@ -11,8 +11,26 @@ export type LookUpPlace = (name: string) => Promise<FoundPlace | null>
 const CATCH_UP_MAX = 40
 const AT_ONCE = 5
 
+/** The most destinations one visit to the Trips map looks up, as many as it ever drew. */
+const MAP_CATCH_UP_MAX = 200
+
 /** A trip whose destination's country was never looked up, or was looked up for another destination. */
 const countryDue = and(isNotNull(travelTrips.destination), sql`${travelTrips.destinationCountryFor} is distinct from ${travelTrips.destination}`)
+/** The same for where it is on the map. */
+const pointDue = and(isNotNull(travelTrips.destination), sql`${travelTrips.destinationPointFor} is distinct from ${travelTrips.destination}`)
+
+/**
+ * What one place search says of a destination, as its trips keep it: the
+ * country, and where it is on the map. A search that found nothing is kept too,
+ * with no point, so it isn't asked again.
+ */
+const kept = (destination: string, found: FoundPlace) => ({
+  destinationCountry: found.countryCode,
+  destinationCountryFor: destination,
+  destinationLat: found.point?.latitude ?? null,
+  destinationLng: found.point?.longitude ?? null,
+  destinationPointFor: destination,
+})
 
 /**
  * What a trip's destination says, from one place search: its country (Travel
@@ -39,11 +57,7 @@ export async function readTripDestination(
   const timeZone = trip.timeZone && !trip.timeZoneGuessed ? null : found.point?.timeZone
   await database
     .update(travelTrips)
-    .set({
-      destinationCountry: found.countryCode,
-      destinationCountryFor: trip.destination,
-      ...(timeZone ? { timeZone, timeZoneGuessed: true } : {}),
-    })
+    .set({ ...kept(trip.destination, found), ...(timeZone ? { timeZone, timeZoneGuessed: true } : {}) })
     // A destination changed again meanwhile has a search of its own.
     .where(and(eq(travelTrips.id, trip.id), eq(travelTrips.destination, trip.destination)))
 }
@@ -68,11 +82,40 @@ export async function fillTripCountries(userId: string, look: LookUpPlace = look
         if (!found) return
         await database
           .update(travelTrips)
-          .set({ destinationCountry: found.countryCode, destinationCountryFor: destination })
+          .set(kept(destination, found))
           .where(and(eq(travelTrips.ownerUserId, userId), eq(travelTrips.destination, destination), countryDue))
         filled = true
       })
     )
   }
   return { filled }
+}
+
+/**
+ * Where on the map the destinations of the person's trips are, for those not
+ * placed yet: trips made before the point was kept, and any whose search
+ * failed. The Trips map asks for this before it reads its pins. Each
+ * destination is asked about once however many trips go there, a few at a
+ * time, and never again once it has an answer.
+ */
+export async function fillTripPoints(userId: string, look: LookUpPlace = lookUpPlace, database: CustomShellDb = db) {
+  const due = await database
+    .selectDistinct({ destination: travelTrips.destination })
+    .from(travelTrips)
+    .where(and(eq(travelTrips.ownerUserId, userId), isNull(travelTrips.deletedAt), pointDue))
+    .limit(MAP_CATCH_UP_MAX)
+  const names = due.flatMap((row) => (row.destination ? [row.destination] : []))
+  for (let at = 0; at < names.length; at += AT_ONCE) {
+    await Promise.all(
+      names.slice(at, at + AT_ONCE).map(async (destination) => {
+        const found = await look(destination)
+        // A search that couldn't be asked is asked again the next time the map opens.
+        if (!found) return
+        await database
+          .update(travelTrips)
+          .set(kept(destination, found))
+          .where(and(eq(travelTrips.ownerUserId, userId), eq(travelTrips.destination, destination), pointDue))
+      })
+    )
+  }
 }

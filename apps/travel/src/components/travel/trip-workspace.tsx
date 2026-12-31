@@ -9,7 +9,7 @@ import { markClickedOpen, TripProvider, type ShowCosts, type TripContextValue, t
 import { TripDetailsPanel } from "@/components/travel/trip-details-panel"
 import { TripPlacePanel } from "@/components/travel/trip-place-panel"
 import { TripPlacesPanel } from "@/components/travel/trip-places-panel"
-import { useCaughtUp, type OpenTrip } from "@/components/travel/use-caught-up"
+import { placesMayHaveChanged, useCaughtUp, type OpenTrip } from "@/components/travel/use-caught-up"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
 import { ThreePanels } from "@/components/shared/three-panels"
@@ -64,7 +64,12 @@ export function TripWorkspace({
   const spots = React.useMemo(() => spotsByDay(page.trip.days, page.activities), [page.activities, page.trip.days])
   const weather = useTripWeather(page.trip, spots)
 
-  const refresh = useTripRefresh(TRIP_ROUTE_ID)
+  // The read after a change takes the trip alone. `refresh` says first that his places may have changed, so it takes both.
+  const refreshTrip = useTripRefresh(TRIP_ROUTE_ID)
+  const refresh = React.useCallback(() => {
+    placesMayHaveChanged()
+    return refreshTrip()
+  }, [refreshTrip])
 
   const openId = openIdOf(page, search)
   // What the tabs open on: what the address said as the page loaded, then whatever is clicked open. ThreePanels
@@ -166,8 +171,8 @@ export function TripWorkspace({
 
   const openActivityId = listOpen ? search.listOpen : openId
   const context = React.useMemo<TripContextValue>(
-    () => ({ page, yours, typesById, refresh, openActivity, openOnBoard, openActivityId, list, landOn, readOnly, weather, openTripNote, noteRequest, showCosts }),
-    [landOn, list, noteRequest, openActivity, openActivityId, openOnBoard, openTripNote, page, readOnly, refresh, showCosts, typesById, weather, yours]
+    () => ({ page, yours, typesById, refresh, refreshTrip, openActivity, openOnBoard, openActivityId, list, landOn, readOnly, weather, openTripNote, noteRequest, showCosts }),
+    [landOn, list, noteRequest, openActivity, openActivityId, openOnBoard, openTripNote, page, readOnly, refresh, refreshTrip, showCosts, typesById, weather, yours]
   )
 
   return (

@@ -33,7 +33,19 @@ vi.mock("@/lib/api/travel/trip-tags", () => ({
   renameTripTag: vi.fn(async (_from: string, to: string) => ({ tag: to })),
 }))
 vi.mock("@/lib/api/travel/saved-places", () => ({ loadSavedPlaces: vi.fn(async () => []) }))
-vi.mock("@/lib/api/travel/trips-dashboard", () => ({ loadTripPlaces: vi.fn(async () => []), loadTripsOverviewFigures: vi.fn() }))
+vi.mock("@/lib/api/travel/trips-dashboard", () => ({
+  loadTripPlaces: vi.fn(async () => []),
+  loadTripsOverviewFigures: vi.fn(),
+  // What the server works out from the same two reads, by the page's own rule.
+  loadOverviewPlaces: vi.fn(async () => {
+    const [api, places, lists] = await Promise.all([
+      import("@/lib/api/travel/trips-dashboard"),
+      import("@/lib/api/travel/saved-places"),
+      import("@/lib/travel/trips-lists"),
+    ])
+    return lists.overviewPlacesOf((await api.loadTripPlaces()) as never, (await places.loadSavedPlaces()) as never)
+  }),
+}))
 const offline = vi.hoisted(() => ({ now: false }))
 vi.mock("@/components/travel/use-travel-offline", () => ({ useTravelOffline: () => offline.now }))
 vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => true }))

@@ -16,7 +16,8 @@ import { copiedNotes } from "@/lib/travel/notes"
 import { copyRepeats, purgeOldRepeats, restoreRepeatsOfTrip } from "@/server/travel/repeats"
 import { listRepeatVisits } from "@/server/travel/repeat-visits"
 import { restoreNotesOfTrip } from "@/server/travel/trip-notes"
-import { findPlace } from "@/server/travel/weather"
+import { fillTripPoints, type LookUpPlace } from "@/server/travel/trip-destination"
+import { lookUpPlace } from "@/server/travel/weather"
 
 /**
  * Archiving a trip takes it off the Trips table into its Archived tab, and
@@ -206,20 +207,33 @@ export type TripPin = { tripId: string; name: string; destination: string; lat: 
 /**
  * A pin for every trip with a destination, for the places-visited map (task
  * part 40). Destinations are found with Open-Meteo's free place search, the
- * same one the weather uses, and remembered for a day.
+ * same one the weather uses, and where each one is stays with its trip
+ * (`trip-destination.ts`). So the map asks the search only about a destination
+ * it has never placed, and reads the rest in one query. It used to ask about
+ * every trip, one after another, each time the server had started.
  */
-export async function loadTripPins(userId: string, database: CustomShellDb = db): Promise<TripPin[]> {
+export async function loadTripPins(userId: string, database: CustomShellDb = db, look: LookUpPlace = lookUpPlace): Promise<TripPin[]> {
+  await fillTripPoints(userId, look, database)
   const trips = await database
-    .select({ id: travelTrips.id, name: travelTrips.name, destination: travelTrips.destination })
+    .select({
+      tripId: travelTrips.id,
+      name: travelTrips.name,
+      destination: travelTrips.destination,
+      lat: travelTrips.destinationLat,
+      lng: travelTrips.destinationLng,
+    })
     .from(travelTrips)
-    .where(and(eq(travelTrips.ownerUserId, userId), isNotNull(travelTrips.destination), isNull(travelTrips.deletedAt)))
-  const pins: TripPin[] = []
-  for (const trip of trips.slice(0, 200)) {
-    if (!trip.destination?.trim()) continue
-    const point = await findPlace(trip.destination)
-    if (point) pins.push({ tripId: trip.id, name: trip.name, destination: trip.destination, lat: point.latitude, lng: point.longitude })
-  }
-  return pins
+    .where(
+      and(
+        eq(travelTrips.ownerUserId, userId),
+        isNull(travelTrips.deletedAt),
+        // The point of the destination as it is now, never of the one before a change.
+        eq(travelTrips.destinationPointFor, travelTrips.destination),
+        isNotNull(travelTrips.destinationLat),
+        isNotNull(travelTrips.destinationLng)
+      )
+    )
+  return trips.flatMap(({ destination, lat, lng, ...trip }) => (destination && lat !== null && lng !== null ? [{ ...trip, destination, lat, lng }] : []))
 }
 
 /** A pin for a place done on one of the person's trips (Travel features 3, part 12). */

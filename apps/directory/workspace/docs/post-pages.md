@@ -86,7 +86,8 @@ list is in a card on the right.
   a series.
 - **Most read beside a post:** up to five from the last 7 days, on a wide screen.
   With fewer than three there is no card.
-- **Sign-up box at the end:** see below.
+- **Sign-up box at the end:** see below. Its switch is "End of every post" in
+  Settings → Newsletters, not on this card (moved 30 Dec 2026).
 
 ### The Edit button
 
@@ -157,11 +158,22 @@ Every post page ends with three more posts, drawn as photo cards.
 
 ## The sign-up box
 
-- **Where:** at the end of every post, or where the Sign-up box block is. A post
-  with the block shows it there only.
+- **Where on a post:** at the end of every post, or where the Sign-up box block is.
+  A post with the block shows it there only, whatever the switch says.
+- **Where else:** the City tracker, Events, Deals, Real estate, Jobs and People
+  pages, the foot of every public page, and the home page as a row
+  (`home-page-rows.md`). Not on a role's page or a neighbourhood's page.
+- **One switch for each place,** with its heading and the line under it, in
+  Settings → Newsletters → Sign-up boxes. The home page's box is only its row.
+- **Never two on a page.** The footer leaves its own out when the page above it
+  has one.
+- **The line under the heading** is built from the main newsletter template's
+  blocks, such as "Events, openings and closings, new places and deals." It starts
+  "Every week:" while an automation that writes the newsletter is on. A line typed
+  in Settings wins.
 - **How somebody joins:** they type an email, get a message, and click its link.
-  Only the click puts them in People, with the tag "Newsletter" and the post they
-  came from. Tags they had are kept.
+  Only the click puts them in CRM → Subscribers, with the tag "Newsletter" and the
+  box they came from. Tags they had are kept.
 - **Somebody who opted out before** is back on the list only through that click.
 - **The same answer for every address**, so nobody can test who is on the list.
 - **The link works for three days.** The box has the human check, takes 60 tries
@@ -170,7 +182,6 @@ Every post page ends with three more posts, drawn as photo cards.
   always shows. The message goes to Admin → CRM → Inbox → Outbox, where its link
   can be clicked.
 - **One system for every box.** `src/server/newsletter/sign-ups.ts` does the
-  joining, so the footer and the home page (`site-features/12`) use it too.
-- **Still open for Tyler:** Canada's anti-spam law, from memory, asks a sign-up to
-  name who is writing, how to reach them and that people can unsubscribe. Nobody
-  has looked it up yet.
+  joining and `src/server/newsletters/boxes.ts` says which boxes are on.
+- **What the law asks of a sign-up form** is in `newsletters.md`. Ours doesn't
+  print a mailing address yet, which is Tyler's to decide.

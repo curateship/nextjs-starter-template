@@ -120,6 +120,7 @@ export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]
                   >
                     <CoverImage
                       url={trip.coverUrl}
+                      small
                       className="ml-1 size-5 shrink-0 rounded object-cover"
                       fallback={
                         <span className="ml-1 flex size-5 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">

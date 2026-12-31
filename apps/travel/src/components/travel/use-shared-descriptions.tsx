@@ -36,7 +36,7 @@ export type DayDescriptions = {
  * pulled.
  */
 export function useSharedDescriptions(dayInfo: DayInfo[], hold: ReturnType<typeof useDropped>["hold"]) {
-  const { page, refresh } = useTrip()
+  const { page, refreshTrip } = useTrip()
   const tripId = page.trip.id
   const [run] = useTripAction(getTravelErrorMessage)
   const [question, setQuestion] = React.useState<DescriptionQuestion | null>(null)
@@ -50,7 +50,7 @@ export function useSharedDescriptions(dayInfo: DayInfo[], hold: ReturnType<typeo
         resolve(
           await run(async () => {
             await work()
-            await refresh()
+            await refreshTrip()
           })
         )
       )
@@ -79,7 +79,7 @@ export function useSharedDescriptions(dayInfo: DayInfo[], hold: ReturnType<typeo
         // The box it was typed in waits for the save, so nothing is drawn ahead of it.
         return run(async () => {
           await saveDayInfo({ tripId, day, note })
-          await refresh()
+          await refreshTrip()
         })
       }
       ask({ kind: "clear", day, days, note: dayInfo[day - 1].note, onClear: (only) => clear(day, only) })

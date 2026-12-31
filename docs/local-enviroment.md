@@ -55,7 +55,8 @@ Whether `npm run db:setup` starts Docker depends on where the database lives.
   name to `postgres`, or try to create a database. The configured account only
   needs access to the database named in the address.
 
-Both paths run the migrations and development seed. Production uses `npm run db:migrate`
+Both paths run the migrations and development seed. On a database with no
+workspace yet, the seed adds one called My project at the address `my-project`. Production uses `npm run db:migrate`
 instead because that command never loads development data.
 
 ## Working on the live database

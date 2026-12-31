@@ -220,7 +220,7 @@ export function DayBoard({
   forecast?: readonly { day: number; area?: number; rain: number | null; hourlyRain?: readonly (number | null)[] }[]
 }) {
   const dayLabel = useDayLabel()
-  const { page, repeats, typesById, refresh, openActivity, openActivityId, landOn, readOnly } = useTrip()
+  const { page, repeats, typesById, refreshTrip, openActivity, openActivityId, landOn, readOnly } = useTrip()
   const { trip } = page
   const [run] = useTripAction(getTravelErrorMessage)
   const { folded, ideasHidden, ideasPinned } = layout
@@ -597,7 +597,7 @@ export function DayBoard({
           resolve(
             await run(async () => {
               await moveTripDay(trip.id, from, to)
-              await refresh()
+              await refreshTrip()
             })
           )
       )
@@ -615,7 +615,7 @@ export function DayBoard({
     hold({ cards, dayInfo: dayInfoAfterSwap(dayInfo, from, to) }, () =>
       run(async () => {
         await swapTripDays(trip.id, from, to)
-        await refresh()
+        await refreshTrip()
       })
     )
   }

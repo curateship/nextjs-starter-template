@@ -1061,7 +1061,8 @@ body:has(
     background-color: var(--panel-card-fill);
     border-style: solid;
     border-width: calc(var(--shell-panel-card-border-width, 1) * 1px);
-    border-color: var(--shell-panel-card-border-color, var(--border));
+    --panel-card-line: var(--shell-panel-card-border-color, var(--border));
+    border-color: var(--panel-card-line);
     border-radius: var(--shell-panel-card-radius, 10px);
     box-shadow: var(--shell-panel-card-shadow, none);
     /* Edge to edge: past the panel's side space to its edges. Outside a
@@ -1101,7 +1102,8 @@ body:has(
      so no line is ever drawn twice. */
   [data-panel-card-heading] {
     border-style: solid;
-    border-color: var(--shell-panel-card-heading-line-color, var(--border));
+    --heading-line: var(--shell-panel-card-heading-line-color, var(--border));
+    border-color: var(--heading-line);
     border-width: calc(var(--shell-panel-card-heading-line-top, 0) * 1px) 0
       calc(var(--shell-panel-card-heading-line, 0) * 1px);
   }
@@ -1121,25 +1123,28 @@ body:has(
      Their line above is left to the block's own border, Blocks → Border. */
   [data-side-panel-body] [data-block-card] > [data-fold-heading] {
     border-style: solid;
-    border-color: var(--shell-panel-card-heading-line-color, var(--border));
+    --heading-line: var(--shell-panel-card-heading-line-color, var(--border));
+    border-color: var(--heading-line);
     border-width: calc(var(--shell-panel-block-heading-line-top, 0) * 1px) 0
       calc(var(--shell-panel-card-heading-line, 0) * 1px);
   }
+  /* A folded block's line below goes see-through where the block's own border
+     or the next block's line above already draws one. It keeps its 1px, or the
+     title, centred between the two lines, moves half a pixel on every fold
+     (Tyler, 30 Dec 2026: "clicking on the dashboard block header moves it a
+     bit"). The line above is 1 exactly when the block has no border. */
   [data-side-panel-body] [data-block-card][data-state="closed"] > [data-fold-heading] {
-    border-bottom-width: max(
-      0px,
-      var(--shell-panel-card-heading-line, 0) * 1px - var(--shell-block-border, 0px)
+    border-bottom-color: color-mix(
+      in oklab,
+      var(--heading-line) calc(var(--shell-panel-block-heading-line-top, 0) * 100%),
+      transparent
     );
   }
   [data-side-panel-body]
     .react-renderer:has(+ .react-renderer [data-block-card])
     [data-block-card][data-state="closed"]
     > [data-fold-heading] {
-    border-bottom-width: max(
-      0px,
-      (var(--shell-panel-card-heading-line, 0) - var(--shell-panel-block-heading-line-top, 0)) * 1px -
-        var(--shell-block-border, 0px)
-    );
+    border-bottom-color: transparent;
   }
   /* One line under a side panel's header, never two (Tyler, 20 Dec 2026:
      "there's a double border here"). The first card or block sits right
@@ -1211,6 +1216,8 @@ body:has(
  * solid. The setting is the top block's whole solidity, not a share of the
  * 60% every other block is drawn at (Tyler, 14 Nov 2026: "if we already have
  * the opacity setting then it makes no sense to have a fixed opacity for one
+ * block"). The card's border and the lines around its heading fade with it
+ * (Tyler, 31 Dec 2026: "connect the border to the opacity too for top
  * block"). Outside layers, so it wins over the cards' own classes.
  */
 [data-side-panel-body] .tiptap > .react-renderer:first-child [data-block-card] {
@@ -1221,6 +1228,20 @@ body:has(
     transparent
   );
   backdrop-filter: blur(var(--shell-panel-first-blur, 12px));
+  border-color: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--foreground) var(--shell-block-border-shade, 10%), transparent)
+      var(--shell-panel-first-opacity, 100%),
+    transparent
+  );
+}
+[data-side-panel-body] .tiptap > .react-renderer:first-child [data-block-card] > [data-fold-heading],
+[data-side-panel-body] [data-slot="panel-card"]:first-of-type > [data-panel-card-heading] {
+  --heading-line: color-mix(
+    in oklab,
+    var(--shell-panel-card-heading-line-color, var(--border)) var(--shell-panel-first-opacity, 100%),
+    transparent
+  );
 }
 [data-side-panel-body] .tiptap > .react-renderer:first-child [data-block-card] [data-block-tile] {
   --block-body: color-mix(
@@ -1237,6 +1258,11 @@ body:has(
     transparent
   );
   backdrop-filter: blur(var(--shell-panel-first-blur, 0px));
+  --panel-card-line: color-mix(
+    in oklab,
+    var(--shell-panel-card-border-color, var(--border)) var(--shell-panel-first-opacity, 100%),
+    transparent
+  );
 }
 [data-side-panel-body] [data-slot="panel-card"]:first-of-type [data-panel-card-tile] {
   background: color-mix(

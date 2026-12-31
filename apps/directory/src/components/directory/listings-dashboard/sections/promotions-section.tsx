@@ -35,6 +35,7 @@ import {
   DealWordsCard,
 } from "@/components/promotions/deal-fields"
 import { WhoClaimedList } from "@/components/promotions/who-claimed"
+import { NewsletterMenuRow, NewsletterPickLine, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { BoxProblem } from "@/components/shared/box-problem"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
 import { CharacterCount } from "@/components/shared/character-count"
@@ -127,6 +128,7 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const newsletters = useNewsletterPicks("deals")
   const [confirm, setConfirm] = React.useState<PromotionSummary[] | null>(null)
   // Held through the window's closing fade, so its words stay.
   const lastConfirm = useLastValue(confirm)
@@ -208,7 +210,7 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
               count={ticked.length}
               busy={busy || bulk.busy}
               onClear={selection.clear}
-              pages={{}}
+              pages={{ newsletters: newsletters.page(ticked.map((promotion) => promotion.id)) }}
               main={(menu) => (
                 <>
                   <SelectedMenuRow
@@ -227,6 +229,7 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
                   >
                     Unpublish
                   </SelectedMenuRow>
+                  <NewsletterMenuRow menu={menu} />
                   <SelectedMenuSeparator />
                   <SelectedMenuRow
                     className="text-destructive"
@@ -338,7 +341,7 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
           at={rightClick}
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={actionsFor(rightClicked)}
+          items={[...actionsFor(rightClicked), ...newsletters.items(rightClicked.id)]}
           onClose={() => setRightClick(null)}
         />
       ) : null}
@@ -744,6 +747,7 @@ function DealForm({
       }
       body={
         <DealCardsAsPanels>
+          <NewsletterPickLine kind="deals" id={promotion.id} alone />
           <PanelCard storageId="deal-basics" icon={<TagIcon />} title="The deal" openWhen={!ready || Boolean(address.problem)}>
             <div className="grid gap-4">
               <div className="grid gap-2">

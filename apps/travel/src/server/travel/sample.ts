@@ -192,6 +192,10 @@ export async function giveSampleTrip(userId: string, database: CustomShellDb = d
       destination: "Tokyo, Japan",
       destinationCountry: "JP",
       destinationCountryFor: "Tokyo, Japan",
+      // Where Tokyo is, so a new account's Trips map has nothing to look up.
+      destinationLat: 35.6895,
+      destinationLng: 139.69171,
+      destinationPointFor: "Tokyo, Japan",
       days: 5,
       startDate: addDays(todayIn(null), 30),
       currency: "JPY",

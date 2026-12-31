@@ -6,6 +6,7 @@ import {
   HashIcon,
   IdCardIcon,
   LandmarkIcon,
+  MailIcon,
   NewspaperIcon,
   ShapesIcon,
   SparklesIcon,
@@ -28,6 +29,9 @@ import {
 } from "@/lib/directory/front-page-kinds"
 import { DIRECTORY_AUTOMATION_NODES } from "@/lib/directory/automation-nodes"
 import { draftEventsNode } from "@/lib/events/draft-events-step"
+import { newsletterBlockLabel, newsletterBlockName } from "@/lib/newsletters/block-kinds"
+import { NEWSLETTER_BLOCKS } from "@/lib/newsletters/block-types"
+import { writeNewsletterNode } from "@/lib/newsletters/write-newsletter-step"
 import type { PricingMemberDeals } from "@/lib/promotions/deal-content"
 
 /**
@@ -99,6 +103,7 @@ const ROW_PANELS = {
   tracker: "TrackerRowPanel",
   "tracker-kinds": "TrackerKindsRowPanel",
   "tracker-numbers": "TrackerNumbersRowPanel",
+  newsletter: "NewsletterRowPanel",
 } as const
 
 /** The picture on each kind's card in the shell's Add row window. */
@@ -116,6 +121,7 @@ const ROW_ICONS = {
   tracker: ConstructionIcon,
   "tracker-kinds": LandmarkIcon,
   "tracker-numbers": HashIcon,
+  newsletter: MailIcon,
 } as const
 
 const ROW_CONTENT = {
@@ -132,6 +138,7 @@ const ROW_CONTENT = {
   tracker: "TrackerRowContent",
   "tracker-kinds": "TrackerKindsRowContent",
   "tracker-numbers": "TrackerNumbersRowContent",
+  newsletter: "NewsletterRowContent",
 } as const
 
 /**
@@ -184,6 +191,8 @@ export const appOptions: AppOptions = {
           (module) => ({ default: module[ROW_CONTENT[key]] })
         ),
     })),
+    /** The newsletter's sign-up box, while its switch in Settings → Newsletters is on. */
+    footerSection: () => import("@/components/newsletter/page-sign-up-box"),
     /**
      * Under the plans on the Pricing page: the site's members-only deals
      * running now (directory task 50, Part 3). Null, and nothing drawn,
@@ -207,7 +216,24 @@ export const appOptions: AppOptions = {
     // The directory's four triggers and its email step are
     // `lib/directory/automation-nodes.ts`; what they do is
     // `server/directory/automation-events.ts`.
-    nodes: [draftEventsNode, ...DIRECTORY_AUTOMATION_NODES],
+    // Write newsletter draft is `server/newsletters/write-newsletter-step.ts`.
+    nodes: [draftEventsNode, writeNewsletterNode, ...DIRECTORY_AUTOMATION_NODES],
+  },
+  email: {
+    /**
+     * The blocks of a newsletter (task newsletters/01, Part 12): a place block
+     * for each content type, the Intro, the numbers and Send us something. Only
+     * the Newsletters dashboard offers them in its "/" list. Their email HTML is
+     * `server/newsletters/email-blocks.ts`, under the same keys in
+     * `server-options.ts`.
+     */
+    blockKinds: NEWSLETTER_BLOCKS.map((kind) => ({
+      key: kind,
+      label: newsletterBlockLabel(kind),
+      nameOf: (content) => newsletterBlockName(kind, content),
+      panel: () => import("@/components/newsletters/block-settings").then((module) => ({ default: module.newsletterBlockSettings(kind) })),
+      component: () => import("@/components/newsletters/block-drawing").then((module) => ({ default: module.newsletterBlockDrawing(kind) })),
+    })),
   },
   settings: {
     tabs: [
@@ -226,6 +252,11 @@ export const appOptions: AppOptions = {
           import("@/components/settings/listing-badge-settings").then(
             (module) => ({ default: module.ListingBadgeSettings })
           ),
+      },
+      {
+        id: "newsletters",
+        label: "Newsletters",
+        panel: () => import("@/components/newsletters/newsletter-settings").then((module) => ({ default: module.NewsletterSettings })),
       },
     ],
   },

@@ -113,6 +113,9 @@ type ServerOnly =
   | "calendarToken"
   | "timeZoneGuessed"
   | "destinationCountryFor"
+  | "destinationLat"
+  | "destinationLng"
+  | "destinationPointFor"
 
 export type Trip = Omit<TripRow, ServerOnly> & {
   /** The destination's country as two letters, or null while it isn't known for the destination as it is now. */
@@ -156,6 +159,9 @@ function toTrip(row: TripRow): Trip {
     timeZoneGuessed: _guessed,
     destinationCountry,
     destinationCountryFor,
+    destinationLat: _lat,
+    destinationLng: _lng,
+    destinationPointFor: _pointFor,
     ...rest
   } = row
   return {
@@ -213,7 +219,8 @@ async function cityCards(userId: string, database: CustomShellDb) {
       nights: travelActivities.nights,
       typeId: travelActivities.typeId,
       builtin: sql<BuiltinType | null>`${travelActivityTypes.builtin}`,
-      place: travelActivities.place,
+      // A city is read from the address alone, so the rest of each place stays in the database.
+      place: sql<{ address: string } | null>`case when ${travelActivities.place} is null then null else jsonb_build_object('address', coalesce(${travelActivities.place}->>'address', '')) end`,
       ...activityCity,
     })
     .from(travelActivities)
@@ -746,45 +753,80 @@ export async function moveActivity(
   await touchTrip(trip.id, database)
 }
 
+/**
+ * Gives every card its place in a column, the first one 0, in one query
+ * however many there are. An id given twice keeps its last place.
+ */
 export async function writePositions(ids: string[], database: Pick<CustomShellDb, "update">) {
-  for (const [position, id] of ids.entries()) {
-    await database.update(travelActivities).set({ position }).where(eq(travelActivities.id, id))
-  }
+  const places = [...new Map(ids.map((id, position) => [id, position]))]
+  if (places.length === 0) return
+  const rows = sql.join(
+    places.map(([id, position]) => sql`(${id}::varchar, ${position}::integer)`),
+    sql`, `
+  )
+  await database
+    .update(travelActivities)
+    .set({ position: sql`placed.position` })
+    .from(sql`(values ${rows}) as placed(id, position)`)
+    .where(sql`${travelActivities.id} = placed.id`)
 }
 
 /** Gives cards of one trip the start times picked for them. A locked card keeps its own, and a card with a time has no part of the day. */
 export async function writeTimes(tripId: string, times: CardTimes, database: Pick<CustomShellDb, "update">) {
-  const at = now()
-  for (const { activityId, startTime } of times) {
-    await database
-      .update(travelActivities)
-      .set({ startTime, ...(startTime ? { dayPart: null } : {}), updatedAt: at })
-      .where(
-        and(
-          eq(travelActivities.id, activityId),
-          eq(travelActivities.tripId, tripId),
-          eq(travelActivities.locked, false),
-          isNull(travelActivities.deletedAt)
-        )
+  // A card given two times keeps the last one. All of them go in one query.
+  const asked = [...new Map(times.map(({ activityId, startTime }) => [activityId, startTime]))]
+  if (asked.length === 0) return
+  const rows = sql.join(
+    asked.map(([id, startTime]) => sql`(${id}::varchar, ${startTime}::varchar)`),
+    sql`, `
+  )
+  await database
+    .update(travelActivities)
+    .set({
+      startTime: sql`timed.start_time`,
+      dayPart: sql`case when timed.start_time is null then ${travelActivities.dayPart} end`,
+      updatedAt: now(),
+    })
+    .from(sql`(values ${rows}) as timed(id, start_time)`)
+    .where(
+      and(
+        sql`${travelActivities.id} = timed.id`,
+        eq(travelActivities.tripId, tripId),
+        eq(travelActivities.locked, false),
+        isNull(travelActivities.deletedAt)
       )
-  }
+    )
 }
 
 /** Into the trip's bin; it can be put back for 30 days. */
 export async function binActivities(userId: string, activityIds: string[], database: CustomShellDb = db) {
-  const done: string[] = []
-  const tripIds = new Set<string>()
-  for (const activityId of activityIds) {
-    const { activity } = await requireActivity(userId, activityId, database)
-    await database
-      .update(travelActivities)
-      .set({ deletedAt: now(), updatedAt: now() })
-      .where(eq(travelActivities.id, activity.id))
-    done.push(activity.id)
-    tripIds.add(activity.tripId)
+  const asked = [...new Set(activityIds)]
+  const owned = await ownCards(userId, asked, database)
+  // One that isn't the person's, or is in a bin already, stops all of them before any is moved.
+  if (owned.length < asked.length) throw new Error(TRAVEL_ERRORS.activityNotFound)
+  if (asked.length) {
+    const at = now()
+    await database.update(travelActivities).set({ deletedAt: at, updatedAt: at }).where(inArray(travelActivities.id, asked))
   }
-  for (const tripId of tripIds) await touchTrip(tripId, database)
-  return { done }
+  for (const tripId of new Set(owned.map((row) => row.tripId))) await touchTrip(tripId, database)
+  return { done: asked }
+}
+
+/** Which of these cards are on one of the person's trips and in no bin, in one read. */
+async function ownCards(userId: string, activityIds: string[], database: Pick<CustomShellDb, "select">) {
+  if (activityIds.length === 0) return []
+  return database
+    .select({ id: travelActivities.id, tripId: travelActivities.tripId })
+    .from(travelActivities)
+    .innerJoin(travelTrips, eq(travelTrips.id, travelActivities.tripId))
+    .where(
+      and(
+        inArray(travelActivities.id, activityIds),
+        eq(travelTrips.ownerUserId, userId),
+        isNull(travelTrips.deletedAt),
+        isNull(travelActivities.deletedAt)
+      )
+    )
 }
 
 /**
@@ -799,18 +841,7 @@ export async function markActivitiesDone(
 ) {
   const asked = [...new Set(input.activityIds)]
   // One read for every ticked card, kept only when it is on one of the person's trips and in no bin.
-  const owned = await database
-    .select({ id: travelActivities.id, tripId: travelActivities.tripId })
-    .from(travelActivities)
-    .innerJoin(travelTrips, eq(travelTrips.id, travelActivities.tripId))
-    .where(
-      and(
-        inArray(travelActivities.id, asked),
-        eq(travelTrips.ownerUserId, userId),
-        isNull(travelTrips.deletedAt),
-        isNull(travelActivities.deletedAt)
-      )
-    )
+  const owned = await ownCards(userId, asked, database)
   const changed = owned.map((row) => row.id)
   if (changed.length) {
     await database

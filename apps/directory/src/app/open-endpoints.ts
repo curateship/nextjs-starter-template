@@ -29,6 +29,8 @@
  * behind the door is safe for anyone to read.
  */
 export const appOpenEndpoints: Record<string, string> = {
+  "newsletters/boxes.ts:boxesFn":
+    "A sign-up box is drawn for everybody who opens a public page, signed in or not. It takes nothing from the browser and answers for the visited site only: the site's name, and for each box that is switched on its heading, its line and the human check's public key, which the box needs in the browser anyway. A box that is switched off is left out, and a site that can't send email answers with none.",
   "shell.ts:loadAppFrontPageRowsFn":
     "A site's front page is the most public thing this app has, and the rows the app adds to it have to be readable by somebody with no account. It takes nothing from the browser at all: there is no input to send, the site is the one whose address was visited, and every row reader scopes its queries to that site and returns published records only. Each reader also asks the page's own on/off and members-only switch first, through eventsAccessFor, dealsAccessFor and postsAccessFor, so a row for a page a site keeps for members returns nothing to a signed-out reader.",
   "directory/public.ts:readDirectoryBrowseFn":

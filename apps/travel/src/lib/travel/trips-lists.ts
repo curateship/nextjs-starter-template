@@ -282,22 +282,26 @@ export function placeFacts(row: PlaceRow) {
 /** One country been to: the cities its places name, and how many places say it, which is none for one marked by hand. */
 export type BeenCountry = Country & { cities: string[]; places: number }
 
+/** The countries been to, and how many places have no address that names one. */
+export type BeenPlaces = { countries: BeenCountry[]; unknown: number }
+
+const inBeenOrder = (countries: readonly BeenCountry[]) =>
+  [...countries].sort((a, b) => b.cities.length - a.cities.length || a.name.localeCompare(b.name))
+
 /**
  * The countries been to, one rule for the Countries widget and the World map
  * so their numbers always agree (Travel features 8, part 3): each card marked
- * Done, and each saved place ticked Been here, with trips in the bin left out,
- * and then each country marked Been by hand (part 4). A Flight card doesn't
- * count, so a change of planes in Frankfurt isn't a visit to Germany.
- * `unknown` is how many have no address that names a country.
+ * Done and each saved place ticked Been here. A Flight card doesn't count, so
+ * a change of planes in Frankfurt isn't a visit to Germany. `unknown` is how
+ * many have no address that names a country.
+ *
+ * The server works it out for Overview (`overview-places.ts`), from places
+ * read with trips in the bin left out, so the dashboard is sent a few
+ * countries and not every place he has been to. The countries marked Been by
+ * hand are added in the browser, with `withMarkedBeen`.
  */
-export function beenCountriesOf(
-  places: readonly TripPlace[],
-  saved: readonly SavedPlace[],
-  trips: readonly TripListRow[],
-  marks: readonly CountryMark[]
-): { countries: BeenCountry[]; unknown: number } {
-  const kept = new Set(trips.filter((trip) => tabOf(trip) !== "bin").map((trip) => trip.id))
-  const cards = places.filter((place) => place.done && !place.flight && kept.has(place.tripId))
+export function beenFromPlaces(places: readonly TripPlace[], saved: readonly SavedPlace[]): BeenPlaces {
+  const cards = places.filter((place) => place.done && !place.flight)
   const been = [
     ...cards,
     // One also visited on a trip adds only an address, so it is never a second place with none.
@@ -316,15 +320,51 @@ export function beenCountriesOf(
     held.places += 1
     countries.set(where.name, held)
   }
+  return {
+    countries: inBeenOrder([...countries.values()].map((country) => ({ ...country, cities: [...country.cities].sort() }))),
+    unknown,
+  }
+}
+
+/** With each country marked Been by hand that no place names (Travel features 8, part 4), in the same order. */
+export function withMarkedBeen(been: BeenPlaces, marks: readonly CountryMark[]): BeenPlaces {
+  const countries = [...been.countries]
   for (const { country: code, mark } of marks) {
     const name = countryName(code)
-    if (mark === "been" && !countries.has(name)) countries.set(name, { code, name, cities: new Set(), places: 0 })
+    if (mark === "been" && !countries.some((country) => country.name === name)) countries.push({ code, name, cities: [], places: 0 })
   }
+  return { countries: inBeenOrder(countries), unknown: been.unknown }
+}
+
+/** The most rows one of Overview's list widgets shows; the rest are a scroll away in their section. */
+export const OVERVIEW_LIST_MAX = 50
+
+/** One of Overview's best rated places, as far as its row goes. */
+export type RatedPlace = { id: string; title: string; tripId: string; tripName: string; rating: number }
+
+/** What Overview's Best rated, Countries and World map draw. */
+export type OverviewPlaces = {
+  /** The best rated places from trips, the most stars first and then by name, 50 at most. */
+  rated: RatedPlace[]
+  /** How many places have stars in all, for the line under a full list. */
+  ratedCount: number
+  /** The countries been to, before the ones marked Been by hand, which the page adds as they are clicked. */
+  been: BeenPlaces
+}
+
+/**
+ * Overview's three widgets about places, from every place done on a trip not
+ * in the bin and every saved place. The server works this out
+ * (`overview-places.ts`) and sends the answer alone.
+ */
+export function overviewPlacesOf(places: readonly TripPlace[], saved: readonly SavedPlace[]): OverviewPlaces {
+  const rated = places
+    .filter((place) => place.rating !== null)
+    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title))
   return {
-    countries: [...countries.values()]
-      .map((country) => ({ ...country, cities: [...country.cities].sort() }))
-      .sort((a, b) => b.cities.length - a.cities.length || a.name.localeCompare(b.name)),
-    unknown,
+    rated: rated.slice(0, OVERVIEW_LIST_MAX).map(({ id, title, tripId, tripName, rating }) => ({ id, title, tripId, tripName, rating: rating ?? 0 })),
+    ratedCount: rated.length,
+    been: beenFromPlaces(places, saved),
   }
 }
 

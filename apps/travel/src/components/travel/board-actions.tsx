@@ -31,7 +31,7 @@ import type { SplitActivityInput } from "@/lib/travel/schemas"
  * the success toasts go, Undo bars included).
  */
 export function useBoardActions() {
-  const { page, places, refresh, list, openActivity, openActivityId } = useTrip()
+  const { page, places, refresh, refreshTrip, list, openActivity, openActivityId } = useTrip()
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const ask = useAskToCopy()
   const plan = useDayPlan()
@@ -42,9 +42,9 @@ export function useBoardActions() {
     (change: () => Promise<unknown>) =>
       run(async () => {
         await change()
-        await refresh()
+        await refreshTrip()
       }),
-    [refresh, run]
+    [refreshTrip, run]
   )
 
   /** When the open card goes, the one after it on the board, to open so the right panel is never left empty. */
@@ -109,13 +109,17 @@ export function useBoardActions() {
     markDone: async (ids: string[], done: boolean) => {
       return run(async () => {
         await markActivityListDone(ids, done)
-        await refresh()
+        await refreshTrip()
       })
     },
     /** Take it off the trip: into Places if it isn't there, and off to the trip's bin (Travel features 11, part 14). */
     takeOff: async (activity: Activity) => {
       const next = nextAfter([activity.id])
-      const ok = await apply(() => takeOffTrip(activity.id, activity.day === null ? null : places.cities.ofDay[activity.day - 1]))
+      // It may have saved the place, so his places are read again with the trip.
+      const ok = await run(async () => {
+        await takeOffTrip(activity.id, activity.day === null ? null : places.cities.ofDay[activity.day - 1])
+        await refresh()
+      })
       if (ok && next) openActivity(next)
       return ok
     },
@@ -145,7 +149,7 @@ export function useBoardActions() {
       run(async () => {
         const answer = await saveActivity({ activityId: activity.id, ...patch })
         ask(activity.id, answer?.inPlaces)
-        await refresh()
+        await refreshTrip()
       }),
   }
 }

@@ -182,6 +182,8 @@ const everyPublicRead: Record<
     )
   },
   dealsAccessFor: { notADealRead: "Reads the Deals page's switch." },
+  listedDealsOnSite: { notADealRead: "The filter itself, which every read here goes through." },
+  dealIsLiveAt: { notADealRead: "The rule for a deal that is still on. It names no deal." },
   listingHasDealOn: {
     notADealRead:
       "Returns a condition on a listing, not deals. Proven on its own below.",
@@ -291,6 +293,8 @@ describe("the promotions table", () => {
     "server/directory/featured.ts", // Featured deals: the admin's placements, an owner's own deal, and the Deals page's order through the one filter.
     "server/directory/listings-dashboard.ts", // Admin: the dashboard's deal counts and names.
     "server/directory/reports.ts", // Admin: the reports queue names each deal.
+    "server/newsletters/sources/deals.ts", // A newsletter's deals, through the one filter, with members-only ones left out.
+    "server/newsletters/test-newsletters.ts", // The deals the Newsletters tests make.
     "server/promotions/claims.ts", // One deal's claim box, under a lock, found by its id.
     "server/promotions/member-deal-mail.ts", // Stamps members-only deals once their email is claimed; the deals it names come from public.ts.
     "server/promotions/owner-requests.ts", // An owner's own deals, and the queue's live wording.

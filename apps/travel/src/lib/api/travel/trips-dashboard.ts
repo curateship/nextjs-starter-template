@@ -5,11 +5,11 @@ import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overv
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import { userGet, userPost } from "@/server/guards"
+import { loadOverviewPlaces as readOverviewPlaces } from "@/server/travel/overview-places"
 import { listTodaysRepeats } from "@/server/travel/todays-repeats"
 import {
   countSavedPlaces,
   getTripsPageAndSections,
-  getTripsWidgets,
   listTripPlaces,
   loadTripsOverview,
   saveTripsPageBody,
@@ -19,6 +19,7 @@ import {
   setTripsPageLock,
 } from "@/server/travel/trips-dashboard"
 
+export type { OverviewPlaces } from "@/server/travel/overview-places"
 export type { TodaysRepeat, TodaysRepeats } from "@/server/travel/todays-repeats"
 export type { OverviewCard, TripMoney, TripPlace, TripsOverview, TripsSections } from "@/server/travel/trips-dashboard"
 
@@ -31,11 +32,11 @@ export type { OverviewCard, TripMoney, TripPlace, TripsOverview, TripsSections }
 const loadPageFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }) => {
-    const [{ page, sections }, savedCount] = await Promise.all([
+    const [{ page, sections, widgets }, savedCount] = await Promise.all([
       getTripsPageAndSections(context.user.id),
       countSavedPlaces(context.user.id),
     ])
-    return { page, sections, savedCount }
+    return { page, sections, savedCount, widgets }
   })
 
 const sectionSchema = z.array(z.enum(["trips", "places"])).max(2)
@@ -65,10 +66,6 @@ const rowSchema = z.object({
   spots: z.array(z.string().max(80).nullable()).max(4),
 })
 
-const loadWidgetsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
-  .handler(async ({ context }): Promise<WidgetLayout> => getTripsWidgets(context.user.id))
-
 const saveWidgetsFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ top: rowSchema, bottom: rowSchema, ...widgetSizeFields }))
@@ -86,13 +83,25 @@ const tripPlacesFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }) => listTripPlaces(context.user.id))
 
+const overviewPlacesFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .handler(async ({ context }) => readOverviewPlaces(context.user.id))
+
 /** What repeats today on the trips that are on (Travel features 9, part 134). */
 export function loadTodaysRepeats() {
   return todaysRepeatsFn()
 }
-/** The left page, the Dashboards block's hidden sections and order, and how many saved places there are. */
+/** The read on its way, in the browser alone, so the left page and Overview's layout come in one request. */
+let pageRead: ReturnType<typeof loadPageFn> | null = null
+
+/** The left page, the Dashboards block's hidden sections and order, how many saved places there are, and Overview's layout. */
 export function loadTripsPage() {
-  return loadPageFn()
+  // Never shared on the server, where the next request may be somebody else's.
+  if (typeof window === "undefined") return loadPageFn()
+  pageRead ??= loadPageFn().finally(() => {
+    pageRead = null
+  })
+  return pageRead
 }
 export function saveTripsPageSections(sections: { hidden: ("trips" | "places")[]; order: ("trips" | "places")[] }) {
   return saveSectionsFn({ data: sections })
@@ -106,8 +115,9 @@ export function lockTripsPage(locked: boolean) {
 export function setTripsPageCoverPhoto(cover: { coverUrl: string | null; coverImages: string[] }) {
   return coverFn({ data: cover })
 }
-export function loadTripsWidgets() {
-  return loadWidgetsFn()
+/** Overview's layout, from the same request as the left page when both are asked for as the dashboard opens. */
+export function loadTripsWidgets(): Promise<WidgetLayout> {
+  return loadTripsPage().then((read) => read.widgets)
 }
 export function saveTripsWidgetLayout(layout: WidgetLayout) {
   return saveWidgetsFn({ data: layout })
@@ -119,4 +129,8 @@ export function loadTripsOverviewFigures() {
 /** Cards marked Done or ticked Would go again, for the Places section's Go again and Been tabs. */
 export function loadTripPlaces() {
   return tripPlacesFn()
+}
+/** The best rated places and the countries been to, for Overview's Best rated, Countries and World map. */
+export function loadOverviewPlaces() {
+  return overviewPlacesFn()
 }

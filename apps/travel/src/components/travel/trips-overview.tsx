@@ -20,16 +20,15 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import {
+  loadOverviewPlaces,
   loadTodaysRepeats,
-  loadTripPlaces,
   loadTripsOverviewFigures,
   type OverviewCard,
+  type OverviewPlaces,
   type TodaysRepeats,
-  type TripPlace,
   type TripsOverview as OverviewFigures,
 } from "@/lib/api/travel/trips-dashboard"
 import { loadCountryMarks, markCountry } from "@/lib/api/travel/country-marks"
-import { loadSavedPlaces, type SavedPlace } from "@/lib/api/travel/saved-places"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useLoad } from "@/lib/hooks/use-load"
 import { countdown, dateOfDay, formatDayDate, formatTripDates, todayIn, todaysDay } from "@/lib/travel/dates"
@@ -37,12 +36,12 @@ import { flagAndName, type CountryMark } from "@/lib/travel/countries"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { formatMoney } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { beenCountriesOf, dayOfTripLine, mapStatesOf, nextTripOf, tabOf, undatedTripOf, usualCurrency } from "@/lib/travel/trips-lists"
+import { dayOfTripLine, mapStatesOf, nextTripOf, OVERVIEW_LIST_MAX, tabOf, undatedTripOf, usualCurrency, withMarkedBeen } from "@/lib/travel/trips-lists"
 import type { TripSearch } from "@/lib/travel/trip-search"
 import { findTripsWidget, TRIPS_WIDGET_OFFER, type TripsWidgetId } from "@/lib/travel/trips-widgets"
 
 /** The most rows a list widget shows; the rest are a scroll away in their section. */
-const LIST_MAX = 50
+const LIST_MAX = OVERVIEW_LIST_MAX
 
 /**
  * The Trips dashboard's Overview (Tyler, 12 Nov 2026): the person's own
@@ -69,18 +68,18 @@ export function TripsOverview({
     getTravelErrorMessage,
     { keys: [needsFigures], remember: "trips-overview-figures" }
   )
-  const places = useLoad(() => (needsPlaces ? loadTripPlaces() : Promise.resolve(null)), getTravelErrorMessage, {
-    keys: [needsPlaces],
-    remember: "trips-trip-places",
+  // The best rated places and the countries been to, worked out on the server: a list of 50 and a few countries,
+  // where every place done on any trip and every saved place used to be sent for them.
+  // A trip put in the bin, or back, changes both, so they are read again then. What shows stays until they land.
+  const outOfBin = trips.flatMap((trip) => (tabOf(trip) === "bin" ? [] : [trip.id])).join(" ")
+  const places = useLoad(() => (needsPlaces ? loadOverviewPlaces() : Promise.resolve(null)), getTravelErrorMessage, {
+    keys: [needsPlaces, outOfBin],
+    remember: "trips-overview-places",
   })
-  // The World map and Countries count the same countries from the same three reads.
-  const needsSaved = wants("countries", "world-map")
-  const saved = useLoad(() => (needsSaved ? loadSavedPlaces() : Promise.resolve(null)), getTravelErrorMessage, {
-    keys: [needsSaved],
-    remember: "trips-saved-places",
-  })
-  const marks = useLoad(() => (needsSaved ? loadCountryMarks() : Promise.resolve(null)), getTravelErrorMessage, {
-    keys: [needsSaved],
+  // The World map and Countries count the same countries from the same two reads.
+  const needsMarks = wants("countries", "world-map")
+  const marks = useLoad(() => (needsMarks ? loadCountryMarks() : Promise.resolve(null)), getTravelErrorMessage, {
+    keys: [needsMarks],
     remember: "trips-country-marks",
   })
   const needsRepeats = wants("todays-repeats")
@@ -121,7 +120,7 @@ export function TripsOverview({
         return <TripsMap />
       case "world-map":
         return (
-          <WorldMapWidget places={places} saved={saved} marks={marks} trips={trips} onMark={readOnly ? null : markOne} />
+          <WorldMapWidget places={places} marks={marks} trips={trips} onMark={readOnly ? null : markOne} />
         )
       case "year":
         return <YearWidget trips={trips} />
@@ -151,7 +150,7 @@ export function TripsOverview({
       case "best-rated":
         return <BestRatedWidget read={places} />
       case "countries":
-        return <CountriesWidget places={places} saved={saved} marks={marks} trips={trips} />
+        return <CountriesWidget places={places} marks={marks} />
       case "money":
         return <MoneyThisYearWidget read={figures} trips={trips} />
       case "next-money":
@@ -522,17 +521,14 @@ function HolidaysWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTr
 }
 
 /** The places given the most stars, each opening its card on its trip. */
-function BestRatedWidget({ read }: { read: Read<TripPlace[]> }) {
+function BestRatedWidget({ read }: { read: Read<OverviewPlaces> }) {
   return (
     <Loaded read={read}>
-      {(places) => {
-        const rated = places
-          .filter((place) => place.rating !== null)
-          .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title))
+      {({ rated, ratedCount }) => {
         if (rated.length === 0) return <Quiet>No places rated yet. Rate the trip, in a trip's ⋮, gives them stars.</Quiet>
         return (
           <Scroll>
-            {rated.slice(0, LIST_MAX).map((place) => (
+            {rated.map((place) => (
               <OpenRow
                 key={place.id}
                 tripId={place.tripId}
@@ -544,7 +540,7 @@ function BestRatedWidget({ read }: { read: Read<TripPlace[]> }) {
                 }
               />
             ))}
-            <MoreLine total={rated.length} />
+            <MoreLine total={ratedCount} />
           </Scroll>
         )
       }}
@@ -552,16 +548,15 @@ function BestRatedWidget({ read }: { read: Read<TripPlace[]> }) {
   )
 }
 
-/** What the World map and Countries both read, whole once all three have come, so a count never grows as the last lands. */
-type BeenReads = { places: Read<TripPlace[]>; saved: Read<SavedPlace[]>; marks: Read<CountryMark[]> }
+/** What the World map and Countries both read, whole once both have come, so a count never grows as the last lands. */
+type BeenReads = { places: Read<OverviewPlaces>; marks: Read<CountryMark[]> }
 
-function beenRead({ places, saved, marks }: BeenReads): Read<{ places: TripPlace[]; saved: SavedPlace[]; marks: CountryMark[] }> {
+function beenRead({ places, marks }: BeenReads): Read<{ places: OverviewPlaces; marks: CountryMark[] }> {
   return {
-    data: places.data && saved.data && marks.data ? { places: places.data, saved: saved.data, marks: marks.data } : null,
-    error: places.error ?? saved.error ?? marks.error,
+    data: places.data && marks.data ? { places: places.data, marks: marks.data } : null,
+    error: places.error ?? marks.error,
     retry: () => {
       places.retry()
-      saved.retry()
       marks.retry()
     },
   }
@@ -575,8 +570,8 @@ function WorldMapWidget({
 }: BeenReads & { trips: readonly TripListRow[]; onMark: ((country: string, mark: CountryMark["mark"] | null) => void) | null }) {
   return (
     <Loaded read={beenRead(reads)}>
-      {({ places, saved, marks }) => {
-        const been = beenCountriesOf(places, saved, trips, marks).countries
+      {({ places, marks }) => {
+        const been = withMarkedBeen(places.been, marks).countries
         return <WorldMap been={been} states={mapStatesOf(been, trips, marks)} marks={marks} trips={trips} onMark={onMark} />
       }}
     </Loaded>
@@ -590,11 +585,11 @@ function WorldMapWidget({
  * that says its country isn't counted, and the widget says how many those are
  * rather than guessing.
  */
-function CountriesWidget({ trips, ...reads }: BeenReads & { trips: readonly TripListRow[] }) {
+function CountriesWidget(reads: BeenReads) {
   return (
     <Loaded read={beenRead(reads)}>
-      {({ places, saved, marks }) => {
-        const { countries, unknown } = beenCountriesOf(places, saved, trips, marks)
+      {({ places, marks }) => {
+        const { countries, unknown } = withMarkedBeen(places.been, marks)
         if (countries.length === 0) return <Quiet>Mark places Done on a trip, or tick Been here on a saved place, to count where you've been.</Quiet>
         const cityCount = countries.reduce((sum, country) => sum + country.cities.length, 0)
         return (

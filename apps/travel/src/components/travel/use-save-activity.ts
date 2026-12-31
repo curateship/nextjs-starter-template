@@ -48,7 +48,7 @@ export function useCardSaving(activityId: string): CardSaving {
 
 /** Saves one change to the open activity or repeat, then reloads the trip. False when it was refused. */
 export function useSaveActivity(activityId: string) {
-  const { refresh } = useTrip()
+  const { refreshTrip } = useTrip()
   const { save: send } = useCardSaving(activityId)
   const ask = useAskToCopy()
   const [run, busy] = useTripAction(getTravelErrorMessage)
@@ -57,9 +57,9 @@ export function useSaveActivity(activityId: string) {
       run(async () => {
         const answer = await send(patch)
         ask(activityId, answer?.inPlaces)
-        await refresh()
+        await refreshTrip()
       }),
-    [activityId, ask, refresh, run, send]
+    [activityId, ask, refreshTrip, run, send]
   )
   return [save, busy] as const
 }

@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils"
  */
 export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dayLabel = useDayLabel()
-  const { page, repeats, typesById, refresh } = useTrip()
+  const { page, repeats, typesById, refresh, refreshTrip } = useTrip()
   const { trip } = page
   const [ids, setIds] = React.useState<string[]>([])
   const [at, setAt] = React.useState(0)
@@ -72,7 +72,7 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
     void run(async () => {
       if (isRepeatCard(card)) await saveRepeat({ repeatId: card.id, fromDay: null, patch })
       else await saveActivity({ activityId: card.id, ...patch })
-      await refresh()
+      await refreshTrip()
     })
   }
 
@@ -107,6 +107,7 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
               <div className="flex min-w-0 items-center gap-3">
                 <CoverImage
                   url={card.photoUrl}
+                  small
                   className="size-16 shrink-0 rounded-md object-cover"
                   fallback={
                     <span className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted">

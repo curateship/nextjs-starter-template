@@ -18,4 +18,5 @@ What is true of this app. What is true of every app is in the repo's `docs/`.
 - [Going live](launch.md): travel.barelycompany.com on server1, what was decided at launch, every live value, the copy of Tyler's local trips, how to deploy, and the release record.
 - [Working without signal](working-without-signal.md): the Trips dashboard and every trip opened, kept to open read only with no signal, the "No signal" line and what is turned off.
 - [Shell merges](shell-integration.md): each shell merge into Travel, what arrived and what stays Travel's own.
+- [Speed](speed.md): what the trip page reads again after a change and what it keeps, many cards written in one query, small pictures for small spots, Overview's one small read, the Trips map's pins kept with each trip, what the audit of 31 Dec 2026 measured, what was tried and left out, and how to measure again.
 - [No success toasts](no-success-toasts.md): nothing pops up when something works, errors and part-done work still say so, Undo bars included.

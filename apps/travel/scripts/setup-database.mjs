@@ -183,8 +183,8 @@ async function seedAdminUser(url) {
     // who never sees a workspace still owned one. So a fresh database gets its
     // first workspace here, deliberately, and only if it has none.
     await client.query(
-      `insert into workspaces (id, user_id, name, settings, created_at, updated_at)
-       select gen_random_uuid()::text, u.id, 'My project', '{}'::jsonb, now(), now()
+      `insert into workspaces (id, user_id, name, settings, subdomain, created_at, updated_at)
+       select gen_random_uuid()::text, u.id, 'My project', '{}'::jsonb, 'my-project', now(), now()
        from users u
        where u.email = $1 and not exists (select 1 from workspaces)`,
       [adminUser.email]

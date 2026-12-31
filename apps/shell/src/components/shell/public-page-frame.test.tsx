@@ -56,6 +56,12 @@ const publicTheme = vi.hoisted(() => ({
   current: null as unknown as PublicTheme,
 }))
 
+/** An app's part of the footer whose code never arrives, as after a deploy. Every page here is drawn without it. */
+const footerSection = vi.hoisted(() => vi.fn(() => Promise.reject(new Error("Failed to fetch"))))
+vi.mock("@/lib/app-options", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  appFooterSection: () => footerSection,
+}))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
@@ -468,6 +474,19 @@ describe("PublicPageFrame navigation", () => {
 
     router.status = "idle"
     router.resolvedPathname = undefined
+    await act(async () => root.unmount())
+  })
+
+  it("keeps the page and its footer when the app's part of the footer never loads", async () => {
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(<PublicPageFrame>Page</PublicPageFrame>)
+    })
+    expect(footerSection).toHaveBeenCalled()
+    expect(host.querySelector("main")?.textContent).toContain("Page")
+    expect(host.querySelector("footer")?.textContent).toContain("About")
     await act(async () => root.unmount())
   })
 

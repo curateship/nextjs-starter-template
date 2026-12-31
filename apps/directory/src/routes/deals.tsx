@@ -6,6 +6,7 @@ import { DirectoryFilterBar } from "@/components/directory/public/directory-filt
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { DirectoryPagination } from "@/components/directory/public/directory-pagination"
 import { LineTabRow } from "@/components/directory/public/line-tabs"
+import { PageSignUpBox } from "@/components/newsletter/page-sign-up-box"
 import { DealWhenFilters } from "@/components/promotions/public/deal-filters"
 import { DealGrid } from "@/components/promotions/public/deal-grid"
 import { DealsHero } from "@/components/promotions/public/deals-hero"
@@ -200,6 +201,7 @@ function DealsRoute() {
         hrefForPage={(page) => dealsListHref({ ...current, page })}
         label="Deal pages"
       />
+      <PageSignUpBox place="deals" />
     </DirectoryFrame>
   )
 }

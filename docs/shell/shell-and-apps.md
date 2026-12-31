@@ -195,10 +195,30 @@ the guess that one might:
   always draw. Hidden while a plan change is being confirmed. Written with
   `definePricingSection`, so the component keeps its data's type. Directory
   uses it for its members-only deals
+- `pages.footerSection` — one thing of the app's own in the public footer, over
+  its last line: a pointer to a component that reads what it needs by itself
+  after the page has loaded, and draws nothing when it has nothing to show.
+  Directory uses it for its newsletter sign-up box
 - `automations.nodes` — extra steps in the automation palette, each carrying its
   own icon and a pointer to its settings panel, paired with
 - `automations.executors` (server) — what those steps do when a flow reaches
   them, keyed by the same `kind`
+- `automations.testRunKinds` (server) — which of those steps a test run really
+  runs. Every other one is skipped, so a test changes nothing outside itself.
+  Directory lists its Write newsletter draft step, whose draft says it came
+  from a test
+- `email.blockKinds` — extra kinds of email block, each with its label, a
+  pointer to the box its cog opens and a pointer to what the editor draws,
+  paired with
+- `email.blocks` (server) — what checks one of those blocks on its way into the
+  database (`clean`) and turns it into email HTML (`html`), keyed by the same
+  `key`. Listing a kind offers it nowhere. An editor offers the entries its
+  owner passes to `EmailPage` as `appBlocks`, and the CRM passes none, so a
+  broadcast keeps the shell's six. A block of a kind the app has stopped
+  offering stays in storage and is left out of the email. The emails an app
+  makes with them carry the app's name in `app_area`, which keeps them out of
+  the CRM's lists. See `apps/shell/workspace/docs/email/newsletters-and-broadcasts.md`.
+  Directory uses both for its Newsletters
 - `sitemap.extraEntries` (server) — public addresses from the app's own tables,
   read for the site whose domain is being answered
 - `sitemap.chunkFiles` (server) — the numbered sitemap files an app serves when

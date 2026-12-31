@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils"
  * days, so asking for more says how many still fit and adds none.
  */
 export function useAddDays(after: number, onAdded?: () => void) {
-  const { page, refresh } = useTrip()
+  const { page, refreshTrip } = useTrip()
   const { trip } = page
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const [typed, setTyped] = React.useState("1")
@@ -31,7 +31,7 @@ export function useAddDays(after: number, onAdded?: () => void) {
     else {
       const added = await run(async () => {
         await addTripDays(trip.id, after, count)
-        await refresh()
+        await refreshTrip()
       })
       if (!added) return
       setTyped("1")

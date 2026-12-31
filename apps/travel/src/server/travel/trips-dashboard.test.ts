@@ -18,8 +18,7 @@ import {
 import {
   countSavedPlaces,
   getTripsPage,
-  getTripsSections,
-  getTripsWidgets,
+  getTripsPageAndSections,
   listTripPlaces,
   loadTripsOverview,
   saveTripsPageBody,
@@ -27,7 +26,8 @@ import {
   saveTripsWidgets,
   setTripsPageLock,
 } from "@/server/travel/trips-dashboard"
-import { binActivities, createActivity, createTrip, loadTripPage, loadTripsPage, updateActivity } from "@/server/travel/trips"
+import { loadOverviewPlaces } from "@/server/travel/overview-places"
+import { binActivities, binTrip, createActivity, createTrip, loadTripPage, loadTripsPage, updateActivity } from "@/server/travel/trips"
 import { builtinTypeId } from "@/server/travel/types"
 
 let client: PGlite
@@ -70,13 +70,13 @@ describe("the Trips dashboard's left page", () => {
   })
 
   it("keeps the sections hidden and their order, and never Overview", async () => {
-    expect(await getTripsSections(anna.id, database)).toEqual({ hidden: [], order: [] })
+    expect((await getTripsPageAndSections(anna.id, database)).sections).toEqual({ hidden: [], order: [] })
     await saveTripsSections(anna.id, { hidden: ["places"], order: ["places", "trips"] }, database)
-    expect(await getTripsSections(anna.id, database)).toEqual({ hidden: ["places"], order: ["places", "trips"] })
+    expect((await getTripsPageAndSections(anna.id, database)).sections).toEqual({ hidden: ["places"], order: ["places", "trips"] })
   })
 
   it("starts Overview with its own widgets and cleans a saved layout", async () => {
-    expect(await getTripsWidgets(anna.id, database)).toEqual(DEFAULT_TRIPS_WIDGETS)
+    expect((await getTripsPageAndSections(anna.id, database)).widgets).toEqual(DEFAULT_TRIPS_WIDGETS)
     const saved = await saveTripsWidgets(
       anna.id,
       { top: { columns: 2, spots: ["map", "map"] }, bottom: { columns: 1, spots: ["not-a-widget"] } },
@@ -84,7 +84,7 @@ describe("the Trips dashboard's left page", () => {
     )
     // A widget shows once, and one nobody knows is emptied.
     expect(saved).toEqual({ top: { columns: 2, spots: ["map", null] }, bottom: { columns: 1, spots: [null] } })
-    expect(await getTripsWidgets(anna.id, database)).toEqual(saved)
+    expect((await getTripsPageAndSections(anna.id, database)).widgets).toEqual(saved)
   })
 })
 
@@ -191,6 +191,20 @@ describe("a trip's countries (Travel features 8, part 2)", () => {
     // Another person's trips hold none of it.
     const { id: theirs } = await createTrip(ben.id, { name: "Theirs", days: 3, currency: "JPY", startDate: null }, database)
     expect((await loadTripsPage(ben.id, database)).trips.map((trip) => [trip.id, trip.countries])).toEqual([[theirs, []]])
+  })
+
+  it("works out Overview's best rated and countries for the owner alone, with a trip in the bin left out", async () => {
+    const ramen = await card("Ramen", "Tokyo, Japan")
+    await card("Change of planes", "60547 Frankfurt, Germany", { flight: true })
+    await updateActivity(anna.id, { activityId: ramen, rating: 5 }, database)
+    const read = await loadOverviewPlaces(anna.id, database)
+    // A row of a few words each, and not the places themselves.
+    expect(read.rated).toEqual([{ id: ramen, title: "Ramen", tripId, tripName: "Kyoto", rating: 5 }])
+    expect(read.ratedCount).toBe(1)
+    expect(read.been).toEqual({ countries: [{ code: "JP", name: "Japan", cities: ["Tokyo"], places: 1 }], unknown: 0 })
+    expect(await loadOverviewPlaces(ben.id, database)).toEqual({ rated: [], ratedCount: 0, been: { countries: [], unknown: 0 } })
+    await binTrip(anna.id, tripId, database)
+    expect(await loadOverviewPlaces(anna.id, database)).toEqual({ rated: [], ratedCount: 0, been: { countries: [], unknown: 0 } })
   })
 
   it("marks which places are flights, for the countries been to", async () => {

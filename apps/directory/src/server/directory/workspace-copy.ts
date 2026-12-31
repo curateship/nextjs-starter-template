@@ -16,6 +16,7 @@ import {
 } from "@/server/directory/schema"
 import type { CustomShellDb } from "@/server/db"
 import { jobKinds } from "@/server/jobs/schema"
+import { copyNewsletterSetup } from "@/server/newsletters/workspace-copy"
 import { copyPostSetup } from "@/server/posts/setup-copy"
 import { realEstateKinds } from "@/server/real-estate/schema"
 import { readRealEstateSettings, saveRealEstateSettings } from "@/server/real-estate/settings"
@@ -227,6 +228,9 @@ export async function copyDirectoryWorkspace({
       .onConflictDoNothing({ target: directorySettings.workspaceId })
   }
 
+  // After every category, kind and role above, because a block can be limited to one.
+  if (choices.includes("newsletters")) await copyNewsletterSetup(sourceWorkspaceId, newWorkspaceId, database)
+
   if (!choices.includes("listings")) return
 
   const sourceListings = await database
@@ -260,6 +264,8 @@ export async function copyDirectoryWorkspace({
         body: listing.body,
         customValues: listing.customValues,
         typeId: listing.typeId ? (typeIds.get(listing.typeId) ?? null) : null,
+        // The day it really went up, or the copy's first newsletter would call every listing new.
+        firstPublishedAt: listing.firstPublishedAt ?? (listing.status === "draft" ? null : listing.createdAt),
         createdAt: at,
         updatedAt: at,
       }))

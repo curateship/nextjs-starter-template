@@ -52,12 +52,16 @@ export type {
 const loadTripsPageFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }) => {
-    // A new person's first visit makes the Tokyo sample trip, once ever (task part 2).
-    await giveSampleTrip(context.user.id)
-    // A trip past its last day turns Done by itself (task part 36).
-    await markEndedTripsDone(context.user.id)
-    // A trip in the bin more than 30 days goes for good (Travel features part 8).
-    await emptyTripBin(context.user.id)
+    // Three bits of tidying before the table is read, at once and not one after another, since none touches
+    // what another does: the sample trip starts in 30 days, so it is never ended and never in the bin.
+    await Promise.all([
+      // A new person's first visit makes the Tokyo sample trip, once ever (task part 2).
+      giveSampleTrip(context.user.id),
+      // A trip past its last day turns Done by itself (task part 36).
+      markEndedTripsDone(context.user.id),
+      // A trip in the bin more than 30 days goes for good (Travel features part 8).
+      emptyTripBin(context.user.id),
+    ])
     return loadTripsPage(context.user.id)
   })
 

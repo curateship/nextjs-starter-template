@@ -308,6 +308,7 @@ function PlaceLink({
         <CoverImage
           url={card.photoUrl}
           lazy
+          small
           className="size-12 shrink-0 rounded-md object-cover"
           fallback={
             <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">

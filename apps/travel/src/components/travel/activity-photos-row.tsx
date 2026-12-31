@@ -51,7 +51,7 @@ const MAX_PHOTOS = 30
  * part 19).
  */
 export function ActivityPhotosRow({ activity }: { activity: DrawnCard }) {
-  const { page, typesById, refresh, readOnly } = useTrip()
+  const { page, typesById, refreshTrip, readOnly } = useTrip()
   const { savePhotos } = useCardSaving(activity.id)
   // The order a drag left them in, until its save ends, so a dropped photo stays put (Travel polish 5, part 2).
   const [dropped, setDropped] = React.useState<CardPhoto[] | null>(null)
@@ -73,7 +73,7 @@ export function ActivityPhotosRow({ activity }: { activity: DrawnCard }) {
   function save(next: CardPhoto[]) {
     return run(async () => {
       await savePhotos(next)
-      await refresh()
+      await refreshTrip()
     })
   }
 
@@ -202,6 +202,7 @@ function PhotoThumb({
           <CoverImage
             url={photo.url}
             lazy
+            small
             className="size-full object-cover"
             fallback={<span className="flex size-full items-center justify-center">{icon}</span>}
           />

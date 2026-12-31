@@ -47,6 +47,7 @@ import {
 } from "@/components/directory/property-rows"
 import { CategoryTicks } from "@/components/directory/public/category-ticks"
 import { ViewsTab } from "@/components/directory/views-tab"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import { CharacterCount } from "@/components/shared/character-count"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
@@ -572,6 +573,7 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
                   <CreditsBox value={form} onChange={change} />
                 </PropertyBoxRow>
               ) : null}
+              <NewsletterPickLine kind="tracker" id={place.id} />
             </PropertyRows>
 
             <ListingPhotosRow

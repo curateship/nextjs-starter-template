@@ -49,15 +49,18 @@ type ReadFile = {
  */
 export function ContactImportDialog({
   knownTags,
+  startTags = [],
   onClose,
   onImported,
 }: {
   knownTags: string[]
+  /** Filled in as the tags for everybody in the file. They can be taken off. */
+  startTags?: string[]
   onClose: () => void
   onImported: () => Promise<void>
 }) {
   const [file, setFile] = React.useState<ReadFile | null>(null)
-  const [tags, setTags] = React.useState<string[]>([])
+  const [tags, setTags] = React.useState<string[]>(startTags)
   const [sent, setSent] = React.useState<number | null>(null)
   const [dragging, setDragging] = React.useState(false)
   // Stop is asked for between batches: the one on its way finishes, no more

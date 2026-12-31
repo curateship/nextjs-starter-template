@@ -259,10 +259,15 @@ describe("adding and moving from a list (parts 12, 13, 14 and 16)", () => {
   })
 
   it("takes a place off the trip and keeps it, and offers a name alone Delete", async () => {
-    list(FOOD)
+    const refresh = vi.fn(async () => {})
+    const refreshTrip = vi.fn(async () => {})
+    list(FOOD, { value: { refresh, refreshTrip } })
     await click("Ichiran: Day 2 · 12:00 PM")
     await pick("Take it off the trip")
     expect(takeOffTrip).toHaveBeenCalledWith("Ichiran", expect.anything())
+    // It saved the place, so his places are read again and not the trip alone.
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(refreshTrip).not.toHaveBeenCalled()
     await click("Lunch: Day 1")
     expect(popover().textContent).not.toContain("Take it off the trip")
     stopPanel()

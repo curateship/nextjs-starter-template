@@ -176,12 +176,7 @@ export function TrackerBrowse({
         <>
           <More more={more} thisYear={clock.today.slice(0, 4)} tip={sendATip} />
           {signUp ? (
-            <NewsletterBox
-              siteName={site.name}
-              heading="Get city news by email"
-              source="City tracker"
-              humanCheckSiteKey={signUp.humanCheckSiteKey}
-            />
+            <NewsletterBox {...signUp} siteName={site.name} source="City tracker" />
           ) : null}
           <RecentlyViewedPlaces />
         </>

@@ -107,7 +107,7 @@ const asRepeat = (pattern: RepeatPattern): RepeatDays => ({ ...EVERY_DAY, ...pat
  */
 export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean) => void): NewActivity {
   const dayLabel = useDayLabel()
-  const { page, places, repeats, refresh, openActivity } = useTrip()
+  const { page, places, repeats, refresh, refreshTrip, openActivity } = useTrip()
   const plan = useDayPlan()
   const { hotels, isHotel } = useAddPlaces()
   const dated = page.trip.startDate !== null
@@ -254,7 +254,7 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
         const { place, website, menuUrl, phone } = source
         await saveRepeat({ repeatId: made.id, fromDay: null, patch: { place, website, menuUrl, phone } })
       }
-      await refresh()
+      await refreshTrip()
     })
     const done = made as { id: string; missing?: string[]; failed?: string } | null
     if (!done) return
@@ -308,7 +308,8 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
         id = (await (from.kind === "saved" ? addSavedPlace(page.trip.id, from.id, copy) : addGoAgain(page.trip.id, from.id, copy))).id
       } else id = (await makeActivity({ ...on, tripId: page.trip.id, title: name, typeId })).id
       if (save) unsaved = await saveToo(id, onDay)
-      await refresh()
+      // Saved to Places too, or added from them, which can give a saved place its city: his places are read again with the trip.
+      await (save || from ? refresh() : refreshTrip())
     })
     // Made, even when the link couldn't be read: it closes and opens, and the error toast says why.
     if (!id) return
@@ -348,7 +349,7 @@ export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean)
         })
       ).id
       if (more?.save) unsaved = await saveToo(id, on)
-      await refresh()
+      await (more?.save ? refresh() : refreshTrip())
     })
     if (unsaved) showErrorToast(unsaved)
     return id ? "made" : "refused"

@@ -10,12 +10,13 @@ import {
 } from "@/server/ai/usage"
 
 /**
- * One question to a writing AI whose answer must be a JSON object.
+ * One question to a writing AI whose answer must be a JSON object. Draft events
+ * and Newsletters both ask through it.
  *
- * Plain `fetch`, like the key test in `server/ai/keys.ts`, because the step
- * lets an admin pick any of the three providers and the app carries no
- * provider package. Goes through `runAiCall`, so every call is on the usage
- * dashboard and counts against the flow author's monthly AI allowance.
+ * Plain `fetch`, like the key test in `server/ai/keys.ts`, because an admin may
+ * pick any of the three providers and the app carries no provider package. Goes
+ * through `runAiCall`, so every call is on the usage dashboard and counts
+ * against somebody's monthly AI allowance.
  *
  * Throws a sentence an admin can act on. The run history shows it as it is.
  *
@@ -27,6 +28,20 @@ import {
 const TIMEOUT_MS = 180_000
 const MAX_OUTPUT_TOKENS = 16_000
 
+/** What went wrong, in the words of whatever asked. Each finishes a sentence an admin reads. */
+export type AiJsonWords = {
+  /** "No Anthropic key is saved, so …" */
+  noKey: string
+  /** The whole sentence when the month's allowance is used up. */
+  allowance: string
+  /** "Anthropic declined to …" */
+  declined: string
+  /** "Anthropic's answer was cut off because …" */
+  cutOff: string
+  /** "Anthropic answered with something that was not …" */
+  expected: string
+}
+
 type Question = {
   provider: AiTextProvider
   model: string
@@ -36,6 +51,7 @@ type Question = {
   userId: string | null
   feature: string
   metadata?: Record<string, unknown>
+  words: AiJsonWords
 }
 
 type Answer = {
@@ -50,7 +66,7 @@ export async function askAiForJson(question: Question): Promise<unknown> {
   const key = await getAiKey(question.provider)
   if (!key) {
     throw new Error(
-      `No ${name} key is saved, so the AI could not read the page. Add one in Settings → AI.`
+      `No ${name} key is saved, so ${question.words.noKey}. Add one in Settings → AI.`
     )
   }
 
@@ -71,24 +87,22 @@ export async function askAiForJson(question: Question): Promise<unknown> {
     )
   } catch (error) {
     if (isAiLimitError(error)) {
-      throw new Error(
-        "The person who made this flow has used this month's AI allowance, so the page was not read."
-      )
+      throw new Error(question.words.allowance)
     }
     throw error
   }
   if (answer.problem) throw new Error(answer.problem)
-  return parseJsonAnswer(answer.text, name)
+  return parseJsonAnswer(answer.text, name, question.words.expected)
 }
 
 /** The JSON inside an answer, allowing for a ```json fence around it. */
-function parseJsonAnswer(text: string, name: string): unknown {
+function parseJsonAnswer(text: string, name: string, expected: string): unknown {
   const trimmed = text.trim()
   const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(trimmed)
   try {
     return JSON.parse(fenced ? fenced[1] : trimmed)
   } catch {
-    throw new Error(`${name} answered with something that was not a list of events.`)
+    throw new Error(`${name} answered with something that was not ${expected}.`)
   }
 }
 
@@ -96,7 +110,7 @@ const ASK: Record<
   AiTextProvider,
   (key: string, name: string, question: Question) => Promise<Answer>
 > = {
-  anthropic: async (key, name, { model, system, prompt }) => {
+  anthropic: async (key, name, { model, system, prompt, words }) => {
     // Haiku 4.5 takes no effort setting. The fallback, which asks the API to
     // answer on another Claude model rather than decline, is for Opus 5.
     const effort = !model.startsWith("claude-haiku")
@@ -135,14 +149,14 @@ const ASK: Record<
       },
       problem:
         payload.stop_reason === "refusal"
-          ? `${name} declined to read this page.`
+          ? `${name} declined to ${words.declined}.`
           : payload.stop_reason === "max_tokens"
-            ? cutOff(name)
+            ? cutOff(name, words.cutOff)
             : null,
     }
   },
 
-  openai: async (key, name, { model, system, prompt }) => {
+  openai: async (key, name, { model, system, prompt, words }) => {
     const payload = await post(
       name,
       "https://api.openai.com/v1/chat/completions",
@@ -165,11 +179,11 @@ const ASK: Record<
         inputTokens: count(usage.prompt_tokens),
         outputTokens: count(usage.completion_tokens),
       },
-      problem: choice.finish_reason === "length" ? cutOff(name) : null,
+      problem: choice.finish_reason === "length" ? cutOff(name, words.cutOff) : null,
     }
   },
 
-  gemini: async (key, name, { model, system, prompt }) => {
+  gemini: async (key, name, { model, system, prompt, words }) => {
     const payload = await post(
       name,
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -196,7 +210,7 @@ const ASK: Record<
         inputTokens: count(usage.promptTokenCount),
         outputTokens: count(usage.candidatesTokenCount),
       },
-      problem: candidate.finishReason === "MAX_TOKENS" ? cutOff(name) : null,
+      problem: candidate.finishReason === "MAX_TOKENS" ? cutOff(name, words.cutOff) : null,
     }
   },
 }
@@ -228,7 +242,7 @@ async function post(
       (text) => text.slice(0, 300),
       () => ""
     )
-    console.error(`${name} event drafting failed`, response.status, detail)
+    console.error(`${name} did not answer`, response.status, detail)
     throw new Error(`${name} answered with HTTP ${response.status}.`)
   }
   try {
@@ -238,8 +252,8 @@ async function post(
   }
 }
 
-function cutOff(name: string): string {
-  return `${name}'s answer was cut off because the page lists too many events. Point the step at a page with fewer.`
+function cutOff(name: string, because: string): string {
+  return `${name}'s answer was cut off because ${because}`
 }
 
 function record(value: unknown): Record<string, unknown> {

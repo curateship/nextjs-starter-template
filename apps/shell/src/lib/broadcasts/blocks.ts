@@ -1,3 +1,4 @@
+import type { ComponentType } from "react"
 import { z } from "zod"
 
 export const BROADCAST_BLOCK_KINDS = [
@@ -116,6 +117,41 @@ const footerContentSchema = z.object({
   showUnsubscribe: z.boolean().default(true),
 })
 
+/**
+ * What an app's own block may hold: anything that survives being written to
+ * the database as JSON and read back. Spelled out rather than `unknown`
+ * because that is what it is, as a front page row's settings are.
+ */
+export type AppEmailBlockValue =
+  | string
+  | number
+  | boolean
+  | null
+  | AppEmailBlockValue[]
+  | { [key: string]: AppEmailBlockValue }
+
+export type AppEmailBlockContent = { [key: string]: AppEmailBlockValue }
+
+/** The same room one Rich text block has. */
+const MAX_APP_BLOCK_CONTENT_LENGTH = 200_000
+
+/**
+ * The shell checks the shape alone: an object, not too big. What is inside is
+ * checked by the app's own `clean` on the way into the database
+ * (`src/server/app-options.ts`).
+ */
+const appBlockContentSchema = z.custom<AppEmailBlockContent>(
+  (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    JSON.stringify(value).length <= MAX_APP_BLOCK_CONTENT_LENGTH,
+  "This block is too big to save."
+)
+
+/** What an app may call one of its blocks. It is stored, so it is kept plain. */
+export const APP_EMAIL_BLOCK_KEY_PATTERN = /^[a-z0-9][a-z0-9-]*$/
+
 const blockIdSchema = z.string().min(1).max(100)
 
 export const broadcastBlockSchema = z.discriminatedUnion("kind", [
@@ -149,6 +185,16 @@ export const broadcastBlockSchema = z.discriminatedUnion("kind", [
     kind: z.literal("footer"),
     content: footerContentSchema,
   }),
+  // Every block an app adds is stored as this one kind with the app's own key
+  // beside it, as a front page row is. So the shell's list stays closed, and a
+  // block whose app has stopped offering it is still kept, only left out of
+  // the email.
+  z.object({
+    id: blockIdSchema,
+    kind: z.literal("app"),
+    appKind: z.string().max(64).regex(APP_EMAIL_BLOCK_KEY_PATTERN),
+    content: appBlockContentSchema,
+  }),
 ])
 
 export const broadcastBlocksSchema = z
@@ -156,6 +202,29 @@ export const broadcastBlocksSchema = z
   .max(40, "A broadcast can hold at most 40 blocks")
 
 export type BroadcastBlock = z.infer<typeof broadcastBlockSchema>
+
+/** A block the app added, from `email.blockKinds` in `src/app/options.ts`. */
+export type AppEmailBlock = Extract<BroadcastBlock, { kind: "app" }>
+
+/**
+ * One of an app's blocks as an editor's add list offers it. The editor's owner
+ * hands these over, because only it knows which ones suit this email. One kind
+ * can be offered more than once, each time set up differently.
+ */
+export type AppEmailBlockEntry = {
+  /** Unique in the list, and never the name of one of the shell's six. */
+  key: string
+  label: string
+  icon: ComponentType<{ className?: string }>
+  /** The heading it is listed under, such as "From the site". */
+  group: string
+  appKind: string
+  /** How the block starts out. */
+  content: AppEmailBlockContent
+}
+
+/** What an add list hands back: one of the shell's six kinds, or an app's entry. */
+export type EmailBlockPick = BroadcastBlockKind | AppEmailBlockEntry
 
 /**
  * The buttons a newsletter cannot be sent with: no address, or one that is not
@@ -260,6 +329,20 @@ export function createBroadcastBlock(
   }
 }
 
+/** The block an add list's pick stands for, with an id of its own. */
+export function createPickedBlock(
+  pick: EmailBlockPick,
+  defaults: BroadcastBlockDefaults = {}
+): BroadcastBlock {
+  if (typeof pick === "string") return createBroadcastBlock(pick, defaults)
+  return {
+    id: `${pick.appKind}-${crypto.randomUUID()}`,
+    kind: "app",
+    appKind: pick.appKind,
+    content: structuredClone(pick.content),
+  }
+}
+
 /**
  * Puts a block picked from a Rich text block's "/" list where the "/" was
  * typed. The words above it (`before`) stay in the block, and the words below
@@ -270,7 +353,7 @@ export function createBroadcastBlock(
 export function placeBlockInRichText(
   blocks: BroadcastBlock[],
   blockId: string,
-  kind: BroadcastBlockKind,
+  pick: EmailBlockPick,
   parts: { before: string; after: string },
   defaults: BroadcastBlockDefaults = {}
 ): BroadcastBlock[] {
@@ -285,9 +368,9 @@ export function placeBlockInRichText(
   const above = parts.before ? [withWords(source.id, parts.before)] : []
   const below = parts.after ? [withWords(`richText-${crypto.randomUUID()}`, parts.after)] : []
   const picked =
-    kind === "richText" && !parts.before
+    pick === "richText" && !parts.before
       ? withWords(source.id, "")
-      : createBroadcastBlock(kind, defaults)
+      : createPickedBlock(pick, defaults)
   return [...blocks.slice(0, index), ...above, picked, ...below, ...blocks.slice(index + 1)]
 }
 
@@ -300,7 +383,10 @@ export function createStarterBlocks(): BroadcastBlock[] {
   ]
 }
 
-/** Parses stored blocks, dropping anything that no longer validates. */
+/**
+ * Parses stored blocks, dropping anything that no longer validates. An app's
+ * block is kept whether or not the app still offers its kind.
+ */
 export function parseStoredBlocks(value: unknown): BroadcastBlock[] {
   if (!Array.isArray(value)) return []
   const blocks: BroadcastBlock[] = []

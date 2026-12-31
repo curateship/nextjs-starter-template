@@ -9,9 +9,47 @@ import type { YourPlaces } from "@/lib/travel/trip-places"
 /** The trip with his places beside it, which are null when they could not be read. */
 export type OpenTrip = { page: TripPage; yours: YourPlaces | null }
 
-/** Reads both at once. A trip still opens when his places can't be read (Travel features 11, part 5). */
-export async function readOpenTrip(tripId: string): Promise<OpenTrip> {
+/**
+ * His places as the open trip last read them, kept in the browser. They are
+ * most of what a trip reads, and a change to a card, a day or a note can't
+ * change them, so the read after one takes the trip alone and puts these
+ * beside it. Never set on the server, where every account would share them.
+ */
+let kept: { tripId: string; yours: YourPlaces; asked: number } | null = null
+/**
+ * How many saved changes may have changed his places. Places asked for before
+ * the last of them are out of date, so the next read takes them too. Counted
+ * and not a yes or no, so a change saved while they are being read isn't
+ * taken as read.
+ */
+let changes = 0
+
+function keepPlaces(tripId: string, yours: YourPlaces | null, asked = changes) {
+  if (typeof window !== "undefined") kept = yours ? { tripId, yours, asked } : null
+}
+
+/** Called before the trip is read again after a change that may have changed his places. */
+export function placesMayHaveChanged() {
+  changes += 1
+}
+
+/**
+ * Reads both at once. A trip still opens when his places can't be read (Travel features 11, part 5).
+ *
+ * `tripOnly` is the read after a change made on the open trip: the trip alone,
+ * with the places kept from the last read. It still reads both when a change
+ * may have changed his places, or when none are kept for this trip.
+ */
+export async function readOpenTrip(tripId: string, { tripOnly = false }: { tripOnly?: boolean } = {}): Promise<OpenTrip> {
+  const had = tripOnly && kept?.tripId === tripId && kept.asked === changes ? kept.yours : null
+  if (had) {
+    const page = await loadTrip(tripId)
+    // Coming back to the page may have read them again meanwhile, and those are the newer ones.
+    return { page, yours: kept?.tripId === tripId ? kept.yours : had }
+  }
+  const asked = changes
   const [page, yours] = await Promise.all([loadTrip(tripId), loadYourPlaces(tripId).catch(() => null)])
+  keepPlaces(tripId, yours, asked)
   return { page, yours }
 }
 
@@ -43,6 +81,10 @@ export function useCaughtUp(loaded: OpenTrip): OpenTrip {
   React.useEffect(() => {
     latest.current = { loaded, now, at: Date.now(), day: todayIn(now.page.trip.timeZone) }
   }, [loaded, now])
+  // A page the server drew read his places there, so the browser keeps them from here.
+  React.useEffect(() => {
+    if (kept?.tripId !== loaded.page.trip.id) keepPlaces(loaded.page.trip.id, loaded.yours)
+  }, [loaded])
 
   React.useEffect(() => {
     let due = 0
