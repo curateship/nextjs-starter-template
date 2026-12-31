@@ -54,8 +54,12 @@ let seededSoundAnswer: TradeSoundBootstrap | null = null
  * Fill the browser copy from a dashboard answer without replacing a newer
  * setting changed in this tab. The listener reads the cursor to avoid asking
  * for the same opening slice again when its event stream connects.
+ *
+ * Only in a browser. The server draws every account's pages from one memory,
+ * so a setting kept there was drawn into the next person's Sounds page.
  */
 export function seedTradeSounds(answer: TradeSoundBootstrap) {
+  if (typeof window === "undefined") return
   if (seededSoundAnswer === answer) return
   seededSoundAnswer = answer
   openingSoundAnswer = answer

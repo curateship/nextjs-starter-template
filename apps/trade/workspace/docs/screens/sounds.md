@@ -10,6 +10,11 @@ The app reads both choices once after sign-in and remembers them while the app
 stays open. Returning to Sounds shows the known choices immediately instead of
 loading the same row again.
 
+The saved choices are in the database, and only the browser remembers them
+between screens. The server draws every account's pages from one shared memory,
+so it must never remember a choice there. It sends the Sounds tab saying
+"Reading sound settings", and the browser fills in the account's own switches.
+
 Turning the fills-and-stops switch on plays the fill sound during that click.
 The preview makes the setting testable without placing an order and gives the
 browser a direct request to allow audio. If playback is refused, Settings says
