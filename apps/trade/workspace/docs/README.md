@@ -53,13 +53,11 @@ screen: anything not written there has not been agreed yet.
 - `market-scanner.md` — the Scanner block on the dashboard's left page, its count of new matches, account settings, rolling price-rise rules, retained detections, manual deletion, volume and volatility calculations, and testing steps.
 - Discovery, the dashboard at `/admin/markets` that listed every exchange's
   markets in one table, was removed on 30 Dec 2026 along with its doc and its
-  sounds. Migration 0262 takes its link out of saved menus. Its saved views
-  (`trade_prefs.market_explorer`) are still in the database, and nothing reads
-  or writes them. Tyler, 30 Dec 2026: delete them in the release after the one
-  that carries the removal. The release before it still reads that column, so
-  the migration that drops it is not written until the removal is live. The
-  Moving now widget stays, in `trading-overview.md`, and so
-  do the dates in `app/first-seen-dates.md`.
+  sounds. Migration 0262 took its link out of saved menus. Migration 0263
+  deletes what each account saved in it (`trade_prefs.market_explorer`), one
+  release later, because the release before still named that column in every
+  save. The Moving now widget stays, in `trading-overview.md`, and so do the
+  dates in `app/first-seen-dates.md`.
 - `market-search.md` — the header's search field: every exchange's market list
   searched at once, what a row says, how the rows are ordered, mainnet only, and
   what happens when an exchange will not answer.

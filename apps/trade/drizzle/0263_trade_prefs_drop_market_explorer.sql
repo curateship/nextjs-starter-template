@@ -1,0 +1,12 @@
+-- What each account saved in Discovery: its views, filters, its own pins and
+-- sound switch. The dashboard was removed on 30 Dec 2026 (9781b3eca), and
+-- nothing in the app reads or writes this column any more. Tyler, 30 Dec 2026:
+-- delete it in the release after that one.
+--
+-- It waited for its own release because the one before still named the column
+-- every time it saved to trade_prefs, so dropping it while that release served
+-- would have failed every one of those saves.
+--
+-- Gone for good: all of the above. The other columns of trade_prefs stay, and
+-- so does trade_market_first_seen, which the New listings tracker needs.
+ALTER TABLE "trade_prefs" DROP COLUMN IF EXISTS "market_explorer";
