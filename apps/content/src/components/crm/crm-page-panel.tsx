@@ -1,15 +1,34 @@
 import * as React from "react"
-import { HandshakeIcon, NewspaperIcon, PencilIcon, PlusIcon, Trash2Icon, UserPlusIcon, UsersIcon } from "lucide-react"
+import {
+  BellIcon,
+  GaugeIcon,
+  HandshakeIcon,
+  ImageIcon,
+  InboxIcon,
+  NewspaperIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  UserPlusIcon,
+  UsersIcon,
+} from "lucide-react"
 
 import { NewsletterPaceSettings } from "@/components/broadcasts/newsletter-pace-settings"
 import { CRM_APP_BLOCKS, CrmBlocksProvider, CrmSectionsBlock, type CrmBlocks } from "@/components/crm/crm-blocks"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { PageCover } from "@/components/shared/notes/page-cover"
-import { CoverRow, LockRow } from "@/components/shared/notes/page-rows"
-import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { CoverViewRow, LockRow } from "@/components/shared/notes/page-rows"
+import { ActionQuestion } from "@/components/shared/action-question"
+import { FormButtons } from "@/components/shared/clicked-dropdown"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import {
+  MenuBand,
+  MenuChoiceRow,
+  MenuViewFooterButton,
+  MenuViewIconButton,
+} from "@/components/shared/notes/menu-views"
 import { SavingDocument } from "@/components/shared/notes/saving-document"
-import { MenuFooterButton, TabbedMenu, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
+import { TabbedMenu, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { useSubscriberForm } from "@/components/broadcasts/new-contact-dropdown"
 import { useBroadcastForm, useSegmentForm } from "@/components/crm/crm-add-forms"
@@ -17,14 +36,6 @@ import { useLeadForm } from "@/components/crm/new-lead-dropdown"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { EmptyRow } from "@/components/shared/feed-card"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -48,11 +59,13 @@ import {
   type BroadcastTemplateItem,
 } from "@/lib/api/email/broadcasts"
 import type { SegmentRuleOptions } from "@/lib/contacts/contact-segments"
+import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { pageWithBlockMoved, pageWithoutBlock, type StoredPage } from "@/lib/notes/page-body"
 import { LockedPageContext } from "@/components/shared/notes/block-card"
 import { dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { plural } from "@/lib/format/plural"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
@@ -102,8 +115,6 @@ export function CrmPagePanel({
 }) {
   const [busy, setBusy] = React.useState(false)
   const { open: menuOpen, onOpenChange: setMenuOpen } = menuState
-  const [removing, setRemoving] = React.useState<{ id: string; address: string } | null>(null)
-  const [addingAddress, setAddingAddress] = React.useState(false)
 
   const setLocked = async (locked: boolean) => {
     if (!page) return
@@ -194,16 +205,14 @@ export function CrmPagePanel({
           <AddMenuButton onAdded={onFiguresChanged} />
           {page ? (
             <TabbedMenu
+              flat
               label="CRM settings"
               // Opens to the right, over the list, rather than past the
               // panel's left edge (Tyler, 7 Nov 2026: "align settings
               // dropdown to the right").
               align="start"
-              // 25rem, then 10% narrower twice (Tyler, 9 Nov 2026: "reduce the
-              // left panel dropdown width by 10%" for the Admin ⋮, "apply all
-              // the design pattern we did for dashboard to crm", then
-              // "Resize the dropdown 10% narrower").
-              width="20.25rem"
+              // The same as the Admin left ⋮.
+              width="18.4rem"
               open={menuOpen}
               onOpenChange={setMenuOpen}
               tab={menuState.tab}
@@ -213,16 +222,15 @@ export function CrmPagePanel({
                   value: "general",
                   label: "General",
                   content: (
-                    <div className="grid gap-3 p-3">
-                      <PickGroup
+                    <div className="grid">
+                      <MenuBand
+                        storageId="crm-menu-chase"
+                        icon={<BellIcon />}
                         title="Chase"
-                        after={
-                          <p className="px-0.5 text-xs text-muted-foreground">
-                            When they wrote last and nobody has answered, the bell says so once.
-                          </p>
-                        }
+                        tip="When they wrote last and nobody has answered, the bell says so once."
                       >
-                        <PickMenuRow
+                        <MenuChoiceRow
+                          id="unanswered"
                           label="Unanswered mail"
                           value={
                             figures?.unansweredDays
@@ -241,9 +249,9 @@ export function CrmPagePanel({
                               .catch((error) => showErrorToast(getCrmPageErrorMessage(error)))
                           }}
                         />
-                      </PickGroup>
-                      <PickGroup title="Page">
-                        <CoverRow
+                      </MenuBand>
+                      <MenuBand storageId="crm-menu-page" icon={<ImageIcon />} title="Page">
+                        <CoverViewRow
                           cover={{
                             url: page.coverUrl,
                             images: page.coverImages,
@@ -251,7 +259,7 @@ export function CrmPagePanel({
                             set: ({ url, images }) => void setCover({ coverUrl: url, coverImages: images }),
                           }}
                         />
-                      </PickGroup>
+                      </MenuBand>
                     </div>
                   ),
                   footer: (
@@ -269,13 +277,11 @@ export function CrmPagePanel({
                   value: "emails",
                   label: "Emails",
                   content: (
-                    <div className="grid gap-3 p-3">
-                      {/* No line of help under it, no open count on a row, and
-                          a pencil and a bin in place of Rename and Remove
-                          (Tyler, 9 Nov 2026: "remove \"The + at the top
-                          adds another...\" change these into icons
-                          instead", and "Remove this" of "7 open"). */}
-                      <PickGroup title="Mail arrives at">
+                    <div className="grid">
+                      {/* A pencil and a bin on each row, never the words
+                          (Tyler, 9 Nov 2026: "change these into icons
+                          instead"). */}
+                      <MenuBand storageId="crm-menu-addresses" icon={<InboxIcon />} title="Mail arrives at">
                         {(figures?.emails ?? []).length === 0 ? (
                           <EmptyRow className="py-4">No address yet.</EmptyRow>
                         ) : (
@@ -283,7 +289,7 @@ export function CrmPagePanel({
                             const lowered = email.address.toLowerCase()
                             const picked = blocks.activeAddress === lowered
                             return (
-                              <div key={email.id} className={cn("flex min-h-11 items-center gap-1 pr-1.5", picked && "bg-muted")}>
+                              <div key={email.id} className={cn("flex min-h-9 items-center gap-0.5 rounded-md pr-1", picked && "bg-muted")}>
                                 <button
                                   type="button"
                                   aria-current={picked ? "true" : undefined}
@@ -291,57 +297,75 @@ export function CrmPagePanel({
                                     setMenuOpen(false)
                                     blocks.onAddress(picked ? "" : lowered)
                                   }}
-                                  className={cn("grid min-w-0 flex-1 px-3 py-2 text-left text-sm hover:bg-muted", focusRingInset)}
+                                  className={cn("grid min-w-0 flex-1 cursor-pointer rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted", focusRingInset)}
                                 >
                                   <span className="truncate">{email.label || email.address}</span>
                                   {email.label ? (
                                     <span className="truncate text-xs text-muted-foreground">{email.address}</span>
                                   ) : null}
                                 </button>
-                                <RenameAddressPopover
-                                  address={email}
-                                  onRenamed={onFiguresChanged}
-                                />
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={`Remove ${email.address}`}
-                                  className="text-muted-foreground hover:text-destructive"
-                                  onClick={() => {
-                                    setMenuOpen(false)
-                                    setRemoving({ id: email.id, address: email.address })
-                                  }}
+                                <MenuViewIconButton
+                                  id={`rename-${email.id}`}
+                                  label={`Rename ${email.label || email.address}`}
+                                  view={(leave) => (
+                                    <RenameAddressView address={email} onLeave={leave} onRenamed={onFiguresChanged} />
+                                  )}
+                                >
+                                  <PencilIcon className="size-4" />
+                                </MenuViewIconButton>
+                                <MenuViewIconButton
+                                  id={`remove-${email.id}`}
+                                  label={`Remove ${email.address}`}
+                                  className="hover:text-destructive"
+                                  view={(leave) => (
+                                    <ActionQuestion
+                                      back
+                                      onLeave={leave}
+                                      onClose={leave}
+                                      title="Take this address off the list?"
+                                      description={`Mail sent to ${email.address} stops being filed under it, and replies stop going out from it. The conversations that came to it stay in the inbox.`}
+                                      confirmLabel="Remove"
+                                      describeError={getCrmPageErrorMessage}
+                                      work={async () => {
+                                        await removeCrmAddress(email.id)
+                                        onFiguresChanged()
+                                      }}
+                                    />
+                                  )}
                                 >
                                   <Trash2Icon className="size-4" />
-                                </Button>
+                                </MenuViewIconButton>
                               </div>
                             )
                           })
                         )}
-                      </PickGroup>
+                      </MenuBand>
                       {/* How fast a newsletter goes out, moved here from
                           Settings → Email (Tyler, 23 Nov 2026: "move the drip
                           sending settings to the 3 dot dropdown"). In this
                           tab rather than a fourth one, which would not fit. */}
-                      <section className="grid gap-2" aria-label="How fast newsletters go out">
-                        <h3 className="px-0.5 text-sm font-medium text-muted-foreground">How fast newsletters go out</h3>
-                        <NewsletterPaceSettings />
-                      </section>
+                      <MenuBand
+                        storageId="crm-menu-pace"
+                        icon={<GaugeIcon />}
+                        title="How fast broadcasts go out"
+                        tip="Every new broadcast starts from these, and each one can still be changed before it is sent."
+                      >
+                        <div className="px-2.5 py-2">
+                          <NewsletterPaceSettings />
+                        </div>
+                      </MenuBand>
                     </div>
                   ),
                   // Moved here from the left header's + (9 Nov 2026), which
                   // now adds subscribers, leads, segments and broadcasts.
                   footer: (
-                    <MenuFooterButton
+                    <MenuViewFooterButton
+                      id="add-address"
                       icon={<PlusIcon />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        setAddingAddress(true)
-                      }}
+                      view={(leave) => <AddAddressView onLeave={leave} onAdded={onFiguresChanged} />}
                     >
                       Add address
-                    </MenuFooterButton>
+                    </MenuViewFooterButton>
                   ),
                 },
                 { value: "widgets", label: "Widgets", content: widgets },
@@ -388,24 +412,6 @@ export function CrmPagePanel({
         </div>
       </ScrollArea>
 
-      <AddAddressDialog open={addingAddress} onClose={() => setAddingAddress(false)} onAdded={onFiguresChanged} />
-      <ConfirmDialog
-        open={removing !== null}
-        onOpenChange={(open) => (open ? undefined : setRemoving(null))}
-        title="Take this address off the list?"
-        description={`Mail sent to ${removing?.address ?? "it"} stops being filed under it, and replies stop going out from it. The conversations that came to it stay in the inbox.`}
-        confirmLabel="Remove"
-        onConfirm={() => void (async () => {
-          if (!removing) return
-          try {
-            await removeCrmAddress(removing.id)
-            setRemoving(null)
-            onFiguresChanged()
-          } catch (error) {
-            showErrorToast(getCrmPageErrorMessage(error))
-          }
-        })()}
-      />
     </div>
   )
 }
@@ -490,7 +496,7 @@ function AddMenuButton({ onAdded }: { onAdded: () => void }) {
       type="button"
       role="menuitem"
       variant="ghost"
-      className="w-full justify-start gap-2 px-2 font-normal"
+      className={dropdownAction}
       onClick={() => {
         // Add broadcast reads the templates afresh each time it is picked.
         if (kind === "broadcast") setTemplates(null)
@@ -547,155 +553,104 @@ function AddMenuButton({ onAdded }: { onAdded: () => void }) {
   )
 }
 
-function AddAddressDialog({
-  open,
-  onClose,
-  onAdded,
-}: {
-  open: boolean
-  onClose: () => void
-  onAdded: () => void
-}) {
+/** Add address, in the ⋮'s own box: an address mail arrives at, and what to call it. */
+function AddAddressView({ onLeave, onAdded }: { onLeave: () => void; onAdded: () => void }) {
   const [address, setAddress] = React.useState("")
   const [label, setLabel] = React.useState("")
-  const [adding, setAdding] = React.useState(false)
+  const [invalid, setInvalid] = React.useState(false)
+  const [run, adding] = useAsyncAction(getCrmPageErrorMessage)
 
-  const add = async () => {
-    if (!address.trim() || adding) return
-    setAdding(true)
-    try {
-      await addCrmAddress(address.trim(), label.trim() || undefined)
-      setAddress("")
-      setLabel("")
-      onClose()
-      onAdded()
-    } catch (error) {
-      showErrorToast(getCrmPageErrorMessage(error))
-    } finally {
-      setAdding(false)
+  const add = () => {
+    if (adding) return
+    if (!address.trim()) {
+      setInvalid(true)
+      showErrorToast("Type the address first.")
+      return
     }
+    void run(async () => {
+      await addCrmAddress(address.trim(), label.trim() || undefined)
+      onLeave()
+      onAdded()
+    })
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Add address</DialogTitle>
-        </DialogHeader>
-        <form
-          id="crm-new-address-form"
-          className="grid gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void add()
+    <DropdownView
+      title="Add address"
+      dirty={Boolean(address.trim() || label.trim())}
+      busy={adding}
+      onLeave={onLeave}
+      onSubmit={add}
+      footer={<FormButtons submitLabel="Add" busy={adding} onCancel={onLeave} />}
+    >
+      <div className="grid gap-1.5">
+        <FieldLabel htmlFor="crm-new-address">Address</FieldLabel>
+        <Input
+          id="crm-new-address"
+          autoFocus
+          type="email"
+          value={address}
+          aria-invalid={invalid || undefined}
+          placeholder="support@inbox.example.com"
+          onChange={(event) => {
+            setAddress(event.target.value)
+            setInvalid(false)
           }}
-        >
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="crm-new-address">Address</FieldLabel>
-            <Input
-              id="crm-new-address"
-              autoFocus
-              type="email"
-              value={address}
-              placeholder="support@inbox.example.com"
-              onChange={(event) => setAddress(event.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="crm-new-address-label">Name for it</FieldLabel>
-            <Input
-              id="crm-new-address-label"
-              value={label}
-              placeholder="Support"
-              maxLength={80}
-              onChange={(event) => setLabel(event.target.value)}
-            />
-          </div>
-        </form>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" form="crm-new-address-form" disabled={adding}>
-            {adding ? "Adding…" : "Add"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <FieldLabel htmlFor="crm-new-address-label">Name for it</FieldLabel>
+        <Input
+          id="crm-new-address-label"
+          value={label}
+          placeholder="Support"
+          maxLength={80}
+          onChange={(event) => setLabel(event.target.value)}
+        />
+      </div>
+    </DropdownView>
   )
 }
 
-/**
- * Rename an address the mail arrives at: a small box by the pencil, not a
- * window (Tyler, 9 Nov 2026: "the rename shouldnt open a modal, make it a
- * popover instead"). It opens over the CRM settings ⋮, which stays open
- * behind it. Enter saves, Escape or Cancel leaves it as it was.
- */
-function RenameAddressPopover({
+/** Rename an address the mail arrives at, in the ⋮'s own box. */
+function RenameAddressView({
   address,
+  onLeave,
   onRenamed,
 }: {
   address: { id: string; address: string; label: string }
+  onLeave: () => void
   onRenamed: () => void
 }) {
-  const [open, setOpen] = React.useState(false)
   const [label, setLabel] = React.useState(address.label)
-  const [saving, setSaving] = React.useState(false)
+  const [run, saving] = useAsyncAction(getCrmPageErrorMessage)
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setLabel(address.label)
-        setOpen(next)
+    <DropdownView
+      title={`Rename ${address.label || address.address}`}
+      dirty={label !== address.label}
+      busy={saving}
+      onLeave={onLeave}
+      onSubmit={() => {
+        if (saving) return
+        void run(async () => {
+          await renameCrmAddress(address.id, label)
+          onLeave()
+          onRenamed()
+        })
       }}
+      footer={<FormButtons submitLabel="Save" busy={saving} onCancel={onLeave} />}
     >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Rename ${address.label || address.address}`}
-          className={cn("text-muted-foreground", open && "bg-muted")}
-        >
-          <PencilIcon className="size-4" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-3">
-        <form
-          className="grid gap-2"
-          onSubmit={async (event) => {
-            event.preventDefault()
-            setSaving(true)
-            try {
-              await renameCrmAddress(address.id, label)
-              setOpen(false)
-              onRenamed()
-            } catch (error) {
-              showErrorToast(getCrmPageErrorMessage(error))
-            } finally {
-              setSaving(false)
-            }
-          }}
-        >
-          <FieldLabel htmlFor={`crm-rename-${address.id}`}>Name for it</FieldLabel>
-          <Input
-            id={`crm-rename-${address.id}`}
-            autoFocus
-            value={label}
-            maxLength={80}
-            placeholder="Support"
-            onChange={(event) => setLabel(event.target.value)}
-          />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={saving}>
-              {saving ? "Saving…" : "Save"}
-            </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
+      <div className="grid gap-1.5">
+        <FieldLabel htmlFor={`crm-rename-${address.id}`}>Name for it</FieldLabel>
+        <Input
+          id={`crm-rename-${address.id}`}
+          autoFocus
+          value={label}
+          maxLength={80}
+          placeholder="Support"
+          onChange={(event) => setLabel(event.target.value)}
+        />
+      </div>
+    </DropdownView>
   )
 }

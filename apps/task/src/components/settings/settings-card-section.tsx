@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { InfoTip } from "@/components/ui/field-label"
 import { cn } from "@/lib/utils"
 
 /**
@@ -27,12 +28,12 @@ export function SettingsCardSection({
 }) {
   return (
     <div className={cn("-mx-4 border-t px-4 pt-4", className)}>
-      <div className="grid gap-1">
+      <div className="flex items-center gap-1.5">
         <h3 className="font-heading text-base leading-snug font-medium">
           {title}
         </h3>
         {description ? (
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <InfoTip about={title} tip={description} />
         ) : null}
       </div>
       <div className="mt-4">{children}</div>

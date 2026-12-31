@@ -38,7 +38,7 @@ beforeEach(async () => {
           threadId="thread-1"
           canSend
           replyFrom="Shop <hello@example.com>"
-          status={null}
+          actions={[]}
           onDraft={async () => ""}
           onScheduled={vi.fn()}
         />
@@ -53,7 +53,7 @@ afterEach(() => {
 })
 
 const send = () =>
-  Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Send")!
+  Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Send" && !button.closest("[inert]"))!
 const sendLater = () => container.querySelector<HTMLButtonElement>('button[aria-label="Send later"]')!
 const box = () => container.querySelector("textarea")!
 
@@ -68,12 +68,10 @@ it("answers a click on Send over an empty box, and sends nothing", async () => {
 
 it("keeps the Send later menu shut over an empty box", async () => {
   expect(sendLater().disabled).toBe(false)
-  await act(async () => {
-    sendLater().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
-  })
+  await act(async () => sendLater().click())
 
   expect(toast.showErrorToast).toHaveBeenCalledWith("Write a reply first.")
-  expect(document.querySelector('[role="menu"]')).toBeNull()
+  expect(document.querySelector("[data-slot=popover-content]")).toBeNull()
 })
 
 it("says the text was cut once the box is full, and not before", async () => {

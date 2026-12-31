@@ -285,6 +285,8 @@ const shellStylingSchema = z.object({
   hiddenAdminSections: z.array(z.string().min(1).max(40)).max(20).optional(),
   hiddenCrmSections: z.array(z.string().min(1).max(40)).max(20).optional(),
   adminSectionOrder: z.array(z.string().min(1).max(40)).max(20).optional(),
+  adminUserFooterButtons: z.array(z.string().min(1).max(40)).max(20).optional(),
+  recordFooterButtons: z.record(z.string().min(1).max(40), z.array(z.string().min(1).max(40)).max(20)).optional(),
   crmSectionOrder: z.array(z.string().min(1).max(40)).max(20).optional(),
   hiddenAutomationSections: z.array(z.string().min(1).max(40)).max(20).optional(),
   automationSectionOrder: z.array(z.string().min(1).max(40)).max(20).optional(),

@@ -1,18 +1,21 @@
 import * as React from "react"
 import {
-  CheckIcon,
-  ChevronDownIcon,
+  BanIcon,
+  BotIcon,
   ClockIcon,
   ForwardIcon,
   InboxIcon,
+  MailOpenIcon,
   PaperclipIcon,
   SparklesIcon,
   StarIcon,
+  UserIcon,
+  UserPlusIcon,
+  UsersIcon,
 } from "lucide-react"
 
-import { CrmRecordMenu } from "@/components/crm/crm-record-menu"
-import { ForwardDialog } from "@/components/crm/forward-dialog"
-import { Dot, DOT } from "@/components/crm/crm-table"
+import { ForwardView } from "@/components/crm/forward-view"
+import { LeadDetails } from "@/components/crm/lead-details"
 import { ReplyComposer } from "@/components/crm/reply-composer"
 import {
   changeReplyDraft,
@@ -24,6 +27,8 @@ import {
   type ReplyFile,
 } from "@/components/crm/reply-store"
 import { PickTimeForm } from "@/components/crm/send-later"
+import { ActionQuestion } from "@/components/shared/action-question"
+import type { RecordAction } from "@/components/shared/record-footer"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   cancelScheduledConversationReply,
@@ -31,33 +36,24 @@ import {
   getCrmErrorMessage,
 } from "@/lib/api/crm/inbox"
 import { formatSendAt } from "@/lib/crm/send-later"
+import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
+import { PanelCard } from "@/components/shared/panel-card"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Conversation, ConversationFile, ConversationMessage, ScheduledReply } from "@/lib/api/crm/inbox"
-import { getLeadErrorMessage, saveLead, type LeadPanel as LeadRecord } from "@/lib/api/crm/leads"
-import {
-  CRM_STAGE_LABELS,
-  CRM_STAGES,
-  type CrmStage,
-  crmFileNameFromUrl,
-} from "@/lib/crm/crm"
+import { addLeadToContactList, getLeadErrorMessage, type LeadPanel as LeadRecord } from "@/lib/api/crm/leads"
+import { crmFileNameFromUrl } from "@/lib/crm/crm"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { initialsFor } from "@/lib/crm/inbox-time"
 import { htmlToText, splitQuotedText } from "@/lib/crm/message-text"
 import { formatClockTime, formatDate } from "@/lib/format/format-time"
 import { formatFileSize } from "@/lib/format/format-bytes"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 
 /**
@@ -75,10 +71,10 @@ import { cn } from "@/lib/utils"
  * Nobody's address is repeated on every message. It is the same two people the
  * whole way down, so it is said once in the header.
  *
- * The header is the person, the Save star and the ⋮ (`CrmRecordMenu`), which
- * holds the contact's facts as grouped rows and what used to be four square
- * buttons: mark unread and block (snooze and close were taken out on 9 Nov
- * 2026).
+ * The header is the person and the Save star. The contact's facts are in
+ * Details under it (`LeadDetails`), and what can be done to the conversation
+ * is in the footer under the reply box, its ⋮ last (Tyler, 30 Dec 2026: "Move
+ * the 3 dot and its action buttons to th bottom footer").
  */
 export function ConversationPanel({
   conversation,
@@ -105,7 +101,7 @@ export function ConversationPanel({
   conversation: Conversation | null
   /** Who it is with, or null while that is still being read. */
   lead: LeadRecord | null
-  /** Every tag the site uses, for the ⋮'s Tags row. */
+  /** Every tag the site uses, offered in Details → Tags. */
   siteTags: string[]
   leadName: string | null
   leadEmail: string | null
@@ -127,8 +123,8 @@ export function ConversationPanel({
   onRobot: (robot: boolean) => void
   /** Writes what the conversation is about, through the metered AI path. */
   onSummarise: () => Promise<void>
-  /** Blocks the address this conversation is with, and closes the thread. */
-  onBlockSender: () => Promise<void>
+  /** Blocks the address this conversation is with, and closes the thread. False when it could not, having said why. */
+  onBlockSender: () => Promise<boolean>
   onLeadChanged: () => void
   onFetchBody: (messageId: string) => Promise<void>
   /** A forward went out. */
@@ -136,7 +132,7 @@ export function ConversationPanel({
   onDraft: () => Promise<string>
   /** A reply was scheduled, moved or cancelled, so the conversation is read again. */
   onScheduledChanged: () => void
-  /** Opens the person's contact, from the ⋮, for a lead already on the list. */
+  /** Opens the person in Subscribers, for a lead already on the list. */
   onOpenContact?: (contactId: string) => void
 }) {
   const endRef = React.useRef<HTMLDivElement | null>(null)
@@ -146,10 +142,8 @@ export function ConversationPanel({
   const replies = useReplyStore()
   const held = conversation ? (replies.pending[conversation.id] ?? null) : null
   const holding = held !== null
-  const [blockOpen, setBlockOpen] = React.useState(false)
-  const [blocking, setBlocking] = React.useState(false)
   const [summarising, setSummarising] = React.useState(false)
-  const [forwarding, setForwarding] = React.useState(false)
+  const [runAdd, adding] = useAsyncAction(getLeadErrorMessage)
   const summarise = () => {
     if (summarising) return
     setSummarising(true)
@@ -165,7 +159,8 @@ export function ConversationPanel({
   // this component does not own.
   React.useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" })
-  }, [conversation?.id, conversation?.messages.length, holding])
+    // Again once the person has been read: Details takes room over the messages.
+  }, [conversation?.id, conversation?.messages.length, holding, lead?.id])
 
   if (!conversation) {
     // No ×, never emptied by hand: the dashboard opens the first row on
@@ -202,7 +197,80 @@ export function ConversationPanel({
   const theirInitials = initialsFor(leadName, leadEmail ?? "")
   const ourName = replyFrom?.replace(/\s*<[^>]*>\s*$/, "").trim() || null
 
+  const actions: RecordAction[] = [
+    { tick: "unread", label: "Mark unread", short: "Unread", icon: MailOpenIcon, act: onMarkUnread },
+    {
+      tick: "robot",
+      label: conversation.robot ? "Not a robot" : "Move to Other",
+      icon: conversation.robot ? UserIcon : BotIcon,
+      act: () => onRobot(!conversation.robot),
+    },
+    {
+      tick: "forward",
+      label: "Forward",
+      icon: ForwardIcon,
+      view: (dropdown) => <ForwardView {...dropdown} threadId={conversation.id} onSent={onSent} />,
+    },
+  ]
+  if (conversation.canSummarise) {
+    actions.push({
+      tick: "summarise",
+      label: conversation.summary ? "Summarise it again" : "Summarise",
+      short: "Summarise",
+      icon: SparklesIcon,
+      busy: summarising,
+      act: summarise,
+    })
+  }
+  if (lead?.contactId && onOpenContact) {
+    const { contactId } = lead
+    actions.push({
+      tick: "list",
+      label: "Open in Subscribers",
+      short: "Subscriber",
+      icon: UsersIcon,
+      act: () => onOpenContact(contactId),
+    })
+  } else if (lead && !lead.contactId) {
+    // Writing to you is not asking for a newsletter, so this is the only way a
+    // lead joins the list (`workspace/docs/crm/inbox-and-leads.md`).
+    actions.push({
+      tick: "list",
+      label: "Add to subscribers",
+      short: "Add",
+      icon: UserPlusIcon,
+      busy: adding,
+      act: () =>
+        void runAdd(async () => {
+          await addLeadToContactList(lead.id)
+          onLeadChanged()
+        }),
+    })
+  }
+  // Asks, although nothing is destroyed: a misclick that silently stopped a
+  // real customer's mail reaching the inbox is the one failure this feature is
+  // shaped around.
+  actions.push({
+    tick: "block",
+    label: "Block this address",
+    short: "Block",
+    icon: BanIcon,
+    destructive: true,
+    view: (dropdown) => (
+      <ActionQuestion
+        {...dropdown}
+        title="Block mail from this address?"
+        description={`Mail from ${leadEmail ?? "this address"} stops reaching the inbox and this conversation closes. Nothing is deleted: every message is still recorded, and Settings → Email → Blocked senders unblocks the address in one click.`}
+        confirmLabel="Block the address"
+        destructive={false}
+        describeError={getCrmErrorMessage}
+        work={onBlockSender}
+      />
+    ),
+  })
+
   return (
+    <RecordCollapseAll>
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <RightPanelCover />
       {/* Wrapped in its own div, so the shell's table line under a header
@@ -215,7 +283,7 @@ export function ConversationPanel({
             </AvatarFallback>
           </Avatar>
 
-          <span className="grid min-w-0 flex-1 leading-tight">
+          <span className="-my-px grid min-w-0 flex-1 leading-tight">
             <h2 className="font-heading truncate text-[0.891rem] font-medium">
               {who}
             </h2>
@@ -226,45 +294,47 @@ export function ConversationPanel({
             ) : null}
           </span>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0"
-                aria-pressed={conversation.saved}
-                aria-label={conversation.saved ? "Saved. Take it out of Saved" : "Save it"}
-                onClick={() => onSavedChange(!conversation.saved)}
-              >
-                <StarIcon
-                  className={cn(
-                    "size-4",
-                    conversation.saved && "fill-amber-400 text-amber-500"
-                  )}
-                />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {conversation.saved ? "Take it out of Saved" : "Save it"}
-            </TooltipContent>
-          </Tooltip>
-
-          <CrmRecordMenu
-            conversation={conversation}
-            lead={lead}
-            siteTags={siteTags}
-            onLeadChanged={onLeadChanged}
-            onMarkUnread={onMarkUnread}
-            onRobot={onRobot}
-            onSummarise={conversation.canSummarise ? summarise : null}
-            onForward={() => setForwarding(true)}
-            onBlock={() => setBlockOpen(true)}
-            onOpenContact={onOpenContact}
-          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="-mr-2 shrink-0"
+            aria-pressed={conversation.saved}
+            aria-label={conversation.saved ? "Saved. Take it out of Saved" : "Save it"}
+            onClick={() => onSavedChange(!conversation.saved)}
+          >
+            <StarIcon
+              className={cn(
+                "size-4",
+                conversation.saved && "fill-amber-400 text-amber-500"
+              )}
+            />
+          </Button>
+          <RecordCollapseAllButton />
           <SidePanelCollapseButton side="right" label="Hide the conversation" />
         </DashboardCardHeader>
       </div>
+
+      {/* Over the messages rather than among them, since they open at the
+          newest, and folded to their headings until somebody opens them. Open,
+          they take at most half the panel and scroll by themselves, and a shadow keeps
+          them apart from the messages under them (Tyler, 30 Dec 2026: "so that it doesnt blend in
+          with the chatbox"). */}
+      {lead ? (
+        <ScrollArea className="relative z-10 shrink-0 border-b has-[[data-slot=panel-card][data-state=open]]:shadow-md shadow-black/10 dark:shadow-black/50" viewportClassName="max-h-[45dvh]">
+          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "pb-0")}>
+            <LeadDetails
+              lead={lead}
+              siteTags={siteTags}
+              onLeadChanged={onLeadChanged}
+              storageId="crm-conversation-details"
+              startShut
+            >
+              <ConversationFiles conversation={conversation} />
+            </LeadDetails>
+          </div>
+        </ScrollArea>
+      ) : null}
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid gap-1 p-4">
@@ -357,40 +427,11 @@ export function ConversationPanel({
         </div>
       </ScrollArea>
 
-      {/* A confirmation, although nothing is destroyed: a misclick that
-          silently stopped a real customer's mail reaching the inbox is the one
-          failure this feature is shaped around. */}
-      <ForwardDialog
-        open={forwarding}
-        threadId={conversation.id}
-        onClose={() => setForwarding(false)}
-        onSent={onSent}
-      />
-
-      <ConfirmDialog
-        open={blockOpen}
-        onOpenChange={setBlockOpen}
-        destructive={false}
-        title="Block mail from this address?"
-        description={`Mail from ${leadEmail ?? "this address"} stops reaching the inbox and this conversation closes. Nothing is deleted: every message is still recorded, and Settings → Email → Blocked senders unblocks the address in one press.`}
-        confirmLabel="Block the address"
-        loading={blocking}
-        onConfirm={() => {
-          setBlocking(true)
-          void onBlockSender().finally(() => {
-            setBlocking(false)
-            setBlockOpen(false)
-          })
-        }}
-      />
-
-      {/* The reply box, then one last line: the lead's status dropdown on the
-          left, and Draft with AI, Attach and Send on the right. The lead's facts are in its General tab. */}
       {/* Light grey, the reply box white on it (Tyler, 7 Nov 2026: "make the
           whole footer light gray"). */}
       <footer className="shrink-0 border-t bg-muted/50">
         <ReplyComposer
-          status={<LeadStatusMenu lead={lead} onLeadChanged={onLeadChanged} />}
+          actions={actions}
           threadId={conversation.id}
           canSend={canSend}
           replyFrom={replyFrom}
@@ -399,58 +440,50 @@ export function ConversationPanel({
         />
       </footer>
     </div>
+    </RecordCollapseAll>
   )
 }
 
 
-/**
- * The lead's status (their stage, New to Lost) as a dropdown on the left of
- * the reply box's last line (Tyler, 9 Nov 2026: "replace it with the status
- * dropdown I can choose", then "when I say status I mean stage"). Picked,
- * saved, the same field the ⋮'s Status row and the Leads card read.
- */
-function LeadStatusMenu({ lead, onLeadChanged }: { lead: LeadRecord | null; onLeadChanged: () => void }) {
-  const [saving, setSaving] = React.useState(false)
-  if (!lead) return null
-  const pick = async (stage: CrmStage) => {
-    if (stage === lead.stage) return
-    setSaving(true)
-    try {
-      await saveLead({ leadId: lead.id, stage })
-      onLeadChanged()
-    } catch (error) {
-      showErrorToast(getLeadErrorMessage(error))
-    } finally {
-      setSaving(false)
-    }
-  }
+/** Every file the conversation carried, as a group of its Details. None, no group. */
+function ConversationFiles({ conversation }: { conversation: Conversation }) {
+  const files = conversation.messages.flatMap((message) =>
+    message.attachments.map((attachment, index) => ({
+      key: `${message.id}-${attachment.id || index}`,
+      attachment,
+      when: message.occurred_at,
+      outbound: message.direction === "out",
+    }))
+  )
+  if (files.length === 0) return null
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={saving}
-          aria-label={`Status: ${CRM_STAGE_LABELS[lead.stage]}`}
-          className="min-w-0 gap-1.5 px-2 font-normal text-muted-foreground"
-        >
-          <Dot className={DOT.stage[lead.stage]} />
-          {/* The word once the panel has room; the dot alone when narrow. */}
-          <span className="truncate @max-xs:sr-only">{CRM_STAGE_LABELS[lead.stage]}</span>
-          <ChevronDownIcon className="size-3.5 shrink-0" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="w-44">
-        {CRM_STAGES.map((stage) => (
-          <DropdownMenuItem key={stage} onSelect={() => void pick(stage)}>
-            <Dot className={DOT.stage[stage]} />
-            {CRM_STAGE_LABELS[stage]}
-            <CheckIcon className={cn("ml-auto size-4", stage !== lead.stage && "invisible")} />
-          </DropdownMenuItem>
+    <PanelCard icon={<PaperclipIcon />} storageId="crm-conversation-files" startShut title="Files" meta={files.length}>
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
+        {files.map(({ key, attachment, when, outbound }) => (
+          <li key={key} className="flex items-center gap-2.5 py-1 text-sm">
+            <PaperclipIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="grid min-w-0 flex-1">
+              {attachment.href ? (
+                <a
+                  href={attachment.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate underline-offset-2 hover:underline"
+                >
+                  {attachment.filename}
+                </a>
+              ) : (
+                <span className="truncate">{attachment.filename}</span>
+              )}
+              <span className="truncate text-xs text-muted-foreground">
+                {outbound ? "You sent it" : "They sent it"}, {formatDate(when)}
+                {attachment.size !== null ? `, ${formatFileSize(attachment.size)}` : ""}
+              </span>
+            </span>
+          </li>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </ul>
+    </PanelCard>
   )
 }
 

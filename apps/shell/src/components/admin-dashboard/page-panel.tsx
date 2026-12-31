@@ -8,14 +8,16 @@ import {
   PanelsTopLeftIcon,
   PencilIcon,
   Trash2Icon,
+  TypeIcon,
   WrenchIcon,
 } from "lucide-react"
 
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { useShellConfigPatch } from "@/components/settings/use-shell-config-patch"
 import { ActionQuestion } from "@/components/shared/action-question"
+import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordSection } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -213,7 +215,7 @@ function SystemCopyCard({ path }: { path: keyof typeof SYSTEM_PAGE_COPY }) {
     patch((current) => ({ publicSystemCopy: { ...current.publicSystemCopy, [field]: value } }))
 
   return (
-    <RecordSection storageId="admin-page-words" title="What it says">
+    <PanelCard icon={<TypeIcon />} storageId="admin-page-words" title="What it says">
       <div className="grid gap-4">
         <div className="grid gap-2">
           <FieldLabel
@@ -249,6 +251,6 @@ function SystemCopyCard({ path }: { path: keyof typeof SYSTEM_PAGE_COPY }) {
           <p className="text-sm text-muted-foreground">{preview.body}</p>
         </div>
       </div>
-    </RecordSection>
+    </PanelCard>
   )
 }

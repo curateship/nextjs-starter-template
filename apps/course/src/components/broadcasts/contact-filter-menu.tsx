@@ -3,8 +3,8 @@ import { BookmarkPlusIcon, ChevronDownIcon } from "lucide-react"
 
 import { SegmentRuleBuilder } from "@/components/broadcasts/segment-rule-builder"
 import { FilterPopover } from "@/components/shared/filter-popover"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -195,7 +195,8 @@ export function ContactFilterMenu({
         onOpenChange={openChange}
         onClear={clear}
         save={save}
-        contentClassName="w-[min(30rem,calc(100vw-2rem))]"
+        // 384px (Tyler, 30 Dec 2026: "reduce this dropdown by 20%").
+        contentClassName="w-[min(24rem,calc(100vw-2rem))]"
       >
         <ScrollArea className="-mx-3 -mt-3" viewportClassName="max-h-[min(32rem,60vh)]">
           <div className="grid gap-3 p-3">
@@ -219,7 +220,7 @@ export function ContactFilterMenu({
           </div>
         </ScrollArea>
       </FilterPopover>
-      <ConfirmDialog
+      <QuestionDropdown
         open={confirmUpdate}
         onOpenChange={setConfirmUpdate}
         title={rulesSegment ? `Update ${quoteOneLine(rulesSegment.name)}?` : "Update this segment?"}

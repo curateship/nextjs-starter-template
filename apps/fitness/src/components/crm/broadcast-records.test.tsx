@@ -80,6 +80,8 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  // jsdom measures nothing, and a dropdown hangs from what was clicked only when it has a size.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 100, 20))
   api.getBroadcast.mockReset().mockResolvedValue(newsletter("draft"))
   api.updateBroadcast.mockReset().mockResolvedValue(newsletter("draft"))
   api.sendTestEmail.mockReset().mockResolvedValue({ ok: true })
@@ -101,10 +103,20 @@ afterEach(() => {
 
 // The ⋮ draws into document.body, outside the container.
 function buttonNamed(name: string) {
-  return Array.from(document.body.querySelectorAll("button")).find((button) => button.textContent?.trim() === name)
+  // Past the hidden copies a footer measures its buttons with.
+  return Array.from(document.body.querySelectorAll("button")).find(
+    (button) => button.textContent?.trim() === name && !button.closest('[aria-hidden="true"][inert]')
+  )
 }
 
-async function openMenu(label = "Broadcast menu") {
+/** A line of Details that can be clicked. */
+function lineNamed(name: string) {
+  return Array.from(container.querySelectorAll("button")).find(
+    (button) => button.querySelector("span > span")?.textContent === name
+  )
+}
+
+async function openMenu(label = "More for this broadcast") {
   const more = document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
   expect(more).not.toBeNull()
   await act(async () => more!.click())
@@ -138,7 +150,7 @@ async function open(templates: () => Promise<BroadcastTemplateItem[]> = async ()
   })
 }
 
-describe("the broadcast ⋮'s Send a test", () => {
+describe("the broadcast footer's Send a test", () => {
   it("opens a box starting on my address, and sends this broadcast to what is typed", async () => {
     await open()
     expect(buttonNamed("Review and send")).toBeDefined()
@@ -187,26 +199,22 @@ describe("the broadcast ⋮'s Send a test", () => {
 })
 
 describe("a broadcast that has gone out", () => {
-  it("shows its subject in the ⋮ without letting it be changed", async () => {
+  it("shows its fields in Details without letting them be changed", async () => {
     api.getBroadcast.mockResolvedValue(newsletter("sent"))
     await open()
-    await openMenu()
-    // The ⋮ draws last; the email's own subject card above it says "Subject" too.
-    const subject = Array.from(document.body.querySelectorAll("button"))
-      .filter((button) => button.querySelector("span")?.textContent === "Subject")
-      .at(-1)
-    expect(subject).toBeDefined()
-    expect(subject!.disabled).toBe(true)
+    expect(container.textContent).toContain("From name")
+    expect(lineNamed("From name")).toBeUndefined()
+    expect(lineNamed("Template")).toBeUndefined()
+    expect(container.querySelector("[data-subject-card] input, [data-subject-card] textarea")).toBeNull()
   })
 })
 
 describe("the broadcast's title", () => {
-  it("is its subject, with no name of its own in the ⋮", async () => {
+  it("is its subject, with no name of its own in Details", async () => {
     await open()
     expect(container.textContent).toContain("Hello")
-    await openMenu()
-    const rows = Array.from(document.body.querySelectorAll("button span")).map((span) => span.textContent)
-    expect(rows).not.toContain("Name")
+    expect(lineNamed("From name")).toBeDefined()
+    expect(lineNamed("Name")).toBeUndefined()
   })
 })
 
@@ -214,14 +222,8 @@ describe("Switch template", () => {
   it("asks before replacing an email that already has blocks", async () => {
     api.getBroadcast.mockResolvedValue({ ...newsletter("draft"), blocks: createStarterBlocks() })
     await open(async () => [welcomeTemplate])
-    await openMenu()
-    await act(async () => await Promise.resolve())
-
-    const startFrom = Array.from(document.body.querySelectorAll("button"))
-      .filter((button) => button.querySelector("span")?.textContent === "Switch template")
-      .at(-1)!
     await act(async () =>
-      startFrom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+      lineNamed("Template")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
     )
     const pick = Array.from(document.body.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')).find(
       (item) => item.textContent?.includes("Welcome")
@@ -265,14 +267,9 @@ describe("a template on the right", () => {
     expect(container.querySelector('[aria-label^="Edit the "][aria-label$=" block"]')).not.toBeNull()
   })
 
-  it("renames from its ⋮, which has no tab bar", async () => {
+  it("renames from its Details", async () => {
     await openTemplate()
-    await openMenu("Template menu")
-    expect(document.body.querySelector('[role="tablist"]')).toBeNull()
-    const nameRow = Array.from(document.body.querySelectorAll("button"))
-      .filter((button) => button.querySelector("span")?.textContent === "Name")
-      .at(-1)!
-    await act(async () => nameRow.click())
+    await act(async () => lineNamed("Name")!.click())
     const box = document.body.querySelector<HTMLInputElement>('input[value="Welcome"]')!
     await type(box, "Welcome back")
     await act(async () => box.blur())
@@ -280,9 +277,9 @@ describe("a template on the right", () => {
     expect(document.body.textContent).toContain("Welcome back")
   })
 
-  it("sends a test of itself from its ⋮", async () => {
+  it("sends a test of itself from its footer ⋮", async () => {
     await openTemplate()
-    await openMenu("Template menu")
+    await openMenu("More for this template")
     await act(async () => buttonNamed("Send a test")!.click())
     await act(async () => buttonNamed("Send")!.click())
     expect(api.sendTemplateTestEmail).toHaveBeenCalledWith("t1", "me@example.test")

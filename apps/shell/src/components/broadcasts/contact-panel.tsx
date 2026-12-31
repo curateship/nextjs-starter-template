@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import {
+  ActivityIcon,
   CalendarIcon,
   CircleDotIcon,
   Loader2Icon,
@@ -20,6 +21,7 @@ import {
 import { ContactTagsBox } from "@/components/broadcasts/contact-tags-box"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ActionQuestion } from "@/components/shared/action-question"
+import { PanelCard } from "@/components/shared/panel-card"
 import {
   PropertyBoxRow,
   PropertyDate,
@@ -27,7 +29,7 @@ import {
   PropertyMenuRow,
   PropertyRows,
 } from "@/components/shared/property-rows"
-import { RecordDetails, RecordSection } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFooter } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
 import {
@@ -244,7 +246,7 @@ function OpenContact({
               <PropertyFact icon={<CalendarIcon />} label="Added" value={<PropertyDate value={contact.created_at} />} />
             </PropertyRows>
           </RecordDetails>
-            <RecordSection storageId="crm-subscriber-activity" title="Activity">
+            <PanelCard icon={<ActivityIcon />} storageId="crm-subscriber-activity" title="Activity">
               <ActivityList
                 contact={contact}
                 history={detail.history}
@@ -279,7 +281,7 @@ function OpenContact({
                   ) : null}
                 </div>
               ) : null}
-            </RecordSection>
+            </PanelCard>
           </>
         }
       footer={

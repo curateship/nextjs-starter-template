@@ -47,7 +47,6 @@ import { MenuAction } from "@/components/shared/folding-menu"
 import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
-import { InspectorCollapseAllButton, InspectorCollapseAllProvider, useInspectorCollapseAll } from "@/components/shared/inspector-card"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
@@ -716,7 +715,6 @@ function IgTallyMenu({
 /** The account on the right while no post is picked: its notes, its facts, then its summary. Its name alone during the first read. */
 function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.ReactNode }) {
   const last = tally.runs[tally.runs.length - 1]
-  const collapseAll = useInspectorCollapseAll()
   const waiting = tally.reading && !tally.runs.length
   return (
     <RecordFrame
@@ -724,10 +722,8 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
       title={tally.name}
       line={tally.isSample ? "Sample" : `@${tally.handle}`}
       hideLabel="Hide the account"
-      actions={waiting ? null : <InspectorCollapseAllButton nextOpen={collapseAll.nextOpen} onPress={() => collapseAll.setAll(collapseAll.nextOpen)} noun="card" />}
       body={
         waiting ? null : (
-          <InspectorCollapseAllProvider signal={collapseAll.signal}>
             <div className="grid grid-cols-[minmax(0,1fr)]">
               <TallyNotesCard id={tally.id} notes={tally.notes} save={saveIgTallyNotes} />
               <PanelCard icon={<UserRoundIcon />} storageId="ig-tally-account" title="Account" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
@@ -758,7 +754,6 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
               </PanelCard>
               {summary}
             </div>
-          </InspectorCollapseAllProvider>
         )
       }
       footer={

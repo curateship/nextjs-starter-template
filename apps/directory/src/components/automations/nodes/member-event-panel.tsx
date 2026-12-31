@@ -1,4 +1,5 @@
 import { SlidersHorizontalIcon } from "lucide-react"
+
 import {
   InspectorCard,
   InspectorNote,
@@ -31,7 +32,7 @@ export default function MemberEventFields({
     onChange({ ...node, settings: { ...node.settings, ...settings } })
 
   return (
-    <InspectorCard icon={<SlidersHorizontalIcon />} title="Settings">
+    <InspectorCard icon={<SlidersHorizontalIcon />} title="Details">
       <div className="grid gap-1.5">
         <FieldLabel
           htmlFor={`member-event-${node.id}-event`}

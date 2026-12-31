@@ -77,12 +77,17 @@ export function SelectedMenu({
   busy = false,
   main,
   pages,
+  holdWhileBusy = false,
+  contentClassName,
   onClear,
 }: {
   count: number
   busy?: boolean
   main: (menu: SelectedMenuControls) => React.ReactNode
   pages: Record<string, { title: string; content: (menu: SelectedMenuControls) => React.ReactNode }>
+  /** Nothing closes the menu or goes back while `busy`, for a page that asks a question and does the work itself. */
+  holdWhileBusy?: boolean
+  contentClassName?: string
   onClear: () => void
 }) {
   const [open, setOpen] = React.useState(false)
@@ -103,13 +108,19 @@ export function SelectedMenu({
     target?.focus()
   }, [page])
 
+  const held = holdWhileBusy && busy
   function openChange(next: boolean) {
+    if (!next && held) return
     setOpen(next)
     if (!next) setPage(null)
   }
   const controls: SelectedMenuControls = {
     step: setPage,
-    close: () => openChange(false),
+    // The work's own close, so it is never held.
+    close: () => {
+      setOpen(false)
+      setPage(null)
+    },
   }
   const current = page === null ? null : pages[page]
 
@@ -132,16 +143,22 @@ export function SelectedMenu({
       <PopoverContent
         ref={content}
         align="end"
-        className="w-60 gap-0 p-1"
+        className={cn("w-60 gap-0 p-1", contentClassName)}
         onEscapeKeyDown={(event) => {
           if (page === null) return
           event.preventDefault()
-          setPage(null)
+          if (!held) setPage(null)
         }}
       >
         {current ? (
           <>
-            <SelectedMenuRow onClick={() => setPage(null)} className="font-medium">
+            <SelectedMenuRow
+              className="w-fit max-w-full font-medium"
+              onClick={(event) => {
+                // The second click of a double-click on the row that opened this page lands here.
+                if (!held && event.detail < 2) setPage(null)
+              }}
+            >
               <ChevronLeftIcon className="size-4 text-muted-foreground" />
               {current.title}
             </SelectedMenuRow>
@@ -183,7 +200,7 @@ export function SelectedMenuRow({
   page?: string
   className?: string
   children: React.ReactNode
-  onClick: () => void
+  onClick: (event: React.MouseEvent) => void
 }) {
   return (
     <button

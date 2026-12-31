@@ -383,12 +383,17 @@ describe("Rename and Delete on a tag (part 9)", () => {
   }
   const windowText = () => [...document.body.querySelectorAll('[role="dialog"]')].at(-1)?.textContent ?? ""
   const box = () => document.getElementById("rename-tag") as HTMLInputElement
+  /** Enter in the box sends the form it is in. The browser does that itself, and a made-up key press doesn't. */
+  const enter = async () => {
+    await act(async () => box().form!.requestSubmit())
+    await settle()
+  }
   async function rename(to: string) {
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box(), to)
       box().dispatchEvent(new Event("input", { bubbles: true }))
     })
-    await press(box(), "Enter")
+    await enter()
   }
 
   it("opens from a right-click and from the row's \u22ee, and Enter saves the new name", async () => {
@@ -424,7 +429,7 @@ describe("Rename and Delete on a tag (part 9)", () => {
     await act(async () => button("Cancel", [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!)!.click())
     expect(renameTripTag).not.toHaveBeenCalled()
     expect(box().value).toBe("seaside")
-    await press(box(), "Enter")
+    await enter()
     await click("Join tags")
     expect(renameTripTag).toHaveBeenCalledWith("Beach", "Seaside")
   })
@@ -440,7 +445,7 @@ describe("Rename and Delete on a tag (part 9)", () => {
     expect(renameTripTag).toHaveBeenCalledWith("Beach", "BEACH")
     expect(box().value).toBe("BEACH")
     expect(onTag).not.toHaveBeenCalled()
-    await press(box(), "Enter")
+    await enter()
     expect(onTag).toHaveBeenCalledWith("BEACH")
     expect(box()).toBeNull()
   })

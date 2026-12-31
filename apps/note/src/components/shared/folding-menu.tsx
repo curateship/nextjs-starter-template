@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { dropdownAction, dropdownRow } from "@/lib/layout/dropdown-look"
 import { cn } from "@/lib/utils"
 
 /**
@@ -69,7 +70,7 @@ export function FoldingMenu({
         align={align}
         aria-label={label}
         onCloseAutoFocus={onCloseAutoFocus}
-        className={cn("max-w-[calc(100vw-1rem)] gap-0 p-0 text-[13px]", fit ? "w-max min-w-40" : "w-[294px]")}
+        className={cn("max-w-[calc(100vw-1rem)] gap-0 p-0", fit ? "w-max min-w-40" : "w-[294px]")}
         // The media library, Unsplash, the date picker, time zones and selects open their own boxes from in
         // here; using them isn't leaving the menu.
         onInteractOutside={(event) => {
@@ -86,7 +87,7 @@ export function FoldingMenu({
         <ScrollArea viewportClassName="max-h-[min(75vh,40rem)]">
           {/* One column the menu's own width: an "auto" column grew to fit a long place name and pushed every
               field past the menu's right edge (Tyler, 3 Nov 2026: "drop down gets cut off"). */}
-          <div className="grid grid-cols-[minmax(0,1fr)] p-2">{children}</div>
+          <div className="grid grid-cols-[minmax(0,1fr)] p-1">{children}</div>
         </ScrollArea>
       </PopoverContent>
     </Popover>
@@ -129,7 +130,7 @@ export function MenuSection({
         {/* The same height, rounding and hover as the action rows under the line. */}
         <button
           type="button"
-          className="flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+          className={cn(dropdownRow, "min-w-0 focus-visible:bg-accent focus-visible:outline-none")}
         >
           <span className="shrink-0">{label}</span>
           <span className="ml-auto min-w-0 truncate text-muted-foreground">{value}</span>
@@ -139,15 +140,15 @@ export function MenuSection({
           />
         </button>
       </CollapsibleTrigger>
-      {/* The same 8px on every side, so the fields line up 16px from the menu's edge (task "Misc": "The paddings here must be all equal"). */}
-      <CollapsibleContent className="p-2 text-sm">{children}</CollapsibleContent>
+      {/* The fields line up with the row's own words. */}
+      <CollapsibleContent className="px-1.5 py-2 text-sm">{children}</CollapsibleContent>
     </Collapsible>
   )
 }
 
 /** The one line in the menu, edge to edge, between the folding rows and the actions. */
 export function MenuLine() {
-  return <div className="-mx-2 my-1 border-t" />
+  return <div className="-mx-1 my-1 border-t" />
 }
 
 /** An action under the line, such as Duplicate. `destructive` draws it red, for Delete. */
@@ -169,7 +170,7 @@ export function MenuAction({
       type="button"
       variant="ghost"
       className={cn(
-        "w-full justify-start text-[13px] font-normal",
+        dropdownAction,
         destructive && "text-destructive hover:text-destructive"
       )}
       disabled={disabled}

@@ -20,6 +20,7 @@ import {
   type ContactSegmentStatus,
 } from "@/lib/contacts/contact-segments"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const EMPTY_FORM = { email: "", firstName: "", lastName: "" }
@@ -172,7 +173,7 @@ export function NewContactDropdown({
               type="button"
               role="menuitem"
               variant="ghost"
-              className="w-full justify-start gap-2 px-2 font-normal"
+              className={dropdownAction}
               onClick={() => setChoosing(false)}
             >
               <UserPlusIcon className="size-4 text-muted-foreground" />
@@ -182,7 +183,7 @@ export function NewContactDropdown({
               type="button"
               role="menuitem"
               variant="ghost"
-              className="w-full justify-start gap-2 px-2 font-normal"
+              className={dropdownAction}
               onClick={() => {
                 setOpen(false)
                 onImport()

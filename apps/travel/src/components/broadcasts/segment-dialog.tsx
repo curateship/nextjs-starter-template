@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
+import { FormDropdown, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { SegmentRuleBuilder } from "@/components/broadcasts/segment-rule-builder"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,18 +12,9 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { ErrorRow } from "@/components/ui/error-row"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -119,7 +111,6 @@ export function SegmentDialog({
   const [openedWith, setOpenedWith] = React.useState<string[]>([])
   const [saving, setSaving] = React.useState(false)
   const [nameInvalid, setNameInvalid] = React.useState(false)
-  const nameInputRef = React.useRef<HTMLInputElement>(null)
   /** Email addresses for everybody chosen, including those off the search. */
   const [knownEmails, setKnownEmails] = React.useState<Record<string, string>>(
     {}
@@ -241,38 +232,41 @@ export function SegmentDialog({
   }
 
   return (
-    <FormDialog open={open} dirty={dirty} busy={saving} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent
-          variant="admin"
-          onOpenAutoFocus={(event) => {
-            if (segment) return
-            event.preventDefault()
-            nameInputRef.current?.focus()
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {segment ? "Edit segment" : "New segment"}
-            </DialogTitle>
-            <DialogDescription>
-              A group of contacts with a name on it, so everything else can point
-              at the name instead of describing the group again.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void handleSave()
-            }}
-          >
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>What this segment is</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
+    <FormDropdown
+      open={open}
+      title={segment ? "Edit segment" : "New segment"}
+      tip="A group of contacts with a name on it, so everything else can point at the name instead of describing the group again."
+      width={WIDE_DROPDOWN}
+      dirty={dirty}
+      busy={saving}
+      onSubmit={() => void handleSave()}
+      onClose={onClose}
+      footer={<>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onClose}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <DisabledReason
+                reason={
+                  members.status === "failed"
+                    ? "Who is already in this segment could not be loaded. Try again first, so you can see who you are saving."
+                    : "Waiting for the people already in this segment."
+                }
+                disabled={waitingForMembers}
+              >
+                <Button type="submit" size="sm" disabled={saving || waitingForMembers}>
+                  {saving ? <Loader2Icon className="animate-spin" /> : null}
+                  {segment ? "Save changes" : "Create segment"}
+                </Button>
+              </DisabledReason>
+            </>}
+    >
+              <div className="grid gap-4">
                   <div className="grid gap-2">
                     <FieldLabel
                       htmlFor="segment-name"
@@ -282,7 +276,7 @@ export function SegmentDialog({
                     </FieldLabel>
                     <Input
                       id="segment-name"
-                      ref={nameInputRef}
+                      autoFocus={!segment}
                       value={name}
                       aria-invalid={nameInvalid || undefined}
                       onChange={(event) => {
@@ -318,7 +312,7 @@ export function SegmentDialog({
                     >
                       <SelectTrigger
                         id="segment-kind"
-                        className="w-full sm:w-fit"
+                        className="w-full"
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -328,8 +322,7 @@ export function SegmentDialog({
                       </SelectContent>
                     </Select>
                   </div>
-                </CardContent>
-              </Card>
+              </div>
 
               {kind === "rules" ? (
                 <>
@@ -378,34 +371,7 @@ export function SegmentDialog({
                   <ChosenPeopleCount count={chosen.length} members={members} />
                 </>
               )}
-            </DialogBody>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={requestClose}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <DisabledReason
-                reason={
-                  members.status === "failed"
-                    ? "Who is already in this segment could not be loaded. Try again first, so you can see who you are saving."
-                    : "Waiting for the people already in this segment."
-                }
-                disabled={waitingForMembers}
-              >
-                <Button type="submit" disabled={saving || waitingForMembers}>
-                  {saving ? <Loader2Icon className="animate-spin" /> : null}
-                  {segment ? "Save changes" : "Create segment"}
-                </Button>
-              </DisabledReason>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+                </FormDropdown>
   )
 }
 

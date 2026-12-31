@@ -187,6 +187,9 @@ function TableRow({ className, rowAction, onClick, ...props }: TableRowProps) {
     // link and cannot do. Doing nothing beats doing the wrong thing.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     if (!(event.target instanceof Element)) return
+    // A click in a dropdown opened from one of the row's cells reaches here
+    // through React though the dropdown is drawn elsewhere on the page.
+    if (!event.currentTarget.contains(event.target)) return
     // Whatever is under the pointer owns this click. Bounded to the row: the
     // table itself sits inside scrollers and wrappers that would match too.
     const owner = event.target.closest(rowInteractiveSelector)

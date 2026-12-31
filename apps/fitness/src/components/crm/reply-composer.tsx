@@ -1,8 +1,7 @@
 import * as React from "react"
-import { ImageIcon, Loader2Icon, PaperclipIcon, SparklesIcon, UploadIcon, XIcon } from "lucide-react"
+import { CalendarClockIcon, ImageIcon, Loader2Icon, PaperclipIcon, SendIcon, SparklesIcon, UploadIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Textarea } from "@/components/ui/textarea"
 import {
   changeReplyDraft,
@@ -22,7 +21,8 @@ import {
 import type { ReplyDraftUpdate } from "@/lib/crm/reply-drafts"
 import { getCrmErrorMessage, scheduleConversationReply, uploadReplyFile } from "@/lib/api/crm/inbox"
 import { CutAtLimitNote } from "@/components/crm/cut-at-limit-note"
-import { SendLaterButton } from "@/components/crm/send-later"
+import { SendLaterView } from "@/components/crm/send-later"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,7 +32,6 @@ import {
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { cn } from "@/lib/utils"
 import { MediaPicker } from "@/components/media/media-picker"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -57,10 +56,10 @@ export function ReplyComposer({
   replyFrom,
   onDraft,
   onScheduled,
-  status,
+  actions,
 }: {
-  /** The conversation's status dropdown, on the left of the last line. */
-  status: React.ReactNode
+  /** Everything else that can be done to the conversation, in the ⋮ at the end. */
+  actions: RecordAction[]
   className?: string
   threadId: string
   canSend: boolean
@@ -183,6 +182,13 @@ export function ReplyComposer({
     }
   }
 
+  // The Send later dropdown keeps what it was given when it opened, and Draft
+  // with AI can finish while it is open. The pick sends what is in the box now.
+  const scheduleNow = React.useRef(scheduleFor)
+  React.useEffect(() => {
+    scheduleNow.current = scheduleFor
+  })
+
   const draft = async () => {
     if (drafting) return
     setDrafting(true)
@@ -200,16 +206,37 @@ export function ReplyComposer({
     }
   }
 
-  const noAddress = !replyFrom
+  // Why neither can go yet, said when one is clicked.
+  const refusal = !replyFrom
+    ? "No address is set for mail to arrive at, so a reply would have nowhere to come back to. Settings → Email is where that goes."
+    : held
+      ? "Your last reply is still going out. Wait a few seconds, or undo it."
+      : waitingForFiles
+        ? "Wait for the file to finish uploading."
+        : null
+  const sends: RecordAction[] = [
+    {
+      tick: "later",
+      label: "Send later",
+      short: "Later",
+      icon: CalendarClockIcon,
+      pinned: true,
+      busy: scheduling || !canSend,
+      refusal,
+      before: async () => !refuseEmpty(),
+      view: (dropdown) => <SendLaterView {...dropdown} onPick={(sendAt) => void scheduleNow.current(sendAt)} />,
+    },
+    { tick: "send", label: "Send", icon: SendIcon, pinned: true, primary: true, busy: scheduling || !canSend, refusal, act: send },
+  ]
 
-  // Tyler, 7 Nov 2026: "clean up the right panel footer. move the send button
-  // here ... move the draft with ai button beside it as well as file
-  // attachemtn icon. Move the send as email right into the box bottom left".
-  // So the box holds the words, the files and who it goes out as; the row
-  // under it is the panel's last line, the state on the left and Draft with
-  // AI, Attach and Send together on the right.
+  // The box holds the words, the files, who it goes out as, and at its bottom
+  // right Draft with AI and Attach (Tyler, 30 Dec 2026: "The ai and attach file
+  // icon to move here"). Under it is the footer every record has: Send later
+  // and Send, then the ⋮, with nothing ticked at first. The lead's status left
+  // it the same day ("remove the status"); it is a line in Details and a
+  // column in the list.
   return (
-    <div className={cn("@container grid shrink-0 grid-cols-[minmax(0,1fr)]", className)}>
+    <div className={cn("grid shrink-0 grid-cols-[minmax(0,1fr)]", className)}>
       <div className="min-w-0 p-3.75 pb-2">
         <div className="min-w-0 rounded-md border bg-background shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
           <Textarea
@@ -218,7 +245,7 @@ export function ReplyComposer({
             maxLength={CRM_MAX_BODY_LENGTH}
             onChange={(event) => setBody(event.target.value)}
             placeholder={
-              noAddress
+              !replyFrom
                 ? "Add the address mail arrives at in Settings → Email before replying"
                 : "Write a reply"
             }
@@ -256,116 +283,89 @@ export function ReplyComposer({
             </ul>
           ) : null}
           <CutAtLimitNote length={body.length} limit={CRM_MAX_BODY_LENGTH} className="px-3 pb-2" />
-          {replyFrom ? (
-            <p className="truncate px-3 pb-2 text-xs text-muted-foreground">Sent as {replyFrom}</p>
-          ) : null}
-        </div>
-      </div>
-
-      {/* No line between the box and this row (Tyler, 7 Nov 2026: "remove the
-          divider"); the whole footer is one light grey ground. */}
-      {/* Wraps rather than overlapping: in a narrow right panel the buttons
-          go to a line of their own under the status, at the right. */}
-      <div className="flex flex-wrap items-center gap-1 px-3.75 pb-2.5">
-        <div className="flex min-w-fit flex-1">{status}</div>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label="Draft with AI"
-                onClick={draft}
-                disabled={drafting}
-              >
-                <SparklesIcon className="size-4" />
-                <span className="@max-[16rem]:hidden">{drafting ? "Writing…" : "Draft with AI"}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Writes a reply from the conversation, under anything typed</TooltipContent>
-          </Tooltip>
-          {/* Two ways in (CRM task 38, part 3): the media library, or any
-              file from the computer, such as a PDF quote. */}
-          <DropdownMenu modal={false}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Attach a file, up to 10 MB in all"
-                    disabled={uploading > 0}
-                  >
-                    {uploading > 0 ? <Loader2Icon className="size-4 animate-spin" /> : <PaperclipIcon className="size-4" />}
-                  </Button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Attach a file, up to 10 MB in all</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end" side="top" className="w-52">
-              <DropdownMenuItem onSelect={() => setPicking(true)}>
-                <ImageIcon className="size-4" />
-                From the media library
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
-                <UploadIcon className="size-4" />
-                From your computer
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden
-            onChange={(event) => {
-              const picked = Array.from(event.target.files ?? [])
-              event.target.value = ""
-              void uploadPicked(picked)
-            }}
-          />
-          <MediaPicker
-            open={picking}
-            onOpenChange={setPicking}
-            onSelectMedia={(url) => {
-              setPicking(false)
-              // A file already on the reply is left out without a word,
-              // because nothing was lost. One past the limit says so.
-              if (files.some((file) => file.kind === "media" && file.url === url)) return
-              if (files.length >= CRM_REPLY_FILES_MAX) {
-                showErrorToast(`${FILES_AT_MOST} That one was not added.`)
-                return
-              }
-              changeReplyFiles(threadId, (current) => [...current, { kind: "media", url, name: crmFileNameFromUrl(url) }])
-            }}
-          />
-          <DisabledReason
-            disabled={noAddress}
-            reason="No address is set for mail to arrive at, so a reply would have nowhere to come back to. Settings → Email is where that goes."
-          >
+          <div className="flex items-center gap-0.5 pr-1.5 pb-1.5 pl-3">
+            <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              {replyFrom ? `Sent as ${replyFrom}` : null}
+            </p>
             <Button
               type="button"
-              size="sm"
-              onClick={send}
-              disabled={noAddress || held !== null || scheduling || waitingForFiles || !canSend}
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Draft with AI"
+              onClick={() => void draft()}
+              disabled={drafting}
             >
-              Send
+              {drafting ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
             </Button>
-          </DisabledReason>
-          <SendLaterButton
-            disabled={noAddress || held !== null || scheduling || waitingForFiles || !canSend}
-            mayOpen={() => !refuseEmpty()}
-            onPick={(sendAt) => void scheduleFor(sendAt)}
-          />
+            {/* Two ways in (CRM task 38, part 3): the media library, or any
+                file from the computer, such as a PDF quote. */}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Attach a file, up to 10 MB in all"
+                  disabled={uploading > 0}
+                >
+                  {uploading > 0 ? <Loader2Icon className="size-4 animate-spin" /> : <PaperclipIcon className="size-4" />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="top" className="w-52">
+                <DropdownMenuItem onSelect={() => setPicking(true)}>
+                  <ImageIcon className="size-4" />
+                  From the media library
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
+                  <UploadIcon className="size-4" />
+                  From your computer
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
+      <div className="px-3.75 pb-3.75">
+        <RecordFooter
+          kind="conversation"
+          defaults={NOTHING_TICKED}
+          label="More for this conversation"
+          actions={[...actions, ...sends]}
+        />
+      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(event) => {
+          const picked = Array.from(event.target.files ?? [])
+          event.target.value = ""
+          void uploadPicked(picked)
+        }}
+      />
+      <MediaPicker
+        open={picking}
+        onOpenChange={setPicking}
+        onSelectMedia={(url) => {
+          setPicking(false)
+          // A file already on the reply is left out without a word,
+          // because nothing was lost. One past the limit says so.
+          if (files.some((file) => file.kind === "media" && file.url === url)) return
+          if (files.length >= CRM_REPLY_FILES_MAX) {
+            showErrorToast(`${FILES_AT_MOST} That one was not added.`)
+            return
+          }
+          changeReplyFiles(threadId, (current) => [...current, { kind: "media", url, name: crmFileNameFromUrl(url) }])
+        }}
+      />
     </div>
   )
 }
+
+const NOTHING_TICKED: readonly string[] = []
 
 const FILES_AT_MOST = `A reply carries ${CRM_REPLY_FILES_MAX} files at most.`
 

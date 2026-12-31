@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { ChevronDown } from "lucide-react"
+import { createPortal } from "react-dom"
 
 import {
   Card,
@@ -13,6 +14,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import { InfoTip } from "@/components/ui/field-label"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import {
   collapseStorageKey,
@@ -62,6 +64,13 @@ type CollapsibleSettingsCardProps = {
 export const SettingsCardOnly = React.createContext<string | null>(null)
 
 /**
+ * Where the card drawn alone puts the "i" that holds its description: beside
+ * the name of the panel it is drawn in. Without one the "i" sits over the
+ * card's own rows.
+ */
+export const SettingsCardTipSpot = React.createContext<HTMLElement | null>(null)
+
+/**
  * A settings card whose body collapses. Hovering the card reveals an arrow in
  * the header; clicking the header toggles the body, and the open/closed choice
  * is remembered per card in this browser. Mirrors the sidebar-section pattern in
@@ -84,15 +93,17 @@ export function CollapsibleSettingsCard({
     ? [collapse.open, collapse.onOpenChange, collapse.noFlashKey]
     : own
   const only = React.useContext(SettingsCardOnly)
+  const tipSpot = React.useContext(SettingsCardTipSpot)
 
   if (only !== null) {
     if (only !== storageId) return null
+    const tip = description ? (
+      <InfoTip about={typeof title === "string" ? title : undefined} tip={description} />
+    ) : null
     return (
       <SettingsCardOnly.Provider value={null}>
         <div className="grid gap-4">
-          {description ? (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          ) : null}
+          {tip && tipSpot ? createPortal(tip, tipSpot) : tip}
           <div className={contentClassName}>{children}</div>
         </div>
       </SettingsCardOnly.Provider>

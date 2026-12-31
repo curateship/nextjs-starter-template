@@ -6,16 +6,13 @@ vi.mock("@/lib/api/email/system-emails", () => ({
   loadSystemEmailSends: vi.fn(),
 }))
 
-import { SystemEmailSendsPanel } from "@/components/system-emails/system-email-sends-panel"
+import { SystemEmailSends } from "@/components/system-emails/system-email-sends-panel"
 
-describe("SystemEmailSendsPanel", () => {
-  it("uses the shared title header for Recent sends", () => {
-    const markup = renderToStaticMarkup(
-      <SystemEmailSendsPanel kind="verify-email" refreshToken={0} />
-    )
+describe("SystemEmailSends", () => {
+  it("says it is reading before the first answer, with no heading of its own", () => {
+    const markup = renderToStaticMarkup(<SystemEmailSends kind="verify-email" refreshToken={0} />)
 
-    expect(markup).toContain('data-slot="dashboard-card-header"')
-    expect(markup).toMatch(/<h2[^>]*>Recent sends<\/h2>/)
-    expect(markup).toContain("Looking…")
+    expect(markup).toContain("Loading recent sends…")
+    expect(markup).not.toContain("<h2")
   })
 })

@@ -1,9 +1,12 @@
 import * as React from "react"
 import {
   BuildingIcon,
+  CalendarClockIcon,
   CalendarIcon,
   CircleDollarSignIcon,
   CircleDotIcon,
+  HandshakeIcon,
+  InfoIcon,
   MailIcon,
   PhoneIcon,
   StickyNoteIcon,
@@ -13,17 +16,16 @@ import {
 } from "lucide-react"
 
 import { Dot, DOT } from "@/components/crm/crm-table"
+import { PanelCard } from "@/components/shared/panel-card"
 import {
   PropertyBoxRow,
   PropertyDate,
   PropertyDayRow,
   PropertyFact,
-  PropertyGroup,
   PropertyMenuRow,
   PropertyRows,
 } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordSections } from "@/components/shared/record-details"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -74,8 +76,8 @@ export function LeadDetails({
     }
   }
   return (
-    <RecordSections>
-      <PropertyGroup storageId={`${storageId}-person`} startShut={startShut} title="Details">
+    <>
+      <PanelCard icon={<InfoIcon />} storageId={`${storageId}-person`} startShut={startShut} title="Details">
         <PropertyRows>
           <PropertyTextRow
             icon={<UserIcon />}
@@ -98,9 +100,9 @@ export function LeadDetails({
             onCommit={(phone) => void save({ phone: phone || null })}
           />
         </PropertyRows>
-      </PropertyGroup>
+      </PanelCard>
 
-      <PropertyGroup storageId={`${storageId}-deal`} startShut={startShut} title="Deal">
+      <PanelCard icon={<HandshakeIcon />} storageId={`${storageId}-deal`} startShut={startShut} title="Deal">
         <PropertyRows>
           <PropertyMenuRow
             icon={<CircleDotIcon />}
@@ -141,9 +143,10 @@ export function LeadDetails({
             <LeadTagsBox leadId={lead.id} tags={lead.tags} siteTags={siteTags} onChanged={onLeadChanged} />
           </PropertyBoxRow>
         </PropertyRows>
-      </PropertyGroup>
+      </PanelCard>
 
-      <PropertyGroup
+      <PanelCard
+        icon={<CalendarClockIcon />}
         storageId={`${storageId}-follow-up`}
         startShut={startShut}
         title="Follow up"
@@ -168,9 +171,9 @@ export function LeadDetails({
             onCommit={(followUpNote) => void save({ followUpNote: followUpNote || null })}
           />
         </PropertyRows>
-      </PropertyGroup>
+      </PanelCard>
       {children}
-    </RecordSections>
+    </>
   )
 }
 

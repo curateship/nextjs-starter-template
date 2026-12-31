@@ -1,5 +1,6 @@
 import { SlidersHorizontalIcon } from "lucide-react"
 
+
 import {
   InspectorCard,
   InspectorNote,
@@ -16,7 +17,7 @@ import { draftDripStep, dripStepSettings } from "@/lib/automations/nodes/drip"
  */
 export default function DripFields({ node, onChange }: AutomationNodeFieldsProps) {
   return (
-    <InspectorCard icon={<SlidersHorizontalIcon />} title="Settings">
+    <InspectorCard icon={<SlidersHorizontalIcon />} title="Details">
       <DripSettingsFields
         alwaysOn
         idPrefix={`drip-${node.id}`}

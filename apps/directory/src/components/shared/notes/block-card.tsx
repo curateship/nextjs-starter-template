@@ -7,8 +7,8 @@ import { CSS } from "@dnd-kit/utilities"
 import { ArrowDownIcon, ArrowUpIcon, EllipsisVerticalIcon, GripVerticalIcon, Trash2Icon } from "lucide-react"
 
 import { FoldHeading } from "@/components/shared/notes/fold-heading"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +24,6 @@ import {
   collapseStorageKey,
   useRememberedCollapse,
 } from "@/lib/remembered-choice"
-import { dotsMenuLook } from "@/lib/layout/dots-menu-look"
 import { cn } from "@/lib/utils"
 
 /**
@@ -315,7 +314,7 @@ export function BlockCard({
                   <EllipsisVerticalIcon className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className={cn(dotsMenuLook, "w-max max-w-72 min-w-44")}>
+              <DropdownMenuContent align="end" className={"w-max max-w-72 min-w-44"}>
                 {reorder && menu?.some((item) => item.sortKey) ? (
                   <SortableMenuRows items={menu.filter((item) => item.sortKey)} onReorder={reorder} />
                 ) : null}
@@ -394,7 +393,7 @@ export function BlockCard({
         </CollapsibleContent>
       </BlockHeadingContext.Provider>
       {onRemoveLocked ? (
-        <ConfirmDialog
+        <QuestionDropdown
           open={askingDelete}
           onOpenChange={(open) => {
             if (!open) setAskingDelete(false)

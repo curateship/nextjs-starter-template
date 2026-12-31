@@ -84,7 +84,7 @@ export function EditPopoverHeader({
   description?: React.ReactNode
 }) {
   return (
-    <div className="grid gap-1 px-4 pt-4">
+    <div className="grid gap-1 px-3 pt-3">
       <p className="truncate text-sm font-medium">{title}</p>
       {description ? (
         <p className="text-sm text-muted-foreground">{description}</p>
@@ -100,7 +100,7 @@ export function EditPopoverBody({
   return (
     <div
       className={cn(
-        "grid gap-4 p-4 **:data-[slot=card]:shadow-none",
+        "grid gap-3 p-3 **:data-[slot=card]:shadow-none",
         className
       )}
       {...props}
@@ -115,7 +115,7 @@ export function EditPopoverFooter({
   return (
     <div
       className={cn(
-        "flex flex-row items-center justify-end gap-2 px-4 pb-4",
+        "flex flex-row items-center justify-end gap-2 px-3 pb-3",
         className
       )}
       {...props}

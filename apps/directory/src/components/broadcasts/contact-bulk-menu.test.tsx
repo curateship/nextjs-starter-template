@@ -94,6 +94,8 @@ async function pickSegment(selected: string) {
 
 describe("ContactBulkMenu, Add to segment", () => {
   beforeEach(() => {
+    // jsdom measures nothing, and a dropdown hangs from what was clicked only when it has a size.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 10, 100, 20))
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     api.addIds.mockReset().mockResolvedValue(undefined)
     api.addMatching.mockReset().mockResolvedValue(undefined)

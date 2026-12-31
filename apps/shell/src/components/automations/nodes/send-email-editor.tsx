@@ -1,10 +1,11 @@
 import * as React from "react"
-import { ArrowLeftIcon, MailIcon, UsersIcon } from "lucide-react"
+import { ArrowLeftIcon, HistoryIcon, MailIcon, UsersIcon } from "lucide-react"
 
 import { EmailDetails, FromNameRow } from "@/components/crm/email-details"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PropertyFact, PropertyGroup } from "@/components/shared/property-rows"
+import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyFact } from "@/components/shared/property-rows"
 import { Button } from "@/components/ui/button"
 import type { AutomationGraph, AutomationNode } from "@/lib/automations/graph"
 import {
@@ -119,9 +120,9 @@ export function SendEmailEditor({
                 }
               >
                 {runsPanel ? (
-                  <PropertyGroup storageId="automation-email-runs" title="Runs" startShut>
+                  <PanelCard icon={<HistoryIcon />} storageId="automation-email-runs" title="Runs" startShut>
                     <div className="-mx-4 min-h-64">{runsPanel(true)}</div>
-                  </PropertyGroup>
+                  </PanelCard>
                 ) : null}
               </EmailDetails>
             }

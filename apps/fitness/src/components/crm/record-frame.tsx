@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
@@ -17,12 +18,16 @@ import { cn } from "@/lib/utils"
  * it was taken from.
  *
  * - **Header:** the record's avatar or icon, its name and one muted line, then
- *   its own buttons (the record ⋮ last), then the collapse button at the edge.
+ *   its own buttons (the record ⋮ last), then the icon that folds or opens
+ *   every section, then the button that hides the panel, at the edge.
+ *   In a panel too narrow for a record with buttons of its own, the fold icon
+ *   goes first and then the picture, so the hide button is never cut off.
  *   With `onRename`, a click on the name turns it into a box to rename it.
  *   Wrapped in its own div so the shell's table line never matches it.
- * - **State:** how it stands, in words, on a line under the header that stays
- *   put while the record scrolls (Tyler, 29 Dec 2026: "move all the status
- *   indicator to the top"; it was the footer's left side before).
+ * - **No line under the header** (Tyler, 30 Dec 2026: "remove all these labels
+ *   below the header. If its important then put it in the details block"). How
+ *   a record stands is Details' Status line. `state` still draws one for the
+ *   apps' own records that have not moved it.
  * - **Body:** the record, in the panel gutter.
  * - **Footer:** its buttons alone, at the right. No buttons, no footer.
  */
@@ -39,6 +44,7 @@ export function RecordFrame({
   hideLabel,
   collapse = true,
   onRename,
+  titleEnd,
 }: {
   /** Initials as text, drawn in a circle, or an icon, drawn bare. */
   avatar: React.ReactNode
@@ -46,7 +52,7 @@ export function RecordFrame({
   line?: string | null
   /** The record's own header buttons, the ⋮ last. */
   actions?: React.ReactNode
-  /** How it stands: "Saved", "Sent 9 days ago". A second item, such as a count, goes to the far end. */
+  /** Only for apps' own records that have not moved it into Details yet. */
   state?: React.ReactNode
   body: React.ReactNode
   bodyClassName?: string
@@ -56,7 +62,7 @@ export function RecordFrame({
   /** "Hide the person". */
   hideLabel: string
   /**
-   * The collapse button at the edge. Off when the frame is drawn in the
+   * The button that hides the panel, at the edge. Off when the frame is drawn in the
    * middle rather than the right, as an automation's email page is.
    */
   collapse?: boolean
@@ -67,34 +73,54 @@ export function RecordFrame({
    * the name on the right panel and rename the project or flow").
    */
   onRename?: (name: string) => Promise<void>
+  /** Right after the name, such as the "i" that holds a tip about the record. */
+  titleEnd?: React.ReactNode
 }) {
   const cover = useRightCover()
   return (
+    <RecordCollapseAll>
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <RightPanelCover />
-      <div>
+      <div className="@container">
         <DashboardCardHeader className={cn("gap-2", cover && "border-b-transparent")}>
           {typeof avatar === "string" ? (
             // 32px, up from 24 (Tyler, 7 Nov 2026: "increase avatar size").
-            <Avatar className="shrink-0">
+            <Avatar className={cn("shrink-0", actions && "@max-[10.25rem]:hidden")}>
               <AvatarFallback className="text-xs font-medium">{avatar}</AvatarFallback>
             </Avatar>
           ) : (
             // An icon stands on its own, with no circle behind it (Tyler,
             // 7 Nov 2026: "remove icon bg"). A person's initials keep theirs.
-            <span className="ml-1 flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
+            <span
+              className={cn(
+                "ml-1 flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4",
+                actions && "@max-[10.25rem]:hidden"
+              )}
+            >
               {avatar}
             </span>
           )}
-          <span className="grid min-w-0 flex-1 leading-tight">
+          {/* Up and down 1px, or two lines of words make this header 2px taller
+              than the left panel's, and the headings under them don't line up. */}
+          <span className="-my-px grid min-w-0 flex-1 leading-tight">
             {onRename ? (
               <RenamableTitle key={title} title={title} onRename={onRename} />
             ) : (
-              <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
+              titleEnd ? (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
+                  {titleEnd}
+                </span>
+              ) : (
+                <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
+              )
             )}
             {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
           </span>
           {actions}
+          <span className={cn("contents", actions && "@max-[12.5rem]:hidden")}>
+            <RecordCollapseAllButton />
+          </span>
           {collapse ? <SidePanelCollapseButton side="right" label={hideLabel} /> : null}
         </DashboardCardHeader>
       </div>
@@ -111,7 +137,8 @@ export function RecordFrame({
       {footer ? (
         <div
           className={cn(
-            "flex shrink-0 flex-wrap items-center gap-2 border-t",
+            // Light grey on every record (Tyler, 30 Dec 2026: "make sure all the footer bg is light gray too").
+            "flex shrink-0 flex-wrap items-center gap-2 border-t bg-muted/50",
             // With its state on top the footer holds buttons alone.
             state && "justify-end",
             PANEL_FOOTER_PADDING
@@ -121,6 +148,7 @@ export function RecordFrame({
         </div>
       ) : null}
     </div>
+    </RecordCollapseAll>
   )
 }
 

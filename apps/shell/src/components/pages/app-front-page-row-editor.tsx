@@ -1,7 +1,8 @@
 import * as React from "react"
+import { LayoutGridIcon } from "lucide-react"
 import type { ComponentType } from "react"
 
-import { FieldSection } from "@/components/shared/record-details"
+import { PanelCard } from "@/components/shared/panel-card"
 import { LoadingRow } from "@/components/ui/loading-row"
 import type {
   AppFrontPageRowEditorProps,
@@ -52,7 +53,8 @@ export function AppFrontPageRowEditor({
   const Panel = lazyPanelFor(kind)
 
   return (
-    <FieldSection
+    <PanelCard
+      icon={<LayoutGridIcon />}
       storageId={`front-page-row-app-${kind.key}`}
       title={kind.label}
       tip={kind.hint}
@@ -63,6 +65,6 @@ export function AppFrontPageRowEditor({
             here. */}
         {React.createElement(Panel, { settings, disabled: false, onChange })}
       </React.Suspense>
-    </FieldSection>
+    </PanelCard>
   )
 }

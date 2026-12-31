@@ -1,12 +1,9 @@
 import * as React from "react"
 import { CheckIcon } from "lucide-react"
 
-import { useCollapseAllCommand } from "@/components/shared/collapse-all"
 import { keepOpenForInnerBoxes } from "@/components/shared/notes/pick-rows"
-import { FoldArrow } from "@/components/shared/notes/menu-views"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { InfoTip } from "@/components/ui/field-label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -14,7 +11,6 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatDate, formatDateTime, formatMonthDay, formatRecentDay } from "@/lib/format/format-time"
 import { focusRingInset } from "@/lib/layout/focus-ring"
-import { collapseStorageKey, useRememberedCollapse } from "@/lib/remembered-choice"
 import { cn } from "@/lib/utils"
 
 /**
@@ -429,61 +425,5 @@ export function PropertyChip({
     >
       <OneLine full={children}>{children}</OneLine>
     </span>
-  )
-}
-
-/**
- * One group of lines inside a record's main card, under a heading that folds
- * and remembers it (Tyler's picture of 30 Dec 2026). A line runs edge to edge
- * between groups. `tip` goes behind an "i" beside the heading.
- */
-export function PropertyGroup({
-  storageId,
-  title,
-  meta,
-  tip,
-  action,
-  startShut = false,
-  openWhen = false,
-  children,
-}: {
-  /** Plain characters only; it names the group's remembered open or shut state. */
-  storageId: string
-  title: string
-  /** Muted, after a dot: "Pro", "4". */
-  meta?: React.ReactNode
-  tip?: React.ReactNode
-  /** Folded until somebody opens it, for a list read only while it shows. */
-  startShut?: boolean
-  /** A button at the heading's right, such as adding one more. */
-  action?: React.ReactNode
-  /** Opens it each time this turns true, whatever was remembered, such as when a field in it has to be fixed. */
-  openWhen?: boolean
-  children: React.ReactNode
-}) {
-  const [open, setOpen, noFlashKey] = useRememberedCollapse(collapseStorageKey.settingsCard(storageId), !startShut)
-  useCollapseAllCommand(setOpen, open)
-  React.useEffect(() => {
-    if (openWhen) setOpen(true)
-  }, [openWhen, setOpen])
-  return (
-    <Collapsible open={open} onOpenChange={setOpen} className="-mx-4 border-t px-4 first:border-t-0">
-      <div className="group/arrow flex min-h-11 items-center gap-1.5">
-        <h3 className="min-w-0 text-sm font-semibold">
-          <CollapsibleTrigger asChild>
-            <button type="button" className={cn("block min-h-8 max-w-full cursor-pointer truncate rounded-md text-left select-none", focusRingInset)}>
-              {title}
-              {meta === undefined ? null : <span className="font-normal text-muted-foreground"> · {meta}</span>}
-            </button>
-          </CollapsibleTrigger>
-        </h3>
-        {tip ? <InfoTip about={title} tip={tip} /> : null}
-        <FoldArrow open={open} />
-        {action}
-      </div>
-      <CollapsibleContent data-collapse-key={noFlashKey} className="pb-3">
-        {children}
-      </CollapsibleContent>
-    </Collapsible>
   )
 }

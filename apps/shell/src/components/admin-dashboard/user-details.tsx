@@ -13,9 +13,11 @@ import {
   HardDriveIcon,
   HistoryIcon,
   HourglassIcon,
+  InfoIcon,
   MailCheckIcon,
   PackageIcon,
   ReceiptTextIcon,
+  ShieldAlertIcon,
   ShieldIcon,
   SparklesIcon,
   TagIcon,
@@ -23,6 +25,7 @@ import {
 } from "lucide-react"
 
 import { aiAllowanceText, subscriptionStatusText } from "@/components/admin-dashboard/account-words"
+import { PanelCard } from "@/components/shared/panel-card"
 import {
   PROPERTY_LINK,
   PropertyBoxRow,
@@ -30,11 +33,9 @@ import {
   PropertyDate,
   PropertyDayRow,
   PropertyFact,
-  PropertyGroup,
   PropertyMenuRow,
   PropertyRows,
 } from "@/components/shared/property-rows"
-import { RecordSections } from "@/components/shared/record-details"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { isPendingDeletion, restoreDeadline } from "@/lib/account-deletion"
@@ -101,8 +102,8 @@ export function UserDetails({
     })
 
   return (
-    <RecordSections>
-      <PropertyGroup storageId="admin-user-profile" title="Details">
+    <>
+      <PanelCard icon={<InfoIcon />} storageId="admin-user-profile" title="Details">
         <PropertyRows>
           <PropertyMenuRow
             icon={<ShieldIcon />}
@@ -176,9 +177,9 @@ export function UserDetails({
           <PropertyFact icon={<CalendarIcon />} label="Joined" value={<PropertyDate value={profile.createdAt} />} />
           <PropertyFact icon={<HistoryIcon />} label="Last changed" value={<PropertyDate time value={profile.updatedAt} />} />
         </PropertyRows>
-      </PropertyGroup>
+      </PanelCard>
 
-      <PropertyGroup storageId="admin-user-plan" title="Plan">
+      <PanelCard icon={<CreditCardIcon />} storageId="admin-user-plan" title="Plan">
         <PropertyRows>
           <PropertyFact
             icon={<PackageIcon />}
@@ -281,10 +282,11 @@ export function UserDetails({
             tone={subscription.trialEndsAt ? "plain" : "empty"}
           />
         </PropertyRows>
-      </PropertyGroup>
+      </PanelCard>
 
       {securityReports.count > 0 ? (
-        <PropertyGroup
+        <PanelCard
+          icon={<ShieldAlertIcon />}
           storageId="admin-user-security"
           title="Security reports"
           meta={securityReports.count}
@@ -298,10 +300,10 @@ export function UserDetails({
               value={securityReports.latestAt ? <PropertyDate time value={securityReports.latestAt} /> : "None"}
             />
           </PropertyRows>
-        </PropertyGroup>
+        </PanelCard>
       ) : null}
 
-      <PropertyGroup storageId="admin-user-storage" title="Storage">
+      <PanelCard icon={<HardDriveIcon />} storageId="admin-user-storage" title="Storage">
         <PropertyRows>
           <PropertyFact icon={<FileIcon />} label="Files" value={storage.files.toLocaleString()} />
           <PropertyFact icon={<HardDriveIcon />} label="Space used" value={formatFileSize(storage.bytes)} />
@@ -310,9 +312,10 @@ export function UserDetails({
             <span className="truncate">{storage.files ? "Open their files" : "Open the library"}</span>
           </Link>
         </PropertyRows>
-      </PropertyGroup>
+      </PanelCard>
 
-      <PropertyGroup
+      <PanelCard
+        icon={<ReceiptTextIcon />}
         storageId="admin-user-billing"
         title="Billing history"
         meta={detail.billingHistory.length}
@@ -340,8 +343,8 @@ export function UserDetails({
             The most recent {SUBSCRIPTION_EVENT_LIMIT} changes. There may be older ones.
           </p>
         ) : null}
-      </PropertyGroup>
-    </RecordSections>
+      </PanelCard>
+    </>
   )
 }
 

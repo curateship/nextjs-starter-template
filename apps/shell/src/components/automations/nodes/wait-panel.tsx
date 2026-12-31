@@ -1,3 +1,5 @@
+import { SlidersHorizontalIcon } from "lucide-react"
+
 import {
   InspectorCard,
   InspectorNote,
@@ -28,7 +30,7 @@ export default function WaitFields({ node, onChange }: AutomationNodeFieldsProps
     onChange({ ...node, settings: { ...node.settings, ...settings } })
 
   return (
-    <InspectorCard title="Details">
+    <InspectorCard icon={<SlidersHorizontalIcon />} title="Details">
       <div className="grid gap-2">
         <FieldLabel
           htmlFor={`wait-${node.id}-amount`}

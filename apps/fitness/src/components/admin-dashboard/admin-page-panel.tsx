@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ImageIcon } from "lucide-react"
 
 import {
   adminBlocks,
@@ -11,8 +12,8 @@ import {
   dashboardCardHeadingClassName,
 } from "@/components/shared/dashboard-card-header"
 import { PageCover } from "@/components/shared/notes/page-cover"
-import { CoverRow, LockRow } from "@/components/shared/notes/page-rows"
-import { PickGroup } from "@/components/shared/notes/pick-rows"
+import { CoverViewRow, LockRow } from "@/components/shared/notes/page-rows"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { SavingDocument } from "@/components/shared/notes/saving-document"
 import { TabbedMenu, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
@@ -137,14 +138,16 @@ export function AdminPagePanel({
           {actions}
           {page ? (
             <TabbedMenu
+              flat
               label={menuLabel}
               // Opens to the right, over the middle, rather than past the
               // panel's left edge.
               align="start"
               // 10% under the usual 22.7rem (Tyler, 9 Nov 2026: "reduce the
-              // left panel dropdown width by 10%"); General, Plans and
+              // left panel dropdown width by 10%"), and 10% again on 30 Dec
+              // 2026 ("reduce the left 3 dot dropdown width 10%"); General, Plans and
               // Widgets still fit on one row.
-              width="20.4rem"
+              width="18.4rem"
               open={menuOpen}
               onOpenChange={setMenuOpen}
               tab={menuState?.tab}
@@ -154,9 +157,11 @@ export function AdminPagePanel({
                   value: "general",
                   label: "General",
                   content: (
-                    <div className="grid gap-3 p-3">
-                      <PickGroup title="Page">
-                        <CoverRow
+                    // Grey headings edge to edge that fold, then plain rows
+                    // (Tyler, 30 Dec 2026, drawing this ⋮).
+                    <div className="grid">
+                      <MenuBand storageId="admin-menu-page" icon={<ImageIcon />} title="Page">
+                        <CoverViewRow
                           cover={{
                             url: page.coverUrl,
                             images: page.coverImages,
@@ -167,7 +172,7 @@ export function AdminPagePanel({
                             },
                           }}
                         />
-                      </PickGroup>
+                      </MenuBand>
                       {general}
                     </div>
                   ),

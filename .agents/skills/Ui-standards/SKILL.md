@@ -489,14 +489,16 @@ pieces with their next shell merge. How each part behaves is in
 ### Right panel: the record's fields
 
 - **Every record's first section is "Details"** (Tyler, 30 Dec 2026: "every panels must
-  have a "Details" toggle"), a heading that folds, straight on the panel with no box
-  ("Remove the detail block container"). Use `RecordDetails`
-  (`src/components/shared/record-details.tsx`), or `RecordSections` round several
-  `PropertyGroup`s, the first titled Details. Every field shows once.
-- **What comes under Details is a section with the same fold heading**, never a grey
-  card with an icon (Tyler, 30 Dec 2026: "collapse this into a section toggle"):
-  `RecordSection`, in the same file, such as an announcement's What you want to
-  say or a subscriber's Activity.
+  have a "Details" toggle"). Use `RecordDetails`
+  (`src/components/shared/record-details.tsx`). Every field shows once.
+- **Every section is a `PanelCard`** (`src/components/shared/panel-card.tsx`) with an
+  icon and a name, such as Details, Plan or a subscriber's Activity. Never build a
+  plain fold heading instead: one was tried on 30 Dec 2026 and Tyler had the cards
+  put back ("lets go back to the old right panel header ui"). `tip` puts an "i" at
+  the heading's right, and `startShut` starts it folded.
+- **A folded card is white and an open one is grey** (Tyler, 30 Dec 2026: "when
+  collapsed, the bg is white. when uncollapsed, it goes gray"). `theme.css` does it
+  for every `PanelCard`, so never set the colour on one.
 - **The header ends with the fold icon, then the button that hides the panel.**
   The fold icon folds every section, or opens them all once none is open (Tyler, 30
   Dec 2026: "replace it with this collapse and uncollapse all toggles").
@@ -505,7 +507,7 @@ pieces with their next shell merge. How each part behaves is in
   (`src/components/shared/collapse-all.tsx`).
 - **It runs to the panel's edges.** Over an email it goes in `EmailPage`'s
   `details`, never in `above`, which is drawn at the email's width. Over a
-  conversation its groups start folded.
+  conversation its cards start folded.
 - **A field typed on the page itself isn't repeated**, such as an email's subject.
 - **A field is a line**, never a box: an icon and the name in grey, then the
   value. The rows are in `src/components/shared/property-rows.tsx`:

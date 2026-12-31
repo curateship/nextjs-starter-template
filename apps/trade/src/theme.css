@@ -874,32 +874,39 @@ body:has(
 }
 
 /*
- * Popovers and dropdown menus portal to document.body like the dialog, so
- * their hairline follows the card border settings the same way: replace the
- * fixed ring-1 ring-foreground/10 with a width- and color-adjustable ring.
- * Only --tw-ring-shadow is overridden so the elevation shadow (shadow-md)
- * stays. The variables are set on the document root by ShellLayout.
+ * A dropdown has one line: its edge, the cards in it and its buttons are all
+ * drawn in Styling → Modal and popover → Border (Tyler, 30 Dec 2026: "the
+ * dropdown here has its own border styling, it should be wired to styling",
+ * then "why is the border here different than from the button"). Divider lines
+ * is too faint for it: in dark mode the edge disappeared. Only
+ * --tw-ring-shadow is swapped, so the drop shadow (shadow-md) stays. The
+ * variables are set on the document root by ShellLayout, so they reach a box
+ * drawn outside the page.
  */
 [data-slot="popover-content"],
-[data-slot="dropdown-menu-content"] {
-  --tw-ring-shadow: 0 0 0 calc(var(--shell-card-border-width, 1) * 1px)
-    var(
-      --shell-card-border-color,
-      color-mix(in oklab, var(--foreground) 10%, transparent)
-    );
+[data-slot="dropdown-menu-content"],
+[data-slot="select-content"] {
+  --dropdown-line: var(
+    --shell-modal-border-color,
+    color-mix(in oklab, var(--foreground) 10%, transparent)
+  );
+}
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="popover-content"] [data-slot="card"] {
+  --tw-ring-shadow: 0 0 0 calc(var(--shell-modal-border-width, 1) * 1px)
+    var(--dropdown-line);
+}
+[data-slot="select-content"],
+[data-slot="popover-content"] [data-slot="button"][data-variant="outline"]:not(:focus-visible) {
+  border-color: var(--dropdown-line);
 }
 
 /* A link editor's popover (EditPopover) used to be a window, so its own
-   background and outer line come from Settings → Styling → Modal, as a
-   window's do (Tyler, 10 Nov 2026: "the outer of the card should be wired
-   too"). Only the ring is swapped, so the popover keeps its drop shadow. */
+   background comes from Styling → Modal and popover too, as a window's does
+   (Tyler, 10 Nov 2026: "the outer of the card should be wired too"). */
 [data-edit-popover] {
   background-color: var(--shell-modal-bg, var(--popover));
-  --tw-ring-shadow: 0 0 0 calc(var(--shell-modal-border-width, 1) * 1px)
-    var(
-      --shell-modal-border-color,
-      color-mix(in oklab, var(--foreground) 10%, transparent)
-    );
 }
 
 [data-slot="dialog-content"][data-variant="default"] {
@@ -970,10 +977,11 @@ body:has(
  */
 @layer components {
   [data-slot="panel-card"] {
-    background-color: var(
+    --panel-card-fill: var(
       --shell-panel-card-bg,
       color-mix(in oklab, var(--muted) 40%, transparent)
     );
+    background-color: var(--panel-card-fill);
     border-style: solid;
     border-width: calc(var(--shell-panel-card-border-width, 1) * 1px);
     border-color: var(--shell-panel-card-border-color, var(--border));
@@ -982,6 +990,13 @@ body:has(
     /* Edge to edge: past the panel's side space to its edges. Outside a
        panel that sets --panel-gutter it moves nothing. */
     margin-inline: calc(var(--panel-gutter, 0px) * var(--shell-panel-card-bleed, 0) * -1);
+  }
+
+  /* Folded, a card is the panel's own white, and grey again once it opens
+     (Tyler, 30 Dec 2026: "when collapsed, the bg is white. when uncollapsed,
+     it goes gray"). */
+  [data-slot="panel-card"][data-state="closed"] {
+    --panel-card-fill: var(--card);
   }
 
   /* The tile under a card's heading, where its rows sit, as a block's white
@@ -1003,8 +1018,10 @@ body:has(
   /* Lines around the heading: one above it and one below it, in their Line
      shade, or unset the Divider lines colour as every line inside a card
      is. The card's own
-     border is the line above while it has one, and a folded card has no line
-     below, so no line is ever drawn twice. */
+     border is the line above while it has one. A folded card keeps the line
+     below (Tyler, 30 Dec 2026: "when its collapsed. the top and bottom border
+     is missing"), less the card's own border and the line above the next card,
+     so no line is ever drawn twice. */
   [data-panel-card-heading] {
     border-style: solid;
     border-color: var(--shell-panel-card-heading-line-color, var(--border));
@@ -1012,7 +1029,15 @@ body:has(
       calc(var(--shell-panel-card-heading-line, 0) * 1px);
   }
   [data-slot="panel-card"][data-state="closed"] > [data-panel-card-heading] {
-    border-bottom-width: 0;
+    --line-below-already: var(--shell-panel-card-border-width, 1);
+    border-bottom-width: calc(
+      max(0, var(--shell-panel-card-heading-line, 0) - var(--line-below-already)) * 1px
+    );
+  }
+  [data-slot="panel-card"][data-state="closed"]:has(+ [data-slot="panel-card"]) > [data-panel-card-heading] {
+    --line-below-already: calc(
+      var(--shell-panel-card-border-width, 1) + var(--shell-panel-card-heading-line-top, 0)
+    );
   }
   /* The same lines on the blocks in a side panel, such as the Admin page's
      on the left (Tyler, 9 Dec 2026: "its not wired to the left panel").
@@ -1024,7 +1049,20 @@ body:has(
       calc(var(--shell-panel-card-heading-line, 0) * 1px);
   }
   [data-side-panel-body] [data-block-card][data-state="closed"] > [data-fold-heading] {
-    border-bottom-width: 0;
+    border-bottom-width: max(
+      0px,
+      var(--shell-panel-card-heading-line, 0) * 1px - var(--shell-block-border, 0px)
+    );
+  }
+  [data-side-panel-body]
+    .react-renderer:has(+ .react-renderer [data-block-card])
+    [data-block-card][data-state="closed"]
+    > [data-fold-heading] {
+    border-bottom-width: max(
+      0px,
+      (var(--shell-panel-card-heading-line, 0) - var(--shell-panel-block-heading-line-top, 0)) * 1px -
+        var(--shell-block-border, 0px)
+    );
   }
   /* One line under a side panel's header, never two (Tyler, 20 Dec 2026:
      "there's a double border here"). The first card or block sits right
@@ -1044,6 +1082,40 @@ body:has(
     > [data-slot="scroll-area"]:first-child
     [data-side-panel-body] {
     margin-top: -1px;
+  }
+  /* That one line is see-through and lies on the header's white, so against a
+     grey card it came out the card's own shade and vanished. An open card's grey
+     goes under it, as it is under every other heading's line. */
+  [data-slot="dashboard-card-header"]:not(.border-b-transparent) {
+    background-origin: border-box;
+  }
+  [data-slot="dashboard-card-header"]:not(.border-b-transparent):has(
+      + [data-slot="scroll-area"] [data-side-panel-body] [data-slot="panel-card"]:first-of-type:not([data-state="closed"])
+    ),
+  :has(
+      + [data-slot="scroll-area"] [data-side-panel-body] [data-slot="panel-card"]:first-of-type:not([data-state="closed"]),
+      + div > [data-slot="scroll-area"]:first-child [data-side-panel-body] [data-slot="panel-card"]:first-of-type:not([data-state="closed"])
+    )
+    > [data-slot="dashboard-card-header"]:not(.border-b-transparent) {
+    background-image: linear-gradient(
+      to top,
+      var(--shell-panel-card-bg, color-mix(in oklab, var(--muted) 40%, transparent)) 1px,
+      transparent 1px
+    );
+  }
+  [data-slot="dashboard-card-header"]:not(.border-b-transparent):has(
+      + [data-slot="scroll-area"] [data-side-panel-body] .react-renderer:first-child [data-block-card]
+    ),
+  :has(
+      + [data-slot="scroll-area"] [data-side-panel-body] .react-renderer:first-child [data-block-card],
+      + div > [data-slot="scroll-area"]:first-child [data-side-panel-body] .react-renderer:first-child [data-block-card]
+    )
+    > [data-slot="dashboard-card-header"]:not(.border-b-transparent) {
+    background-image: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--muted) var(--shell-block-shade, 50%), var(--card)) 1px,
+      transparent 1px
+    );
   }
   [data-panel-card-tile="whole"] {
     margin: var(--shell-panel-card-inset, 0px);
@@ -1084,8 +1156,7 @@ body:has(
 [data-side-panel-body] [data-slot="panel-card"]:first-of-type {
   background-color: color-mix(
     in oklab,
-    var(--shell-panel-card-bg, color-mix(in oklab, var(--muted) 40%, transparent))
-      var(--shell-panel-first-opacity, 100%),
+    var(--panel-card-fill) var(--shell-panel-first-opacity, 100%),
     transparent
   );
   backdrop-filter: blur(var(--shell-panel-first-blur, 0px));

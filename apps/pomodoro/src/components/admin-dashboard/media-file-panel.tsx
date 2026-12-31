@@ -1,42 +1,64 @@
-import * as React from "react"
 import {
+  CalendarIcon,
+  CircleAlertIcon,
+  ExternalLinkIcon,
+  FileIcon,
   FileQuestionIcon,
+  FolderIcon,
+  HardDriveIcon,
   ImageIcon,
-  InfoIcon,
+  MailIcon,
   SquareMousePointerIcon,
+  TextIcon,
   Trash2Icon,
+  UserIcon,
   VideoIcon,
 } from "lucide-react"
 
-import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { OrphanPreview } from "@/components/media/media-orphan-rows"
-import { PanelCard } from "@/components/shared/panel-card"
-import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { FieldLabel } from "@/components/ui/field-label"
-import { Input } from "@/components/ui/input"
-import type { AdminMediaItem, MediaOrphan } from "@/lib/api/media/admin-media"
+import { ActionQuestion } from "@/components/shared/action-question"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
+import { RecordFooter } from "@/components/shared/record-footer"
+import { getAdminMediaErrorMessage, type AdminMediaItem, type MediaOrphan } from "@/lib/api/media/admin-media"
 import { getMediaErrorMessage, updateMedia } from "@/lib/api/media/media"
 import { formatFileSize } from "@/lib/format/format-bytes"
-import { formatDate } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { problemLabel } from "@/lib/media/media-orphans"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-const HIDE_FILE = "Hide the file"
-const HIDE_ORPHAN = "Hide the orphan"
+/** What Delete asks, the same from the list and from the open file's footer. */
+export function deleteFilesQuestion(count: number) {
+  return {
+    title: `Delete ${count} ${plural(count, "file", "files")}?`,
+    description:
+      "Unused files are erased from storage and removed from their owner's library. A logo already used in email is kept so old inbox copies do not break.",
+    confirmLabel: `Delete ${plural(count, "file", "files")}`,
+  }
+}
+
+function deleteOrphansQuestion(count: number) {
+  return {
+    title: `Delete ${count} ${plural(count, "orphan", "orphans")}?`,
+    description:
+      "Files with no record in the database are erased from storage, and records whose file is missing are removed from the database. This cannot be undone.",
+    confirmLabel: `Delete ${plural(count, "orphan", "orphans")}`,
+  }
+}
 
 /**
  * The Media library's right panel: the file open (Tyler, 8 Nov 2026: a file
  * opens "on the right, like a person in Users"; the file window went). In
  * the CRM's one record frame, as the person is:
  *
- * - **Header:** the file's kind, its name and its owner, then the ⋮.
- * - **The ⋮** (`TabbedMenu`): Alt text, or Description for a video, saving
- *   when the box is left, on your own files only, since it is saved through
- *   the owner's own endpoint. Then Delete in red, which asks first. A logo
- *   already sent in email cannot be deleted, and says why.
- * - **Body:** the picture or video, then its details.
+ * - **Header:** the file's kind, its name and its owner.
+ * - **Body:** the picture or video, then Details. Alt text, or Description for
+ *   a video, is changed there on your own files only, since it is saved
+ *   through the owner's own endpoint.
+ * - **Footer:** Open in a new tab and Delete file. A logo already sent in
+ *   email cannot be deleted, and says why.
  */
 export function MediaFilePanel({
   item,
@@ -49,30 +71,30 @@ export function MediaFilePanel({
   /** A file opened by a link is being read on its own. */
   reading: boolean
   editable: boolean
-  onDelete: (item: AdminMediaItem) => void
+  /** Deletes it, once its question has been answered. */
+  onDelete: (item: AdminMediaItem) => Promise<void>
   onSaved: () => Promise<void>
 }) {
   if (!item) {
     return reading ? (
       // Nothing while it is read, never a loading circle.
-      <EmptyRecord title="File" icon={null} line="" loading hideLabel={HIDE_FILE} />
+      <EmptyRecord hideLabel="Hide the file" title="File" icon={null} line="" loading />
     ) : (
       <EmptyRecord
+        hideLabel="Hide the file"
         title="File"
         icon={<SquareMousePointerIcon aria-hidden />}
         line="Click a file to see it here."
-        hideLabel={HIDE_FILE}
       />
     )
   }
   const textLabel = item.file_type === "video" ? "Description" : "Alt text"
   return (
     <RecordFrame
+      hideLabel="Hide the file"
       avatar={item.file_type === "video" ? <VideoIcon /> : <ImageIcon />}
       title={item.original_name}
       line={item.owner_name}
-      hideLabel={HIDE_FILE}
-      actions={<FileMenu item={item} textLabel={textLabel} editable={editable} onDelete={onDelete} onSaved={onSaved} />}
       body={
         <>
           {item.file_type === "video" ? (
@@ -92,142 +114,81 @@ export function MediaFilePanel({
               className="max-h-80 w-full rounded-lg bg-muted object-contain"
             />
           )}
-          <PanelCard icon={<InfoIcon />} storageId="admin-media-file" title="Details">
-            <div className="grid gap-2">
-              <DetailRow label="Owner" value={item.owner_name} />
-              <DetailRow label="Owner's email" value={item.owner_email} />
-              <DetailRow label="Type" value={item.mime_type} />
-              <DetailRow label="Size" value={formatFileSize(item.file_size)} />
-              <DetailRow label="Added" value={formatDate(item.created_at)} />
-              <DetailRow label={textLabel} value={item.alt_text || "None"} />
-              <DetailRow label="Stored at" value={item.storage_path} wrap />
-            </div>
-          </PanelCard>
-          {item.email_protected_at ? (
-            <p className="text-sm text-muted-foreground">
-              This logo is kept because it appears in email already sent. Removing it would break those inbox copies.
-            </p>
-          ) : null}
+          <RecordDetails storageId="admin-media-file">
+            <PropertyRows>
+              {editable ? (
+                <PropertyTextRow
+                  icon={<TextIcon />}
+                  label={textLabel}
+                  value={item.alt_text ?? ""}
+                  placeholder="Optional"
+                  onCommit={(text) =>
+                    void updateMedia(item.id, text)
+                      .then(onSaved)
+                      .catch((error) => showErrorToast(getMediaErrorMessage(error)))
+                  }
+                />
+              ) : (
+                <PropertyFact
+                  icon={<TextIcon />}
+                  label={textLabel}
+                  value={item.alt_text || "None"}
+                  tone={item.alt_text ? "plain" : "empty"}
+                  tip={`Only the person who uploaded a file can change its ${textLabel.toLowerCase()}.`}
+                />
+              )}
+              <PropertyFact icon={<UserIcon />} label="Owner" value={item.owner_name} />
+              <PropertyFact icon={<MailIcon />} label="Email" value={item.owner_email} />
+              <PropertyFact icon={<FileIcon />} label="Type" value={item.mime_type} />
+              <PropertyFact icon={<HardDriveIcon />} label="Size" value={formatFileSize(item.file_size)} />
+              <PropertyFact icon={<CalendarIcon />} label="Added" value={<PropertyDate value={item.created_at} />} />
+              <PropertyFact icon={<FolderIcon />} label="Stored at" value={item.storage_path} />
+            </PropertyRows>
+          </RecordDetails>
         </>
+      }
+      footer={
+        <RecordFooter
+          kind="media-file"
+          defaults={["open", "delete"]}
+          label="More for this file"
+          actions={[
+            {
+              tick: "open",
+              label: "Open in a new tab",
+              short: "Open",
+              icon: ExternalLinkIcon,
+              act: () => void window.open(item.url, "_blank", "noreferrer"),
+            },
+            {
+              tick: "delete",
+              label: "Delete file",
+              short: "Delete",
+              icon: Trash2Icon,
+              destructive: true,
+              refusal: item.email_protected_at
+                ? "This logo appears in email already sent, so it must stay. Removing it would break those inbox copies."
+                : null,
+              view: (dropdown) => (
+                <ActionQuestion
+                  {...dropdown}
+                  {...deleteFilesQuestion(1)}
+                  describeError={getAdminMediaErrorMessage}
+                  work={() => onDelete(item)}
+                />
+              ),
+            },
+          ]}
+        />
       }
     />
   )
 }
 
-function FileMenu({
-  item,
-  textLabel,
-  editable,
-  onDelete,
-  onSaved,
-}: {
-  item: AdminMediaItem
-  textLabel: string
-  editable: boolean
-  onDelete: (item: AdminMediaItem) => void
-  onSaved: () => Promise<void>
-}) {
-  const [open, setOpen] = React.useState(false)
-  const kept = Boolean(item.email_protected_at)
-  return (
-    <TabbedMenu
-      label="File menu"
-      align="end"
-      width="20.4rem"
-      open={open}
-      onOpenChange={setOpen}
-      tabs={[
-        {
-          value: "general",
-          label: "General",
-          content: (
-            <div className="grid gap-4 p-3">
-              <PickGroup
-                title="File"
-                after={
-                  editable ? null : (
-                    <p className="px-0.5 text-xs text-muted-foreground">
-                      Only the person who uploaded a file can change its {textLabel.toLowerCase()}.
-                    </p>
-                  )
-                }
-              >
-                {editable ? (
-                  <PickRow label={textLabel} value={item.alt_text || "None"} empty={!item.alt_text}>
-                    <TextBox
-                      label={textLabel}
-                      saved={item.alt_text ?? ""}
-                      onSave={async (text) => {
-                        try {
-                          await updateMedia(item.id, text)
-                          await onSaved()
-                        } catch (error) {
-                          showErrorToast(getMediaErrorMessage(error))
-                        }
-                      }}
-                    />
-                  </PickRow>
-                ) : (
-                  <PickRow label={textLabel} value={item.alt_text || "None"} empty={!item.alt_text} disabled>
-                    {null}
-                  </PickRow>
-                )}
-              </PickGroup>
-              <div className="grid gap-1 border-t pt-3">
-                <MenuActionRow
-                  icon={<Trash2Icon />}
-                  destructive
-                  disabled={kept}
-                  onClick={() => {
-                    setOpen(false)
-                    onDelete(item)
-                  }}
-                >
-                  Delete file
-                </MenuActionRow>
-                {kept ? (
-                  <p className="px-2 text-xs text-muted-foreground">
-                    This logo appears in email already sent, so it must stay.
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          ),
-        },
-      ]}
-    />
-  )
-}
-
-/** The alt text or description, saved when the box is left or Enter is pressed. */
-function TextBox({ label, saved, onSave }: { label: string; saved: string; onSave: (text: string) => Promise<void> }) {
-  const [text, setText] = React.useState(saved)
-  const commit = () => {
-    if (text.trim() === saved) return
-    void onSave(text.trim())
-  }
-  return (
-    <div className="grid gap-2">
-      <FieldLabel htmlFor="admin-media-alt-text">{label}</FieldLabel>
-      <Input
-        id="admin-media-alt-text"
-        value={text}
-        placeholder="Optional"
-        autoFocus
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur()
-        }}
-      />
-    </div>
-  )
-}
-
 /**
  * An orphan on the right: a file in storage that nothing points at, or a
- * record whose file has gone. There is nothing to change on one, so its ⋮
- * holds Delete alone.
+ * record whose file has gone. There is nothing to change on one, so its
+ * footer holds Delete alone.
  */
 export function OrphanPanel({
   orphan,
@@ -236,100 +197,78 @@ export function OrphanPanel({
 }: {
   orphan: MediaOrphan | null
   scanning: boolean
-  onDelete: (orphan: MediaOrphan) => void
+  /** Deletes it, once its question has been answered. */
+  onDelete: (orphan: MediaOrphan) => Promise<void>
 }) {
   if (!orphan) {
     return scanning ? (
-      <EmptyRecord title="Orphan" icon={null} line="" loading hideLabel={HIDE_ORPHAN} />
+      <EmptyRecord hideLabel="Hide the orphan" title="Orphan" icon={null} line="" loading />
     ) : (
       <EmptyRecord
+        hideLabel="Hide the orphan"
         title="Orphan"
         icon={<FileQuestionIcon aria-hidden />}
         line="Nothing orphaned to show."
-        hideLabel={HIDE_ORPHAN}
       />
     )
   }
   return (
     <RecordFrame
+      hideLabel="Hide the orphan"
       avatar={<FileQuestionIcon />}
       title={orphan.name}
       line={problemLabel(orphan.kind)}
-      hideLabel={HIDE_ORPHAN}
-      actions={<OrphanMenu orphan={orphan} onDelete={onDelete} />}
       body={
         <>
           <OrphanPreview row={orphan} className="h-56 w-full rounded-lg border bg-muted" />
-          <p className="text-sm text-muted-foreground">
-            {orphan.kind === "unlinked_object"
-              ? "This file sits in storage but nothing in the database points at it, so it is costing money for nothing."
-              : "The database still lists this file, but it is no longer in storage."}
-          </p>
-          <PanelCard icon={<InfoIcon />} storageId="admin-media-orphan" title="Details">
-            <div className="grid gap-2">
-              <DetailRow label="Problem" value={problemLabel(orphan.kind)} />
-              <DetailRow label="Size" value={formatFileSize(orphan.bytes)} />
-              <DetailRow label="Uploaded by" value={orphan.ownerName ?? "Unknown"} />
-              <DetailRow label="Uploaded" value={orphan.createdAt ? formatDate(orphan.createdAt) : "Not known"} />
-              <DetailRow label="Stored at" value={orphan.storagePath} wrap />
-            </div>
-          </PanelCard>
+          <RecordDetails storageId="admin-media-orphan">
+            <PropertyRows>
+              <PropertyFact
+                icon={<CircleAlertIcon />}
+                label="Problem"
+                value={problemLabel(orphan.kind)}
+                tip={
+                  orphan.kind === "unlinked_object"
+                    ? "This file sits in storage but nothing in the database points at it, so it is costing money for nothing."
+                    : "The database still lists this file, but it is no longer in storage."
+                }
+              />
+              <PropertyFact icon={<HardDriveIcon />} label="Size" value={formatFileSize(orphan.bytes)} />
+              <PropertyFact icon={<UserIcon />} label="Uploaded by" value={orphan.ownerName ?? "Unknown"} />
+              <PropertyFact
+                icon={<CalendarIcon />}
+                label="Uploaded"
+                value={orphan.createdAt ? <PropertyDate value={orphan.createdAt} /> : "Not known"}
+              />
+              <PropertyFact icon={<FolderIcon />} label="Stored at" value={orphan.storagePath} />
+            </PropertyRows>
+          </RecordDetails>
         </>
       }
+      footer={
+        <RecordFooter
+          kind="media-orphan"
+          defaults={["delete"]}
+          label="More for this orphan"
+          actions={[
+            {
+              tick: "delete",
+              label: "Delete orphan",
+              short: "Delete",
+              icon: Trash2Icon,
+              destructive: true,
+              view: (dropdown) => (
+                <ActionQuestion
+                  {...dropdown}
+                  {...deleteOrphansQuestion(1)}
+                  describeError={getAdminMediaErrorMessage}
+                  work={() => onDelete(orphan)}
+                />
+              ),
+            },
+          ]}
+        />
+      }
     />
-  )
-}
-
-function OrphanMenu({ orphan, onDelete }: { orphan: MediaOrphan; onDelete: (orphan: MediaOrphan) => void }) {
-  const [open, setOpen] = React.useState(false)
-  return (
-    <TabbedMenu
-      label="Orphan menu"
-      align="end"
-      width="20.4rem"
-      open={open}
-      onOpenChange={setOpen}
-      tabs={[
-        {
-          value: "general",
-          label: "General",
-          content: (
-            <div className="grid gap-1 p-3">
-              <MenuActionRow
-                icon={<Trash2Icon />}
-                destructive
-                onClick={() => {
-                  setOpen(false)
-                  onDelete(orphan)
-                }}
-              >
-                Delete orphan
-              </MenuActionRow>
-            </div>
-          ),
-        },
-      ]}
-    />
-  )
-}
-
-/**
- * A name and its value, as the person panel draws them. A storage key wraps,
- * because it is only useful read in full.
- */
-function DetailRow({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
-      <span className="min-w-0 text-sm text-muted-foreground">{label}</span>
-      <span
-        className={
-          wrap
-            ? "min-w-0 max-w-full text-right text-sm font-medium break-all"
-            : "ml-auto min-w-0 max-w-full truncate text-right text-sm font-medium"
-        }
-      >
-        {value}
-      </span>
-    </div>
   )
 }

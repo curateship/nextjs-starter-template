@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useRouter: () => ({ invalidate: vi.fn() }),
+  getRouteApi: () => ({ useLoaderData: () => ({}) }),
 }))
 // The narrow layout, so the test drives Tabs rather than a resizable panel
 // group measuring a window jsdom does not have. The panels themselves are the
@@ -476,7 +477,7 @@ describe("FrontPageEditor", () => {
     expect(name()).toBeNull()
 
     const close = document.querySelector(
-      'button[aria-label="Close the block\'s settings"]'
+      'button[aria-label="Back to the page\'s settings"]'
     )
     if (!close) throw new Error("the way out of the panel was not drawn")
     await act(async () => click(close))
@@ -506,7 +507,7 @@ describe("FrontPageEditor", () => {
     expect(names).not.toContain("Cancel")
 
     const close = document.querySelector(
-      'button[aria-label="Close the block\'s settings"]'
+      'button[aria-label="Back to the page\'s settings"]'
     )
     if (!close) throw new Error("the way out of the panel was not drawn")
     await act(async () => click(close))

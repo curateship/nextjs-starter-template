@@ -113,8 +113,8 @@ const nothingReported: ReadonlyMap<string, boolean> = new Map()
  * A record's own collapse-all: wrap the record in it and put
  * `RecordCollapseAllButton` in the header, before the button that hides the
  * panel (Tyler, 30 Dec 2026: "replace it with this collapse and uncollapse all
- * toggles", of an icon that showed and hid Details). Every `PanelCard` and `PropertyGroup` in it says
- * whether they are open, so the button always does something: it shuts them
+ * toggles", of an icon that showed and hid Details). Every `PanelCard` in it says
+ * whether it is open, so the button always does something: it shuts them
  * while any is open, and opens them all once none is.
  */
 export function RecordCollapseAll({ children }: { children: React.ReactNode }) {

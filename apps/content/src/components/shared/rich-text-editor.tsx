@@ -35,7 +35,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -187,23 +186,18 @@ function ImageButton({ editor }: { editor: Editor }) {
   const [replacing, setReplacing] = React.useState(false)
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Image"
-            onClick={() => {
-              setReplacing(editor.isActive("image"))
-              setOpen(true)
-            }}
-          >
-            <ImageIcon className="size-3.5" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Image</TooltipContent>
-      </Tooltip>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Image"
+        onClick={() => {
+          setReplacing(editor.isActive("image"))
+          setOpen(true)
+        }}
+      >
+        <ImageIcon className="size-3.5" />
+      </Button>
       <MediaPicker
         open={open}
         onOpenChange={setOpen}

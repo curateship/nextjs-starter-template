@@ -3,6 +3,7 @@ import type * as React from "react"
 import { Chip } from "@/components/crm/crm-table"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
+import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { cn } from "@/lib/utils"
 
 /**
@@ -61,7 +62,7 @@ export function MenuActionRow({
       variant="ghost"
       disabled={disabled}
       className={cn(
-        "w-full justify-start gap-2 px-2 font-normal [&_svg]:size-4",
+        dropdownAction,
         destructive && "text-destructive hover:text-destructive"
       )}
       onClick={onClick}

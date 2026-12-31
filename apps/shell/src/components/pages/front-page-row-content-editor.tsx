@@ -1,10 +1,10 @@
 import type { ReactNode } from "react"
 import {
+  PanelTopIcon,
   PlusIcon,
   Trash2Icon,
 } from "lucide-react"
 
-import { FieldSection } from "@/components/shared/record-details"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { SettingsSliderRow } from "@/components/settings/settings-slider-row"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { createShellId } from "@/components/settings/nav-editor-shared"
+import { PanelCard } from "@/components/shared/panel-card"
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
 import {
   DEFAULT_FRONT_PAGE_DIVIDER_SPACE,
@@ -270,13 +271,14 @@ function EditorCard({
   children: ReactNode
 }) {
   return (
-    <FieldSection
+    <PanelCard
+      icon={<PanelTopIcon />}
       storageId={storageId}
       title={title}
       tip={description}
     >
       {children}
-    </FieldSection>
+    </PanelCard>
   )
 }
 

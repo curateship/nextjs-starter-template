@@ -37,10 +37,8 @@ import { CRM_SECTIONS_NODE } from "@/lib/crm/crm-page"
 import { SYSTEM_EMAIL_KINDS } from "@/lib/system-emails/kinds"
 import { CRM_TAB_LABELS, CRM_TABS, type CrmTab } from "@/lib/crm/crm-search"
 import { formatDate } from "@/lib/format/format-time"
-import { dotsMenuLook } from "@/lib/layout/dots-menu-look"
 import { orderSections } from "@/lib/layout/styling-values"
 import { plural } from "@/lib/format/plural"
-import { cn } from "@/lib/utils"
 
 /**
  * The CRM's own "/" blocks on its left page (the Admin 3 panel design,
@@ -133,7 +131,7 @@ function RowMenu({
           <EllipsisVerticalIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className={cn(dotsMenuLook, "w-max min-w-40")}>
+      <DropdownMenuContent align="end" className={"w-max min-w-40"}>
         {items.map((item) => (
           <DropdownMenuItem
             key={item.label}

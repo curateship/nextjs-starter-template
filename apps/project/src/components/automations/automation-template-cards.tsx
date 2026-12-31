@@ -5,18 +5,7 @@ import { PencilIcon, RotateCcwIcon } from "lucide-react"
 import { AUTOMATION_TEMPLATE_ICONS } from "@/components/automations/automation-template-icons"
 import { EmptyRow } from "@/components/shared/feed-card"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
+import { FormDropdown, QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -149,29 +138,21 @@ export function AutomationTemplateCards({
         ) : null}
       </div>
 
-      <FormDialog
+      <FormDropdown
         open={detailsTarget !== null}
+        title="Template details"
+        tip="These words appear in the New automation picker."
         dirty={
           Boolean(detailsTarget) &&
           (name !== detailsTarget?.name ||
             description !== detailsTarget?.description)
         }
         busy={saving}
+        submitLabel="Save changes"
+        onSubmit={() => void saveDetails()}
         onClose={closeDetails}
       >
-        {(requestClose) => (
-          <DialogContent variant="admin" className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Template details</DialogTitle>
-              <DialogDescription>
-                These words appear in the New automation picker.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogBody>
-              <Card size="sm">
-                <CardContent className="grid gap-4">
-                  {/* A column the panel's own width, as the node cards have. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
                     <Label htmlFor="automation-template-name">Name</Label>
                     <Input
                       id="automation-template-name"
@@ -184,8 +165,7 @@ export function AutomationTemplateCards({
                       onChange={(event) => setName(event.target.value)}
                     />
                   </div>
-                  {/* A column the panel's own width, as the node cards have. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
                     <Label htmlFor="automation-template-description">
                       Description
                     </Label>
@@ -202,31 +182,9 @@ export function AutomationTemplateCards({
                       onChange={(event) => setDescription(event.target.value)}
                     />
                   </div>
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={requestClose}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                disabled={saving}
-                onClick={() => void saveDetails()}
-              >
-                Save changes
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </FormDialog>
+                      </FormDropdown>
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={resetTarget !== null}
         onOpenChange={(open) => {
           if (!open) setResetTarget(null)

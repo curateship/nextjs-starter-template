@@ -3,11 +3,6 @@ import { PauseIcon, PlayIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
-import {
   cancelUpload,
   pauseUpload,
   resumeUpload,
@@ -86,36 +81,26 @@ function UploadRow({ upload }: { upload: QueuedUpload }) {
             video whose pieces are being joined. */}
         {upload.pausable && !upload.finishing ? (
           <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={upload.paused ? `Resume ${upload.name}` : `Pause ${upload.name}`}
-                  onClick={() =>
-                    upload.paused ? resumeUpload(upload.id) : pauseUpload(upload.id)
-                  }
-                >
-                  {upload.paused ? <PlayIcon /> : <PauseIcon />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{upload.paused ? "Resume" : "Pause"}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Cancel ${upload.name}`}
-                  onClick={() => cancelUpload(upload.id)}
-                >
-                  <XIcon />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Cancel upload</TooltipContent>
-            </Tooltip>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={upload.paused ? `Resume ${upload.name}` : `Pause ${upload.name}`}
+              onClick={() =>
+                upload.paused ? resumeUpload(upload.id) : pauseUpload(upload.id)
+              }
+            >
+              {upload.paused ? <PlayIcon /> : <PauseIcon />}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Cancel ${upload.name}`}
+              onClick={() => cancelUpload(upload.id)}
+            >
+              <XIcon />
+            </Button>
           </>
         ) : null}
       </div>

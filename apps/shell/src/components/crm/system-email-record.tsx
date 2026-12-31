@@ -5,7 +5,8 @@ import { EmailDetails, FromNameRow } from "@/components/crm/email-details"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ActionQuestion } from "@/components/shared/action-question"
-import { PropertyFact, PropertyGroup } from "@/components/shared/property-rows"
+import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyFact } from "@/components/shared/property-rows"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { SystemEmailSends } from "@/components/system-emails/system-email-sends-panel"
 import {
@@ -197,9 +198,9 @@ function OpenSystemEmail({
                 </>
               }
             >
-              <PropertyGroup storageId="crm-system-email-sends" title="Sends" startShut>
+              <PanelCard icon={<SendIcon />} storageId="crm-system-email-sends" title="Sends" startShut>
                 <SystemEmailSends kind={initial.kind} refreshToken={sendsVersion} />
-              </PropertyGroup>
+              </PanelCard>
             </EmailDetails>
           }
         />

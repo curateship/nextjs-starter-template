@@ -109,7 +109,7 @@ export function PickMenuRow({
       <DropdownMenuTrigger asChild disabled={look.disabled}>
         <RowButton {...look} open={open} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" collisionPadding={16} className="max-h-[min(60vh,24rem)] min-w-48">
+      <DropdownMenuContent align="end" collisionPadding={16} className={"max-h-[min(60vh,24rem)] min-w-48"}>
         {options.map((option) => (
           <DropdownMenuItem key={option.value} onSelect={() => option.value !== selected && onPick(option.value)}>
             {option.label}

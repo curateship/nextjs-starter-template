@@ -1,39 +1,30 @@
 import * as React from "react"
-import { SendIcon } from "lucide-react"
 
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
-import { EmptyRow } from "@/components/shared/feed-card"
 import { LoadMoreButton } from "@/components/shared/load-more-button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { InlineError } from "@/components/ui/inline-error"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   getSystemEmailErrorMessage,
   loadSystemEmailSends,
   type SystemEmailSendItem,
 } from "@/lib/api/email/system-emails"
-import {
-  SYSTEM_EMAIL_META,
-  type SystemEmailKind,
-} from "@/lib/system-emails/kinds"
-import { formatDateTime } from "@/lib/format/format-time"
+import type { SystemEmailKind } from "@/lib/system-emails/kinds"
+import { formatDateTime, formatRecentDay } from "@/lib/format/format-time"
 import { cn } from "@/lib/utils"
 
 const PAGE_SIZE = 25
 
 /**
- * The bottom panel: who has actually been sent this email.
+ * Who has actually been sent one of the app's own emails, newest first, for
+ * the Sends group of its Details. It is read when it is first drawn, so a
+ * folded group reads nothing.
  *
  * There is no progress bar and no pause button, because nobody sends one of
- * these — the app does, whenever somebody registers or forgets a password. So
- * the only question worth answering is "did it go out, and to whom", and that
- * is the whole panel.
- *
- * What has to survive the panel being dragged shut lives in the header strip,
- * since that header is all that is left on screen when it is collapsed.
+ * these: the app does, whenever somebody registers or forgets a password. So
+ * the only question worth answering is "did it go out, and to whom".
  */
-export function SystemEmailSendsPanel({
+export function SystemEmailSends({
   kind,
   /** Bumped after a test send, which is what brings the new row into the list. */
   refreshToken,
@@ -48,7 +39,6 @@ export function SystemEmailSendsPanel({
   const [reloads, setReloads] = React.useState(0)
   const [loadedRequest, setLoadedRequest] = React.useState<string | null>(null)
 
-  const meta = SYSTEM_EMAIL_META[kind]
   const requestKey = `${kind}:${refreshToken}:${reloads}`
   const loading = loadedRequest !== requestKey
   const visibleError = loadedRequest === requestKey ? error : null
@@ -92,113 +82,53 @@ export function SystemEmailSendsPanel({
     }
   }
 
-  const failed = sends.filter((send) => send.status === "failed").length
-  const summary = loading
-    ? "Looking…"
-    : sends.length === 0
-      ? "Nothing has gone out yet"
-      : `Last ${sends.length} shown` +
-        (failed > 0 ? ` · ${failed} did not go through` : "")
-
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <DashboardCardTitleHeader
-        icon={<SendIcon className="size-4" />}
-        title="Recent sends"
-        meta={summary}
-      />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      {visibleError ? (
+        <ErrorRow
+          message={visibleError}
+          onRetry={() => {
+            setError(null)
+            setReloads((count) => count + 1)
+          }}
+        />
+      ) : null}
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-3 p-3">
-          {visibleError ? (
-            <ErrorRow
-              message={visibleError}
-              onRetry={() => {
-                setError(null)
-                setReloads((count) => count + 1)
-              }}
-            />
-          ) : null}
+      {loading && sends.length === 0 ? (
+        <LoadingRow label="Loading recent sends…" />
+      ) : !visibleError && sends.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nobody has been sent this yet.</p>
+      ) : null}
 
-          <div className="grid gap-1.5">
-            <p className="text-sm text-muted-foreground">{meta.whenSent}</p>
-            {meta.tokens.length > 0 ? (
-              <p className="text-sm text-muted-foreground">
-                You can drop{" "}
-                {meta.tokens.map((token, index) => (
-                  <React.Fragment key={token.token}>
-                    {index > 0
-                      ? index === meta.tokens.length - 1
-                        ? " and "
-                        : ", "
-                      : null}
-                    <code
-                      className="rounded bg-muted px-1 py-0.5 text-xs"
-                      title={token.description}
-                    >
-                      {token.token}
-                    </code>
-                  </React.Fragment>
-                ))}{" "}
-                into the words, and they are filled in for each person.
-              </p>
-            ) : null}
-          </div>
-
-          {loading && sends.length === 0 ? (
-            <LoadingRow label="Loading recent sends…" />
-          ) : !visibleError && sends.length === 0 ? (
-            <EmptyRow>
-              Nobody has been sent this yet. Every one that goes out from now on
-              shows up here.
-            </EmptyRow>
-          ) : null}
-
-          {sends.length > 0 ? (
-            <div className="grid gap-1">
-              {sends.map((send) => (
-                <div
-                  key={send.id}
-                  className="grid gap-0.5 rounded-md border px-2 py-1.5 text-sm"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "size-1.5 shrink-0 rounded-full",
-                        send.status === "sent"
-                          ? "bg-emerald-500 dark:bg-emerald-400"
-                          : "bg-destructive"
-                      )}
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1 truncate">
-                      {send.toEmail}
-                    </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {formatDateTime(send.created_at)}
-                    </span>
-                  </div>
-                  {/* The time still shows on a failure. "It did not work" is
-                      only half the answer; "at 2pm, and here is why" is the
-                      other half. */}
-                  {send.status === "failed" ? (
-                    <InlineError className="pl-3.5">
-                      {send.error ?? "Did not go through"}
-                    </InlineError>
-                  ) : null}
-                </div>
-              ))}
-              {hasMore ? (
-                <LoadMoreButton
-                  className="mt-1 justify-self-start"
-                  loading={loadingMore}
-                  onClick={() => void loadMore()}
+      {sends.length > 0 ? (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+          {sends.map((send) => (
+            <li key={send.id} className="grid grid-cols-[minmax(0,1fr)] gap-0.5 text-sm">
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    send.status === "sent" ? "bg-emerald-500 dark:bg-emerald-400" : "bg-destructive"
+                  )}
+                  aria-hidden
                 />
+                <span className="min-w-0 flex-1 truncate">{send.toEmail}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatRecentDay(send.created_at)}</span>
+              </div>
+              {/* The time still shows on a failure. "It did not work" is only
+                  half the answer; "at 2pm, and here is why" is the other half. */}
+              {send.status === "failed" ? (
+                <InlineError className="pl-3.5">
+                  {formatDateTime(send.created_at)}: {send.error ?? "Did not go through"}
+                </InlineError>
               ) : null}
-            </div>
-          ) : null}
-        </div>
-      </ScrollArea>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {hasMore ? (
+        <LoadMoreButton className="justify-self-start" loading={loadingMore} onClick={() => void loadMore()} />
+      ) : null}
     </div>
   )
 }

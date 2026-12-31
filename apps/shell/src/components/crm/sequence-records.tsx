@@ -15,6 +15,7 @@ import {
   SendIcon,
   Trash2Icon,
   TypeIcon,
+  ZapIcon,
 } from "lucide-react"
 import { Link } from "@tanstack/react-router"
 
@@ -31,7 +32,8 @@ import { PropertyBoxRow, PropertyDate, PropertyFact, PropertyRows } from "@/comp
 import { PropertyTextRow } from "@/components/shared/property-text-row"
 import { RecordFooter, type ActionView } from "@/components/shared/record-footer"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
-import { RecordDetails, RecordSection } from "@/components/shared/record-details"
+import { PanelCard } from "@/components/shared/panel-card"
+import { RecordDetails } from "@/components/shared/record-details"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -389,7 +391,8 @@ export function SequenceRecord({
             </PropertyRows>
           </RecordDetails>
           <SequenceStatsCard stats={stats} error={statsError} onRetry={reloadStats} />
-          <RecordSection
+          <PanelCard
+            icon={<MailIcon />}
             storageId="crm-sequence-emails"
             title="Emails"
             meta={steps.emails.length}
@@ -418,8 +421,8 @@ export function SequenceRecord({
                 />
               ))}
             </ol>
-          </RecordSection>
-          <RecordSection storageId="crm-sequence-used-by" title="Used by" meta={sequence.used_by.length}>
+          </PanelCard>
+          <PanelCard icon={<ZapIcon />} storageId="crm-sequence-used-by" title="Used by" meta={sequence.used_by.length}>
             {sequence.used_by.length ? (
               <ul className="-mx-1 grid">
                 {sequence.used_by.map((flow) => (
@@ -440,7 +443,7 @@ export function SequenceRecord({
                 No automation sends this yet. Add a Send sequence step to one in Automations.
               </p>
             )}
-          </RecordSection>
+          </PanelCard>
         </>
       }
       footer={

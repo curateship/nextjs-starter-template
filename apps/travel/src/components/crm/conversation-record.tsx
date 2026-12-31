@@ -26,14 +26,15 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * half that matters, and a close that then fails is said out loud rather
  * than folded into one message: "nothing worked" when the address is in fact
  * blocked would send somebody to Settings looking for a row that is there.
- * `onDone` runs after either outcome, to draw the change.
+ * `onDone` runs after either outcome, to draw the change. Answers whether the
+ * address was blocked.
  */
 export async function blockAndCloseThread(threadId: string, address: string, onDone: () => void) {
   try {
     await blockAddress(address, "Blocked from the conversation")
   } catch (error) {
     showErrorToast(getBlockedSenderErrorMessage(error))
-    return
+    return false
   }
 
   try {
@@ -41,10 +42,11 @@ export async function blockAndCloseThread(threadId: string, address: string, onD
   } catch {
     showErrorToast(`Mail from ${address} is blocked, but this conversation did not close. Click Close to shut it.`)
     onDone()
-    return
+    return true
   }
 
   onDone()
+  return true
 }
 
 /**
@@ -174,8 +176,8 @@ export function ConversationRecord({
 
   const blockSender = async () => {
     const address = lead?.lead.email ?? fallbackEmail
-    if (!conversation || !address) return
-    await blockAndCloseThread(conversation.id, address, reloadBoth)
+    if (!conversation || !address) return false
+    return blockAndCloseThread(conversation.id, address, reloadBoth)
   }
 
   const refetchBody = async (messageId: string) => {

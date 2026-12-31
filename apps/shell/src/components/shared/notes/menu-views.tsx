@@ -67,7 +67,7 @@ export function MenuBand({
 }
 
 /** The rest of a heading's line, with its arrow at the end: the mouse's way to fold it, and never a second stop for the keyboard. */
-export function FoldArrow({ open }: { open: boolean }) {
+function FoldArrow({ open }: { open: boolean }) {
   return (
     <CollapsibleTrigger asChild>
       <button type="button" tabIndex={-1} aria-hidden className="flex min-h-8 flex-1 cursor-pointer items-center justify-end text-muted-foreground">

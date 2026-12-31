@@ -1,4 +1,5 @@
 import { SlidersHorizontalIcon } from "lucide-react"
+
 import { Link } from "@tanstack/react-router"
 
 import {
@@ -55,7 +56,7 @@ export default function AiStepFields({
     onChange({ ...node, settings: { ...node.settings, ...settings } })
 
   return (
-    <InspectorCard icon={<SlidersHorizontalIcon />} title="Settings">
+    <InspectorCard icon={<SlidersHorizontalIcon />} title="Details">
       <div className="grid gap-1.5">
         <FieldLabel
           htmlFor={`ai-step-${node.id}-provider`}

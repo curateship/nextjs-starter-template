@@ -2,6 +2,8 @@ import * as React from "react"
 import { LockIcon, LockOpenIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { MediaPicker } from "@/components/media/media-picker"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import { MenuViewRow } from "@/components/shared/notes/menu-views"
 import { CoverSky } from "@/components/shared/notes/cover-sky"
 import { PickRow } from "@/components/shared/notes/pick-rows"
 import { MenuFooterButton } from "@/components/shared/notes/tabbed-menu"
@@ -77,8 +79,36 @@ export type PageCover = {
  * Every pick saves at once, as every row in a tabbed menu does.
  */
 export function CoverRow({ cover }: { cover: PageCover }) {
+  return (
+    <PickRow label="Cover photo" value={coverWords(cover)} empty={cover.url === null} disabled={cover.busy}>
+      <CoverTiles cover={cover} />
+    </PickRow>
+  )
+}
+
+/** The same row in a flat ⋮: its tiles open in the same box, under a back arrow. */
+export function CoverViewRow({ cover }: { cover: PageCover }) {
+  return (
+    <MenuViewRow
+      id="cover"
+      label="Cover photo"
+      value={coverWords(cover)}
+      empty={cover.url === null}
+      view={(leave) => (
+        <DropdownView title="Cover photo" onLeave={leave}>
+          <CoverTiles cover={cover} />
+        </DropdownView>
+      )}
+    />
+  )
+}
+
+function coverWords(cover: PageCover) {
+  return cover.url === null ? "None" : cover.url === SKY_COVER ? "Sky" : "Picture"
+}
+
+function CoverTiles({ cover }: { cover: PageCover }) {
   const [picking, setPicking] = React.useState(false)
-  const value = cover.url === null ? "None" : cover.url === SKY_COVER ? "Sky" : "Picture"
   // A picture set as the cover before pages kept their pictures is the
   // list's first tile, so it can be picked again after trying the sky.
   const kept =
@@ -96,7 +126,7 @@ export function CoverRow({ cover }: { cover: PageCover }) {
     cover.set({ url: cover.url === url ? null : cover.url, images: kept.filter((image) => image !== url) })
   const full = kept.length >= MAX_COVER_IMAGES
   return (
-    <PickRow label="Cover photo" value={value} empty={cover.url === null} disabled={cover.busy}>
+    <>
       <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Cover photo">
         <CoverTile label="None" picked={cover.url === null} disabled={cover.busy} onPick={() => pick(null)}>
           <span className="text-xs text-muted-foreground">None</span>
@@ -150,7 +180,7 @@ export function CoverRow({ cover }: { cover: PageCover }) {
           add(url)
         }}
       />
-    </PickRow>
+    </>
   )
 }
 

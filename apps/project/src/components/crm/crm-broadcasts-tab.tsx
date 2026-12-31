@@ -9,17 +9,18 @@ import {
   TemplateRecord,
 } from "@/components/crm/broadcast-records"
 import { useBroadcastForm } from "@/components/crm/crm-add-forms"
+import { deleteBroadcastsQuestion, deleteTemplatesQuestion } from "@/components/crm/delete-questions"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmGroupRow, CrmTable, CrmTableRow, Dot, DOT, MainCell, useFolds } from "@/components/crm/crm-table"
 import { TableCell } from "@/components/ui/table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { LoadMoreButton } from "@/components/shared/load-more-button"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { ViewMenu, type ViewChoice } from "@/components/shared/view-menu"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -40,10 +41,8 @@ import type { BroadcastBlockDefaults } from "@/lib/broadcasts/blocks"
 import type { CrmBroadcastSearch, CrmBroadcastView, CrmSearch } from "@/lib/crm/crm-search"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { plural } from "@/lib/format/plural"
-import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -139,10 +138,8 @@ export function CrmBroadcastsTab({
   useClearSelectionOnListChange(selection.setSelected, `${view}|${query}`)
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [deleteTargets, setDeleteTargets] = React.useState<BroadcastListItem[] | null>(null)
-  const closingDeleteTargets = useLastValue(deleteTargets)
   const [runDelete, deleting] = useAsyncAction(getBroadcastErrorMessage)
   const [templateDelete, setTemplateDelete] = React.useState<BroadcastTemplateItem[] | null>(null)
-  const closingTemplateDelete = useLastValue(templateDelete)
   const [runTemplateDelete, deletingTemplates] = useAsyncAction(getBroadcastErrorMessage)
 
   // New broadcast, held here so a template can open it with itself picked.
@@ -193,6 +190,23 @@ export function CrmBroadcastsTab({
     } catch (error) {
       showErrorToast(getBroadcastErrorMessage(error))
     }
+  }
+
+  const removeBroadcasts = async (targets: BroadcastListItem[]) => {
+    await deleteBroadcasts(targets.map((item) => item.id))
+    setDeleteTargets(null)
+    selection.clear()
+    // The list first, then letting go of the open one, for the same
+    // reason as `copy`: the other way round the row stayed on screen.
+    await refresh()
+    if (openId && targets.some((item) => item.id === openId)) setListSearch({ open: undefined })
+  }
+  const removeTemplates = async (targets: BroadcastTemplateItem[]) => {
+    await deleteBroadcastTemplates(targets.map((template) => template.id))
+    setTemplateDelete(null)
+    selection.clear()
+    await refresh()
+    if (openId && targets.some((template) => template.id === openId)) setListSearch({ open: undefined })
   }
 
   const pills: ViewChoice[] = [
@@ -463,11 +477,11 @@ export function CrmBroadcastsTab({
         myAddress={myAddress}
         onChanged={() => void refresh()}
         onUse={() => startFrom(openTemplate)}
-        onDelete={() => setTemplateDelete([openTemplate])}
+        onDelete={() => removeTemplates([openTemplate])}
         onMakeDefault={(isDefault) => makeDefault(openTemplate, isDefault)}
       />
     ) : (
-      <EmptyRecord title="Template" icon={<LayoutTemplateIcon aria-hidden />} line="Click a template to see it here." hideLabel="Hide the template" />
+      <EmptyRecord hideLabel="Hide the template" title="Template" icon={<LayoutTemplateIcon aria-hidden />} line="Click a template to see it here." />
     )
   ) : openId ? (
     <BroadcastRecord
@@ -479,14 +493,14 @@ export function CrmBroadcastsTab({
       templates={() => loadBroadcastTemplates().then((read) => read.templates)}
       onListChanged={() => void refresh()}
       onCopy={(broadcastId) => void copy(broadcastId)}
-      onDelete={(item) => setDeleteTargets([item])}
+      onDelete={(item) => removeBroadcasts([item])}
     />
   ) : (
     <EmptyRecord
+      hideLabel="Hide the broadcast"
       title="Broadcast"
       icon={<MailIcon aria-hidden />}
       line={broadcasts.length ? "Click a broadcast to write it here." : "Nothing here yet."}
-      hideLabel="Hide the broadcast"
     />
   )
 
@@ -499,60 +513,28 @@ export function CrmBroadcastsTab({
     right: { label: rightLabel, showLabel: `Show the ${rightLabel.toLowerCase()}`, content: right },
     windows: (
       <>
-        <ConfirmDialog
+        <QuestionDropdown
           open={deleteTargets !== null}
           onOpenChange={(isOpen) => {
             if (!isOpen) setDeleteTargets(null)
           }}
-          title={
-            closingDeleteTargets && closingDeleteTargets.length === 1
-              ? `Delete ${quoteOneLine(closingDeleteTargets[0]!.subject)}?`
-              : `Delete ${closingDeleteTargets?.length ?? 0} broadcasts?`
-          }
-          description="The broadcast and everything in it goes for good. Anything already sent stays sent: this cannot unsend it."
-          confirmLabel="Delete"
+          {...deleteBroadcastsQuestion(deleteTargets ?? [])}
           loading={deleting}
           onConfirm={() => {
             const targets = deleteTargets
-            if (!targets) return
-            void runDelete(async () => {
-              await deleteBroadcasts(targets.map((item) => item.id))
-              setDeleteTargets(null)
-              selection.clear()
-              // The list first, then letting go of the open one, for the same
-              // reason as `copy`: the other way round the row stayed on screen.
-              await refresh()
-              if (openId && targets.some((item) => item.id === openId)) setListSearch({ open: undefined })
-            })
+            if (targets) void runDelete(() => removeBroadcasts(targets))
           }}
         />
-        <ConfirmDialog
+        <QuestionDropdown
           open={templateDelete !== null}
           onOpenChange={(isOpen) => {
             if (!isOpen) setTemplateDelete(null)
           }}
-          title={
-            closingTemplateDelete && closingTemplateDelete.length === 1
-              ? `Delete ${quoteOneLine(closingTemplateDelete[0]!.name)}?`
-              : `Delete ${closingTemplateDelete?.length ?? 0} templates?`
-          }
-          description={
-            closingTemplateDelete?.some((template) => template.isDefault)
-              ? "The template goes for good. Broadcasts already started from it keep their words. New broadcasts will start from the starter blocks until another template is the default."
-              : "The template goes for good. Broadcasts already started from it keep their words."
-          }
-          confirmLabel="Delete"
+          {...deleteTemplatesQuestion(templateDelete ?? [])}
           loading={deletingTemplates}
           onConfirm={() => {
             const targets = templateDelete
-            if (!targets) return
-            void runTemplateDelete(async () => {
-              await deleteBroadcastTemplates(targets.map((template) => template.id))
-              setTemplateDelete(null)
-              selection.clear()
-              await refresh()
-              if (openId && targets.some((template) => template.id === openId)) setListSearch({ open: undefined })
-            })
+            if (targets) void runTemplateDelete(() => removeTemplates(targets))
           }}
         />
       </>

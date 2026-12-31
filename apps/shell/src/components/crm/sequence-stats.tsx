@@ -1,6 +1,7 @@
 import * as React from "react"
+import { BarChart3Icon } from "lucide-react"
 
-import { RecordSection } from "@/components/shared/record-details"
+import { PanelCard } from "@/components/shared/panel-card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Meter, type MeterProps } from "@/components/ui/meter"
 import { getSequenceErrorMessage, loadSequenceStats } from "@/lib/api/email/sequences"
@@ -64,13 +65,13 @@ export function SequenceStatsCard({
   const number = (value: number) => (stats ? value.toLocaleString("en-US") : "-")
   if (error) {
     return (
-      <RecordSection storageId="crm-sequence-stats" title="Statistics">
+      <PanelCard icon={<BarChart3Icon />} storageId="crm-sequence-stats" title="Statistics">
         <ErrorRow message={error} onRetry={onRetry} className="py-4" />
-      </RecordSection>
+      </PanelCard>
     )
   }
   return (
-    <RecordSection storageId="crm-sequence-stats" title="Statistics">
+    <PanelCard icon={<BarChart3Icon />} storageId="crm-sequence-stats" title="Statistics">
       <div className="grid gap-4">
         <div className="grid grid-cols-2 gap-2">
           <div className="grid content-start gap-0.5 rounded-lg bg-muted/60 p-3">
@@ -105,6 +106,6 @@ export function SequenceStatsCard({
           ))}
         </dl>
       </div>
-    </RecordSection>
+    </PanelCard>
   )
 }

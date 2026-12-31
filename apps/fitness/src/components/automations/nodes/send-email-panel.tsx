@@ -23,7 +23,7 @@ export default function SendEmailFields({
   const parsed = sendEmailDraftSettingsSchema.safeParse(node.settings)
 
   return (
-    <InspectorCard icon={<MailIcon />} title="Email">
+    <InspectorCard icon={<MailIcon />} title="Details">
       {parsed.success ? (
         <>
           <div className="grid gap-1">

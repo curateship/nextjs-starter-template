@@ -16,8 +16,9 @@ import {
 
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ActionQuestion } from "@/components/shared/action-question"
+import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyDate, PropertyDayRow, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordSection } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -343,7 +344,8 @@ function AnnouncementForm({
             </PropertyRows>
           </RecordDetails>
 
-          <RecordSection
+          <PanelCard
+            icon={<MegaphoneIcon />}
             storageId="admin-announcement-say"
             title="What you want to say"
             openWhen={!announcement || titleInvalid || bodyInvalid}
@@ -387,7 +389,7 @@ function AnnouncementForm({
                 />
               </div>
             </div>
-          </RecordSection>
+          </PanelCard>
         </form>
       }
       footer={

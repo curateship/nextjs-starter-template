@@ -3,29 +3,37 @@ import {
   ArrowDownIcon,
   ArrowLeftIcon,
   ArrowUpIcon,
+  ChevronRightIcon,
+  CircleDotIcon,
   CopyIcon,
+  HistoryIcon,
   HourglassIcon,
   ListOrderedIcon,
-  Loader2Icon,
   MailIcon,
   MoreVerticalIcon,
-  ChevronRightIcon,
   PlusIcon,
   SendIcon,
   Trash2Icon,
+  TypeIcon,
   ZapIcon,
 } from "lucide-react"
 import { Link } from "@tanstack/react-router"
 
-import { ActionRow, TextPickRow } from "@/components/crm/crm-record-menu"
+import { deleteSequencesQuestion } from "@/components/crm/delete-questions"
+import { EmailDetails, FromNameRow } from "@/components/crm/email-details"
 import { SequenceEmailSummary } from "@/components/broadcasts/sequence-email-summary"
 import { EmailPage, type EmailEditableFields } from "@/components/crm/email-page"
 import { SequenceStatsCard, useSequenceStats } from "@/components/crm/sequence-stats"
 import { RecordFrame } from "@/components/crm/record-frame"
+import { ActionQuestion } from "@/components/shared/action-question"
+import { DropdownView, QuestionView } from "@/components/shared/dropdown-view"
+import { keepOpenForInnerBoxes } from "@/components/shared/notes/pick-rows"
+import { PropertyBoxRow, PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordFooter, type ActionView } from "@/components/shared/record-footer"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { PanelCard } from "@/components/shared/panel-card"
-import { keepOpenForInnerBoxes, PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { Badge } from "@/components/ui/badge"
+import { RecordDetails } from "@/components/shared/record-details"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -35,12 +43,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { FieldLabel } from "@/components/ui/field-label"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Meter } from "@/components/ui/meter"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   getSequenceErrorMessage,
   saveSequence,
@@ -63,8 +69,10 @@ import { formatCount } from "@/lib/format/format-number"
 import { plural } from "@/lib/format/plural"
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
+import { dropdownRow } from "@/lib/layout/dropdown-look"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { dotsMenuLook } from "@/lib/layout/dots-menu-look"
+import { focusRingInset } from "@/lib/layout/focus-ring"
+import { onSingleClick } from "@/lib/on-single-click"
 import { cn } from "@/lib/utils"
 import type { SequenceEmailStats } from "@/server/email/sequence-stats"
 
@@ -78,8 +86,8 @@ function whenOf(email: SequenceEmail, index: number) {
 /**
  * One sequence on the right (`workspace/docs/email/sequences.md`): its emails
  * in order, each opening in the newsletter editor, and the automations that
- * send it. The name, Make a copy and Delete are in its ⋮; the line on top says
- * whether every email is ready and how many people are in it. Who gets it,
+ * send it. Its name is in Details; Send myself a test, Make a copy and Delete are
+ * in the footer. The line on top says whether every email is ready and how many people are in it. Who gets it,
  * and when, is set in an automation's Send sequence step.
  *
  * Everything typed saves 700ms after the last change, the name and the
@@ -96,10 +104,10 @@ export function SequenceRecord({
   blockDefaults: BroadcastBlockDefaults
   onListChanged: () => void
   onCopy: (id: string) => void
-  onDelete: (item: SequenceItem) => void
+  /** Deletes it, once its question has been answered. */
+  onDelete: (item: SequenceItem) => Promise<void>
 }) {
   const [sequence, setSequence] = React.useState(initial)
-  const [menuOpen, setMenuOpen] = React.useState(false)
   const [openEmailId, setOpenEmailId] = React.useState<string | null>(null)
   const [testing, setTesting] = React.useState(false)
   // An email and everything written in it go with no way back, so Delete
@@ -142,9 +150,9 @@ export function SequenceRecord({
   if (!draft) {
     return (
       <RecordFrame
+        hideLabel="Hide the sequence"
         avatar={<ListOrderedIcon aria-hidden />}
         title={sequence.name}
-        hideLabel="Hide the sequence"
         body={
           <p className="py-6 text-center text-sm text-muted-foreground">
             This sequence's steps were changed somewhere other than this tab, so they cannot be shown as a list of emails.
@@ -180,9 +188,11 @@ export function SequenceRecord({
       emails.splice(index + by, 0, moved!)
       return { ...current, emails: settleFirstWait(emails) }
     })
+  const onlyOne =
+    steps.emails.length === 1 ? "A sequence needs at least one email. Delete the sequence instead." : null
   const askToDeleteEmail = (id: string) => {
-    if (steps.emails.length === 1) {
-      showErrorToast("A sequence needs at least one email. Delete the sequence from its ⋮ instead.")
+    if (onlyOne) {
+      showErrorToast(onlyOne)
       return
     }
     setDeleteEmailId(id)
@@ -192,17 +202,13 @@ export function SequenceRecord({
     if (openEmailId === id) setOpenEmailId(null)
   }
   const deleteIndex = steps.emails.findIndex((email) => email.id === deleteEmailId)
-  const deleteSubject = deleteIndex >= 0 ? steps.emails[deleteIndex]!.subject.trim() : ""
   const deleteDialog = (
-    <ConfirmDialog
+    <QuestionDropdown
       open={deleteIndex >= 0}
       onOpenChange={(open) => {
         if (!open) setDeleteEmailId(null)
       }}
-      title={`Delete email ${deleteIndex + 1}${deleteSubject ? `, "${deleteSubject}"` : ""}?`}
-      description="The email and everything written in it go for good. People already past it in the sequence are not affected."
-      confirmLabel="Delete"
-      destructive
+      {...deleteEmailQuestion(steps.emails, deleteIndex)}
       onConfirm={() => {
         if (deleteEmailId) removeEmail(deleteEmailId)
         setDeleteEmailId(null)
@@ -232,53 +238,16 @@ export function SequenceRecord({
       setTesting(false)
     }
   }
-  const testButtonInner = (
-    <>
-      {testing ? <Loader2Icon className="size-4 animate-spin" /> : <SendIcon className="size-4" />}
-      {testing ? "Sending…" : "Send myself a test"}
-    </>
+  // Every email has to be ready before the sequence can send any. How many
+  // people are in it is in its Stats.
+  const statusRow = (
+    <PropertyFact
+      icon={<CircleDotIcon />}
+      label="Status"
+      value={problems[0] ?? "Ready"}
+      tone={problems.length ? "missing" : "plain"}
+    />
   )
-  const state = (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <Badge variant={problems.length ? "destructive" : "secondary"}>{problems.length ? "Not ready" : "Ready"}</Badge>
-      <span className="text-muted-foreground">
-        {problems.length
-          ? problems[0]
-          : `${sequence.in_progress} in progress, ${sequence.finished} finished`}
-      </span>
-    </span>
-  )
-  const footer = (
-    <>
-      {openEmail ? (
-        // An open email is the one tested.
-        <Button type="button" size="sm" variant="outline" disabled={testing} onClick={() => void sendTest(openEmail.id)}>
-          {testButtonInner}
-        </Button>
-      ) : (
-        // On the list, the admin picks which email.
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" size="sm" variant="outline" disabled={testing}>
-              {testButtonInner}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            {steps.emails.map((email, index) => (
-              <DropdownMenuItem key={email.id} onSelect={() => void sendTest(email.id)}>
-                <MailIcon className="size-4 text-muted-foreground" />
-                <span className="truncate">
-                  Email {index + 1}
-                  {email.subject.trim() ? `: ${email.subject.trim()}` : ""}
-                </span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    </>
-  )
-
   if (openEmail) {
     const fields: EmailEditableFields = openEmail
     // Its numbers once it has gone to somebody or somebody is waiting for it.
@@ -289,84 +258,52 @@ export function SequenceRecord({
     return (
       <>
       <RecordFrame
+        hideLabel="Hide the sequence"
         avatar={
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" aria-label="Back to the emails" className="flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-foreground" onClick={() => setOpenEmailId(null)}>
-                <ArrowLeftIcon />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Back to the emails</TooltipContent>
-          </Tooltip>
+          <button type="button" aria-label="Back to the emails" className="flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-foreground" onClick={() => setOpenEmailId(null)}>
+            <ArrowLeftIcon />
+          </button>
         }
         title={`Email ${openIndex + 1} of ${steps.emails.length}`}
         line={whenOf(openEmail, openIndex)}
-        hideLabel="Hide the sequence"
         bare
-        actions={
-          <TabbedMenu
-            label="Email menu"
-            align="end"
-            width="20.4rem"
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            tabs={[
-              {
-                value: "general",
-                label: "General",
-                content: (
-                  <div className="grid gap-3 p-3">
-                    <PickGroup title="Email">
-                      <TextPickRow
-                        label="Subject"
-                        value={openEmail.subject}
-                        placeholder="What this email is about"
-                        onCommit={(subject) => editEmail(openEmail.id, (email) => ({ ...email, subject }))}
-                      />
-                      <TextPickRow
-                        label="Preview line"
-                        value={openEmail.preheader}
-                        placeholder="The grey line the inbox shows next to it"
-                        onCommit={(preheader) => editEmail(openEmail.id, (email) => ({ ...email, preheader }))}
-                      />
-                      <TextPickRow
-                        label="From name"
-                        value={openEmail.fromName}
-                        placeholder="Blank uses the site's"
-                        onCommit={(fromName) => editEmail(openEmail.id, (email) => ({ ...email, fromName }))}
-                      />
-                    </PickGroup>
-                    {openIndex > 0 ? (
-                      <PickGroup title="When">
-                        <WaitRow wait={openEmail.wait} onChange={(wait) => editEmail(openEmail.id, (email) => ({ ...email, wait }))} />
-                      </PickGroup>
-                    ) : null}
-                    <MenuRedLine />
-                    <ActionRow
-                      destructive
-                      icon={<Trash2Icon className="size-4" />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        askToDeleteEmail(openEmail.id)
-                      }}
-                    >
-                      Delete this email
-                    </ActionRow>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        }
         body={
           <EmailPage
             fields={fields}
             change={(update) => editEmail(openEmail.id, (email) => ({ ...email, ...update(email) }))}
             blockDefaults={blockDefaults}
             editable
-            onOpenSettings={() => setMenuOpen(true)}
-            // Where the email has got to sits above it and scrolls with it,
-            // as a newsletter's send summary does (Tyler, 12 Dec 2026).
+            // Its details, then where it has got to, over the email and
+            // scrolling with it, as a broadcast's are (Tyler, 12 Dec 2026).
+            details={
+              <EmailDetails
+                storageId="crm-sequence-email-details"
+                rows={
+                  <>
+                    {problems.length ? statusRow : null}
+                    <FromNameRow
+                      value={openEmail.fromName}
+                      onCommit={(fromName) => editEmail(openEmail.id, (email) => ({ ...email, fromName }))}
+                    />
+                    {openIndex > 0 ? (
+                      <PropertyBoxRow icon={<HourglassIcon />} label="Goes" value={describeSequenceWait(openEmail.wait)}>
+                        <WaitFields
+                          wait={openEmail.wait}
+                          onChange={(wait) => editEmail(openEmail.id, (email) => ({ ...email, wait }))}
+                        />
+                      </PropertyBoxRow>
+                    ) : (
+                      <PropertyFact
+                        icon={<HourglassIcon />}
+                        label="Goes"
+                        value="Right away"
+                        tip="The first email always goes as soon as somebody joins the sequence."
+                      />
+                    )}
+                  </>
+                }
+              />
+            }
             above={
               stats && summary ? (
                 <div className="overflow-hidden rounded-lg bg-muted/40 ring-1 ring-border">
@@ -383,14 +320,47 @@ export function SequenceRecord({
                     people={stats.people}
                   />
                 </div>
-              ) : undefined
+              ) : null
             }
           />
         }
-        state={state}
-        footer={footer}
+        footer={
+          <RecordFooter
+            kind="sequence-email"
+            defaults={["test"]}
+            label="More for this email"
+            actions={[
+              {
+                tick: "test",
+                label: "Send myself a test",
+                short: "Test",
+                icon: SendIcon,
+                busy: testing,
+                act: () => void sendTest(openEmail.id),
+              },
+              {
+                tick: "delete",
+                label: "Delete this email",
+                short: "Delete",
+                icon: Trash2Icon,
+                destructive: true,
+                refusal: onlyOne,
+                view: (dropdown) => (
+                  <QuestionView
+                    {...deleteEmailQuestion(steps.emails, openIndex)}
+                    back={dropdown.back}
+                    onLeave={dropdown.onLeave}
+                    onConfirm={() => {
+                      dropdown.onClose()
+                      removeEmail(openEmail.id)
+                    }}
+                  />
+                ),
+              },
+            ]}
+          />
+        }
       />
-      {deleteDialog}
       </>
     )
   }
@@ -398,61 +368,28 @@ export function SequenceRecord({
   return (
     <>
     <RecordFrame
+      hideLabel="Hide the sequence"
       avatar={<ListOrderedIcon aria-hidden />}
       title={draft.name}
       line={`${steps.emails.length} ${plural(steps.emails.length, "email")}`}
-      hideLabel="Hide the sequence"
-      actions={
-        <TabbedMenu
-          label="Sequence menu"
-          align="end"
-          width="20.4rem"
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          tabs={[
-            {
-              value: "general",
-              label: "General",
-              content: (
-                <div className="grid gap-3 p-3">
-                  <PickGroup title="Sequence" after={<p className="px-0.5 text-xs text-muted-foreground">Only you see the name.</p>}>
-                    <TextPickRow
-                      label="Name"
-                      value={draft.name}
-                      onCommit={(name) => name && change((current) => (current ? { ...current, name } : current))}
-                    />
-                  </PickGroup>
-                  <div className="grid">
-                    <ActionRow
-                      icon={<CopyIcon className="size-4" />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        // The copy is read from the server, so what is typed goes there first.
-                        void saveNow().then((saved) => saved && onCopy(sequence.id))
-                      }}
-                    >
-                      Make a copy
-                    </ActionRow>
-                  </div>
-                  <MenuRedLine />
-                  <ActionRow
-                    destructive
-                    icon={<Trash2Icon className="size-4" />}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onDelete(sequence)
-                    }}
-                  >
-                    Delete
-                  </ActionRow>
-                </div>
-              ),
-            },
-          ]}
-        />
-      }
       body={
         <>
+          <RecordDetails storageId="crm-sequence-details">
+            <PropertyRows>
+              <PropertyTextRow
+                icon={<TypeIcon />}
+                label="Name"
+                tip="Only you see the name."
+                value={draft.name}
+                onCommit={(name) => {
+                  if (!name) return false
+                  change((current) => (current ? { ...current, name } : current))
+                }}
+              />
+              {statusRow}
+              <PropertyFact icon={<HistoryIcon />} label="Changed" value={<PropertyDate value={sequence.updated_at} />} />
+            </PropertyRows>
+          </RecordDetails>
           <SequenceStatsCard stats={stats} error={statsError} onRetry={reloadStats} />
           <PanelCard
             icon={<MailIcon />}
@@ -460,14 +397,9 @@ export function SequenceRecord({
             title="Emails"
             meta={steps.emails.length}
             action={
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Add an email at the end" onClick={() => addEmail(steps.emails.length - 1)}>
-                    <PlusIcon className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Add an email at the end</TooltipContent>
-              </Tooltip>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Add an email at the end" onClick={() => addEmail(steps.emails.length - 1)}>
+                <PlusIcon className="size-4" />
+              </Button>
             }
           >
             {/* The list is measured, so a row knows when the panel is too
@@ -514,11 +446,100 @@ export function SequenceRecord({
           </PanelCard>
         </>
       }
-      state={state}
-      footer={footer}
+      footer={
+        <RecordFooter
+          kind="sequence"
+          defaults={["test"]}
+          label="More for this sequence"
+          actions={[
+            {
+              tick: "test",
+              label: "Send myself a test",
+              short: "Test",
+              icon: SendIcon,
+              busy: testing,
+              view: (dropdown) => (
+                <PickEmailView
+                  {...dropdown}
+                  emails={steps.emails}
+                  onPick={(emailId) => {
+                    dropdown.onClose()
+                    void sendTest(emailId)
+                  }}
+                />
+              ),
+            },
+            {
+              tick: "copy",
+              label: "Make a copy",
+              short: "Copy",
+              icon: CopyIcon,
+              // The copy is read from the server, so what is typed goes there first.
+              act: () => void saveNow().then((saved) => saved && onCopy(sequence.id)),
+            },
+            {
+              tick: "delete",
+              label: "Delete",
+              icon: Trash2Icon,
+              destructive: true,
+              view: (dropdown) => (
+                <ActionQuestion
+                  {...dropdown}
+                  {...deleteSequencesQuestion([{ name: draft.name }])}
+                  describeError={getSequenceErrorMessage}
+                  work={() => onDelete(sequence)}
+                />
+              ),
+            },
+          ]}
+        />
+      }
     />
     {deleteDialog}
     </>
+  )
+}
+
+/** What Delete asks about one email, naming it. */
+function deleteEmailQuestion(emails: SequenceEmail[], index: number) {
+  const subject = emails[index]?.subject.trim()
+  return {
+    title: `Delete email ${index + 1}${subject ? `, "${subject}"` : ""}?`,
+    description:
+      "The email and everything written in it go for good. People already past it in the sequence are not affected.",
+    confirmLabel: "Delete",
+  }
+}
+
+/** Which email to test, from the sequence's own footer. An open email tests itself. */
+function PickEmailView({
+  emails,
+  back,
+  onLeave,
+  onPick,
+}: ActionView & { emails: SequenceEmail[]; onPick: (emailId: string) => void }) {
+  return (
+    <DropdownView title="Which email?" back={back} flush onLeave={onLeave}>
+      <div className="grid grid-cols-[minmax(0,1fr)] p-1.5">
+        {emails.map((email, index) => (
+          <button
+            key={email.id}
+            type="button"
+            className={cn(
+              dropdownRow,
+              focusRingInset
+            )}
+            onClick={onSingleClick(() => onPick(email.id))}
+          >
+            <MailIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">
+              Email {index + 1}
+              {email.subject.trim() ? `: ${email.subject.trim()}` : ""}
+            </span>
+          </button>
+        ))}
+      </div>
+    </DropdownView>
   )
 }
 
@@ -599,7 +620,7 @@ function EmailRow({
           <DropdownMenuContent
             align="end"
             // As wide as its longest line, so "Add an email after" stays on one.
-            className={cn(dotsMenuLook, "w-max min-w-40")}
+            className={"w-max min-w-40"}
             // Closing, the menu hands focus back to its ⋮, which is outside the
             // wait box, and the box takes that as a click away and shuts at once.
             onCloseAutoFocus={(event) => {
@@ -736,15 +757,6 @@ function WaitFields({ wait, onChange }: { wait: SequenceWait; onChange: (wait: S
         </Select>
       </div>
     </div>
-  )
-}
-
-/** The wait as a row of the email's ⋮. */
-function WaitRow({ wait, onChange }: { wait: SequenceWait; onChange: (wait: SequenceWait) => void }) {
-  return (
-    <PickRow label="Wait" value={describeSequenceWait(wait)}>
-      <WaitFields wait={wait} onChange={onChange} />
-    </PickRow>
   )
 }
 

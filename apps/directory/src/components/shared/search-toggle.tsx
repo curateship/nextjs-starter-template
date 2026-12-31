@@ -5,7 +5,6 @@ import {
   DashboardToolbarButton,
   DashboardToolbarSearch,
 } from "@/components/shared/dashboard-toolbar"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 /**
  * A three-column dashboard's search: a magnifying glass in the middle header
@@ -48,19 +47,14 @@ export function SearchToggle({
     )
   }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <DashboardToolbarButton
-          type="button"
-          variant="ghost"
-          className="w-8 px-0"
-          aria-label={label}
-          onClick={() => setOpen(true)}
-        >
-          <SearchIcon className="size-4" />
-        </DashboardToolbarButton>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <DashboardToolbarButton
+      type="button"
+      variant="ghost"
+      className="w-8 px-0"
+      aria-label={label}
+      onClick={() => setOpen(true)}
+    >
+      <SearchIcon className="size-4" />
+    </DashboardToolbarButton>
   )
 }

@@ -2,6 +2,8 @@ import * as React from "react"
 import { EyeIcon, EyeOffIcon, LayoutDashboardIcon, PackageIcon, PlusIcon, type LucideIcon } from "lucide-react"
 
 import { AdditionBoundary } from "@/components/shared/widgets/addition-boundary"
+import { PlanView } from "@/components/admin/plan-view"
+import { MenuViewRow } from "@/components/shared/notes/menu-views"
 import { blockView, useBlockMenu } from "@/components/shared/notes/block-card"
 import { DashboardsRows } from "@/components/shared/notes/dashboards-rows"
 import { SideRows } from "@/components/shared/notes/side-rows"
@@ -16,6 +18,8 @@ import type { AdminSectionCounts } from "@/lib/api/admin-dashboard"
 import type { AdminPlan } from "@/lib/api/billing/admin-plans"
 import { appAdminBlocks } from "@/lib/app-options"
 import { formatPlanPrice } from "@/lib/format/money"
+import { plural } from "@/lib/format/plural"
+import { cn } from "@/lib/utils"
 
 /**
  * The Admin dashboard's own "/" blocks, on both its pages. They keep no
@@ -53,8 +57,9 @@ export type AdminBlocks = {
   plans: AdminPlan[] | null
   plansError: string | null
   onRetryPlans: () => void
-  onOpenPlan: (plan: AdminPlan) => void
-  onNewPlan: () => void
+  /** Opens it in a dropdown beside the row clicked. */
+  onOpenPlan: (plan: AdminPlan, spot: HTMLElement) => void
+  onNewPlan: (spot: HTMLElement) => void
 }
 
 const AdminBlocksContext = React.createContext<AdminBlocks | null>(null)
@@ -153,18 +158,74 @@ function planDot(plan: AdminPlan) {
   return plan.isPublic ? "bg-emerald-500" : "bg-amber-500"
 }
 
+/** Active plans first, in their own order, then the archived ones. */
+function plansInOrder(plans: AdminPlan[]) {
+  return [...plans].sort((a, b) => Number(b.active) - Number(a.active) || a.sortOrder - b.sortOrder)
+}
+
 /**
- * Every plan, a row each that opens its window, archived plans last. New
+ * The Admin ⋮'s Plans tab: every plan as a flat row that opens in the same
+ * box, under a back arrow. Its value is the price and how many accounts are
+ * on it.
+ */
+export function PlanMenuRows({
+  plans,
+  onSaved,
+}: {
+  plans: AdminPlan[]
+  onSaved: () => void
+}) {
+  if (plans.length === 0) return <p className="px-4 py-3 text-sm text-muted-foreground">No plans yet.</p>
+  return (
+    <div className="grid p-1.5">
+      {plansInOrder(plans).map((plan) => {
+        const price = plan.active
+          ? formatPlanPrice(plan.priceMonthlyCents, plan.priceYearlyCents, plan.currency)
+          : "Archived"
+        const people =
+          plan.memberCount === undefined
+            ? ""
+            : ` · ${plan.memberCount.toLocaleString()} ${plural(plan.memberCount, "person", "people")}`
+        return (
+          <MenuViewRow
+            key={plan.id}
+            id={`plan ${plan.id}`}
+            label={
+              <>
+                <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", planDot(plan))} />
+                <span className="max-w-36 truncate">{plan.name}</span>
+              </>
+            }
+            value={`${price}${people}`}
+            view={(leave) => (
+              <PlanView
+                plan={plan}
+                back
+                onLeave={leave}
+                onSaved={() => {
+                  leave()
+                  onSaved()
+                }}
+              />
+            )}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * The Plans block's rows, a row each that opens in a dropdown beside it. New
  * plan is the Admin ⋮'s Plans tab footer, and in the block's own ⋮.
  */
-export function PlanRows({
+function PlanRows({
   plans,
   onOpen,
 }: {
   plans: AdminPlan[]
-  onOpen: (plan: AdminPlan) => void
+  onOpen: (plan: AdminPlan, spot: HTMLElement) => void
 }) {
-  const sorted = [...plans].sort((a, b) => Number(b.active) - Number(a.active) || a.sortOrder - b.sortOrder)
   return (
     <SideRows
       empty="No plans yet."
@@ -174,13 +235,13 @@ export function PlanRows({
       // and where the pricing was put the amount of users in that plan").
       // The dot keeps its colour: blue default, green on the pricing page,
       // amber hidden, grey archived.
-      rows={sorted.map((plan) => ({
+      rows={plansInOrder(plans).map((plan) => ({
         key: plan.id,
         name: plan.name,
         dot: planDot(plan),
         line: formatPlanPrice(plan.priceMonthlyCents, plan.priceYearlyCents, plan.currency),
         value: plan.memberCount === undefined ? undefined : plan.memberCount.toLocaleString(),
-        onPress: () => onOpen(plan),
+        onPress: (row) => onOpen(plan, row),
       }))}
     />
   )
@@ -188,23 +249,33 @@ export function PlanRows({
 
 function PlansBlock() {
   const blocks = React.useContext(AdminBlocksContext)
+  const insideRef = React.useRef<HTMLDivElement>(null)
+  // It hangs from the block's ⋮, which is still there once its menu shuts.
+  const newPlan = () => {
+    const card = insideRef.current?.closest("[data-block-card]")
+    const dots = card?.querySelector<HTMLElement>("[data-fold-heading] [data-slot=dropdown-menu-trigger]") ?? insideRef.current
+    if (dots) blocks?.onNewPlan(dots)
+  }
   // New plan is in the block's ⋮, above Delete block (Tyler, 8 Nov 2026:
   // "Move this into the dropdown").
   useBlockMenu(
-    blocks ? [{ label: "New plan", icon: <PlusIcon className="size-4" />, onSelect: blocks.onNewPlan }] : undefined
+    blocks ? [{ label: "New plan", icon: <PlusIcon className="size-4" />, onSelect: newPlan }] : undefined
   )
   if (!blocks) return <Unplaced />
-  if (!blocks.plans) {
-    return blocks.plansError ? (
-      <ErrorRow message={blocks.plansError} onRetry={blocks.onRetryPlans} className="py-4" />
-    ) : (
-      <Reading />
-    )
-  }
-  // Active plans only (Tyler, 9 Nov 2026: "only show active plans. dont show
-  // archived plans in the block"). The Admin ⋮'s Plans tab still lists the
-  // archived ones, where one is opened to bring it back.
-  return <PlanRows plans={blocks.plans.filter((plan) => plan.active)} onOpen={blocks.onOpenPlan} />
+  return (
+    <div ref={insideRef}>
+      {/* Active plans only (Tyler, 9 Nov 2026: "only show active plans. dont show
+          archived plans in the block"). The Admin ⋮'s Plans tab still lists the
+          archived ones, where one is opened to bring it back. */}
+      {blocks.plans ? (
+        <PlanRows plans={blocks.plans.filter((plan) => plan.active)} onOpen={blocks.onOpenPlan} />
+      ) : blocks.plansError ? (
+        <ErrorRow message={blocks.plansError} onRetry={blocks.onRetryPlans} className="py-4" />
+      ) : (
+        <Reading />
+      )}
+    </div>
+  )
 }
 
 /**

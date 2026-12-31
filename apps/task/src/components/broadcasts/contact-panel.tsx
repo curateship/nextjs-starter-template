@@ -2,23 +2,35 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import {
   ActivityIcon,
-  InfoIcon,
+  CalendarIcon,
+  CircleDotIcon,
   Loader2Icon,
+  LogInIcon,
+  MailIcon,
   PlusIcon,
   SquareMousePointerIcon,
+  TagIcon,
   Trash2Icon,
   UserIcon,
   UserMinusIcon,
   UserPlusIcon,
+  UsersIcon,
   XIcon,
 } from "lucide-react"
 
 import { ContactTagsBox } from "@/components/broadcasts/contact-tags-box"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
+import { ActionQuestion } from "@/components/shared/action-question"
 import { PanelCard } from "@/components/shared/panel-card"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import {
+  PropertyBoxRow,
+  PropertyDate,
+  PropertyFact,
+  PropertyMenuRow,
+  PropertyRows,
+} from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
+import { RecordFooter } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -28,7 +40,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { InlineError } from "@/components/ui/inline-error"
-import { Badge } from "@/components/ui/badge"
 import {
   deleteContacts,
   getContactErrorMessage,
@@ -53,26 +64,17 @@ import {
   type ContactSegmentStatus,
   type SegmentKind,
 } from "@/lib/contacts/contact-segments"
-import { formatDate, formatRecentDay } from "@/lib/format/format-time"
+import { formatRecentDay } from "@/lib/format/format-time"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import { cn } from "@/lib/utils"
 
 /**
- * The Contacts dashboard's right panel: the open person, as Tyler's mock of
- * 20 Oct 2026 draws it. Who they are, their tags, the segments they are in
- * right now, their notes and what has happened with them, each in a card.
- *
- * The header holds their status, which saves the moment it is picked, and
- * nothing else: Tyler took the arrows and the × off on 20 Oct 2026. Another
- * row of the list opens somebody else. Deleting somebody is in their row's
- * "…" menu. Tags save when the box is left
- * or Enter is pressed, notes save as they are typed, and a refused save keeps
- * what was typed. Pressing a segment shows that segment's people in the list.
- *
- * The panel loads its own person by id, so a link can open somebody who is
- * not on the page the list is showing.
+ * The CRM's Subscribers panel: the open person, everything known about them
+ * and what has happened with them. It reads its own person by id, so a link
+ * can open somebody who is not on the page the list is showing. A change saves
+ * the moment it is made, and a refused one keeps what was typed.
  */
 export function ContactPanel({
   contactId,
@@ -93,16 +95,16 @@ export function ContactPanel({
   /** Re-reads the list after a change made here. */
   onChanged: () => Promise<void>
   onSegment: (segmentId: string) => void
-  /** They were deleted from the ⋮; the list lets go of them. */
+  /** They were deleted from the footer; the list lets go of them. */
   onDeleted: () => void
 }) {
   if (!contactId) {
     return (
       <EmptyRecord
+        hideLabel="Hide the person"
         title="Person"
         icon={<SquareMousePointerIcon aria-hidden />}
         line="Click a person to see them here."
-        hideLabel="Hide the person"
       />
     )
   }
@@ -123,18 +125,13 @@ export function ContactPanel({
  * One contact on the CRM's right panel, in the frame every record there uses
  * (`RecordFrame`; Tyler, 7 Nov 2026: "The Ui is all over the place"):
  *
- * - **Header:** their initials, name and address, then the ⋮.
- * - **⋮, General:** Person (address, where they came from, when they joined,
- *   whether they can sign in), then List (status, tags, segments), each a
- *   grouped row that saves itself, then Delete in red under a line.
- * - **Body:** two grey cards (Settings → Styling → Panel cards; Tyler, 9 Nov
- *   2026: "remove the note feature for subscribers. Add a card there ... that
- *   show subscriber basic informations like: Date added, status, tags,
- *   segments and came from. The activity should also be in a card").
- *   Details reads those five back; they are changed from the ⋮. Activity is
- *   what happened to each email they were sent.
+ * - **Header:** their initials, name and address.
+ * - **Body:** Details, every line of them once (Tyler, 30 Dec 2026: "All the
+ *   fields to be out of the 3 dot dropdown into a main block"). Status, Tags
+ *   and Segments change right there and save themselves; the rest only says.
+ *   Then Activity, what happened to each email they were sent.
  * - **On top:** their status in words. **Footer:** Take off or Put back on
- *   the list.
+ *   the list, Delete, and the ⋮ that says which of them are buttons.
  */
 function OpenContact({
   contactId,
@@ -155,9 +152,7 @@ function OpenContact({
 }) {
   const [historyPage, setHistoryPage] = React.useState(1)
   const [runStatus, changingStatus] = useAsyncAction(getContactErrorMessage)
-  const [runDelete, deleting] = useAsyncAction(getContactErrorMessage)
-  const [menuOpen, setMenuOpen] = React.useState(false)
-  const [deleteAsk, setDeleteAsk] = React.useState(false)
+  const [segmentsOpen, setSegmentsOpen] = React.useState(false)
 
   const load = useLoad(
     () => loadContactDetail(contactId, historyPage),
@@ -179,9 +174,9 @@ function OpenContact({
 
   if (!contact || !detail) {
     return load.error ? (
-      <EmptyRecord title="Person" icon={<UserIcon aria-hidden />} line={load.error} hideLabel="Hide the person" />
+      <EmptyRecord hideLabel="Hide the person" title="Person" icon={<UserIcon aria-hidden />} line={load.error} />
     ) : (
-      <EmptyRecord title="Person" icon={null} line="" loading hideLabel="Hide the person" />
+      <EmptyRecord hideLabel="Hide the person" title="Person" icon={null} line="" loading />
     )
   }
 
@@ -189,121 +184,68 @@ function OpenContact({
   const mailable = contact.status === "subscribed" || contact.status === "cold"
 
   return (
-    <>
-      <RecordFrame
-        avatar={initialsOf(name, contact.email)}
-        title={name || contact.email}
-        line={name ? contact.email : segmentStatusLabels[contact.status]}
-        hideLabel="Hide the person"
-        actions={
-          <TabbedMenu
-            label="Person menu"
-            align="end"
-            width="20.4rem"
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            tabs={[
-              {
-                value: "general",
-                label: "General",
-                content: (
-                  <div className="grid gap-4 p-3">
-                    <PickGroup title="Person">
-                      <PickRow label="Email" value={contact.email} disabled>
-                        {null}
-                      </PickRow>
-                      <PickRow label="Came from" value={contact.source || "Not recorded"} empty={!contact.source} disabled>
-                        {null}
-                      </PickRow>
-                      <PickRow label="Joined" value={formatDate(contact.created_at)} disabled>
-                        {null}
-                      </PickRow>
-                    </PickGroup>
-                    <PickGroup
-                      title="List"
-                      after={<p className="px-0.5 text-xs text-muted-foreground">{segmentStatusHints[contact.status]}</p>}
-                    >
-                      <PickMenuRow
-                        label="Status"
-                        value={segmentStatusLabels[contact.status]}
-                        disabled={changingStatus}
-                        options={CONTACT_SEGMENT_STATUSES.map((status) => ({
-                          value: status,
-                          label: segmentStatusLabels[status],
-                        }))}
-                        selected={contact.status}
-                        onPick={(value) => pickStatus(value as ContactSegmentStatus)}
-                      />
-                      <PickRow
-                        label="Tags"
-                        value={contact.tags.length ? contact.tags.join(", ") : "None"}
-                        empty={!contact.tags.length}
-                      >
-                        <TagsBox
-                          key={contact.tags.join("\n")}
-                          contactId={contact.id}
-                          tags={contact.tags}
-                          knownTags={knownTags}
-                          onSaved={onChanged}
-                        />
-                      </PickRow>
-                      <PickRow
-                        label="Segments"
-                        value={detail.segments.length ? detail.segments.map((one) => one.name).join(", ") : "None"}
-                        empty={!detail.segments.length}
-                      >
-                        <SegmentsBox
-                          contactId={contact.id}
-                          theirs={detail.segments}
-                          segments={segments}
-                          onSegment={(segmentId) => {
-                            setMenuOpen(false)
-                            onSegment(segmentId)
-                          }}
-                          onChanged={onChanged}
-                        />
-                      </PickRow>
-                    </PickGroup>
-                    <div className="grid">
-                      <div aria-hidden className="-mx-3 mb-1.5 border-t" />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="w-full justify-start gap-2 px-2 font-normal text-destructive hover:text-destructive"
-                        onClick={() => {
-                          setMenuOpen(false)
-                          setDeleteAsk(true)
-                        }}
-                      >
-                        <Trash2Icon className="size-4" />
-                        Delete contact
-                      </Button>
-                    </div>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        }
-        body={
-          <>
-            <PanelCard icon={<InfoIcon />} storageId="crm-subscriber-details" title="Details">
-              <div className="grid gap-2">
-                <DetailRow label="Added" value={formatDate(contact.created_at)} />
-                <DetailRow
-                  label="Status"
-                  value={
-                    <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", segmentStatusDotClassName[contact.status])} />
-                      {segmentStatusLabels[contact.status]}
-                    </span>
-                  }
+    <RecordFrame
+      hideLabel="Hide the person"
+      avatar={initialsOf(name, contact.email)}
+      title={name || contact.email}
+      line={name ? contact.email : null}
+      body={
+        <>
+          <RecordDetails storageId="crm-subscriber-details">
+            <PropertyRows>
+              <PropertyFact icon={<MailIcon />} label="Email" value={contact.email} />
+              <PropertyMenuRow
+                icon={<CircleDotIcon />}
+                label="Status"
+                value={<StatusWords status={contact.status} />}
+                tip={segmentStatusHints[contact.status]}
+                busy={changingStatus}
+                options={CONTACT_SEGMENT_STATUSES.map((status) => ({ value: status, label: segmentStatusLabels[status] }))}
+                selected={contact.status}
+                onPick={(value) => pickStatus(value as ContactSegmentStatus)}
+              />
+              <PropertyBoxRow
+                icon={<TagIcon />}
+                label="Tags"
+                value={contact.tags.length ? contact.tags.join(", ") : "None"}
+                tone={contact.tags.length ? "plain" : "empty"}
+              >
+                <SubscriberTags
+                  key={contact.tags.join("\n")}
+                  contactId={contact.id}
+                  tags={contact.tags}
+                  knownTags={knownTags}
+                  onSaved={onChanged}
                 />
-                <DetailRow label="Tags" value={<BadgeList items={contact.tags} />} />
-                <DetailRow label="Segments" value={<BadgeList items={detail.segments.map((one) => one.name)} />} />
-                <DetailRow label="Came from" value={contact.source || "Not recorded"} />
-              </div>
-            </PanelCard>
+              </PropertyBoxRow>
+              <PropertyBoxRow
+                icon={<UsersIcon />}
+                label="Segments"
+                value={detail.segments.length ? detail.segments.map((one) => one.name).join(", ") : "None"}
+                tone={detail.segments.length ? "plain" : "empty"}
+                open={segmentsOpen}
+                onOpenChange={setSegmentsOpen}
+              >
+                <SegmentsBox
+                  contactId={contact.id}
+                  theirs={detail.segments}
+                  segments={segments}
+                  onSegment={(segmentId) => {
+                    setSegmentsOpen(false)
+                    onSegment(segmentId)
+                  }}
+                  onChanged={onChanged}
+                />
+              </PropertyBoxRow>
+              <PropertyFact
+                icon={<LogInIcon />}
+                label="Came from"
+                value={contact.source || "Not recorded"}
+                tone={contact.source ? "plain" : "empty"}
+              />
+              <PropertyFact icon={<CalendarIcon />} label="Added" value={<PropertyDate value={contact.created_at} />} />
+            </PropertyRows>
+          </RecordDetails>
             <PanelCard icon={<ActivityIcon />} storageId="crm-subscriber-activity" title="Activity">
               <ActivityList
                 contact={contact}
@@ -342,42 +284,55 @@ function OpenContact({
             </PanelCard>
           </>
         }
-        state={
-          <span className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", segmentStatusDotClassName[contact.status])} />
-            <span className="truncate">{segmentStatusLabels[contact.status]}</span>
-          </span>
-        }
-        footer={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={changingStatus}
-            onClick={() => pickStatus(mailable ? "unsubscribed" : "subscribed")}
-          >
-            {mailable ? <UserMinusIcon className="size-4" /> : <UserPlusIcon className="size-4" />}
-            {mailable ? "Take off the list" : "Put back on the list"}
-          </Button>
-        }
-      />
-      <ConfirmDialog
-        open={deleteAsk}
-        onOpenChange={setDeleteAsk}
-        title={`Delete ${quoteOneLine(contact.email)}?`}
-        description="They come off the list for good, along with the record of what was already sent to them. To simply stop emailing them, use Take off the list instead."
-        confirmLabel="Delete contact"
-        loading={deleting}
-        onConfirm={() =>
-          void runDelete(async () => {
-            await deleteContacts([contact.id])
-            setDeleteAsk(false)
-            onDeleted()
-            await onChanged()
-          })
-        }
-      />
-    </>
+      footer={
+        <RecordFooter
+          kind="contact"
+          defaults={["list"]}
+          label="More for this person"
+          actions={[
+            {
+              tick: "list",
+              label: mailable ? "Take off the list" : "Put back on the list",
+              short: mailable ? "Take off" : "Put back",
+              icon: mailable ? UserMinusIcon : UserPlusIcon,
+              busy: changingStatus,
+              act: () => pickStatus(mailable ? "unsubscribed" : "subscribed"),
+            },
+            {
+              tick: "delete",
+              label: "Delete contact",
+              short: "Delete",
+              icon: Trash2Icon,
+              destructive: true,
+              view: (dropdown) => (
+                <ActionQuestion
+                  {...dropdown}
+                  title={`Delete ${quoteOneLine(contact.email)}?`}
+                  description="They come off the list for good, along with the record of what was already sent to them. To simply stop emailing them, use Take off the list instead."
+                  confirmLabel="Delete contact"
+                  describeError={getContactErrorMessage}
+                  work={async () => {
+                    await deleteContacts([contact.id])
+                    onDeleted()
+                    await onChanged()
+                  }}
+                />
+              ),
+            },
+          ]}
+        />
+      }
+    />
+  )
+}
+
+/** Their status with its dot. */
+function StatusWords({ status }: { status: ContactSegmentStatus }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", segmentStatusDotClassName[status])} />
+      <span className="truncate">{segmentStatusLabels[status]}</span>
+    </span>
   )
 }
 
@@ -395,7 +350,7 @@ function initialsOf(name: string, email: string) {
  * the segments again. Keyed by the saved tags, so a save from elsewhere starts
  * the box afresh.
  */
-function TagsBox({
+export function SubscriberTags({
   contactId,
   tags: savedTags,
   knownTags,
@@ -530,33 +485,6 @@ function SegmentsBox({
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-  )
-}
-
-/**
- * A label and its value on one line, as the Admin user panel's Profile card
- * reads; a value with no room beside its label goes under it.
- */
-function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
-      <span className="min-w-0 text-sm text-muted-foreground">{label}</span>
-      <span className="ml-auto min-w-0 max-w-full truncate text-right text-sm font-medium">{value}</span>
-    </div>
-  )
-}
-
-/** Tags or segments as small chips, or "None". */
-function BadgeList({ items }: { items: string[] }) {
-  if (!items.length) return <>None</>
-  return (
-    <span className="flex flex-wrap justify-end gap-1">
-      {items.map((item) => (
-        <Badge key={item} variant="outline" className="bg-background font-normal">
-          {item}
-        </Badge>
-      ))}
-    </span>
   )
 }
 

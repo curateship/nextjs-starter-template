@@ -1,4 +1,6 @@
-import { FieldSection } from "@/components/shared/record-details"
+import { FilesIcon } from "lucide-react"
+
+import { PanelCard } from "@/components/shared/panel-card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { MAX_FRONT_PAGE_LISTED_PAGES } from "@/lib/pages/front-page"
 import {
@@ -57,7 +59,8 @@ export function FrontPageListedPagesEditor({
   }
 
   return (
-    <FieldSection
+    <PanelCard
+      icon={<FilesIcon />}
       storageId="front-page-row-listed-pages"
       title="Pages"
       tip={`Tick the pages to show as cards, up to ${MAX_FRONT_PAGE_LISTED_PAGES}. Each card shows the page's picture, its name and its description, which are set in that page's own Page settings.`}
@@ -103,6 +106,6 @@ export function FrontPageListedPagesEditor({
           })}
         </ul>
       )}
-    </FieldSection>
+    </PanelCard>
   )
 }

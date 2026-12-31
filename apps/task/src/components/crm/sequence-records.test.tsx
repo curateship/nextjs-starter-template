@@ -173,7 +173,10 @@ describe("an open email's send summary", () => {
         </TooltipProvider>
       )
     })
-    const row = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes(subject))
+    const row = Array.from(container.querySelectorAll("button")).find((button) =>
+      // An email's row starts with its number; the sequence's name is a line of its own.
+      button.textContent?.match(/^\d/) && button.textContent.includes(subject)
+    )
     await act(async () => row!.click())
   }
 

@@ -1,17 +1,8 @@
 import * as React from "react"
 import { Loader2Icon, UploadIcon } from "lucide-react"
 
+import { FormDropdown, FormSection, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -45,7 +36,7 @@ type ReadFile = {
 
 
 /**
- * The leads import window, the Subscribers one's shape (Tyler, 9 Nov 2026:
+ * The leads import form, the Subscribers one's shape (Tyler, 9 Nov 2026:
  * "allow me to add manual leads as well as paste a csv file too just like
  * suvscribers"): pick a CSV file, check what each column is read as, then
  * import. Columns are guessed from their headings. New addresses join Leads
@@ -64,7 +55,7 @@ export function LeadImportDialog({
   const [sent, setSent] = React.useState<number | null>(null)
   const [dragging, setDragging] = React.useState(false)
   // Stop is asked for between batches: the one on its way finishes, no more
-  // are sent, and the window stays open to say how many are in.
+  // are sent, and the form stays open to say how many are in.
   const stopAsked = React.useRef(false)
   const [stopping, setStopping] = React.useState(false)
   const [stopped, setStopped] = React.useState<{ done: number; total: number } | null>(null)
@@ -167,29 +158,44 @@ export function LeadImportDialog({
   }
 
   return (
-    <FormDialog open dirty={file !== null} busy={busy} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>Import leads</DialogTitle>
-            <DialogDescription>
-              New addresses join Leads at New. A lead already there gains the file's name, company and phone,
-              and keeps their stage, deal and conversations.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void start()
-            }}
-          >
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>The file</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
+    <FormDropdown
+      open
+      title="Import leads"
+      tip="New addresses join Leads at New. A lead already there gains the file's name, company and phone, and keeps their stage, deal and conversations."
+      width={WIDE_DROPDOWN}
+      dirty={file !== null && !stopped}
+      busy={busy}
+      onSubmit={() => void start()}
+      onClose={onClose}
+      footer={<>
+              {busy ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={stopping}
+                  onClick={() => {
+                    stopAsked.current = true
+                    setStopping(true)
+                  }}
+                >
+                  {stopping ? "Stopping…" : "Stop"}
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                  {stopped ? "Close" : "Cancel"}
+                </Button>
+              )}
+              <Button type="submit" size="sm" disabled={busy}>
+                {busy ? <Loader2Icon className="animate-spin" /> : null}
+                {busy
+                  ? `Importing ${sent.toLocaleString()} of ${(read?.rows.length ?? 0).toLocaleString()}`
+                  : read && read.rows.length
+                    ? `Import ${read.rows.length.toLocaleString()} ${plural(read.rows.length, "lead")}`
+                    : "Import leads"}
+              </Button>
+            </>}
+    >
                   <div
                     className={cn(
                       "grid justify-items-center gap-2 rounded-lg border border-dashed p-6 text-center",
@@ -228,14 +234,8 @@ export function LeadImportDialog({
                       }}
                     />
                   </div>
-                </CardContent>
-              </Card>
               {file ? (
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>What each column holds</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
+                <FormSection title="What each column holds">
                     {file.headings.map((heading, column) => (
                       <div key={column} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                         <div className="min-w-0">
@@ -271,43 +271,9 @@ export function LeadImportDialog({
                           ? "Pick the column that holds the email address."
                           : describeReady(read?.rows.length ?? 0, read?.invalid ?? 0)}
                     </p>
-                  </CardContent>
-                </Card>
+                  </FormSection>
               ) : null}
-            </DialogBody>
-            <DialogFooter>
-              {busy ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={stopping}
-                  onClick={() => {
-                    stopAsked.current = true
-                    setStopping(true)
-                  }}
-                >
-                  {stopping ? "Stopping…" : "Stop"}
-                </Button>
-              ) : (
-                // After a stop nothing typed is left to lose, so Close shuts
-                // the window without asking.
-                <Button type="button" variant="outline" onClick={stopped ? onClose : requestClose}>
-                  {stopped ? "Close" : "Cancel"}
-                </Button>
-              )}
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon className="animate-spin" /> : null}
-                {busy
-                  ? `Importing ${sent.toLocaleString()} of ${(read?.rows.length ?? 0).toLocaleString()}`
-                  : read && read.rows.length
-                    ? `Import ${read.rows.length.toLocaleString()} ${plural(read.rows.length, "lead")}`
-                    : "Import leads"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+                </FormDropdown>
   )
 }
 

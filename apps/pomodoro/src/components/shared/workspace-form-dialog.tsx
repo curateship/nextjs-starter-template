@@ -2,27 +2,10 @@
 
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { Loader2Icon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { FormDropdown, FormSection } from "@/components/shared/clicked-dropdown"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -38,7 +21,7 @@ import {
   type WorkspaceItem,
   type WorkspaceCopyChoice,
 } from "@/lib/api/people/workspaces"
-import { capitalise, workspaceWord } from "@/lib/app-options"
+import { workspaceWord } from "@/lib/app-options"
 import { iconMeta, renderShellIcon, type IconKey } from "@/lib/custom-shell"
 import {
   customDomainProblem,
@@ -94,10 +77,11 @@ const STATUS_LABELS: Record<WorkspaceStatus, string> = {
 }
 
 /**
- * The one window for making or renaming a workspace.
+ * The one form for making or renaming a workspace, in a dropdown hung from
+ * whatever opened it.
  *
  * Both ways in — the sidebar switcher's "New workspace" and the Workspaces
- * page toolbar — open this, so the two are the same window rather than two
+ * page toolbar — open this, so the two are the same form rather than two
  * lookalikes that drift apart. It owns the typing, the save and the messages;
  * a caller only says whether it is open and, when editing, which workspace.
  */
@@ -132,7 +116,6 @@ export function WorkspaceFormDialog({
   )
   const [run, saving] = useAsyncAction(getWorkspaceErrorMessage)
   const [nameInvalid, setNameInvalid] = React.useState(false)
-  const nameInputRef = React.useRef<HTMLInputElement>(null)
   const fieldId = React.useId()
   const nameId = `${fieldId}-name`
   const iconId = `${fieldId}-icon`
@@ -213,41 +196,17 @@ export function WorkspaceFormDialog({
   }
 
   return (
-    <FormDialog open={open} dirty={dirty} busy={saving} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent
-          variant="admin"
-          // A new workspace opens with the cursor in the Name box so you can
-          // just type. Renaming an existing one keeps the window's normal
-          // focus, since landing in a filled field invites a stray edit.
-          onOpenAutoFocus={(event) => {
-            if (editing) return
-            event.preventDefault()
-            nameInputRef.current?.focus()
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {editing ? `Edit ${word.one}` : `New ${word.one}`}
-            </DialogTitle>
-            <DialogDescription>
-              Choose the name and icon shown in the {word.one} switcher.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void save()
-            }}
-          >
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>{capitalise(word.one)}</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+    <FormDropdown
+      open={open}
+      title={editing ? `Edit ${word.one}` : `New ${word.one}`}
+      tip={`Choose the name and icon shown in the ${word.one} switcher.`}
+      dirty={dirty}
+      busy={saving}
+      submitLabel={editing ? "Save changes" : `Create ${word.one}`}
+      onSubmit={() => void save()}
+      onClose={onClose}
+    >
+              <div className="grid gap-4">
                     <div className="grid gap-2">
                       <FieldLabel
                         htmlFor={iconId}
@@ -265,7 +224,7 @@ export function WorkspaceFormDialog({
                           }))
                         }
                       >
-                        <SelectTrigger id={iconId} className="w-full sm:w-fit">
+                        <SelectTrigger id={iconId} className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -278,7 +237,7 @@ export function WorkspaceFormDialog({
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="grid gap-2 sm:flex-1">
+                    <div className="grid gap-2">
                       <FieldLabel
                         htmlFor={nameId}
                         hint={`What this ${word.one} is called everywhere in the app.`}
@@ -287,7 +246,7 @@ export function WorkspaceFormDialog({
                       </FieldLabel>
                       <Input
                         id={nameId}
-                        ref={nameInputRef}
+                        autoFocus={!editing}
                         value={draft.name}
                         disabled={saving}
                         aria-invalid={nameInvalid || undefined}
@@ -303,20 +262,12 @@ export function WorkspaceFormDialog({
                       />
                     </div>
                   </div>
-                </CardContent>
-              </Card>
 
               {!editing ? (
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>Starting point</CardTitle>
-                    <CardDescription>
-                      Copies site settings and written pages. Contacts,
-                      segments, broadcasts, members, traffic, announcements,
-                      automations, media-library records and billing never copy.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
+                <FormSection
+                  title="Starting point"
+                  tip="Copies site settings and written pages. Contacts, segments, broadcasts, members, traffic, announcements, automations, media-library records and billing never copy."
+                >
                     <div className="grid gap-2">
                       <FieldLabel htmlFor={copySourceId}>Start from</FieldLabel>
                       <Select
@@ -337,7 +288,7 @@ export function WorkspaceFormDialog({
                       >
                         <SelectTrigger
                           id={copySourceId}
-                          className="w-full sm:w-fit"
+                          className="w-full"
                         >
                           <SelectValue />
                         </SelectTrigger>
@@ -383,19 +334,13 @@ export function WorkspaceFormDialog({
                           )
                         })
                       : null}
-                  </CardContent>
-                </Card>
+                  </FormSection>
               ) : null}
 
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Where it answers</CardTitle>
-                  <CardDescription>
-                    Only used when this deployment serves more than one site.
-                    Leave it alone otherwise.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
+              <FormSection
+                title="Where it answers"
+                tip="Only used when this deployment serves more than one site. Leave it alone otherwise."
+              >
                   <div className="grid gap-2">
                     <FieldLabel
                       htmlFor={subdomainId}
@@ -481,7 +426,7 @@ export function WorkspaceFormDialog({
                         }))
                       }
                     >
-                      <SelectTrigger id={statusId} className="w-full sm:w-fit">
+                      <SelectTrigger id={statusId} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -493,26 +438,7 @@ export function WorkspaceFormDialog({
                       </SelectContent>
                     </Select>
                   </div>
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={requestClose}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                {editing ? "Save changes" : `Create ${word.one}`}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+                </FormSection>
+                </FormDropdown>
   )
 }

@@ -104,7 +104,9 @@ as a block is: its heading on the card's grey, its rows in a tile under it.
 - **Rounded corners**, 0 to 32px, 10px unless changed, the corners the cards
   always had.
 - **Grey shade**, 0 to 100%, 40% unless changed: how much of the theme's
-  light grey the card is around its tile, in light and dark mode.
+  light grey the card is around its tile, in light and dark mode. A folded card
+  is the panel's own white instead (Tyler, 30 Dec 2026: "when collapsed, the bg is
+  white. when uncollapsed, it goes gray").
 - **Edge around the tile**, 0 to 16px, 0 unless changed: how much grey shows
   between the card's edge and its tile, at the sides and the bottom.
 - **Body shade**, 0 to 100%: the tile's own grey. Unless changed the tile is
@@ -130,7 +132,7 @@ as a block is: its heading on the card's grey, its rows in a tile under it.
   folded card keeps the line below (Tyler, 30 Dec 2026: "when its collapsed.
   the top and bottom border is missing"), except where the next card's own
   line above is already there, so no line is drawn twice. Under a panel's header
-  with no cover photo, the card's grey goes under the header's line, or that
+  with no cover photo, an open card's grey goes under the header's line, or that
   see-through line vanished into it. With the lines on, the rows start 12px under the line below. The
   Border shade is not used, so a see-through border still leaves the lines
   showing.

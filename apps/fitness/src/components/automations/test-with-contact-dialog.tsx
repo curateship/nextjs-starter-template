@@ -1,25 +1,9 @@
 import * as React from "react"
 import { CheckIcon, Loader2Icon } from "lucide-react"
 
+import { FormDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardToolbarSearch } from "@/components/shared/dashboard-toolbar"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogToolbar,
-} from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import {
@@ -84,7 +68,11 @@ export function TestWithContactDialog({
   }
 
   async function start() {
-    if (!selected || starting) return
+    if (starting) return
+    if (!selected) {
+      showErrorToast("Pick somebody to test with first.")
+      return
+    }
     setStarting(true)
     try {
       const { runId } = await testAutomationWithContact(
@@ -104,16 +92,33 @@ export function TestWithContactDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Test with one person</DialogTitle>
-          <DialogDescription>
-            Walk this flow using one contact&apos;s real details. Emails go to
-            you with a TEST subject, and outside changes are skipped.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogToolbar>
+    <FormDropdown
+      open={open}
+      title="Test with one person"
+      tip="Walks this flow using one contact's real details. Emails go to you with a TEST subject, and outside changes are skipped. The contact never receives an email and nothing about them is changed."
+      busy={starting}
+      onClose={close}
+      footer={<>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={starting}
+            onClick={close}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={starting}
+            onClick={() => void start()}
+          >
+            {starting ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            Start test
+          </Button>
+        </>}
+    >
           <div className="grid min-w-0 flex-1 gap-2">
             <Label htmlFor={searchId}>Search contacts</Label>
             <DashboardToolbarSearch
@@ -128,17 +133,7 @@ export function TestWithContactDialog({
               placeholder="Name or email…"
             />
           </div>
-        </DialogToolbar>
-        <DialogBody>
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Choose a subscriber or an account</CardTitle>
-              <CardDescription>
-                The selected contact never receives an email and nothing about
-                them is changed.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4">
+
               {loading ? (
                 <LoadingRow label="Finding contacts…" />
               ) : contacts.length === 0 ? (
@@ -182,28 +177,6 @@ export function TestWithContactDialog({
                   })}
                 </div>
               )}
-            </CardContent>
-          </Card>
-        </DialogBody>
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={starting}
-            onClick={close}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            disabled={!selected || starting}
-            onClick={() => void start()}
-          >
-            {starting ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            Start test
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+                </FormDropdown>
   )
 }

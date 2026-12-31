@@ -6,13 +6,14 @@ import { ConversationRecord } from "@/components/crm/conversation-record"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { LEAD_DELETE_DETAIL, LeadBulkMenu } from "@/components/crm/lead-bulk-menu"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { addLeadToContactList, deleteLeads, getLeadErrorMessage } from "@/lib/api/crm/leads"
+import { addLeadToContactList, deleteLeads, getLeadErrorMessage, saveLead } from "@/lib/api/crm/leads"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { Chip, CrmTable, CrmTableRow, Dot, DOT, MainCell } from "@/components/crm/crm-table"
+import { LeadStatusCell } from "@/components/crm/lead-cells"
+import { TextCell } from "@/components/shared/table-cells"
+import { CrmTable, CrmTableRow, Dot, DOT, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { LeadImportDialog } from "@/components/crm/lead-import"
 import { LeadRecord } from "@/components/crm/lead-record"
@@ -20,6 +21,7 @@ import { NewLeadDropdown } from "@/components/crm/new-lead-dropdown"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { FilterPopover } from "@/components/shared/filter-popover"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { Button } from "@/components/ui/button"
@@ -28,6 +30,7 @@ import type { LeadPersonItem, LeadsPage } from "@/lib/api/people/contacts"
 import { CRM_STAGE_LABELS, CRM_STAGES } from "@/lib/crm/crm"
 import type { CrmLeadsSearch, CrmSearch } from "@/lib/crm/crm-search"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
+import { centsToDollars, dollarsToCents } from "@/lib/crm/money"
 import { formatMoney } from "@/lib/format/money"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 
@@ -110,6 +113,17 @@ export function CrmLeadsTab({
       setDeleteTarget(null)
       if (lead.id === openId) setOpen(undefined)
       await router.invalidate()
+    })
+
+  // A cell changed in the table: saved, then the list and the lead open on the
+  // right are read again.
+  const [changes, setChanges] = React.useState(0)
+  const [runChange] = useAsyncAction(getLeadErrorMessage)
+  const change = (leadId: string, patch: Omit<Parameters<typeof saveLead>[0], "leadId">) =>
+    runChange(async () => {
+      await saveLead({ leadId, ...patch })
+      await router.invalidate({ sync: true })
+      setChanges((count) => count + 1)
     })
 
   const rowMenuItems = (id: string): RowMenuItem[] => {
@@ -263,13 +277,35 @@ export function CrmLeadsTab({
                 <span className="block max-w-64 truncate text-muted-foreground">{lead.email}</span>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
-                <span className="block max-w-48 truncate text-muted-foreground">{lead.company || "None"}</span>
+                <TextCell
+                  label={`Company of ${name}: ${lead.company || "None"}`}
+                  name="Company"
+                  value={lead.company ?? ""}
+                  onCommit={(company) => void change(lead.id, { company: company || null })}
+                >
+                  <span className="block max-w-48 truncate text-muted-foreground">{lead.company || "None"}</span>
+                </TextCell>
               </TableCell>
               <TableCell column="preview">
-                <Chip muted>{CRM_STAGE_LABELS[lead.stage]}</Chip>
+                <LeadStatusCell who={name} stage={lead.stage} onPick={(stage) => change(lead.id, { stage })} />
               </TableCell>
               <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
-                {lead.valueCents > 0 ? formatMoney(lead.valueCents) : "None"}
+                <TextCell
+                  label={`Value of ${name}: ${lead.valueCents > 0 ? formatMoney(lead.valueCents) : "None"}`}
+                  name="What the whole job is worth"
+                  value={centsToDollars(lead.valueCents)}
+                  before="$"
+                  inputMode="decimal"
+                  placeholder="0"
+                  onCommit={(text) => {
+                    const cents = dollarsToCents(text)
+                    // Unreadable goes back to what was saved rather than to zero.
+                    if (cents === null) return false
+                    if (cents !== lead.valueCents) void change(lead.id, { valueCents: cents })
+                  }}
+                >
+                  {lead.valueCents > 0 ? formatMoney(lead.valueCents) : "None"}
+                </TextCell>
               </TableCell>
               <TableCell column="mutedMeta">{formatInboxTime(lead.created_at)}</TableCell>
             </CrmTableRow>
@@ -299,7 +335,7 @@ export function CrmLeadsTab({
           onClose={() => setRightClick(null)}
         />
       ) : null}
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleteTarget !== null}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null)
@@ -334,17 +370,18 @@ export function CrmLeadsTab({
           fallbackEmail={openLead.email}
           emptyLine={null}
           replyFromFallback={null}
+          reloadToken={changes}
           onListChanged={refresh}
           onOpenContact={onOpenSubscriber}
         />
       ) : openLead ? (
-        <LeadRecord key={openLead.id} leadId={openLead.id} onOpenContact={onOpenSubscriber} onChanged={async () => refresh()} />
+        <LeadRecord key={openLead.id} leadId={openLead.id} reloadToken={changes} onOpenContact={onOpenSubscriber} onChanged={async () => refresh()} />
       ) : (
         <EmptyRecord
+          hideLabel="Hide the lead"
           title="Lead"
           icon={<HandshakeIcon aria-hidden />}
           line={listSearch.open ? "That lead is not there any more." : "Nobody has written in yet."}
-          hideLabel="Hide the lead"
         />
       ),
     },

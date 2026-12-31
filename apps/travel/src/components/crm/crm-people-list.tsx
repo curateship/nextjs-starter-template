@@ -11,13 +11,15 @@ import { ContactFilterMenu } from "@/components/broadcasts/contact-filter-menu"
 import { ContactImportDialog } from "@/components/broadcasts/contact-import"
 import { NewContactDropdown } from "@/components/broadcasts/new-contact-dropdown"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
+import { SubscriberTags } from "@/components/broadcasts/contact-panel"
+import { BoxCell, ChoiceCell } from "@/components/shared/table-cells"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { TableCell, TableSortButton } from "@/components/ui/table"
 import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { ViewMenu, type ViewChoice } from "@/components/shared/view-menu"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   contactFilterOptions,
   deleteContacts,
@@ -30,6 +32,7 @@ import {
 import { addSubscriberToLeads } from "@/lib/api/crm/leads"
 import type { SegmentItem } from "@/lib/api/people/contact-segments"
 import {
+  CONTACT_SEGMENT_STATUSES,
   segmentStatusDotClassName,
   segmentStatusLabels,
   segmentStatusPillClassName,
@@ -381,18 +384,45 @@ export function CrmPeopleList({
             >
               <MainCell name={name} line={line} avatar={{ name: fullName(contact), email: contact.email }} />
               <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-                    segmentStatusPillClassName[contact.status]
-                  )}
+                <ChoiceCell
+                  label={`Status of ${name}: ${segmentStatusLabels[contact.status]}`}
+                  value={contact.status}
+                  options={CONTACT_SEGMENT_STATUSES.map((status) => ({ value: status, label: segmentStatusLabels[status] }))}
+                  onPick={(status) =>
+                    runRow(async () => {
+                      await setContactsStatus([contact.id], status)
+                      await onRefresh()
+                    })
+                  }
                 >
-                  <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", segmentStatusDotClassName[contact.status])} />
-                  {segmentStatusLabels[contact.status]}
-                </span>
+                  {(status) => (
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+                        segmentStatusPillClassName[status]
+                      )}
+                    >
+                      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", segmentStatusDotClassName[status])} />
+                      {segmentStatusLabels[status]}
+                    </span>
+                  )}
+                </ChoiceCell>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @3xl:table-cell">
-                <TagChips tags={contact.tags} />
+                <BoxCell
+                  label={`Tags of ${name}: ${contact.tags.join(", ") || "none"}`}
+                  box={
+                    <SubscriberTags
+                      key={contact.tags.join("\n")}
+                      contactId={contact.id}
+                      tags={contact.tags}
+                      knownTags={data.tags}
+                      onSaved={onRefresh}
+                    />
+                  }
+                >
+                  <TagChips tags={contact.tags} />
+                </BoxCell>
               </TableCell>
               <TableCell column="mutedMeta" className="hidden @4xl:table-cell">
                 {contact.emailsSent ? `Opened ${contact.emailsOpened} of ${contact.emailsSent}` : "No sends yet"}
@@ -439,7 +469,7 @@ export function CrmPeopleList({
         <ContactImportDialog knownTags={data.tags} onClose={() => setImportOpen(false)} onImported={onRefresh} />
       ) : null}
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleteTarget !== null}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null)

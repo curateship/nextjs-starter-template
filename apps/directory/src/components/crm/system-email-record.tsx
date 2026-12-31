@@ -1,14 +1,14 @@
 import * as React from "react"
-import { Loader2Icon, RotateCcwIcon, SendIcon, SettingsIcon } from "lucide-react"
+import { BracesIcon, ClockIcon, RotateCcwIcon, SendIcon, SettingsIcon } from "lucide-react"
 
-import { ActionRow, TextPickRow } from "@/components/crm/crm-record-menu"
+import { EmailDetails, FromNameRow } from "@/components/crm/email-details"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { SystemEmailSendsPanel } from "@/components/system-emails/system-email-sends-panel"
-import { PickGroup } from "@/components/shared/notes/pick-rows"
-import { MenuRedLine, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ActionQuestion } from "@/components/shared/action-question"
+import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyFact } from "@/components/shared/property-rows"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
+import { SystemEmailSends } from "@/components/system-emails/system-email-sends-panel"
 import {
   getSystemEmail,
   getSystemEmailErrorMessage,
@@ -30,10 +30,10 @@ function fieldsOf(email: { subject: string; preheader: string; fromName: string 
  * 7 Nov 2026: system emails are "a tab in the CRM settings ⋮. Opening a kind
  * puts its editor in the right panel"). The same email page as a newsletter.
  *
- * - **⋮, General:** the subject, the preview line and the From name, when it
- *   goes out, then Reset to the built-in wording.
- * - **⋮, Sends:** who it went to lately.
- * - **Footer:** Send myself a test.
+ * - **Body:** Details, then the email. Details has the From name, when it
+ *   goes out, the words it fills in, and who it went to lately.
+ * - **Footer:** Send myself a test, and the ⋮ with Reset to the built-in
+ *   wording once it has been changed.
  *
  * Nobody sends this one by hand, so there is nobody to pick and nothing to
  * schedule.
@@ -66,9 +66,9 @@ export function SystemEmailRecord({
   const meta = SYSTEM_EMAIL_META[kind]
   if (!email) {
     return failed ? (
-      <EmptyRecord title={meta.name} icon={<SettingsIcon aria-hidden />} line="This email could not be opened." hideLabel="Hide the email" />
+      <EmptyRecord hideLabel="Hide the email" title={meta.name} icon={<SettingsIcon aria-hidden />} line="This email could not be opened." />
     ) : (
-      <EmptyRecord title={meta.name} icon={null} line="" loading hideLabel="Hide the email" />
+      <EmptyRecord hideLabel="Hide the email" title={meta.name} icon={null} line="" loading />
     )
   }
   return <OpenSystemEmail initial={email} blockDefaults={blockDefaults} />
@@ -84,10 +84,7 @@ function OpenSystemEmail({
   const meta = SYSTEM_EMAIL_META[initial.kind]
   const [incoming, setIncoming] = React.useState(() => fieldsOf(initial))
   const [version, setVersion] = React.useState(0)
-  const [menuOpen, setMenuOpen] = React.useState(false)
   const [testing, setTesting] = React.useState(false)
-  const [resetOpen, setResetOpen] = React.useState(false)
-  const [resetting, setResetting] = React.useState(false)
   const [sendsVersion, setSendsVersion] = React.useState(0)
   // Whether the wording differs from the app's own, said in the header and
   // deciding whether there is anything for Reset to put back.
@@ -124,125 +121,91 @@ function OpenSystemEmail({
   }
 
   const reset = async () => {
-    setResetting(true)
-    try {
-      if (!(await saveNow())) return
-      const restored = await resetSystemEmail(initial.kind)
-      setEdited(restored.edited)
-      setIncoming(fieldsOf(restored))
-      setVersion((current) => current + 1)
-      setResetOpen(false)
-    } catch (error) {
-      showErrorToast(getSystemEmailErrorMessage(error))
-    } finally {
-      setResetting(false)
-    }
+    if (!(await saveNow())) return false
+    const restored = await resetSystemEmail(initial.kind)
+    setEdited(restored.edited)
+    setIncoming(fieldsOf(restored))
+    setVersion((current) => current + 1)
+  }
+
+  const actions: RecordAction[] = [
+    {
+      tick: "test",
+      label: "Send myself a test",
+      short: "Test",
+      icon: SendIcon,
+      busy: testing,
+      act: () => void sendTest(),
+    },
+  ]
+  // Only once it has been changed: with the built-in wording on screen there
+  // is nothing to put back.
+  if (edited) {
+    actions.push({
+      tick: "reset",
+      label: "Reset the wording",
+      short: "Reset",
+      icon: RotateCcwIcon,
+      destructive: true,
+      view: (dropdown) => (
+        <ActionQuestion
+          {...dropdown}
+          title={`Reset ${meta.name}?`}
+          description="Your saved wording and layout are deleted. This email goes back to the wording built into the app and your current default email styling."
+          confirmLabel="Reset"
+          describeError={getSystemEmailErrorMessage}
+          work={reset}
+        />
+      ),
+    })
   }
 
   return (
-    <>
-      <RecordFrame
-        avatar={<SettingsIcon aria-hidden />}
-        title={meta.name}
-        line={edited ? "Changed from the built-in wording" : "Sent by the app"}
-        hideLabel="Hide the email"
-        bare
-        actions={
-          <TabbedMenu
-            label="System email menu"
-            align="end"
-            width="20.4rem"
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            tabs={[
-              {
-                value: "general",
-                label: "General",
-                content: (
-                  <div className="grid gap-3 p-3">
-                    <PickGroup
-                      title="Email"
-                      after={<p className="px-0.5 text-xs text-muted-foreground">{meta.whenSent}</p>}
-                    >
-                      <TextPickRow
-                        label="Subject"
-                        value={fields.subject}
-                        onCommit={(subject) => change((current) => ({ ...current, subject }))}
-                      />
-                      <TextPickRow
-                        label="Preview line"
-                        value={fields.preheader}
-                        onCommit={(preheader) => change((current) => ({ ...current, preheader }))}
-                      />
-                      <TextPickRow
-                        label="From name"
-                        value={fields.fromName}
-                        placeholder="Blank uses the site's"
-                        onCommit={(fromName) => change((current) => ({ ...current, fromName }))}
-                      />
-                    </PickGroup>
-                    {/* Only once it has been changed: with the built-in wording
-                        on screen there is nothing to put back. */}
-                    {edited ? (
-                      <>
-                        <MenuRedLine />
-                        <ActionRow
-                          destructive
-                          icon={<RotateCcwIcon className="size-4" />}
-                          onClick={() => {
-                            setMenuOpen(false)
-                            setResetOpen(true)
-                          }}
-                        >
-                          Reset to the built-in wording
-                        </ActionRow>
-                      </>
-                    ) : null}
-                  </div>
-                ),
-              },
-              {
-                value: "sends",
-                label: "Sends",
-                content: (
-                  <div className="min-h-64">
-                    <SystemEmailSendsPanel kind={initial.kind} refreshToken={sendsVersion} />
-                  </div>
-                ),
-              },
-            ]}
-          />
-        }
-        body={
-          <EmailPage
-            fields={fields}
-            change={change}
-            blockDefaults={blockDefaults}
-            editable
-            lockedButtonUrl
-            renderStyle="system"
-            onOpenSettings={() => setMenuOpen(true)}
-          />
-        }
-        state={
-          <span className="text-muted-foreground">Nobody sends this by hand.</span>
-        }
-        footer={
-          <Button type="button" size="sm" variant="outline" disabled={testing || resetting} onClick={() => void sendTest()}>
-            {testing ? <Loader2Icon className="size-4 animate-spin" /> : <SendIcon className="size-4" />}
-            {testing ? "Sending…" : "Send myself a test"}
-          </Button>
-        }
-      />
-      <ConfirmDialog
-        open={resetOpen}
-        onOpenChange={setResetOpen}
-        title={`Reset ${meta.name}?`}
-        description="Your saved wording and layout are deleted. This email goes back to the wording built into the app and your current default email styling."
-        confirmLabel="Reset"
-        loading={resetting}
-        onConfirm={() => void reset()}
-      />
-    </>
+    <RecordFrame
+      hideLabel="Hide the email"
+      avatar={<SettingsIcon aria-hidden />}
+      title={meta.name}
+      line={edited ? "Changed from the built-in wording" : "Sent by the app"}
+      bare
+      body={
+        <EmailPage
+          fields={fields}
+          change={change}
+          blockDefaults={blockDefaults}
+          editable
+          lockedButtonUrl
+          renderStyle="system"
+          details={
+            <EmailDetails
+              storageId="crm-system-email-details"
+              rows={
+                <>
+                  <FromNameRow
+                    value={fields.fromName}
+                    onCommit={(fromName) => change((current) => ({ ...current, fromName }))}
+                  />
+                  <PropertyFact icon={<ClockIcon />} label="Goes out" value={meta.whenSent} />
+                  {meta.tokens.length ? (
+                    <PropertyFact
+                      icon={<BracesIcon />}
+                      label="Fills in"
+                      value={meta.tokens.map((token) => token.token).join(", ")}
+                      tip={`Put these in the words, and each person gets their own. ${meta.tokens
+                        .map((token) => `${token.token}: ${token.description}`)
+                        .join(" ")}`}
+                    />
+                  ) : null}
+                </>
+              }
+            >
+              <PanelCard icon={<SendIcon />} storageId="crm-system-email-sends" title="Sends" startShut>
+                <SystemEmailSends kind={initial.kind} refreshToken={sendsVersion} />
+              </PanelCard>
+            </EmailDetails>
+          }
+        />
+      }
+      footer={<RecordFooter kind="system-email" defaults={["test"]} label="More for this email" actions={actions} />}
+    />
   )
 }

@@ -3,8 +3,9 @@ import { PaletteIcon } from "lucide-react"
 
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
 import { CrmListHeader } from "@/components/crm/crm-row"
+import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { SettingsCardOnly } from "@/components/settings/collapsible-settings-card"
+import { SettingsCardOnly, SettingsCardTipSpot } from "@/components/settings/collapsible-settings-card"
 import { PublicThemeSettings } from "@/components/settings/public-theme-settings"
 import { StylingSettings } from "@/components/settings/styling-settings"
 import { useShellConfigPatch } from "@/components/settings/use-shell-config-patch"
@@ -36,7 +37,7 @@ const PLATFORM_GROUPS: StyleGroup[] = [
   { id: "styling-widgets", label: "Widgets", line: "Overview's cards" },
   { id: "styling-panel-cards", label: "Panel cards", line: "The folding cards in a right panel" },
   { id: "styling-sidebar-shade", label: "Sidebar & Top navigation", line: "The left menu, the top bar and their edge" },
-  { id: "styling-modal", label: "Modal and popover", line: "Windows, and the popovers that edit links" },
+  { id: "styling-modal", label: "Modal and popover", line: "Windows, and the lines of every dropdown" },
   { id: "styling-modal-cards", label: "Cards inside modals", line: "The bordered parts of a window" },
 ]
 
@@ -171,15 +172,20 @@ export function StylingTab({
 /** The group picked, drawn alone from the side's whole Styling screen. */
 function StylingPanel({ side, group }: { side: StylingSide; group: StyleGroup }) {
   const { config, patch, onSaveConfig } = useShellConfigPatch()
+  // The group's own words sit behind an "i" beside the panel's name.
+  const [tipSpot, setTipSpot] = React.useState<HTMLSpanElement | null>(null)
   return (
     <RecordFrame
+      hideLabel="Hide the styling"
+      titleEnd={<span ref={setTipSpot} className="flex shrink-0" />}
       avatar={<PaletteIcon aria-hidden />}
       title={group.label}
       line={`${SIDE_LABELS[side]} styling`}
-      hideLabel="Hide the styling"
       body={
-        // The panel is narrow, so every field and preview takes its width.
+        <RecordDetails storageId="admin-styling-details">
+        {/* The panel is narrow, so every field and preview takes its width. */}
         <div className="@container min-w-0 [&_[data-slot=select-trigger]]:w-full [&_.max-w-lg]:max-w-full [&_.max-w-md]:max-w-full">
+          <SettingsCardTipSpot.Provider value={tipSpot}>
           <SettingsCardOnly.Provider value={group.id}>
             {side === "platform" ? (
               <StylingSettings config={config} onConfigChange={(next) => patch({ styling: next.styling })} />
@@ -196,7 +202,9 @@ function StylingPanel({ side, group }: { side: StylingSide; group: StyleGroup })
               />
             )}
           </SettingsCardOnly.Provider>
+          </SettingsCardTipSpot.Provider>
         </div>
+        </RecordDetails>
       }
     />
   )

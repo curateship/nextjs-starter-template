@@ -48,14 +48,14 @@ stays a table. The table is still there, as the middle of the Trips section.
       always on a phone. Both change every
       trip that has the tag, Archived and the Bin included, so a trip put back
       later has the new name. Only your own trips change.
-    - Rename opens a small window, and Enter saves. A name another tag already
-      has asks first, such as "Join Beach with Seaside?", and a trip that had
-      both keeps one, spelled as the tag already there. Changing only the
-      capitals, "beach" to "Beach", doesn't ask.
+    - Rename opens a small dropdown where you clicked, and Enter saves. A name
+      another tag already has asks first, such as "Join Beach with Seaside?",
+      and a trip that had both keeps one, spelled as the tag already there.
+      Changing only the capitals, "beach" to "Beach", doesn't ask.
     - Delete asks first and deletes no trip.
-    - Neither can be undone, so each window says how many trips change. That
-      counts the Bin, which the number beside the tag leaves out: "3 trips (1
-      in the Bin)".
+    - Neither can be undone, so each says how many trips change: Delete in its
+      question, Rename behind the "i" beside its title. That counts the Bin,
+      which the number beside the tag leaves out: "3 trips (1 in the Bin)".
     - A Trips table narrowed to the tag follows its new name, or shows every
       trip again after Delete. With no signal a tag has neither.
 - **A new page** starts with Dashboards, then Tags.

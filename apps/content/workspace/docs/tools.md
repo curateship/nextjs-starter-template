@@ -597,9 +597,9 @@ never runs again.
   [The money](#the-money). IG and TikTok Account Tracker keep their own cards.
 - **The foot** is Open on YouTube alone (Tyler, 28 Dec 2026, of "1,403 videos
   counted": "remove"). The sample's says "Made-up numbers".
-- **The arrows in the header** shut both cards, and pressed again open them
-  (Misc 3: "Add collapase and uncollapsed icon here"). Each card remembers its own
-  state after a reload.
+- **The arrows in the header** shut every card, and open them all once none is open
+  (Misc 3: "Add collapase and uncollapsed icon here"). The shell's record header
+  draws them on every record. Each card remembers its own state after a reload.
 - **The right panel: a video.** One click on a video shows it there instead,
   playing in YouTube's own embed, upright for a Short (Misc 3: "embedde
   youtube video here"; the nocookie address, as Research's videos use). The
