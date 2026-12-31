@@ -143,7 +143,11 @@ as a block is: its heading on the card's grey, its rows in a tile under it.
   border (Blocks → Border), so it is drawn only while that is 0. The
   block's heading is `[data-fold-heading]` inside `[data-block-card]`, and
   the rule is scoped to `[data-side-panel-body]`, so blocks outside a side
-  panel are left alone.
+  panel are left alone. A folded block's line below turns see-through where
+  another line is already there, and keeps its 1px of space. The title is
+  centred between the two lines, so taking the line away moved it half a
+  pixel on every fold (Tyler, 30 Dec 2026: "clicking on the dashboard block
+  header moves it a bit").
 - **One line under the panel's header, never two.** The first card or block
   sits right under the header, so its own top line or border landed against
   the header's (Tyler, 20 Dec 2026: "there's a double border here"). The
@@ -170,10 +174,14 @@ as a block is: its heading on the card's grey, its rows in a tile under it.
   after 100% still showed the cover through the Dashboards block: "if we
   already have the opacity setting then it makes no sense to have a fixed
   opacity for one block"). A first panel card on the right never had the 60%,
-  so it is unchanged. A panel body marks itself `data-side-panel-body`, and
+  so it is unchanged. The first card's border and the lines around its heading
+  fade with it (Tyler, 31 Dec 2026: "connect the border to the opacity too for
+  top block"), so at 0% they are gone. A panel body marks itself `data-side-panel-body`, and
   the rules in theme.css read `--shell-panel-first-opacity` and
-  `--shell-panel-first-blur`; only the first card reaches up into the cover,
-  so only it changes.
+  `--shell-panel-first-blur`. Only the first card changes. The cover runs
+  160px down from the panel's top, so with the first block folded the second
+  one slides up over it, and there the second block's 60% shows the cover
+  while the first block at 100% does not.
 - **Which cards.** `PanelCard` (heading, then the tile), `PanelBox` (one tile
   all round), the automation step's `InspectorCard`, and the page editor's
   and newsletter editor's `InspectorCard` (`src/components/shared/inspector-card.tsx`,

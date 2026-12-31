@@ -790,7 +790,7 @@ export function StylingSettings({
           max={100}
           valueLabel={panelCardOpacity === 100 ? "100% · Default" : `${panelCardOpacity}%`}
           onChange={(value) => update({ panelCardOpacity: value })}
-          help="The first card in each side panel, heading and rows, over the panel's cover photo. 0% is wholly clear with no blur; the blur grows as it rises. 100% is solid."
+          help="The first card in each side panel, its heading, rows and lines, over the panel's cover photo. 0% is wholly clear with no blur; the blur grows as it rises. 100% is solid."
         />
         <SettingsSwitchRow
           id="panel-card-edge-to-edge"
