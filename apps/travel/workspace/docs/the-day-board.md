@@ -419,7 +419,8 @@ second line when they don't fit.
   the same name on different days ticked there is "Make one repeat" as well
   ([Repeat activities](repeat-activities.md)). Mark done is one request
   the same as the single tick. The cards change on the board and
-  nothing pops up.
+  nothing pops up. Delete is all or nothing: if one ticked card is no longer
+  yours to delete, none goes and the error says so ([Speed](speed.md)).
 - **Today.** While a dated trip is on, the board opens on today's column,
   unless it opens with an activity open (next), and marks it with the Today chip. Today is worked out in the trip's time zone, from Trip
   settings, or the reader's own when none is set. A board left open overnight

@@ -18,8 +18,13 @@ import type { TripWeather } from "@/lib/travel/weather"
 export type TripContextValue = {
   page: TripPage
   typesById: ReadonlyMap<string, ActivityType>
-  /** Reloads the trip after a change was saved. */
+  /** Reloads the trip after a change was saved, and his places with it. For a change that may have changed them. */
   refresh: () => Promise<void>
+  /**
+   * Reloads the trip alone, for a change that can't have changed his saved places or his other trips: a card's
+   * fields, where cards are, the days, a repeat, a note. Left out, it is `refresh`.
+   */
+  refreshTrip?: () => Promise<void>
   /** His saved places and the places of his other trips, read beside the trip. Null when they could not be, and left out where no list needs them. */
   yours?: YourPlaces | null
   /** Settles once it is open. Takes an activity's id, a repeat's, or a repeat's on one day (`runId`). */
@@ -68,7 +73,7 @@ export type ShowCosts = {
 }
 
 /** What the trip's repeats put on each day (Travel features 9, stage 2), and what its place lists hold (Travel features 11, part 5). */
-type WithRepeats = TripContextValue & { repeats: TripRepeats; places: TripPlaces }
+type WithRepeats = TripContextValue & { repeats: TripRepeats; places: TripPlaces; refreshTrip: () => Promise<void> }
 
 const NOTHING_SAVED: YourPlaces = { saved: [], past: [] }
 
@@ -88,7 +93,10 @@ export function TripProvider({ value, children }: { value: TripContextValue; chi
     latest.current = repeats
   }, [repeats])
   const openActivity = React.useCallback((id: string) => open(openOnDay(latest.current, id)), [open])
-  const whole = React.useMemo<WithRepeats>(() => ({ ...value, openActivity, repeats, places }), [openActivity, places, repeats, value])
+  const whole = React.useMemo<WithRepeats>(
+    () => ({ ...value, refreshTrip: value.refreshTrip ?? value.refresh, openActivity, repeats, places }),
+    [openActivity, places, repeats, value]
+  )
   return <TripContext.Provider value={whole}>{children}</TripContext.Provider>
 }
 

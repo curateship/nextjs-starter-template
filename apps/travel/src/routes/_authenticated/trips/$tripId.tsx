@@ -15,7 +15,8 @@ export const Route = createFileRoute("/_authenticated/trips/$tripId")({
   validateSearch: readTripSearch,
   // Opening an activity or switching the view must not reload the trip under it.
   loaderDeps: () => ({}),
-  loader: ({ params }) => readOpenTrip(params.tripId),
+  // "stay" is the read after a change made on the open trip, which keeps his places unless they may have changed.
+  loader: ({ params, cause }) => readOpenTrip(params.tripId, { tripOnly: cause === "stay" }),
   head: ({ loaderData, matches }) => pageTitleHead(loaderData?.page.trip.name ?? "Trip", matches),
   component: TripRoute,
   errorComponent: routeErrorComponent(getTravelErrorMessage),

@@ -172,6 +172,7 @@ export function TripRecord({
       <div className="flex shrink-0 items-center gap-3 py-4 pr-3 pl-4">
         <CoverImage
           url={cover}
+          small
           className="size-11 shrink-0 rounded-lg object-cover"
           fallback={
             <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-card/70 text-muted-foreground">

@@ -5,6 +5,7 @@ import { sortColumn } from "@/lib/travel/board"
 import { cityInWords, cityOf, sameCity, type City } from "@/lib/travel/city"
 import { areasOf, placeCardsByDay, spotsByDay } from "@/lib/travel/day-area"
 import type { OnlyCity } from "@/lib/travel/repeat-rules"
+import type { Place } from "@/lib/travel/rules"
 
 /** Letters alone that short are a state or a province, such as "ON" or "NY". */
 const STATE = /^[A-Z]{2,3}$/
@@ -33,11 +34,11 @@ export function citiesOf(days: number, cards: readonly Pick<Activity, "day" | "n
 /** What a trip's cities are read from: its destination, with the country that was looked up for it. */
 export type CityTrip = { days: number; destination: string | null; destinationCountry: string | null }
 
-/** An activity as far as its city goes. */
+/** An activity as far as its city goes. Of its place only the address says a city, so the Trips table reads no more of it. */
 export type CityCard = Pick<
   Activity,
-  "id" | "day" | "position" | "startTime" | "durationMinutes" | "dayPart" | "nights" | "typeId" | "place" | "city" | "cityCountry" | "cityFor" | "cityByHand"
->
+  "id" | "day" | "position" | "startTime" | "durationMinutes" | "dayPart" | "nights" | "typeId" | "city" | "cityCountry" | "cityFor" | "cityByHand"
+> & { place: Pick<Place, "address"> | null }
 
 /** The cities a trip is in, in the order he visits them, and the city of each day. A day nothing says is null. */
 export type TripCities = { cities: City[]; ofDay: (City | null)[] }

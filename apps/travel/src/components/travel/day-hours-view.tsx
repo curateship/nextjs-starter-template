@@ -14,12 +14,12 @@ import type { HoursSpan } from "@/lib/travel/rules"
 
 /** Saves a day's hours, or the same for a stretch of days, then reads the trip again. */
 export function useSaveDayHours() {
-  const { page, refresh } = useTrip()
+  const { page, refreshTrip } = useTrip()
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const save = (first: number, last: number, hours: Partial<HoursSpan> | null) =>
     run(async () => {
       await saveDayHours({ tripId: page.trip.id, first, last, hours })
-      await refresh()
+      await refreshTrip()
     })
   return [save, busy] as const
 }

@@ -101,18 +101,17 @@ function readSections(value: unknown): ListSection[] {
   return [...new Set(value.filter((section): section is ListSection => section === "trips" || section === "places"))]
 }
 
-export async function getTripsSections(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<TripsSections> {
-  return sectionsOf(await pageRow(userId, database))
-}
-
 function sectionsOf(row: Awaited<ReturnType<typeof pageRow>>): TripsSections {
   return { hidden: readSections(row?.sections.hidden), order: readSections(row?.sections.order) }
 }
 
-/** The page and the Dashboards block's sections from one read of the person's row, as the dashboard opens. */
+/**
+ * The page, the Dashboards block's sections and Overview's layout from one read of the person's row, as the
+ * dashboard opens. The layout used to be a second request for the same row.
+ */
 export async function getTripsPageAndSections(userId: string, database: Pick<CustomShellDb, "select"> = db) {
   const row = await pageRow(userId, database)
-  return { page: pageOf(row), sections: sectionsOf(row) }
+  return { page: pageOf(row), sections: sectionsOf(row), widgets: widgetsOf(row) }
 }
 
 export async function saveTripsSections(userId: string, sections: TripsSections, database: CustomShellDb = db) {
@@ -129,8 +128,7 @@ export async function countSavedPlaces(userId: string, database: Pick<CustomShel
 }
 
 /** Overview's layout as stored, or the starting one. */
-export async function getTripsWidgets(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<WidgetLayout> {
-  const row = await pageRow(userId, database)
+function widgetsOf(row: Awaited<ReturnType<typeof pageRow>>): WidgetLayout {
   return cleanWidgetLayout(row?.widgets ?? DEFAULT_TRIPS_WIDGETS, TRIPS_WIDGET_IDS, DEFAULT_TRIPS_WIDGETS)
 }
 

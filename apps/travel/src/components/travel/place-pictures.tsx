@@ -70,7 +70,7 @@ export function PlacePictures({
               }}
             >
               <span className="block aspect-[4/3] w-full overflow-hidden rounded-md">
-                {photoUrl ? <CoverImage lazy url={photoUrl} className="size-full object-cover" fallback={plain} /> : plain}
+                {photoUrl ? <CoverImage lazy small url={photoUrl} className="size-full object-cover" fallback={plain} /> : plain}
               </span>
               <span className="grid min-w-0 gap-0.5 px-1 pb-1">
                 <span className="truncate text-sm font-medium">{title}</span>

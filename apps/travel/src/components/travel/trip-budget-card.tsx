@@ -26,15 +26,15 @@ import { cn } from "@/lib/utils"
 
 /** Saves one change to the trip, then reloads it. False when it was refused. */
 export function useSaveTrip() {
-  const { page, refresh } = useTrip()
+  const { page, refreshTrip } = useTrip()
   const [run] = useTripAction(getTravelErrorMessage)
   return React.useCallback(
     (patch: Omit<Parameters<typeof saveTrip>[0], "tripId">) =>
       run(async () => {
         await saveTrip({ tripId: page.trip.id, ...patch })
-        await refresh()
+        await refreshTrip()
       }),
-    [page.trip.id, refresh, run]
+    [page.trip.id, refreshTrip, run]
   )
 }
 

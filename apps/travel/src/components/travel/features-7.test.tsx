@@ -32,7 +32,19 @@ vi.mock("@/lib/api/travel/saved-places", () => ({
   loadSavedPlaces: vi.fn(),
   makeSavedPlace: vi.fn(async () => ({ id: "made" })),
 }))
-vi.mock("@/lib/api/travel/trips-dashboard", () => ({ loadTripPlaces: vi.fn(), loadTripsOverviewFigures: vi.fn() }))
+vi.mock("@/lib/api/travel/trips-dashboard", () => ({
+  loadTripPlaces: vi.fn(),
+  loadTripsOverviewFigures: vi.fn(),
+  // What the server works out from the same two reads, by the page's own rule.
+  loadOverviewPlaces: vi.fn(async () => {
+    const [api, places, lists] = await Promise.all([
+      import("@/lib/api/travel/trips-dashboard"),
+      import("@/lib/api/travel/saved-places"),
+      import("@/lib/travel/trips-lists"),
+    ])
+    return lists.overviewPlacesOf((await api.loadTripPlaces()) as never, (await places.loadSavedPlaces()) as never)
+  }),
+}))
 vi.mock("@/lib/api/travel/trip-admin", () => ({ loadPins: vi.fn(async () => []), loadVisited: vi.fn(async () => []) }))
 vi.mock("@/lib/api/travel/trips", () => ({ saveActivity: vi.fn() }))
 vi.mock("@/lib/api/travel/services", () => ({ loadPlaceDetails: vi.fn(), searchPlaces: vi.fn(async () => []) }))

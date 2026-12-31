@@ -6,6 +6,7 @@ import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import { travelTrips } from "@/server/travel/schema"
+import { loadTripPins } from "@/server/travel/trip-admin"
 import { fillTripCountries, readTripDestination } from "@/server/travel/trip-destination"
 import { binTrip, createTrip, loadTripsPage, updateTrip } from "@/server/travel/trips"
 import { findPlace, forgetWeather, lookUpPlace, type FoundPlace } from "@/server/travel/weather"
@@ -167,6 +168,73 @@ describe("a destination's country (Travel features 8, part 1)", () => {
     const [bens] = await database.select({ country: travelTrips.destinationCountry }).from(travelTrips).where(eq(travelTrips.id, id))
     expect(bens.country).toBeNull()
     await expect(readTripDestination(anna.id, id, find, database)).rejects.toThrow()
+  })
+})
+
+describe("the Trips map's pins", () => {
+  /** A place search that knows two cities, is slow enough to overlap, and counts how many questions are open at once. */
+  function search() {
+    const asked: string[] = []
+    const state = { down: false, open: 0, most: 0 }
+    const spots: Record<string, [number, number]> = { Tokyo: [35.7, 139.7], Lisbon: [38.7, -9.1] }
+    const look = async (name: string): Promise<FoundPlace | null> => {
+      asked.push(name)
+      state.most = Math.max(state.most, (state.open += 1))
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      state.open -= 1
+      if (state.down) return null
+      const spot = spots[name]
+      return spot
+        ? { point: { latitude: spot[0], longitude: spot[1], countryCode: null, timeZone: null }, countryCode: null }
+        : { point: null, countryCode: null }
+    }
+    return { look, asked, state }
+  }
+  const pinsOf = async (look: (name: string) => Promise<FoundPlace | null>) =>
+    (await loadTripPins(anna.id, database, look)).map((pin) => [pin.name, pin.lat, pin.lng]).sort()
+  const trip = async (name: string, destination: string) =>
+    (await createTrip(anna.id, { name, destination, days: 2, currency: "JPY", startDate: null }, database)).id
+
+  it("asks about each destination once, a few at the same time, and never again once the trip holds the answer", async () => {
+    for (const [name, destination] of [["A", "Tokyo"], ["B", "Tokyo"], ["C", "Lisbon"], ["D", "Nowhere at all"], ["E", ""]]) {
+      await trip(name, destination)
+    }
+    const binned = await trip("F", "Lisbon")
+    await binTrip(anna.id, binned, database)
+    const { look, asked, state } = search()
+    expect(await pinsOf(look)).toEqual([["A", 35.7, 139.7], ["B", 35.7, 139.7], ["C", 38.7, -9.1]])
+    expect([...asked].sort()).toEqual(["Lisbon", "Nowhere at all", "Tokyo"])
+    expect(state.most).toBe(3)
+    // The answers are with the trips now, one that found nothing included, so a server that has just started asks nothing.
+    expect(await pinsOf(look)).toHaveLength(3)
+    expect(asked).toHaveLength(3)
+    // Another person's map has none of it.
+    const ben = await insertUser(database)
+    expect(await loadTripPins(ben.id, database, look)).toEqual([])
+  })
+
+  it("follows a changed destination, and asks again after a search that couldn't be asked", async () => {
+    const id = await trip("A", "Tokyo")
+    const { look, asked, state } = search()
+    state.down = true
+    expect(await pinsOf(look)).toEqual([])
+    state.down = false
+    expect(await pinsOf(look)).toEqual([["A", 35.7, 139.7]])
+    await updateTrip(anna.id, { tripId: id, destination: "Lisbon" }, database)
+    // The pin of the old destination is never drawn for the new one, even while the search is down.
+    state.down = true
+    expect(await pinsOf(look)).toEqual([])
+    state.down = false
+    expect(await pinsOf(look)).toEqual([["A", 38.7, -9.1]])
+    expect(asked).toEqual(["Tokyo", "Tokyo", "Lisbon", "Lisbon"])
+  })
+
+  it("is placed when the trip is made, so the map has nothing to ask", async () => {
+    const id = await trip("A", "Tokyo")
+    const { look, asked } = search()
+    await readTripDestination(anna.id, id, look, database)
+    expect(await pinsOf(async () => null)).toEqual([["A", 35.7, 139.7]])
+    expect(asked).toEqual(["Tokyo"])
   })
 })
 

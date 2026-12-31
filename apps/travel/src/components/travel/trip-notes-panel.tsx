@@ -36,14 +36,14 @@ export function OpenTripNote({
   hasList: boolean
   onBack: () => void
 }) {
-  const { page, refresh, readOnly, openTripNote } = useTrip()
+  const { page, refreshTrip, readOnly, openTripNote } = useTrip()
   const [runSave] = useTripAction(getTravelErrorMessage)
   const [run, busy] = useTripAction(getTravelErrorMessage)
   /** A refused change says why in the error toast and leaves the note open. */
   const change = (work: () => Promise<unknown>, then?: () => void) =>
     void run(async () => {
       await work()
-      await refresh()
+      await refreshTrip()
     }).then((ok) => (ok ? then?.() : undefined))
   function duplicate() {
     let copy = ""
@@ -66,7 +66,7 @@ export function OpenTripNote({
           onSave={(text) =>
             runSave(async () => {
               await saveNote(note.id, text)
-              await refresh()
+              await refreshTrip()
             })
           }
         />

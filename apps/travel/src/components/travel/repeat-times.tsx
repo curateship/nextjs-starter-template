@@ -39,7 +39,7 @@ export function timesLine(rule: RepeatRule) {
  * for each weekday when it runs on some.
  */
 export function RepeatTimes({ card }: { card: RepeatCard }) {
-  const { page, refresh } = useTrip()
+  const { page, refreshTrip } = useTrip()
   const { repeat } = card
   const { rule } = repeat
   const { saveRule, calledOff } = useCardSaving(card.id)
@@ -48,7 +48,7 @@ export function RepeatTimes({ card }: { card: RepeatCard }) {
   const saveNow = (patch: Partial<RepeatRule>) =>
     run(async () => {
       await saveRule?.(patch)
-      await refresh()
+      await refreshTrip()
     })
   const byDay = differs(rule)
   const [first, ...others] = rule.times

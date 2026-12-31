@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 
 import { cityRecordOf } from "@/lib/travel/city"
 import { sortColumn } from "@/lib/travel/board"
@@ -35,18 +35,33 @@ async function liveActivities(tripId: string, database: Pick<CustomShellDb, "sel
  * day that went). Activities on a day that went are handled by the caller.
  */
 async function renumberDays(trip: TripRow, map: (day: number) => number | null, tx: Tx) {
-  const at = now()
-  const activities = await tx
-    .select({ id: travelActivities.id, day: travelActivities.day })
+  // The days that hold a card, the bin's included, since a binned card keeps the day it had.
+  const held = await tx
+    .selectDistinct({ day: travelActivities.day })
     .from(travelActivities)
-    .where(eq(travelActivities.tripId, trip.id))
-  for (const activity of activities) {
-    if (activity.day === null) continue
-    const next = map(activity.day)
-    if (next !== null && next !== activity.day) {
-      await tx.update(travelActivities).set({ day: next, updatedAt: at }).where(eq(travelActivities.id, activity.id))
-    }
-  }
+    .where(and(eq(travelActivities.tripId, trip.id), isNotNull(travelActivities.day)))
+  const moves = held.flatMap(({ day }) => {
+    const next = day === null ? null : map(day)
+    return day !== null && next !== null && next !== day ? [{ day, next }] : []
+  })
+  if (moves.length === 0) return
+  // Every card moves in one query, which reads each card's old day before it writes any new one.
+  const next = sql.join(
+    moves.map((move) => sql`when ${move.day}::smallint then ${move.next}::smallint`),
+    sql` `
+  )
+  await tx
+    .update(travelActivities)
+    .set({ day: sql`case ${travelActivities.day} ${next} end`, updatedAt: now() })
+    .where(
+      and(
+        eq(travelActivities.tripId, trip.id),
+        inArray(
+          travelActivities.day,
+          moves.map((move) => move.day)
+        )
+      )
+    )
 }
 
 /** Takes the cards off the days that are going: to the trip's bin, or to the end of Ideas. Answers with the ids binned. */
@@ -213,15 +228,21 @@ export async function swapDays(
       .where(and(eq(travelActivities.tripId, trip.id), inArray(travelActivities.day, [from, to])))
     const dayOf = new Map(cards.map((card) => [card.id, card.day]))
     // The bin's cards are placed apart, so they never leave a gap in a day's numbers.
-    for (const each of [cards.filter((card) => !card.deletedAt), cards.filter((card) => card.deletedAt)]) {
-      for (const [id, { day, position }] of placeSwap(each, from, to)) {
-        const moved = dayOf.get(id) !== day
-        await tx
-          .update(travelActivities)
-          .set({ day, position, ...(moved ? { updatedAt: at } : {}) })
-          .where(eq(travelActivities.id, id))
-      }
+    const placed = [cards.filter((card) => !card.deletedAt), cards.filter((card) => card.deletedAt)].flatMap((each) => [...placeSwap(each, from, to)])
+    if (placed.length) {
+      const rows = sql.join(
+        placed.map(([id, { day, position }]) => sql`(${id}::varchar, ${day}::smallint, ${position}::integer)`),
+        sql`, `
+      )
+      await tx
+        .update(travelActivities)
+        .set({ day: sql`placed.day`, position: sql`placed.position` })
+        .from(sql`(values ${rows}) as placed(id, day, position)`)
+        .where(sql`${travelActivities.id} = placed.id`)
     }
+    // Only a card that changed day counts as changed.
+    const moved = placed.flatMap(([id, { day }]) => (dayOf.get(id) !== day ? [id] : []))
+    if (moved.length) await tx.update(travelActivities).set({ updatedAt: at }).where(inArray(travelActivities.id, moved))
     const dayInfo = dayInfoAfterSwap(readDayInfo(trip), from, to)
     await tx.update(travelTrips).set({ dayInfo, updatedAt: at }).where(eq(travelTrips.id, trip.id))
   })
@@ -333,13 +354,12 @@ export async function copyToDays(userId: string, input: { activityId: string; da
   if (to.some((day) => day > trip.days)) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
   const all = await liveActivities(trip.id, database)
   if (all.length + to.length > MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
+  if (to.length === 0) return
   const copy = copyOf(activity, now())
+  const made = to.map((day) => ({ ...copy, id: uuid(), day, position: all.filter((item) => item.day === day).length }))
   await database.transaction(async (tx) => {
-    for (const day of to) {
-      const id = uuid()
-      await tx.insert(travelActivities).values({ ...copy, id, day, position: all.filter((item) => item.day === day).length })
-      await copyActivityPhotos(new Map([[activity.id, id]]), tx)
-    }
+    await tx.insert(travelActivities).values(made)
+    for (const { id } of made) await copyActivityPhotos(new Map([[activity.id, id]]), tx)
   })
 }
 
@@ -373,11 +393,18 @@ export async function lockDayTimes(userId: string, input: { tripId: string; day:
 export async function clearDayTimes(userId: string, input: { tripId: string; day: number }, database: CustomShellDb = db) {
   const trip = await requireTrip(userId, input.tripId, database)
   const column = sortColumn((await liveActivities(trip.id, database)).filter((activity) => activity.day === input.day))
+  const cleared = column.flatMap(({ id, startTime, locked }) => (startTime && !locked ? [{ id, dayPart: partOfTime(startTime) }] : []))
   await database.transaction(async (tx) => {
-    const at = now()
-    for (const { id, startTime, locked } of column) {
-      if (!startTime || locked) continue
-      await tx.update(travelActivities).set({ startTime: null, dayPart: partOfTime(startTime), updatedAt: at }).where(eq(travelActivities.id, id))
+    if (cleared.length) {
+      const rows = sql.join(
+        cleared.map(({ id, dayPart }) => sql`(${id}::varchar, ${dayPart}::varchar)`),
+        sql`, `
+      )
+      await tx
+        .update(travelActivities)
+        .set({ startTime: null, dayPart: sql`cleared.day_part`, updatedAt: now() })
+        .from(sql`(values ${rows}) as cleared(id, day_part)`)
+        .where(sql`${travelActivities.id} = cleared.id`)
     }
     await writePositions(column.map((activity) => activity.id), tx)
   })
@@ -397,19 +424,13 @@ export async function moveActivities(
   const ids = new Set(all.map((activity) => activity.id))
   const moving = input.activityIds.filter((id) => ids.has(id))
   await database.transaction(async (tx) => {
-    const at = now()
-    const leftFrom = new Set<number | null>()
-    for (const id of moving) {
-      const activity = all.find((item) => item.id === id)!
-      leftFrom.add(activity.day)
+    const leftFrom = new Set(all.filter((activity) => moving.includes(activity.id)).map((activity) => activity.day))
+    if (moving.length) {
       await tx
         .update(travelActivities)
-        .set({
-          day: input.day,
-          dayPart: input.day === null ? null : activity.dayPart,
-          updatedAt: at,
-        })
-        .where(eq(travelActivities.id, id))
+        // An idea has no part of a day. A card on a day keeps the one it had.
+        .set({ day: input.day, ...(input.day === null ? { dayPart: null } : {}), updatedAt: now() })
+        .where(inArray(travelActivities.id, moving))
     }
     const stay = all.filter((activity) => activity.day === input.day && !moving.includes(activity.id))
     await writePositions([...stay.map((activity) => activity.id), ...moving], tx)

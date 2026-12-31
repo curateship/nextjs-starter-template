@@ -96,6 +96,10 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   "Remove this photo?" with Remove and Cancel. Cancel, Escape or moving to
   another photo drops the question. Removing takes it off the card; the file
   stays in the media library.
+- **A small picture loads a small file.** A board card and the row of photos
+  ask Unsplash for a copy 480 wide. The picture behind the open activity and a
+  photo opened to look at keep the full file. An uploaded photo loads as it was
+  uploaded ([Speed](speed.md)).
 - **A photo whose address no longer loads** never shows the browser's
   broken-picture icon (`cover-image.tsx`). A board card leaves the picture out.
   The row, the Photos tab, the Trips dashboard's right panel, Rate the trip and

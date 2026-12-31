@@ -23,15 +23,15 @@ export const NOT_THAT_DAY = {
 
 /** Every change to a repeat, in one place, as `useBoardActions` is for cards (Travel features 9, stage 2). */
 export function useRepeatActions() {
-  const { page, refresh, openActivity, openActivityId } = useTrip()
+  const { page, refreshTrip, openActivity, openActivityId } = useTrip()
   const [run, busy] = useTripAction(getTravelErrorMessage)
   const apply = React.useCallback(
     (change: () => Promise<unknown>) =>
       run(async () => {
         await change()
-        await refresh()
+        await refreshTrip()
       }),
-    [refresh, run]
+    [refreshTrip, run]
   )
   /** Makes a change that swaps cards and repeats, and keeps what was open in the right panel open as what it is now. */
   async function swap(gone: readonly string[], change: () => Promise<string>) {

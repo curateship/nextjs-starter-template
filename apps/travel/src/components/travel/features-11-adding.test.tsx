@@ -176,7 +176,9 @@ describe("Add a new one (parts 6 to 8)", () => {
 
 describe("New activity's form (parts 6 and 10)", () => {
   it("fills from one of his places, and makes a copy of it with what was changed", async () => {
-    openPanel([HOTEL, TEMPLE], trip)
+    const refresh = vi.fn(async () => {})
+    const refreshTrip = vi.fn(async () => {})
+    openPanel([HOTEL, TEMPLE], { ...trip, value: { ...trip.value, refresh, refreshTrip } })
     await click("Add to Day 2")
     await click("New activity")
     await type(formField("title"), "blue")
@@ -187,6 +189,9 @@ describe("New activity's form (parts 6 and 10)", () => {
     await click("Create activity")
     expect(addSavedPlace).toHaveBeenCalledWith("trip-1", "Blue Bottle", expect.objectContaining({ day: 2, title: "Blue Bottle with Mo", typeId: "type-cafe" }))
     expect(makeActivity).not.toHaveBeenCalled()
+    // Added to a day, a saved place with no city gets the day's, so his places are read again and not the trip alone.
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(refreshTrip).not.toHaveBeenCalled()
   })
 })
 

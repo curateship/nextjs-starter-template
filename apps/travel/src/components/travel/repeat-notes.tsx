@@ -16,14 +16,14 @@ const NONE: string[] = []
  * day, and under them the notes of the day it is open on.
  */
 export function RepeatNotes({ card, readOnly }: { card: RepeatCard; readOnly: boolean }) {
-  const { page, refresh, readOnly: noSignal } = useTrip()
+  const { page, refreshTrip, readOnly: noSignal } = useTrip()
   const { trip } = page
   const { repeat, run } = card
   const [act] = useTripAction(getTravelErrorMessage)
   const saveDay = (patch: RepeatDayPatch) =>
     act(async () => {
       await saveRepeatDays({ repeatId: repeat.id, days: [{ day: run!.day, slot: run!.slot }], patch })
-      await refresh()
+      await refreshTrip()
     })
   // With no day open there is nothing to tick a line for, so none can be.
   const ticks: DayTicks = { on: run?.row?.ticks ?? NONE, save: (marks) => (run ? saveDay({ ticks: marks.length ? marks : null }) : Promise.resolve(false)) }

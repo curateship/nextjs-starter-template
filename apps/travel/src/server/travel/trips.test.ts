@@ -222,6 +222,22 @@ describe("days (parts 7, 10 and 11)", () => {
     expect(page.trip.dayInfo[2].note).toBe("")
   })
 
+  it("adds a day first and moves every card along, the bin's too, with Ideas left alone", async () => {
+    const tripId = await trip(3)
+    for (const day of [1, 1, 2, 3]) await add(tripId, day, `On day ${day}`)
+    await add(tripId, null, "An idea")
+    const binned = await add(tripId, 3, "Binned on day 3")
+    await binActivities(anna.id, [binned], database)
+    await addDays(anna.id, { tripId, after: 0 }, database)
+    expect(await titlesOn(tripId, 1)).toEqual([])
+    expect(await titlesOn(tripId, 2)).toEqual(["On day 1", "On day 1"])
+    expect(await titlesOn(tripId, 3)).toEqual(["On day 2"])
+    expect(await titlesOn(tripId, 4)).toEqual(["On day 3"])
+    expect(await titlesOn(tripId, null)).toEqual(["An idea"])
+    await restoreFromBin(anna.id, binned, database)
+    expect(await titlesOn(tripId, 4)).toEqual(["On day 3", "Binned on day 3"])
+  })
+
   it("sets the end date, adding empty days and taking days with cards off the end (Travel features 6, part 13)", async () => {
     const tripId = await trip(5, "2099-03-01")
     const end = (endDate: string, activities: "bin" | "ideas" = "ideas", who = anna.id) =>
@@ -362,6 +378,18 @@ describe("the bin, archive and copy (parts 38 and 39)", () => {
     await removeDays(anna.id, { tripId, days: [2], activities: "ideas" }, database)
     await restoreFromBin(anna.id, a, database)
     expect(await titlesOn(tripId, null)).toEqual(["Late"])
+  })
+
+  it("deletes many cards in one go, and none of them when one is somebody else's", async () => {
+    const tripId = await trip()
+    const mine = [await add(tripId, 1, "A"), await add(tripId, 1, "B"), await add(tripId, null, "C")]
+    const bens = (await createTrip(ben.id, { name: "Rome", days: 2, currency: "EUR", startDate: null, destination: "" }, database)).id
+    const notMine = (await createActivity(ben.id, { tripId: bens, day: 1, title: "Ben's" }, database)).id
+    await expect(binActivities(anna.id, [mine[0], notMine, mine[1]], database)).rejects.toThrow(TRAVEL_ERRORS.activityNotFound)
+    expect(await listBin(anna.id, tripId, database)).toEqual([])
+    expect(await binActivities(anna.id, [mine[2], mine[0], mine[2]], database)).toEqual({ done: [mine[2], mine[0]] })
+    expect((await listBin(anna.id, tripId, database)).map((entry) => entry.title).sort()).toEqual(["A", "C"])
+    expect(await titlesOn(tripId, 1)).toEqual(["B"])
   })
 
   it("empties the bin of anything older than 30 days", async () => {

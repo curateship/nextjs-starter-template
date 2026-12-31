@@ -114,7 +114,7 @@ function PhotoUnder({ url, faint = false }: { url: string | null; faint?: boolea
   if (!url) return null
   return (
     <span className={cn("relative mt-2 -mr-2.5 -mb-2.5 -ml-(--card-pad-left,0.625rem) block min-h-0 flex-1 overflow-hidden", faint && "opacity-60")}>
-      <CoverImage url={url} lazy className="absolute inset-0 size-full object-cover" fallback={null} />
+      <CoverImage url={url} lazy small className="absolute inset-0 size-full object-cover" fallback={null} />
     </span>
   )
 }
@@ -237,6 +237,7 @@ export function ActivityCardContent({
       <CoverImage
         url={hidden.has("picture") ? null : activity.photoUrl}
         lazy
+        small
         className="-mt-2.5 -mr-2.5 mb-0.5 -ml-(--card-pad-left,0.625rem) aspect-[16/9] w-[calc(100%+0.625rem+var(--card-pad-left,0.625rem))] max-w-none rounded-t-lg object-cover"
         fallback={null}
       />

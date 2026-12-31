@@ -128,7 +128,8 @@ scroll.
     ended and isn't archived or in the Bin: its destination's, and any its
     cards' addresses name. A country that is more than one of these shows as
     Been first, then Planned, then Want to go. The rules are
-    `beenCountriesOf` and `mapStatesOf` in `src/lib/travel/trips-lists.ts`.
+    `beenFromPlaces`, `withMarkedBeen` and `mapStatesOf` in
+    `src/lib/travel/trips-lists.ts`.
   - Pointing at a country names it, such as "🇯🇵 Japan · Been". The key under the
     map counts each colour.
   - **Clicking a country marks it** Been or Want to go, for a country you went
@@ -189,7 +190,9 @@ scroll.
     service has no list for is named: "There's no list of public holidays for
     Thailand." With no destination it asks for one, and a destination in no known
     country says that.
-- **Best rated:** places given stars on any trip, most stars first.
+- **Best rated:** places given stars on any trip, most stars first. The server
+  sends its 50 rows and the count of the rest, with the countries for Countries
+  and the World map, in one small read ([Speed](speed.md)).
 - **Countries:** the countries and cities been to, each with its flag, from the
   places marked Done, the saved places ticked Been here and the countries marked
   Been on the World map. One that is there only because you marked it says
