@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import {
   ArrowLeftRightIcon,
   BadgeDollarSignIcon,
@@ -34,6 +33,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSor
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { botsRecordHref } from "@/lib/bots/bots-search"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { traderHref } from "@/lib/copy-trade/copy-trade-search"
 import { formatDateTime, formatDuration } from "@/lib/format/format-time"
 import { marketSymbol, type MarketRow } from "@/lib/protocols/contracts"
 import { formatFeeUsd, formatPrice, formatSignedUsd, formatSize, formatUsd } from "@/lib/trade/format"
@@ -431,7 +431,12 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
           <FigureLine label="Fees" value={formatFeeUsd(fees)} />
           <FigureLine label="Slippage" value={slippage === null ? "-" : formatSignedUsd(slippage)} />
           <FigureLine label="Wallet" value={data.walletName(trade.walletId)} />
-          <MakerLine maker={maker} flowRunId={flowRunId} copiedFrom={trade.copiedFrom} />
+          <MakerLine
+            maker={maker}
+            flowRunId={flowRunId}
+            copiedFrom={trade.copiedFrom}
+            copiedAddress={trade.copiedAddress}
+          />
         </FigureGroup>
       </PanelCard>
 
@@ -541,20 +546,22 @@ function MakerLine({
   maker,
   flowRunId,
   copiedFrom,
+  copiedAddress,
 }: {
   maker: TradeMaker
   flowRunId: string | null
   copiedFrom: string | undefined
+  copiedAddress?: string
 }) {
   const link =
     maker === "bot" && flowRunId ? (
       <a href={botsRecordHref("bots", flowRunId)} className="underline underline-offset-4 hover:text-foreground">
         Bot
       </a>
-    ) : maker === "copied" && copiedFrom ? (
-      <Link to="/t/$handle" params={{ handle: copiedFrom }} className="underline underline-offset-4 hover:text-foreground">
-        @{copiedFrom}
-      </Link>
+    ) : maker === "copied" && copiedAddress ? (
+      <a href={traderHref(copiedAddress)} className="underline underline-offset-4 hover:text-foreground">
+        {copiedFrom}
+      </a>
     ) : null
   return (
     <div className="flex items-baseline gap-3">

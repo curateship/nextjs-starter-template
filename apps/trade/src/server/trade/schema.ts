@@ -22,6 +22,10 @@ import type {
   ProtocolId,
   TakeProfitTarget,
 } from "@/lib/protocols/contracts"
+import type { AccountPoint } from "@/lib/copy-trade/account-history"
+import type { DayTotal } from "@/lib/copy-trade/day-totals"
+import type { TraderFiguresByPeriod } from "@/lib/copy-trade/trader"
+import type { TradeOrder, TradesCarry } from "@/lib/copy-trade/round-trips"
 import type { CardFolds } from "@/lib/trade/card-folds"
 import type { AutomationGraph } from "@/lib/automations/graph"
 import type { RecipeCompiledConfig } from "@/lib/recipes/compile"
@@ -61,6 +65,7 @@ import type {
 import type { WalletKind, WalletStatus } from "@/lib/trade/wallets"
 import {
   customShellNotifications,
+  customShellSavedViews,
   customShellUsers,
   customShellWorkspaces,
 } from "@/server/schema"
@@ -1956,179 +1961,17 @@ export const tradeRobinhoodTransactions = pgTable(
   ]
 )
 
-/**
- * A member's public trader profile. One per account, off until they switch it
- * on. The figures it shows are never stored here: they are worked out from
- * `trade_record_fills` each time. See `workspace/docs/social/public-profiles.md`.
+/*
+ * Eight tables of public profiles and member copying are still in the
+ * database and no longer named here: trade_public_profiles,
+ * trade_public_handle_holds, trade_public_reports, trade_record_wallets,
+ * trade_record_fills, trade_follows, trade_copy_payouts and
+ * trade_copy_fee_approvals. See `workspace/docs/copy-trade/copying.md`.
  */
-export const tradePublicProfiles = pgTable(
-  "trade_public_profiles",
-  {
-    userId: varchar("user_id", { length: 36 })
-      .primaryKey()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    handle: varchar("handle", { length: 20 }).notNull(),
-    displayName: varchar("display_name", { length: 60 }).notNull(),
-    picture: text("picture"),
-    bio: varchar("bio", { length: 280 }).notNull().default(""),
-    links: jsonb("links").$type<string[]>().notNull().default([]),
-    enabled: boolean("enabled").notNull().default(false),
-    /** "Let search engines list me": the page is in the sitemap. */
-    searchable: boolean("searchable").notNull().default(false),
-    /** An admin hid the profile from the public. The record is untouched. */
-    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
-    hiddenReason: text("hidden_reason"),
-    /** "Allow copying": others may copy this member's trades. */
-    allowCopying: boolean("allow_copying").notNull().default(false),
-    /** An admin stopped new copies of this member. Nothing already open closes. */
-    copyBlockedAt: timestamp("copy_blocked_at", { withTimezone: true }),
-    /** Where the member's share of copy fees is paid. */
-    payoutAddress: varchar("payout_address", { length: 64 }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    uniqueIndex("trade_public_profiles_handle_idx").on(table.handle),
-    check(
-      "trade_public_profiles_handle_check",
-      sql`${table.handle} ~ '^[a-z][a-z0-9_]{2,19}$'`
-    ),
-  ]
-)
 
-/** A handle somebody gave up, held from everybody else for 90 days. */
-export const tradePublicHandleHolds = pgTable("trade_public_handle_holds", {
-  handle: varchar("handle", { length: 20 }).primaryKey(),
-  userId: varchar("user_id", { length: 36 }).notNull(),
-  releasedAt: timestamp("released_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-})
-
-/** What a visitor said is wrong with a profile. Only admins read these. */
-export const tradePublicReports = pgTable(
-  "trade_public_reports",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    userId: varchar("user_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    reason: varchar("reason", { length: 500 }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    index("trade_public_reports_user_idx").on(table.userId, table.createdAt),
-  ]
-)
-
-/**
- * Every real-money wallet on a real network a member has ever saved, kept
- * after the wallet is deleted. Written by the database's own triggers on
- * `trade_wallets` (migration 0186), never by app code, so no path that saves
- * or deletes a wallet can skip it.
- */
-export const tradeRecordWallets = pgTable(
-  "trade_record_wallets",
-  {
-    userId: varchar("user_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    walletId: varchar("wallet_id", { length: 36 }).notNull(),
-    protocol: varchar("protocol", { length: 20 }).$type<ProtocolId>().notNull(),
-    address: varchar("address", { length: 64 }),
-    label: varchar("label", { length: 40 }).notNull(),
-    addedAt: timestamp("added_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    removedAt: timestamp("removed_at", { withTimezone: true }),
-    /** The last ownership check. Null until one has run. */
-    proof: varchar("proof", { length: 8 }).$type<"proved" | "failed">(),
-    proofNote: text("proof_note"),
-    proofCheckedAt: timestamp("proof_checked_at", { withTimezone: true }),
-  },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.walletId] }),
-    check(
-      "trade_record_wallets_proof_check",
-      sql`${table.proof} IS NULL OR ${table.proof} IN ('proved', 'failed')`
-    ),
-  ]
-)
-
-/**
- * A copy of every `trade_live_fills` row of a recorded wallet, binned rows
- * included, written by the database on every insert and correction there.
- * No member action deletes one; only deleting the whole account does.
- */
-export const tradeRecordFills = pgTable(
-  "trade_record_fills",
-  {
-    userId: varchar("user_id", { length: 36 }).notNull(),
-    walletId: varchar("wallet_id", { length: 36 }).notNull(),
-    fillId: varchar("fill_id", { length: 128 }).notNull(),
-    orderId: varchar("order_id", { length: 128 }).notNull(),
-    marketKey: varchar("market_key", { length: 120 }).notNull(),
-    side: varchar("side", { length: 4 }).$type<TradeSide>().notNull(),
-    px: doublePrecision("px").notNull(),
-    sz: doublePrecision("sz").notNull(),
-    at: bigint("at", { mode: "number" }).notNull(),
-    closedPnl: doublePrecision("closed_pnl").notNull().default(0),
-    fee: doublePrecision("fee").notNull().default(0),
-    dir: varchar("dir", { length: 24 }).notNull().default(""),
-    liquidation: boolean("liquidation").notNull().default(false),
-    /**
-     * The wallet was removed and `money` was worked out at that moment, while
-     * its grids still existed to price a grid's sale. Never changes again.
-     */
-    frozen: boolean("frozen").notNull().default(false),
-    /** Frozen rows only: what the month grid said the fill made. Null is unpriced. */
-    money: doublePrecision("money"),
-  },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.walletId, table.fillId] }),
-    index("trade_record_fills_time_idx").on(table.userId, table.at),
-    index("trade_record_fills_fill_idx").on(table.userId, table.fillId),
-    foreignKey({
-      columns: [table.userId, table.walletId],
-      foreignColumns: [tradeRecordWallets.userId, tradeRecordWallets.walletId],
-    }).onDelete("cascade"),
-  ]
-)
-
-/** One member following another. Free, and it never places an order. */
-export const tradeFollows = pgTable(
-  "trade_follows",
-  {
-    followerUserId: varchar("follower_user_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    traderUserId: varchar("trader_user_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.followerUserId, table.traderUserId] }),
-    index("trade_follows_trader_idx").on(table.traderUserId),
-  ]
-)
-
-/**
- * The fee on copied trades and the switch for real-money copying. One row,
- * `id = 'default'`, written by Admin → Copy trading.
- */
+/** Whether copies may use real money. One row, `id = 'default'`. */
 export const tradeCopyConfig = pgTable("trade_copy_config", {
   id: varchar("id", { length: 16 }).primaryKey(),
-  feeRate: doublePrecision("fee_rate").notNull(),
-  traderShare: doublePrecision("trader_share").notNull(),
   realMoney: boolean("real_money").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -2136,8 +1979,8 @@ export const tradeCopyConfig = pgTable("trade_copy_config", {
 })
 
 /**
- * One member copying one trader's wallet into one of their own. A stopped
- * copy keeps its row, so what it made stays on the copier's Following page.
+ * One copy of a Hyperliquid wallet, into one of the copier's own. A stopped
+ * copy keeps its row, so what it made stays in Copying.
  */
 export const tradeCopies = pgTable(
   "trade_copies",
@@ -2147,16 +1990,28 @@ export const tradeCopies = pgTable(
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
     copierWalletId: varchar("copier_wallet_id", { length: 36 }).notNull(),
-    traderUserId: varchar("trader_user_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    traderWalletId: varchar("trader_wallet_id", { length: 36 }).notNull(),
+    /** A copy of a member, from before 31 Dec 2026. Null on every other. */
+    traderUserId: varchar("trader_user_id", { length: 36 }).references(
+      () => customShellUsers.id,
+      { onDelete: "cascade" }
+    ),
+    traderWalletId: varchar("trader_wallet_id", { length: 36 }),
+    /** The Hyperliquid wallet copied, in lower case. */
+    traderAddress: varchar("trader_address", { length: 42 }),
     protocol: varchar("protocol", { length: 20 }).$type<ProtocolId>().notNull(),
     dollarsPerTrade: doublePrecision("dollars_per_trade").notNull(),
     maxOpenUsd: doublePrecision("max_open_usd").notNull(),
     maxLeverage: doublePrecision("max_leverage").notNull(),
     /** Market ids to copy, or null for every coin. */
     coins: jsonb("coins").$type<string[] | null>(),
+    /** Market ids to leave out. Only one of the two lists is filled in. */
+    coinsOut: jsonb("coins_out").$type<string[] | null>(),
+    side: varchar("side", { length: 5 })
+      .$type<import("@/lib/trade/copy/copy-rules").CopySide>()
+      .notNull()
+      .default("both"),
+    /** The least the trader must have put in, or null for any size. */
+    minTraderUsd: doublePrecision("min_trader_usd"),
     priceAllowance: doublePrecision("price_allowance").notNull(),
     lossLimitUsd: doublePrecision("loss_limit_usd"),
     status: varchar("status", { length: 8 })
@@ -2167,6 +2022,8 @@ export const tradeCopies = pgTable(
     >(),
     pausedAt: timestamp("paused_at", { withTimezone: true }),
     stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+    /** On an address: trades from before this start or resume are not its own. */
+    heardFrom: bigint("heard_from", { mode: "number" }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2184,6 +2041,24 @@ export const tradeCopies = pgTable(
     uniqueIndex("trade_copies_one_live_idx")
       .on(table.copierUserId, table.traderUserId)
       .where(sql`${table.status} <> 'stopped'`),
+    // One of an address in each wallet, so a practice copy and a real one of
+    // the same trader can run side by side.
+    uniqueIndex("trade_copies_one_address_idx")
+      .on(table.copierUserId, table.copierWalletId, table.traderAddress)
+      .where(
+        sql`${table.status} <> 'stopped' AND ${table.traderAddress} IS NOT NULL`
+      ),
+    index("trade_copies_address_idx")
+      .on(table.traderAddress, table.status)
+      .where(sql`${table.traderAddress} IS NOT NULL`),
+    check(
+      "trade_copies_trader_check",
+      sql`(${table.traderAddress} IS NULL AND ${table.traderUserId} IS NOT NULL AND ${table.traderWalletId} IS NOT NULL) OR (${table.traderAddress} IS NOT NULL AND ${table.traderUserId} IS NULL AND ${table.traderWalletId} IS NULL)`
+    ),
+    check(
+      "trade_copies_side_check",
+      sql`${table.side} IN ('both', 'long', 'short')`
+    ),
     check(
       "trade_copies_status_check",
       sql`${table.status} IN ('active', 'paused', 'stopped')`
@@ -2207,6 +2082,24 @@ export const tradeCopyLegs = pgTable(
       .references(() => tradeCopies.id, { onDelete: "cascade" }),
     marketKey: varchar("market_key", { length: 120 }).notNull(),
     traderSz: doublePrecision("trader_sz").notNull(),
+    /** The trader is in, and has not put in the copy's smallest amount yet. */
+    waiting: boolean("waiting").notNull().default(false),
+    /** The trader's orders already acted on in this position. */
+    orderKeys: jsonb("order_keys").$type<string[]>().notNull().default([]),
+    /**
+     * What the trader held when the copy last sold with them, while part of a
+     * sale is still owed. Null when the copy is in step.
+     */
+    owedFrom: doublePrecision("owed_from"),
+    /** Owed because another order of the copy is working, not for its size. */
+    owedWaits: boolean("owed_waits").notNull().default(false),
+    /** When the trader made the last trade acted on. An older one is counted already. */
+    lastMoveAt: bigint("last_move_at", { mode: "number" }),
+    /**
+     * When the copy bought into this position. The wallet held none of the coin
+     * then, so its fills since say which coins are the copy's own.
+     */
+    openedAt: bigint("opened_at", { mode: "number" }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2226,6 +2119,9 @@ export const tradeCopyOrders = pgTable(
     orderId: varchar("order_id", { length: 128 }).notNull(),
     copyId: varchar("copy_id", { length: 36 }).notNull(),
     marketKey: varchar("market_key", { length: 120 }).notNull(),
+    /** The trader's trade this order answers. Null on one that answers none. */
+    traderAt: bigint("trader_at", { mode: "number" }),
+    traderPx: doublePrecision("trader_px"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2240,10 +2136,8 @@ export const tradeCopyOrders = pgTable(
 )
 
 /**
- * The fee record: one row per copied fill. The trader's earnings, what they
- * are owed and the admin's payout list all add these rows up, and nothing
- * else. No foreign key to the copy or the wallet: the rows are money owed and
- * outlive both.
+ * One row per copied fill: what a copy made is these rows added up. No foreign
+ * key to the copy or the wallet, so the rows outlive both.
  */
 export const tradeCopyFills = pgTable(
   "trade_copy_fills",
@@ -2254,16 +2148,25 @@ export const tradeCopyFills = pgTable(
     walletId: varchar("wallet_id", { length: 36 }).notNull(),
     fillId: varchar("fill_id", { length: 128 }).notNull(),
     copyId: varchar("copy_id", { length: 36 }).notNull(),
-    traderUserId: varchar("trader_user_id", { length: 36 }).notNull(),
+    /** The member copied, or null with a trader address. */
+    traderUserId: varchar("trader_user_id", { length: 36 }),
+    traderAddress: varchar("trader_address", { length: 42 }),
     protocol: varchar("protocol", { length: 20 }).$type<ProtocolId>().notNull(),
-    /** A real-money wallet. Practice copies are free and never count as earnings. */
+    /** A real-money wallet. */
     real: boolean("real").notNull(),
     marketKey: varchar("market_key", { length: 120 }).notNull(),
     side: varchar("side", { length: 4 }).$type<TradeSide>().notNull(),
     notionalUsd: doublePrecision("notional_usd").notNull(),
+    /** Null on rows from before 31 Dec 2026, as are the trader's two. */
+    px: doublePrecision("px"),
+    sz: doublePrecision("sz"),
+    /** When the trader made the trade this answers, and their price. */
+    traderAt: bigint("trader_at", { mode: "number" }),
+    traderPx: doublePrecision("trader_px"),
     /** What the fill banked, the exchange's figure. Zero on a fill that opened. */
     closedPnl: doublePrecision("closed_pnl").notNull().default(0),
     exchangeFee: doublePrecision("exchange_fee").notNull().default(0),
+    /** Trade's own fee and the trader's half of it. Nothing charges one now. */
     feeUsd: doublePrecision("fee_usd").notNull().default(0),
     traderShareUsd: doublePrecision("trader_share_usd").notNull().default(0),
     at: bigint("at", { mode: "number" }).notNull(),
@@ -2286,8 +2189,11 @@ export const tradeCopyNotes = pgTable(
     id: varchar("id", { length: 36 }).notNull(),
     copyId: varchar("copy_id", { length: 36 }).notNull(),
     marketKey: varchar("market_key", { length: 120 }).notNull(),
+    /** The shortened address of the wallet copied. */
     traderHandle: varchar("trader_handle", { length: 20 }).notNull(),
     note: text("note").notNull(),
+    /** Taken off the Journal. Copy trade still counts it as skipped. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2299,29 +2205,12 @@ export const tradeCopyNotes = pgTable(
       table.walletId,
       table.createdAt
     ),
+    index("trade_copy_notes_copy_idx").on(table.copyId, table.createdAt),
     foreignKey({
       columns: [table.userId, table.walletId],
       foreignColumns: [tradeWallets.userId, tradeWallets.id],
     }).onDelete("cascade"),
   ]
-)
-
-/** A payment of a trader's share, marked sent by an admin. */
-export const tradeCopyPayouts = pgTable(
-  "trade_copy_payouts",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    traderUserId: varchar("trader_user_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    amountUsd: doublePrecision("amount_usd").notNull(),
-    txLink: text("tx_link").notNull(),
-    createdBy: varchar("created_by", { length: 36 }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [index("trade_copy_payouts_trader_idx").on(table.traderUserId)]
 )
 
 /** The member accepted the one-time "this is not advice" screen. */
@@ -2333,29 +2222,6 @@ export const tradeCopyConsents = pgTable("trade_copy_consents", {
     .notNull()
     .defaultNow(),
 })
-
-/**
- * A real Hyperliquid wallet's main wallet approved Trade's builder fee, up to
- * `fee_rate`. Hyperliquid refuses a copied order carrying a fee above it.
- */
-export const tradeCopyFeeApprovals = pgTable(
-  "trade_copy_fee_approvals",
-  {
-    ...paperOwner(),
-    builder: varchar("builder", { length: 42 }).notNull(),
-    feeRate: doublePrecision("fee_rate").notNull(),
-    approvedAt: timestamp("approved_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.walletId] }),
-    foreignKey({
-      columns: [table.userId, table.walletId],
-      foreignColumns: [tradeWallets.userId, tradeWallets.id],
-    }).onDelete("cascade"),
-  ]
-)
 
 /**
  * The Trade dashboard's left page (8 Nov 2026), one per person: the
@@ -2394,6 +2260,272 @@ export const tradeBotsPages = pgTable("trade_bots_pages", {
   locked: boolean("locked").notNull().default(false),
   coverUrl: text("cover_url"),
   coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+/**
+ * Copy trade's list of Hyperliquid traders (31 Dec 2026).
+ *
+ * `trade_trader_listings` is the hourly file and nothing else, written over
+ * every hour. `trade_trader_records` is what Trade worked out from reading a
+ * wallet itself. They are apart because nearly every row of the first changes
+ * every hour, and a row of the second is a few KB.
+ */
+export const tradeTraderListings = pgTable("trade_trader_listings", {
+  address: varchar("address", { length: 42 }).primaryKey(),
+  name: varchar("name", { length: 40 }),
+  accountValue: doublePrecision("account_value").notNull(),
+  dayPnl: doublePrecision("day_pnl").notNull(),
+  dayPercent: doublePrecision("day_percent").notNull(),
+  monthPnl: doublePrecision("month_pnl").notNull(),
+  monthPercent: doublePrecision("month_percent").notNull(),
+  monthVolume: doublePrecision("month_volume").notNull(),
+  allPnl: doublePrecision("all_pnl").notNull(),
+  allPercent: doublePrecision("all_percent").notNull(),
+  allVolume: doublePrecision("all_volume").notNull(),
+  /** False once the file no longer has it. The row keeps its last figures. */
+  listed: boolean("listed").notNull().default(true),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+export const tradeTraderRecords = pgTable(
+  "trade_trader_records",
+  {
+    address: varchar("address", { length: 42 }).primaryKey(),
+    /** Asked once, and only for a wallet worth showing. */
+    kind: varchar("kind", { length: 10 }).$type<
+      "wallet" | "vault" | "linked" | "missing"
+    >(),
+    /** The wallet a linked one is counted in. Null on a wallet of its own. */
+    masterAddress: varchar("master_address", { length: 42 }),
+    accountValue: doublePrecision("account_value"),
+    monthVolume: doublePrecision("month_volume"),
+    allPnl: doublePrecision("all_pnl"),
+    allVolume: doublePrecision("all_volume"),
+    firstDay: bigint("first_day", { mode: "number" }),
+    /** Where the record starts when Hyperliquid's limit cut it, else null. */
+    recordStart: bigint("record_start", { mode: "number" }),
+    lastTradeAt: bigint("last_trade_at", { mode: "number" }),
+    /** The newest buy or sell read. The next read starts after it. */
+    readUpTo: bigint("read_up_to", { mode: "number" }).notNull().default(0),
+    openTrades: jsonb("open_trades").$type<TradesCarry>().notNull().default({}),
+    days: jsonb("days").$type<DayTotal[]>().notNull().default([]),
+    history: jsonb("history").$type<AccountPoint[]>().notNull().default([]),
+    figures: jsonb("figures")
+      .$type<Partial<TraderFiguresByPeriod>>()
+      .notNull()
+      .default({}),
+    /** The Toronto day the figures were worked out on. */
+    figuresDay: varchar("figures_day", { length: 10 }),
+    /** The linked wallets counted in the figures, at most ten. */
+    linked: jsonb("linked").$type<string[]>().notNull().default([]),
+    linkedTotal: integer("linked_total").notNull().default(0),
+    /** Somebody touched it, so its trades are kept too. */
+    keepsTrades: boolean("keeps_trades").notNull().default(false),
+    /** In the 90-day table when the figures were last worked out. */
+    ranked: boolean("ranked").notNull().default(false),
+    /** The file's all-time volume at the last read. */
+    listedVolume: doublePrecision("listed_volume"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    triedAt: timestamp("tried_at", { withTimezone: true }),
+    readError: text("read_error"),
+    failures: integer("failures").notNull().default(0),
+  },
+  (table) => [
+    index("trade_trader_records_master_idx")
+      .on(table.masterAddress)
+      .where(sql`${table.masterAddress} IS NOT NULL`),
+  ]
+)
+
+/** The finished trades of a wallet somebody touched. */
+export const tradeTraderTrades = pgTable(
+  "trade_trader_trades",
+  {
+    address: varchar("address", { length: 42 }).notNull(),
+    id: varchar("id", { length: 120 }).notNull(),
+    marketId: varchar("market_id", { length: 80 }).notNull(),
+    direction: varchar("direction", { length: 5 })
+      .$type<"long" | "short">()
+      .notNull(),
+    openedAt: bigint("opened_at", { mode: "number" }).notNull(),
+    closedAt: bigint("closed_at", { mode: "number" }).notNull(),
+    entryPx: doublePrecision("entry_px").notNull(),
+    exitPx: doublePrecision("exit_px").notNull(),
+    usd: doublePrecision("usd").notNull(),
+    pnl: doublePrecision("pnl").notNull(),
+    fees: doublePrecision("fees").notNull(),
+    buys: integer("buys").notNull(),
+    sells: integer("sells").notNull(),
+    liquidated: boolean("liquidated").notNull().default(false),
+    orders: jsonb("orders").$type<TradeOrder[]>().notNull().default([]),
+  },
+  (table) => [
+    primaryKey({ columns: [table.address, table.id] }),
+    index("trade_trader_trades_closed_idx").on(
+      table.address,
+      table.closedAt.desc()
+    ),
+  ]
+)
+
+/** What each whole Toronto day made. Permanent; see data-retention.md. */
+export const tradeTraderDays = pgTable(
+  "trade_trader_days",
+  {
+    address: varchar("address", { length: 42 }).notNull(),
+    day: varchar("day", { length: 10 }).notNull(),
+    pnl: doublePrecision("pnl").notNull(),
+    percent: doublePrecision("percent"),
+    trades: integer("trades").notNull(),
+    won: integer("won").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.address, table.day] })]
+)
+
+export const tradeTraderFolders = pgTable(
+  "trade_trader_folders",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ux_trade_trader_folders_name").on(
+      table.userId,
+      sql`lower(${table.name})`
+    ),
+  ]
+)
+
+/** What one admin marked on a wallet: followed, filed, noted, added, opened. */
+export const tradeTraderMarks = pgTable(
+  "trade_trader_marks",
+  {
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    address: varchar("address", { length: 42 }).notNull(),
+    followingSince: timestamp("following_since", { withTimezone: true }),
+    folderId: varchar("folder_id", { length: 36 }).references(
+      () => tradeTraderFolders.id,
+      { onDelete: "set null" }
+    ),
+    notes: text("notes").notNull().default(""),
+    addedAt: timestamp("added_at", { withTimezone: true }),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.address] }),
+    index("trade_trader_marks_address_idx").on(table.address),
+  ]
+)
+
+/** Wallets out of every admin's table. */
+export const tradeTraderHidden = pgTable("trade_trader_hidden", {
+  address: varchar("address", { length: 42 }).primaryKey(),
+  hiddenBy: varchar("hidden_by", { length: 36 }).references(
+    () => customShellUsers.id,
+    { onDelete: "set null" }
+  ),
+  hiddenAt: timestamp("hidden_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+/**
+ * Who passed a trader scan when it was last opened. The scan itself, its name
+ * and its filters, is one of the shell's saved views.
+ */
+export const tradeTraderScans = pgTable("trade_trader_scans", {
+  viewId: varchar("view_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellSavedViews.id, { onDelete: "cascade" }),
+  seen: jsonb("seen").$type<string[]>().notNull().default([]),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
+ * Copy trade's settings and its reader's own state, one row. The website and
+ * the worker both read Hyperliquid from one address, so what they have spent
+ * of the allowance is counted here rather than in either's memory.
+ */
+export const tradeCopyTradeSettings = pgTable("trade_copy_trade_settings", {
+  id: varchar("id", { length: 16 }).primaryKey(),
+  /** Read through `readTraderRules`. */
+  rules: jsonb("rules").$type<unknown>().notNull().default({}),
+  fileReadAt: timestamp("file_read_at", { withTimezone: true }),
+  fileTriedAt: timestamp("file_tried_at", { withTimezone: true }),
+  fileError: text("file_error"),
+  fileWallets: integer("file_wallets").notNull().default(0),
+  fileSkipped: integer("file_skipped").notNull().default(0),
+  spentMinute: bigint("spent_minute", { mode: "number" }).notNull().default(0),
+  spent: integer("spent").notNull().default(0),
+  holdUntil: bigint("hold_until", { mode: "number" }).notNull().default(0),
+  refusals: integer("refusals").notNull().default(0),
+  /** What a new copy starts with. Read through `readCopyDefaults`. */
+  copies: jsonb("copies").$type<unknown>().notNull().default({}),
+  /** Listen to every coin, the feed copying and notices hear through. */
+  listen: boolean("listen").notNull().default(false),
+  /** What the listener last said about itself. Read through `readListenState`. */
+  listenState: jsonb("listen_state").$type<unknown>().notNull().default({}),
+})
+
+/** How far each copied address has been heard. The next read starts after it. */
+export const tradeTraderHeard = pgTable("trade_trader_heard", {
+  address: varchar("address", { length: 42 }).primaryKey(),
+  heardUpTo: bigint("heard_up_to", { mode: "number" }).notNull(),
+  /** The same of its TWAPs, which Hyperliquid keeps in a list of their own. */
+  twapsUpTo: bigint("twaps_up_to", { mode: "number" }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+/** What followed traders opened and closed, kept for a month. */
+export const tradeTraderMoves = pgTable(
+  "trade_trader_moves",
+  {
+    address: varchar("address", { length: 42 }).notNull(),
+    marketId: varchar("market_id", { length: 80 }).notNull(),
+    at: bigint("at", { mode: "number" }).notNull(),
+    kind: varchar("kind", { length: 6 }).$type<"opened" | "closed">().notNull(),
+    direction: varchar("direction", { length: 5 })
+      .$type<"long" | "short">()
+      .notNull(),
+    /** Up or down from where they got in, on a close. Null on an open. */
+    percent: doublePrecision("percent"),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.address, table.marketId, table.at, table.kind],
+    }),
+    index("trade_trader_moves_at_idx").on(table.at),
+  ]
+)
+
+/** One admin's Copy trade: the left page, and what they chose on the dashboard. */
+export const tradeCopyTradePages = pgTable("trade_copy_trade_pages", {
+  userId: varchar("user_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellUsers.id, { onDelete: "cascade" }),
+  body: text("body").notNull().default(""),
+  locked: boolean("locked").notNull().default(false),
+  coverUrl: text("cover_url"),
+  coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
+  widgets: jsonb("widgets").$type<unknown>(),
+  hiddenSections: jsonb("hidden_sections").$type<unknown>().notNull().default([]),
+  sectionOrder: jsonb("section_order").$type<unknown>().notNull().default([]),
+  hiddenColumns: jsonb("hidden_columns").$type<unknown>().notNull().default([]),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

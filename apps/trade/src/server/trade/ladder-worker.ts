@@ -316,8 +316,8 @@ let lastStuckWalletError: string | null = null
 let flowScanning = false
 let cleaningFlows = false
 let checkingPriceAlerts = false
-/** A copied-trader hearing pass is still going. See `hearCopiedTraders`. */
-let hearingTraders = false
+/** A pass over the copied and followed Hyperliquid wallets is still going. */
+let hearingOutside = false
 let flowScanStartedAt = 0
 let lastFlowScanAt = 0
 
@@ -385,7 +385,7 @@ export function resetLadderPassState(): void {
   flowScanning = false
   cleaningFlows = false
   checkingPriceAlerts = false
-  hearingTraders = false
+  hearingOutside = false
   flowScanStartedAt = 0
   lastFlowScanAt = 0
 }
@@ -653,19 +653,18 @@ export async function advanceWorkingLadders(): Promise<void> {
       )
     }
 
-    // Copied and followed traders' trades are heard while their own app is
-    // closed. Set going, not waited for, and it paces itself: see
-    // `hearCopiedTraders`.
-    if (!hearingTraders) {
-      hearingTraders = true
+    // Copied and followed Hyperliquid wallets' trades are heard here. Set
+    // going, not waited for, and it paces itself.
+    if (!hearingOutside) {
+      hearingOutside = true
       started.push(
-        import("@/server/trade/copy-engine")
-          .then(({ hearCopiedTraders }) => hearCopiedTraders())
+        import("@/server/trade/copy-trade/hear")
+          .then(({ hearOutsideTraders }) => hearOutsideTraders())
           .catch((error) =>
-            recordEngineError("ladder-worker", "Copy trader pass failed", error)
+            recordEngineError("ladder-worker", "Copy trade listening failed", error)
           )
           .finally(() => {
-            hearingTraders = false
+            hearingOutside = false
           })
       )
     }

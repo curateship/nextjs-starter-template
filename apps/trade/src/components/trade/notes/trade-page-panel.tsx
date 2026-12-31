@@ -153,9 +153,12 @@ export type TradePage = ReturnType<typeof useTradePage>
 export function TradePageBody({
   page,
   placeholder = "Type / for a block",
+  admin = false,
 }: {
   page: TradePage
   placeholder?: string
+  /** Offers the blocks only an admin can use. */
+  admin?: boolean
 }) {
   const { state } = page
   if (state.state === "loading") return <LoadingRow label="Reading this page" />
@@ -170,6 +173,7 @@ export function TradePageBody({
       key={String(state.page.locked)}
       value={shownBody(state.page)}
       locked={state.page.locked}
+      admin={admin}
       placeholder={placeholder}
       onSave={page.save}
       flushRef={page.flushRef}

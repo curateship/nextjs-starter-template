@@ -4,6 +4,7 @@ import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  CopyIcon,
   EllipsisVerticalIcon,
   FolderIcon,
   Grid2x2Icon,
@@ -60,6 +61,8 @@ export type TradeBlocks = {
   manual: React.ReactNode
   scanner: React.ReactNode
   folders: React.ReactNode
+  /** The Copies block's rows, for an admin. A member's page hides the block. */
+  copies: React.ReactNode
   /**
    * The Protocols block's rows: Overview, then each exchange, the one on
    * screen picked (Tyler, 8 Nov 2026: "The protocols now goes into the left
@@ -519,6 +522,13 @@ export const FoldersBlockView = blockView({
   icon: <FolderIcon />,
   draw: (blocks) => blocks.folders,
   menu: (blocks) => blocks.foldersMenu,
+})
+
+export const CopiesBlockView = blockView({
+  kind: "copies",
+  title: "Copies",
+  icon: <CopyIcon />,
+  draw: (blocks) => blocks.copies,
 })
 
 export const ProtocolsBlockView = blockView({

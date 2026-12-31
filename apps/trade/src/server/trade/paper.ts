@@ -990,6 +990,7 @@ export async function loadPaperPortfolio(
     await stampGridFills(userId, paperIds, fills.map(toTradeFill))
   )
   const trades = buildLiveTrades(tradeFills, NO_TRIGGERS)
+  await stampCopiedTrades(userId, paperIds, trades)
   return {
     positions: positions.sort((a, b) => a.marketKey.localeCompare(b.marketKey)),
     orders: orders.sort((a, b) => a.createdAt - b.createdAt),

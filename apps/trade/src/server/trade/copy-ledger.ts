@@ -1,16 +1,14 @@
 import { randomUUID } from "node:crypto"
 
-import { and, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 
-import {
-  builderFeeTenthsBps,
-  COPY_FEE_RATE_DEFAULT,
-  COPY_TRADER_SHARE_DEFAULT,
-  copyFee,
-  HYPERLIQUID_MAX_BUILDER_FEE,
-} from "@/lib/trade/copy/copy-rules"
+import type { WalletOrderFill } from "@/lib/protocols/contracts"
+import { marketKey as marketKeyOf } from "@/lib/protocols/contracts"
+import type { CopyNote } from "@/lib/trade/copy/copy-rules"
 import type { LiveTrade } from "@/lib/trade/live-trades"
 import type { TradeSide } from "@/lib/trade/paper"
+import { shortAddress, traderName } from "@/lib/copy-trade/trader-names"
+import type { WatchPlan } from "@/lib/trade/watch-order"
 import type { TradeWallet } from "@/lib/trade/wallets"
 import { db, type CustomShellDb } from "@/server/trade/db"
 import { recordEngineError } from "@/server/trade/engine-errors"
@@ -22,86 +20,65 @@ import {
   tradeCopyNotes,
   tradeCopyOrders,
   tradeLiveFills,
-  tradePublicProfiles,
+  tradeTraderListings,
 } from "@/server/trade/schema"
 
 /**
- * The money side of copying: which orders a copy sent, one fee row per copied
- * fill, and the fee settings those rows are priced with.
+ * The record of copying: which orders a copy sent, one row per copied fill,
+ * the copies that did not happen, and the switch for real money.
  *
- * **The fee rows are the only record of what is owed.** The trader's earnings,
- * the admin's payout list and the profile's "people copying made or lost" all
- * add these rows up. Nothing works a fee out again from memory.
+ * **The fill rows are the only record of what a copy made.** Its result, its
+ * loss limit and its speed all add these rows up.
  *
  * Kept apart from the rest of copying so the two places that write fills, the
  * practice engine's save and the real fills sweep, can call it without pulling
  * in the order-placing code.
  */
 
-export type CopyConfig = {
-  feeRate: number
-  traderShare: number
-  /** Real-money copying is switched on. Practice copying always works. */
-  realMoney: boolean
-}
+const SWITCH_TTL_MS = 10_000
+const SWITCH_ROW = "default"
+let cachedSwitch: { at: number; on: boolean } | null = null
 
-const CONFIG_TTL_MS = 10_000
-let cachedConfig: { at: number; config: CopyConfig } | null = null
-
-export function forgetCopyConfig(): void {
-  cachedConfig = null
-}
-
-/** The one row Admin → Copy trading writes, read at most every 10 seconds. */
-export async function loadCopyConfig(
+/** Whether copies may use real money, read at most every 10 seconds. */
+export async function realMoneyCopying(
   database: CustomShellDb = db
-): Promise<CopyConfig> {
-  if (cachedConfig && Date.now() - cachedConfig.at < CONFIG_TTL_MS) {
-    return cachedConfig.config
+): Promise<boolean> {
+  if (cachedSwitch && Date.now() - cachedSwitch.at < SWITCH_TTL_MS) {
+    return cachedSwitch.on
   }
   const [row] = await database
-    .select()
+    .select({ on: tradeCopyConfig.realMoney })
     .from(tradeCopyConfig)
-    .where(eq(tradeCopyConfig.id, "default"))
-  const config: CopyConfig = row
-    ? {
-        feeRate: row.feeRate,
-        traderShare: row.traderShare,
-        realMoney: row.realMoney,
-      }
-    : {
-        feeRate: COPY_FEE_RATE_DEFAULT,
-        traderShare: COPY_TRADER_SHARE_DEFAULT,
-        realMoney: false,
-      }
-  cachedConfig = { at: Date.now(), config }
-  return config
+    .where(eq(tradeCopyConfig.id, SWITCH_ROW))
+  cachedSwitch = { at: Date.now(), on: row?.on ?? false }
+  return cachedSwitch.on
 }
 
-/**
- * Trade's address for Hyperliquid's builder fee, or null when the server has
- * none set. Real-money copying refuses to start without one.
- */
-export function builderAddress(): string | null {
-  const address = process.env.TRADE_BUILDER_ADDRESS?.trim().toLowerCase()
-  return address && /^0x[0-9a-f]{40}$/.test(address) ? address : null
+/** Writes the switch. `switchRealMoneyCopies` in `copies.ts` also pauses the copies it covers. */
+export async function setRealMoneyCopying(
+  realMoney: boolean,
+  database: CustomShellDb = db
+): Promise<void> {
+  await database
+    .insert(tradeCopyConfig)
+    .values({ id: SWITCH_ROW, realMoney })
+    .onConflictDoUpdate({
+      target: tradeCopyConfig.id,
+      set: { realMoney, updatedAt: new Date() },
+    })
+  cachedSwitch = null
 }
 
-/**
- * Trade's fee on one copied order. An exchange with no app fee ignores it,
- * and real-money copying is only switched on where one exists.
- */
-export async function copyBuilderFee(): Promise<{
-  address: string
-  tenthsBps: number
-} | null> {
-  const address = builderAddress()
-  if (!address) return null
-  const config = await loadCopyConfig()
-  const tenthsBps = builderFeeTenthsBps(
-    Math.min(config.feeRate, HYPERLIQUID_MAX_BUILDER_FEE)
-  )
-  return tenthsBps > 0 ? { address, tenthsBps } : null
+/** Which copy an order belongs to, and the trader's trade it answers. */
+export type CopyOrderOwner = {
+  copyId: string
+  traderTrade?: WatchPlan["traderTrade"]
+}
+
+export function copyOf(plan: WatchPlan): CopyOrderOwner | null {
+  return plan.copyId
+    ? { copyId: plan.copyId, traderTrade: plan.traderTrade }
+    : null
 }
 
 /** One fill as both lanes write it. */
@@ -118,9 +95,10 @@ export type LedgerFill = {
 }
 
 /**
- * Writes a fee row for every fill here that a copy's order made. Fills of
- * the copier's own orders are left alone. Safe to repeat: a fill already
- * written changes nothing.
+ * Writes a row for every fill here that a copy's order made. Fills of the
+ * copier's own orders are left alone. Safe to repeat: a fill already written
+ * changes nothing. The trader's time and price are kept on the row, which is
+ * what Copy trade measures a copy's speed by.
  */
 export async function recordCopiedFills(
   database: CustomShellDb,
@@ -138,7 +116,9 @@ export async function recordCopiedFills(
     .select({
       orderId: tradeCopyOrders.orderId,
       copyId: tradeCopyOrders.copyId,
-      traderUserId: tradeCopies.traderUserId,
+      traderAddress: tradeCopies.traderAddress,
+      traderAt: tradeCopyOrders.traderAt,
+      traderPx: tradeCopyOrders.traderPx,
     })
     .from(tradeCopyOrders)
     .innerJoin(tradeCopies, eq(tradeCopies.id, tradeCopyOrders.copyId))
@@ -151,34 +131,28 @@ export async function recordCopiedFills(
     )
   if (orders.length === 0) return
   const byOrder = new Map(orders.map((row) => [row.orderId, row]))
-  const config = await loadCopyConfig(database)
   const real = wallet.kind === "live"
   const rows = fills.flatMap((fill) => {
     const order = fill.orderId ? byOrder.get(fill.orderId) : undefined
     if (!order) return []
-    const notionalUsd = Math.abs(fill.px * fill.sz)
-    const fee = copyFee({
-      notionalUsd,
-      real,
-      feeRate: config.feeRate,
-      traderShare: config.traderShare,
-    })
     return [
       {
         copierUserId: userId,
         walletId: wallet.id,
         fillId: fill.fillId,
         copyId: order.copyId,
-        traderUserId: order.traderUserId,
+        traderAddress: order.traderAddress,
         protocol: wallet.protocol,
         real,
         marketKey: fill.marketKey,
         side: fill.side,
-        notionalUsd,
+        notionalUsd: Math.abs(fill.px * fill.sz),
+        px: fill.px,
+        sz: fill.sz,
+        traderAt: order.traderAt,
+        traderPx: order.traderPx,
         closedPnl: fill.closedPnl,
         exchangeFee: fill.fee,
-        feeUsd: fee.feeUsd,
-        traderShareUsd: fee.traderShareUsd,
         at: fill.at,
       },
     ]
@@ -188,16 +162,43 @@ export async function recordCopiedFills(
 }
 
 /**
+ * Fresh fills of a real wallet, off the fills sweep: the ones a copy's order
+ * made get their row. Never throws, because the fills themselves are saved.
+ */
+export async function recordFreshCopiedFills(
+  userId: string,
+  wallet: TradeWallet,
+  fresh: readonly WalletOrderFill[]
+): Promise<void> {
+  try {
+    await recordCopiedFills(
+      db,
+      userId,
+      wallet,
+      fresh.map((fill) => ({
+        ...fill,
+        marketKey: marketKeyOf({
+          protocol: wallet.protocol,
+          network: wallet.network,
+          marketId: fill.marketId,
+        }),
+      }))
+    )
+  } catch (error) {
+    recordEngineError("copy-ledger", "Recording copied fills failed", error)
+  }
+}
+
+/**
  * Writes down that a copy sent these orders, then catches any of their fills
  * that were already recorded. A real order can fill and be pushed back before
- * its id is written here, and that fill must still get its fee row.
+ * its id is written here, and that fill must still get its row.
  */
 export async function recordCopyOrders(
   database: CustomShellDb,
-  input: {
+  input: CopyOrderOwner & {
     userId: string
     wallet: Pick<TradeWallet, "id" | "kind" | "protocol">
-    copyId: string
     marketKey: string
     orderIds: readonly string[]
   }
@@ -212,6 +213,8 @@ export async function recordCopyOrders(
         orderId,
         copyId: input.copyId,
         marketKey: input.marketKey,
+        traderAt: input.traderTrade?.at ?? null,
+        traderPx: input.traderTrade?.px ?? null,
       }))
     )
     .onConflictDoNothing()
@@ -235,8 +238,8 @@ export async function recordCopyOrders(
 }
 
 /**
- * The same, off the trading path. A missed row costs one fill its fee row and
- * its label; a throw here would cost an order the exchange already accepted.
+ * The same, off the trading path. A missed row costs one fill its place in
+ * the copy's result; a throw here would cost an order the exchange already accepted.
  */
 export async function rememberCopyOrders(
   input: Parameters<typeof recordCopyOrders>[1]
@@ -249,9 +252,8 @@ export async function rememberCopyOrders(
 }
 
 /**
- * Puts "Copied from @sam" on every Journal trade a copy made any part of. A
- * trader who later deleted their profile leaves the trade unlabelled rather
- * than naming nobody.
+ * Puts "Copied from" and the trader's Hyperliquid name, or shortened address,
+ * on every Journal trade a copy made any part of.
  */
 export async function stampCopiedTrades(
   userId: string,
@@ -266,12 +268,13 @@ export async function stampCopiedTrades(
     .select({
       fillId: tradeCopyFills.fillId,
       walletId: tradeCopyFills.walletId,
-      handle: tradePublicProfiles.handle,
+      address: tradeCopyFills.traderAddress,
+      name: tradeTraderListings.name,
     })
     .from(tradeCopyFills)
-    .innerJoin(
-      tradePublicProfiles,
-      eq(tradePublicProfiles.userId, tradeCopyFills.traderUserId)
+    .leftJoin(
+      tradeTraderListings,
+      eq(tradeTraderListings.address, tradeCopyFills.traderAddress)
     )
     .where(
       and(
@@ -281,14 +284,16 @@ export async function stampCopiedTrades(
       )
     )
   if (rows.length === 0) return
-  const handleOf = new Map(
-    rows.map((row) => [`${row.walletId} ${row.fillId}`, row.handle])
+  const copiedBy = new Map(
+    rows.map((row) => [`${row.walletId} ${row.fillId}`, row])
   )
   for (const trade of trades) {
-    const handle = trade.fills
-      .map((fill) => handleOf.get(`${trade.walletId} ${fill.fillId}`))
+    const from = trade.fills
+      .map((fill) => copiedBy.get(`${trade.walletId} ${fill.fillId}`))
       .find((one) => one !== undefined)
-    if (handle) trade.copiedFrom = handle
+    if (!from?.address) continue
+    trade.copiedFrom = traderName({ address: from.address, name: from.name })
+    trade.copiedAddress = from.address
   }
 }
 
@@ -308,13 +313,9 @@ export async function writeCopyNote(input: {
       .select({
         copierUserId: tradeCopies.copierUserId,
         walletId: tradeCopies.copierWalletId,
-        handle: tradePublicProfiles.handle,
+        traderAddress: tradeCopies.traderAddress,
       })
       .from(tradeCopies)
-      .leftJoin(
-        tradePublicProfiles,
-        eq(tradePublicProfiles.userId, tradeCopies.traderUserId)
-      )
       .where(eq(tradeCopies.id, input.copyId))
     if (!copy) return
     await db.insert(tradeCopyNotes).values({
@@ -323,7 +324,7 @@ export async function writeCopyNote(input: {
       id: randomUUID(),
       copyId: input.copyId,
       marketKey: input.marketKey,
-      traderHandle: copy.handle ?? "",
+      traderHandle: copy.traderAddress ? shortAddress(copy.traderAddress) : "",
       note: input.note,
     })
     // The Journal re-reads when a wallet's history version moves.
@@ -331,4 +332,48 @@ export async function writeCopyNote(input: {
   } catch (error) {
     recordEngineError("copy-ledger", "trade_copy_notes write failed", error)
   }
+}
+
+const NOTES_SHOWN = 200
+
+/** Skipped copies on these wallets, newest first. */
+export async function loadCopyNotes(
+  userId: string,
+  walletIds: readonly string[]
+): Promise<CopyNote[]> {
+  if (walletIds.length === 0) return []
+  const rows = await db
+    .select({ note: tradeCopyNotes, traderAddress: tradeCopies.traderAddress })
+    .from(tradeCopyNotes)
+    .leftJoin(tradeCopies, eq(tradeCopies.id, tradeCopyNotes.copyId))
+    .where(
+      and(
+        eq(tradeCopyNotes.userId, userId),
+        inArray(tradeCopyNotes.walletId, [...walletIds]),
+        isNull(tradeCopyNotes.hiddenAt)
+      )
+    )
+    .orderBy(desc(tradeCopyNotes.createdAt))
+    .limit(NOTES_SHOWN)
+  return rows.map(({ note: row, traderAddress }) => ({
+    id: row.id,
+    walletId: row.walletId,
+    marketKey: row.marketKey,
+    traderHandle: row.traderHandle,
+    traderAddress,
+    note: row.note,
+    at: row.createdAt.getTime(),
+  }))
+}
+
+/** Takes skipped-copy rows off the Journal. Copy trade still counts them. */
+export async function hideCopyNotes(
+  userId: string,
+  ids: readonly string[]
+): Promise<void> {
+  if (ids.length === 0) return
+  await db
+    .update(tradeCopyNotes)
+    .set({ hiddenAt: new Date() })
+    .where(and(eq(tradeCopyNotes.userId, userId), inArray(tradeCopyNotes.id, [...ids])))
 }

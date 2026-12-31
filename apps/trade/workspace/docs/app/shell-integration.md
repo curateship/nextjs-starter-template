@@ -58,10 +58,6 @@ picture field stretched the field across the form and ran off the bottom of the
 screen. That mode is gone, so the picker opens over the window that asked for
 it and Escape closes only the picker.
 
-Trade's own `src/components/social/public-profile-dialog.tsx` passed the
-deleted `inlinePicker` prop to its profile picture field, so that one line is
-removed. The field now opens the picker as a window like every other one.
-
 ## What the 3 October 2026 merge carried
 
 **The CRM.** Email that comes in becomes a lead you can chase. Admin → CRM is

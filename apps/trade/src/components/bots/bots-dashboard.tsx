@@ -1,5 +1,4 @@
 import * as React from "react"
-import { createPortal } from "react-dom"
 import { useNavigate } from "@tanstack/react-router"
 import { BotIcon, FlaskConicalIcon, WorkflowIcon, type LucideIcon } from "lucide-react"
 
@@ -14,6 +13,7 @@ import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/u
 import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
+import { useSectionFrame, type SectionFrame } from "@/components/trade/sections/section-panels"
 import { ErrorRow } from "@/components/ui/error-row"
 import { widgetsShown, type WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import {
@@ -39,7 +39,7 @@ import type { TradingOverviewBot } from "@/lib/trade/dashboard/overview"
 import { botsPanelKey } from "@/lib/trade/panel-keys"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { StoredPage } from "@/lib/notes/page-body"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { useSavedSections } from "@/lib/trade/use-saved-sections"
 import { cn } from "@/lib/utils"
 
 /** What the route's loader read, for the section showing. */
@@ -56,24 +56,6 @@ const SECTION_ICONS: Record<Exclude<BotsView, "overview">, LucideIcon> = {
   bots: BotIcon,
 }
 
-/**
- * What a section hands the frame to draw: the middle's one header and what
- * sits under it, its record for the right panel, and its rows, so a bare
- * address goes back to the line last open and arrival opens the first.
- */
-export type BotsPanels = {
-  header: React.ReactNode
-  middle: React.ReactNode
-  /** Left out on a section with no record on the right: the Recipes table. */
-  right?: { label: string; content: React.ReactNode }
-  ids: string[]
-  openId?: string
-  ready?: boolean
-  windows?: React.ReactNode
-}
-
-export type BotsFrame = (panels: BotsPanels) => React.ReactNode
-
 /** What a section's start and end of the middle header are, and how it moves the address. */
 export type BotsSectionProps = {
   search: BotsSearch
@@ -81,7 +63,7 @@ export type BotsSectionProps = {
   heading: React.ReactNode
   /** The end of the middle's header: the button that reopens a shut right panel. */
   headingEnd: React.ReactNode
-  frame: BotsFrame
+  frame: SectionFrame
   /** Moves the address within this section; `push` adds to the history, as opening a record does. */
   go: (search: BotsSearch, how?: { push?: boolean }) => void
   /** Moves to another section's record, opened in the middle. */
@@ -90,23 +72,19 @@ export type BotsSectionProps = {
   onChanged: () => void
 }
 
-type SectionPlace = { view: BotsView; ids: string[]; openId?: string; ready: boolean; rightLabel?: string }
-
-function samePlace(a: SectionPlace | null, b: SectionPlace) {
-  return (
-    a !== null &&
-    a.view === b.view &&
-    a.openId === b.openId &&
-    a.ready === b.ready &&
-    a.rightLabel === b.rightLabel &&
-    a.ids.join("\n") === b.ids.join("\n")
-  )
-}
-
 /** Where the Overview's layout is read and saved: on the person's own prefs, apart from the Trade Overview's. */
 const BOTS_WIDGET_STORE: WidgetStore = {
   load: loadBotsWidgetLayout,
   save: saveBotsWidgetLayout,
+  message: getBotsErrorMessage,
+}
+
+const BOTS_SECTIONS_STORE = {
+  load: loadBotsSections,
+  save: async (change: Partial<BotsSections>) => ({
+    ...(change.hidden ? { hidden: await saveBotsHiddenSectionList(change.hidden) } : {}),
+    ...(change.order ? { order: await saveBotsSectionOrderList(change.order) } : {}),
+  }),
   message: getBotsErrorMessage,
 }
 
@@ -155,38 +133,13 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
   const openElsewhere = (next: Exclude<BotsView, "overview">, id: string) =>
     void navigate({ search: { view: next, open: id, full: true } })
 
-  // The Dashboards block's hidden sections and order, each saved in turn.
-  // A failed save puts back what was stored last.
-  const sectionsRead = useLoad(loadBotsSections, getBotsErrorMessage)
-  const setSections = sectionsRead.setData
-  const storedSections = React.useRef<BotsSections | null>(null)
-  React.useEffect(() => {
-    if (sectionsRead.data && !storedSections.current) storedSections.current = sectionsRead.data
-  }, [sectionsRead.data])
-  const sectionsQueue = React.useRef<Promise<void>>(Promise.resolve())
-  const saveSections = React.useCallback(
-    (change: Partial<BotsSections>, save: () => Promise<Partial<BotsSections>>) => {
-      setSections((current) => (current ? { ...current, ...change } : current))
-      sectionsQueue.current = sectionsQueue.current.then(async () => {
-        try {
-          const stored = await save()
-          if (storedSections.current) storedSections.current = { ...storedSections.current, ...stored }
-        } catch (error) {
-          setSections(storedSections.current)
-          showErrorToast(getBotsErrorMessage(error))
-        }
-      })
-    },
-    [setSections]
-  )
+  const { sections, change: changeSections } = useSavedSections(BOTS_SECTIONS_STORE)
 
   const blocks: BotsBlocks = {
     view,
-    sections: sectionsRead.data,
-    onHiddenSectionsChange: (hidden) =>
-      saveSections({ hidden }, async () => ({ hidden: await saveBotsHiddenSectionList(hidden) })),
-    onSectionOrderChange: (order) =>
-      saveSections({ order }, async () => ({ order: await saveBotsSectionOrderList(order) })),
+    sections,
+    onHiddenSectionsChange: (hidden) => changeSections({ hidden }),
+    onSectionOrderChange: (order) => changeSections({ order }),
     onPickView: pickView,
     counts: countsRead.data,
     widgetCount: widgets.layout ? widgetsShown(widgets.layout) : null,
@@ -197,16 +150,7 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
         : undefined,
   }
 
-  // Where a section's record is drawn: a spot in the right panel that stays
-  // while the section changes, and what the section says about its rows.
-  const [rightSpot, setRightSpot] = React.useState<HTMLDivElement | null>(null)
-  const [reported, setReported] = React.useState<SectionPlace | null>(null)
-  const report = React.useCallback(
-    (next: SectionPlace) => setReported((current) => (samePlace(current, next) ? current : next)),
-    []
-  )
-  const place: SectionPlace =
-    reported?.view === loaded.view ? reported : { view: loaded.view, ids: [], ready: loaded.view === "overview" }
+  const { frame, place, rightContent } = useSectionFrame<BotsView>(loaded.view, loaded.view === "overview")
   const recordLabel = place.rightLabel ?? "Record"
   // Two panels, page and middle, with no record on the right: Overview; every
   // table, whose line opens its record at once (Tyler, 9 Nov 2026: "clicking on
@@ -229,9 +173,6 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
     (!search.full && !recordPicked) ||
     (loaded.view === "recipes" && Boolean(search.full) && !search.node && !place.rightLabel)
 
-  const frame: BotsFrame = (panels) => (
-    <SectionPanels view={loaded.view} panels={panels} rightSpot={rightSpot} onReport={report} />
-  )
   const SectionIcon = view === "overview" ? null : SECTION_ICONS[view]
   const section: BotsSectionProps = {
     search,
@@ -322,45 +263,11 @@ export function BotsDashboard({ loaded, search }: { loaded: BotsLoaded; search: 
             : {
                 label: recordLabel,
                 showLabel: `Show the ${recordLabel.toLowerCase()}`,
-                content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
+                content: rightContent,
               }
         }
       />
     </ManageWidgetsProvider>
     </RightCoverProvider>
-  )
-}
-
-/**
- * One section's panels inside the frame that stays: its header, middle and
- * windows where it stands, its record drawn into the right panel's spot, and
- * its rows told to the frame for the place it keeps.
- */
-function SectionPanels({
-  view,
-  panels,
-  rightSpot,
-  onReport,
-}: {
-  view: BotsView
-  panels: BotsPanels
-  rightSpot: HTMLDivElement | null
-  onReport: (place: SectionPlace) => void
-}) {
-  // Compared as text: a section hands over a fresh list every render.
-  const idsText = panels.ids.join("\n")
-  const rightLabel = panels.right?.label
-  const ready = panels.ready ?? true
-  React.useEffect(() => {
-    onReport({ view, ids: idsText ? idsText.split("\n") : [], openId: panels.openId, ready, rightLabel })
-  }, [view, idsText, panels.openId, ready, rightLabel, onReport])
-
-  return (
-    <>
-      {panels.header}
-      {panels.middle}
-      {panels.right && rightSpot ? createPortal(panels.right.content, rightSpot) : null}
-      {panels.windows}
-    </>
   )
 }

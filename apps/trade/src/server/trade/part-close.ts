@@ -128,6 +128,8 @@ export async function openPartClose(
     held?: HeldPosition
     /** The copy following its trader out, so the sale gets its label and fee row. */
     copyId?: string
+    /** The trader's trade it answers. See `traderTrade` on `WatchPlan`. */
+    traderTrade?: WatchPlan["traderTrade"]
   }
 ): Promise<PartCloseOutcome> {
   if (!hasWalletPlanWrite(userId, wallet.id)) {
@@ -321,6 +323,7 @@ export async function openPartClose(
     chases: 0,
     startedAt: now.getTime(),
     copyId: input.copyId ?? null,
+    traderTrade: input.traderTrade ?? null,
   }
 
   await db.transaction(async (tx) => {

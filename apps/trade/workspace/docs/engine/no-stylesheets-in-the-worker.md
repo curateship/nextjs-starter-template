@@ -47,7 +47,8 @@ worker/src/index.ts
 
 The last file imports `react-image-crop/dist/ReactCrop.css`. It arrived with
 public trader profiles on 24 Sep 2026, which put the profile setting into the
-app's options list.
+app's options list. Those profiles were removed on 31 Dec 2026, so this exact
+path is gone. The rule below stays, because any option can bring one back.
 
 Nothing in that chain is a mistake. The automations palette is built from the
 same components a person clicks, so server code reaching UI files is how the

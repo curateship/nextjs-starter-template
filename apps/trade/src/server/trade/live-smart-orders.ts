@@ -75,7 +75,7 @@ import {
   flowLadderOrderIds,
   rememberFlowRunOrders,
 } from "@/server/trade/flow-run-orders"
-import { rememberCopyOrders } from "@/server/trade/copy-ledger"
+import { copyOf, rememberCopyOrders } from "@/server/trade/copy-ledger"
 import { getProtocol, ordersOf } from "@/server/protocols/registry"
 import { marketBaseInForce } from "@/server/trade/base-level"
 import {
@@ -1054,6 +1054,22 @@ function rowFailureKind(error: unknown, message: string): string {
 }
 
 /**
+ * A copy's order whose reply was lost, found again by its own number. Without
+ * its id written down, what it bought would read as the copier's own coins, and
+ * the copy would never sell them.
+ */
+async function rememberFoundCopyOrder(
+  userId: string,
+  wallet: TradeWallet,
+  marketKey: string,
+  plan: WatchPlan,
+  orderId: string
+): Promise<void> {
+  const copy = copyOf(plan)
+  if (copy) await rememberCopyOrders({ userId, wallet, ...copy, marketKey, orderIds: [orderId] })
+}
+
+/**
  * A smart order that could not be advanced, said out loud.
  *
  * **Silence is the thing that made this expensive.** The pass that died took
@@ -1974,7 +1990,6 @@ export async function reconcileLiveLaddersOnce(
                 // A chase's re-place keeps its first price; anything else is
                 // measured against the price it goes out at.
                 aimedPx: pending.input.aimedPx ?? "sent",
-                copied: entry.kind === "watch" && Boolean(entry.plan.copyId),
               })
               recordSmartOrderSendSuccess(entry.plan)
               // An immediate limit fill, or a venue-reported post-only fill, is
@@ -2006,11 +2021,12 @@ export async function reconcileLiveLaddersOnce(
                     marketKey: pending.input.marketKey,
                     orderIds: [outcome.orderId],
                   })
-                  if (entry.kind === "watch" && entry.plan.copyId) {
+                  const copy = entry.kind === "watch" ? copyOf(entry.plan) : null
+                  if (copy) {
                     await rememberCopyOrders({
                       userId,
                       wallet,
-                      copyId: entry.plan.copyId,
+                      ...copy,
                       marketKey: pending.input.marketKey,
                       orderIds: [outcome.orderId],
                     })
@@ -2040,11 +2056,12 @@ export async function reconcileLiveLaddersOnce(
               })
               // A copy's order, written down the same way and for the same
               // reason: its fill arrives later with nothing but this id.
-              if (entry.kind === "watch" && entry.plan.copyId) {
+              const copy = entry.kind === "watch" ? copyOf(entry.plan) : null
+              if (copy) {
                 await rememberCopyOrders({
                   userId,
                   wallet,
-                  copyId: entry.plan.copyId,
+                  ...copy,
                   marketKey: pending.input.marketKey,
                   orderIds: [outcome.orderId],
                 })
@@ -2269,6 +2286,7 @@ export async function reconcileLiveLaddersOnce(
                 if (recovered.found && recovered.orderId) {
                   ;(originalPlan as WatchPlan).orderId = recovered.orderId
                   ;(originalPlan as WatchPlan).uncertainSince = 0
+                  await rememberFoundCopyOrder(userId, wallet, row.marketKey, entry.plan, recovered.orderId)
                 }
               }
             }
@@ -2657,6 +2675,7 @@ export async function reconcileLiveLaddersOnce(
           entry.plan.orderId = recovered.orderId
           entry.plan.uncertainSince = 0
           entry.plan.uncertainCheckedAt = 0
+          await rememberFoundCopyOrder(userId, wallet, raw.marketKey, entry.plan, recovered.orderId)
         } else if (
           now - entry.plan.uncertainSince >=
           UNKNOWN_WATCH_ORDER_GIVE_UP_MS

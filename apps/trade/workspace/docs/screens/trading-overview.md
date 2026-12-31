@@ -298,8 +298,8 @@ its last banked dollar figure until the overview is read again.
 Profit calendar is the month grid as an overview widget: one tile per day,
 green for money made, red for money lost, plain grey for a day with no
 trades. It draws `src/components/pnl/pnl-month-grid.tsx` inside
-`src/components/trade/profit-calendar-widget.tsx`, and a public profile draws
-the same grid. A fresh layout leaves it out, so it waits in the Widgets tab,
+`src/components/trade/profit-calendar-widget.tsx`, and a trader's Months in Copy
+trade draw the same grid. A fresh layout leaves it out, so it waits in the Widgets tab,
 or an empty spot's "Add a widget" until somebody places it.
 
 Until 8 Nov 2026 the grid also sat on a P&L page at `/pnl`, beside the whole

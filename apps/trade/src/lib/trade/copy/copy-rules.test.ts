@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  builderFeePercent,
-  builderFeeTenthsBps,
-  copyFee,
   copySettingsProblem,
   copySkipWords,
   decideCopy,
@@ -113,40 +110,6 @@ describe("what one trader trade means for a copy", () => {
     expect(
       decideCopy(null, { delta: -3, px: 180, heldAfter: null, dir: "Close Long" })
     ).toEqual({ kind: "ignore" })
-  })
-})
-
-describe("the fee", () => {
-  it("charges 0.1% of a real copied trade and owes the trader half", () => {
-    // The task's own worked example: a $200 copy opens, and closes at $219.80.
-    const opening = copyFee({
-      notionalUsd: 200,
-      real: true,
-      feeRate: 0.001,
-      traderShare: 0.5,
-    })
-    const closing = copyFee({
-      notionalUsd: 219.8,
-      real: true,
-      feeRate: 0.001,
-      traderShare: 0.5,
-    })
-    expect(opening.feeUsd).toBeCloseTo(0.2, 10)
-    expect(closing.feeUsd).toBeCloseTo(0.2198, 10)
-    expect(opening.traderShareUsd + closing.traderShareUsd).toBeCloseTo(0.2099, 10)
-  })
-
-  it("charges nothing on a practice copy", () => {
-    expect(
-      copyFee({ notionalUsd: 200, real: false, feeRate: 0.001, traderShare: 0.5 })
-    ).toEqual({ feeUsd: 0, traderShareUsd: 0 })
-  })
-
-  it("writes the rate the way Hyperliquid counts it", () => {
-    expect(builderFeeTenthsBps(0.001)).toBe(100)
-    expect(builderFeeTenthsBps(0.0005)).toBe(50)
-    expect(builderFeePercent(0.001)).toBe("0.1%")
-    expect(builderFeePercent(0.0005)).toBe("0.05%")
   })
 })
 

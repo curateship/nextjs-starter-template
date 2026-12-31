@@ -54,6 +54,7 @@ import { clearMarketRulesCache } from "@/server/trade/market-rules"
 import { dropEngineExchangeReads } from "@/server/trade/engine-exchange-reads"
 import { cancelLiveOrder, placeLiveOrder } from "@/server/trade/live-orders"
 import {
+  tradeCopyOrders,
   tradeLiveFills,
   tradeLiveJournal,
   tradeFlowRunOrders,
@@ -372,6 +373,16 @@ async function chasingWatch(): Promise<void> {
   // Price walked up, so the chase wants to re-price the resting buy.
   prices.mockResolvedValue(new Map([["BTC", 105]]))
 }
+
+/** The working order belongs to a copy, whose fills are told apart by order id. */
+async function madeByACopy() {
+  await database
+    .update(tradeSmartLadders)
+    .set({ plan: { ...(await watchPlanNow()), copyId: "a-copy" } })
+    .where(eq(tradeSmartLadders.userId, userId))
+}
+const copyOrders = async () =>
+  (await database.select().from(tradeCopyOrders)).map((row) => row.orderId)
 
 async function watchPlanNow(): Promise<WatchPlan> {
   const rows = await database
@@ -2799,6 +2810,7 @@ describe("live Smart orders", () => {
       found: true,
       orderId: "recovered-order",
     })
+    await madeByACopy()
 
     await reconcileLiveLadders(userId, wallet)
 
@@ -2808,6 +2820,7 @@ describe("live Smart orders", () => {
     expect(recoverHyperliquidClientOrder).toHaveBeenCalledTimes(1)
     expect(plan.orderId).toBe("recovered-order")
     expect(place.mock.calls[0][2].clientOrderId).toBe(plan.clientOrderId)
+    expect(await copyOrders()).toEqual(["recovered-order"])
   })
 
   it("recovers a watched order when Hyperliquid sees it after the lost reply", async () => {
@@ -2818,6 +2831,7 @@ describe("live Smart orders", () => {
     recoverHyperliquidClientOrder
       .mockResolvedValueOnce({ found: false, orderId: null })
       .mockResolvedValueOnce({ found: true, orderId: "recovered-later" })
+    await madeByACopy()
 
     await reconcileLiveLadders(userId, wallet)
     expect((await watchPlanNow()).orderId).toBeNull()
@@ -2838,6 +2852,7 @@ describe("live Smart orders", () => {
     const plan = await watchPlanNow()
     expect(plan.orderId).toBe("recovered-later")
     expect(place).toHaveBeenCalledTimes(1)
+    expect(await copyOrders()).toEqual(["recovered-later"])
   })
 
   it("stops checking a lost Hyperliquid reply and pauses the watch", async () => {

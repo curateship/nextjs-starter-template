@@ -8,13 +8,11 @@ import {
 } from "@/lib/free-tools/wallet-checker"
 import type { WalletOrderFill } from "@/lib/protocols/contracts"
 import type { CustomShellDb } from "@/server/db"
-import { createTestDatabase, insertUser } from "@/server/test-support"
-import { tradePublicProfiles, tradeRecordWallets } from "@/server/trade/schema"
+import { createTestDatabase } from "@/server/test-support"
 
 /**
  * The wallet checker's server half: what it asks the exchange, what it keeps,
- * what it refuses, and when a checked wallet is linked to its Trade profile.
- * The figures themselves are proved in `@/lib/free-tools/wallet-checker`.
+ * and what it refuses. The figures themselves are proved in `@/lib/free-tools/wallet-checker`.
  */
 
 const asked: string[] = []
@@ -41,7 +39,6 @@ const { checkWallet, forgetWalletChecks } = await import(
 )
 
 const ADDRESS = "0x3f0000000000000000000000000000000000ea91"
-const OTHER = "0x4a0000000000000000000000000000000000bb02"
 const NOW = Date.UTC(2026, 8, 24, 16)
 const IP = "198.51.100.7"
 
@@ -194,61 +191,5 @@ describe("a database that will not answer", () => {
       checkWallet(ADDRESS, IP, NOW, broken)
     ).rejects.toThrow("connection terminated")
     expect(asked).toEqual([])
-  })
-})
-
-describe("the Trade profile a wallet belongs to", () => {
-  async function profileWith(
-    over: {
-      address?: string | null
-      enabled?: boolean
-      hiddenAt?: Date | null
-      removedAt?: Date | null
-      proof?: "proved" | "failed" | null
-    } = {}
-  ) {
-    const user = await insertUser(database)
-    await database.insert(tradePublicProfiles).values({
-      userId: user.id,
-      handle: "sam",
-      displayName: "Sam",
-      enabled: over.enabled ?? true,
-      hiddenAt: over.hiddenAt ?? null,
-    })
-    await database.insert(tradeRecordWallets).values({
-      userId: user.id,
-      walletId: "w-1",
-      protocol: "hyperliquid",
-      // Stored as the member saved it, which may be the checksummed form.
-      address: over.address === undefined ? ADDRESS.toUpperCase() : over.address,
-      label: "Real",
-      removedAt: over.removedAt ?? null,
-      proof: over.proof ?? "proved",
-    })
-  }
-
-  it("links the profile whatever case the address was saved in", async () => {
-    await profileWith()
-    expect((await check(ADDRESS)).profileHandle).toBe("sam")
-  })
-
-  it("says nothing when no profile holds the address", async () => {
-    await profileWith({ address: OTHER })
-    expect((await check(ADDRESS)).profileHandle).toBeNull()
-  })
-
-  it("leaves out a profile that is switched off, hidden, or whose wallet failed its check or was deleted", async () => {
-    for (const over of [
-      { enabled: false },
-      { hiddenAt: new Date() },
-      { proof: "failed" as const },
-      { removedAt: new Date() },
-    ]) {
-      await database.delete(tradeRecordWallets)
-      await database.delete(tradePublicProfiles)
-      forgetWalletChecks()
-      await profileWith(over)
-      expect((await check(ADDRESS)).profileHandle, JSON.stringify(over)).toBeNull()
-    }
   })
 })

@@ -158,11 +158,10 @@ vi.mock("@/server/trade/price-alerts", () => ({
 }))
 
 vi.mock("@/server/trade/drawing-alerts", () => ({ checkDrawingAlerts: async () => { closeOnlyWork.alerts += 1 } }))
-// Hearing copied traders has its own suite. Here it is only counted, so the
-// pass is not loading and querying the copy code against a pretend database.
+// Copy trade's listener has its own suite, and here it would open a real line.
 const heardTraders = vi.hoisted(() => ({ passes: 0 }))
-vi.mock("@/server/trade/copy-engine", () => ({
-  hearCopiedTraders: async () => {
+vi.mock("@/server/trade/copy-trade/hear", () => ({
+  hearOutsideTraders: async () => {
     heardTraders.passes += 1
   },
 }))

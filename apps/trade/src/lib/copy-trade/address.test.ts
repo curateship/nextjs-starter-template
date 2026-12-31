@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest"
+
+import { copyHref, readCopyTradeSearch, readCopyTradeSections, traderHref } from "@/lib/copy-trade/copy-trade-search"
+import { describeTraderFilters, keptTraderFilters, matchesTraderFilters, readTraderFilters } from "@/lib/copy-trade/filters"
+import { DEFAULT_TRADER_RULES } from "@/lib/copy-trade/rules"
+import { sortTraders } from "@/lib/copy-trade/sort-traders"
+import { tradeInterval, tradeView, tradeWindow } from "@/lib/copy-trade/trade-window"
+import type { TraderRow } from "@/lib/copy-trade/trader"
+
+const ADDRESS = `0x${"ab".repeat(20)}`
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+
+const row = (over: Partial<TraderRow>): TraderRow => ({
+  address: ADDRESS,
+  name: null,
+  vault: false,
+  won: 60,
+  trades: 100,
+  averageUsd: 1_000,
+  ageDays: 400,
+  accountValue: 50_000,
+  made: 10,
+  worstStretch: 5,
+  styles: ["hours", "long", "few-coins"],
+  folderId: null,
+  following: false,
+  added: false,
+  hidden: false,
+  whyNot: null,
+  ...over,
+})
+
+const read = (href: string) => readCopyTradeSearch(Object.fromEntries(new URL(href, "http://x").searchParams))
+
+describe("the dashboard's address", () => {
+  it("opens the trader and the copy that its own links name", () => {
+    expect(read(traderHref(ADDRESS))).toMatchObject({ view: "traders", open: ADDRESS, full: true })
+    expect(read(copyHref("a-copy_1"))).toMatchObject({ view: "copying", open: "a-copy_1", full: true })
+  })
+
+  it("drops what is not an address, a tab or a known choice", () => {
+    expect(readCopyTradeSearch({ view: "traders", open: "0x12", full: "1", tab: "chart" })).toMatchObject({
+      open: undefined,
+      full: undefined,
+      tab: undefined,
+    })
+    expect(readCopyTradeSearch({ view: "copying", copies: "all", win: "70" })).toEqual({
+      view: "copying",
+      open: undefined,
+      full: undefined,
+      tab: undefined,
+      copies: undefined,
+      q: undefined,
+    })
+  })
+
+  it("reads a pasted address in capitals", () => {
+    expect(readCopyTradeSearch({ open: ADDRESS.toUpperCase().replace("0X", "0x") }).open).toBe(ADDRESS)
+  })
+
+  it("keeps Overview first and never hides it", () => {
+    expect(readCopyTradeSections(["overview", "copying"], ["copying", "traders", "nonsense"])).toEqual({
+      hidden: ["copying"],
+      order: ["overview", "copying", "traders"],
+    })
+    expect(readCopyTradeSections(null, null)).toEqual({ hidden: [], order: ["overview", "traders", "copying"] })
+  })
+})
+
+describe("the filters", () => {
+  const passes = (over: Partial<TraderRow>, values: Record<string, unknown>) => {
+    const one = row(over)
+    return matchesTraderFilters(one, readTraderFilters(values), (one.won / one.trades) * 100)
+  }
+
+  it("keeps only what is set, and leaves the default period out", () => {
+    expect(keptTraderFilters({ period: "90", win: "65", trades: "x", style: "hours,nonsense" })).toEqual({
+      win: 65,
+      style: "hours",
+    })
+  })
+
+  it("lists ranked wallets, and everything in a slice picked by hand", () => {
+    expect(passes({ whyNot: "41 of 100 trades" }, {})).toBe(false)
+    expect(passes({ whyNot: "41 of 100 trades", following: true }, { show: "following" })).toBe(true)
+    expect(passes({ whyNot: "41 of 100 trades", folderId: "f" }, { folder: "f" })).toBe(true)
+    expect(passes({}, { show: "not-ranked" })).toBe(false)
+  })
+
+  it("shows a hidden trader under Hidden and nowhere else", () => {
+    expect(passes({ hidden: true }, {})).toBe(false)
+    expect(passes({ hidden: true, following: true }, { show: "following" })).toBe(false)
+    expect(passes({ hidden: true }, { show: "hidden" })).toBe(true)
+  })
+
+  it("takes either of two labels of one kind, and both of two kinds", () => {
+    expect(passes({}, { style: "hours,days" })).toBe(true)
+    expect(passes({}, { style: "hours,short" })).toBe(false)
+  })
+
+  it("holds a floor at the number itself", () => {
+    expect(passes({}, { win: 60, trades: 100 })).toBe(true)
+    expect(passes({}, { win: 61 })).toBe(false)
+    expect(passes({}, { trades: 101 })).toBe(false)
+  })
+
+  it("says a view in words", () => {
+    expect(describeTraderFilters({ win: 65, trades: 1_200 }, DEFAULT_TRADER_RULES)).toBe(
+      "Win rate 65 or more · 1,200 trades or more"
+    )
+    expect(describeTraderFilters({}, DEFAULT_TRADER_RULES)).toBe("Every ranked trader")
+  })
+})
+
+it("orders by a heading, with nothing under it last both ways", () => {
+  const rows = [
+    row({ address: "0x1", ageDays: null }),
+    row({ address: "0x2", ageDays: 200 }),
+    row({ address: "0x3", ageDays: 900 }),
+  ]
+  expect(sortTraders(rows, "age", "desc").map((one) => one.address)).toEqual(["0x3", "0x2", "0x1"])
+  expect(sortTraders(rows, "age", "asc").map((one) => one.address)).toEqual(["0x2", "0x3", "0x1"])
+})
+
+describe("a finished trade's chart", () => {
+  const at = Date.UTC(2026, 11, 1)
+
+  it("takes finer candles for a shorter trade", () => {
+    expect(tradeInterval({ openedAt: at, closedAt: at + 10 * MINUTE })).toBe("1m")
+    expect(tradeInterval({ openedAt: at, closedAt: at + 10 * 24 * HOUR })).toBe("1h")
+  })
+
+  it("reads room on both sides and never a candle that is still open", () => {
+    const span = { openedAt: at, closedAt: at + 2 * HOUR }
+    const now = span.closedAt + 5 * MINUTE + 10_000
+    const { from, to } = tradeWindow(span, "1m", now)
+    expect(from).toBeLessThan(span.openedAt)
+    expect(to).toBe(span.closedAt + 5 * MINUTE)
+  })
+
+  it("opens on the trade", () => {
+    const view = tradeView({ openedAt: at, closedAt: at + 100 * MINUTE }, "1m", at + 200 * MINUTE)
+    expect(view.bars).toBe(250)
+    expect(view.gap).toBe(25)
+  })
+})

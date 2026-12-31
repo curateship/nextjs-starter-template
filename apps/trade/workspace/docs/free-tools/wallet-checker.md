@@ -5,6 +5,14 @@ that wallet really made and lost, worked out from its own trades. A trader on
 X claims $40,000 last month and posts their address; anybody can paste it here
 and see the figure the trades add up to. The page opens without an account.
 
+`/tools/wallet-checker?wallet=0x…` opens with the address filled in. Nothing is
+checked until the visitor clicks, so a link costs Hyperliquid nothing.
+
+**It misses TWAP orders** (found 31 Dec 2026). Hyperliquid splits a TWAP into
+small orders over minutes or hours, and leaves them out of the list this page
+asks for. A wallet that uses them gets wrong figures here. Copy trade reads both
+lists, `copy-trade/the-list-of-traders.md`.
+
 ## What it shows
 
 One card per checked wallet, with the shortened address as its heading and the
@@ -17,8 +25,6 @@ day its history starts underneath.
 - **Biggest loss**: the single worst finished trade, its coin and the day it
   closed.
 - **Open now**: how many positions the wallet holds this minute.
-- **The wallet's Trade profile**, linked, or one line inviting the owner to
-  put their record on Trade.
 
 The page never says who owns an address. Nothing on it is a guess at a name.
 
@@ -42,8 +48,7 @@ of it fits a stranger's address pasted once.
 
 ## The counting is the month grid's counting
 
-A wallet that is on a Trade profile shows the same numbers here and on
-`/t/<handle>`, because both call the same three functions. This is in
+The checker counts a wallet the way the Profit calendar counts yours. This is in
 `buildWalletReport`, `src/lib/free-tools/wallet-checker.ts`.
 
 - **A fill's money** is the exchange's own `closedPnl` less the fee it
@@ -52,10 +57,10 @@ A wallet that is on a Trade profile shows the same numbers here and on
 - **A trade** is flat to flat: from holding nothing in a market to holding
   nothing again, however many times it was added to or trimmed in between
   (`buildLiveTrades`).
-- **The windows** are `publicFigures`, the function a public trader profile
-  uses, on the Toronto clock.
+- **The windows** are `publicFigures`, on the Toronto clock. Copy trade's
+  periods start at the same midnights.
 
-The one figure that can differ is a member's grid sale. On a profile, a sale
+The one figure that can differ is a member's grid sale. In Trade itself, a sale
 made by a grid is priced from the grid that made it, which only that member's
 own account knows. A stranger's wallet has the exchange's figure and nothing
 else, so a heavily gridded wallet's total here is the exchange's version of
@@ -122,18 +127,6 @@ the top of `src/lib/free-tools/wallet-checker.ts`.
   here."
 - **Hyperliquid did not answer**: "Hyperliquid did not answer. Try again in a
   minute." The exchange's own error goes to the server log, never to the page.
-
-## The Trade profile link
-
-A checked address is matched against `trade_record_wallets`. A wallet counts
-only while its member has not deleted it, its last ownership check did not
-fail, and the profile is switched on and not hidden by an admin: the same
-three conditions that decide whether `/t/<handle>` answers at all. The stored
-address is compared in lower case, because a member may have saved the
-checksummed form.
-
-An address with no profile behind it gets one line inviting its owner to put
-their record on Trade.
 
 ## Where it is listed
 

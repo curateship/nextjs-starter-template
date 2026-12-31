@@ -72,9 +72,8 @@ export function PnlMonthGrid({
   now: number
   countsTrades?: boolean
   /**
-   * Where this grid's records begin. A public profile's record can start
-   * before 20 August 2026, because it keeps what each exchange handed back
-   * when the wallet was added. Unset is 20 August 2026, where the app's own
+   * Where this grid's records begin. A Hyperliquid trader's can start long
+   * before 20 August 2026. Unset is 20 August 2026, where the app's own
    * records begin.
    */
   recordsSince?: number
@@ -138,7 +137,7 @@ export function PnlMonthGrid({
       <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
         {/* The viewport forces its first child to a plain block, so the grid
             sits one box in. */}
-        <div className="p-3">
+        <div className="@container/month p-3">
           <div className="grid grid-cols-7 gap-1">
             {WEEKDAY_HEADS.map((head) => (
               <div
@@ -214,7 +213,9 @@ function DayTile({
         >
           <span className="font-medium tabular-nums">{number}</span>
           {traded && !quiet ? (
-            <PnlAmount className={cn("tabular-nums", moneyTone(result.money))}>
+            // In a narrow panel the colour says which way the day went, and
+            // the words under the pointer say the money.
+            <PnlAmount className={cn("tabular-nums @max-[19rem]/month:hidden", moneyTone(result.money))}>
               {result.money === 0 && result.unpriced
                 ? "-"
                 : formatWholeUsd(result.money)}

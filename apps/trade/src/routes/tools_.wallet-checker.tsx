@@ -6,17 +6,22 @@ import { visitorRouteErrorComponent } from "@/components/shell/route-error"
 import { loadCurrentUser } from "@/lib/api/auth/auth"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { freeToolHead } from "@/lib/free-tools/tool-head"
+import { readWalletAddress } from "@/lib/free-tools/wallet-checker"
 
 const PATH = "/tools/wallet-checker"
 
 /**
  * `/tools/wallet-checker`, open without an account.
  *
- * The page arrives empty on purpose: a wallet is only checked once a visitor
- * pastes one and presses Check. Loading it never reaches Hyperliquid, so a
- * search engine crawling the page costs the exchange nothing.
+ * The page arrives unchecked on purpose: a wallet is only checked once a
+ * visitor presses Check. Loading it never reaches Hyperliquid, so a search
+ * engine crawling the page costs the exchange nothing. `?wallet=` fills the
+ * box in, for the header search's "Check this wallet".
  */
 export const Route = createFileRoute("/tools_/wallet-checker")({
+  validateSearch: (search: Record<string, unknown>): { wallet?: string } => ({
+    wallet: typeof search.wallet === "string" ? (readWalletAddress(search.wallet) ?? undefined) : undefined,
+  }),
   loader: async ({ parentMatchPromise }) => {
     // The root's branding rides along in this route's own data: when the
     // server draws the page, `head` cannot see the root's loader data yet.
@@ -34,9 +39,10 @@ export const Route = createFileRoute("/tools_/wallet-checker")({
 
 function WalletCheckerRoute() {
   const { signedIn } = Route.useLoaderData()
+  const { wallet } = Route.useSearch()
   return (
     <PublicPageFrame className="place-items-start justify-items-center [&>*]:w-full [&>*]:min-w-0">
-      <WalletChecker signedIn={signedIn} />
+      <WalletChecker key={wallet} signedIn={signedIn} wallet={wallet} />
     </PublicPageFrame>
   )
 }

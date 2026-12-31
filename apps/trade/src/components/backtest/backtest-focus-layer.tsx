@@ -1,6 +1,9 @@
 import type { ChartSurface } from "@/components/trade/price-chart"
 import type { BacktestTrade } from "@/lib/trade/backtest/result"
 
+/** What a line needs of a trade, so a copied trader's finished trade draws one too. */
+export type ChartRoundTrip = Pick<BacktestTrade, "n" | "entryAt" | "entryPx" | "exitAt" | "exitPx" | "pnl">
+
 /**
  * A dotted line from where each rung bought to where it sold.
  *
@@ -24,12 +27,12 @@ export function BacktestFocusLayer({
 }: {
   surface: ChartSurface
   /** Every round trip on this coin. Open ones draw nothing — there is no exit yet. */
-  trades: readonly BacktestTrade[]
+  trades: readonly ChartRoundTrip[]
   /** The picked trade; empty when every closed trade should be shown. */
-  focus: readonly BacktestTrade[]
+  focus: readonly ChartRoundTrip[]
 }) {
   const lines = (focus.length > 0 ? focus : trades).filter(
-    (trade): trade is BacktestTrade & { exitAt: number; exitPx: number } =>
+    (trade): trade is ChartRoundTrip & { exitAt: number; exitPx: number } =>
       trade.exitAt !== null && trade.exitPx !== null
   )
   if (lines.length === 0) return null

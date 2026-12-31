@@ -1,0 +1,319 @@
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm"
+
+import { dayResults, type DayResult } from "@/lib/copy-trade/day-totals"
+import { addHistories } from "@/lib/copy-trade/account-history"
+import { whyNotRanked } from "@/lib/copy-trade/ranking"
+import type { TradeOrder } from "@/lib/copy-trade/round-trips"
+import { TRADER_PERIODS } from "@/lib/copy-trade/rules"
+import { styleKeys } from "@/lib/copy-trade/style-labels"
+import type {
+  TraderDetail,
+  TraderFiguresByPeriod,
+  TraderReading,
+  TraderTradePage,
+  TraderTradeRow,
+  TraderTradeSort,
+} from "@/lib/copy-trade/trader"
+import type { TraderPosition } from "@/lib/copy-trade/warning-signs"
+import { db, type CustomShellDb } from "@/server/db"
+import {
+  hostOf,
+  isTraderReadRefused,
+  READ_COST,
+  readTraderPositions,
+} from "@/server/protocols/hyperliquid/trader-reads"
+import { madeFor, rankFactsOf } from "@/server/trade/copy-trade/figures"
+import { markTraders } from "@/server/trade/copy-trade/marks"
+import { askHyperliquid } from "@/server/trade/copy-trade/read-allowance"
+import { isBeingRead, readTrader, type ReadOutcome } from "@/server/trade/copy-trade/read-trader"
+import { loadTraderRules } from "@/server/trade/copy-trade/settings"
+import {
+  tradeTraderDays,
+  tradeTraderHidden,
+  tradeTraderListings,
+  tradeTraderMarks,
+  tradeTraderRecords,
+  tradeTraderTrades,
+} from "@/server/trade/schema"
+
+/** One trader: the right panel, the finished trades, and a fresh read of both. */
+
+const records = tradeTraderRecords
+const trades = tradeTraderTrades
+
+/** What opening a wallet reads again: nothing younger than this. */
+const FRESH_MS = 10 * 60_000
+/** How long one request waits for a read before it tells the browser to ask again. */
+const WAIT_MS = 25_000
+const TRADES_PER_PAGE = 200
+
+export async function loadTrader(
+  userId: string,
+  address: string,
+  database: CustomShellDb = db,
+  now: number = Date.now()
+): Promise<TraderDetail> {
+  const [rules, [record], [listing], [mark], [hidden], saved] = await Promise.all([
+    loadTraderRules(database),
+    database.select().from(records).where(eq(records.address, address)),
+    database.select().from(tradeTraderListings).where(eq(tradeTraderListings.address, address)),
+    database
+      .select()
+      .from(tradeTraderMarks)
+      .where(and(eq(tradeTraderMarks.userId, userId), eq(tradeTraderMarks.address, address))),
+    database.select().from(tradeTraderHidden).where(eq(tradeTraderHidden.address, address)),
+    database
+      .select({
+        day: tradeTraderDays.day,
+        pnl: tradeTraderDays.pnl,
+        percent: tradeTraderDays.percent,
+        trades: tradeTraderDays.trades,
+        won: tradeTraderDays.won,
+      })
+      .from(tradeTraderDays)
+      .where(eq(tradeTraderDays.address, address))
+      .orderBy(asc(tradeTraderDays.day)),
+  ])
+
+  const figures: Partial<TraderFiguresByPeriod> = {}
+  const whyNot: TraderDetail["whyNot"] = {}
+  for (const period of TRADER_PERIODS) {
+    const worked = record?.figures[period]
+    if (worked) figures[period] = { ...worked, made: madeFor(period, worked.made, listing) }
+    whyNot[period] = record
+      ? whyNotRanked(
+          rankFactsOf(record, listing ?? null, worked, record.figures.all?.trades ?? 0, period),
+          rules,
+          period,
+          now
+        )
+      : "Trade has not read this wallet yet."
+  }
+
+  return {
+    address,
+    name: listing?.name ?? null,
+    kind: record?.kind ?? null,
+    accountValue: (listing?.listed ? listing.accountValue : record?.accountValue) ?? null,
+    firstDay: record?.firstDay ?? null,
+    recordStart: record?.recordStart ?? null,
+    lastTradeAt: record?.lastTradeAt ?? null,
+    readAt: record?.readAt?.getTime() ?? null,
+    readError: record?.readError ?? null,
+    reading: isBeingRead(record, now),
+    hasTrades: record?.keepsTrades ?? false,
+    figures,
+    styles: figures["90"] ? styleKeys(figures["90"], rules) : [],
+    whyNot,
+    linked: {
+      counted: record?.linked ?? [],
+      total: record?.linkedTotal ?? 0,
+      master: record?.masterAddress ?? null,
+    },
+    rules,
+    days: await allDays(record, saved, database, now),
+    folderId: mark?.folderId ?? null,
+    notes: mark?.notes ?? "",
+    following: Boolean(mark?.followingSince),
+    added: Boolean(mark?.addedAt),
+    hidden: Boolean(hidden),
+  }
+}
+
+/** The days saved for good, and any the record holds that were not saved yet. */
+async function allDays(
+  record: typeof records.$inferSelect | undefined,
+  saved: DayResult[],
+  database: CustomShellDb,
+  now: number
+): Promise<DayResult[]> {
+  if (!record) return saved
+  const linked = record.linked.length
+    ? await database
+        .select({ days: records.days, history: records.history })
+        .from(records)
+        .where(inArray(records.address, record.linked))
+    : []
+  const wallets = [record, ...linked]
+  const worked = dayResults(
+    wallets.flatMap((wallet) => wallet.days),
+    addHistories(wallets.map((wallet) => wallet.history)),
+    now
+  )
+  const byDay = new Map([...worked, ...saved].map((day) => [day.day, day]))
+  return [...byDay.values()].sort((left, right) => left.day.localeCompare(right.day))
+}
+
+/** The wallets one trader is counted from: its own, then the linked ones. */
+async function countedWallets(address: string, database: CustomShellDb): Promise<string[]> {
+  const [record] = await database
+    .select({ linked: records.linked })
+    .from(records)
+    .where(eq(records.address, address))
+  return [address, ...(record?.linked ?? [])]
+}
+
+const SORT_COLUMNS = {
+  opened: sql`${trades.openedAt}`,
+  closed: sql`${trades.closedAt}`,
+  coin: sql`lower(${trades.marketId})`,
+  side: sql`${trades.direction}`,
+  held: sql`${trades.closedAt} - ${trades.openedAt}`,
+  size: sql`${trades.usd}`,
+  made: sql`${trades.pnl} / nullif(${trades.usd}, 0)`,
+} satisfies Record<TraderTradeSort, unknown>
+
+const tradeFields = {
+  id: trades.id,
+  address: trades.address,
+  marketId: trades.marketId,
+  direction: trades.direction,
+  openedAt: trades.openedAt,
+  closedAt: trades.closedAt,
+  entryPx: trades.entryPx,
+  exitPx: trades.exitPx,
+  usd: trades.usd,
+  pnl: trades.pnl,
+  fees: trades.fees,
+  buys: trades.buys,
+  sells: trades.sells,
+  liquidated: trades.liquidated,
+}
+
+export async function loadTraderTrades(
+  address: string,
+  { sort, dir, from }: { sort: TraderTradeSort; dir: "asc" | "desc"; from: number },
+  database: CustomShellDb = db
+): Promise<TraderTradePage> {
+  const mine = inArray(trades.address, await countedWallets(address, database))
+  const way = dir === "asc" ? asc : desc
+  const [rows, [{ total }]] = await Promise.all([
+    database
+      .select(tradeFields)
+      .from(trades)
+      .where(mine)
+      .orderBy(way(SORT_COLUMNS[sort]), desc(trades.closedAt), asc(trades.id))
+      .limit(TRADES_PER_PAGE)
+      .offset(from),
+    database.select({ total: count() }).from(trades).where(mine),
+  ])
+  return { trades: rows, total }
+}
+
+/**
+ * One finished trade with its orders, and the ones before and after it, for
+ * the chart. The newest one when no id is given.
+ */
+export async function loadTraderTrade(
+  address: string,
+  tradeId: string | null,
+  database: CustomShellDb = db
+): Promise<{
+  trade: TraderTradeRow & { orders: TradeOrder[] }
+  older: string | null
+  newer: string | null
+} | null> {
+  const wallets = await countedWallets(address, database)
+  const mine = inArray(trades.address, wallets)
+  const [trade] = await database
+    .select({ ...tradeFields, orders: trades.orders })
+    .from(trades)
+    .where(and(mine, tradeId === null ? undefined : eq(trades.id, tradeId)))
+    .orderBy(desc(trades.closedAt), desc(trades.id))
+    .limit(1)
+  if (!trade) return null
+  const beside = async (older: boolean) => {
+    const place = sql`(${trades.closedAt}, ${trades.id})`
+    const here = sql`(${trade.closedAt}, ${trade.id})`
+    const [next] = await database
+      .select({ id: trades.id })
+      .from(trades)
+      .where(and(mine, older ? sql`${place} < ${here}` : sql`${place} > ${here}`))
+      .orderBy(
+        ...(older ? [desc(trades.closedAt), desc(trades.id)] : [asc(trades.closedAt), asc(trades.id)])
+      )
+      .limit(1)
+    return next?.id ?? null
+  }
+  const [older, newer] = await Promise.all([beside(true), beside(false)])
+  return { trade, older, newer }
+}
+
+/** Reads going on in this process, so a second request waits for the first. */
+const reads = new Map<string, Promise<ReadOutcome>>()
+
+/**
+ * Marks a wallet as opened and reads its trades. The read can take minutes for
+ * a busy wallet, so a request waits only a little while and then says it is
+ * still going, and the browser asks again.
+ */
+export async function openTrader(
+  userId: string,
+  address: string,
+  database: CustomShellDb = db
+): Promise<TraderReading> {
+  await markTraders(userId, [address], { openedAt: new Date() }, database)
+  const until = Date.now() + WAIT_MS
+  while (Date.now() < until) {
+    const [record] = await database.select().from(records).where(eq(records.address, address))
+    const now = Date.now()
+    if (record?.keepsTrades && record.readAt && now - record.readAt.getTime() < FRESH_MS) return "read"
+    if (reads.has(address) || !isBeingRead(record, now)) {
+      const outcome = await Promise.race([
+        startRead(address, database),
+        new Promise<"reading">((resolve) => setTimeout(() => resolve("reading"), until - Date.now())),
+      ])
+      if (outcome === "reading") return outcome
+      if (outcome !== "busy") return outcome === "young" ? "read" : outcome
+    }
+    // The worker, or another server, is reading it: look again shortly.
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+  }
+  return "reading"
+}
+
+function startRead(address: string, database: CustomShellDb): Promise<ReadOutcome> {
+  const going = reads.get(address)
+  if (going) return going
+  const read = readTrader(address, { who: "person", keepTrades: true }, database).finally(() => {
+    reads.delete(address)
+  })
+  reads.set(address, read)
+  return read
+}
+
+/**
+ * What the trader holds this minute, over every wallet counted. Read when the
+ * panel opens. A market another group hosts is asked for when the wallet was
+ * in one at its last read, because that is where a loss nobody closed can sit.
+ */
+export async function loadTraderPositions(
+  address: string,
+  database: CustomShellDb = db
+): Promise<TraderPosition[]> {
+  const wallets = await countedWallets(address, database)
+  const open = await database
+    .select({ address: records.address, coins: records.openTrades })
+    .from(records)
+    .where(inArray(records.address, wallets))
+  const hostsOf = new Map(
+    open.map((row) => [
+      row.address,
+      Object.entries(row.coins).flatMap(([coin, { held }]) => (held === 0 ? [] : hostOf(coin))),
+    ])
+  )
+  const held: TraderPosition[] = []
+  for (const one of wallets) {
+    for (const host of new Set(["", ...(hostsOf.get(one) ?? [])])) {
+      held.push(
+        ...(await askHyperliquid(() => readTraderPositions(one, host), {
+          cost: READ_COST.positions,
+          who: "person",
+          waitMs: 20_000,
+          isRefused: isTraderReadRefused,
+        }))
+      )
+    }
+  }
+  return held.sort((left, right) => right.usd - left.usd)
+}

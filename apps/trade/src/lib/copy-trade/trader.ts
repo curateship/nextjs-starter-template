@@ -1,0 +1,142 @@
+import type { DayResult, PeriodFigures } from "@/lib/copy-trade/day-totals"
+import type { Hearing } from "@/lib/copy-trade/listen-state"
+import type { TraderPeriod, TraderRules } from "@/lib/copy-trade/rules"
+import type { StyleKey } from "@/lib/copy-trade/style-labels"
+
+/** What Copy trade knows about a trader, as the screens read it. */
+
+/** One period's trades, and what the account did in it. */
+export type TraderFigures = PeriodFigures & {
+  /** Percent made on the money put in, or null when it can't be measured. */
+  made: number | null
+  /** The biggest fall from a high, as a percent of the high. */
+  worstStretch: number | null
+}
+
+export type TraderFiguresByPeriod = Record<TraderPeriod, TraderFigures>
+
+export type TraderKindName = "wallet" | "vault" | "linked" | "missing"
+
+/** One line of the Traders table. */
+export type TraderRow = {
+  address: string
+  name: string | null
+  vault: boolean
+  won: number
+  trades: number
+  /** The average dollars a trade held at its biggest. */
+  averageUsd: number
+  ageDays: number | null
+  accountValue: number | null
+  made: number | null
+  worstStretch: number | null
+  styles: StyleKey[]
+  folderId: string | null
+  following: boolean
+  added: boolean
+  hidden: boolean
+  /** Why it is not ranked for the period picked, or null when it is. */
+  whyNot: string | null
+}
+
+/** The longest note about one trader. */
+export const TRADER_NOTES_MAX = 10_000
+
+/**
+ * What a refused folder change says, on the server and in the browser's toast
+ * alike. Kept out of the server's files: the browser would load the database
+ * with them, and then no page starts.
+ */
+export const TRADER_ERRORS = {
+  tooManyFolders: "You can keep at most 50 folders. Delete one to make another.",
+  noFolder: "That folder no longer exists.",
+  folderNeedsName: "Give the folder a name.",
+  folderNameTaken: "You already have a folder with that name.",
+} as const
+
+export type TraderFolder = { id: string; name: string; traders: number }
+
+/** How the list itself is doing, for the line under the header. */
+export type TraderListState = {
+  /** When Hyperliquid's file was last read, or null before the first time. */
+  fileReadAt: number | null
+  fileError: string | null
+  /** Wallets that pass the first cut, and how many of them were ever read. */
+  toRead: number
+  read: number
+  /** Set where only the first few wallets are read, as on Tyler's Mac. */
+  readLimit: number | null
+  ranked: number
+  /** Whether trades are heard, which followed traders' notices wait on. */
+  hearing: Hearing
+}
+
+export type TraderList = {
+  rows: TraderRow[]
+  /** How many match in all, when more match than the table shows. */
+  matches: number
+  state: TraderListState
+  folders: TraderFolder[]
+  /** The numbers behind the ranking and the style labels, as Settings has them. */
+  rules: TraderRules
+}
+
+/** One trader's right panel. */
+export type TraderDetail = {
+  address: string
+  name: string | null
+  kind: TraderKindName | null
+  accountValue: number | null
+  firstDay: number | null
+  recordStart: number | null
+  lastTradeAt: number | null
+  readAt: number | null
+  readError: string | null
+  /** Its trades are being read right now. */
+  reading: boolean
+  /** Trade keeps its trades, not only the totals. */
+  hasTrades: boolean
+  figures: Partial<TraderFiguresByPeriod>
+  styles: StyleKey[]
+  whyNot: Partial<Record<TraderPeriod, string | null>>
+  linked: { counted: string[]; total: number; master: string | null }
+  rules: TraderRules
+  days: DayResult[]
+  folderId: string | null
+  notes: string
+  following: boolean
+  added: boolean
+  hidden: boolean
+}
+
+/** One finished trade in an opened trader's list. */
+export type TraderTradeRow = {
+  id: string
+  /** The wallet it was made in, when linked wallets are counted together. */
+  address: string
+  marketId: string
+  direction: "long" | "short"
+  openedAt: number
+  closedAt: number
+  entryPx: number
+  exitPx: number
+  usd: number
+  pnl: number
+  fees: number
+  buys: number
+  sells: number
+  liquidated: boolean
+}
+
+/** Made or lost on the most it held, in percent. */
+export function tradePercent(trade: { pnl: number; usd: number }): number | null {
+  return trade.usd > 0 ? (trade.pnl / trade.usd) * 100 : null
+}
+
+export const TRADER_TRADE_SORTS = ["closed", "opened", "coin", "side", "held", "size", "made"] as const
+export type TraderTradeSort = (typeof TRADER_TRADE_SORTS)[number]
+
+export type TraderTradePage = { trades: TraderTradeRow[]; total: number }
+
+/** How a read somebody asked for ended, or that it is still going. */
+export type TraderReading = "read" | "reading" | "no-room" | "failed"

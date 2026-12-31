@@ -272,7 +272,11 @@ function CopyNoteRow({
       <Cell>-</Cell>
       <Cell>
         <TradeBadge tone="alarm">
-          {note.traderHandle ? `Copy of @${note.traderHandle} skipped` : "Copy skipped"}
+          {note.traderAddress
+            ? `Copy of ${note.traderHandle} skipped`
+            : note.traderHandle
+              ? `Copy of @${note.traderHandle} skipped`
+              : "Copy skipped"}
         </TradeBadge>
         <span className="mt-1 block max-w-96 text-xs whitespace-normal text-muted-foreground">
           {note.note}
@@ -1708,7 +1712,7 @@ export function TradesTable({
               ) : null}
               {row.trade.copiedFrom ? (
                 <span className="mt-1 block text-xs whitespace-nowrap text-muted-foreground">
-                  Copied from @{row.trade.copiedFrom}
+                  Copied from {row.trade.copiedFrom}
                 </span>
               ) : null}
             </Cell>
