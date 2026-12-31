@@ -76,8 +76,8 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `listing-problem-reports.md` — the "Report a problem" link on a listing, what
   stops it being used for spam, and the admin queue that listing and event
   reports land in.
-- `directory-automations.md` — the four directory triggers on the automation
-  canvas, the "Email about the listing" step, the details each run carries,
+- `directory-automations.md` — the directory triggers on the automation canvas,
+  the "Email about the listing" and "Write newsletter draft" steps, the details each run carries,
   and why each one starts a flow only once and only on its own site.
 - `message-the-owner.md` — the "Message the owner" form on a listing with an
   approved owner, the two emails it sends, what the site keeps for 30 days, and
@@ -90,7 +90,7 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `directory-search-suggestions.md` — the listings and categories the public
   search box offers as a visitor types, its keyboard, and how often it asks the
   server.
-- `home-page-rows.md` — the ten kinds of row this app adds to the shell's front
+- `home-page-rows.md` — the fourteen kinds of row this app adds to the shell's front
   page builder, and the rules that hold for every one of them.
 - `image-fields.md` — what happens when an image field is clicked, why the
   picker opens as a window inside an editing window, and the words a screen
@@ -124,6 +124,15 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   the site's own event fields like "Age limit", cancelled and postponed
   events and the emails they send, and the view counts on Admin → Events and
   on an owner's own events.
+- `newsletters.md`: a newsletter written from the site's own content: Tyler's rules,
+  what it shares with the CRM, what a site needs before a first send, and what
+  Canada's anti-spam law asks.
+- `newsletters-dashboard.md`: Admin → Newsletters: a draft and what To check
+  lists, Needs you, Subscribers, the right-click choices and the settings.
+- `newsletter-templates-and-blocks.md`: templates, every block and its settings, and
+  how the next content type gets a block.
+- `newsletter-drafts-and-the-ai.md`: which places go in a draft, what the AI does,
+  what happens when it can't answer, and what it costs.
 - `people.md`: people listed on a site, such as dentists and restaurant owners:
   Tyler's rules for them, what a person holds, publishing, leaving the lists,
   and what deleting, merging and copying do to them.

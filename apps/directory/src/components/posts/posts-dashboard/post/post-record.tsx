@@ -5,6 +5,7 @@ import { FileTextIcon, ListTreeIcon, Maximize2Icon } from "lucide-react"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { useOpenInMenu } from "@/components/directory/listings-dashboard/section-parts"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import {
   PostEditorWords,
   PostOutline,
@@ -277,6 +278,9 @@ function PostSheet({
           <>
             <PostStateLine form={form} onFixAddress={() => panelMenu.openBox(addressBox)} />
             <PostGapLines form={form} />
+            <div className="px-4 pt-2 empty:hidden">
+              <NewsletterPickLine kind="posts" id={form.post.id} alone />
+            </div>
             <ScrollArea className="min-h-0 flex-1">
               {windowHasWords ? (
                 <p className="p-4 text-sm text-muted-foreground">Open in the big window.</p>

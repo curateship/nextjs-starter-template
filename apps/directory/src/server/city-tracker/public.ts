@@ -109,7 +109,6 @@ export type PublicTrackerPage = {
   line: TrackerMonthLine | null
   /** The newest month and year with something in them, and whether three neighbourhoods have. */
   more: { month: string | null; year: string | null; neighbourhoods: boolean }
-  newsletterBox: boolean
 }
 
 /** Which of the three pages this is. A status or a kind of its own can't be picked away. */
@@ -240,7 +239,6 @@ async function readTrackerPageUncached(site: VisitorSite, search: TrackerPageSea
       year: yearsWithNews(history.news, today).at(-1) ?? null,
       neighbourhoods: areas.length > 0 && busiestNeighbourhoods(history, today).length >= NEIGHBOURHOODS_FROM,
     },
-    newsletterBox: settings.newsletterBox,
   }
 }
 

@@ -4,7 +4,6 @@ import { z } from "zod"
 import { readTrackerPageSearch, statusOfPage, type TrackerPageSearch } from "@/lib/city-tracker/city-tracker-page"
 import type { TrackerCardList } from "@/lib/city-tracker/tracker-card"
 import { RECENT_PLACES_KEPT } from "@/lib/city-tracker/tracker-browser-list"
-import { getHumanCheckSiteKey } from "@/server/auth/turnstile"
 import { trackerCardsByIds } from "@/server/city-tracker/cards"
 import { previewTrackerPlace, readPublicTrackerPlace, readTrackerPage } from "@/server/city-tracker/public"
 import {
@@ -29,7 +28,7 @@ import type {
 import { siteWithTracker, takesTips } from "@/server/city-tracker/visitor-site"
 import { siteById } from "@/server/directory/public"
 import { adminGet } from "@/server/guards"
-import { newsletterCanSend } from "@/server/newsletter/sign-ups"
+import { trackerSignUpBox, type PublicSignUpBox } from "@/server/newsletters/boxes"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 export type {
@@ -58,7 +57,7 @@ export type {
 export type TrackerPageLoad = PublicTrackerPage & {
   takesTips: boolean
   /** What the newsletter box needs, or null while there is none to draw. */
-  signUp: { humanCheckSiteKey: string | null } | null
+  signUp: PublicSignUpBox | null
 }
 
 const slugInput = z.string().min(1).max(160)
@@ -82,11 +81,11 @@ const readTrackerPageFn = createServerFn({ method: "GET" })
     const of: TrackerPageOf = { status, kind: data.kind }
     const page = await readTrackerPage(open.site, search, of)
     if (!page) return null
-    const [tips, canSend] = await Promise.all([
+    const [tips, signUp] = await Promise.all([
       takesTips(open.site.id),
-      page.newsletterBox && !status && !data.kind ? newsletterCanSend(open.site.id) : false,
+      status || data.kind ? null : trackerSignUpBox(open.site.id),
     ])
-    return { ...page, takesTips: tips, signUp: canSend ? { humanCheckSiteKey: getHumanCheckSiteKey() } : null }
+    return { ...page, takesTips: tips, signUp }
   })
 
 /** The City tracker page as the address asks for it, or null while it is closed. */

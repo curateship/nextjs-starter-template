@@ -49,6 +49,7 @@ import {
   PropertyText,
   type PropertyTone,
 } from "@/components/directory/property-rows"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import { CharacterCount } from "@/components/shared/character-count"
 import { PickRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -630,6 +631,7 @@ function ListingForm({
                 open={writing}
                 onClick={() => setWriting(true)}
               />
+              <NewsletterPickLine kind="listings" id={listing.id} />
             </PropertyRows>
 
             <ListingPhotosRow

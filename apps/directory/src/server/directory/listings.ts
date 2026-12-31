@@ -524,6 +524,9 @@ export async function createListing(
   return toListing(row)
 }
 
+/** The first time it goes up is kept, so taking it down and putting it back doesn't make it new again. */
+const firstPublishedNow = () => sql`coalesce(${directoryListings.firstPublishedAt}, ${now().toISOString()}::timestamptz)`
+
 export async function updateListing(
   workspaceId: string,
   id: string,
@@ -569,6 +572,7 @@ export async function updateListing(
     values.rating = input.rating
   }
   if (input.status !== undefined) values.status = input.status
+  if (input.status === "published") values.firstPublishedAt = firstPublishedNow()
   if (input.displayOrder !== undefined) {
     values.displayOrder = Math.trunc(input.displayOrder)
   }
@@ -1023,7 +1027,11 @@ export async function setListingsStatus(
   const changed = toChange.length
     ? await database
         .update(directoryListings)
-        .set({ status, updatedAt: now() })
+        .set({
+          status,
+          updatedAt: now(),
+          ...(status === "published" ? { firstPublishedAt: firstPublishedNow() } : {}),
+        })
         .where(
           and(
             eq(directoryListings.workspaceId, workspaceId),

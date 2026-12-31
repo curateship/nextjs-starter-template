@@ -34,6 +34,7 @@ import {
   type VisitorAnnouncement,
 } from "@/lib/announcement"
 import { loadVisitorAnnouncements } from "@/lib/api/content/announcements"
+import { appFooterSection } from "@/lib/app-options"
 import { pageForPath } from "@/lib/pages/page-registry"
 import type { PageLayout } from "@/lib/pages/page-descriptor"
 import {
@@ -352,9 +353,27 @@ export function PublicPageFrame({
         footerBorder={theme.footerBorder}
         pageWidthStyle={pageWidthStyle}
         chromeBackground={chromeBackground}
+        section={<AppFooterSection />}
       />
     </div>
   )
+}
+
+let lazyFooterSection: React.LazyExoticComponent<React.ComponentType> | null | undefined
+
+/** Wrapped once for the whole visit: a new lazy component on each render would load the app's part again. */
+function footerSection() {
+  if (lazyFooterSection === undefined) {
+    const load = appFooterSection()
+    // It is on every public page, and one part that didn't load is not worth the page.
+    lazyFooterSection = load ? React.lazy(() => load().catch(() => ({ default: () => null }))) : null
+  }
+  return lazyFooterSection
+}
+
+function AppFooterSection() {
+  const section = footerSection()
+  return section ? <React.Suspense fallback={null}>{React.createElement(section)}</React.Suspense> : null
 }
 
 const PUBLIC_STYLE_VAR_NAMES = [

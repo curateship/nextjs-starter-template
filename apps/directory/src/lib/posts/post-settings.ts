@@ -22,7 +22,6 @@ export const POST_EXTRAS = [
   "share",
   "nextPrevious",
   "mostRead",
-  "signUp",
 ] as const
 export type PostExtra = (typeof POST_EXTRAS)[number]
 export type PostExtras = Record<PostExtra, boolean>
@@ -36,7 +35,6 @@ export const POST_EXTRA_LABELS: Record<PostExtra, { label: string; hint: string 
   share: { label: "Share buttons", hint: "Copy link, the phone's own share list, Facebook and Email." },
   nextPrevious: { label: "Next and previous post", hint: "By published date, or the parts before and after in a series." },
   mostRead: { label: "Most read beside a post", hint: "Up to five posts from the last 7 days, on a wide screen." },
-  signUp: { label: "Sign-up box at the end", hint: "It needs the site's email sending to be set up." },
 }
 
 export type PostSettings = {
@@ -72,7 +70,6 @@ const POST_SETTING_DEFAULTS: PostSettings = {
     share: true,
     nextPrevious: true,
     mostRead: true,
-    signUp: true,
   },
 }
 

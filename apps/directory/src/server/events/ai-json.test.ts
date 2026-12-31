@@ -31,6 +31,7 @@ vi.mock("@/server/ai/usage", () => ({
 }))
 
 import { getAiKey } from "@/server/ai/keys"
+import { AI_WORDS } from "@/server/events/ai-drafts"
 import { askAiForJson } from "@/server/events/ai-json"
 
 /** The AI call behind the Draft events step, with the provider faked. */
@@ -42,6 +43,7 @@ const question = {
   prompt: "prompt",
   userId: "user-1",
   feature: "draft-events",
+  words: AI_WORDS,
 }
 
 function claudeAnswers(body: Record<string, unknown>) {

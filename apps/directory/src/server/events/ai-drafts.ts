@@ -18,7 +18,7 @@ import { workspaceForRun } from "@/server/automations/runs"
 import type { CustomShellDb } from "@/server/db"
 import { categories, categoryRelationships } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
-import { askAiForJson } from "@/server/events/ai-json"
+import { askAiForJson, type AiJsonWords } from "@/server/events/ai-json"
 import {
   createEvent,
   eventTitlesOnDays,
@@ -69,6 +69,15 @@ type FoundEvent = {
 }
 
 type Ask = typeof askAiForJson
+
+/** What the run history says when the page could not be read. */
+export const AI_WORDS: AiJsonWords = {
+  noKey: "the AI could not read the page",
+  allowance: "The person who made this flow has used this month's AI allowance, so the page was not read.",
+  declined: "read this page",
+  cutOff: "the page lists too many events. Point the step at a page with fewer.",
+  expected: "a list of events",
+}
 type ReadPage = typeof readSourcePage
 
 export async function executeDraftEventsStep(
@@ -111,6 +120,7 @@ export async function executeDraftEventsStep(
     userId: run.userId,
     feature: "draft-events",
     metadata: { automationId: run.automationId, runId: run.id },
+    words: AI_WORDS,
   })
 
   const found = readFoundEvents(answer)

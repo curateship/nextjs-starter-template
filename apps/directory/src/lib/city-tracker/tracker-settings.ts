@@ -8,8 +8,6 @@ import { readTrackerCardStyle, TRACKER_STATUSES, type TrackerCardStyle, type Tra
 export type TrackerSettings = {
   /** How a list of several kinds is drawn. A list of one kind uses that kind's own style. */
   cardStyle: TrackerCardStyle
-  /** The newsletter box under the groups on the City tracker page. */
-  newsletterBox: boolean
   /** "Toronto", for "Toronto in 2026". Empty, the site's name stands in for it. */
   cityName: string
   /** The line under the heading of each status page. */
@@ -29,7 +27,6 @@ export const TRACKER_INTRO_MAX = 300
 
 export const TRACKER_SETTING_DEFAULTS: TrackerSettings = {
   cardStyle: "photo",
-  newsletterBox: true,
   cityName: "",
   intros: {
     soon: "New places with an opening on the way.",
@@ -46,7 +43,6 @@ export function cleanTrackerSettings(value: unknown): TrackerSettings {
   const words = (typed: unknown, max: number) => (typeof typed === "string" ? typed.replace(/\s+/g, " ").trim().slice(0, max) : "")
   return {
     cardStyle: readTrackerCardStyle(raw.cardStyle),
-    newsletterBox: typeof raw.newsletterBox === "boolean" ? raw.newsletterBox : TRACKER_SETTING_DEFAULTS.newsletterBox,
     cityName: words(raw.cityName, TRACKER_CITY_MAX),
     intros: Object.fromEntries(
       TRACKER_STATUSES.map((status) => [status, words(intros[status], TRACKER_INTRO_MAX) || TRACKER_SETTING_DEFAULTS.intros[status]])

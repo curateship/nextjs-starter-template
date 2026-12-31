@@ -22,6 +22,7 @@ import {
   PrefetchMark,
   useOpenFirstRow,
 } from "@/components/directory/listings-dashboard/section-parts"
+import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
@@ -120,6 +121,7 @@ export function PlacesSection({ data, search, frame, onChanged }: TrackerSection
   const massSelect = selecting && listing
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const newsletters = useNewsletterPicks("tracker")
   const [ask, setAsk] = React.useState<Ask | null>(null)
   // Held through the window's closing fade, so its words stay.
   const lastAsk = useLastValue(ask)
@@ -253,6 +255,7 @@ export function PlacesSection({ data, search, frame, onChanged }: TrackerSection
               busy={busy || bulk.busy}
               onClear={selection.clear}
               pages={{
+                newsletters: newsletters.page(ticked),
                 kind: {
                   title: "Set a kind",
                   content: (menu) => (
@@ -302,6 +305,7 @@ export function PlacesSection({ data, search, frame, onChanged }: TrackerSection
                   >
                     Unpublish
                   </SelectedMenuRow>
+                  <NewsletterMenuRow menu={menu} />
                   <SelectedMenuSeparator />
                   <SelectedMenuRow className="text-destructive" onClick={step(() => askToDelete(ticked, null))(menu)}>
                     <Trash2Icon className="size-4" />
@@ -410,6 +414,7 @@ export function PlacesSection({ data, search, frame, onChanged }: TrackerSection
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
           items={[
             { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => duplicate(rightClicked.id) },
+            ...newsletters.items(rightClicked.id),
             {
               label: "Delete",
               icon: <Trash2Icon className="size-4" />,

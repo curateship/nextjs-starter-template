@@ -136,8 +136,9 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   Link's box is open (`useLeftEditor`, same file).
 - **A block's options** open only from the cog in its bar, beside the drag
   handle, copy and bin (Tyler: "only clicking it opens the dropdown"). The box
-  is as tall as the options, up to 70% of the screen. Options taller than that
-  scroll inside the box, under its fixed heading. Pressing a block picks
+  is as tall as the options, up to 70% of the screen and never past its edge.
+  It opens on the side of the click with room for it. Options taller than the box
+  scroll inside it, under its fixed heading. Pressing a block picks
   it; pressing anywhere outside the email's blocks lets it go.
 - **A Button block's Appearance** has three colours. Background paints the
   strip the button sits on, edge to edge, the same as a Rich text block's
@@ -435,6 +436,38 @@ without signing in, but cannot use the link to change somebody else's address.
 
 Scheduled sends and unfinished deliveries run through the shared background
 pass. See [Background work](../operations/background-work.md) for that process.
+
+## An app's own emails
+
+An app can keep emails of its own beside the CRM's and send them with the same
+sender. Directory's Newsletters are the first (Tyler, 30 Dec 2026: "Shared
+underneath", then "Only in Newsletters" when asked where they show).
+
+- **`app_area` says whose an email is.** It is a column on `broadcasts` and on
+  `broadcast_templates`. Empty is the CRM's own. Directory writes
+  "newsletters".
+- **The CRM leaves an app's emails out** of Broadcasts, its counts, its search
+  and its Templates view. Each area has its own default template, and two
+  templates can share a name when they are in different areas.
+- **Nothing else looks at it.** Review and send, the sender, the send summary,
+  opens, clicks, bounces and the unsubscribe link treat every broadcast alike.
+  Make a copy keeps the area.
+- **The app makes them with the CRM's own functions:** `createWorkspaceBroadcast`,
+  `createWorkspaceTemplate` and `listWorkspaceTemplates` take the area. On
+  screen it uses `EmailPage`, `useOpenBroadcast`
+  (`src/components/crm/use-open-broadcast.ts`), `SendBroadcastDialog` and
+  `SaveTemplateView`, all of which the CRM uses too.
+- **An app can add email blocks,** with `email.blockKinds` and `email.blocks`
+  in [app options](../../../../../docs/shell/shell-and-apps.md#app-options).
+  Its entries come first in every list that adds a block, under the app's own
+  headings, and the six come after them under "Email blocks". The CRM offers
+  only the six. In the right-click and + lists every heading but the first has
+  12px of room above it, so the sections stand apart (Tyler, 31 Dec 2026: "add
+  spacing here to seperate the sections"; `EmailBlockItems`).
+- **An app's block is stored as one shape:** the kind "app", the app's key and
+  its content. The app checks the content on its way in. A block whose app no
+  longer has its kind stays in storage, says so in the editor, can be removed
+  there, and never reaches an inbox.
 
 ## The email in the CRM follows the theme
 

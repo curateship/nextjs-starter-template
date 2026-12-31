@@ -8,12 +8,12 @@ in one place per site, and there was no good reason. There is one now.
 
 The shell owns the row: its heading, the line under it, how wide it sits, where
 it sits across the page, whether it is hidden, and which screens it draws on.
-This app adds ten kinds of row to that builder, and this file is about those
-ten. The shell's own kinds — plain text, a hero, the plans on sale,
+This app adds fourteen kinds of row to that builder, and this file is about those
+fourteen. The shell's own kinds — plain text, a hero, the plans on sale,
 testimonials, an FAQ, a logo strip and screenshots — are the same on every app
 built from the shell and are documented once in the repo's `docs/shell/`.
 
-## The ten kinds this app adds
+## The fourteen kinds this app adds
 
 - **Listings.** Cards for individual listings, narrowed to a category, ordered
   newest, featured only, top rated, A to Z or most viewed this week, and drawn
@@ -47,6 +47,9 @@ built from the shell and are documented once in the repo's `docs/shell/`.
 - **Kind cards.** A card per City tracker kind, made as Role cards are.
 - **City tracker numbers.** One line: what opened and closed this month and what
   is being built. It hides itself when this month and last month are both empty.
+- **Newsletter sign-up.** The box that joins somebody to the newsletter
+  (`post-pages.md`). Its heading and line are the row's own. Left empty, the line is
+  built from the main template's blocks. It has no other settings.
 
 Upcoming events, Current deals and Latest posts are set up the same way: a
 category or "every one of them", how many, 1 to 12, and how many columns.
@@ -157,7 +160,7 @@ Category cards and Role cards have none: every card on that row is already a way
 draws with, and holds the rule that a phone gets one card.
 `src/lib/directory/front-page-kinds.ts` decides what one of these rows may
 hold, and the editor panel, the public component and the server's reader all
-clean what they are given through it. `src/app/options.ts` registers the ten
+clean what they are given through it. `src/app/options.ts` registers the fourteen
 kinds with the shell and `src/app/server-options.ts` registers what fills them.
 The panels are `src/components/directory/front-page-row-panels.tsx`, the public
 side is `src/components/directory/public/front-page-row-content.tsx`, and the

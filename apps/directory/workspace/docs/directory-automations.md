@@ -100,6 +100,20 @@ own rather than a change to the shell's email step.
   as the shell's Send email step, so a retried step finds it and stops.
 - **A failed send is written in the run's history** and the flow carries on.
 
+## The "Write newsletter draft" step
+
+- **It writes a draft from a template,** the main one unless another is picked, and
+  never sends it (`newsletter-drafts-and-the-ai.md`).
+- **The day and time are the flow's,** set on its Time step. A newsletter has
+  none of its own.
+- **Each site gets one ready-made flow, switched off:** "Friday newsletter", every
+  Friday at 9:00.
+- **A test run writes a real draft,** marked as a test run in its Details.
+- **The person who made the flow pays for the AI.**
+- **Its code** is `src/lib/newsletters/write-newsletter-step.ts`,
+  `src/server/newsletters/write-newsletter-step.ts` and
+  `src/components/newsletters/write-newsletter-panel.tsx`.
+
 ## Where it lives
 
 - `src/lib/directory/automation-nodes.ts`: the six nodes, how they draw, and

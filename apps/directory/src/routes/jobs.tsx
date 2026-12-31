@@ -6,6 +6,7 @@ import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { DirectoryPagination } from "@/components/directory/public/directory-pagination"
 import { JobList } from "@/components/jobs/public/job-list"
 import { JobsHero } from "@/components/jobs/public/jobs-hero"
+import { PageSignUpBox } from "@/components/newsletter/page-sign-up-box"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { requirePageVisible } from "@/lib/api/content/pages"
@@ -94,6 +95,7 @@ function JobsRoute() {
         hrefForPage={(next) => jobsListHref({ q, page: next })}
         label="Job pages"
       />
+      <PageSignUpBox place="jobs" />
     </DirectoryFrame>
   )
 }

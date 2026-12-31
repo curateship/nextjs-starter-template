@@ -23,7 +23,6 @@ const saveFn = createServerFn({ method: "POST" })
     z
       .object({
         cardStyle: z.enum(TRACKER_CARD_STYLES),
-        newsletterBox: z.boolean(),
         cityName: z.string().max(TRACKER_CITY_MAX),
         intros: z.partialRecord(z.enum(TRACKER_STATUSES), z.string().max(TRACKER_INTRO_MAX)),
       })

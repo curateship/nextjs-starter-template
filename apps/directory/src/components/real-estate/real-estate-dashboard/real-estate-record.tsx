@@ -83,6 +83,7 @@ import {
 import { RealEstateTimesDialog } from "@/components/real-estate/real-estate-times-dialog"
 import { RealEstateUnitsDialog } from "@/components/real-estate/real-estate-units-dialog"
 import { RealEstateWriteUpField } from "@/components/real-estate/real-estate-write-up-field"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import { CharacterCount } from "@/components/shared/character-count"
 import { RowButton } from "@/components/shared/notes/pick-rows"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
@@ -1110,6 +1111,7 @@ function RealEstateForm({
                   onClick={() => setWriting(true)}
                 />
               ) : null}
+              <NewsletterPickLine kind="real-estate" id={property.id} />
             </PropertyRows>
             {editable ? null : (
               <section className="grid gap-1 text-sm">
