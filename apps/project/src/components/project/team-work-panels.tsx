@@ -2,177 +2,17 @@ import * as React from "react"
 
 import { ClientFilterSelect } from "@/components/project/client-filter-select"
 import { PersonAvatar } from "@/components/project/task-bits"
-import { TileHeading } from "@/components/project/notes/project-block-card"
 import { TeamSideCard } from "@/components/project/team-side-card"
-import { SideRows } from "@/components/shared/notes/side-rows"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import {
-  loadAttention,
   loadTeamWorkload,
-  type AttentionKind,
-  type AttentionRow,
   type WorkloadBucket,
   type WorkloadRow,
 } from "@/lib/api/project/team-running"
-import { getProjectErrorMessage } from "@/lib/project/errors"
-import { cn } from "@/lib/utils"
 import { useTeamId } from "@/lib/project/team-scope"
-
-type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T }
-
-/**
- * Loads when its block shows, with a retry on failure, and again whenever
- * `reload` changes, such as another task opening on the right. The old rows stay on
- * screen until the new ones arrive.
- */
-function useLoaded<T>(load: () => Promise<T>, reload: unknown) {
-  const [loaded, setLoaded] = React.useState<Loaded<T>>({ state: "loading" })
-  const [tries, setTries] = React.useState(0)
-  React.useEffect(() => {
-    let live = true
-    load().then(
-      (value) => live && setLoaded({ state: "ready", value }),
-      (error: unknown) => live && setLoaded({ state: "error", message: getProjectErrorMessage(error) })
-    )
-    return () => {
-      live = false
-    }
-  }, [load, tries, reload])
-  const retry = () => {
-    setLoaded({ state: "loading" })
-    setTries((n) => n + 1)
-  }
-  return { loaded, retry }
-}
-
-/**
- * What needs attention, for the Attention block on the team's page, whose
- * heading carries the count. Only the site admin loads it; for anyone else
- * it is an empty list.
- */
-export function useAttention(enabled: boolean, reload: unknown) {
-  const teamId = useTeamId()
-  const load = React.useCallback(() => (enabled ? loadAttention(teamId) : loadNothing()), [enabled, teamId])
-  return useLoaded(load, reload)
-}
-const loadNothing = async (): Promise<AttentionRow[]> => []
-
-/**
- * Each kind's card, in the order and words Tyler drew on 16 Oct 2026
- * (`workspace/docs/assets/pasted-image-1792198368279821000.png`). Stuck reads
- * "Blocked", as on the calendar. `after` is the short "how long" in a row's
- * pill.
- */
-const ATTENTION_GROUPS: {
-  kind: AttentionKind
-  label: string
-  dot: string
-  after: (days: number) => string
-}[] = [
-  {
-    kind: "overdue",
-    label: "Overdue",
-    dot: "bg-red-600",
-    after: (days) => plural(days, "day"),
-  },
-  {
-    kind: "stuck",
-    label: "Blocked",
-    dot: "bg-amber-700 dark:bg-amber-500",
-    after: (days) => (days ? `Stuck ${plural(days, "day")}` : "Stuck today"),
-  },
-  {
-    kind: "not_accepted",
-    label: "Handed over, not accepted",
-    dot: "bg-blue-600",
-    after: (days) => plural(days, "work day"),
-  },
-  {
-    kind: "review_waiting",
-    label: "Waiting for review",
-    dot: "bg-sky-700 dark:bg-sky-500",
-    after: (days) => plural(days, "work day"),
-  },
-  {
-    kind: "picked_many",
-    label: "Picked on 3+ days",
-    dot: "bg-violet-600",
-    after: (days) => plural(days, "day"),
-  },
-  {
-    kind: "untouched",
-    label: "Untouched",
-    dot: "bg-slate-500",
-    after: (days) => plural(days, "day"),
-  },
-]
-
-function plural(count: number, one: string) {
-  return `${count} ${one}${count === 1 ? "" : "s"}`
-}
-
-/**
- * Every task that needs help, for the site admin: a card per kind with its
- * count, each task a row with whose it is and how long, which opens it. Stuck
- * counts from the day it's marked, not accepted and waiting for review after
- * a work day, picked on 3+ days and not Done, overdue, and untouched for 14
- * days (Seven features, part 6). The numbers for
- * the morning are in the bell; this gives the names.
- */
-export function AttentionPanel({
-  attention,
-  onOpenTask,
-}: {
-  attention: ReturnType<typeof useAttention>
-  onOpenTask: (taskId: string) => void
-}) {
-  const { loaded, retry } = attention
-  if (loaded.state === "loading") return <LoadingRow label="Loading what needs attention…" />
-  if (loaded.state === "error") return <ErrorRow message={loaded.message} onRetry={retry} />
-  const rows = loaded.value
-  if (rows.length === 0) {
-    return (
-      <TeamSideCard>
-        <p className="text-sm text-muted-foreground">
-          Nothing needs attention: no task is stuck, unanswered, waiting for review, dragging, overdue or forgotten.
-        </p>
-      </TeamSideCard>
-    )
-  }
-  // One white tile, a grey heading per kind, then its tasks as the shell's
-  // one-line rows (task "Shell look/three-panel-shell-look", 9 Nov 2026).
-  return (
-    <>
-      {ATTENTION_GROUPS.map((group) => {
-        const mine = rows.filter((row) => row.kind === group.kind)
-        if (mine.length === 0) return null
-        return (
-          <section key={group.kind} aria-label={`${group.label}, ${mine.length}`} className="grid min-w-0 border-t first:border-t-0">
-            <TileHeading count={mine.length}>
-              <span className="flex min-w-0 items-center gap-2">
-                <span aria-hidden className={cn("size-2 shrink-0 rounded-full", group.dot)} />
-                <span className="truncate">{group.label}</span>
-              </span>
-            </TileHeading>
-            <SideRows
-              empty=""
-              rows={mine.map((row) => ({
-                key: `${row.kind}-${row.taskId}`,
-                name: row.title,
-                line: row.reviewerName
-                  ? `${row.personName ?? "Nobody"} → ${row.reviewerName}`
-                  : (row.personName ?? "Nobody"),
-                value: group.after(row.days),
-                onPress: () => onOpenTask(row.taskId),
-              }))}
-            />
-          </section>
-        )
-      })}
-    </>
-  )
-}
+import { useLoaded } from "@/lib/project/use-loaded"
+import { cn } from "@/lib/utils"
 
 /** Each figure's word under it, and what a screen reader hears ("2 due this week"). */
 const BUCKETS: { bucket: WorkloadBucket; label: string; spoken: string }[] = [

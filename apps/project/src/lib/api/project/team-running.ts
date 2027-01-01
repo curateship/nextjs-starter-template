@@ -14,6 +14,7 @@ import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { enforceHumanCheck } from "@/server/auth/turnstile"
 import { teamScope } from "@/lib/api/project/scope"
 import { userGet, userPost } from "@/server/guards"
+import { loadTeamNeedsYou } from "@/server/project/admin-dashboard"
 import { inTeam } from "@/server/project/access"
 import { addHoliday, removeHoliday } from "@/server/project/holidays"
 import {
@@ -22,7 +23,6 @@ import {
   loadPeopleRoom,
   joinTeamByLink,
   loadJoinOffer,
-  loadNeedsAttention,
   loadWorkload,
   makeJoinLink,
   setMemberTitle,
@@ -34,8 +34,6 @@ export type { Holiday } from "@/server/project/holidays"
 export type { Teammate } from "@/server/project/teammate"
 export type {
   PersonRoom,
-  AttentionKind,
-  AttentionRow,
   HandOverOutcome,
   JoinLinkState,
   JoinOffer,
@@ -57,10 +55,10 @@ const loadTeammateFn = createServerFn({ method: "GET" })
   .inputValidator(z.object({ userId: z.string().min(1).max(36), ...teamScope }))
   .handler(async ({ data, context }) => inTeam(data.teamId, () => loadTeammate(context.user.id, data.userId)))
 
-const loadNeedsAttentionFn = createServerFn({ method: "GET" })
+const loadTeamNeedsYouFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .inputValidator(z.object(teamScope))
-  .handler(async ({ data, context }) => inTeam(data.teamId, () => loadNeedsAttention(context.user.id)))
+  .handler(async ({ data, context }) => inTeam(data.teamId, () => loadTeamNeedsYou(context.user.id)))
 
 const loadWorkloadFn = createServerFn({ method: "GET" })
   .middleware([userGet])
@@ -118,8 +116,8 @@ const setTitleFn = createServerFn({ method: "POST" })
   .inputValidator(memberTitleSchema.extend(teamScope))
   .handler(async ({ data: { teamId, ...data }, context }) => inTeam(teamId, () => setMemberTitle(context.user.id, data)))
 
-export function loadAttention(teamId?: string) {
-  return loadNeedsAttentionFn({ data: { teamId } })
+export function loadNeedsYou(teamId?: string) {
+  return loadTeamNeedsYouFn({ data: { teamId } })
 }
 /** Everyone's open work, or one client's when `client` is a name or "No client". */
 export function loadTeamWorkload(client?: string, teamId?: string) {

@@ -272,7 +272,7 @@ export async function sendMilestoneReminders(database: CustomShellDb = db, at = 
     ) next_work
     JOIN project_projects pr
       ON pr.team_id = p.team_id AND pr.archived_at IS NULL AND pr.personal_user_id IS NULL
-    JOIN project_milestones m ON m.project_id = pr.id
+    JOIN project_milestones m ON m.project_id = pr.id AND m.deleted_at IS NULL
     WHERE extract(dow FROM z.local)::int = ANY (p.work_days)
       AND to_char(z.local, 'HH24:MI') >= p.at_time
       AND m.due_date > l.day AND m.due_date <= next_work.day

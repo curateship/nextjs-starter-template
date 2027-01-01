@@ -30,7 +30,7 @@ piece reaches every dashboard.
 | Changes to many records | `list.ask`, `list.change`, `list.deleteMany` | `records-list.tsx` |
 | The open record | `RecordFrame`, `RecordDetails`, `RecordGroup`, `PanelCard` | `crm/record-frame.tsx`, `shared/` |
 | The dot after its name | `status` on `RecordFrame`, `RecordNotice` | `shared/record-status.tsx` |
-| Its fields | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
+| Its fields, which fit the narrowest panel by themselves | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
 | Its buttons and ⋮ | `RecordFooter` | `shared/record-footer.tsx` |
 | A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `BoxCell`, `LinkCell`, `NoneCell` | `shared/table-cells.tsx` |
 | Things sent in that wait for an answer | `useRequests`, `RequestsList`, `RequestRecord` | `requests-list.tsx` |

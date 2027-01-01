@@ -20,6 +20,7 @@ import { MY_TASK_VIEW_KEY } from "@/lib/project/panel-keys"
  */
 
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (Component: unknown) => Component,
   Link: ({ children, className, "aria-label": label }: { children: React.ReactNode; className?: string; "aria-label"?: string }) => (
     <a className={className} aria-label={label}>
       {children}
@@ -82,7 +83,7 @@ function card(id: string, title: string, overrides: Partial<TaskCard> = {}): Tas
   }
 }
 
-const NO_ATTENTION: AdminDashboard["attention"] = { tasks: [], heading: {}, asks: {}, handTo: {} }
+const NO_ATTENTION: AdminDashboard["attention"] = { tasks: [], heading: {}, asks: {}, handTo: {}, howLong: {} }
 
 type ProjectRow = AdminDashboard["projects"][number]
 
@@ -178,7 +179,7 @@ function middleOf(data: AdminDashboard) {
   return html.slice(html.indexOf('id="middle"'), html.indexOf('id="right"'))
 }
 
-describe("the Need your attention tab", () => {
+describe("the Needs you tab", () => {
   const attention: AdminDashboard["attention"] = {
     tasks: [
       card("w1", "Homepage copy", { projectId: "p1", dueDate: "2099-03-04", assignee: { id: "ben", name: "Ben", avatarUrl: "" } }),
@@ -189,6 +190,7 @@ describe("the Need your attention tab", () => {
     heading: { w1: "waiting", u1: "unassigned", s1: "stuck", d1: "due" },
     asks: { w1: { askedByName: "Ben", day: "2099-03-06", reason: "Waiting on photos" } },
     handTo: { u1: [{ userId: "ben", name: "Ben", avatarUrl: "" }] },
+    howLong: { s1: "Stuck for 3 days" },
   }
 
   it("is the project page's table, its tasks under Waiting on you, No one on it, Stuck and Due this week in that order", () => {
@@ -199,7 +201,7 @@ describe("the Need your attention tab", () => {
     // Empty headings are left out.
     expect(html).not.toContain(">Overdue<")
     expect(html).not.toContain(">Untouched<")
-    for (const heading of ["Task", "Project", "Status", "Priority", "Due", "Actions"]) expect(html).toContain(`>${heading}<`)
+    for (const heading of ["Task", "Project", "Status", "Priority", "Due", "Why"]) expect(html).toContain(`>${heading}<`)
     // Rows are other people's tasks, each in its own project's chip.
     expect(html).toContain(`aria-label="Project: Logo. Move it"`)
     // The site admin's own List rows aren't in it.
@@ -211,10 +213,11 @@ describe("the Need your attention tab", () => {
   it("keeps Yes and No on an ask, with who asked and for when, and Hand to on a task with nobody on it", () => {
     const html = middleOf(dashboard({ attention }))
     expect(html).toContain("Asks for Mar 6, 2099")
-    expect(html).toMatch(/data-task-id="w1"(?:(?!<\/tr>).)*>Yes<(?:(?!<\/tr>).)*>No</)
+    expect(html).toMatch(/data-prefetch="w1"(?:(?!<\/tr>).)*>Yes<(?:(?!<\/tr>).)*>No</)
     expect(html).toContain(`aria-label="Hand &quot;Fix the footer&quot; to"`)
+    expect(html).toContain("Stuck for 3 days")
     // Only those rows carry them.
-    expect(html).not.toMatch(/data-task-id="d1"(?:(?!<\/tr>).)*>Yes</)
+    expect(html).not.toMatch(/data-prefetch="d1"(?:(?!<\/tr>).)*>Yes</)
   })
 
   it("says nothing needs them when it is empty", () => {

@@ -70,8 +70,8 @@ const id = z.string().min(1).max(36)
 
 const loadTaskFn = createServerFn({ method: "GET" })
   .middleware([userGet])
-  .inputValidator(z.object({ taskId: id }))
-  .handler(async ({ data, context }) => loadTaskDetail(context.user.id, data.taskId))
+  .inputValidator(z.object({ taskId: id, read: z.boolean() }))
+  .handler(async ({ data, context }) => loadTaskDetail(context.user.id, data.taskId, undefined, { read: data.read }))
 
 const createTaskFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -211,8 +211,9 @@ const loadNoticeDetailsFn = createServerFn({ method: "GET" })
     projectNoticeDetailsFor(context.user.id, data.notificationIds)
   )
 
-export function loadTask(taskId: string) {
-  return loadTaskFn({ data: { taskId } })
+/** `read: false` for a task nobody has opened yet, which leaves its chat's "new" mark alone. */
+export function loadTask(taskId: string, { read = true }: { read?: boolean } = {}) {
+  return loadTaskFn({ data: { taskId, read } })
 }
 export function createProjectTask(data: z.input<typeof createTaskSchema>) {
   return createTaskFn({ data })

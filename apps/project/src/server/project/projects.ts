@@ -46,7 +46,7 @@ import { listTeamNames } from "@/server/project/record-team"
 import { deleteSavedViewsFor } from "@/server/saved-views"
 import { customShellUsers } from "@/server/schema"
 import { NEW_PROJECT_PAGE } from "@/lib/project/note-blocks"
-import { storedNotesForCopy } from "@/lib/project/notes"
+import { onlyMovesBlocks, storedNotesForCopy } from "@/lib/project/notes"
 
 export type ProjectListRow = {
   id: string
@@ -69,6 +69,8 @@ export type ProjectListRow = {
   category: string | null
   /** The project's own due date, shown on the site admin's Projects card. */
   dueDate: string | null
+  /** Who is on it, whom the site admin picks the lead from in the table. Empty for anyone else. */
+  people: { id: string; name: string; avatarUrl: string }[]
   /** The project's team, shown in the site admin's Team column. */
   team: { id: string; name: string }
 }
@@ -180,6 +182,20 @@ export async function loadProjectsPage(
         )
     : []
   const starred = await starredProjectIds(userId, ids, database)
+  const memberRows =
+    siteAdmin && ids.length
+      ? await database
+          .select({
+            projectId: projectProjectMembers.projectId,
+            id: customShellUsers.id,
+            name: customShellUsers.name,
+            avatarUrl: customShellUsers.avatarUrl,
+          })
+          .from(projectProjectMembers)
+          .innerJoin(customShellUsers, eq(customShellUsers.id, projectProjectMembers.userId))
+          .where(inArray(projectProjectMembers.projectId, ids))
+          .orderBy(asc(customShellUsers.name))
+      : []
 
   return {
     team: team && membership ? { ...team, myRole: membership.role } : null,
@@ -211,6 +227,9 @@ export async function loadProjectsPage(
         client: project.client,
         category: project.category,
         dueDate: project.dueDate,
+        people: memberRows
+          .filter((row) => row.projectId === project.id)
+          .map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl: avatarUrl ?? "" })),
         team: { id: project.teamId, name: project.teamName },
       }
     }),
@@ -466,11 +485,17 @@ export async function updateProject(
 ) {
   const { projectId, bannerUrl, coverImages, avatarUrl, notes, ...rest } = patch
   // A project page has no task, so no File block, uploaded picture or Video or Promo card.
-  const fields = notes === undefined ? rest : { ...rest, notes: storedNotesForCopy(notes, { noTask: true, projectPage: true }) }
+  const kept = notes === undefined ? undefined : storedNotesForCopy(notes, { noTask: true, projectPage: true })
+  const fields = kept === undefined ? rest : { ...rest, notes: kept }
   const { project } = await requireProjectSettings(userId, projectId, database)
   requireSharedProject(project)
-  // A locked page takes no writing until it's unlocked; the lock itself may change in the same save.
-  if (notes !== undefined && (patch.notesLocked ?? project.notesLocked)) {
+  // A locked page takes its blocks in another order and nothing else until it's
+  // unlocked; the lock itself may change in the same save.
+  if (
+    kept !== undefined &&
+    (patch.notesLocked ?? project.notesLocked) &&
+    !onlyMovesBlocks(project.notes, kept, { projectPage: true })
+  ) {
     throw new Error(PROJECT_ERRORS.pageLocked)
   }
   // Behind can't start before Slowing down; the two may match, and then Slowing down never shows.

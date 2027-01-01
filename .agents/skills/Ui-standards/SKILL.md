@@ -545,7 +545,9 @@ dashboard from those pieces, never by hand.
   too ("its broken when its shrink to the narrowest"). As the panel narrows, by
   its own width and never the screen's, the values go from a column to the right
   edge and dates get shorter (`PropertyDate` drops the time, then a year
-  nobody would wonder about). Icons go last.
+  nobody would wonder about). Then the icons go. Under 9.25rem a name and a
+  value can't both fit, so the icon comes back in the name's place and the value
+  has the rest of the line. Pointing at the icon says the name.
 
 ### Tables: change it in the cell
 

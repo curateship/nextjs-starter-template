@@ -301,7 +301,8 @@ export function FeedbackTab({
         <CrmTable<FeedbackSortColumn>
           name="feedback"
           listKey={listKey}
-          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+          usualSort={{ sort: "created", direction: "desc" }}
+          onSortReset={() => setListSearch({ sort: undefined, direction: undefined, page: undefined })}
           columns={columns}
           sort={sort}
           direction={direction}

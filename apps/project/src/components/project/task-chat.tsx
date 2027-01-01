@@ -1,8 +1,8 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
+  EllipsisVerticalIcon,
   FileIcon,
-  MoreHorizontalIcon,
   PaperclipIcon,
   PlaneIcon,
   ReplyIcon,
@@ -14,12 +14,14 @@ import {
   XIcon,
 } from "lucide-react"
 
-import { PollChoices, PollDialog } from "@/components/project/chat-poll"
-import type { Change } from "@/components/project/task-body"
-import { SmallPicture } from "@/components/project/task-files-card"
+import { PollChoices, PollView } from "@/components/project/chat-poll"
+import type { Change } from "@/lib/project/use-task-change"
+import { SmallPicture } from "@/components/project/small-picture"
 import { TagTextarea, TaggedWords, type TaskLinking } from "@/components/project/tag-textarea"
 import { PersonAvatar } from "@/components/project/task-bits"
 import { TimeAgo } from "@/components/project/time-ago"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import { RecordFooter } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -162,7 +164,7 @@ export function ChatThread({
       void navigate({
         to: "/projects/$projectId",
         params: { projectId },
-        search: isNoteLink(linkId) ? { note: linkId.slice(NOTE_LINK.length) } : { task: linkId },
+        search: isNoteLink(linkId) ? { section: "notes", open: linkId.slice(NOTE_LINK.length) } : { task: linkId },
       }),
     [navigate]
   )
@@ -216,6 +218,7 @@ export function ChatThread({
       replyTo={replyTo}
       onClearReply={() => setReplyTo(null)}
       boxRef={box}
+      fill={fill}
     />
   )
 
@@ -228,7 +231,7 @@ export function ChatThread({
             {messages.length === 0 ? <p className="text-sm text-muted-foreground">{emptyText}</p> : rows}
           </div>
         </ScrollArea>
-        {composer ? <div className="border-t p-3">{composer}</div> : null}
+        {composer ? <div className="border-t">{composer}</div> : null}
       </div>
     )
   }
@@ -272,6 +275,7 @@ function Composer({
   replyTo,
   onClearReply,
   boxRef,
+  fill,
 }: {
   /** Whose words these are and for which chat. */
   draftKey: string
@@ -283,6 +287,8 @@ function Composer({
   replyTo: ChatMessage | null
   onClearReply: () => void
   boxRef: React.RefObject<HTMLTextAreaElement | null>
+  /** At the foot of a panel, so Send's grey footer runs edge to edge as a record's does. */
+  fill: boolean
 }) {
   const [{ text, links, sending }, changeDraft] = useChatDraft(draftKey)
   const [files, setFiles] = React.useState<File[]>([])
@@ -348,7 +354,7 @@ function Composer({
 
   return (
     <div
-      className={cn("grid gap-2 rounded-md", dragging && "bg-muted ring-2 ring-ring")}
+      className={cn("grid rounded-md", !fill && "gap-2", dragging && "bg-muted ring-2 ring-ring")}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return
         event.preventDefault()
@@ -362,6 +368,7 @@ function Composer({
         attach([...event.dataTransfer.files])
       }}
     >
+      <div className={cn("grid gap-2", fill && "p-3.75")}>
       {/* The box sits under its chat's heading, so the label is for screen readers. */}
       <Label htmlFor={id} className="sr-only">
         Message
@@ -409,14 +416,14 @@ function Composer({
         boxRef={boxRef}
         onEnter={() => void send()}
         onEscape={replyTo ? onClearReply : undefined}
-        before={
+        icons={
           <>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   aria-label="Add files"
                   onClick={() => input.current?.click()}
                 >
@@ -441,29 +448,36 @@ function Composer({
               <>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button type="button" variant="ghost" size="icon" aria-label="New poll" onClick={() => setPolling(true)}>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label="New poll" onClick={() => setPolling(true)}>
                       <VoteIcon className="size-4" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>Ask the project a question with choices</TooltipContent>
                 </Tooltip>
-                <PollDialog
-                  projectId={chat.projectId}
-                  open={polling}
-                  onClose={() => setPolling(false)}
-                  change={change}
-                />
+                {polling ? (
+                  <ViewDropdown
+                    label="New poll"
+                    onClose={() => setPolling(false)}
+                    view={(view) => <PollView projectId={chat.projectId} change={change} {...view} />}
+                  />
+                ) : null}
               </>
             ) : null}
           </>
         }
-        after={
-          <Button type="button" disabled={sending} onClick={() => void send()}>
-            <SendIcon className="size-4" />
-            Send
-          </Button>
-        }
       />
+      </div>
+      <div className={fill ? "border-t bg-muted/40 px-3.75 py-3" : "rounded-md bg-muted/50 p-2"}>
+        {/* A footer's button fills its panel. In the middle panel that is a bar across the page. */}
+        <div className={cn(fill && "ml-auto max-w-40")}>
+          <RecordFooter
+            kind="project-chat"
+            defaults={[]}
+            label="More for this chat"
+            actions={[{ tick: "send", label: "Send", icon: SendIcon, pinned: true, primary: true, busy: sending, act: () => void send() }]}
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -484,8 +498,7 @@ function MessageBox({
   autoFocus,
   onEnter,
   onEscape,
-  before,
-  after,
+  icons,
 }: {
   id: string
   value: string
@@ -497,8 +510,8 @@ function MessageBox({
   autoFocus?: boolean
   onEnter: () => void
   onEscape?: () => void
-  before?: React.ReactNode
-  after: React.ReactNode
+  /** At the right of the box's last line: Add files and New poll. */
+  icons?: React.ReactNode
 }) {
   const away = taggedUserIds(tagPeople(value, people)).flatMap((userId) => {
     const until = room[userId]?.awayUntil
@@ -507,8 +520,8 @@ function MessageBox({
   })
   return (
     <>
-      {/* One box, as Tyler drew it on 13 Oct 2026: the words on top, the
-          paperclip at the bottom left and Send at the bottom right. */}
+      {/* The shell's reply box (`reply-composer.tsx`) since 1 Jan 2027: the words, then
+          the icons at the right of its last line. What sends it stands under the box. */}
       <div className="grid rounded-lg border bg-background focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
         <TagTextarea
           id={id}
@@ -537,10 +550,7 @@ function MessageBox({
             }
           }}
         />
-        <div className="flex items-center gap-1 px-1.5 pb-1.5">
-          {before}
-          <div className="ml-auto flex items-center gap-2">{after}</div>
-        </div>
+        {icons ? <div className="flex items-center justify-end gap-0.5 px-1.5 pb-1.5">{icons}</div> : null}
       </div>
       {away.length ? (
         // Only the dates, never the reason for the time off.
@@ -638,7 +648,7 @@ function MessageRow({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="ghost" size="icon-sm" aria-label={`Options for ${name}'s message`}>
-            <MoreHorizontalIcon className="size-4" />
+            <EllipsisVerticalIcon className="size-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -734,17 +744,15 @@ function MessageRow({
               autoFocus
               onEnter={() => void saveEdit()}
               onEscape={() => setEditing(false)}
-              after={
-                <>
-                  <Button type="button" variant="outline" onClick={() => setEditing(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="button" disabled={busy} onClick={() => void saveEdit()}>
-                    Save changes
-                  </Button>
-                </>
-              }
             />
+            <div className="flex justify-end gap-2 rounded-md bg-muted/50 p-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button type="button" size="sm" disabled={busy} onClick={() => void saveEdit()}>
+                Save changes
+              </Button>
+            </div>
           </div>
         ) : message.body ? (
           <p className="text-sm break-words whitespace-pre-wrap">

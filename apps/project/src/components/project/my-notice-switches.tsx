@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { SaveLine } from "@/components/project/save-line"
+import { InfoTip } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { saveNoticeSwitch } from "@/lib/api/project/notice-switches"
@@ -12,10 +13,10 @@ import {
 import { useSaveLine } from "@/lib/project/use-save-line"
 
 /**
- * The bell notices I get, one switch per kind, in My settings → Notifications.
+ * The bell notices I get, one switch per kind, in the left ⋮'s Notifications tab.
  * A switch saves the moment it flips, and a refused save flips it back.
  * "Time to check in", my own reminders and tags always arrive, so they
- * aren't listed (Tyler's choices, 12 Oct 2026).
+ * aren't listed (Tyler's choices, 12 Oct 2026). The first heading's "i" says so.
  */
 export function MyNoticeSwitches({
   off: savedOff,
@@ -46,24 +47,26 @@ export function MyNoticeSwitches({
   }
 
   return (
-    // Tyler's drawing of the tab, 6 Nov 2026: a small heading over each group and
-    // the group's switches in one bordered list, one line between each.
-    <section className="grid gap-5" aria-label="My notices">
+    <section className="grid gap-4" aria-label="My notices">
       <SaveLine state={saveState} className="-mb-3 justify-self-end empty:hidden" />
-      {NOTICE_SWITCH_GROUPS.map((group) => {
+      {NOTICE_SWITCH_GROUPS.map((group, index) => {
         const items = shown.filter((item) => item.group === group.id)
         if (items.length === 0) return null
         return (
-          <div key={group.id} className="grid gap-2" role="group" aria-labelledby={`my-notices-${group.id}`}>
-            <h4 id={`my-notices-${group.id}`} className="px-0.5 text-sm font-medium text-muted-foreground">
-              {group.label}
-            </h4>
-            {/* Light grey, as every settings list is (Tyler, 6 Nov 2026: "The project app settings white bg needs to be change to light gray too"). */}
-            <ul className="divide-y overflow-hidden rounded-xl border bg-muted/50">
+          <div key={group.id} className="grid gap-1" role="group" aria-labelledby={`my-notices-${group.id}`}>
+            <div className="flex items-center gap-1.5">
+              <h4 id={`my-notices-${group.id}`} className="text-sm font-medium text-muted-foreground">
+                {group.label}
+              </h4>
+              {index === 0 ? (
+                <InfoTip about="Notifications" tip="Time to check in, your own reminders and tags always arrive." />
+              ) : null}
+            </div>
+            <ul>
               {items.map((item) => {
                 const switchId = `my-notice-${item.id}`
                 return (
-                  <li key={item.id} className="grid gap-2 px-3 py-2.5">
+                  <li key={item.id} className="grid gap-2 py-1.5">
                     <div className="flex items-center justify-between gap-3">
                       <Label htmlFor={switchId} className="min-w-0 font-normal">
                         {item.label}

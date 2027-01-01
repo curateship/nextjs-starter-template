@@ -16,11 +16,17 @@ file says how Project's own panels pick them up.
   than that. Project's own frame (`src/components/project/three-panels.tsx`)
   reads them as the shell's `ThreePanels` does. Before this it opened both
   sides at a fixed 16%.
-- **Reset panels:** each Project dashboard keeps its dragged widths under its
-  key in `src/lib/project/panel-keys.ts` with the two widths added
-  (`project-my-dashboard-horizontal-3:10-12`). So a changed setting reaches
-  every browser, and Reset panels forgets Project's widths along with the
-  shell's.
+- **One width for every dashboard:** all four keep their dragged widths under
+  one key, `PANEL_LAYOUT_KEY` in `src/lib/project/panel-keys.ts`, with the two
+  widths added (`project-panels-horizontal-4:10-12`). So a panel dragged on one
+  is the same on the rest, and a panel folded on one is folded on the rest,
+  because a folded panel is a width of nothing under the same key. Widths
+  people had set on each dashboard went back to the narrowest once.
+- **Reset panels:** a changed setting reaches every browser, and Reset panels
+  forgets Project's widths along with the shell's.
+- **On a tablet,** from 1000 to 1280px wide, the list and the open record stand
+  side by side, with the record 20rem wide. The left panel is behind its own
+  pill. Under 1000px one panel shows at a time.
 - **Panel spacing:** the side panels use the shell's `PANEL_GUTTER`
   (`src/lib/layout/panel-gutter.ts`); Project's own copy is gone. That means
   15px at a panel's sides and bottom, the first card
@@ -68,9 +74,8 @@ fill in missing features." These match the shell's dashboards now.
   snapping (`usePanelFold` in Project's frame).
 - **Blocks sit flush:** two blocks in a row on a page sit one straight under
   the other ([Notes and the "/" blocks](notes-and-blocks.md)).
-- **The ⋮ menus are the shell's** `TabbedMenu`: Lock blocks sits in the
-  General tab's footer on My dashboard, a team's page and a project's page,
-  and the left panels' menus are 20.4rem wide.
+- **The ⋮ menus are the shell's** `TabbedMenu` in its flat look, 18.4rem wide,
+  with Lock blocks at the foot of Settings ([The left ⋮ menus](settings-menus.md)).
 - **The Inbox card's tabs** follow Settings → Styling → Dashboard tabs
   (`DashboardTabs`).
 - **On a phone,** a task opened by itself on arrival is forgotten once
@@ -81,7 +86,11 @@ Still different from the shell:
 
 - **Coming back to where you were:** the shell restores a dashboard's whole
   address (filters, sort, the open record), per person and per site.
-  Project restores only the open task. Matching it means a shell change or
+  Project restores the filters of each dashboard (`use-kept-filters.ts`) and
+  the open task, and not the sort or the search words. Matching it means a shell change or
   renaming `?task=` across Project, notice links included.
-- **Delete block on a locked page:** the shell asks, then unlocks and
-  deletes. Project's locked pages show no ⋮ on their blocks.
+
+Since 1 Jan 2027 a locked page works as the shell's: its blocks keep their ⋮ and
+still move, and Delete block asks, then unlocks the page and deletes. The
+server lets a move through and refuses every other change (`onlyMovesBlocks` in
+`src/lib/project/notes.ts`).

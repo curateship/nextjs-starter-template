@@ -18,11 +18,14 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from "@/lib/project/rules"
-import { DUE_FILTERS, NO_TASK_FILTERS, type DueFilter, type TaskFilters } from "@/lib/project/task-filters"
+import { DUE_FILTERS, NO_TASK_FILTERS, NOBODY_FILTER, type DueFilter, type TaskFilters } from "@/lib/project/task-filters"
 import { TASK_GROUPING_LABEL } from "@/lib/project/task-groups"
 
 /** A project the Project row offers. */
 export type FilterProject = { id: string; name: string; color: ProjectColor }
+
+/** A person the Assigned to row offers. */
+export type FilterPerson = { id: string; name: string }
 
 const ALL = "all"
 
@@ -36,8 +39,8 @@ const ALL = "all"
  * counts the filters set. Where the panel is too narrow for the header's
  * search box, the search is the popover's first row instead. Due was a
  * dropdown of its own in the header until Tyler moved it in here on 19 Oct
- * 2026. Who the task is for is still a dropdown of its own in the project
- * page's header (Tyler, 14 Oct 2026), so Clear leaves it alone. My dashboard adds
+ * 2026. Who the task is for was a button with faces
+ * in the project page's header until 1 Jan 2027 (Shell look, part 43). My dashboard adds
  * a Client row (Features 16 Oct, part 9), since its tasks come from many
  * projects, and the site admin's a Project row, which its Projects card sets
  * too (task "My dashboard/01 Project cards", 29 Oct 2026).
@@ -50,6 +53,7 @@ export function TaskFilterPopover({
   onSaveView,
   clients,
   projects,
+  people,
   buttonVariant = "outline",
 }: {
   filters: TaskFilters
@@ -69,6 +73,8 @@ export function TaskFilterPopover({
   clients?: string[]
   /** The projects offered in a Project row. Left out, there is no row. */
   projects?: readonly FilterProject[]
+  /** Who Assigned to offers, after Nobody assigned. Left out, there is no row. */
+  people?: readonly FilterPerson[]
   /** Ghost in the project page's header, where every control is. */
   buttonVariant?: "outline" | "ghost"
 }) {
@@ -78,6 +84,7 @@ export function TaskFilterPopover({
     filters.due,
     clients && filters.client,
     projects && filters.project,
+    people && filters.person,
   ].filter(Boolean).length
 
   return (
@@ -108,6 +115,7 @@ export function TaskFilterPopover({
           onChange={onChange}
           clients={clients}
           projects={projects}
+          people={people}
         />
         {group ? (
           <>
@@ -146,7 +154,8 @@ export function TaskFilterPopover({
 
 /**
  * The filter rows, label beside choice: Status, Priority and Due,
- * Client where `clients` is given, and Project where `projects` is. The Filter popover and the Edit view
+ * Client where `clients` is given, Project where `projects` is and Assigned to
+ * where `people` is. The Filter popover and the Edit view
  * window both draw these, so a view is edited with the same choices it was
  * made with.
  */
@@ -156,6 +165,7 @@ export function TaskFilterFields({
   onChange,
   clients,
   projects,
+  people,
   children,
 }: {
   /** Starts each row's id, so two sets on one page never share one. */
@@ -164,7 +174,8 @@ export function TaskFilterFields({
   onChange: (patch: Partial<TaskFilters>) => void
   clients?: readonly string[]
   projects?: readonly FilterProject[]
-  /** More rows after Client and Project, such as the Edit view window's Assigned to. */
+  people?: readonly FilterPerson[]
+  /** More rows after these, such as the Edit view's Group. */
   children?: React.ReactNode
 }) {
   return (
@@ -250,6 +261,28 @@ export function TaskFilterFields({
                 <SelectItem key={project.id} value={project.id}>
                   <ProjectDot color={project.color} />
                   {project.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterRow>
+      ) : null}
+      {people ? (
+        <FilterRow id={`${idPrefix}-person`} label="Assigned to">
+          <Select value={filters.person ?? ALL} onValueChange={(value) => onChange({ person: value === ALL ? undefined : value })}>
+            <SelectTrigger id={`${idPrefix}-person`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Anyone</SelectItem>
+              <SelectItem value={NOBODY_FILTER}>Nobody assigned</SelectItem>
+              {/* A link can name someone who has since left; the filter still holds until changed. */}
+              {filters.person && filters.person !== NOBODY_FILTER && !people.some((person) => person.id === filters.person) ? (
+                <SelectItem value={filters.person}>Someone no longer here</SelectItem>
+              ) : null}
+              {people.map((person) => (
+                <SelectItem key={person.id} value={person.id}>
+                  {person.name}
                 </SelectItem>
               ))}
             </SelectContent>

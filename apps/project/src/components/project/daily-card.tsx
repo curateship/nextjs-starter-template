@@ -5,9 +5,7 @@ import { DailyHabits, DailyHeader } from "@/components/project/daily-habits"
 import { RateYourDayButton, StartDayButton, TomorrowAtAGlance } from "@/components/project/daily-journal"
 import { DailySection } from "@/components/project/daily-section"
 import { DailySky } from "@/components/project/daily-sky"
-import { FoldHeading } from "@/components/project/fold-heading"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { loadMyWeather, milestoneShown, type DailyCard as DailyCardData, type DailyWeather } from "@/lib/api/project/daily-card"
 import {
   DAY_RATING_TOP,
@@ -20,7 +18,6 @@ import {
   type DayPart,
 } from "@/lib/project/daily-card"
 import { clockIn, fullDayLabel, localNow } from "@/lib/project/days"
-import { collapseStorageKey, useRememberedCollapse } from "@/lib/remembered-choice"
 import { useNow } from "@/lib/project/use-now"
 import { cn } from "@/lib/utils"
 
@@ -44,18 +41,14 @@ export function useDailyNow(daily: DailyCardData): DailyNow {
  * The sky lies faintly behind the left panel's header and its top, and fades
  * into the panel, the way a project's banner does (Tyler, 30 Oct 2026: "I
  * dont want this daily card in a card but more of a permanent fixture like
- * how we built project avatar and background"). The panel holding it is
- * `relative`, and its header goes see-through at the foot.
+ * how we built project avatar and background"). An employee's page with the
+ * sky as its cover draws this one, which shows their city's weather too.
  */
 export function DailySkyBanner({ now }: { now: DailyNow }) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40 overflow-hidden">
       <div className="absolute inset-0 opacity-45">
-        <DailySky
-          phase={now.phase}
-          part={now.part}
-          weather={now.weather?.kind ?? null}
-        />
+        <DailySky phase={now.phase} part={now.part} weather={now.weather?.kind ?? null} />
       </div>
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-card/40 to-card" />
     </div>
@@ -68,8 +61,8 @@ export function DailySkyBanner({ now }: { now: DailyNow }) {
  * that follows their own hours, today's deep work with Start and the next
  * meeting. The site admin's adds their routines, streaks, tomorrow at night
  * and Rate your day, which nobody else sees,
- * and shows none of it until they press Start day. It sits straight in the
- * panel, under the sky drawn by DailySkyBanner. How it works is in
+ * and shows none of it until they press Start day. It is a block on their own
+ * page. How it works is in
  * `workspace/docs/daily-card.md`.
  */
 export function DailyCard({
@@ -87,21 +80,20 @@ export function DailyCard({
   onCheckIn?: () => void
   onCheckOut?: () => void
   /**
-   * The site admin's Daily habits block on their page: the block draws the
-   * card's frame and heading, and the card's body, which opens with its own
-   * greeting (`DailyHeader`), goes inside it (Tyler, 12 Nov 2026).
+   * The block it sits in, which draws the frame and the heading round the
+   * body. The site admin's opens with its own greeting (`DailyHeader`, Tyler,
+   * 12 Nov 2026); an employee's block is headed by the greeting.
    */
-  frame?: (body: React.ReactNode) => React.ReactNode
+  frame: (body: React.ReactNode, greeting: string) => React.ReactNode
 }) {
   const { nowMs, local, part, weather } = now
-  const [open, setOpen, noFlashKey] = useRememberedCollapse(collapseStorageKey.settingsCard("project-daily-card"))
   const cardRef = React.useRef<HTMLElement>(null)
   const greeting = greetingOf(daily.firstName, part, daily.cardDay, isAfterMidnight(local.time, daily.settings.hours))
   useMilestone(daily.admin?.milestone ?? null, cardRef)
   // The day's own parts wait for Start day; an employee's card has no such button.
   const started = !daily.admin || Boolean(daily.admin.today.upAt)
 
-  // The date, then today's parts: the same in the panel and in the site admin's block.
+  // The date, then today's parts.
   const body = (
     <>
       {/* The site admin's block opens with the greeting, the weather in words
@@ -109,7 +101,7 @@ export function DailyCard({
           from his drawing). An employee's card, whose greeting is its heading,
           keeps the date and weather, which fold away with it (6 Nov 2026: "the
           date should be inside when collapsed"). */}
-      {frame && daily.admin ? (
+      {daily.admin ? (
         <DailyHeader daily={daily} part={part} afterMidnight={isAfterMidnight(local.time, daily.settings.hours)} weather={weather} />
       ) : (
         <p className="pt-0.5 text-sm text-muted-foreground">
@@ -126,7 +118,7 @@ export function DailyCard({
             {daily.admin?.monthly ? <MonthlyReview daily={daily} /> : null}
             {daily.dayOff ? <p className="text-sm">{daily.dayOff}. Nothing here needs you today.</p> : null}
             {checkin && !checkin.checkedIn && part !== "night" && !daily.dayOff ? (
-              <Button type="button" className="w-full" onClick={onCheckIn}>
+              <Button type="button" className="w-full" onClick={onCheckIn} data-checkin-button="">
                 Check in to plan your day
               </Button>
             ) : null}
@@ -144,7 +136,7 @@ export function DailyCard({
                 />
             ))}
             {checkin?.checkedIn && !checkin.checkedOut && part === "night" && onCheckOut ? (
-              <Button type="button" variant="outline" className="w-full" onClick={onCheckOut}>
+              <Button type="button" variant="outline" className="w-full" onClick={onCheckOut} data-checkout-button="">
                 Check out and plan tomorrow
               </Button>
             ) : null}
@@ -156,27 +148,12 @@ export function DailyCard({
     </>
   )
 
-  // The site admin's block on their page: the block's own heading and fold.
-  if (frame) {
-    return (
-      <section ref={cardRef} aria-label="Daily card" className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
-        {frame(body)}
-      </section>
-    )
-  }
-
   return (
-    <Collapsible open={open} onOpenChange={setOpen} asChild>
-      <section ref={cardRef} aria-label="Daily card" className="relative grid min-w-0 grid-cols-[minmax(0,1fr)]">
-        {/* On an employee's page, down in the sky's lower half, where the fade has made it
-            quiet enough to read on. */}
-        <FoldHeading title={greeting} open={open} foldHint="Fold it to the greeting" className="mt-6" />
-        <CollapsibleContent data-collapse-key={noFlashKey}>{body}</CollapsibleContent>
-      </section>
-    </Collapsible>
+    <section ref={cardRef} aria-label="Daily card" className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+      {frame(body, greeting)}
+    </section>
   )
 }
-
 
 /** The weather in the person's city, loaded after the card so the page never waits for it. */
 function useWeather(city: string | null) {

@@ -4,7 +4,7 @@ import { getRouteApi } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
 import { ChatThread } from "@/components/project/task-chat"
-import type { Change } from "@/components/project/task-body"
+import type { Change } from "@/lib/project/use-task-change"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"

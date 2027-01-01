@@ -521,6 +521,14 @@ export const adminPageSchema = z.object({
     .refine((notes) => notes.length <= LIMITS.taskNotes, "The page is too long. Split it up or attach a file to a task."),
 })
 
+/** An employee's own page on My dashboard, which alone keeps its check-in, My week and Time off. */
+export const myPageSchema = z.object({
+  notes: z
+    .unknown()
+    .transform((value) => storedTaskNotes(value, { me: true }))
+    .refine((notes) => notes.length <= LIMITS.taskNotes, "The page is too long. Split it up or attach a file to a task."),
+})
+
 /** A team's own page at the top of the Team dashboard's left panel, which alone keeps the team blocks. */
 export const teamPageSchema = z.object({
   notes: z
@@ -967,9 +975,6 @@ export const meetingNoteLineSchema = meetingDaySchema.extend({
   text: z.string().max(LIMITS.taskNotes),
   taskId: id,
 })
-
-/** The team photo's address from the media library, or "" to take it away. */
-export const teamPhotoSchema = z.object({ photoUrl: z.string().trim().max(2048) })
 
 /** The team page's cover as its Cover photo row saves it: the pick ("" for none, or "sky") and its pictures. */
 export const teamCoverSchema = z.object({ photoUrl: z.string().trim().max(2048), coverImages: coverImagesSchema })

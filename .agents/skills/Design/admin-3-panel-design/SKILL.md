@@ -252,8 +252,9 @@ pieces inside their own frame, and these rules still hold:
 - **A locked page reads at full strength,** never faded (Tyler, 7 Nov 2026: "Why is
   there a shade overlay when the left panel is locked?"). Pass `locked`, not `disabled`.
 - **A menu that hasn't moved** keeps `TabbedMenu` without `flat` and `PickGroup` rows
-  until its screen does. Project's task ⋮ in the header is one. Its bell is Project's
-  own Follow, not part of this design ("its only specific to project app").
+  until its screen does. Project's have all moved: an open task has no ⋮ in its header,
+  its fields are the Details card and the rest is in the footer. Follow is Project's own,
+  not part of this design ("its only specific to project app").
 - **Comments and files on a Project task are "/" blocks** (Tyler, 6 Nov 2026: "Make
   comments a block"), and there is no Add row under the body. They are in
   `apps/project/src/components/project/notes/`.

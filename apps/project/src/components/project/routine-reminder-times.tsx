@@ -1,20 +1,19 @@
+import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 
 import { SaveLine } from "@/components/project/save-line"
-import { Input } from "@/components/ui/input"
+import { SavedField, wrongTime } from "@/components/project/settings-rows"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { saveMyReminders, type DailyCard } from "@/lib/api/project/daily-card"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
-import { DAY_PART_LABEL, DAY_PARTS } from "@/lib/project/daily-card"
+import { DAY_PART_LABEL, DAY_PARTS, type DayPart } from "@/lib/project/daily-card"
 import { clockLabel } from "@/lib/project/days"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 import { useSaveLine } from "@/lib/project/use-save-line"
-import { showErrorToast } from "@/lib/toast/error-toast"
 
-const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
 const FIRST_TIME = { morning: "10:00", afternoon: "15:00", night: "21:00" } as const
 
 /**
@@ -30,10 +29,27 @@ export function RoutineReminderTimes({ reminders: saved }: { reminders: DailyCar
   const [draft, setDraft] = useSyncedDraft(saved)
   const [state, track] = useSaveLine()
 
-  async function save(next: typeof saved) {
+  // The three are saved together, so each goes with the others as last sent.
+  const latest = React.useRef(saved)
+  React.useEffect(() => {
+    latest.current = saved
+  }, [saved])
+
+  async function send(next: typeof saved) {
+    const before = latest.current
+    latest.current = next
+    try {
+      await saveMyReminders(next)
+    } catch (error) {
+      latest.current = before
+      throw error
+    }
+    await router.invalidate()
+  }
+  async function flip(part: DayPart, on: boolean) {
+    const next = { ...latest.current, [part]: on ? (saved[part] ?? FIRST_TIME[part]) : null }
     setDraft(next)
-    if (await track(() => saveMyReminders(next))) await router.invalidate()
-    else setDraft(saved)
+    if (!(await track(() => send(next)))) setDraft(saved)
   }
 
   return (
@@ -72,23 +88,17 @@ export function RoutineReminderTimes({ reminders: saved }: { reminders: DailyCar
                   <Switch
                     id={switchId}
                     checked={time !== null}
-                    onCheckedChange={(on) => void save({ ...draft, [part]: on ? (saved[part] ?? FIRST_TIME[part]) : null })}
+                    onCheckedChange={(on) => void flip(part, on)}
                   />
                 </div>
                 {time !== null ? (
-                  <Input
+                  <SavedField
+                    id={`${switchId}-time`}
+                    label="Time"
                     type="time"
-                    aria-label={`${DAY_PART_LABEL[part]} reminder time`}
-                    value={time}
-                    onChange={(event) => setDraft({ ...draft, [part]: event.target.value })}
-                    onBlur={() => {
-                      if (draft[part] === saved[part]) return
-                      if (!TIME.test(draft[part] ?? "")) {
-                        showErrorToast("Pick a time like 09:00.")
-                        return
-                      }
-                      void save(draft)
-                    }}
+                    saved={saved[part] ?? time}
+                    wrong={wrongTime}
+                    onSave={(next) => send({ ...latest.current, [part]: next })}
                   />
                 ) : (
                   <p className="text-sm text-muted-foreground">Off. No reminder for this part.</p>

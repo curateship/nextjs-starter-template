@@ -1,6 +1,6 @@
 import * as React from "react"
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
-import { ArrowDownIcon, ArrowUpIcon, EyeIcon, EyeOffIcon, LayoutDashboardIcon } from "lucide-react"
+import { EyeIcon, EyeOffIcon, LayoutDashboardIcon } from "lucide-react"
 
 import { editingOf } from "@/components/project/notes/block-editing"
 import { ADVANCED_BLOCK_FRAME, BlockLine, type BlockEditing } from "@/components/project/notes/note-block-drawings"
@@ -33,8 +33,9 @@ import {
  * items"). Both are kept on the block, in the page, so everyone on the
  * project sees the same rows. The dashboard showing keeps its row while
  * hidden, until another is picked. Only whoever writes the page changes them:
- * the site admin, and on a locked page the change unlocks it, saves and
- * locks it again, as the shell's locked pages move their blocks.
+ * the site admin, and on a locked page hiding or ordering a row unlocks it,
+ * saves and locks it again. Move up and Move down are every block's
+ * (`PageNoteEditor`).
  */
 
 export type ProjectPageBlocks = {
@@ -78,16 +79,6 @@ function withSettings(body: NoteNode, next: SectionSettings): NoteNode {
   }
 }
 
-/** The page with the Dashboards block swapped with the line or block beside it. */
-function withBlockMoved(body: NoteNode, direction: -1 | 1): NoteNode | null {
-  const content = [...(body.content ?? [])]
-  const at = content.findIndex((node) => node.type === PROJECT_SECTIONS_NODE)
-  const to = at + direction
-  if (at < 0 || to < 0 || to >= content.length) return null
-  ;[content[at], content[to]] = [content[to], content[at]]
-  return { ...body, content }
-}
-
 /**
  * The rows, drawn the shell's way (`DashboardsRows`): the picked one dark with
  * its bar, a count in each pill. `settings` are the block's own; `onSettings`
@@ -125,23 +116,6 @@ export function ProjectSectionsDrawing({
     : undefined
   const onReorder = change ? (keys: string[]) => change({ order: keys }) : undefined
 
-  // A locked page's block moves through the same one save.
-  const lockedMoves = locked
-    ? () =>
-        ([-1, 1] as const).flatMap((direction) => {
-          const moved = withBlockMoved(locked.body, direction)
-          if (!moved) return []
-          return [
-            {
-              label: direction === -1 ? "Move up" : "Move down",
-              icon: direction === -1 ? <ArrowUpIcon className="size-4" /> : <ArrowDownIcon className="size-4" />,
-              onSelect: () => locked.change(moved),
-            },
-          ]
-        })
-    : undefined
-  const cardEditing = editing.editable || !lockedMoves ? editing : { ...editing, moves: lockedMoves }
-
   if (!blocks) {
     return (
       <BlockLine editing={editing} label="Dashboards">
@@ -151,7 +125,7 @@ export function ProjectSectionsDrawing({
   }
   return (
     <ProjectBlockCard
-      editing={cardEditing}
+      editing={editing}
       kind="project-sections"
       title="Dashboards"
       icon={<LayoutDashboardIcon className="size-4" />}

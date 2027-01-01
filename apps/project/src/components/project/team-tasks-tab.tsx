@@ -1,22 +1,24 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { Loader2Icon, PlusIcon } from "lucide-react"
 
+import { PointAnchor } from "@/components/crm/point-anchor"
+import { NeedsYou } from "@/components/project/needs-you"
 import { NewTaskWithProjectPicker, type NewTaskFrom } from "@/components/project/new-task-header"
-import { ReasonDialog } from "@/components/project/reason-dialog"
 import { SaveViewDialog, SavedViewsControls } from "@/components/project/saved-views"
-import { DELETE_TASK_DETAIL, DELETE_TASK_QUESTION } from "@/components/project/task-body"
 import { TaskFilterPopover, type FilterProject } from "@/components/project/task-filter-popover"
 import { TaskSearchBox, TaskSelectButton } from "@/components/project/task-header-controls"
-import { TASK_HEADER_BUTTONS, TASK_HEADER_NEW } from "@/lib/project/task-header-look"
+import { TASK_HEADER_BUTTONS } from "@/lib/project/task-header-look"
 import { TaskList, type ProjectColumn } from "@/components/project/task-list"
 import { TaskRenameArea } from "@/components/project/task-rename"
-import { PointAnchor, TaskRightClickMenu } from "@/components/project/task-right-click"
+import { StuckView } from "@/components/project/task-questions"
+import { useTaskRowMenu } from "@/components/project/task-row-menu"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import { NoMatches } from "@/components/shared/three-panel/list-parts"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { deleteProjectTask, duplicateProjectTask, saveTask, setStatus, type TaskCard } from "@/lib/api/project/tasks"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { saveTask, setStatus, type TaskCard } from "@/lib/api/project/tasks"
 import type { TeamTasks } from "@/lib/api/project/teams"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
@@ -24,12 +26,12 @@ import { clientChoices } from "@/lib/project/clients"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import type { ListDrop } from "@/lib/project/list-drop"
 import { dropChange } from "@/lib/project/my-task-order"
-import { TEAM_TASK_FOLDS_KEY, TEAM_TASK_GROUPING_KEY } from "@/lib/project/panel-keys"
+import { TEAM_NEEDS_YOU_FOLDS_KEY, TEAM_TASK_FOLDS_KEY, TEAM_TASK_GROUPING_KEY } from "@/lib/project/panel-keys"
 import { isTaskPriority, isTaskStatus, type TaskPriority, type TaskStatus } from "@/lib/project/rules"
-import { pickedWordsUnder, readRightClick } from "@/lib/project/right-click"
 import { viewHasFilters } from "@/lib/project/saved-views"
 import { useShownTasks } from "@/lib/project/shown-changes"
-import { useAfterDelete } from "@/lib/project/use-remembered-task"
+import type { useNeedsYou } from "@/lib/project/use-needs-you"
+import { useTaskChange } from "@/lib/project/use-task-change"
 import { MY_GROUPING_LABEL, TASK_GROUPING_LABEL, canMoveInGroup, groupMyTasks, groupTasks } from "@/lib/project/task-groups"
 import { filterTasks, hasTaskFilters, NO_TASK_FILTERS, type TaskFilters } from "@/lib/project/task-filters"
 import { useRememberedChoice } from "@/lib/remembered-choice"
@@ -58,15 +60,18 @@ const TEAM_GROUPING_LABEL: Record<TeamGrouping, string> = {
  * project page's table of every task the viewer can see in the team's shared
  * projects, with a Project and an Assigned to column, under Status headings.
  * The header has, left to right: the panel's tabs, the "N selected" slot,
- * the search box, Select (Mass select), Filter, Views and New task (Tyler,
+ * the search box, Select (Mass select), Filter, Views and New (Tyler,
  * 16 Nov 2026: "move the mass select and search outside"). With Mass
  * select on, a row dragged under another status, priority or due date takes
  * it; a drop that would hand the task over or move it to another project
- * isn't offered.
+ * isn't offered. The site admin's Needs you tab is the same header over the
+ * tasks that wait on them (`needs-you.tsx`).
  */
 export function TeamTasksTab({
   source,
+  needsYou,
   tabs,
+  newButton,
   below,
   today,
   teamId,
@@ -80,8 +85,12 @@ export function TeamTasksTab({
   onRows,
 }: {
   source: TeamTasks
+  /** What the Needs you tab lists, while that tab is the one showing. */
+  needsYou: ReturnType<typeof useNeedsYou> | null
   /** The panel's Tasks, Calendar and Activity tabs, first in the header. */
   tabs: React.ReactNode
+  /** The New button every tab ends with. */
+  newButton: React.ReactNode
   /** What sits under the header on every tab, the announcement. */
   below: React.ReactNode
   /** The team's own today, which a drop under Today or Tomorrow dates from. */
@@ -101,7 +110,7 @@ export function TeamTasksTab({
   onRows: (ids: string[]) => void
 }) {
   const router = useRouter()
-  const afterDelete = useAfterDelete()
+  const { changeOf } = useTaskChange()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   // A change shows at once and is put back if the server refuses it.
   const [draft, setTasks] = useSyncedDraft(source.tasks)
@@ -112,10 +121,7 @@ export function TeamTasksTab({
   // The row whose right-click turned Mass select on, ticked as it starts.
   const [tickOnStart, setTickOnStart] = React.useState<string | null>(null)
   const [stuck, setStuck] = React.useState<TaskCard | null>(null)
-  const [deleting, setDeleting] = React.useState<TaskCard | null>(null)
-  const [taskMenu, setTaskMenu] = React.useState<{ x: number; y: number; task: TaskCard } | null>(null)
   const [pointNew, setPointNew] = React.useState<{ x: number; y: number; from: NewTaskFrom } | null>(null)
-  const rightPress = React.useRef(false)
   const [savingView, setSavingView] = React.useState(false)
 
   // A task is deleted by whoever made it, or by the site admin, as on a project's List.
@@ -130,7 +136,7 @@ export function TeamTasksTab({
     [source.projects]
   )
   const clients = clientChoices(tasks.map((task) => task.projectClient))
-  const here = { screen: source.viewScreen, clients, projects: filterProjects }
+  const here = { screen: source.viewScreen, people, clients, projects: filterProjects }
   const bulk = { people, projects: [] }
 
   const filtered = hasTaskFilters(filters)
@@ -139,7 +145,7 @@ export function TeamTasksTab({
     grouping === "none" ? null : grouping === "project" ? groupMyTasks(rows, "project") : groupTasks(rows, grouping)
   // Only where a drop changes the task itself; Assigned to and Project would hand it over or move it.
   const drags = grouping === "status" || grouping === "priority" || grouping === "due"
-  const onDrop = filtered || busy || !grouped || !drags ? undefined : (drop: ListDrop) => void dropRow(drop)
+  const onDrop = filtered || !grouped || !drags ? undefined : (drop: ListDrop) => void dropRow(drop)
 
   async function moveField(task: TaskCard, patch: Partial<TaskCard>, save: () => Promise<unknown>) {
     const before = draft
@@ -149,14 +155,13 @@ export function TeamTasksTab({
     await router.invalidate()
   }
 
-  async function changeStatus(task: TaskCard, status: TaskStatus, stuckReason: string | null) {
-    if (task.status === status) return true
+  async function changeStatus(task: TaskCard, status: TaskStatus) {
+    if (task.status === status) return
     const before = draft
-    setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, status, stuckReason } : t)))
-    const ok = await run(() => setStatus({ taskId: task.id, status, stuckReason }))
+    setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, status, stuckReason: null } : t)))
+    const ok = await run(() => setStatus({ taskId: task.id, status, stuckReason: null }))
     if (!ok) setTasks(before)
     await router.invalidate()
-    return ok
   }
 
   /** A row let go under another heading takes that heading's status, priority or due date. */
@@ -165,7 +170,7 @@ export function TeamTasksTab({
     if (!task || drop.from === drop.to) return
     if (grouping === "status" && isTaskStatus(drop.to)) {
       if (drop.to === "stuck") return setStuck(task)
-      return void changeStatus(task, drop.to, null)
+      return void changeStatus(task, drop.to)
     }
     if (grouping === "priority" && isTaskPriority(drop.to)) {
       const priority: TaskPriority = drop.to
@@ -199,45 +204,6 @@ export function TeamTasksTab({
     )
   }
 
-  /** A task's Duplicate and Delete, or New task at the mouse on empty space. */
-  function rightClick(event: React.MouseEvent) {
-    const onPickedWords = rightPress.current
-    rightPress.current = false
-    if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
-    const target = readRightClick(event.target, onPickedWords)
-    if (!target) return
-    const box = event.target.getBoundingClientRect()
-    const at = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : { x: box.left, y: box.bottom }
-    if (!onPickedWords) window.getSelection()?.removeAllRanges()
-    event.preventDefault()
-    if (target.kind === "task") {
-      const task = tasks.find((t) => t.id === target.taskId)
-      if (!task) return
-      setPointNew(null)
-      setTaskMenu({ ...at, task })
-      return
-    }
-    setTaskMenu(null)
-    setPointNew({ ...at, from: startUnder(target.group) })
-  }
-
-  async function duplicate(task: TaskCard) {
-    let copyId = ""
-    const ok = await run(async () => {
-      copyId = (await duplicateProjectTask(task.id)).id
-    })
-    if (!ok) return
-    await router.invalidate()
-    onOpenTask(copyId)
-  }
-
-  async function remove(task: TaskCard) {
-    const ok = await run(() => deleteProjectTask(task.id))
-    if (!ok) return
-    setDeleting(null)
-    await afterDelete(task.id)
-  }
-
   function saveView() {
     if (!viewHasFilters(filters)) {
       showErrorToast("Search or pick a filter first, then save it as a view.")
@@ -246,18 +212,32 @@ export function TeamTasksTab({
     setSavingView(true)
   }
 
-  const toggleMassSelect = () => {
-    setTickOnStart(null)
+  const toggleMassSelect = (taskId: string | null) => {
+    setTickOnStart(massSelectOn ? null : taskId)
     setMassSelectOn(!massSelectOn)
   }
-  const noMatch = (
-    <span className="grid justify-items-start gap-2">
-      <span>No tasks match {filters.q?.trim() ? `"${filters.q.trim()}"` : "these filters"}.</span>
-      <Button type="button" variant="outline" size="sm" onClick={() => onFilters(NO_TASK_FILTERS)}>
-        Clear filters
-      </Button>
-    </span>
-  )
+  const clearFilters = () => onFilters(NO_TASK_FILTERS)
+  const waiting = needsYou?.loaded.state === "ready" ? needsYou.loaded.value : null
+  const rowMenu = useTaskRowMenu({
+    taskOf: (taskId) => (waiting?.tasks ?? tasks).find((task) => task.id === taskId),
+    canDelete,
+    massSelect: { on: massSelectOn, onToggle: toggleMassSelect },
+    onEmpty: (target, at) => setPointNew({ ...at, from: startUnder(needsYou ? undefined : target.group) }),
+  })
+  const tableProps = {
+    bulk,
+    showAssignee: true,
+    projectColumn,
+    myUserId,
+    onOpenTask: (task: TaskCard) => onOpenTask(task.id),
+    openTaskId,
+    // The rows as the table shows them, sort and headings applied, so the first one opens on arrival.
+    onRows,
+    onDelete: rowMenu.remove,
+    canDelete,
+    massSelect: { on: massSelectOn, tick: tickOnStart },
+    selectedSlot,
+  }
 
   return (
     <>
@@ -269,20 +249,25 @@ export function TeamTasksTab({
         <div className={TASK_HEADER_BUTTONS}>
           <div ref={setSelectedSlot} className="contents" />
           <TaskSearchBox value={filters.q ?? ""} onChange={(q) => onFilters({ q: q || undefined })} />
-          <TaskSelectButton on={massSelectOn} onToggle={toggleMassSelect} />
+          <TaskSelectButton on={massSelectOn} onToggle={() => toggleMassSelect(null)} />
           <TaskFilterPopover
             filters={filters}
             onChange={onFilters}
             buttonVariant="ghost"
-            group={{
-              value: grouping,
-              options: TEAM_GROUPINGS,
-              labels: TEAM_GROUPING_LABEL,
-              onChange: (next) => setGrouping(next as TeamGrouping),
-            }}
+            group={
+              needsYou
+                ? undefined
+                : {
+                    value: grouping,
+                    options: TEAM_GROUPINGS,
+                    labels: TEAM_GROUPING_LABEL,
+                    onChange: (next) => setGrouping(next as TeamGrouping),
+                  }
+            }
             onSaveView={saveView}
             clients={clients}
             projects={filterProjects}
+            people={people}
           />
           <SavedViewsControls
             views={source.views}
@@ -292,76 +277,53 @@ export function TeamTasksTab({
             saveButton={false}
             buttonVariant="ghost"
           />
-          <NewTaskWithProjectPicker align="end" teamId={teamId} projectId={filters.project}>
-            {(loading) => (
-              // Words where there is room; an icon with its name in a narrow panel.
-              <Button
-                type="button"
-                className={TASK_HEADER_NEW.normal.button}
-                aria-label="New task"
-                disabled={loading}
-              >
-                {loading ? <Loader2Icon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
-                <span className={TASK_HEADER_NEW.normal.word}>New task</span>
-              </Button>
-            )}
-          </NewTaskWithProjectPicker>
+          {newButton}
         </div>
         <PanelReopenButton side="right" label="Show the task" />
       </DashboardCardHeader>
       {below}
       <SaveViewDialog open={savingView} filters={filters} here={here} onClose={() => setSavingView(false)} />
-      <TaskRenameArea
-        readOnly={false}
-        className="flex min-h-0 flex-1 flex-col"
-        onPointerDown={(event) => {
-          if (event.button === 2) rightPress.current = pickedWordsUnder(event.target)
-        }}
-        onContextMenu={rightClick}
-      >
-        <TaskList
-          tasks={rows}
-          readOnly={busy}
-          onOpenTask={(task) => onOpenTask(task.id)}
-          openTaskId={openTaskId}
-          showProject
-          showAssignee
-          projectColumn={projectColumn}
-          groups={grouped?.groups}
-          groupsOf={grouped?.groupsOf}
-          onDrop={onDrop}
-          canMove={(from, to) => from !== to && grouping !== "none" && grouping !== "project" && canMoveInGroup(grouping, to)}
-          foldsKey={`${TEAM_TASK_FOLDS_KEY}-${grouping}`}
-          bulk={bulk}
-          selectedSlot={selectedSlot}
-          onDelete={(task) => setDeleting(task)}
-          canDelete={canDelete}
-          myUserId={myUserId}
-          addTask={grouped ? addUnder : undefined}
-          massSelect={{ on: massSelectOn, onToggle: toggleMassSelect, tick: tickOnStart }}
-          // The rows as the table shows them, sort and headings applied, so the first one opens on arrival.
-          onRows={onRows}
-          emptyText={filtered ? noMatch : "No tasks in the team's projects yet."}
-        />
+      <TaskRenameArea readOnly={false} className="flex min-h-0 flex-1 flex-col" {...rowMenu.area}>
+        {waiting ? (
+          <NeedsYou
+            {...tableProps}
+            attention={waiting}
+            filters={filters}
+            onClearFilters={clearFilters}
+            teamOf={() => teamId}
+            foldsKey={TEAM_NEEDS_YOU_FOLDS_KEY}
+          />
+        ) : needsYou ? (
+          needsYou.loaded.state === "error" ? (
+            <ErrorRow message={needsYou.loaded.message} onRetry={needsYou.retry} />
+          ) : (
+            <LoadingRow label="Loading what needs you…" />
+          )
+        ) : (
+          <TaskList
+            {...tableProps}
+            name="project-team-tasks"
+            tasks={rows}
+            readOnly={false}
+            busy={busy}
+            showProject
+            groups={grouped?.groups}
+            groupsOf={grouped?.groupsOf}
+            onDrop={onDrop}
+            canMove={(from, to) => from !== to && grouping !== "none" && grouping !== "project" && canMoveInGroup(grouping, to)}
+            foldsKey={`${TEAM_TASK_FOLDS_KEY}-${grouping}`}
+            addTask={grouped ? addUnder : undefined}
+            emptyText={
+              filtered ? (
+                <NoMatches words={filters.q ?? ""} noun="tasks" onClear={clearFilters} />
+              ) : (
+                "No tasks in the team's projects yet."
+              )
+            }
+          />
+        )}
       </TaskRenameArea>
-      {taskMenu ? (
-        <TaskRightClickMenu
-          at={taskMenu}
-          task={taskMenu.task}
-          today={today}
-          onClose={() => setTaskMenu(null)}
-          canDelete={canDelete(taskMenu.task)}
-          onDuplicate={() => void duplicate(taskMenu.task)}
-          onDelete={() => setDeleting(taskMenu.task)}
-          massSelect={{
-            on: massSelectOn,
-            onToggle: () => {
-              setTickOnStart(massSelectOn ? null : taskMenu.task.id)
-              setMassSelectOn(!massSelectOn)
-            },
-          }}
-        />
-      ) : null}
+      {rowMenu.drawn}
       {pointNew ? (
         <NewTaskWithProjectPicker
           key={`${pointNew.x}:${pointNew.y}`}
@@ -374,26 +336,13 @@ export function TeamTasksTab({
           {() => <PointAnchor x={pointNew.x} y={pointNew.y} />}
         </NewTaskWithProjectPicker>
       ) : null}
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => (open || busy ? undefined : setDeleting(null))}
-        title={DELETE_TASK_QUESTION}
-        description={deleting ? `"${deleting.title}". ${DELETE_TASK_DETAIL}` : DELETE_TASK_DETAIL}
-        confirmLabel="Delete task"
-        destructive
-        loading={busy}
-        onConfirm={() => (deleting ? void remove(deleting) : undefined)}
-      />
-      <ReasonDialog
-        open={Boolean(stuck)}
-        title="Why is it stuck?"
-        description={stuck ? `"${stuck.title}" moves to Stuck, and whoever handed it out is told.` : ""}
-        label="Reason"
-        confirmLabel="Mark Stuck"
-        busy={busy}
-        onClose={() => setStuck(null)}
-        onConfirm={async (reason) => (stuck ? changeStatus(stuck, "stuck", reason) : false)}
-      />
+      {stuck ? (
+        <ViewDropdown
+          label="Why is it stuck?"
+          onClose={() => setStuck(null)}
+          view={(dropdown) => <StuckView {...dropdown} task={stuck} change={changeOf(stuck.id)} />}
+        />
+      ) : null}
     </>
   )
 }

@@ -13,3 +13,19 @@ export function milestoneLine(milestone: MilestoneCounts) {
   const count = milestone.total ? `${milestone.done} of ${milestone.total} done` : "No tasks yet"
   return milestone.dueDate ? `${count}, ${dayLabel(milestone.dueDate)}` : `${count}, no date`
 }
+
+/** Where a milestone stands, most urgent first, which is how Status sorts. */
+export const MILESTONE_STANDINGS = ["overdue", "open", "empty", "done"] as const
+export type MilestoneStanding = (typeof MILESTONE_STANDINGS)[number]
+export const MILESTONE_STANDING_LABEL: Record<MilestoneStanding, string> = {
+  overdue: "Overdue",
+  open: "Open",
+  empty: "No tasks yet",
+  done: "Done",
+}
+
+export function milestoneStanding(milestone: MilestoneCounts, today = todayKey()): MilestoneStanding {
+  if (milestoneOverdue(milestone, today)) return "overdue"
+  if (milestone.total === 0) return "empty"
+  return milestone.done === milestone.total ? "done" : "open"
+}
