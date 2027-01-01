@@ -28,7 +28,8 @@ piece reaches every dashboard.
 | The New button and its questions | `NewRecord`, `NewText`, `NewChoice`, `NewQuestion` | `new-record.tsx` |
 | What can be done to a record | `useRecordWork`, `pageAction`, `publishAction`, `duplicateAction`, `moveActions`, `deleteAction` | `record-actions.tsx` |
 | Changes to many records | `list.ask`, `list.change`, `list.deleteMany` | `records-list.tsx` |
-| The open record | `RecordFrame`, `RecordDetails`, `PanelCard` | `crm/record-frame.tsx`, `shared/` |
+| The open record | `RecordFrame`, `RecordDetails`, `RecordGroup`, `PanelCard` | `crm/record-frame.tsx`, `shared/` |
+| The dot after its name | `status` on `RecordFrame`, `RecordNotice` | `shared/record-status.tsx` |
 | Its fields | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
 | Its buttons and ⋮ | `RecordFooter` | `shared/record-footer.tsx` |
 | A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `BoxCell`, `LinkCell`, `NoneCell` | `shared/table-cells.tsx` |

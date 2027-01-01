@@ -62,7 +62,9 @@ Files are in `src/components/shared/three-panel/`, unless the line says otherwis
 | New | `NewRecord`, `NewText`, `NewChoice`, `NewQuestion` | `new-record.tsx` |
 | What can be done to a record | `useRecordWork`, `pageAction`, `publishAction`, `duplicateAction`, `moveActions`, `deleteAction` | `record-actions.tsx` |
 | The open record | `RecordFrame`, `EmptyRecord` | `src/components/crm/record-frame.tsx` |
+| The dot after its name, and what needs a look | `status` on `RecordFrame`, `RecordNotice` | `shared/record-status.tsx` |
 | Its first card | `RecordDetails` | `shared/record-details.tsx` |
+| A card of related lines | `RecordGroup` | `shared/record-details.tsx` |
 | Its other cards | `PanelCard` | `shared/panel-card.tsx` |
 | Its lines | `PropertyRows` and its rows, `PropertyTextRow` | `shared/property-rows.tsx`, `property-text-row.tsx` |
 | Saving, and the line that says so | `useFormAutoSave`, `PropertySaveRow` | `src/lib/hooks/use-auto-save.ts`, `shared/property-rows.tsx` |
@@ -121,6 +123,12 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
   redirect links in this 3 dot dropdown"). What somebody sets up once is a row in its
   Settings tab (`settings`) and opens in the same box. Three or more that belong
   together, such as its plans, are a toggle there (`settingsToggles`).
+- **Each row in the ⋮ has an icon** and no arrow. One or two odd rows get no toggle over
+  them (Tyler, 31 Dec 2026: "1 or 2 off fields should not be in a toggle").
+- **A form in the ⋮ has the same toggles** (Tyler, 31 Dec 2026: "These should be toggles
+  with same ui"). Each part is a `MenuBand` with `form`, its one "i" beside the toggle's
+  name. `openWhen` opens a folded one that holds the box stopping the save. Duplicate and
+  Delete are icons in the footer. Directory's `featured-plans.tsx` is the one to copy.
 - **No block repeats a list:** no Needs you or Categories block, and no block of types (Tyler, 31 Dec
   2026: "We need to remove all the needs you block. That should be moved into a tab in
   the middle panel").
@@ -133,7 +141,8 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
 - **A bare address** opens the list and record last open. A browser that was never
   there gets the first list, not Overview.
 - **Every left panel has a cover photo** (Tyler, 7 Nov 2026: "both panel is missing
-  cover photo") and Lock blocks. The frame brings both.
+  cover photo") and Lock blocks. The frame brings both. In an app with several
+  dashboards, `coverEverywhere` puts "Use on every dashboard" under the pictures.
 - **A new "/" block** is a `BlockCard` with `SideRows` in it
   (`shared/notes/block-card.tsx`, `side-rows.tsx`): one line a row, no lines between
   rows, the figure in a grey pill, five rows and then "Show all 12". An app adds its
@@ -174,7 +183,8 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
 - **Three or more related lines are a card of their own** after Details (`RecordGroup`):
   Visit, Contact, Page.
 - **The dot after the name is its status** (`status` on `RecordFrame`), orange when
-  something needs a look. A click on it says why. No strip of words goes over Details.
+  something needs a look. A click on it says why. Say it with `RecordNotice` anywhere in
+  the record's body. No strip of words goes over Details.
 - **The other cards come in one order:** what the record holds or is linked to, then
   the site's own fields, then Views.
 - **It saves while you type.** There is no Save button. A line that can't be saved
