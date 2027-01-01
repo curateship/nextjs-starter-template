@@ -155,7 +155,7 @@ export async function newestPeopleForFeed(
 
 export type PeopleRow = { people: PublicPersonCard[]; total: number }
 
-/** A list of several roles is drawn the way Settings → Directory → People says (Part 20). */
+/** A list of several roles is drawn the way Cards in the left ⋮ of People says (Part 20). */
 export type StyledPeople = { people: PublicPersonCard[]; style: PersonCardStyle }
 
 /** How many people a listing's box and a category's row show before their link to everybody. */

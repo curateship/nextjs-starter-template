@@ -41,7 +41,7 @@ export type JobCloseReason = (typeof JOB_CLOSE_REASONS)[number]
 
 export const JOB_CLOSE_REASON_LABELS: Record<JobCloseReason, string> = {
   filled: "Filled",
-  expired: "Its 30 days ended",
+  expired: "Its last day passed",
   admin: "Closed by an admin",
 }
 

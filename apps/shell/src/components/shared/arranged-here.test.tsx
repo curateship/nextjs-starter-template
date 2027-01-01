@@ -11,7 +11,7 @@ const site = vi.hoisted(() => ({
 vi.mock("@/components/shell/shell-layout", () => ({ useOptionalShellRuntime: () => site }))
 
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
-import { ArrangedHereProvider, TableColumnsMenu, useTableColumns } from "@/components/shared/table-columns"
+import { ArrangedHereProvider, TableColumnsMenu, useTableColumns, withOtherColumns } from "@/components/shared/table-columns"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 /** A dashboard members use keeps its columns and footer buttons in the browser. Every other one saves them for the site. */
@@ -130,4 +130,10 @@ it("saves for the whole site on a dashboard that keeps nothing here", async () =
   await press("Hide Duplicate from the footer")
   expect(site.onConfigChange.mock.lastCall![0].styling.recordFooterButtons).toEqual({ trip: [] })
   expect(localStorage.length).toBe(0)
+})
+
+it("keeps the columns a tab leaves out where they stood, and hidden if they were", () => {
+  const saved = { order: ["type", "views", "ends"], hidden: ["views"] }
+  expect(withOtherColumns({ order: ["ends", "type"], hidden: [] }, saved, ["type", "ends"])).toEqual({ order: ["ends", "type", "views"], hidden: ["views"] })
+  expect(withOtherColumns({ order: ["ends", "type"], hidden: ["type"] }, undefined, ["type", "ends"])).toEqual({ order: ["ends", "type"], hidden: ["type"] })
 })

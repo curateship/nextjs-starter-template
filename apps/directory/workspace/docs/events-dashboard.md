@@ -56,8 +56,8 @@ has been in the ⋮ after the Events tabs since 31 Dec 2026:
 - **Fields:** the site's own event fields, the sections of them in the order they sit on
   an event's page (task events/07; Tyler, 19 Nov 2026: "Own row on Events").
   `events.md` says what the fields do.
-- **Event submissions stays where it was,** at `/admin/event-submissions`.
-  Tyler left "Suggested events" out of the rows.
+- **Needs you** is a tab on Events, with the events people suggested. Approve and Reject are
+  on the right (`events.md`, "Suggested events").
 
 ## The event on the right
 

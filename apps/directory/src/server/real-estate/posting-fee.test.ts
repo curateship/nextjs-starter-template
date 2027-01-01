@@ -16,7 +16,7 @@ import {
   settleOpenCheckout,
   startPostingCheckout,
 } from "@/server/real-estate/posting-fee"
-import { endRealEstate, markRealEstateEnded } from "@/server/real-estate/real-estate"
+import { endRealEstate, markRealEstateEnded, updateRealEstate } from "@/server/real-estate/real-estate"
 import { saveRealEstateSettings } from "@/server/real-estate/settings"
 import {
   agentSend,
@@ -235,6 +235,58 @@ describe("keeping a paid property up", () => {
     expect(told.sent[0]!.subject).toContain("stays up until")
     // The link was for the old end date, so it is used up.
     expect(await readKeepLink(alpha.id, p, t, database, day(88))).toEqual({ state: "used" })
+  })
+
+  it("gives the days even when an admin moved the end while the poster was paying, and gives them once", async () => {
+    const { database, alpha } = world
+    const id = await approvedUnpaid()
+    const stripe = fakeStripe()
+    stripe.pay(stripe.at(payUrl(await checkout(id, stripe))))
+    await confirmPostingPayment(alpha.id, "cs_test_1", { database, client: stripe.client, at: day(1) })
+    const keepPage = async (at: Date) => {
+      const answer = await startPostingCheckout(alpha, id, "keep", { email: "", cancelUrl: "" }, { database, client: stripe.client, at })
+      const session = stripe.at(payUrl(answer))
+      return Object.assign(session, { created: at.getTime() / 1000 })
+    }
+    const ends = async () => (await propertyRow(database, id))!.endsAt!
+    const paying = await keepPage(day(86))
+    // A bank payment: the page is finished with and the money is still on its way, so it can't be closed.
+    Object.assign(paying, { status: "complete" })
+
+    vi.useFakeTimers({ now: day(86), toFake: ["Date"] })
+    const moved = new Date(day(100))
+    await updateRealEstate(alpha.id, id, { endsOn: moved.toISOString().slice(0, 10) }, database, { client: stripe.client })
+    vi.useRealTimers()
+    const before = await ends()
+    expect(before.getTime()).toBeGreaterThan(day(91).getTime())
+
+    stripe.pay(paying)
+    await activatePostingSession(paying, { database, at: day(87) })
+    expect((await ends()).getTime()).toBe(before.getTime() + 90 * DAY_MS)
+    await activatePostingSession(paying, { database, at: day(88) })
+    expect((await ends()).getTime()).toBe(before.getTime() + 90 * DAY_MS)
+
+    // Another stretch is paid for, and then Stripe says the first one again.
+    const next = stripe.pay(await keepPage(day(150)))
+    await activatePostingSession(next, { database, at: day(150) })
+    expect(await activatePostingSession(paying, { database, at: day(151) })).toEqual({ outcome: "refused" })
+    expect((await ends()).getTime()).toBe(before.getTime() + 180 * DAY_MS)
+  })
+
+  it("closes the open payment page when an admin moves the end, and never takes paid days away", async () => {
+    const { database, alpha } = world
+    const id = await approvedUnpaid()
+    const stripe = fakeStripe()
+    stripe.pay(stripe.at(payUrl(await checkout(id, stripe))))
+    await confirmPostingPayment(alpha.id, "cs_test_1", { database, client: stripe.client, at: day(1) })
+    const answer = await startPostingCheckout(alpha, id, "keep", { email: "", cancelUrl: "" }, { database, client: stripe.client, at: day(86) })
+    const move = (to: Date) =>
+      updateRealEstate(alpha.id, id, { endsOn: to.toISOString().slice(0, 10) }, database, { client: stripe.client })
+    vi.useFakeTimers({ now: day(86), toFake: ["Date"] })
+    await expect(move(day(88))).rejects.toThrow("paid for")
+    await move(day(100))
+    vi.useRealTimers()
+    expect(stripe.at(payUrl(answer)).status).toBe("expired")
   })
 
   it("has its payment page closed when the property is sold, taken down or deleted before it is paid", async () => {

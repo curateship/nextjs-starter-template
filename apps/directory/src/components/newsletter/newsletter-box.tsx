@@ -26,7 +26,7 @@ export const usePageHasBox = () => React.useSyncExternalStore(listen, () => onPa
  * The box that joins a site's newsletter (task posts/01, Part 17). One box for
  * every place that has one, so the site never has two sign-up systems:
  * `src/server/newsletter/sign-ups.ts` is the other half. What it says is in
- * Settings → Newsletters (task newsletters/01, Parts 54 to 56).
+ * Sign-up boxes, in the left ⋮ of Newsletters (task newsletters/01, Parts 54 to 56).
  *
  * Nobody joins by typing. They are sent a message and join by the link in it,
  * and the box answers the same whether or not the address was on the list.

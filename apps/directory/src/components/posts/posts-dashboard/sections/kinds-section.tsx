@@ -12,6 +12,7 @@ import {
   savePostKind,
   savePostKindOrder,
 } from "@/lib/api/posts/setup"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import type { PostKind } from "@/lib/posts/post-kinds"
 import { MAX_POST_KIND_NAME } from "@/lib/posts/post-limits"
 
@@ -27,7 +28,7 @@ const TYPES: SiteTypes<PostKind> = {
     label: "Posts",
     icon: FileTextIcon,
     of: (type) => type.postCount,
-    link: (type) => ({ to: "/admin/posts", search: { kind: type.id } }),
+    link: (type) => ({ to: "/admin/posts", search: { tab: ALL_TAB, kind: type.id } }),
   },
   page: {
     under: "/posts/kind/",

@@ -15,8 +15,10 @@ import {
   findJob,
   getJobRecord,
   jobDeleteImpact,
+  jobFilterCounts,
   jobTabCounts,
   listJobs,
+  matchingJobIds,
   publishJob,
   setJobsKind,
   updateJob,
@@ -115,6 +117,18 @@ describe("a job from the dashboard", () => {
       closedAt: new Date(AT.getTime() + 30 * DAY_MS),
     })
     expect((await jobTabCounts(alpha.id, {}, database)).closed).toBe(1)
+  })
+
+  it("closes at the end of the day an admin picks, and only for a day after today", async () => {
+    const { database, alpha } = world
+    const { id } = await createJob(alpha.id, { title: "Host", listingId: null, placeName: "Cafe" }, by(), database)
+    await expect(updateJob(alpha.id, id, { closesOn: "2099-01-14" }, database)).rejects.toThrow("isn't open")
+    await updateJob(alpha.id, id, { payFromCents: 2000 }, database)
+    await publishJob(alpha.id, id, world.admin.id, database, new Date())
+    await expect(updateJob(alpha.id, id, { closesOn: "2020-01-14" }, database)).rejects.toThrow("after today")
+    await updateJob(alpha.id, id, { closesOn: "2099-01-14" }, database)
+    // 23:59 in Toronto, which is the site's clock until somebody changes it.
+    expect((await jobRow(database, id))!.closesAt).toEqual(new Date("2099-01-15T04:59:00Z"))
   })
 
   it("counts every tab by what the search and the type leave", async () => {
@@ -217,5 +231,20 @@ describe("a listing's jobs", () => {
     await updateJob(alpha.id, id, lineCook(), database)
     await saveListingAsAdmin(alpha.id, harbour.id, { status: "closed" }, admin.id, database)
     await expect(publishJob(alpha.id, id, admin.id, database, AT)).rejects.toThrow(/closed/)
+  })
+})
+
+describe("Select and Filter over every page", () => {
+  it("ticks this tab's jobs, and counts each type", async () => {
+    const { database, alpha, beta } = world
+    const cook = (await createJobKind(alpha.id, { name: "Cook", color: "red" }, database)).id
+    const [line, prep] = [await openJob(world, { title: "Line cook" }), await openJob(world, { title: "Prep cook" })]
+    await openJob(world, { title: "Away" }, AT, beta.id)
+    await createJob(alpha.id, { title: "Draft cook", listingId: null, placeName: "Cafe" }, by(), database)
+    await setJobsKind(alpha.id, [line], cook, database)
+    const tab = "open" as const
+    expect((await matchingJobIds(alpha.id, { tab }, database)).sort()).toEqual([line, prep].sort())
+    expect(await matchingJobIds(alpha.id, { tab, kindId: cook }, database)).toEqual([line])
+    expect(await jobFilterCounts(alpha.id, { tab }, database)).toEqual({ kind: { [cook]: 1, "": 1 } })
   })
 })

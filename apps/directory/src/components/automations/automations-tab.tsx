@@ -471,10 +471,10 @@ export function AutomationsTab({
     // No 20rem floor on the name, so the table fits a phone: the name gives
     // way, cut short with "…", and the columns after it drop out first.
     { key: "name", label: "Name", column: "main", className: "!min-w-0" },
-    { key: "live", label: "Live", column: "meta" },
-    { key: "steps", label: "Steps", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-    { key: "nextRun", label: "Next run", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-    { key: "updated", label: "Updated", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
+    { key: "live", label: "Live", column: "meta", width: 235 },
+    { key: "steps", label: "Steps", column: "meta", width: 160, grows: true },
+    { key: "nextRun", label: "Next run", column: "meta", width: 160 },
+    { key: "updated", label: "Updated", column: "meta", width: 110 },
   ]
 
   const middle = (
@@ -541,6 +541,7 @@ export function AutomationsTab({
       <CrmTable<AutomationSort>
         name="automations"
         listKey={`${q}|${sort}|${direction}`}
+        usualSort={{ sort: "updated", direction: "desc" }}
         onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
         columns={columns}
         sort={sort}
@@ -609,15 +610,15 @@ export function AutomationsTab({
                 onAction={(action) => handleFlowControl(automation, action)}
               />
             </TableCell>
-            <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="block max-w-72 truncate text-muted-foreground">{automation.summary}</span>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="whitespace-nowrap">
                 {automation.next_run_at ? formatDateTime(automation.next_run_at) : "None"}
               </span>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="whitespace-nowrap">{formatInboxTime(automation.updated_at)}</span>
             </TableCell>
           </CrmTableRow>

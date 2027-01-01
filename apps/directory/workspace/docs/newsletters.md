@@ -67,8 +67,8 @@ He chose "Shared underneath".
 
 - **The site needs its own Newsletter from address and Resend key** in Settings →
   Email (`docs/shell/contacts-and-sending.md` in the repo).
-- **It needs a business name and a mailing address** in Settings → Newsletters →
-  Who is writing. Review and send stays shut without them.
+- **It needs a business name and a mailing address** under Who is writing, in the
+  left ⋮. Review and send stays shut without them.
 
 ## What Canada's anti-spam law asks
 

@@ -32,7 +32,8 @@ piece reaches every dashboard.
 | The dot after its name | `status` on `RecordFrame`, `RecordNotice` | `shared/record-status.tsx` |
 | Its fields | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
 | Its buttons and ⋮ | `RecordFooter` | `shared/record-footer.tsx` |
-| A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `BoxCell`, `LinkCell`, `NoneCell` | `shared/table-cells.tsx` |
+| A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `FormCell`, `BoxCell`, `LinkCell`, `NoneCell`, `MissingCell` | `shared/table-cells.tsx` |
+| A setting in the left ⋮ | `MenuSwitchRow`, `MenuChoiceRow`, `MenuBoxRow`, `MenuActionRow`, `SettingView` | `shared/notes/menu-views.tsx`, `setting-view.tsx` |
 | Things sent in that wait for an answer | `useRequests`, `RequestsList`, `RequestRecord` | `requests-list.tsx` |
 | The note that goes with an answer | `useKeptNotes`, `NoteBackCard`, `answerActions` | `request-answer.tsx` |
 | Somebody who used a form on the site | `VisitorRecord`, `emailAction` | `visitor-record.tsx`, `email-them.tsx` |
@@ -52,6 +53,10 @@ piece reaches every dashboard.
   any toggle of its own (`settingsToggles`), and Lock blocks at the foot. Widgets, always
   the last tab, holds Overview's layout. A dashboard's own `tabs` go between the two.
 - **Each row has an icon.** `icon` can't be left out of a menu row.
+- **A setting's row says its answer** beside its name. On or off flips right there, one short
+  box drops under the row, and several boxes about one thing open a view (`SettingView`).
+- **`?setting=` in the address opens one row,** through `MenuViewsContext`. An app's page that left
+  Settings forwards there with `settings.moved` in its `options.ts`.
 - **A form in it has the same toggles.** `MenuBand` with `form` gives boxes more room than
   rows need, and `openWhen` opens a folded one that holds a wrong box.
 - **Nothing in it leaves it** (Tyler, 31 Dec 2026: "Never put direct redirect links in this
@@ -121,6 +126,10 @@ piece reaches every dashboard.
   the dashboard keeps the folds itself and passes them (`folds`). It then hands
   `useRecordsList` the rows in sight (`shownIds`, from `shownRowIds`), so a folded row
   is never the one that opens first. A list with `repeats` tells `shownRowIds` so too.
+  `useRememberedFolds` (`lib/hooks/use-remembered-folds.ts`) keeps them in the browser.
+- **A column that holds a value** is given `change` or a cell of its own, and `why` for a row
+  whose value can't change. `narrow` marks the one that stands under the name on a phone.
+- **The line under a name** goes while the column that says the same shows (`lineFor`).
 - **Something beside the table** (`around`), such as the month over Dating's dates. It is
   handed the table and draws it, so a handle between the two can be dragged.
 

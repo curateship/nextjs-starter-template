@@ -1,5 +1,7 @@
 import { BadgeCheckIcon } from "lucide-react"
 
+import { useSiteSettings } from "@/components/directory/dashboard-settings/site-settings"
+import { SettingLink } from "@/components/directory/setting-link"
 import { claimStanding } from "@/components/directory/listings-dashboard/records/claim-record"
 import { RequestSection } from "@/components/directory/listings-dashboard/request-section"
 import type { SectionProps } from "@/components/directory/listings-dashboard/section-parts"
@@ -8,6 +10,7 @@ import { type ClaimsPage, decideClaim, getClaimErrorMessage } from "@/lib/api/di
 
 /** Claims: people saying a listing is theirs. */
 export function ClaimsSection({ data, ...section }: SectionProps<ClaimsPage>) {
+  const settings = useSiteSettings()
   return (
     <RequestSection
       section={section}
@@ -30,7 +33,7 @@ export function ClaimsSection({ data, ...section }: SectionProps<ClaimsPage>) {
           key: "domain",
           label: "Email domain",
           sortable: false,
-          className: "hidden md:hidden @2xl:table-cell",
+          width: 140,
           cell: (row) => (row.emailDomainMatches ? "Same as the website" : "Another one"),
         },
       ]}
@@ -42,7 +45,15 @@ export function ClaimsSection({ data, ...section }: SectionProps<ClaimsPage>) {
         },
       ]}
       describeError={getClaimErrorMessage}
-      nothing="Nothing is waiting. Claims appear here once somebody proves their email address."
+      nothing={
+        settings.data?.directory.claimsEnabled === false ? (
+          <>
+            Claims are off, so nobody can ask for a listing. <SettingLink setting="claims">Turn them on</SettingLink>
+          </>
+        ) : (
+          "Nothing is waiting. Claims appear here once somebody proves their email address."
+        )
+      }
     />
   )
 }

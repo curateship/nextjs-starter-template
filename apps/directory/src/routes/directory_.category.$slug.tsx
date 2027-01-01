@@ -160,7 +160,7 @@ function CategoryRoute() {
   }
 
   // Under the places, or above them with only three, so the places stay in
-  // sight. One choice for the site, in Settings → Directory.
+  // sight. One choice for the site, Posts on top in the left ⋮ of Posts.
   const shownPosts = postSettings.abovePlaces ? posts.slice(0, POSTS_ABOVE_PLACES) : posts
   const filedPosts = shownPosts.length ? (
     <section className="grid gap-2 md:gap-3" aria-labelledby="posts">

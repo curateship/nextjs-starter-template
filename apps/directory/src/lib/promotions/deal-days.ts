@@ -86,10 +86,11 @@ export function dealCardDaysText(
   return days.endDate === today ? "Today only" : `Until ${shortDay(days.endDate)}`
 }
 
-/** A row in Admin → Promotions: "Oct 3, 2026 to Oct 12, 2026", or "From Oct 3, 2026". */
+/** A deal's days in the dashboards: "Oct 3 to Oct 12, 2026", or "From Oct 3, 2026". The first day says its year only when it is another one. */
 export function dealAdminDaysText(days: DealDays): string {
   const start = MEDIUM_DAY.format(asPrintable(days.startDate))
   if (!days.endDate) return `From ${start}`
   if (days.endDate === days.startDate) return start
-  return `${start} to ${MEDIUM_DAY.format(asPrintable(days.endDate))}`
+  const sameYear = days.startDate.slice(0, 4) === days.endDate.slice(0, 4)
+  return `${sameYear ? start.replace(/, \d+$/, "") : start} to ${MEDIUM_DAY.format(asPrintable(days.endDate))}`
 }

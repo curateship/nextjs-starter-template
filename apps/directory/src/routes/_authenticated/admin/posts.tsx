@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { loadPostsSection } from "@/components/posts/posts-dashboard/load-section"
 import { PostsDashboard } from "@/components/posts/posts-dashboard/posts-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/admin/posts")({
   validateSearch: readPostsDashboardSearch,
   // Everything except `open`: a record loads itself, so opening one never
   // reads the list underneath again.
-  loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
+  loaderDeps: ({ search: { open: _open, setting: _setting, ...rest } }) => rest,
   loader: ({ deps }) => loadPostsSection(deps),
   head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Posts", POSTS_SECTION_LABELS[postsSectionOf(match.search)], matches)] }),
   component: AdminPostsRoute,
@@ -40,5 +41,9 @@ export const Route = createFileRoute("/_authenticated/admin/posts")({
 })
 
 function AdminPostsRoute() {
-  return <PostsDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+  return (
+    <SiteSettingsProvider>
+      <PostsDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+    </SiteSettingsProvider>
+  )
 }

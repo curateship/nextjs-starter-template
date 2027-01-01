@@ -9,39 +9,14 @@ import {
   MORTGAGE_RATE_MIN_BPS,
   type RealEstateSettings,
 } from "@/lib/real-estate/real-estate-settings"
-import { listListingTypes } from "@/server/directory/listing-types"
-import { adminGet, adminPost } from "@/server/guards"
-import { paymentsReady, readRealEstateSettings, saveRealEstateSettings } from "@/server/real-estate/settings"
+import { adminPost } from "@/server/guards"
+import { saveRealEstateSettings } from "@/server/real-estate/settings"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 /**
- * Settings → Directory → Real estate (task real-estate/01, Parts 10 and 12).
+ * Properties from owners, in the left ⋮ of Real estate (task real-estate/01, Parts 10 and 12).
  * Admin-only, and for the site the admin has open, read on the server.
  */
-
-export type RealEstateSettingsForm = {
-  settings: RealEstateSettings
-  /** The site's own listing Types, to tick. */
-  types: { id: string; name: string }[]
-  /** Whether Stripe keys are saved, so a price can actually be charged. */
-  paymentsReady: boolean
-}
-
-const loadFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .handler(async ({ context }): Promise<RealEstateSettingsForm> => {
-    const site = await workspaceIdForRequest(context.user.id)
-    const [settings, types, ready] = await Promise.all([
-      readRealEstateSettings(site),
-      listListingTypes(site),
-      paymentsReady(),
-    ])
-    return { settings, types: types.map((type) => ({ id: type.id, name: type.name })), paymentsReady: ready }
-  })
-
-export function loadRealEstateSettings() {
-  return loadFn()
-}
 
 const fee = z.number().int().min(FEE_MIN_CENTS).max(FEE_MAX_CENTS).nullable()
 

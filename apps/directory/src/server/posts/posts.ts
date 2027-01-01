@@ -17,10 +17,11 @@ import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import {
   categoryIdsFor,
-  categoryNamesFor,
+  categoriesFor,
   deleteCategoryRowsFor,
 } from "@/server/directory/content-categories"
 import { listCustomSections } from "@/server/directory/custom-sections"
+import { filledIn } from "@/server/directory/custom-sections"
 import { forgetAddressesOf, releaseAddress } from "@/server/directory/old-addresses"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { categoryRelationships, directoryListings } from "@/server/directory/schema"
@@ -77,6 +78,7 @@ export type PostSummary = FeaturedDates & {
   kind: { id: string; name: string; color: ListingTypeColor } | null
   series: { id: string; title: string } | null
   categories: string[]
+  categoryIds: string[]
   publishedAt: Date | null
   /** On a published post, the last Update readers were told about, or null. On a draft, the last time it was worked on. */
   updated: Date | null
@@ -130,9 +132,11 @@ export type PostListOptions = {
   /** Posts readers see under it, not ones waiting to join it. */
   categoryId?: string
   seriesId?: string
+  /** Only the ones with something under this section of custom fields. */
+  filled?: string
   /** Only these posts, such as the ones that need work. With no sort asked for, they stay in this order. */
   only?: string[]
-  /** The posts that need an admin, in order: what the Status heading sorts by. The rest come after them. */
+  /** The posts that need an admin, in order: what the Missing heading sorts by. The rest come after them. */
   needing?: string[]
   sort?: PostSortColumn
   direction?: "asc" | "desc"
@@ -152,6 +156,7 @@ function postFilters(workspaceId: string, options: PostListOptions, database: Cu
     options.stage ? atStage(options.stage) : undefined,
     options.kindId ? eq(sitePosts.kindId, options.kindId) : undefined,
     options.seriesId ? eq(sitePosts.seriesId, options.seriesId) : undefined,
+    options.filled ? filledIn(sitePosts.customValues, options.filled) : undefined,
     options.only ? (options.only.length ? inArray(sitePosts.id, options.only) : sql`false`) : undefined,
     options.categoryId
       ? inArray(
@@ -199,7 +204,7 @@ export async function listPosts(
   const needing = options.needing ?? []
   const column = {
     title: sql`lower(${typedTitle})`,
-    status: sql`coalesce(${placeIn(needing)}, ${needing.length + 1}::int)`,
+    missing: sql`coalesce(${placeIn(needing)}, ${needing.length + 1}::int)`,
     kind: sql`lower(${postKinds.name})`,
     published: sql`${sitePosts.publishedAt}`,
     views: sql`${views}`,
@@ -250,7 +255,7 @@ export async function listPosts(
       .where(where),
   ])
 
-  const names = await categoryNamesFor(
+  const filed = await categoriesFor(
     workspaceId,
     POST_CONTENT_TYPE,
     found.map((row) => row.id),
@@ -264,10 +269,45 @@ export async function listPosts(
       waiting: Boolean(row.waiting),
       kind: kindId && kindName !== null ? { id: kindId, name: kindName, color: readListingTypeColor(kindColor) } : null,
       series: seriesId && seriesTitle !== null ? { id: seriesId, title: seriesTitle } : null,
-      categories: names.get(row.id) ?? [],
+      categories: (filed.get(row.id) ?? []).map((category) => category.name),
+      categoryIds: (filed.get(row.id) ?? []).map((category) => category.id),
     })),
     total: countRow?.total ?? 0,
   }
+}
+
+/** Every post these find, over all the pages, for Select. */
+export async function matchingPostIds(workspaceId: string, options: PostListOptions, database: CustomShellDb = db): Promise<string[]> {
+  const rows = await database.select({ id: sitePosts.id }).from(sitePosts).where(postFilters(workspaceId, options, database))
+  return rows.map((row) => row.id)
+}
+
+/** How many posts each of Filter's Type, Category and Series choices would leave, with the other filters kept on. */
+export async function postFilterCounts(
+  workspaceId: string,
+  options: PostListOptions,
+  database: CustomShellDb = db
+): Promise<Record<"kind" | "category" | "series", Record<string, number>>> {
+  const but = (off: PostListOptions) => postFilters(workspaceId, { ...options, ...off }, database)
+  const named = (rows: { id: string | null; total: number }[]) => Object.fromEntries(rows.map((row) => [row.id ?? "", row.total]))
+  const total = sql<number>`count(*)`.mapWith(Number)
+  const [kinds, filed, series] = await Promise.all([
+    database.select({ id: sitePosts.kindId, total }).from(sitePosts).where(but({ kindId: undefined })).groupBy(sitePosts.kindId),
+    database
+      .select({ id: categoryRelationships.categoryId, total })
+      .from(categoryRelationships)
+      .innerJoin(sitePosts, eq(sitePosts.id, categoryRelationships.contentId))
+      .where(
+        and(
+          but({ categoryId: undefined }),
+          eq(categoryRelationships.workspaceId, workspaceId),
+          eq(categoryRelationships.contentType, POST_CONTENT_TYPE)
+        )
+      )
+      .groupBy(categoryRelationships.categoryId),
+    database.select({ id: sitePosts.seriesId, total }).from(sitePosts).where(but({ seriesId: undefined })).groupBy(sitePosts.seriesId),
+  ])
+  return { kind: named(kinds), category: named(filed), series: named(series) }
 }
 
 /** How many posts are at each stage, for the tabs. */

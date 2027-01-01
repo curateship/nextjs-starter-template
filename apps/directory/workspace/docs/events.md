@@ -6,8 +6,8 @@ published event has its own page at `/events/<address>`.
 ## Rules Tyler set
 
 - **Every site starts on Toronto time.** Chosen on 23 Sep 2026. Old sites and
-  new ones both get `America/Toronto` until an admin changes it in
-  Settings → Directory → Events and deals pages.
+  new ones both get `America/Toronto` until an admin changes Time
+  zone, in the left ⋮ of Events.
 - **The end time is optional.** With no end time, the page shows only the start
   time, and the event counts as over once its day is over in the site's time
   zone.
@@ -204,7 +204,7 @@ published event has its own page at `/events/<address>`.
 
 ## Duplicating an event
 
-Each row in Admin → Events has a Duplicate button before the cog. It is for an
+Each row in Admin → Events has a Duplicate button, shown when the row is pointed at. It is for an
 event that happens again on no fixed pattern, like a trivia night most
 Thursdays. An event on a fixed pattern is a repeating event instead.
 
@@ -450,20 +450,18 @@ On a phone that opens the maps app, ready for walking directions.
 - **No map is still a working page.** The place is written out above where the
   map would be, and Directions works from the name and address instead of a
   pin.
-- **Which keys:** both are in Settings → Directory. The lookup uses "Google
-  Maps API key" on the Search by town or postal code card, and drawing the map uses "Map
-  display key" on the Map view card. They are the same two keys the
-  directory's place search and map use. With no display key there is no map,
+- **Which keys:** both are in Listings' left ⋮. The lookup uses the one under
+  Search by town, and drawing the map uses the one under Map. They are the same two keys the
+  directory's place search and map use. With no key under Map there is no map,
   only Directions.
 - **A key saves itself** when its box is left or Enter is pressed, the way
-  every secret box in Settings does (the shell's `SecretKeyField`). A saved
+  every secret box does (the shell's `SecretKeyField`). A saved
   key shows as dots, with "Set ••••abcd" beside its label. There is no Save
   key button.
 - **The record says where it stands.** Under a typed street address, the event
   record says "On the map on the event page", "Google could not find this
-  address…", "The address is looked up for the map when it saves" or "No map:
-  this site has no Google Maps API key under Search by town or postal code in
-  Settings → Directory."
+  address…", "The address is looked up for the map when it saves" or "No map yet: this
+  site has no key for search by town. Add the key", which opens that row.
 - **Directions hides once the event is over,** with "Add to calendar". The map
   stays, as a record of where it was.
 - **A deleted listing** leaves its pin on the event with its address, so the
@@ -1010,10 +1008,8 @@ them. Tapping "Today" after that gives tonight's events within 10 km.
 - **An odd address shows the page.** A point that is not a real latitude and
   longitude drops the filter. A distance the picker does not offer, like
   `radius=7`, is read as 10 km.
-- **Place search needs the site's key.** "Search place" uses "Google Maps API
-  key" under Search by town or postal code, on the Directory page card in
-  Settings → Directory, the same key the
-  directory uses. Without it the page says "Place search is not available on
+- **Place search needs the site's key.** "Search place" uses the key
+  under Search by town, in Listings' left ⋮, the same one the directory uses. Without it the page says "Place search is not available on
   this site yet. Use your location instead." "Use my location" works either
   way.
 - **Where it lives:** the address in `readEventNear` and `eventNearText` in
@@ -1067,8 +1063,8 @@ then Map.
 - **Events with no place on the map** are not drawn, and the line under the
   map counts them: "3 events have no place on the map." A place is on the map
   when it is a listing with a pin, or a typed address Google found.
-- **No key, no map.** A site with no Map display key in Settings → Directory
-  has no Map beside List and Month. An old link to `/events?view=map` still
+- **No key, no map.** A site with no key under Map, in Listings' left ⋮, has
+  no Map beside List and Month. An old link to `/events?view=map` still
   opens and says "This site has no map set up yet. Switch back to the list to
   see every event."
 - **The same map as the directory's.** The map is `PinMap` in
@@ -1391,13 +1387,12 @@ Calendar or Outlook". The builders live in `src/lib/events/calendar-file.ts`.
 ## Suggested events
 
 Anybody can suggest an event at `/add-event`, like a band that used to email
-the site owner about every gig. The suggestion waits in Admin → Event
-suggestions, at `/admin/event-submissions`, until an admin says yes or no.
+the site owner about every gig. The suggestion waits in Events, on the Needs
+you tab, until an admin says yes or no.
 Yes makes a draft event. The person is emailed either way.
 
-The queue has no sidebar link of its own, the same rule as Events. Add it to
-the sidebar in Settings, or open it from the link in the email admins get
-about each new suggestion.
+The email admins get about each new suggestion links to it there. The old
+address, `/admin/event-submissions`, opens the same tab.
 
 ### The form
 
@@ -1490,32 +1485,26 @@ about each new suggestion.
 
 ### The queue
 
-- **Three tabs:** Waiting, which it opens on and which shows how many are
-  waiting, Approved and Rejected, with a search over the event's name, the
-  email, the person's name and the place, so an owner's events are found by
-  their listing's name. The tab, the search and an open suggestion all
-  live in the address.
-- **No selection column,** the same as Listing submissions: approving in bulk
-  would make events nobody read.
-- **The window** shows everything that was sent, the photo included, and a
-  note back. Waiting ones end with Cancel, Reject and "Approve as a draft", or
-  "Approve and publish" for a listing owner's. Reject asks first, because it
-  emails the sender at once. Decided ones open read-only
-  with Done, the note that was sent, and "Open the event" for an approved one.
-  The row's calendar button does the same; a row's buttons are icons with
-  names, like every other dashboard row.
-- **The page is called Event suggestions** everywhere, the Events overview's
-  link included, which said "Event submissions" until 24 Nov 2026.
-- **A listing owner's event** is marked "From the owner" on its row, with the
-  listing under its name, and the window says who sent it and that approving
+- **The Needs you tab of Events** lists what waits, the longest wait first. Status in
+  Filter shows the approved and rejected ones. Search finds the event's name, the email,
+  the person's name and the place, so an owner's events are found by their listing's name.
+  The tab, the search and an open suggestion all live in the address.
+- **No Select,** the same as Listings' Needs you: approving in bulk would make events
+  nobody read.
+- **A click opens it on the right** with everything that was sent, the photo included, and
+  a box for a note back. The footer has Reject and "Approve as a draft", or "Approve and
+  publish" for a listing owner's. Reject asks first, because it emails the sender at once. An
+  answered one shows the note that was sent and has Event, which opens the event it
+  became.
+- **It was a page of its own, Event suggestions,** until 1 Jan 2027.
+- **A listing owner's event** says "From an owner" under What, and the record on the right says who sent it and that approving
   publishes it. "Events from a listing's owner" below covers them.
 - **Already on the site?** A waiting suggestion with the same name as an
   event the site already has on the same day, capitals and spacing aside, is
-  marked "Already on the site?" on its row. Its window opens with a card
-  saying so and a link to that event. It is a warning: approving still works.
+  named in its record, with a link to that event. It is a warning: approving still works.
   It is the same rule the AI step uses to skip a duplicate, in
   `src/lib/events/same-event.ts`, and it covers owners' events too.
-- **A change from an owner** is marked "Change from the owner". Its window
+- **A change from an owner** says "Change" under What. Its record
   starts with "Before and after": each field the owner changed, what the event
   says now struck through, and what they asked for under it. "Approve the
   change" writes it onto the event and its dates still to come, which stay published; Reject keeps the
@@ -1523,10 +1512,10 @@ about each new suggestion.
 - **Approving changes only what the owner changed** since they last sent it,
   never everything their window held. The title goes by itself, the day and
   times go together, and the photo goes by itself. A new description replaces
-  the summary and the whole write-up, and the window says so. So a change of
+  the summary and the whole write-up, and the record says so. So a change of
   time alone leaves the write-up an admin wrote word for word, and a change of
   words alone leaves a day the admin has since moved. When nothing differs the
-  window says approving leaves the event as it is.
+  record says approving leaves the event as it is.
 
 ### Approving and rejecting
 
@@ -1669,9 +1658,8 @@ They go into the same queue, and every one is read by an admin.
   written down in `src/app/open-endpoints.ts`.
 - **The screens:** `src/routes/add-event.tsx` with
   `src/components/events/public/event-submission-form.tsx`, and
-  `src/routes/_authenticated/admin/event-submissions.tsx` with
-  `src/components/events/event-submissions-dashboard.tsx` and
-  `event-submission-dialog.tsx`.
+  `sections/needs-section.tsx` and `suggestion-record.tsx` in
+  `src/components/events/events-dashboard/`.
 - **Not built:** a member of the public cannot change or withdraw a
   suggestion after sending it, and has no account, as task 16 said; a
   listing's owner can. A site deleted with suggestions still waiting leaves

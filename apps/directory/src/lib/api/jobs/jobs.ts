@@ -2,11 +2,13 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { bulkIdsInput } from "@/lib/api/bulk-change-input"
+import { ALL_TAB, filledInput, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
 import { type VisitorSort, visitorSortInput } from "@/lib/directory/visitor-sort"
 import { STAGES } from "@/lib/jobs/application-fields"
 import { JOB_PLACE_ADDRESS_MAX, JOB_PLACE_NAME_MAX, JOB_REVIEW_NOTE_MAX, JOB_TITLE_MAX } from "@/lib/jobs/job-fields"
+import { isValidDateString } from "@/lib/events/calendar-grid"
 import { jobDetailsShape } from "@/lib/jobs/job-input"
 import { JOB_SORT_COLUMNS, JOB_TABS, type JobSortColumn, type JobTab } from "@/lib/jobs/job-sort"
 import { listCustomSections } from "@/server/directory/custom-sections"
@@ -27,7 +29,9 @@ import {
   getJobRecord,
   jobDeleteImpact,
   jobTabCounts,
+  jobFilterCounts,
   listJobs,
+  matchingJobIds,
   publishJob,
   setJobsKind,
   updateJob,
@@ -72,8 +76,9 @@ const loadJobsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(
     z.object({
-      tab: z.enum(JOB_TABS),
+      tab: z.enum([...JOB_TABS, ALL_TAB]),
       kindId: idInput.optional(),
+      filled: filledInput,
       sort: z.enum(JOB_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
       days: viewRangeInput,
@@ -84,11 +89,11 @@ const loadJobsFn = createServerFn({ method: "GET" })
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
-    const narrowing = { search: data.q, kindId: data.kindId }
+    const narrowing = { search: data.q, kindId: data.kindId, filled: data.filled }
     const [found, tabCounts] = await Promise.all([
       listJobs(site, {
         ...narrowing,
-        tab: data.tab,
+        tab: oneTab(data.tab),
         viewDays: data.days,
         sort: data.sort,
         direction: data.direction,
@@ -101,8 +106,9 @@ const loadJobsFn = createServerFn({ method: "GET" })
   })
 
 export function loadJobsPage(input: {
-  tab: JobTab
+  tab: OrAll<JobTab>
   kindId?: string
+  filled?: string
   sort?: JobSortColumn
   direction?: "asc" | "desc"
   days?: ListingViewRange
@@ -111,6 +117,32 @@ export function loadJobsPage(input: {
   limit?: number
 }) {
   return loadJobsFn({ data: input })
+}
+
+const matchingInput = z.object({ tab: z.enum([...JOB_TABS, ALL_TAB]), kindId: idInput.optional(), filled: filledInput, q: z.string().max(200).optional() })
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) =>
+    matchingJobIds(await workspaceIdForRequest(context.user.id), { tab: oneTab(data.tab), kindId: data.kindId, filled: data.filled, search: data.q })
+  )
+
+/** Every job these find, over all the pages. */
+export function loadMatchingJobs(input: z.input<typeof matchingInput>) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput.omit({ kindId: true }))
+  .handler(async ({ data, context }) =>
+    jobFilterCounts(await workspaceIdForRequest(context.user.id), { tab: oneTab(data.tab), filled: data.filled, search: data.q })
+  )
+
+/** How many jobs on this tab each of Filter's choices has. */
+export function loadJobFilterCounts(input: { tab: OrAll<JobTab>; filled?: string; q?: string }) {
+  return filterCountsFn({ data: input })
 }
 
 export type JobForAdmin = JobRecord & {
@@ -145,6 +177,7 @@ const createJobFn = createServerFn({ method: "POST" })
       title: z.string().max(JOB_TITLE_MAX),
       listingId: idInput.nullable(),
       placeName: z.string().max(JOB_PLACE_NAME_MAX).optional(),
+      kindId: idInput.nullable().optional(),
     })
   )
   .handler(async ({ data, context }) =>
@@ -152,7 +185,7 @@ const createJobFn = createServerFn({ method: "POST" })
   )
 
 /** A new draft with a title and a place. */
-export function saveNewJob(input: { title: string; listingId: string | null; placeName?: string }) {
+export function saveNewJob(input: { title: string; listingId: string | null; placeName?: string; kindId?: string | null }) {
   return createJobFn({ data: input })
 }
 
@@ -163,6 +196,7 @@ const patchInput = z
     listingId: idInput.nullable(),
     placeName: z.string().max(JOB_PLACE_NAME_MAX),
     placeAddress: z.string().max(JOB_PLACE_ADDRESS_MAX),
+    closesOn: z.string().refine(isValidDateString, "Pick a day from the calendar."),
   })
   .partial()
 

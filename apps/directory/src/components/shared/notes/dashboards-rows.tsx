@@ -117,11 +117,11 @@ export function DashboardsRows<Key extends string>({
                 picked ? "text-foreground" : "text-muted-foreground"
               )}
             >
-              <SlideBar on={picked} />
+              <SlideBar on={picked} tight />
               <span className="min-w-0 truncate">{section.label}</span>
             </span>
             {section.value !== undefined ? (
-              <span className="shrink-0 rounded-full bg-muted/50 px-2.5 py-0.5 font-medium @max-[11rem]/left-panel:bg-transparent @max-[11rem]/left-panel:px-0 @max-[11rem]/left-panel:text-xs text-muted-foreground tabular-nums">
+              <span className="shrink-0 rounded-full bg-muted/50 px-2.5 py-0.5 font-medium @max-[14rem]/left-panel:px-1.5 @max-[11rem]/left-panel:bg-transparent @max-[11rem]/left-panel:px-0 @max-[11rem]/left-panel:text-xs text-muted-foreground tabular-nums">
                 {section.value}
               </span>
             ) : null}

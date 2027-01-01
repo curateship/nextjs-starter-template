@@ -16,7 +16,7 @@ import {
   directorySaveCollections,
   directorySaveItems,
 } from "@/server/directory/schema"
-import { customShellUsers, customShellWorkspaces } from "@/server/schema"
+import { customShellContacts, customShellUsers, customShellWorkspaces } from "@/server/schema"
 import { directorySiteUrl } from "@/server/directory/site-url"
 import { isUniqueClash } from "@/server/directory/unique-clash"
 import {
@@ -154,6 +154,8 @@ export type AdminSavedCollection = SavedCollection & {
 }
 
 export type AdminSavedCollectionSummary = {
+  /** The person who made it, where they are one of the CRM's subscribers. An account alone is not. */
+  ownerContactId: string | null
   id: string
   name: string
   isPublic: boolean
@@ -958,6 +960,11 @@ export async function savedCollectionPageForWorkspace(
         ownerId: directorySaveCollections.userId,
         ownerName: customShellUsers.name,
         ownerEmail: customShellUsers.email,
+        ownerContactId: sql<string | null>`(
+          select person.id from ${customShellContacts} person
+          where person.workspace_id = ${workspaceId} and lower(person.email) = lower(${customShellUsers.email})
+          limit 1
+        )`,
         itemCount,
       })
       .from(directorySaveCollections)

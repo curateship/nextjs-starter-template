@@ -16,6 +16,8 @@ function Toaster({ ...props }: ToasterProps) {
       position="top-center"
       duration={duration}
       closeButton
+      // Spread out, never stacked, so two failures can both be read.
+      expand
       // Color toasts by severity: green success, red error, amber warning,
       // blue info. Neutral `toast()` calls keep the popover styling below.
       richColors

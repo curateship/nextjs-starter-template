@@ -12,9 +12,9 @@ export const stageOrder = (stage: SQLWrapper, stages: readonly string[]) =>
 /** A list of messages from visitors in order. The id breaks ties, so a page boundary never repeats or skips one. */
 export function visitorOrder(
   { sort = "when", direction = visitorSortDirection(sort) }: VisitorSort,
-  row: { person: SQLWrapper; about: SQLWrapper; stage?: SQLWrapper; when: SQLWrapper; booked?: SQLWrapper; id: SQLWrapper }
+  row: { person: SQLWrapper; about: SQLWrapper; place?: SQLWrapper; stage?: SQLWrapper; when: SQLWrapper; booked?: SQLWrapper; id: SQLWrapper }
 ) {
   const turned = direction === "asc" ? asc : desc
-  const by = { ...row, person: sql`lower(${row.person})`, about: sql`lower(${row.about})` }[sort] ?? row.when
+  const by = { ...row, person: sql`lower(${row.person})`, about: sql`lower(${row.about})`, place: row.place && sql`lower(${row.place})` }[sort] ?? row.when
   return [turned(by), asc(row.id)]
 }

@@ -7,12 +7,14 @@ import { RowThumbnail } from "@/components/directory/row-thumbnail"
 import type { PostsLoaded, PostsSectionProps } from "@/components/posts/posts-dashboard/load-section"
 import { type ActionSeries, SeriesRecord } from "@/components/posts/posts-dashboard/series-record"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { LinkCell } from "@/components/shared/table-cells"
 import { makeRecordCache, NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { NewRecord, NewText } from "@/components/shared/three-panel/new-record"
 import { deleteAction, duplicateAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { getPostErrorMessage } from "@/lib/api/posts/posts"
 import { copySeries, loadSeriesForEdit, removeSeries, saveNewSeries } from "@/lib/api/posts/setup"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { readOneOf, useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
@@ -111,13 +113,26 @@ export function SeriesSection({ data, search, frame, onChanged }: PostsSectionPr
         cell: (series) => ({
           lead: <RowThumbnail url={series.coverImage} icon={LibraryIcon} />,
           name: series.title,
-          narrow: postsText(series),
-          line: `/posts/series/${series.slug}`,
+          line: postsText(series),
+          lineFor: "posts",
         }),
       }}
       columns={[
-        { key: "posts", label: "Posts", className: "hidden md:hidden @lg:table-cell", cellClassName: "tabular-nums", cell: postsText },
-        { key: "updated", label: "Updated", className: "hidden md:hidden @xl:table-cell", cell: (series) => formatDate(series.updatedAt) },
+        {
+          key: "posts",
+          label: "Posts",
+          width: 130,
+          cellClassName: "tabular-nums",
+          cell: (series) =>
+            series.posts ? (
+              <LinkCell to="/admin/posts" search={{ tab: ALL_TAB, series: series.id }} aria-label={`Open the ${series.posts} ${plural(series.posts, "post", "posts")} in ${series.title}`}>
+                {postsText(series)}
+              </LinkCell>
+            ) : (
+              postsText(series)
+            ),
+        },
+        { key: "updated", label: "Updated", width: 120, cell: (series) => formatDate(series.updatedAt) },
       ]}
       sort={sort}
       direction={direction}

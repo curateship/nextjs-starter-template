@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { bulkIdsInput, statusChangeInput } from "@/lib/api/bulk-change-input"
+import { ALL_TAB, filledInput, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { LISTING_VIEW_RANGES, type ListingViewRange } from "@/lib/directory/listing-sort"
 import { REQUEST_SORTS, type RequestSort, sortRequests } from "@/lib/directory/request-sort"
@@ -40,6 +41,8 @@ import {
   findPerson,
   gapsOf,
   listPeople,
+  matchingPersonIds,
+  peopleFilterCounts,
   peopleStatusCounts,
   publishPerson,
   putPersonBack,
@@ -99,7 +102,8 @@ const loadPeopleFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(
     z.object({
-      tab: z.enum(PEOPLE_TABS),
+      tab: z.enum([...PEOPLE_TABS, ALL_TAB]),
+      filled: filledInput,
       q: z.string().max(200).optional(),
       roleId: idInput.optional(),
       listingId: idInput.optional(),
@@ -117,7 +121,7 @@ const loadPeopleFn = createServerFn({ method: "GET" })
     const page = data.page ?? 1
     const offset = (page - 1) * pageSize
     const site = await workspaceIdForRequest(context.user.id)
-    const narrowing = { search: data.q, roleId: data.roleId, listingId: data.listingId, gap: data.gap, claimed: data.claimed }
+    const narrowing = { search: data.q, roleId: data.roleId, listingId: data.listingId, gap: data.gap, claimed: data.claimed, filled: data.filled }
     const [everyNeed, statuses] = await Promise.all([peopleNeedingYou(site), peopleStatusCounts(site, narrowing)])
     // What waits is searched by name. The filters are about people, so they leave it alone.
     const words = data.q?.trim().toLowerCase()
@@ -132,7 +136,7 @@ const loadPeopleFn = createServerFn({ method: "GET" })
     const views = LISTING_VIEW_RANGES.find((range) => range === data.views)
     const found = await listPeople(site, {
       ...narrowing,
-      tab: data.tab,
+      tab: oneTab(data.tab),
       views,
       sort: PEOPLE_SORT_COLUMNS.find((each) => each === data.sort),
       direction: data.direction,
@@ -143,7 +147,8 @@ const loadPeopleFn = createServerFn({ method: "GET" })
   })
 
 export function loadPeoplePage(input: {
-  tab: PeopleTab
+  tab: OrAll<PeopleTab>
+  filled?: string
   q?: string
   roleId?: string
   listingId?: string
@@ -157,6 +162,41 @@ export function loadPeoplePage(input: {
   limit?: number
 }) {
   return loadPeopleFn({ data: input })
+}
+
+const matchingInput = z.object({
+  tab: z.enum(["published", "draft", "left", ALL_TAB]),
+  filled: filledInput,
+  q: z.string().max(200).optional(),
+  roleId: idInput.optional(),
+  listingId: idInput.optional(),
+  gap: z.enum(["any", ...PERSON_GAPS]).optional(),
+  claimed: z.boolean().optional(),
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data: { q, tab, ...data }, context }) =>
+    matchingPersonIds(await workspaceIdForRequest(context.user.id), { ...data, tab: oneTab(tab), search: q })
+  )
+
+/** Everybody these find, over all the pages. */
+export function loadMatchingPeople(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data: { q, tab, ...data }, context }) =>
+    peopleFilterCounts(await workspaceIdForRequest(context.user.id), { ...data, tab: oneTab(tab), search: q })
+  )
+
+/** How many people on this tab each of Filter's choices would leave. */
+export function loadPeopleFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 export type PersonForAdmin = {

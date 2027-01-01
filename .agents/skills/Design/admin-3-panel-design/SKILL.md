@@ -120,8 +120,8 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
 - **A list is a row on the left** (Tyler, 8 Nov 2026: "we're moving the 3 tabs ... to
   the left side as a block"), its types too.
 - **The ⋮ never holds a link that leaves it** (Tyler, 31 Dec 2026: "Never put direct
-  redirect links in this 3 dot dropdown"). What somebody sets up once is a row in its
-  Settings tab (`settings`). A few choices drop from the row (`MenuChoiceRow`), and only a
+  redirect links in this 3 dot dropdown"). Every setting the dashboard is about is a row in its
+  Settings tab (`settings`), and the app's Settings page has none of them. A few choices drop from the row (`MenuChoiceRow`), and only a
   setting with a lot in it opens in the same box. Three or more that belong
   together, such as its plans, are a toggle there (`settingsToggles`).
 - **Each row in the ⋮ has an icon** and no arrow. One or two odd rows get no toggle over
@@ -166,7 +166,8 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
 - **Columns drop out as the middle narrows,** each only once there is room for every one
   before it. The rule is `hidden md:hidden @4xl:table-cell`: without `md:hidden` the
   table's own rule shows it on any laptop.
-- **A value that can change is changed in the table,** through the cells above.
+- **A value that can change is changed in the table,** through the cells above. One that can't
+  says why (`why`). A count opens the list it counts, when that list shows exactly that many.
 - **A row, its right-click menu and the footer take the same actions,** written once in
   one `actionsOf(record)`.
 - **Select** offers only what makes sense for many. Anything that must be read first,

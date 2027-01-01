@@ -32,7 +32,7 @@ const NONE = "none"
 const CATEGORY_CHIPS = 6
 
 /** The lines that something elsewhere opens: what stops a save, and the way to it. */
-export type PostRow = "title" | "page-address"
+export type PostRow = "title" | "page-address" | "categories" | "summary" | "cover"
 export type PostRowState = (row: PostRow) => { open: boolean; onOpenChange: (open: boolean) => void }
 
 /** A post's first card: what it is and where it has got to. Its words are the card after it. */
@@ -90,6 +90,7 @@ export function PostDetails({
           onPick={(id) => set({ kindId: id === NONE ? null : id })}
         />
         <PropertyBoxRow
+          {...rowState("categories")}
           icon={<TagIcon />}
           label="Categories"
           value={chosen.join(", ") || (noCategory ? "Missing" : "None")}
@@ -99,6 +100,7 @@ export function PostDetails({
         </PropertyBoxRow>
         <SeriesRow form={form} />
         <PropertyBoxRow
+          {...rowState("summary")}
           icon={<TextIcon />}
           label="Summary"
           value={draft.summary.trim() || (noSummary ? "Missing" : "First sentence")}

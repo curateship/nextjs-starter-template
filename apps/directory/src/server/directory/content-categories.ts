@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, notInArray } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, ne, notInArray } from "drizzle-orm"
 
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -34,19 +34,23 @@ export async function categoryIdsFor(
   return rows.map((row) => row.categoryId)
 }
 
-/** Category names for each of these posts or events, for the admin rows. */
-export async function categoryNamesFor(
+/** A record's category, as a list shows it and its cell ticks it. */
+type FiledCategory = { id: string; name: string; isPrimary: boolean }
+
+/** Each record's categories: the primary first, then A to Z. */
+export async function categoriesFor(
   workspaceId: string,
   contentType: string,
   contentIds: string[],
   database: CustomShellDb = db
-): Promise<Map<string, string[]>> {
+): Promise<Map<string, FiledCategory[]>> {
   if (contentIds.length === 0) return new Map()
-
   const rows = await database
     .select({
       contentId: categoryRelationships.contentId,
+      id: categories.id,
       name: categories.name,
+      isPrimary: categoryRelationships.isPrimary,
     })
     .from(categoryRelationships)
     .innerJoin(categories, eq(categories.id, categoryRelationships.categoryId))
@@ -57,13 +61,24 @@ export async function categoryNamesFor(
         inArray(categoryRelationships.contentId, contentIds)
       )
     )
-    .orderBy(asc(categories.name))
+    .orderBy(desc(categoryRelationships.isPrimary), asc(categories.name))
 
-  const names = new Map<string, string[]>()
-  for (const row of rows) {
-    names.set(row.contentId, [...(names.get(row.contentId) ?? []), row.name])
+  const filed = new Map<string, FiledCategory[]>()
+  for (const { contentId, ...category } of rows) {
+    filed.set(contentId, [...(filed.get(contentId) ?? []), category])
   }
-  return names
+  return filed
+}
+
+/** Category names for each of these posts or events, for the admin rows. */
+export async function categoryNamesFor(
+  workspaceId: string,
+  contentType: string,
+  contentIds: string[],
+  database: CustomShellDb = db
+): Promise<Map<string, string[]>> {
+  const filed = await categoriesFor(workspaceId, contentType, contentIds, database)
+  return new Map([...filed].map(([id, its]) => [id, its.map((category) => category.name)]))
 }
 
 /**

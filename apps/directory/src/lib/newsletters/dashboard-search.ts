@@ -1,3 +1,4 @@
+import { DASHBOARD_SETTINGS, type DashboardSetting } from "@/lib/directory/setting-names"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
@@ -30,12 +31,16 @@ export const NEWSLETTER_VIEWS = ["all", "drafts", "scheduled", "sent", "skipped"
 export type NewsletterView = (typeof NEWSLETTER_VIEWS)[number]
 export const NEWSLETTER_VIEW_LABELS: Record<NewsletterView, string> = { all: "All", drafts: "Drafts", scheduled: "Scheduled", sent: "Sent", skipped: "Skipped" }
 
-export const NEWSLETTER_SORT_COLUMNS = ["subject", "written"] as const
+export const NEWSLETTER_SORT_COLUMNS = ["subject", "status", "template", "written", "progress"] as const
 export type NewsletterSortColumn = (typeof NEWSLETTER_SORT_COLUMNS)[number]
-export const SUBSCRIBER_SORT_COLUMNS = ["email", "joined"] as const
+export const SUBSCRIBER_SORT_COLUMNS = ["email", "name", "status", "from", "joined"] as const
 export type SubscriberSortColumn = (typeof SUBSCRIBER_SORT_COLUMNS)[number]
+export const TEMPLATE_SORT_COLUMNS = ["name", "blocks", "used"] as const
+export type TemplateSortColumn = (typeof TEMPLATE_SORT_COLUMNS)[number]
 
 export type NewsletterSearch = {
+  /** The row of the left ⋮ an address opens (`lib/directory/setting-names.ts`), then leaves it. */
+  setting?: DashboardSetting<"newsletters">
   section?: Exclude<NewsletterSection, "newsletters">
   tab?: Exclude<NewsletterTab, "newsletters">
   view?: Exclude<NewsletterView, "all">
@@ -44,7 +49,7 @@ export type NewsletterSearch = {
   /** The block of the open email to go to: a line of Needs you names one. */
   at?: string
   q?: string
-  sort?: NewsletterSortColumn | SubscriberSortColumn
+  sort?: NewsletterSortColumn | SubscriberSortColumn | TemplateSortColumn
   direction?: "asc" | "desc"
   page?: number
   size?: number
@@ -64,13 +69,14 @@ export function readNewsletterSearch(search: Record<string, unknown>): Newslette
   const view = readOneOf(search.view, NEWSLETTER_VIEWS)
   const open = readOpenSearch(search).open
   const out: NewsletterSearch = {
+    setting: readOneOf(search.setting, DASHBOARD_SETTINGS.newsletters),
     section: section === "newsletters" ? undefined : section,
     tab: tab === "newsletters" ? undefined : tab,
     view: view === "all" ? undefined : view,
     open: open && ID.test(open) ? open : undefined,
     at: typeof search.at === "string" && BLOCK_ID.test(search.at) ? search.at : undefined,
     q: readSearchText(search.q),
-    sort: readOneOf(search.sort, section === "subscribers" ? SUBSCRIBER_SORT_COLUMNS : NEWSLETTER_SORT_COLUMNS),
+    sort: readOneOf(search.sort, section === "subscribers" ? SUBSCRIBER_SORT_COLUMNS : tab === "templates" ? TEMPLATE_SORT_COLUMNS : NEWSLETTER_SORT_COLUMNS),
     direction: readDirection(search.direction),
     page: readPage(search.page),
     size: readOneOf(String(search.size), DASHBOARD_ROWS_PER_PAGE_OPTIONS.map(String)) ? Number(search.size) : undefined,

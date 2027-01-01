@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { COVER_EVERYWHERE } from "@/components/directory/dashboard-extras"
+import { NewslettersSettings, NewslettersToggles } from "@/components/directory/dashboard-settings/newsletters-settings"
 import type { NewsletterLoaded } from "@/components/newsletters/dashboard/load-section"
 import { NewslettersOverview } from "@/components/newsletters/dashboard/overview"
 import { NeedsSection } from "@/components/newsletters/dashboard/sections/needs-section"
@@ -103,6 +104,8 @@ export function NewslettersDashboard({ loaded, search, myAddress }: { loaded: Ne
         tabs: NEWSLETTER_TABS.map((key) => ({ key, label: NEWSLETTER_TAB_LABELS[key], count: counts?.[key] || undefined })),
         onPick: (key) => void navigate({ search: newsletterTabSearch(key as NewsletterTab) }),
       }}
+      settings={<NewslettersSettings />}
+      settingsToggles={<NewslettersToggles />}
       offer={NEWSLETTER_WIDGET_OFFER}
       coverEverywhere={COVER_EVERYWHERE}
       appBlocks={BLOCKS}

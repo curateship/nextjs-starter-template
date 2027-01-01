@@ -42,6 +42,16 @@ export async function listSubscribers(
   const pattern = options.words ? siteSearchPattern(options.words) : ""
   const where = and(onTheList(workspaceId), pattern ? or(ilike(C.email, pattern), ilike(sql`concat_ws(' ', ${C.firstName}, ${C.lastName})`, pattern)) : undefined)
   const order = options.direction === "asc" ? asc : desc
+  const name = sql`nullif(lower(concat_ws(' ', nullif(${C.firstName}, ''), nullif(${C.lastName}, ''))), '')`
+  const source = sql<string | null>`coalesce(nullif(${signUp("source")}, ''), nullif(${C.source}, ''))`
+  const by = {
+    email: [sql`lower(${C.email})`],
+    // Somebody with no name is last, whichever way the names go.
+    name: [sql`${name} is null`, order(name)],
+    status: [C.status],
+    from: [sql`lower(coalesce(${source}, 'Added by hand'))`],
+    joined: [joinedAt],
+  }[options.sort]
   const [rows, [counted]] = await Promise.all([
     database
       .select({
@@ -50,12 +60,13 @@ export async function listSubscribers(
         firstName: C.firstName,
         lastName: C.lastName,
         status: C.status,
-        source: sql<string | null>`coalesce(nullif(${signUp("source")}, ''), ${C.source})`,
+        tags: C.tags,
+        source,
         joinedAt,
       })
       .from(C)
       .where(where)
-      .orderBy(order(options.sort === "email" ? sql`lower(${C.email})` : joinedAt), asc(C.id))
+      .orderBy(...(options.sort === "name" ? by : by.map((column) => order(column))), asc(C.id))
       .limit(options.limit)
       .offset(options.offset),
     database.select({ total: sql<number>`count(*)::int` }).from(C).where(where),
@@ -63,6 +74,8 @@ export async function listSubscribers(
   return {
     rows: rows.map(({ firstName, lastName, status, source, ...row }) => ({
       ...row,
+      firstName: firstName ?? "",
+      lastName: lastName ?? "",
       name: [firstName, lastName].filter(Boolean).join(" "),
       status: status as ContactSegmentStatus,
       joinedFrom: whereTheyJoined(source),

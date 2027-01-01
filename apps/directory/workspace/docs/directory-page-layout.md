@@ -149,7 +149,7 @@ afternoon, and open again for dinner.
 ## Neighbourhood labels
 
 A site can name one parent category as the one that holds its neighbourhoods,
-in Settings → Directory → Listing pages. Whichever of a listing's
+as Neighbourhoods in Listings' left ⋮. Whichever of a listing's
 categories is a child of that one is drawn as a small label on its card and on
 its row under another listing.
 
@@ -261,8 +261,8 @@ of the site"). Filters turns bold while anything in it is on.
   open at this moment, and the line beside the chip says "Leaves out places
   with no hours listed." Tyler chose on 17 Oct 2026 to leave those out rather
   than show them, so the chip never promises a place it cannot vouch for.
-- **"Now" is the site's own clock**, from its time zone in Settings →
-  Directory. Not the server's and not the visitor's browser: somebody in
+- **"Now" is the site's own clock**, from Time zone in the left ⋮ of
+  Listings. Not the server's and not the visitor's browser: somebody in
   Vancouver looking at a Toronto site sees what is open in Toronto.
 - **Open now is worked out in the database** from each listing's hours, in the
   same query as every other filter, so the count, the pages and the field
@@ -476,29 +476,13 @@ rather than comparing.
 
 ## Where these settings are
 
-Settings → Directory holds one card per public page, and everything that
-changes a page is in that page's card. Every card folds away, and so does every
-titled block inside one, and this browser remembers which you left shut. Tyler asked for this on 27 Sep 2026,
-after the settings had grown into nine cards named after features rather than
-pages.
-
-- **Directory page** — this page: its title, its introduction, how many
-  listings a page holds, the order they start in, the row of category cards at
-  the top, the map, and the search by town or postal code. The map and the search
-  each need their own Google key, and each section says which.
-- **Listing pages** — the category that names this site's neighbourhoods, which
-  is the small label on a listing's card, and whether a listing with an
-  approved owner shows "Message the owner" (`message-the-owner.md`).
-- **Posts page:** its name, one line under it, how posts look, whether the first
-  is large, and whether posts go above the places on a category page
-  (`post-pages.md`).
-- **Post pages:** whether a post's page draws its cover at the top, and a switch
-  for each extra on it, such as the share buttons. `post-pages.md` lists them.
-- **Events and deals pages** — the site's time zone, which is what their times
-  are read in and what decides when one is over.
-- **Jobs:** "Pay must be shown", which `jobs.md` explains.
-- **Every public page** — the button that forgets this site's saved public
-  pages.
+In the left ⋮ of the dashboard each page belongs to (Tyler, 1 Jan 2027: "Move
+settings in settings page into appropriate 3 dot dropdown settings").
+`dashboard-settings.md` lists every row. This page's own are in Listings' ⋮, under
+Directory page: its title and intro, the listing order and how many a page holds,
+the row of category cards, the map, and search by town. The map and the search
+each need a Google key of their own, and each row says "Needs a key" until it has
+one.
 
 Three things a page needs are not here, because they belong to the shell rather
 than to this app: the site's home page, which is built in Public → Pages →

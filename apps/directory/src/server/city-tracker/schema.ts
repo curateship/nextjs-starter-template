@@ -252,7 +252,7 @@ export const cityTrackerPages = pgTable("city_tracker_pages", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 })
 
-/** Settings → Directory → City tracker. A site with no row has the starting answers. */
+/** City tracker's settings, in its left ⋮. A site with no row has the starting answers. */
 export const cityTrackerSettings = pgTable("city_tracker_settings", {
   workspaceId: varchar("workspace_id", { length: 36 })
     .primaryKey()

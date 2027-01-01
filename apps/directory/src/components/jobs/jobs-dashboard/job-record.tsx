@@ -24,6 +24,7 @@ import {
 } from "lucide-react"
 
 import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
+import { LastDayRow } from "@/components/directory/last-day-cell"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
@@ -412,13 +413,14 @@ function JobForm({ record, kinds, work, actionsOf, note, onSaved, onAnswered }: 
                   icon={<BriefcaseBusinessIcon />}
                   label="Name"
                   value={form.title}
+                  wraps
                   shown={form.title.trim() ? undefined : "Missing"}
                   tone={form.title.trim() ? "plain" : "wrong"}
                   maxLength={JOB_TITLE_MAX}
                   onType={(title) => update({ title })}
                 />
               ) : (
-                <PropertyFact icon={<BriefcaseBusinessIcon />} label="Name" value={form.title} />
+                <PropertyFact icon={<BriefcaseBusinessIcon />} label="Name" value={form.title} wraps />
               )}
               <PropertyFact
                 icon={<CircleDotIcon />}
@@ -461,7 +463,14 @@ function JobForm({ record, kinds, work, actionsOf, note, onSaved, onAnswered }: 
                 />
               )}
               {job.status === "open" && job.closesAt ? (
-                <PropertyFact icon={<CalendarClockIcon />} label="Closes" value={formatDate(job.closesAt)} />
+                <LastDayRow
+                  icon={<CalendarClockIcon />}
+                  label="Closes"
+                  at={job.closesAt}
+                  note="Only this job's day changes. It stays open until the end of it."
+                  // Not one of the fields the record saves by itself.
+                  onPick={(closesOn) => work.act(job.id, () => saveJob(job.id, { closesOn }))}
+                />
               ) : null}
               {job.status === "closed" && job.closedAt ? (
                 <PropertyFact

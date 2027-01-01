@@ -2,6 +2,8 @@ import type * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { COVER_EVERYWHERE, usePageOffNotice } from "@/components/directory/dashboard-extras"
+import { RealEstateSettingRows, RealEstateToggles } from "@/components/directory/dashboard-settings/small-settings"
+import { allTab } from "@/components/directory/filled-filter"
 import { FeaturedPlans } from "@/components/directory/listings-dashboard/featured-plans"
 import { FieldsSection } from "@/components/directory/listings-dashboard/sections/fields-section"
 import type { RealEstateLoaded } from "@/components/real-estate/real-estate-dashboard/load-section"
@@ -102,15 +104,24 @@ export function RealEstateDashboard({ loaded, search }: { loaded: RealEstateLoad
       onPick={(row, filters) => goTo({ ...realEstateSectionSearch(row as RealEstateSection), ...filters })}
       add={<NewRealEstateDropdown left />}
       addLabel="New property"
-      settingsToggles={<FeaturedPlans kinds={["property"]} onSaved={() => void dash.onChanged()} />}
+      settings={<RealEstateSettingRows />}
+      settingsToggles={
+        <>
+          <FeaturedPlans kinds={["property"]} onSaved={() => void dash.onChanged()} />
+          <RealEstateToggles />
+        </>
+      }
       listTabs={{
         name: "Properties",
         shown: REAL_ESTATE_TABS.length,
-        tabs: REAL_ESTATE_LIST_TABS.map((tab) => ({
-          key: tab,
-          label: tab === "featured" ? REAL_ESTATE_SECTION_LABELS.featured : REAL_ESTATE_TAB_LABELS[tab],
-          count: read?.tabs[tab],
-        })),
+        tabs: [
+          ...REAL_ESTATE_LIST_TABS.map((tab) => ({
+            key: tab,
+            label: tab === "featured" ? REAL_ESTATE_SECTION_LABELS.featured : REAL_ESTATE_TAB_LABELS[tab],
+            count: read?.tabs[tab],
+          })),
+          ...allTab(search.tab),
+        ],
         onPick: (tab) => pickTab(tab as RealEstateListTab),
       }}
       offer={REAL_ESTATE_WIDGET_OFFER}
@@ -118,7 +129,7 @@ export function RealEstateDashboard({ loaded, search }: { loaded: RealEstateLoad
       appBlocks={BLOCKS}
       overview={(layout, onChange) => <RealEstateOverview layout={layout} onChange={onChange} />}
       recordLabel="Property"
-      notice={usePageOffNotice("/real-estate", "Real estate", loaded)}
+      notice={usePageOffNotice("/real-estate", "Real estate")}
     >
       {middle}
     </ThreePanelDashboard>

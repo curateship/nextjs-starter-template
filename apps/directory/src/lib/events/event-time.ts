@@ -32,13 +32,23 @@ export function isKnownTimeZone(value: string): boolean {
   }
 }
 
+/** Canada's zones and then the United States', each from east to west. They are offered first (Tyler's polish pick, 1 Jan 2027). */
+const FIRST_ZONES = [
+  ...["St_Johns", "Halifax", "Moncton", "Glace_Bay", "Goose_Bay", "Toronto", "Iqaluit", "Winnipeg", "Rankin_Inlet", "Resolute"],
+  ...["Regina", "Swift_Current", "Edmonton", "Cambridge_Bay", "Inuvik", "Creston", "Dawson_Creek", "Fort_Nelson", "Whitehorse", "Dawson", "Vancouver"],
+  ...["New_York", "Detroit", "Chicago", "Menominee", "Denver", "Boise", "Phoenix", "Los_Angeles", "Anchorage", "Juneau", "Sitka", "Nome", "Adak"],
+]
+  .map((city) => `America/${city}`)
+  .concat("Pacific/Honolulu")
+
 /**
- * Every zone to offer in the picker, with the saved one always among them even
- * if this browser's list lacks it.
+ * Every zone to offer in the picker, Canada's and the United States' on top,
+ * with the saved one always among them even if this browser's list lacks it.
  */
 export function timeZoneChoices(saved: string): string[] {
-  const zones = Intl.supportedValuesOf("timeZone")
-  return zones.includes(saved) ? zones : [saved, ...zones]
+  const zones = new Set(Intl.supportedValuesOf("timeZone"))
+  const first = FIRST_ZONES.filter((zone) => zones.delete(zone))
+  return [...(first.includes(saved) || zones.has(saved) ? [] : [saved]), ...first, ...zones]
 }
 
 const zoneNames = new Map<string, string>()
@@ -172,14 +182,15 @@ export function formatWallClock(moment: string): string {
 }
 
 /**
- * "America/Toronto, Eastern Time" for the list a zone is picked from. The
- * city stays first, because many share one name. A zone whose name in words
- * is only its own is not said twice.
+ * "Toronto, Eastern Time" for the list a zone is picked from. The city stays
+ * first, because many share one name. A zone that is no city's, such as
+ * Etc/GMT+5, and one whose name in words is only its own, is said once.
  */
 export function zoneChoiceText(timeZone: string): string {
-  const place = timeZone.replaceAll("_", " ")
+  const whole = timeZone.replaceAll("_", " ")
   const words = timeZoneLabel(timeZone)
-  return words === place ? place : `${place}, ${words}`
+  if (words === whole || !timeZone.includes("/") || timeZone.startsWith("Etc/")) return words === whole ? whole : `${whole}, ${words}`
+  return `${whole.slice(whole.lastIndexOf("/") + 1)}, ${words}`
 }
 
 /**

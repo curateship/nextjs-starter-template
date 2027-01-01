@@ -335,6 +335,7 @@ function PlaceForm({ record, kinds, work, actionsOf, onSaved }: PlaceRecordProps
                 icon={<Building2Icon />}
                 label="Name"
                 value={form.name}
+                wraps
                 shown={named ? undefined : "Missing"}
                 tone={named ? "plain" : "wrong"}
                 maxLength={TRACKER_NAME_MAX}

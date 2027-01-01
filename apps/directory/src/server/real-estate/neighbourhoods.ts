@@ -5,8 +5,8 @@ import { categories, directorySettings } from "@/server/directory/schema"
 
 /**
  * The neighbourhoods a property can be in (task real-estate/01, Part 18): the
- * children of the category the site named for its neighbourhoods in Settings →
- * Directory. A site that named none has no neighbourhoods, and then nothing
+ * children of the category the site named for its neighbourhoods in the
+ * left ⋮ of Listings. A site that named none has no neighbourhoods, and then nothing
  * about them shows anywhere.
  */
 

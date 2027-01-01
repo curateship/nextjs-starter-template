@@ -191,7 +191,7 @@ export const appOptions: AppOptions = {
           (module) => ({ default: module[ROW_CONTENT[key]] })
         ),
     })),
-    /** The newsletter's sign-up box, while its switch in Settings → Newsletters is on. */
+    /** The newsletter's sign-up box, while its switch is on, in the left ⋮ of Newsletters or of its own dashboard. */
     footerSection: () => import("@/components/newsletter/page-sign-up-box"),
     /**
      * Under the plans on the Pricing page: the site's members-only deals
@@ -236,29 +236,14 @@ export const appOptions: AppOptions = {
     })),
   },
   settings: {
-    tabs: [
-      {
-        id: "directory",
-        label: "Directory",
-        panel: () =>
-          import("@/components/settings/directory-settings").then((module) => ({
-            default: module.DirectorySettings,
-          })),
-      },
-      {
-        id: "listing-badges",
-        label: "Listing badges",
-        panel: () =>
-          import("@/components/settings/listing-badge-settings").then(
-            (module) => ({ default: module.ListingBadgeSettings })
-          ),
-      },
-      {
-        id: "newsletters",
-        label: "Newsletters",
-        panel: () => import("@/components/newsletters/newsletter-settings").then((module) => ({ default: module.NewsletterSettings })),
-      },
-    ],
+    // This app's settings are in the left ⋮ of the dashboard each is about
+    // (Tyler, 1 Jan 2027: "Move settings in settings page into appropriate 3
+    // dot dropdown settings"). These are the three pages they were on.
+    moved: {
+      directory: { to: "/admin/listings", search: { setting: "settings" } },
+      "listing-badges": { to: "/admin/listings", search: { setting: "badges" } },
+      newsletters: { to: "/admin/newsletters", search: { setting: "settings" } },
+    },
   },
   workspaces: {
     /**

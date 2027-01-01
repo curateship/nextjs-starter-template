@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import type { PageWords } from "@/lib/directory/page-words"
+import { pageWordsFor } from "@/server/directory/settings"
 
 import { readPeoplePageSearch, type PeoplePageSearch } from "@/lib/directory-people/people-page"
 import type { PublicPersonCard } from "@/lib/directory-people/person-card"
@@ -60,7 +62,7 @@ export type {
  */
 
 /** A list of people, and whether this visitor can suggest one (Part 52). */
-export type PeoplePageLoad = PublicPeoplePage & { takesSuggestions: boolean }
+export type PeoplePageLoad = PublicPeoplePage & { takesSuggestions: boolean; /** The People page's own title and line. */ words: PageWords }
 
 const readPeoplePageFn = createServerFn({ method: "GET" })
   .inputValidator(
@@ -73,11 +75,12 @@ const readPeoplePageFn = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<PeoplePageLoad | null> => {
     const open = await siteWithPeople()
     if (!open) return null
-    const [page, takesSuggestions] = await Promise.all([
+    const [page, takesSuggestions, words] = await Promise.all([
       readPeoplePage(open.site, readPeoplePageSearch(data.search), open.view, data.role ?? null),
       takesSuggestedPeople(open.site.id),
+      pageWordsFor(open.site, "people"),
     ])
-    return page && { ...page, takesSuggestions }
+    return page && { ...page, takesSuggestions, words }
   })
 
 /** The People page as the address asks for it, or null if it is closed. */

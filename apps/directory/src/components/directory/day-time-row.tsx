@@ -19,6 +19,76 @@ export function dayTimeValue(date: string, time: string): React.ReactNode {
   return <PropertyDate value={day} time={Boolean(time)} />
 }
 
+/** A month and a time under it: what the line's box holds, and a table's cell. */
+export function DayTimeBox({
+  id,
+  label,
+  tip,
+  date,
+  time,
+  problem,
+  clearLabel,
+  timeTip,
+  onDate,
+  onTime,
+  onLeaveTime,
+}: {
+  /** Names the time's box: `${id}-time`. */
+  id: string
+  label: string
+  tip?: string
+  date: string
+  time: string
+  problem?: string
+  clearLabel?: string
+  timeTip?: string
+  onDate: (date: string) => void
+  onTime: (time: string) => void
+  onLeaveTime?: () => void
+}) {
+  const picked = dayForPicker(date)
+  const timeId = `${id}-time`
+  return (
+    <>
+      <div className="grid justify-items-center gap-1">
+        <span className="flex w-full items-center gap-1.5 text-sm font-medium">
+          {label}
+          {tip ? <InfoTip about={label} tip={tip} /> : null}
+        </span>
+        <Calendar mode="single" selected={picked} defaultMonth={picked} onSelect={(next) => next && onDate(dayFromPicker(next))} />
+        {clearLabel && date ? (
+          <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => onDate("")}>
+            {clearLabel}
+          </Button>
+        ) : null}
+      </div>
+      <div className="grid gap-2">
+        <FieldLabel htmlFor={timeId} hint={timeTip}>
+          Time
+        </FieldLabel>
+        <Input
+          id={timeId}
+          type="time"
+          autoFocus
+          value={time}
+          aria-invalid={Boolean(problem) || undefined}
+          aria-describedby={problem ? `${timeId}-problem` : undefined}
+          onChange={(event) => onTime(event.target.value)}
+          onBlur={onLeaveTime}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return
+            // Leaving can ask a question, and the same key press would then
+            // answer the button its cursor starts on.
+            event.preventDefault()
+            event.currentTarget.blur()
+          }}
+        />
+        <BoxProblem id={timeId} words={problem} />
+      </div>
+    </>
+  )
+}
+
 /**
  * A day and its time as one line of Details: "Opens, Dec 14, 2026, 9:00 AM"
  * (Tyler's polish picks, 31 Dec 2026). Its box holds the month, then the time.
@@ -65,45 +135,21 @@ export function DayTimeRow({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const picked = dayForPicker(date)
-  const timeId = `${id}-time`
   return (
     <PropertyBoxRow {...row} label={label} value={dayTimeValue(date, time) ?? empty} tone={tone}>
-      <div className="grid justify-items-center gap-1">
-        <span className="flex w-full items-center gap-1.5 text-sm font-medium">
-          {label}
-          {tip ? <InfoTip about={label} tip={tip} /> : null}
-        </span>
-        <Calendar mode="single" selected={picked} defaultMonth={picked} onSelect={(next) => next && onDate(dayFromPicker(next))} />
-        {clearLabel && date ? (
-          <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => onDate("")}>
-            {clearLabel}
-          </Button>
-        ) : null}
-      </div>
-      <div className="grid gap-2">
-        <FieldLabel htmlFor={timeId} hint={timeTip}>
-          Time
-        </FieldLabel>
-        <Input
-          id={timeId}
-          type="time"
-          autoFocus
-          value={time}
-          aria-invalid={Boolean(problem) || undefined}
-          aria-describedby={problem ? `${timeId}-problem` : undefined}
-          onChange={(event) => onTime(event.target.value)}
-          onBlur={onLeaveTime}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return
-            // Leaving can ask a question, and the same key press would then
-            // answer the button its cursor starts on.
-            event.preventDefault()
-            event.currentTarget.blur()
-          }}
-        />
-        <BoxProblem id={timeId} words={problem} />
-      </div>
+      <DayTimeBox
+        id={id}
+        label={label}
+        tip={tip}
+        date={date}
+        time={time}
+        problem={problem}
+        clearLabel={clearLabel}
+        timeTip={timeTip}
+        onDate={onDate}
+        onTime={onTime}
+        onLeaveTime={onLeaveTime}
+      />
     </PropertyBoxRow>
   )
 }

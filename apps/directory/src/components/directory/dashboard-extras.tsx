@@ -1,7 +1,7 @@
-import { Link } from "@tanstack/react-router"
-
-import { loadPageOff, saveCoverEverywhere, type DashboardPagePath } from "@/lib/api/directory/dashboard-extras"
-import { useLoad } from "@/lib/hooks/use-load"
+import { SettingLink } from "@/components/directory/setting-link"
+import { useSiteSettings } from "@/components/directory/dashboard-settings/site-settings"
+import { saveCoverEverywhere } from "@/lib/api/directory/dashboard-extras"
+import type { DashboardPagePath } from "@/lib/directory/page-words"
 
 /** What the eight content dashboards add to the shell's frame (`shared/three-panel/dashboard.tsx`), the same on each. */
 
@@ -12,23 +12,13 @@ export const COVER_EVERYWHERE = {
   work: saveCoverEverywhere,
 }
 
-/**
- * The line above a list whose public page is switched off, with the way to its
- * switch. Read again whenever the list is.
- */
-export function usePageOffNotice(path: DashboardPagePath, name: string, loaded: unknown) {
-  const off = useLoad(() => loadPageOff(path), String, { keys: [path, loaded] })
-  if (!off.data) return null
+/** The line above a list whose public page is switched off. Its link opens the Page row of this dashboard's ⋮. */
+export function usePageOffNotice(path: DashboardPagePath, name: string) {
+  const { data } = useSiteSettings()
+  if (data?.pages[path] !== "off") return null
   return (
     <p className="shrink-0 border-b bg-amber-500/10 px-4 py-2 text-sm">
-      The {name} page is switched off, so visitors can't see it.{" "}
-      <Link
-        to="/admin/dashboard"
-        search={{ tab: "pages", group: "system", open: path }}
-        className="font-medium underline underline-offset-2"
-      >
-        Open its switch
-      </Link>
+      The {name} page is switched off, so visitors can&apos;t see it. <SettingLink setting="page">Open its switch</SettingLink>
     </p>
   )
 }

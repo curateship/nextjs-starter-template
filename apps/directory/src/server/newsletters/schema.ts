@@ -50,7 +50,7 @@ export const newsletterPages = pgTable("newsletter_pages", {
   updatedAt: at("updated_at").notNull(),
 })
 
-/** Settings → Newsletters. A site with no row has the starting answers. */
+/** The newsletters' settings, in the left ⋮ of Newsletters. A site with no row has the starting answers. */
 export const newsletterSettings = pgTable("newsletter_settings", {
   workspaceId: varchar("workspace_id", { length: 36 })
     .primaryKey()

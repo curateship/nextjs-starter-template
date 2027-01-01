@@ -14,7 +14,7 @@ import {
   DashboardsBlockProvider,
   type DashboardsBlockRows,
 } from "@/components/shared/three-panel/dashboards-block"
-import { SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { SidePanelCollapseButton, useShowLeftPanel } from "@/components/shared/three-panels"
 import { RULER, RULERS, useRowFit } from "@/components/shared/use-row-fit"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -50,6 +50,9 @@ export type HeldWords = {
 
 /** The header's side space, its collapse button, the + and the ⋮, with the gaps between them. */
 const HEADER_BUTTONS_PX = 116
+
+/** `?setting=settings` opens the ⋮ at its Settings tab and no row, for a link that means all of them. */
+const WHOLE_TAB = "settings"
 
 /**
  * The left panel of every three-panel dashboard: Admin, CRM, Automations and
@@ -87,6 +90,7 @@ export function DashboardPagePanel({
   blocks = (children) => children,
   readOnly = false,
   held,
+  asked,
 }: {
   title: string
   menuLabel?: string
@@ -119,10 +123,23 @@ export function DashboardPagePanel({
   /** Nothing here can be changed for now, such as with no signal. */
   readOnly?: boolean
   held?: HeldWords
+  /** The row of Settings the address names, or `settings` for the tab itself, which the ⋮ opens at, and what takes it out of the address as the ⋮ closes. */
+  asked?: { setting: string; onClosed: () => void } | null
 }) {
   const [busy, setBusy] = React.useState(false)
   const ownMenu = useTabbedMenuState()
   const menu = menuFromOutside ?? ownMenu
+  const setting = asked?.setting
+  // The row that has opened already, so closing its box doesn't open it again.
+  const [answered, setAnswered] = React.useState<string>()
+  if (!setting && answered) setAnswered(undefined)
+  const showLeft = useShowLeftPanel()
+  const { openAt } = menu
+  React.useEffect(() => {
+    if (!setting) return
+    showLeft?.()
+    openAt("settings")
+  }, [setting, showLeft, openAt])
   const [pageBlocks] = React.useState(appBlocks)
 
   const change = async (values: Partial<StoredPage>, work: () => Promise<unknown>) => {
@@ -210,7 +227,12 @@ export function DashboardPagePanel({
               // Tyler, 30 Dec 2026: "reduce the left 3 dot dropdown width 10%".
               width="18.4rem"
               open={menu.open}
-              onOpenChange={menu.onOpenChange}
+              onOpenChange={(open) => {
+                menu.onOpenChange(open)
+                if (!open) asked?.onClosed()
+              }}
+              asked={setting && setting !== WHOLE_TAB && setting !== answered ? setting : null}
+              onAnswered={() => setAnswered(setting)}
               tab={menu.tab}
               onTabChange={menu.onTabChange}
               onCloseAutoFocus={(event) => {

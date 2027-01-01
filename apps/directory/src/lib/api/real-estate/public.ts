@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import type { PageWords } from "@/lib/directory/page-words"
+import { pageWordsFor } from "@/server/directory/settings"
 
 import { RECENT_REAL_ESTATE_KEPT } from "@/lib/real-estate/real-estate-browser-lists"
 import { COMPARE_MOST, type ComparedRealEstate } from "@/lib/real-estate/real-estate-compare"
@@ -50,6 +52,8 @@ export type {
 /** The Real estate page, whether it shows its Post a property button, and which pages beside it hold anything. */
 export type OpenRealEstatePage = OpenRealEstate & {
   takesPosts: boolean
+  /** The page's title and the line under it. */
+  words: PageWords
   sidePages: { sold: boolean; prices: boolean }
   /** The open house calendar's address, or null while the page is members-only: a calendar app is never signed in. */
   openHousesFeedUrl: string | null
@@ -81,14 +85,15 @@ const readRealEstatePageFn = createServerFn({ method: "GET" })
     const site = await siteWithRealEstate()
     if (!site) return null
     // Read again with the route's rule, because anyone can call this with any text.
-    const [page, takesPosts, sidePages, visibility] = await Promise.all([
+    const [page, takesPosts, sidePages, visibility, words] = await Promise.all([
       readOpenRealEstate(site, readRealEstatePageSearch(data)),
       takesPostedProperties(site.id),
       realEstateSidePages(site),
       readPageVisibility(site.id, "/real-estate"),
+      pageWordsFor(site, "real-estate"),
     ])
     const openHousesFeedUrl = visibility === "everyone" ? `${site.url}/real-estate/open-houses.ics` : null
-    return { ...page, takesPosts, sidePages, openHousesFeedUrl }
+    return { ...page, words, takesPosts, sidePages, openHousesFeedUrl }
   })
 
 /** One page of one tab of the visited site's active properties, or null if the Real estate page is closed. */

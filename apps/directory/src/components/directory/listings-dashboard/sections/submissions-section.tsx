@@ -37,7 +37,7 @@ export function SubmissionsSection({ data, ...section }: SectionProps<Submission
           key: "categories",
           label: "Categories",
           sortable: false,
-          className: "hidden md:hidden @2xl:table-cell",
+          width: 140,
           cell: (row) => (row.categoryNames.length ? <span className="block max-w-48 truncate">{row.categoryNames.join(", ")}</span> : <NoneCell />),
         },
       ]}

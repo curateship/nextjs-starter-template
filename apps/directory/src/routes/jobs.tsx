@@ -30,8 +30,8 @@ export const Route = createFileRoute("/jobs")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {}
-    const { name } = loaderData.site
-    return directoryHead(directoryTitle("Jobs", name), directoryDescription(`Open jobs at places on ${name}.`))
+    const { site, words } = loaderData
+    return directoryHead(directoryTitle(words.title, site.name), directoryDescription(words.intro))
   },
   component: JobsRoute,
   // A visitor must never be shown the server's own words for a failure.
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/jobs")({
 })
 
 function JobsRoute() {
-  const { site, jobs, total, page, pageSize } = Route.useLoaderData()
+  const { site, words, jobs, total, page, pageSize } = Route.useLoaderData()
   const { q } = Route.useLoaderDeps()
   const navigate = Route.useNavigate()
   // A new search starts the list again, because page 3 of the old list is
@@ -50,8 +50,8 @@ function JobsRoute() {
     <DirectoryFrame
       hero={
         <JobsHero
-          crumbs={<DirectoryBreadcrumbs inBand crumbs={[{ label: site.name, home: true }, { label: "Jobs" }]} />}
-          siteName={site.name}
+          crumbs={<DirectoryBreadcrumbs inBand crumbs={[{ label: site.name, home: true }, { label: words.title }]} />}
+          words={words}
           search={q ?? ""}
           onSearchChange={search}
         />

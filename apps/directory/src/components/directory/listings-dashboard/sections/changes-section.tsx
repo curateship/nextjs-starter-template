@@ -31,7 +31,7 @@ export function ChangesSection({ data, ...section }: SectionProps<EditRequestsPa
           key: "fields",
           label: "Changes",
           sortable: false,
-          className: "hidden md:hidden @xl:table-cell",
+          width: 140,
           cell: (row) => {
             const touched = changedFields(row).map(({ label }) => label)
             return touched.length ? <span className="block max-w-56 truncate">{touched.join(", ")}</span> : <NoneCell />

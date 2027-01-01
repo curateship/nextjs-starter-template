@@ -135,7 +135,7 @@ export const MAX_CUSTOM_TAGS = 30
 
 export const CUSTOM_SECTION_NAME_MAX = 80
 export const CUSTOM_FIELD_LABEL_MAX = 80
-const CUSTOM_FIELD_KEY_MAX = 60
+export const CUSTOM_FIELD_KEY_MAX = 60
 export const CUSTOM_TEXT_MAX = 300
 export const CUSTOM_TEXTAREA_MAX = 2000
 export const CUSTOM_TAG_MAX = 60

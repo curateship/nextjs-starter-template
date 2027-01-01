@@ -154,9 +154,9 @@ All of them are in `src/components/shared/`.
   memory. The browser draws it instead and goes to the place first. Admin,
   the CRM and Automations do this. A dashboard whose route does not still
   gets back by the hook, just with the Overview showing first.
-- **`crm-table.tsx`, `CrmTableRow`'s buttons.** A row ends in a cog, which
-  opens the row, and a bin when the app passes `onDelete`. `cog` gives the
-  cog another job and name and, with `icon`, another picture.
+- **`crm-table.tsx`, `CrmTableRow`'s buttons.** A row ends in a bin when the app
+  passes `onDelete`. It has a cog only when the app passes `cog`, for a row that opens a dashboard
+  of its own. On any other row the cog did what a click on the row does, so it went on 1 Jan 2027.
 - **A row press goes to the record's own dashboard; the cog opens the right
   panel** (Tyler, 14 Nov 2026: "clicking on the table item should always
   lead to another dashboard (if there is one) and the cog icon should always
@@ -257,7 +257,7 @@ All of them are in `src/components/shared/`.
   "New …" dropdown: the screen's fields, then "Create …" at the bottom right,
   and Enter makes it. The screen holds the typed values, so clicking away
   keeps them for the next opening.
-- **`mass-select.tsx`.** `MassSelectButton`, the "Mass select" / "Hide select"
+- **`mass-select.tsx`.** `MassSelectButton`, the "Select" / "Hide select"
   button in the header, left of the search (Tyler, 5 Nov 2026), which Contacts
   uses. `MassSelectChip` is the older chip beside the first column's heading,
   shown while that heading is pointed at (put `group/title` on the heading);
@@ -350,7 +350,7 @@ What goes inside the panels, piece by piece, is in `three-panel-pieces.md`.
   640px, 23 Dec 2026). The tabs and the buttons come first and the buttons stay
   together. "N selected" and the search box go below them when one line is too
   short, and a wide row of tabs has the first line to itself. On one line the
-  search box lay over Mass select on Media library, Subscribers and Travel's
+  search box lay over Select on Media library, Subscribers and Travel's
   Places, so it could not be clicked, and Users showed no tabs.
 - **A toast shown from an effect on first load must wait a tick.** On a fresh
   page load the toaster starts listening in the same commit, after the page's

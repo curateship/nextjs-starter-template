@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import type { PageWords } from "@/lib/directory/page-words"
+import { pageWordsFor } from "@/server/directory/settings"
 
 import { OWNER_MESSAGE_MAX, OWNER_MESSAGE_NAME_MAX } from "@/lib/directory/field-lengths"
 import { JOB_QUESTIONS_CLOSED } from "@/lib/directory/owner-message-sentences"
@@ -59,10 +61,12 @@ async function siteWithOpenJobs(): Promise<VisitorSite | null> {
 
 const readJobsPageFn = createServerFn({ method: "GET" })
   .inputValidator(z.object({ page: z.number().int().min(1).max(10_000).optional(), q: z.string().max(120).optional() }))
-  .handler(async ({ data }): Promise<OpenJobs | null> => {
+  .handler(async ({ data }): Promise<(OpenJobs & { words: PageWords }) | null> => {
     const site = await siteWithOpenJobs()
     // Read again with the route's rule, because anyone can call this with any text.
-    return site ? readOpenJobs(site, readJobsSearch(data)) : null
+    if (!site) return null
+    const [page, words] = await Promise.all([readOpenJobs(site, readJobsSearch(data)), pageWordsFor(site, "jobs")])
+    return { ...page, words }
   })
 
 /** One page of the visited site's open jobs, or null if the Jobs page is closed. */

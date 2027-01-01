@@ -1,10 +1,12 @@
 import { useNavigate, useRouter } from "@tanstack/react-router"
 
 import { NewListingPick } from "@/components/directory/new-listing-pick"
+import { NewType } from "@/components/directory/type-choices"
 import { forgetRealEstateLists } from "@/components/real-estate/real-estate-dashboard/load-section"
 import { NewChoice, NewQuestion, NewRecord, NewText } from "@/components/shared/three-panel/new-record"
 import { Input } from "@/components/ui/input"
 import type { ListingChoice } from "@/lib/api/posts/posts"
+import type { RealEstateKind } from "@/lib/api/real-estate/kinds"
 import { getRealEstateErrorMessage, saveNewRealEstate } from "@/lib/api/real-estate/real-estate"
 import {
   DEAL_LABELS,
@@ -14,7 +16,7 @@ import {
   type Deal,
 } from "@/lib/real-estate/real-estate-fields"
 
-const EMPTY = { title: "", deal: "sale" as Deal, listerName: "", listing: null as ListingChoice | null }
+const EMPTY = { title: "", deal: "sale" as Deal, listerName: "", listing: null as ListingChoice | null, kindId: "" }
 const FOR = DEALS.map((deal) => ({ value: deal, label: DEAL_LABELS[deal] }))
 
 /**
@@ -22,7 +24,7 @@ const FOR = DEALS.map((deal) => ({ value: deal, label: DEAL_LABELS[deal] }))
  * of the site's listings or a name typed by hand. It is a draft, and opens on
  * the right for the rest.
  */
-export function NewRealEstateDropdown({ left }: { left?: boolean }) {
+export function NewRealEstateDropdown({ left, kinds = [], filtered }: { left?: boolean; kinds?: RealEstateKind[]; /** What the list is filtered to. */ filtered?: { kind?: string; deal?: Deal } }) {
   const router = useRouter()
   const navigate = useNavigate()
   return (
@@ -32,8 +34,9 @@ export function NewRealEstateDropdown({ left }: { left?: boolean }) {
       empty={EMPTY}
       missing={({ title }) => ({ title: title.trim() ? undefined : "Give the property a title." })}
       describeError={getRealEstateErrorMessage}
-      create={({ title, deal, listerName, listing }) =>
-        saveNewRealEstate({ title: title.trim(), deal, listingId: listing?.id ?? null, listerName: listerName.trim() })
+      onOpen={({ set }) => set({ kindId: filtered?.kind ?? "", ...(filtered?.deal ? { deal: filtered.deal } : null) })}
+      create={({ title, deal, listerName, listing, kindId }) =>
+        saveNewRealEstate({ title: title.trim(), deal, listingId: listing?.id ?? null, listerName: listerName.trim(), kindId: kindId || null })
       }
       onCreated={async (made) => {
         await router.invalidate()
@@ -70,6 +73,7 @@ export function NewRealEstateDropdown({ left }: { left?: boolean }) {
               />
             </NewListingPick>
           </NewQuestion>
+          <NewType form={form} kinds={kinds} filtered={filtered?.kind} />
         </>
       )}
     </NewRecord>

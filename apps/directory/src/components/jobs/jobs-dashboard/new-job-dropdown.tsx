@@ -1,16 +1,18 @@
 import { useNavigate, useRouter } from "@tanstack/react-router"
 
 import { NewListingPick } from "@/components/directory/new-listing-pick"
+import { NewType } from "@/components/directory/type-choices"
 import { NewQuestion, NewRecord, NewText } from "@/components/shared/three-panel/new-record"
 import { Input } from "@/components/ui/input"
 import { getJobErrorMessage, saveNewJob } from "@/lib/api/jobs/jobs"
+import type { JobKind } from "@/lib/api/jobs/kinds"
 import type { ListingChoice } from "@/lib/api/posts/posts"
 import { JOB_PLACE_NAME_MAX, JOB_TITLE_MAX } from "@/lib/jobs/job-fields"
 
-const EMPTY = { title: "", placeName: "", listing: null as ListingChoice | null }
+const EMPTY = { title: "", placeName: "", listing: null as ListingChoice | null, kindId: "" }
 
 /** New job: what the job is and who it is with, a listing or an employer typed by hand. It is a draft, and opens on the right for the rest. */
-export function NewJobDropdown({ left }: { left?: boolean }) {
+export function NewJobDropdown({ left, kinds = [], filtered }: { left?: boolean; kinds?: JobKind[]; /** The type the list is filtered to. */ filtered?: string }) {
   const router = useRouter()
   const navigate = useNavigate()
   return (
@@ -20,8 +22,9 @@ export function NewJobDropdown({ left }: { left?: boolean }) {
       empty={EMPTY}
       missing={({ title }) => ({ title: title.trim() ? undefined : "Give the job a title." })}
       describeError={getJobErrorMessage}
-      create={({ title, placeName, listing }) =>
-        saveNewJob({ title: title.trim(), listingId: listing?.id ?? null, placeName: placeName.trim() })
+      onOpen={({ set }) => set({ kindId: filtered ?? "" })}
+      create={({ title, placeName, listing, kindId }) =>
+        saveNewJob({ title: title.trim(), listingId: listing?.id ?? null, placeName: placeName.trim(), kindId: kindId || null })
       }
       onCreated={async (made) => {
         await router.invalidate()
@@ -56,6 +59,7 @@ export function NewJobDropdown({ left }: { left?: boolean }) {
               />
             </NewListingPick>
           </NewQuestion>
+          <NewType form={form} kinds={kinds} filtered={filtered} />
         </>
       )}
     </NewRecord>

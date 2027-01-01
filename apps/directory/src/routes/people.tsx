@@ -27,15 +27,13 @@ export const Route = createFileRoute("/people")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {}
-    const { name } = loaderData.site
-    return directoryHead(directoryTitle("People", name), directoryDescription(introFor(name)))
+    const { site, words } = loaderData
+    return directoryHead(directoryTitle(words.title, site.name), directoryDescription(words.intro))
   },
   component: PeopleRoute,
   // A visitor must never be shown the server's own words for a failure.
   errorComponent: DirectoryRouteError,
 })
-
-const introFor = (siteName: string) => `The people behind the places on ${siteName}.`
 
 const exact = { exact: true }
 
@@ -54,9 +52,9 @@ function PeopleRoute() {
       data={data}
       search={search}
       path="/people"
-      title="People"
-      intro={introFor(data.site.name)}
-      crumbs={<DirectoryBreadcrumbs inBand crumbs={[{ label: data.site.name, home: true }, { label: "People" }]} />}
+      title={data.words.title}
+      intro={data.words.intro}
+      crumbs={<DirectoryBreadcrumbs inBand crumbs={[{ label: data.site.name, home: true }, { label: data.words.title }]} />}
       actions={data.takesSuggestions ? <SuggestAPerson /> : null}
       ListLink={ListLink}
       onSearch={(next) => void navigate({ search: next })}

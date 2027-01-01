@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { RealEstateDashboard } from "@/components/real-estate/real-estate-dashboard/real-estate-dashboard"
 import { loadRealEstateSection } from "@/components/real-estate/real-estate-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/admin/real-estate")({
   validateSearch: readRealEstateDashboardSearch,
   // Everything except `open`: a record loads itself, so opening one never
   // reads the list underneath again.
-  loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
+  loaderDeps: ({ search: { open: _open, setting: _setting, ...rest } }) => rest,
   loader: ({ deps }) => loadRealEstateSection(deps),
   head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Real estate", REAL_ESTATE_SECTION_LABELS[realEstateSectionOf(match.search)], matches)] }),
   component: AdminRealEstateRoute,
@@ -42,5 +43,9 @@ export const Route = createFileRoute("/_authenticated/admin/real-estate")({
 })
 
 function AdminRealEstateRoute() {
-  return <RealEstateDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+  return (
+    <SiteSettingsProvider>
+      <RealEstateDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+    </SiteSettingsProvider>
+  )
 }

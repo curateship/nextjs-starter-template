@@ -6,6 +6,7 @@ import { PersonPhoto } from "@/components/directory-people/person-photo"
 import { InvitationsList } from "@/components/directory/invitations-list"
 import { ListTabs } from "@/components/shared/three-panel/list-tabs"
 import { inviteToClaim } from "@/lib/api/directory-people/invitations"
+import { PERSON_INVITATION_STATUSES } from "@/lib/directory/invitation-sort"
 
 /** People to ask to look after their own page (task people/01, Part 53). Listings has the same list for its owners. */
 export function InvitationsSection({ data, ...section }: PeopleSectionProps<Extract<PeopleLoaded, { section: "invitations" }>["page"]>) {
@@ -19,6 +20,7 @@ export function InvitationsSection({ data, ...section }: PeopleSectionProps<Extr
       page={data}
       problem={data.problem}
       noun={{ one: "person", many: "people" }}
+      standings={PERSON_INVITATION_STATUSES}
       asks={[
         {
           tick: "invite",

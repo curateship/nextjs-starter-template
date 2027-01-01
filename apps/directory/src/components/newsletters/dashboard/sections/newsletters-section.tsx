@@ -3,15 +3,14 @@ import { useNavigate } from "@tanstack/react-router"
 import { Loader2Icon, MailIcon, SkipForwardIcon, Undo2Icon } from "lucide-react"
 
 import { BROADCAST_STATUS_LABELS } from "@/components/crm/broadcast-records"
-import { Chip, CrmWideRow, Dot, DOT } from "@/components/crm/crm-table"
+import { CrmWideRow, Dot } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { deleteBulk } from "@/components/directory/record-bulk"
 import { DraftRecord, newsletterProgress } from "@/components/newsletters/dashboard/draft-record"
 import { newsletterSort, newsletterSortDirection, pageOf, type NewsletterLoaded, type NewsletterSectionProps } from "@/components/newsletters/dashboard/load-section"
 import { WriteDraftDropdown } from "@/components/newsletters/dashboard/write-draft"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { StatusLabel, type StatusTone } from "@/components/shared/status-label"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { ListTabs } from "@/components/shared/three-panel/list-tabs"
 import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
@@ -37,6 +36,9 @@ const EMPTY: Record<NewsletterView, string> = {
   skipped: "No draft was skipped.",
 }
 const STATUSES = NEWSLETTER_VIEWS.flatMap((view) => (view === "all" ? [] : [{ value: view, label: NEWSLETTER_VIEW_LABELS[view] }]))
+
+/** The colours a newsletter's own dot has, in the header of its record. */
+const TONES: Record<NewsletterRow["status"], StatusTone> = { draft: "waiting", scheduled: "coming", sending: "coming", paused: "wrong", sent: "live" }
 
 /** All of them or none: one that is no longer a draft stops the others. */
 async function removeDrafts(ids: string[]) {
@@ -163,7 +165,7 @@ export function NewslettersSection({
     })
 
   const middle = (
-    <RecordsList<NewsletterRow, NewsletterSortColumn | "status" | "template" | "progress">
+    <RecordsList<NewsletterRow, NewsletterSortColumn>
       name="newsletters"
       list={{
         ...list,
@@ -175,58 +177,56 @@ export function NewslettersSection({
       rows={rows}
       tabs={<ListTabs value="newsletters" />}
       search={{ value: q, label: "Search newsletters by subject" }}
-      filter={
-        <FilterPopover contentClassName="w-60" count={view ? 1 : 0} onClear={() => setListSearch({ view: undefined, page: undefined })} save={null}>
-          <FilterChoice
-            id="newsletters-status"
-            label="Status"
-            value={view}
-            all="All statuses"
-            options={STATUSES}
-            onPick={(next) => setListSearch({ view: next, page: undefined })}
-          />
-        </FilterPopover>
-      }
+      filters={{
+        filters: [
+          {
+            id: "status",
+            label: "Status",
+            all: "All statuses",
+            value: view,
+            options: STATUSES,
+            onPick: (next) => setListSearch({ view: next, page: undefined }),
+          },
+        ],
+        onClear: () => setListSearch({ view: undefined, page: undefined }),
+      }}
       primary={<WriteDraftDropdown onStarted={(job) => void onStarted(job)} />}
       above={jobs.length ? jobs.map((job) => <JobRow key={job.id} job={job} onDismiss={() => dismiss(job.id)} />) : undefined}
       main={{
         key: "subject",
         label: "Subject",
         cell: (row) => ({
-          name: row.subject,
+          name: row.subject || "No subject",
           line: row.testRun ? "Test run" : undefined,
-          lead: <Dot className={row.skippedAt ? DOT.quiet : DOT.broadcast[row.status]} />,
         }),
       }}
       columns={[
         {
           key: "status",
           label: "Status",
-          sortable: false,
-          cell: (row) => <Chip muted={row.skippedAt !== null}>{row.skippedAt ? "Skipped" : BROADCAST_STATUS_LABELS[row.status]}</Chip>,
+          width: 130,
+          narrow: true,
+          cell: (row) => <StatusLabel tone={row.skippedAt ? "quiet" : TONES[row.status]}>{row.skippedAt ? "Skipped" : BROADCAST_STATUS_LABELS[row.status]}</StatusLabel>,
         },
         {
           key: "template",
           label: "Template",
-          sortable: false,
-          className: "hidden md:hidden @3xl:table-cell",
+          width: 140,
           cellClassName: "max-w-44 truncate",
           cell: (row) => row.templateName || "Deleted",
         },
-        { key: "written", label: "Written", className: "hidden md:hidden @lg:table-cell", cell: (row) => formatDate(row.writtenAt) },
+        { key: "written", label: "Written", width: 120, cell: (row) => formatDate(row.writtenAt) },
         {
           key: "progress",
           label: "Progress",
-          sortable: false,
-          className: "hidden md:hidden @4xl:table-cell",
+          width: 200,
           cell: (row) => <span className="block max-w-56 truncate">{newsletterProgress(row)}</span>,
         },
       ]}
       sort={sort}
       direction={direction}
-      onSort={(column) => {
-        if (column === "subject" || column === "written") toggleSort(column)
-      }}
+      onSort={toggleSort}
+      usualSort={{ sort: "written", direction: "desc" }}
       actions={actionsOf}
       bulk={{
         actions: [

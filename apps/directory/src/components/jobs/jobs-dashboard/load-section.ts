@@ -1,5 +1,5 @@
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { loadCustomSectionRows, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
+import { type CustomSection, loadCustomSectionRows, loadCustomSections, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
 import { loadApplicationsPage, loadJobsPage, type ApplicationsPage, type JobsPage } from "@/lib/api/jobs/jobs"
 import { loadJobKinds, type JobKind } from "@/lib/api/jobs/kinds"
 import { VISITOR_SORT_COLUMNS } from "@/lib/directory/visitor-sort"
@@ -10,7 +10,7 @@ import { jobsSectionOf, type JobsSearch } from "@/lib/jobs/jobs-dashboard-search
 /** What the route reads for the Jobs dashboard's row showing. Each row reads only its own records. */
 export type JobsLoaded =
   | { section: "overview" }
-  | { section: "jobs"; page: JobsPage; kinds: JobKind[] }
+  | { section: "jobs"; page: JobsPage; kinds: JobKind[]; sections: CustomSection[] }
   | { section: "applications"; page: ApplicationsPage }
   | { section: "kinds"; kinds: JobKind[] }
   | { section: "fields"; sections: CustomSectionSummary[] }
@@ -43,18 +43,20 @@ export async function loadJobsSection(search: JobsSearch): Promise<JobsLoaded> {
           ...paging,
         }) }
     case "jobs": {
-      const [page, kinds] = await Promise.all([
+      const [page, kinds, sections] = await Promise.all([
         loadJobsPage({
           tab: search.tab ?? "open",
           kindId: search.kind,
+          filled: search.filled,
           sort: readOneOf(search.sort, JOB_SORT_COLUMNS),
           direction: search.direction,
           days: search.days,
           ...paging,
         }),
         loadJobKinds(),
+        loadCustomSections("job"),
       ])
-      return { section, page, kinds }
+      return { section, page, kinds, sections }
     }
   }
 }

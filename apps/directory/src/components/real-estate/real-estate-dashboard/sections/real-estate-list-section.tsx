@@ -1,12 +1,16 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { BadgeCheckIcon, CircleXIcon, EyeOffIcon, FlagIcon, HouseIcon, LinkIcon, RefreshCwIcon, ShapesIcon } from "lucide-react"
+import { BadgeCheckIcon, CircleXIcon, EyeOffIcon, FlagIcon, HouseIcon, LinkIcon, RefreshCwIcon } from "lucide-react"
 
+import { useSiteSettings } from "@/components/directory/dashboard-settings/site-settings"
+import { filledFilter } from "@/components/directory/filled-filter"
+import { SettingLink } from "@/components/directory/setting-link"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { ViewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
-import { ListingTypeChip } from "@/components/directory/listing-type-chip"
+import { LastDayCell } from "@/components/directory/last-day-cell"
+import { viewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
 import { RowThumbnail } from "@/components/directory/row-thumbnail"
-import { deleteBulk } from "@/components/directory/record-bulk"
+import { deleteBulk, typeBulk } from "@/components/directory/record-bulk"
+import { typeChange, typeFilter, TypeValue } from "@/components/directory/type-choices"
 import { useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import {
   forgetRealEstateLists,
@@ -16,14 +20,16 @@ import {
 import { NewRealEstateDropdown } from "@/components/real-estate/real-estate-dashboard/new-real-estate-dropdown"
 import {
   type ActionProperty,
+  daysArePaid,
+  lastDayNote,
   RealEstateRecord,
 } from "@/components/real-estate/real-estate-dashboard/real-estate-record"
+import { RealEstatePriceField } from "@/components/real-estate/real-estate-form-fields"
 import { ActionQuestion } from "@/components/shared/action-question"
 import { QuestionView } from "@/components/shared/dropdown-view"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
 import type { ActionView, RecordAction } from "@/components/shared/record-footer"
-import { ChoiceCell, NoneCell } from "@/components/shared/table-cells"
+import { oneName } from "@/components/shared/rename-box"
+import { FormCell, NoneCell } from "@/components/shared/table-cells"
 import { ListTabs } from "@/components/shared/three-panel/list-tabs"
 import { makeRecordCache, NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import {
@@ -35,38 +41,53 @@ import {
   readWords,
   useRecordWork,
 } from "@/components/shared/three-panel/record-actions"
-import { type BulkPick, BulkPickRows, RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
+import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { useKeptNotes } from "@/components/shared/three-panel/request-answer"
 import { WaitingLabel } from "@/components/shared/three-panel/requests-list"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import type { RealEstateKind } from "@/lib/api/real-estate/kinds"
+import { saveNewRealEstateKind } from "@/lib/api/real-estate/kinds"
 import {
   duplicateRealEstate,
   endRealEstateNow,
   getRealEstateErrorMessage,
   loadChangesDroppedByEnding,
+  loadMatchingRealEstate,
   loadRealEstate,
   loadRealEstateDeleteImpact,
+  loadRealEstateFilterCounts,
   markRealEstateDone,
   postRealEstateAgain,
   publishDraftRealEstate,
   type ReportedProperty,
   removeRealEstate,
+  saveRealEstate,
   saveRealEstateKind,
   sendNewPrivateLink,
   type SiteRealEstate,
   stopShowingRealEstateAsEnded,
   takeRealEstateDown,
 } from "@/lib/api/real-estate/real-estate"
-import { NO_KIND } from "@/lib/directory/listing-types"
+import { ALL_TAB, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import { PROPERTY_REPORT_REASON_LABELS } from "@/lib/directory/report-reasons"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { readOneOf, useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 import type { RealEstateSearch } from "@/lib/real-estate/real-estate-dashboard-search"
-import { DEAL_LABELS, DEALS, END_REASON_LABELS, fullAddressText, priceText } from "@/lib/real-estate/real-estate-fields"
+import { realEstateDraft } from "@/lib/real-estate/real-estate-draft"
+import {
+  copyOfDetails,
+  DEAL_LABELS,
+  DEALS,
+  END_REASON_LABELS,
+  fullAddressText,
+  priceAmountText,
+  priceText,
+  readPriceAmount,
+  REAL_ESTATE_TITLE_MAX,
+  REAL_ESTATE_STATUS_LABELS,
+} from "@/lib/real-estate/real-estate-fields"
 import {
   REAL_ESTATE_SORT_COLUMNS,
   REAL_ESTATE_TAB_DATE_LABELS,
@@ -85,7 +106,7 @@ const NOUN = { one: "property", many: "properties" }
 const propertyCache = makeRecordCache((id: string) => loadRealEstate(id))
 
 /** What Clear empties: the filters, and never the tab or the sort. */
-const NO_FILTERS = { kind: undefined, deal: undefined, days: undefined, page: undefined } satisfies RealEstateSearch
+const NO_FILTERS = { kind: undefined, deal: undefined, filled: undefined, days: undefined, page: undefined } satisfies RealEstateSearch
 
 /** A property, or a report about one that cannot wait, under the report's own id. */
 type Row = SiteRealEstate & Partial<Pick<ReportedProperty, "report">>
@@ -109,20 +130,22 @@ const NEEDS_GROUPS = [
  * - **Right:** the open property, which saves itself (`real-estate-record.tsx`).
  */
 export function RealEstateListSection({ data, search, frame, onChanged }: RealEstateSectionProps<Data>) {
+  const site = useSiteSettings().data
+  const ownersCantAdd = Boolean(site) && !site!.realEstate.posterTypeIds.length && site!.realEstate.saleFeeCents === null && site!.realEstate.rentFeeCents === null
   const router = useRouter()
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
   const { page, kinds } = data
   const { properties, tabCounts } = page
   const q = search.q ?? ""
-  const tab: RealEstateTab = search.tab ?? "active"
+  const tab: OrAll<RealEstateTab> = search.tab ?? "active"
   const sort = readOneOf(search.sort, REAL_ESTATE_SORT_COLUMNS) ?? "date"
-  const startsWith = (column: RealEstateSortColumn) => realEstateSortDirection(column, tab)
+  const startsWith = (column: RealEstateSortColumn) => realEstateSortDirection(column, oneTab(tab) ?? "draft")
   const direction = search.direction ?? startsWith(sort)
   const toggleSort = useListSort<RealEstateSortColumn>({ sort, direction }, startsWith)
 
   const openId = search.open
-  const filterKey = [tab, q, search.kind, search.deal].join("|")
+  const filterKey = [tab, q, search.kind, search.deal, search.filled].join("|")
   const work = useRecordWork({
     describeError: getRealEstateErrorMessage,
     refresh: () => {
@@ -250,32 +273,8 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
   }
 
   const bulk = {
-    picks: tab === "waiting" ? [] : [
-      {
-        key: "kind",
-        label: "Set a type",
-        icon: ShapesIcon,
-        content: (menu) => (
-          <BulkPickRows
-            menu={menu}
-            none={NO_TYPES}
-            rows={kinds.length ? [...kinds, null].map((kind) => ({ key: kind?.id ?? "none", label: kind ? <ListingTypeChip type={kind} /> : NO_KIND, value: kind })) : []}
-            onPick={(kind) =>
-              list.rowActions.start(
-                list.ask({
-                  tick: "kind",
-                  label: "Set a type",
-                  icon: ShapesIcon,
-                  title: `Set ${these} to ${kind?.name ?? NO_KIND}?`,
-                  description: "It takes the place of the type each has now.",
-                  confirmLabel: `Set ${these}`,
-                  job: () => list.changeMany(ticked, () => saveRealEstateKind(ticked, kind?.id ?? null)),
-                })
-              )
-            }
-          />
-        ),
-      } satisfies BulkPick,
+    picks: tab === "waiting" || tab === ALL_TAB ? [] : [
+      typeBulk(list, kinds, saveRealEstateKind),
       newsletters.pick(ticked),
     ],
     actions: [
@@ -290,63 +289,52 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
                 (ticked.length === 1 ? TAKEN_DOWN_WORDS : MANY_TAKEN_DOWN_WORDS) +
                 droppedChangesWords(await loadChangesDroppedByEnding(ticked), ticked.length === 1),
               confirmLabel: `Take ${these} down`,
-              job: () => list.changeMany(ticked, () => endRealEstateNow(ticked)),
+              job: () => list.changeMany(ticked, endRealEstateNow),
             }),
           ]
         : []),
       deleteBulk(list, () => goesWith(ticked), () => removeRealEstate(ticked)),
     ],
+    matching: () => loadMatchingRealEstate({ tab, kindId: search.kind, deal: search.deal, filled: search.filled, q: search.q }),
   }
 
-  const narrowed = Boolean(q.trim() || search.kind || search.deal)
+  const narrowed = Boolean(q.trim() || search.kind || search.deal || search.filled)
   const anyRealEstate = page.total > 0 || REAL_ESTATE_TABS.some((each) => tabCounts[each] > 0)
   const openRow = properties.find((property) => property.id === openId)
-
-  // A list sorted by views always shows them. On a narrow one they take the place of Type, so the names can be read.
-  const byViews = sort === "views"
 
   const middle = (
     <RecordsList<Row, RealEstateSortColumn>
       name="properties"
       list={{ ...list, open: (id) => (page.reports.some((report) => report.id === id) ? openReport(id) : list.open(id)) }}
       rows={[...page.reports, ...properties]}
-      tabs={<ListTabs value={tab} counts={tabCounts} />}
+      tabs={<ListTabs value={tab} counts={{ ...tabCounts, [ALL_TAB]: page.total }} />}
       search={{ value: q, label: "Search properties by title, address or who listed them" }}
-      filter={
-        <FilterPopover
-          contentClassName="w-60"
-          count={[search.kind, search.deal, search.days].filter(Boolean).length}
-          onClear={() => setListSearch(NO_FILTERS)}
-          save={null}
-        >
-          <FilterChoice
-            id="properties-deal"
-            label="For"
-            value={search.deal}
-            all="Sale or rent"
-            options={DEALS.map((deal) => ({ value: deal, label: DEAL_LABELS[deal] }))}
-            onPick={(deal) => setListSearch({ deal, page: undefined })}
-          />
-          <FilterChoice
-            id="properties-kind"
-            label="Type"
-            value={search.kind}
-            all="All types"
-            options={kinds.map((kind) => ({ value: kind.id, label: kind.name }))}
-            onPick={(kind) => setListSearch({ kind, page: undefined })}
-          />
-          <ViewsFilter id="properties-views" days={search.days} onPick={(days) => setListSearch({ days, page: undefined })} />
-        </FilterPopover>
-      }
-      primary={<NewRealEstateDropdown />}
+      filters={{
+        filters: [
+          {
+            id: "deal",
+            label: "For",
+            all: "Sale or rent",
+            value: search.deal,
+            options: DEALS.map((deal) => ({ value: deal, label: DEAL_LABELS[deal] })),
+            onPick: (deal) => setListSearch({ deal, page: undefined }),
+          },
+          typeFilter("kind", kinds, search.kind, (kind) => setListSearch({ kind, page: undefined })),
+          ...filledFilter(data.sections, search.filled, (filled) => setListSearch({ filled, page: undefined })),
+          viewsFilter("days", search.days, (days) => setListSearch({ days, page: undefined })),
+        ],
+        onClear: () => setListSearch(NO_FILTERS),
+        counts: () => loadRealEstateFilterCounts({ tab, kindId: search.kind, deal: search.deal, filled: search.filled, q: search.q }),
+      }}
+      primary={<NewRealEstateDropdown kinds={kinds} filtered={search} />}
       main={{
         key: "title",
         label: "Property",
         cell: (property) => ({
           lead: <RowThumbnail url={property.featuredImage} icon={HouseIcon} />,
           name: property.title,
-          narrow: priceText(property) || undefined,
           line: [
+            tab === ALL_TAB ? REAL_ESTATE_STATUS_LABELS[property.status] : "",
             property.report ? `Reported: ${PROPERTY_REPORT_REASON_LABELS[property.report.reason]}` : "",
             property.changesPropertyId ? "Change to an active property" : "",
             DEAL_LABELS[property.deal],
@@ -360,36 +348,45 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
         {
           key: "price",
           label: "Price",
-          className: "hidden md:hidden @xl:table-cell",
+          width: 160,
+          narrow: true,
           cellClassName: "tabular-nums",
-          cell: (property) => priceText(property) || <NoneCell />,
+          why: (property) => (property.units.length ? "The lowest rent of its units" : undefined),
+          // A building's price comes from its units, so it is changed there.
+          cell: (property) =>
+            canChange(property) && !property.units.length ? (
+              <PriceCell property={property} onSave={(priceCents) => work.saves(property.id, () => saveRealEstate(property.id, { priceCents }))} />
+            ) : (
+              priceText(property) || <NoneCell />
+            ),
         },
         {
           key: "kind",
           label: "Type",
-          className: byViews ? "hidden md:hidden @4xl:table-cell" : "hidden md:hidden @3xl:table-cell",
-          cell: (property) =>
-            tab === "waiting" ? (
-              <TypeChip type={property.kind} />
-            ) : (
-              <ChoiceCell
-                label={`Type of ${property.title}`}
-                value={property.kindId ?? ""}
-                options={kinds.length ? [{ value: "", label: "None" }, ...kinds.map((kind) => ({ value: kind.id, label: kind.name }))] : []}
-                empty={NO_TYPES}
-                onPick={(kindId) => work.saves(property.id, () => changeOne(saveRealEstateKind([property.id], kindId || null)))}
-              >
-                {(kindId) => <TypeChip type={kinds.find((kind) => kind.id === kindId)} />}
-              </ChoiceCell>
-            ),
+          width: 150,
+          cell: (property) => <TypeValue type={property.kind} />,
+          change: (property) =>
+            canChange(property)
+              ? typeChange({
+                  of: property.title,
+                  kindId: property.kindId,
+                  kinds,
+                  onPick: (kindId) => work.saves(property.id, () => changeOne(saveRealEstateKind([property.id], kindId))),
+                  onMake: (name) =>
+                    work.saves(property.id, async () => {
+                      const kind = await saveNewRealEstateKind({ name, color: "slate" })
+                      await changeOne(saveRealEstateKind([property.id], kind.id))
+                    }),
+                })
+              : null,
         },
         ...(tab === "ended"
           ? [
               {
                 key: "why" as const,
                 label: "Why",
+                width: 130,
                 sortable: false as const,
-                className: "hidden md:hidden @4xl:table-cell",
                 cell: (property: Row) => (property.endReason ? END_REASON_LABELS[property.endReason] : <NoneCell />),
               },
             ]
@@ -400,7 +397,7 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
               {
                 key: "views" as const,
                 label: viewsHeading(search.days ?? "all"),
-                className: byViews ? "hidden md:hidden @xl:table-cell" : "hidden md:hidden @5xl:table-cell",
+                width: 120,
                 cellClassName: "tabular-nums",
                 cell: (property: Row) => (page.counts[property.id]?.views ?? 0).toLocaleString(),
               },
@@ -408,14 +405,31 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
           : []),
         {
           key: "date",
-          label: REAL_ESTATE_TAB_DATE_LABELS[tab],
-          className: "hidden md:hidden @lg:table-cell",
-          cell: (property) => <RealEstateDate property={property} tab={tab} />,
+          label: tab === ALL_TAB ? "Updated" : REAL_ESTATE_TAB_DATE_LABELS[tab],
+          width: 135,
+          cell: (property) =>
+            tab === "active" && property.endsAt ? (
+              <LastDayCell
+                label={`Last day of ${property.title}`}
+                at={property.endsAt}
+                atLeast={daysArePaid(property)}
+                note={lastDayNote(property)}
+                onPick={(endsOn) => work.saves(property.id, () => saveRealEstate(property.id, { endsOn }))}
+              />
+            ) : (
+              <RealEstateDate property={property} tab={tab} />
+            ),
         },
       ]}
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: "date", direction: startsWith("date") }}
+      rename={(property) =>
+        canChange(property)
+          ? oneName(property.title, REAL_ESTATE_TITLE_MAX, (title) => work.saves(property.id, () => saveRealEstate(property.id, { title })))
+          : null
+      }
       groups={tab === "waiting" ? NEEDS_GROUPS : undefined}
       actions={(row) =>
         row.report ? [{ tick: "report", label: "Open the report", icon: FlagIcon, act: () => openReport(row.id) }] : actionsOf(row)
@@ -425,9 +439,15 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
         narrowed ? (
           <NoMatches words={q} noun="properties" onClear={() => setListSearch({ q: undefined, ...NO_FILTERS })} />
         ) : tab === "waiting" ? (
-          "Nothing needs you. Properties and changes that people send land here."
+          ownersCantAdd ? (
+            <>
+              Owners can&apos;t add properties. <SettingLink setting="who-can-add">Choose who can</SettingLink>
+            </>
+          ) : (
+            "Nothing needs you. Properties and changes that people send land here."
+          )
         ) : anyRealEstate ? (
-          `No ${REAL_ESTATE_TAB_LABELS[tab].toLowerCase()} properties.`
+          tab === ALL_TAB ? "No properties." : `No ${REAL_ESTATE_TAB_LABELS[tab].toLowerCase()} properties.`
         ) : (
           "No properties yet. Make the first one with New property."
         )
@@ -477,20 +497,42 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
   })
 }
 
-const NO_TYPES = "Make a type first, under Property types on the left."
 
 /** What a property is once it is over. */
 const DONE_WORDS = { sale: "Sold", rent: "Rented" } satisfies Record<SiteRealEstate["deal"], string>
-
-const TypeChip = ({ type }: { type: RealEstateKind | SiteRealEstate["kind"] | undefined }) =>
-  type ? <ListingTypeChip small type={type} /> : <NoneCell />
 
 /**
  * The last column: when it ends, how long it has waited, when it ended, or
  * when it was last saved. One waiting for its poster to pay asks nothing of
  * the admin, so it gives the day it was approved and never turns orange.
  */
-function RealEstateDate({ property, tab }: { property: Row; tab: RealEstateTab }) {
+/** A report's row is about a property, and one that waits was sent by somebody, and is answered in its record. */
+const canChange = (property: Row) => !property.report && (property.status === "draft" || property.status === "active" || property.status === "ended")
+
+/** The price, or the month's rent, in the box the open property has. */
+function PriceCell({ property, onSave }: { property: Row; onSave: (priceCents: number | null) => Promise<unknown> }) {
+  const draftOf = (price: string) => ({ ...realEstateDraft(copyOfDetails(property)), price })
+  const read = (price: string) => {
+    try {
+      return { cents: readPriceAmount(price), problem: null }
+    } catch (error) {
+      return { cents: null, problem: (error as Error).message }
+    }
+  }
+  return (
+    <FormCell
+      label={`${property.deal === "rent" ? "Rent" : "Price"} of ${property.title}`}
+      value={{ price: priceAmountText(property.priceCents) }}
+      problem={({ price }) => read(price).problem ?? (property.status === "active" && !price.trim() ? "An active property needs a price." : null)}
+      onSave={({ price }) => onSave(read(price).cents)}
+      box={({ price }, update) => <RealEstatePriceField idPrefix={`price-${property.id}`} draft={draftOf(price)} update={({ price: next }) => next !== undefined && update({ price: next })} />}
+    >
+      {({ price }) => priceText({ deal: property.deal, priceCents: read(price).cents }) || <NoneCell />}
+    </FormCell>
+  )
+}
+
+function RealEstateDate({ property, tab }: { property: Row; tab: OrAll<RealEstateTab> }) {
   if (property.report) return <WaitingLabel since={property.report.at} />
   if (property.status === "unpaid" && property.reviewedAt) return `Approved ${formatDate(property.reviewedAt)}`
   if (tab === "waiting") return <WaitingLabel since={property.submittedAt ?? property.createdAt} />

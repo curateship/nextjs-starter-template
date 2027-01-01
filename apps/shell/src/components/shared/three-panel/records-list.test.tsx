@@ -170,7 +170,7 @@ it("opens the open row's own page on a click only where the record is in sight",
   opened.mockClear()
   nav.open.mockClear()
   const beside = vi.fn(() => true)
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width") && beside() }))
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width: 1000px") && beside(), addEventListener: () => {}, removeEventListener: () => {} }))
   await drawTrips()
   const rows = () => document.querySelectorAll<HTMLElement>("tr[data-list-row]")
   await act(async () => rows()[0].click())

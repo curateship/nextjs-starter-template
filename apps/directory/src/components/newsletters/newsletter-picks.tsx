@@ -7,6 +7,7 @@ import type { RecordAction } from "@/components/shared/record-footer"
 import type { BulkPick } from "@/components/shared/three-panel/records-list"
 import { getNewsletterErrorMessage } from "@/lib/api/newsletters/errors"
 import { loadNewsletterPicks, type PickChoice, setNewsletterPicks } from "@/lib/api/newsletters/picks"
+import { BULK_LIMIT } from "@/lib/bulk-change"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { PlaceKind } from "@/lib/newsletters/block-types"
 
@@ -66,7 +67,8 @@ export function useNewsletterPicks(kind: PlaceKind) {
   const [run] = useAsyncAction(getNewsletterErrorMessage)
   const set = (ids: string[], choice: PickChoice | null) =>
     void run(async () => {
-      await setNewsletterPicks(kind, ids, choice)
+      // Everything a search finds can be more than one save takes.
+      for (let start = 0; start < ids.length; start += BULK_LIMIT) await setNewsletterPicks(kind, ids.slice(start, start + BULK_LIMIT), choice)
       const kept = Object.entries(choices.get(kind) ?? NONE).filter(([id]) => !ids.includes(id))
       keep(kind, Object.fromEntries(choice ? [...kept, ...ids.map((id) => [id, choice] as const)] : kept))
     })

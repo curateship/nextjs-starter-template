@@ -31,14 +31,14 @@ export function DealRequestsSection({ data, ...section }: SectionProps<Promotion
           key: "what",
           label: "What",
           sortable: false,
-          className: "hidden md:hidden @lg:table-cell",
+          width: 140,
           cell: (row) => (row.kind === "new" ? "New deal" : "Change"),
         },
         {
           key: "days",
           label: "Days",
           sortable: false,
-          className: "hidden md:hidden @2xl:table-cell",
+          width: 140,
           cell: (row) => dealAdminDaysText(row.content),
         },
       ]}

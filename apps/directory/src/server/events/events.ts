@@ -29,6 +29,7 @@ import {
 } from "@/lib/events/event-sort"
 import { parseRepeatRule, type RepeatRule } from "@/lib/events/event-repeat"
 import { toClock, wallClockAt, type EventWhen } from "@/lib/events/event-time"
+import type { EventVisibility } from "@/lib/events/visibility"
 import {
   cleanCloseHours,
   cleanSignUpQuestion,
@@ -54,11 +55,12 @@ import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { copyEventPeople } from "@/server/directory-people/event-people"
 import {
+  categoriesFor,
   categoryIdsFor,
-  categoryNamesFor,
   deleteCategoryRowsFor,
   fileContentUnderCategory,
 } from "@/server/directory/content-categories"
+import { filledIn } from "@/server/directory/custom-sections"
 import { locateAddress } from "@/server/directory/geocode"
 import { eventIsFeatured, moveEventSpotEnd } from "@/server/directory/featured"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
@@ -108,7 +110,7 @@ export const MAX_EVENT_SUMMARY = 300
 export type EventStatus = "draft" | "published"
 
 /** A private event's page opens from its link, but no public list shows it. */
-export type EventVisibility = "public" | "private"
+export type { EventVisibility }
 
 export type SiteEvent = EventWhen & {
   id: string
@@ -167,6 +169,7 @@ export type SiteEvent = EventWhen & {
  */
 export type EventSummary = Omit<SiteEvent, "body"> & {
   categories: string[]
+  categoryIds: string[]
   seriesDates: { total: number; upcoming: number }
   /**
    * When it next happens, as "2026-12-08T19:00": its own start while it is
@@ -180,6 +183,7 @@ export type EventSummary = Omit<SiteEvent, "body"> & {
   featuredNow: boolean
   /** The festival it is part of, or null. A repeating event's is its first date's. */
   festival: string | null
+  festivalId: string | null
   /** Views of this event's page over the range the screen asked for. */
   views: number
 }
@@ -563,49 +567,25 @@ function cleanTitle(raw: string): string {
   return title
 }
 
-export async function listEvents(
-  workspaceId: string,
-  options: {
-    search?: string
-    sort?: EventSortColumn
-    direction?: "asc" | "desc"
-    /** Which window the Views column counts. All time when left out. */
-    viewDays?: ListingViewRange
-    /**
-     * The Events dashboard's tabs (task events/37, Part 1): published and not
-     * over, published and over, or drafts. Left out, every event.
-     */
-    tab?: EventListTab
-    /** Only the events filed under this category. */
-    categoryId?: string
-    limit?: number
-    offset?: number
-  } = {},
-  database: CustomShellDb = db
-): Promise<{
-  events: EventSummary[]
-  total: number
-  /** How many each tab holds, with the search and category applied. */
-  tabCounts: Record<EventListTab, number>
-  /** The site's day, "2026-12-29". */
-  today: string
-}> {
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
-  const offset = Math.max(options.offset ?? 0, 0)
-  const search = options.search?.trim()
+/** What narrows the Events row, beside its tab. */
+type EventNarrowing = {
+  search?: string
+  /** Only the events filed under this category. */
+  categoryId?: string
+  /** Only this festival's events. A repeat counts by its first date. */
+  festivalId?: string
+  visibility?: EventVisibility
+  /** Only the ones with something under this section of custom fields. */
+  filled?: string
+}
 
-  // A repeating event is one row: its dates open from the main event's window.
-  const filters = [
-    eq(siteEvents.workspaceId, workspaceId),
-    isNull(siteEvents.seriesId),
-  ]
+/** Which events the list shows on every tab. A repeating event is one row: its dates open from the main event's window. */
+function eventListWhere(workspaceId: string, options: EventNarrowing, database: CustomShellDb): SQL | undefined {
+  const filters = [eq(siteEvents.workspaceId, workspaceId), isNull(siteEvents.seriesId)]
+  const search = options.search?.trim()
   if (search) {
     const pattern = `%${search}%`
-    const match = or(
-      ilike(siteEvents.title, pattern),
-      ilike(siteEvents.slug, pattern),
-      ilike(siteEvents.placeName, pattern)
-    )
+    const match = or(ilike(siteEvents.title, pattern), ilike(siteEvents.slug, pattern), ilike(siteEvents.placeName, pattern))
     if (match) filters.push(match)
   }
   if (options.categoryId) {
@@ -625,14 +605,100 @@ export async function listEvents(
       )
     )
   }
-  const siteClock = wallClockAt(
-    await siteTimeZone(workspaceId, database),
-    new Date()
-  )
+  if (options.festivalId) filters.push(eq(siteEvents.festivalId, options.festivalId))
+  if (options.visibility) filters.push(eq(siteEvents.visibility, options.visibility))
+  if (options.filled) filters.push(filledIn(siteEvents.customValues, options.filled))
+  return and(...filters)
+}
+
+/** Every event the tab, the search and the filters find, over all the pages, for Select. */
+export async function matchingEventIds(
+  workspaceId: string,
+  query: EventNarrowing & { tab?: EventListTab },
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const siteClock = wallClockAt(await siteTimeZone(workspaceId, database), new Date())
+  const rows = await database
+    .select({ id: siteEvents.id })
+    .from(siteEvents)
+    .leftJoin(directoryListings, listingOfEvent)
+    .where(and(eventListWhere(workspaceId, query, database), query.tab && eventTabFilters(siteClock, database)[query.tab]))
+  return rows.map((row) => row.id)
+}
+
+/** How many events on this tab each of Filter's choices would leave, with the other filters kept on. */
+export async function eventFilterCounts(
+  workspaceId: string,
+  query: EventNarrowing & { tab?: EventListTab },
+  database: CustomShellDb = db
+): Promise<Record<"category" | "festival" | "visibility", Record<string, number>>> {
+  const siteClock = wallClockAt(await siteTimeZone(workspaceId, database), new Date())
+  const onTab = query.tab && eventTabFilters(siteClock, database)[query.tab]
+  const but = (off: EventNarrowing) => and(eventListWhere(workspaceId, { ...query, ...off }, database), onTab)
+  const named = (rows: { id: string | null; total: number }[]) => Object.fromEntries(rows.map((row) => [row.id ?? "", row.total]))
+  // The listing is joined in each, so Drizzle names the table on every column, as the list does.
+  const [filed, festivals, visibilities] = await Promise.all([
+    database
+      .select({ id: categoryRelationships.categoryId, total: count() })
+      .from(categoryRelationships)
+      .innerJoin(siteEvents, eq(siteEvents.id, categoryRelationships.contentId))
+      .leftJoin(directoryListings, listingOfEvent)
+      .where(
+        and(
+          but({ categoryId: undefined }),
+          eq(categoryRelationships.workspaceId, workspaceId),
+          eq(categoryRelationships.contentType, EVENT_CONTENT_TYPE)
+        )
+      )
+      .groupBy(categoryRelationships.categoryId),
+    database
+      .select({ id: siteEvents.festivalId, total: count() })
+      .from(siteEvents)
+      .leftJoin(directoryListings, listingOfEvent)
+      .where(but({ festivalId: undefined }))
+      .groupBy(siteEvents.festivalId),
+    database
+      .select({ id: siteEvents.visibility, total: count() })
+      .from(siteEvents)
+      .leftJoin(directoryListings, listingOfEvent)
+      .where(but({ visibility: undefined }))
+      .groupBy(siteEvents.visibility),
+  ])
+  return { category: named(filed), festival: named(festivals), visibility: named(visibilities) }
+}
+
+export async function listEvents(
+  workspaceId: string,
+  options: EventNarrowing & {
+    sort?: EventSortColumn
+    direction?: "asc" | "desc"
+    /** Which window the Views column counts. All time when left out. */
+    viewDays?: ListingViewRange
+    /**
+     * The Events dashboard's tabs (task events/37, Part 1): published and not
+     * over, published and over, or drafts. Left out, every event.
+     */
+    tab?: EventListTab
+    limit?: number
+    offset?: number
+  } = {},
+  database: CustomShellDb = db
+): Promise<{
+  events: EventSummary[]
+  total: number
+  /** How many each tab holds, with the search and category applied. */
+  tabCounts: Record<EventListTab, number>
+  /** The site's day, "2026-12-29". */
+  today: string
+  timeZone: string
+}> {
+  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
+  const offset = Math.max(options.offset ?? 0, 0)
+  const timeZone = await siteTimeZone(workspaceId, database)
+  const siteClock = wallClockAt(timeZone, new Date())
   const tabs = eventTabFilters(siteClock, database)
-  const counted = and(...filters)
-  if (options.tab) filters.push(tabs[options.tab])
-  const where = and(...filters)
+  const counted = eventListWhere(workspaceId, options, database)
+  const where = and(counted, options.tab ? tabs[options.tab] : undefined)
 
   const sort = options.sort ?? DEFAULT_EVENT_SORT
   // Counted here rather than in the browser, because the page holds one page
@@ -704,8 +770,8 @@ export async function listEvents(
     found.filter((each) => each.featuredNow).map((each) => each.row.id)
   )
   const ids = rows.map((row) => row.id)
-  const [names, dateCounts] = await Promise.all([
-    categoryNamesFor(workspaceId, EVENT_CONTENT_TYPE, ids, database),
+  const [filed, dateCounts] = await Promise.all([
+    categoriesFor(workspaceId, EVENT_CONTENT_TYPE, ids, database),
     seriesDateCounts(workspaceId, ids, database),
   ])
   const viewsById = new Map(found.map((each) => [each.row.id, each.views]))
@@ -717,10 +783,12 @@ export async function listEvents(
       const { body: _body, ...rest } = toEvent(row)
       return {
         ...rest,
-        categories: names.get(row.id) ?? [],
+        categories: (filed.get(row.id) ?? []).map((category) => category.name),
+        categoryIds: (filed.get(row.id) ?? []).map((category) => category.id),
         seriesDates: dateCounts.get(row.id) ?? { total: 0, upcoming: 0 },
         featuredNow: featuredNow.has(row.id),
         festival: festivalById.get(row.id) ?? null,
+        festivalId: row.festivalId,
         views: viewsById.get(row.id) ?? 0,
         nextStart: nextById.get(row.id) ?? `${row.startDate}T${toClock(row.startTime)}`,
         tab: tabById.get(row.id) ?? "upcoming",
@@ -729,6 +797,7 @@ export async function listEvents(
     total: countRow?.total ?? 0,
     tabCounts,
     today: siteClock.slice(0, 10),
+    timeZone,
   }
 }
 

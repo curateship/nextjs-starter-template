@@ -1,3 +1,5 @@
+import { readFilled } from "@/lib/directory/all-tab"
+import { DASHBOARD_SETTINGS, type DashboardSetting } from "@/lib/directory/setting-names"
 import { AWARD_SORT_COLUMNS } from "@/lib/directory/awards"
 import {
   LISTING_SORT_COLUMNS,
@@ -12,7 +14,7 @@ import { NEEDS_WORK_PICKS, type NeedsWorkGap } from "@/lib/directory/needs-work"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { SPOT_SORTS, type SpotSort } from "@/lib/directory/featured-spots"
 import { LISTING_REQUEST_KINDS } from "@/lib/directory/listing-requests"
-import { INVITATION_SORTS } from "@/lib/directory/invitation-sort"
+import { INVITATION_SORTS, INVITATION_STATUSES } from "@/lib/directory/invitation-sort"
 import { REQUEST_SORTS } from "@/lib/directory/request-sort"
 import { PROMOTION_SORT_COLUMNS, type PromotionSortColumn } from "@/lib/promotions/promotion-sort"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
@@ -141,6 +143,7 @@ const STATUSES = [
     ...REVIEW_STATUSES,
     ...LISTING_REPORT_STATUSES,
     ...EDIT_REQUEST_STATUSES,
+    ...INVITATION_STATUSES,
     "draft",
     "published",
     "all",
@@ -165,6 +168,8 @@ const SORTS = [
 ]
 
 export type ListingsSearch = {
+  /** The row of the left ⋮ an address opens (`lib/directory/setting-names.ts`), then leaves it. */
+  setting?: DashboardSetting<"listings">
   section?: Exclude<ListingsSection, "listings">
   /** The row open on the right. */
   open?: string
@@ -188,6 +193,8 @@ export type ListingsSearch = {
   people?: "none"
   /** Listings: only the ones missing this, or missing anything (Needs work in Filter). */
   gap?: NeedsWorkGap | "any"
+  /** Listings: only the ones with something filled in under this section of custom fields. */
+  filled?: string
   /** Featured listings: ended spots too. Without it, the ones running now. */
   spots?: "all"
   page?: number
@@ -198,7 +205,7 @@ export type ListingsSearch = {
 export const LISTINGS_PLACE_KEY = "directory-listings-place"
 
 /** What each row keeps between visits (`useDashboard`). */
-export const LISTINGS_FILTERS = ["status", "kind", "category", "type", "gap", "spots", "days", "sort", "direction", "size"] as const satisfies readonly (keyof ListingsSearch)[]
+export const LISTINGS_FILTERS = ["status", "filled", "kind", "category", "type", "gap", "spots", "days", "sort", "direction", "size"] as const satisfies readonly (keyof ListingsSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -209,6 +216,8 @@ export function readListingsSearch(search: Record<string, unknown>): ListingsSea
   // Needs work was a tab until 31 Dec 2026. It is a pick in Listings' Filter now.
   if (search.section === "needsWork") return readListingsSearch({ ...search, section: undefined, gap: search.gap ?? "any" })
   const out: ListingsSearch = {}
+  const setting = readOneOf(search.setting, DASHBOARD_SETTINGS.listings)
+  if (setting) out.setting = setting
   if (search.menu === "plans") out.menu = "plans"
   const section = readOneOf(search.section, LISTINGS_SECTIONS)
   if (section && section !== "listings") out.section = section
@@ -231,6 +240,8 @@ export function readListingsSearch(search: Record<string, unknown>): ListingsSea
   if (search.people === "none") out.people = "none"
   const gap = readOneOf(search.gap, NEEDS_WORK_PICKS)
   if (gap) out.gap = gap
+  const filled = readFilled(search.filled)
+  if (filled) out.filled = filled
   if (search.spots === "all") out.spots = "all"
   const page = readPage(search.page)
   if (page) out.page = page

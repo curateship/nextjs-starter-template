@@ -49,12 +49,13 @@ import {
   type CityTrackerPlaceRow,
 } from "@/server/city-tracker/schema"
 import { dateEndsNow, onSite, standingToday, statusNow, trackerToday } from "@/server/city-tracker/status-now"
-import { moveTrackerPlace, storedStanding, TRACKER_STEP_ERRORS, type StandingChange } from "@/server/city-tracker/steps"
+import { moveTrackerPlace, standingProblem, storedStanding, TRACKER_STEP_ERRORS, type StandingChange } from "@/server/city-tracker/steps"
 import { placeViewTotals } from "@/server/city-tracker/views"
 import { db, type CustomShellDb } from "@/server/db"
 import { deleteCategoryRowsFor, setContentCategories } from "@/server/directory/content-categories"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { cleanPersonLink, siteNeighbourhoods, type PersonArea } from "@/server/directory-people/people"
+import { filledIn } from "@/server/directory/custom-sections"
 import { forgetAddressesOf, releaseAddress, saveKeepingOldAddress } from "@/server/directory/old-addresses"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { categories, categoryRelationships, directoryListings, LISTING_CONTENT_TYPE } from "@/server/directory/schema"
@@ -342,10 +343,12 @@ export type TrackerNarrowing = {
   kindId?: string
   neighbourhoodId?: string
   gap?: TrackerGap | "any"
+  /** Only the ones with something under this section of custom fields. */
+  filled?: string
 }
 
 export type TrackerQuery = TrackerNarrowing & {
-  state: TrackerState
+  state?: TrackerState
   views?: ListingViewRange
   sort?: TrackerSortColumn
   direction?: "asc" | "desc"
@@ -362,7 +365,7 @@ export function matchesPlaceWords(typed: string): SQL {
 }
 
 function narrowed(workspaceId: string, today: string, narrowing: TrackerNarrowing) {
-  const { search, status, stage, kindId, neighbourhoodId, gap } = narrowing
+  const { search, status, stage, kindId, neighbourhoodId, gap, filled } = narrowing
   return and(
     onSite(workspaceId),
     search?.trim() ? matchesPlaceWords(search) : undefined,
@@ -370,8 +373,58 @@ function narrowed(workspaceId: string, today: string, narrowing: TrackerNarrowin
     stage ? eq(cityTrackerPlaces.stage, stage) : undefined,
     kindId === "none" ? sql`${cityTrackerPlaces.kindId} is null` : kindId ? eq(cityTrackerPlaces.kindId, kindId) : undefined,
     neighbourhoodId ? filedUnder(neighbourhoodId) : undefined,
-    gap ? hasTrackerGap(gap) : undefined
+    gap ? hasTrackerGap(gap) : undefined,
+    filled ? filledIn(cityTrackerPlaces.customValues, filled) : undefined
   )
+}
+
+/** Every place the tab, the search and the filters find, over all the pages, for Select. */
+export async function matchingPlaceIds(
+  workspaceId: string,
+  query: TrackerNarrowing & { state?: TrackerState },
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<string[]> {
+  const today = await trackerToday(workspaceId, database, at)
+  const rows = await database
+    .select({ id: cityTrackerPlaces.id })
+    .from(cityTrackerPlaces)
+    .where(and(narrowed(workspaceId, today, query), query.state && eq(cityTrackerPlaces.state, query.state)))
+  return rows.map((row) => row.id)
+}
+
+/** How many places on this tab each of Filter's choices would leave, with the other filters kept on. */
+export async function trackerFilterCounts(
+  workspaceId: string,
+  query: TrackerNarrowing & { state?: TrackerState; neighbourhoodIds: string[] },
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<Record<"status" | "stage" | "kind" | "neighbourhood" | "gap", Record<string, number>>> {
+  const today = await trackerToday(workspaceId, database, at)
+  const where = (others: TrackerNarrowing) => and(narrowed(workspaceId, today, others), query.state && eq(cityTrackerPlaces.state, query.state))
+  const how = (found: SQL) => sql<number>`count(*) filter (where ${found})`.mapWith(Number)
+  const by = async (value: SQL<string | null>, others: TrackerNarrowing) => {
+    // By its place in the select: written out twice, its days would be two different values to Postgres.
+    const rows = await database.select({ value, total: count() }).from(cityTrackerPlaces).where(where(others)).groupBy(sql`1`)
+    return Object.fromEntries(rows.map((row) => [row.value ?? "none", row.total]))
+  }
+  const [status, stage, kind, areas, gaps] = await Promise.all([
+    // A stage belongs to one status, so another status would take it off.
+    by(sql<string | null>`${statusNow(today)}`, { ...query, status: undefined, stage: undefined }),
+    by(sql<string | null>`${cityTrackerPlaces.stage}`, { ...query, stage: undefined, status: undefined }),
+    by(sql<string | null>`${cityTrackerPlaces.kindId}`, { ...query, kindId: undefined }),
+    query.neighbourhoodIds.length
+      ? database
+          .select(Object.fromEntries(query.neighbourhoodIds.map((id) => [id, how(filedUnder(id))])))
+          .from(cityTrackerPlaces)
+          .where(where({ ...query, neighbourhoodId: undefined }))
+      : [],
+    database
+      .select({ any: how(hasTrackerGap("any")), ...Object.fromEntries(TRACKER_GAPS.map((gap) => [gap, how(hasTrackerGap(gap))])) })
+      .from(cityTrackerPlaces)
+      .where(where({ ...query, gap: undefined })),
+  ])
+  return { status, stage, kind, neighbourhood: areas[0] ?? {}, gap: gaps[0] ?? {} }
 }
 
 /** One tab of the Places list, a page of it, with the total. The server sorts the whole list. */
@@ -382,7 +435,7 @@ export async function listTrackerPlaces(
   at: Date = now()
 ): Promise<{ places: TrackerListRow[]; total: number }> {
   const today = await trackerToday(workspaceId, database, at)
-  const where = and(narrowed(workspaceId, today, query), eq(cityTrackerPlaces.state, query.state))
+  const where = and(narrowed(workspaceId, today, query), query.state && eq(cityTrackerPlaces.state, query.state))
   const totals = placeViewTotals(workspaceId, query.views ?? "all", database, at)
   const views = sql<number>`coalesce(${totals.views}, 0)::int`.mapWith(Number)
   const sort = query.sort ?? "changed"
@@ -682,14 +735,14 @@ export async function writeNewTrackerPlace(
 /** A new draft from the New place dropdown. Only a name, or a listing to take one from, is needed. */
 export async function createTrackerPlace(
   workspaceId: string,
-  input: { name: string; address?: string; standing?: StandingChange; listingId?: string | null },
+  input: { name: string; address?: string; standing?: StandingChange; listingId?: string | null; kindId?: string | null },
   by: { userId: string | null },
   database: CustomShellDb = db,
   at: Date = now()
 ): Promise<{ id: string }> {
-  const { name, address, standing, listingId } = input
+  const { name, address, standing, listingId, kindId } = input
   const { id } = await database.transaction((tx) =>
-    writeNewTrackerPlace(tx, workspaceId, { name, address }, { standing, listingId, userId: by.userId }, at)
+    writeNewTrackerPlace(tx, workspaceId, { name, address }, { standing, listingId, kindId, userId: by.userId }, at)
   )
   clearPublicDirectoryCache(workspaceId)
   return { id }
@@ -830,8 +883,9 @@ const publishRows = (tx: CustomShellDb, workspaceId: string, ids: string[], at: 
     })
     .where(thesePlaces(workspaceId, ids))
 
-/** Select's action bar. A status is changed one place at a time, because each change needs its date. */
+/** What Select can change on many places. A status goes with its one date, as it does on a single place. */
 export type TrackerBulkChange =
+  | { kind: "standing"; standing: StandingChange & { status: TrackerStatus } }
   | { kind: "state"; state: TrackerState }
   | { kind: "kind"; kindId: string | null }
   | { kind: "neighbourhood"; neighbourhoodId: string | null }
@@ -852,13 +906,21 @@ export async function changeTrackerPlaces(
     const isSame = (place: TrackerPlace) =>
       change.kind === "state"
         ? place.state === change.state
-        : change.kind === "kind"
-          ? (place.kind?.id ?? null) === change.kindId
-          : (place.neighbourhood?.id ?? null) === change.neighbourhoodId
+        : change.kind === "standing"
+          ? // One that has the status already keeps its own date.
+            place.status === change.standing.status
+          : change.kind === "kind"
+            ? (place.kind?.id ?? null) === change.kindId
+            : (place.neighbourhood?.id ?? null) === change.neighbourhoodId
     const same = places.filter(isSame).map((place) => place.id)
     const going = places.filter((place) => {
       if (isSame(place)) return false
-      const problem = change.kind === "state" && change.state === "published" ? unfinished(place) : null
+      const problem =
+        change.kind === "standing"
+          ? standingProblem(place, change.standing, today)
+          : change.kind === "state" && change.state === "published"
+            ? unfinished(place)
+            : null
       if (problem) kept.push({ id: place.id, reason: problem })
       return !problem
     })
@@ -866,7 +928,9 @@ export async function changeTrackerPlaces(
     if (!done.length) return { done, same, kept }
     if (change.kind === "state" && change.state === "published") await publishRows(tx, workspaceId, done, at)
     else if (change.kind === "state") await tx.update(cityTrackerPlaces).set({ state: "draft", updatedAt: at }).where(thesePlaces(workspaceId, done))
-    else if (change.kind === "kind") {
+    else if (change.kind === "standing") {
+      for (const id of done) await moveTrackerPlace(tx, workspaceId, id, change.standing, at, today)
+    } else if (change.kind === "kind") {
       const kindId = change.kindId ? await requireTrackerKind(workspaceId, change.kindId, tx) : null
       await tx.update(cityTrackerPlaces).set({ kindId, updatedAt: at }).where(thesePlaces(workspaceId, done))
     } else {

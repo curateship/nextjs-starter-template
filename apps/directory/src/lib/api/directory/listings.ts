@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { ALL_TAB, filledInput, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import {
   LISTING_SORT_COLUMNS,
   type ListingSortColumn,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/api/bulk-change-input"
 import { type BulkChange } from "@/lib/bulk-change"
 import { withoutFeatured, type BulkRecordChange } from "@/lib/directory/bulk-record-change"
+import { db } from "@/server/db"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 import { claimImpactForListings } from "@/server/directory/claims"
@@ -39,18 +41,20 @@ import {
   categoriesForListing,
   createListing,
   deleteListings,
+  type DirectoryListing,
   duplicateListing,
   fileListingsUnderCategory,
   findListing,
   listingDeleteImpact,
-  listListings,
+  listingFilterCounts,
   listingStatusCounts,
+  type ListingSummary,
+  listListings,
+  matchingListingIds,
   saveListingAsAdmin,
   setListingCategories,
   setListingsStatus,
   setListingsType,
-  type DirectoryListing,
-  type ListingSummary,
 } from "@/server/directory/listings"
 import {
   isListingRating,
@@ -99,7 +103,7 @@ const loadListingsPageFn = createServerFn({ method: "GET" })
   .inputValidator(
     z.object({
       search: z.string().max(120).optional(),
-      status: z.enum(DIRECTORY_LISTING_STATUSES).optional(),
+      status: z.enum([...DIRECTORY_LISTING_STATUSES, ALL_TAB]).optional(),
       sort: z.enum(LISTING_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
       days: viewRangeInput,
@@ -109,6 +113,7 @@ const loadListingsPageFn = createServerFn({ method: "GET" })
       typeId: z.string().min(1).max(36).optional(),
       nobodyLinked: z.boolean().optional(),
       gap: z.enum(NEEDS_WORK_PICKS).optional(),
+      filled: filledInput,
     })
   )
   .handler(async ({ data, context }): Promise<ListingsPage> => {
@@ -118,7 +123,7 @@ const loadListingsPageFn = createServerFn({ method: "GET" })
     // Nov 2026: "Add tabs to the listing in the header seperated by
     // Published, Draft and Closed"). The counts are every tab's, for their
     // labels.
-    const status = data.status ?? "published"
+    const status = oneTab(data.status ?? "published")
     const page = data.page ?? 1
     const [{ listings, total }, statusCounts] = await Promise.all([
       listListings(site, {
@@ -131,17 +136,18 @@ const loadListingsPageFn = createServerFn({ method: "GET" })
         typeId: data.typeId,
         nobodyLinked: data.nobodyLinked,
         gap: data.gap,
+        filled: data.filled,
         limit: pageSize,
         offset: (page - 1) * pageSize,
       }),
-      listingStatusCounts(site, { search: data.search, categoryId: data.categoryId, typeId: data.typeId, nobodyLinked: data.nobodyLinked, gap: data.gap }),
+      listingStatusCounts(site, { search: data.search, categoryId: data.categoryId, typeId: data.typeId, nobodyLinked: data.nobodyLinked, gap: data.gap, filled: data.filled }),
     ])
     return { listings, total, page, pageSize, statusCounts }
   })
 
 export function loadListingsPage(input: {
   search?: string
-  status?: ListingStatus
+  status?: OrAll<ListingStatus>
   sort?: ListingSortColumn
   direction?: "asc" | "desc"
   days?: ListingViewRange
@@ -151,8 +157,40 @@ export function loadListingsPage(input: {
   typeId?: string
   nobodyLinked?: boolean
   gap?: (typeof NEEDS_WORK_PICKS)[number]
+  filled?: string
 }) {
   return loadListingsPageFn({ data: input })
+}
+
+const matchingInput = z.object({
+  search: z.string().max(120).optional(),
+  status: z.enum([...DIRECTORY_LISTING_STATUSES, ALL_TAB]),
+  categoryId: z.string().min(1).max(36).optional(),
+  typeId: z.string().min(1).max(36).optional(),
+  nobodyLinked: z.boolean().optional(),
+  gap: z.enum(NEEDS_WORK_PICKS).optional(),
+  filled: filledInput,
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => matchingListingIds(await workspaceIdForRequest(context.user.id), { ...data, status: oneTab(data.status) }))
+
+/** Every listing these find, over all the pages. */
+export function loadMatchingListings(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data, context }) => listingFilterCounts(await workspaceIdForRequest(context.user.id), { ...data, status: oneTab(data.status) }))
+
+/** How many listings on this tab each of Filter's choices would leave. */
+export function loadListingFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 /** One listing in a category's Listings card. */
@@ -244,13 +282,23 @@ const createListingFn = createServerFn({ method: "POST" })
     z.object({
       title: z.string().min(1).max(LISTING_TITLE_MAX),
       slug: z.string().max(LISTING_SLUG_MAX).optional(),
+      typeId: z.string().min(1).max(36).nullable().optional(),
+      categoryId: z.string().min(1).max(36).nullable().optional(),
     })
   )
-  .handler(async ({ data, context }): Promise<DirectoryListing> => {
-    return createListing(await workspaceIdForRequest(context.user.id), data)
+  .handler(async ({ data: { typeId, categoryId, ...data }, context }): Promise<DirectoryListing> => {
+    const site = await workspaceIdForRequest(context.user.id)
+    // All of it or none, or a type that has just been deleted would leave a listing nobody asked for.
+    return db.transaction(async (tx) => {
+      const listing = await createListing(site, data, tx)
+      if (typeId) await setListingsType(site, [listing.id], typeId, tx)
+      if (categoryId) await setListingCategories(site, listing.id, [categoryId], null, tx)
+      return listing
+    })
   })
 
-export function saveNewListing(input: { title: string; slug?: string }) {
+/** A new draft. The type and the category are the ones its list is filtered to. */
+export function saveNewListing(input: { title: string; slug?: string; typeId?: string | null; categoryId?: string | null }) {
   return createListingFn({ data: input })
 }
 
