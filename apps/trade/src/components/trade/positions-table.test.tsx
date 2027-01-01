@@ -265,13 +265,13 @@ describe("the bottom panel's tables say what they know", () => {
     expect(html).not.toContain("Out at")
     expect(html).toContain('aria-label="About incomplete trade history"')
     expect(html).toContain(
-      'aria-label="Remove the incomplete BTC history from the Journal"'
+      'aria-label="Delete the incomplete BTC history from the Journal"'
     )
     expect(html).not.toContain(
-      'aria-label="Remove the incomplete ETH history from the Journal"'
+      'aria-label="Delete the incomplete ETH history from the Journal"'
     )
     expect(html).toContain(
-      'aria-label="ETH is still open and cannot be removed"'
+      'aria-label="ETH is still open and cannot be deleted"'
     )
   })
 
@@ -574,7 +574,7 @@ describe("the bottom panel's tables say what they know", () => {
     expect(rowTick).not.toBeNull()
     await act(async () => rowTick?.click())
     const headerTick = host.querySelector<HTMLButtonElement>(
-      '[aria-label="Select every removable Journal row"]'
+      '[aria-label="Select every Journal row that can be deleted"]'
     )
     expect(headerTick).not.toBeNull()
     await act(async () => headerTick?.click())
@@ -840,9 +840,9 @@ describe("the bottom panel's tables say what they know", () => {
     expect(drawWithStop(90)).toContain(">-$20.00<")
     // The stop has moved above the price, so firing it banks a gain.
     expect(drawWithStop(105)).toContain(">+$10.00<")
-    // No stop, so no figure — a dash, never a made-up zero.
+    // No stop, so no figure — None, never a made-up zero.
     const cells = drawWithStop(null).split("<td ")
-    expect(cells[6]).toContain("-")
+    expect(cells[7]).toContain("None")
   })
 
   it("reads the If stopped figure from a running grid's stop", () => {
@@ -1170,7 +1170,7 @@ describe("position and order totals", () => {
 
     // One fill with no aim makes that row a dash, and the total with it.
     const unaimed = renderPositions([live, practice], true, false, 100, [fill(live, 101, 1), fill(practice, 99, 2, 100)])
-    expect(Array.from(unaimed.querySelectorAll("tbody tr")).map((row) => row.children[at]?.textContent)).toEqual(["-", "+$2.00"])
+    expect(Array.from(unaimed.querySelectorAll("tbody tr")).map((row) => row.children[at]?.textContent)).toEqual(["None", "+$2.00"])
     expect(cells(unaimed)[8]).toBe("-")
   })
 
@@ -1242,7 +1242,7 @@ describe("the flip position action", () => {
         ["Change the BTC leverage and margin", "Leverage and margin"],
         ["Add to the BTC position", "Add to position"],
         ["Change the BTC stop and exit", "Stop and exit"],
-        ["Close the BTC position", "Close position"],
+        ["Close the BTC position", "Close trade"],
       ]) {
         const button = host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
         await act(async () => {
@@ -1364,7 +1364,50 @@ describe("every position, and the right panel's rows (10 Nov 2026)", () => {
       onTickVisible: () => {},
       tickAllState: () => false as const,
     }
-    expect(draw(<TradesTable {...props} />)).not.toContain('aria-label="Select every removable Journal row"')
-    expect(draw(<TradesTable {...props} selectShown />)).toContain('aria-label="Select every removable Journal row"')
+    expect(draw(<TradesTable {...props} />)).not.toContain('aria-label="Select every Journal row that can be deleted"')
+    expect(draw(<TradesTable {...props} selectShown />)).toContain('aria-label="Select every Journal row that can be deleted"')
+  })
+})
+
+describe("the keyboard in Trade's tables (1 Jan 2027)", () => {
+  it("stops once in the list, moves with the arrows, and Enter opens a row but never acts for its buttons", async () => {
+    const opened: string[] = []
+    const cancelled: string[] = []
+    const order = (id: string, symbol: string, px: number) =>
+      ({ id, walletId: "practice", marketKey: `hyperliquid:mainnet:${symbol}`, side: "buy", px, sz: 1, leverage: 1, maxLeverage: 10, reduceOnly: false, slPx: 1 }) as unknown as TradeOrder
+    const host = document.createElement("div")
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () =>
+      root.render(
+        <TooltipProvider>
+          <OpenOrdersTable
+            {...shared}
+            orders={[order("one", "BTC", 20), order("two", "ETH", 10)]}
+            settled
+            failed={false}
+            onSelectMarket={(key) => opened.push(key)}
+            onCancel={(one) => cancelled.push(one.id)}
+            onResume={async () => true}
+          />
+        </TooltipProvider>
+      )
+    )
+    const rows = [...host.querySelectorAll<HTMLElement>("tr[data-list-row]")]
+    expect(rows.map((row) => row.tabIndex)).toEqual([0, -1])
+    const key = (target: Element, name: string) =>
+      act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })))
+    rows[0].focus()
+    await key(rows[0], "ArrowDown")
+    expect(document.activeElement).toBe(rows[1])
+    expect(rows.map((row) => row.tabIndex)).toEqual([-1, 0])
+    await key(rows[1], "Enter")
+    expect(opened).toEqual(["hyperliquid:mainnet:ETH"])
+    // The row does nothing for an Enter that belongs to its Cancel button.
+    await key(rows[1].querySelector('[aria-label="Cancel the ETH order"]')!, "Enter")
+    expect(opened).toHaveLength(1)
+    expect(cancelled).toEqual([])
+    await act(async () => root.unmount())
+    host.remove()
   })
 })

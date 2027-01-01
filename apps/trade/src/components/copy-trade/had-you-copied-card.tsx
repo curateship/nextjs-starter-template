@@ -3,13 +3,14 @@ import { BanIcon, CircleDollarSignIcon, HistoryIcon, ListChecksIcon, PercentIcon
 
 import type { useTraderCopies } from "@/components/copy-trade/use-trader-copies"
 import { PanelCard } from "@/components/shared/panel-card"
+import { BesideDollars, ShortChange } from "@/components/copy-trade/short-figure"
 import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { awayText } from "@/lib/copy-trade/sort-copies"
-import { formatChange, formatSignedUsd, formatWholeUsd } from "@/lib/trade/format"
+import { formatWholeUsd } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
 import { cn } from "@/lib/utils"
 
@@ -28,7 +29,7 @@ export function HadYouCopiedCard({ copies: read }: { copies: ReturnType<typeof u
       icon={<HistoryIcon />}
       title="If you had copied"
       meta="last 30 days"
-      tip="Your other choices are the ones a new copy starts with, in Settings, Copy trade. It can't know how much leverage the trader used or how busy a coin was, so it skips nothing for those."
+      tip="Your other choices are under New copies start with, in the left ⋮. It can't know how much leverage the trader used or how busy a coin was, so it skips nothing for those."
     >
       {copies === null ? (
         error ? (
@@ -41,16 +42,16 @@ export function HadYouCopiedCard({ copies: read }: { copies: ReturnType<typeof u
           Trade has not read this trader's trades one by one. Open the trader in the middle to read them.
         </p>
       ) : (
-        <div className="grid gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor={id} className="font-normal">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor={id} className="min-w-0 font-normal">
               Dollars per trade
             </Label>
             <Input
               id={id}
               inputMode="decimal"
               autoComplete="off"
-              className="h-8 w-28 text-right"
+              className="h-8 w-28 min-w-16 shrink text-right"
               value={typed}
               onChange={(event) => onType(event.target.value)}
             />
@@ -61,8 +62,8 @@ export function HadYouCopiedCard({ copies: read }: { copies: ReturnType<typeof u
               label="You would have made"
               value={
                 <span className="flex min-w-0 items-center gap-1.5 truncate">
-                  <span className={cn("shrink-0", moneyTone(had.made))}>{formatChange(had.made / 100)}</span>
-                  <span className="truncate text-muted-foreground">{formatSignedUsd(had.madeUsd)}</span>
+                  <ShortChange percent={had.made} className={cn("shrink-0", moneyTone(had.made))} />
+                  <BesideDollars value={had.madeUsd} />
                 </span>
               }
             />

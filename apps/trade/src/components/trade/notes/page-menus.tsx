@@ -1,23 +1,32 @@
 import * as React from "react"
 import {
   CheckIcon,
+  EyeOffIcon,
   PinIcon,
   PlusIcon,
 } from "lucide-react"
 
 import { WidgetSettings } from "@/components/shared/widgets/widget-menus"
-import { DropdownView } from "@/components/trade/dropdown-view"
+import { DropdownView } from "@/components/shared/dropdown-view"
 import { MenuRow } from "@/components/trade/middle-menu"
-import { PickGroup, PickMenuRow } from "@/components/trade/notes/pick-rows"
+import type { TradeSettingsAsk } from "@/components/trade/notes/open-trade-settings"
 import {
-  CoverRow,
+  TradeSettingsRows,
+  type TradingRulesChoices,
+} from "@/components/trade/notes/settings-rows"
+import {
+  CoverViewRow,
   LockRow,
   type PageCover,
   type PageLock,
 } from "@/components/shared/notes/page-rows"
 import { TabbedMenu, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
+import { OnOffRow } from "@/components/trade/setting-rows"
+import { SoundsToggle } from "@/components/trade/trade-sound-settings"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { COVER_EVERYWHERE } from "@/lib/api/trade/dashboard-covers"
+import { getTradeDashboardErrorMessage } from "@/lib/api/trade/trade-dashboard"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   foldersInOrder,
@@ -25,7 +34,7 @@ import {
   type MarketFolderActions,
 } from "@/lib/trade/market-folders"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
-import { TRADING_WIDGET_OFFER } from "@/lib/trade/dashboard/widgets"
+import { tradingWidgetOffer } from "@/lib/trade/dashboard/widgets"
 import { usePinnedMarkets } from "@/lib/trade/use-pinned-markets"
 
 /**
@@ -43,28 +52,37 @@ export type WidgetChoices = {
 }
 
 /**
- * The ⋮ over the Trade dashboard's left page, as the Admin page's ⋮ (8 Nov
- * 2026): General holds the page's cover photo and its lock, the shell's own
- * rows (`shared/notes/page-rows.tsx`; Tyler: "cover photos is not using shell
- * standard"); Widgets sets
- * Overview's rows and spots, as the shell's Widgets tab
- * does ("widgets are not in settings"). Every row saves itself.
+ * The ⋮ over the Trade dashboard's left page, drawn as the shared left panel
+ * draws every other dashboard's (`shared/three-panel/page-panel.tsx`; Trade has
+ * a frame of its own, so it puts the same rows together here):
+ *
+ * - **Settings:** the cover photo, Hide empty blocks and Trade's own settings,
+ *   with Lock blocks at the foot.
+ * - **Alerts:** the alerts, fired and waiting (Tyler, 8 Nov 2026: "Put the
+ *   alerts archive here and remove the alert block. We already have these alert
+ *   in the notification tray").
+ * - **Widgets:** Overview's rows and spots.
+ *
+ * Every row saves itself, and none leaves the ⋮.
  */
 export function DashboardPageMenu({
+  admin,
   lock,
   cover,
   hideEmptyBlocks,
+  tradingRules,
   widgets,
   alerts,
   menuState,
+  ask,
+  onAsked,
 }: {
+  admin: boolean
   /** The ⋮'s open state and tab, held by the dashboard so a widget's Manage widgets opens it at Widgets. */
   menuState: TabbedMenuState
-  /**
-   * The alerts, fired and waiting, as a tab of the ⋮ after Widgets (Tyler,
-   * 8 Nov 2026: "Put the alerts archive here and remove the alert block. We
-   * already have these alert in the notification tray").
-   */
+  /** The setting something outside the ⋮ opened it on. */
+  ask: TradeSettingsAsk | null
+  onAsked: () => void
   alerts: React.ReactNode
   lock: PageLock
   cover: PageCover
@@ -73,57 +91,60 @@ export function DashboardPageMenu({
    * page while they have nothing to show (Tyler, 8 Nov 2026).
    */
   hideEmptyBlocks: { on: boolean; onChange: (on: boolean) => void }
+  tradingRules: TradingRulesChoices
   widgets: WidgetChoices
 }) {
   return (
     <TabbedMenu
-      label="Dashboard settings"
+      flat
+      label="Trade settings"
       // Opens to the right, over the middle, from the ⋮ at the left panel's
       // right end, rather than hanging off the screen's left edge (Tyler,
       // 8 Nov 2026: "the left panel dropdown to align right").
       align="start"
+      // The shared left panel's own.
+      width="18.4rem"
       open={menuState.open}
       onOpenChange={menuState.onOpenChange}
       tab={menuState.tab}
       onTabChange={menuState.onTabChange}
       tabs={[
         {
-          value: "general",
-          label: "General",
+          value: "settings",
+          label: "Settings",
           content: (
-            <div className="grid gap-3 p-3">
-              <PickGroup title="Page">
-                <CoverRow cover={cover} />
-                <PickMenuRow
-                  label="Hide empty blocks"
-                  value={hideEmptyBlocks.on ? "On" : "Off"}
-                  empty={!hideEmptyBlocks.on}
-                  options={[
-                    { value: "on", label: "On" },
-                    { value: "off", label: "Off" },
-                  ]}
-                  selected={hideEmptyBlocks.on ? "on" : "off"}
-                  onPick={(next) => hideEmptyBlocks.onChange(next === "on")}
+            <div className="grid grid-cols-[minmax(0,1fr)]">
+              <div className="grid p-1.5">
+                <CoverViewRow
+                  cover={cover}
+                  // Bots and Copy trade are an admin's, and so is setting theirs.
+                  everywhere={
+                    admin
+                      ? { ...COVER_EVERYWHERE, describeError: getTradeDashboardErrorMessage }
+                      : undefined
+                  }
                 />
-              </PickGroup>
-              <LockRow
-                locked={lock.locked}
-                busy={lock.busy}
-                onLock={lock.setLocked}
-              />
+                <OnOffRow
+                  icon={<EyeOffIcon />}
+                  label="Hide empty blocks"
+                  on={hideEmptyBlocks.on}
+                  onChange={hideEmptyBlocks.onChange}
+                />
+                <TradeSettingsRows
+                  admin={admin}
+                  tradingRules={tradingRules}
+                  ask={ask}
+                  onAsked={onAsked}
+                />
+              </div>
+              <SoundsToggle />
             </div>
           ),
-        },
-        {
-          value: "widgets",
-          label: "Widgets",
-          content: (
-            <WidgetSettings
-              offer={TRADING_WIDGET_OFFER}
-              layout={widgets.layout}
-              error={widgets.error}
-              onRetry={widgets.onRetry}
-              onChange={widgets.onChange}
+          footer: (
+            <LockRow
+              locked={lock.locked}
+              busy={lock.busy}
+              onLock={lock.setLocked}
             />
           ),
         },
@@ -131,6 +152,20 @@ export function DashboardPageMenu({
           value: "alerts",
           label: "Alerts",
           content: alerts,
+        },
+        {
+          value: "widgets",
+          label: "Widgets",
+          content: (
+            <WidgetSettings
+              flat
+              offer={tradingWidgetOffer(admin)}
+              layout={widgets.layout}
+              error={widgets.error}
+              onRetry={widgets.onRetry}
+              onChange={widgets.onChange}
+            />
+          ),
         },
       ]}
     />

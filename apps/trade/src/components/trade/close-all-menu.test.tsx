@@ -273,6 +273,18 @@ describe("the list Close all opens", () => {
     expect(asked).toEqual([{ positions: false, watched: true, smart: false }])
   })
 
+  it("takes no answer from the second click of a double-click", async () => {
+    const asked: CloseAllPick[] = []
+    await ask({ watched: [watch("ETH", "practice")], onConfirm: (doing) => asked.push(doing) })
+    const confirm = [...host.querySelectorAll("button")].find((one) =>
+      one.textContent?.includes("Confirm close all")
+    )
+    await act(async () => {
+      confirm?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }))
+    })
+    expect(asked).toEqual([])
+  })
+
   it("says so when nothing is ticked, instead of promising anything", async () => {
     const said = await ask({
       positions: [position("hyperliquid:mainnet:BTC", "practice")],

@@ -1,6 +1,8 @@
 # Liquidation warning
 
-Settings → Trading engine holds the account's default liquidation warning.
+Liquidation warning, a row under Safety in Trading engine, in the left ⋮, holds the
+account's default. The row says the distances in use, or Off, and a click drops the two
+boxes.
 Dollars away and out of 100 away can be used separately or together. A position
 warns when it crosses either distance in use for its wallet. Leaving both
 account boxes blank switches off the default, but a wallet can still set its
@@ -10,7 +12,7 @@ The two account boxes save themselves, 700ms after the last edit, or at once on
 Enter and on leaving the box. A wrong number turns its box red and is not sent.
 When one box is wrong and the other is good, the good one still saves, beside
 the last saved number of the wrong one. A save that fails keeps what was typed
-and says why. Leaving the page sends an edit that was still waiting. Saves go
+and says why. Closing the box or leaving the page sends an edit that was still waiting. Saves go
 one at a time, so the last number typed is the one that stays.
 
 ## Each wallet's distances
@@ -41,9 +43,6 @@ The two nullable columns arrive in migration
 the updated web app or engine. Existing wallet rows need no backfill.
 
 ## Which wallets are checked
-
-If the setting cannot load, the card shows the error and a Try again button
-instead of presenting blank values as though the warning were switched off.
 
 The engine checks the active wallets it is already working once per pass. The
 check uses the portfolio and live prices already in that pass, so the warning

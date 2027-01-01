@@ -1015,7 +1015,7 @@ const baseSmartOrderErrorMessage = withLinkedGridStopMessage(createErrorMessage(
     EXCHANGE_BUSY:
       "The exchange is asking us to slow down, so it would not give a price. Nothing was placed. Try again in a minute. It clears on its own.",
     LIVE_MAINNET_OFF:
-      "Real-money trading is switched off. Turn it on in Settings before placing a live Smart order.",
+      "Real-money trading is switched off. Turn it on in Trade's left ⋮, Trading engine, before placing a live Smart order.",
     LIVE_ORDER_GONE:
       "A ladder order is no longer on the exchange. The ladder will reconcile before the next action.",
     LIVE_POSITION_GONE:

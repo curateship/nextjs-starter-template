@@ -1,15 +1,7 @@
 import * as React from "react"
+import { TrendingUpIcon } from "lucide-react"
 
-import { LoadingRow } from "@/components/ui/loading-row"
-import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Switch } from "@/components/ui/switch"
+import { OnOffRow } from "@/components/trade/setting-rows"
 import {
   getLineAlertsPausedLoadErrorMessage,
   getLineAlertsPausedSaveErrorMessage,
@@ -19,12 +11,12 @@ import {
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * The master switch for alerts on drawn lines. Off pauses every one on the
+ * Line alerts, for alerts on drawn lines. Off pauses every one on the
  * account without switching any of them off, so a week away does not mean
- * re-arming twenty lines on the way back. The switch reads on when alerts
+ * re-arming twenty lines on the way back. The row reads on when alerts
  * are watched; what is saved is the pause.
  */
-export function LineAlertSettings() {
+export function LineAlertRow() {
   const mounted = React.useRef(false)
   const [paused, setPaused] = React.useState<boolean | null>(null)
   const [loadFailed, setLoadFailed] = React.useState(false)
@@ -69,55 +61,21 @@ export function LineAlertSettings() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Line alerts</CardTitle>
-        <CardDescription>
-          Alerts set on drawn trendlines and levels.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {paused === null ? (
-          <div className="flex items-center justify-between gap-3">
-            {loadFailed ? (
-              <p className="text-sm text-muted-foreground">
-                The line alerts setting could not be loaded.
-              </p>
-            ) : (
-              <LoadingRow label="Reading the line alerts setting" />
-            )}
-            {loadFailed ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setLoadFailed(false)
-                  load()
-                }}
-              >
-                Try again
-              </Button>
-            ) : null}
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-4">
-            <label htmlFor="line-alerts" className="min-w-0">
-              <span className="block text-sm font-medium">Line alerts</span>
-              <span className="mt-1 block text-sm text-muted-foreground">
-                Off pauses every line alert on the account without switching
-                any of them off. They start watching again when this goes back
-                on, and a cross that happened while paused does not fire.
-              </span>
-            </label>
-            <Switch
-              id="line-alerts"
-              checked={!paused}
-              disabled={busy}
-              onCheckedChange={(checked) => void change(checked)}
-            />
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <OnOffRow
+      icon={<TrendingUpIcon />}
+      label="Line alerts"
+      tip="For alerts set on drawn trendlines and levels. Off pauses every one on the account without switching any of them off. They start watching again when this goes back on, and a cross that happened while paused does not fire."
+      on={paused === null ? null : !paused}
+      busy={busy}
+      onRetry={
+        loadFailed
+          ? () => {
+              setLoadFailed(false)
+              load()
+            }
+          : undefined
+      }
+      onChange={(next) => void change(next)}
+    />
   )
 }

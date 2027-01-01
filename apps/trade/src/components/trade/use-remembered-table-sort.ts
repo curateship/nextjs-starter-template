@@ -53,5 +53,11 @@ export function useRememberedTableSort<Column extends string>(
     [sort, direction, defaultDirectionFor, remember]
   )
 
-  return { sort, direction, toggleSort }
+  /** Back to the order the table starts with. */
+  const resetSort = React.useCallback(
+    () => remember(`${initialColumn}:${initialDirection}`),
+    [initialColumn, initialDirection, remember]
+  )
+
+  return { sort, direction, toggleSort, resetSort }
 }

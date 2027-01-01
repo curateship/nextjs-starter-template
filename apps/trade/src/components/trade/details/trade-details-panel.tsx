@@ -2,23 +2,29 @@ import * as React from "react"
 import {
   ArrowLeftRightIcon,
   BadgeDollarSignIcon,
-  ChartCandlestickIcon,
+  CalendarCheckIcon,
+  CalendarIcon,
   ChartLineIcon,
+  CircleDotIcon,
+  CoinsIcon,
   HistoryIcon,
+  HourglassIcon,
   LayersIcon,
-  ListXIcon,
-  ShieldAlertIcon,
-  ImageDownIcon,
-  PlusIcon,
   ReceiptTextIcon,
-  SettingsIcon,
-  Trash2Icon,
-  XIcon,
+  ShieldAlertIcon,
+  TrendingUpIcon,
+  UserIcon,
+  WalletIcon,
 } from "lucide-react"
 import { Area, AreaChart, ReferenceLine, YAxis } from "recharts"
 
-import { OpenRunPanel, RecordMenu, type RecordAction } from "@/components/bots/bots-record"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
+import { RecordNotice, type RecordStatus } from "@/components/shared/record-status"
+import { journalActions, positionActions } from "@/components/trade/trade-actions"
 import { useCoinFills } from "@/components/trade/details/use-coin-fills"
 import { downloadTradePicture } from "@/components/trade/details/share-trade-picture"
 import { FigureGroup, FigureLine, FigureStat } from "@/components/trade/figure-rows"
@@ -26,11 +32,9 @@ import { PnlAmount } from "@/components/trade/pnl-amount"
 import { PositionSideBadge } from "@/components/trade/position-side-badge"
 import { TradeBadge } from "@/components/trade/trade-badge"
 import { Button } from "@/components/ui/button"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSortButton } from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { botsRecordHref } from "@/lib/bots/bots-search"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { traderHref } from "@/lib/copy-trade/copy-trade-search"
@@ -48,9 +52,10 @@ import {
   type RemovableTradeHistory,
   type UnmatchedTradeHistory,
 } from "@/lib/trade/live-trades"
-import { moneyTone } from "@/lib/trade/money-tone"
+import { MADE_MONEY_DOT, moneyTone } from "@/lib/trade/money-tone"
 import { positionProfit, positionValue, type TradePosition } from "@/lib/trade/paper"
 import { positionFees } from "@/lib/trade/position-fees"
+import { positionStopPx } from "@/lib/trade/position-stop"
 import { fillsSlippage } from "@/lib/trade/slippage"
 import { smartOrderSales } from "@/lib/trade/smart-order-sales"
 import type { SmartGrid, SmartLadder, SmartOrder } from "@/lib/trade/smart-plan"
@@ -76,11 +81,10 @@ export type DetailsSubject =
   | { kind: "coin"; marketKey: string }
 
 export type DetailsActions = {
-  onClose: (position: TradePosition, button: Element) => void
-  /** The Close all list, opened from the trigger handed in. */
-  closeAll: (trigger: React.ReactElement) => React.ReactNode
+  onClose: (position: TradePosition) => void
+  onCloseAll: () => void
   onAdd: (position: TradePosition) => void
-  onEdit: (position: TradePosition, button: Element) => void
+  onExits: (position: TradePosition) => void
   /** Draws the trade on the chart and goes to the chart tab. */
   onShowOnChart: (trade: LiveTrade) => void
   onRemove: (trade: RemovableTradeHistory) => void
@@ -100,6 +104,8 @@ type Data = {
   smartOrders: readonly SmartOrder[]
   walletName: (walletId: string) => string
   busy: boolean
+  /** The positions and their stops have been read in full. */
+  settled: boolean
 }
 
 /** A coin's name as the tables write it: the market's own symbol. */
@@ -126,13 +132,6 @@ function bringTopBack(box: HTMLElement | null) {
   const above = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top
   if (above < 0) scroller.scrollTop += above
 }
-
-/**
- * Why the panel's buttons are greyed: one order at a time goes to the
- * exchange, and the panel waits for its answer. The Positions rows say the
- * same words (`positions-table.tsx`).
- */
-const WAITING_ON_EXCHANGE = "Waiting on the exchange."
 
 /** The grid or ladder working one wallet's coin, if there is one. */
 function smartOrderOn(
@@ -171,23 +170,57 @@ export function TradeDetailsPanel({
 }) {
   if (!subject) {
     return (
-      <OpenRunPanel title="Trade" icon={ReceiptTextIcon} menu={null} hideLabel="Hide the trade">
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          Click a trade to see its buys, sells and money here.
-        </p>
-      </OpenRunPanel>
+      <TradeFrame title="Trade">
+        <p className="py-6 text-center text-sm text-muted-foreground">No trade open yet.</p>
+      </TradeFrame>
     )
   }
   if (subject.kind === "position") {
-    return <PositionDetails position={subject.position} data={data} actions={actions} />
+    return <PositionDetails key={subject.position.id} position={subject.position} data={data} actions={actions} />
   }
   if (subject.kind === "trade") {
-    return <TradeDetails trade={subject.trade} data={data} actions={actions} />
+    return <TradeDetails key={subject.trade.id} trade={subject.trade} data={data} actions={actions} />
   }
   if (subject.kind === "history") {
-    return <HistoryDetails history={subject.history} data={data} actions={actions} />
+    return <HistoryDetails key={subject.history.id} history={subject.history} data={data} actions={actions} />
   }
-  return <CoinDetails marketKey={subject.marketKey} data={data} actions={actions} />
+  return <CoinDetails key={subject.marketKey} marketKey={subject.marketKey} data={data} actions={actions} />
+}
+
+/** The shape every trade opens in: its name and dot, its cards, its buttons. */
+function TradeFrame({
+  title,
+  status,
+  footer,
+  children,
+}: {
+  title: string
+  status?: RecordStatus
+  /** What its buttons are saved under, the ones it starts with, and all of them. */
+  footer?: { kind: string; defaults: string[]; actions: RecordAction[] }
+  children: React.ReactNode
+}) {
+  return (
+    <RecordFrame
+      avatar={<ReceiptTextIcon />}
+      title={title}
+      status={status}
+      hideLabel="Hide the trade"
+      footer={footer?.actions.length ? <RecordFooter label="More for this trade" {...footer} /> : undefined}
+      body={children}
+    />
+  )
+}
+
+const CLOSED_DOT = "bg-muted-foreground"
+
+/** A trade's first card. */
+function DetailsCard({ children }: { children: React.ReactNode }) {
+  return (
+    <RecordDetails storageId="trade-details">
+      <PropertyRows>{children}</PropertyRows>
+    </RecordDetails>
+  )
 }
 
 /** The charted coin: its open positions first, else its earlier trades. */
@@ -196,17 +229,13 @@ function CoinDetails({ marketKey, data, actions }: { marketKey: string; data: Da
   if (held) return <PositionDetails position={held} data={data} actions={actions} />
   const symbol = symbolOf(data, marketKey)
   return (
-    <OpenRunPanel
-      title={symbol}
-      icon={ReceiptTextIcon}
-      menu={null}
-      hideLabel="Hide the trade"
-      // Said in the footer, where a held trade's buttons sit (Tyler, 11 Nov
-      // 2026: "this goes into the footer").
-      footer={<p className="text-sm text-muted-foreground">Nothing is held on {symbol} right now.</p>}
-    >
+    <TradeFrame title={symbol} status={{ label: "Nothing held", dot: CLOSED_DOT }}>
+      <DetailsCard>
+        <PropertyFact icon={<CoinsIcon />} label="Market" value={symbol} />
+        <PropertyFact icon={<CircleDotIcon />} label="Status" value="Nothing held right now" />
+      </DetailsCard>
       <EarlierTrades marketKey={marketKey} except={null} data={data} actions={actions} />
-    </OpenRunPanel>
+    </TradeFrame>
   )
 }
 
@@ -252,92 +281,67 @@ function PositionDetails({
   const maker = positionMaker(order, fills)
   const flowRunId = order?.flowRunId ?? tradeFlowRunId(fills)
 
-  // The menu shuts as its row is clicked, so what it opens hangs from its ⋮.
-  const menuRef = React.useRef<HTMLSpanElement>(null)
-  const fromMenu = (
-    open: (position: TradePosition, button: Element) => void
-  ) => {
-    const button = menuRef.current?.querySelector("button")
-    if (button) open(position, button)
-  }
-  const menuActions: RecordAction[] = [
-    { label: "Add to position", icon: <PlusIcon className="size-4" />, onClick: () => actions.onAdd(position), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE },
-    ...(position.owned
-      ? []
-      : [{ label: "Stop and exit", icon: <SettingsIcon className="size-4" />, onClick: () => fromMenu(actions.onEdit), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE }]),
-    {
-      label: "Share as a picture",
-      icon: <ImageDownIcon className="size-4" />,
-      onClick: () => sharePosition(symbol, position, profit, fills, hideMoney),
-    },
-    {
-      label: position.owned ? "Sell all" : "Close position",
-      icon: <XIcon className="size-4" />,
-      onClick: () => fromMenu(actions.onClose),
-      disabled: data.busy,
-      disabledReason: WAITING_ON_EXCHANGE,
-      destructive: true,
-    },
-  ]
+  // The same rule as the Positions row's "No position stop": a grid's own stop
+  // counts, a coin held outright has none to set, and half a read says nothing.
+  const stopPx = positionStopPx(position, data.smartOrders)
+  const noStop = data.settled && stopPx === null && !position.owned
 
   return (
-    <OpenRunPanel
+    <TradeFrame
       title={symbol}
-      icon={ReceiptTextIcon}
-      hideLabel="Hide the trade"
-      menu={
-        <span ref={menuRef} className="contents">
-          <RecordMenu label={`${symbol} position menu`} actions={menuActions} />
-        </span>
-      }
-      footer={
-        <>
-          {/* Two buttons and nothing else (Tyler, 11 Nov 2026: "The footer
-              should only have 2 buttons with icon [Close trade] [Close all
-              trades]"); Add and Stop and exit are in the ⋮. Side by side
-              with room, one under the other without. */}
-          <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
-            {/* `grid`, so the greyed button still fills its half of the row. */}
-            <DisabledReason reason={WAITING_ON_EXCHANGE} disabled={data.busy} className="grid">
-              <Button type="button" disabled={data.busy} onClick={(event) => actions.onClose(position, event.currentTarget)}>
-                <XIcon className="size-4" />
-                {position.owned ? "Sell all" : "Close trade"}
-              </Button>
-            </DisabledReason>
-            <DisabledReason reason={WAITING_ON_EXCHANGE} disabled={data.busy} className="grid">
-              {actions.closeAll(
-                <Button type="button" variant="outline" disabled={data.busy}>
-                  <ListXIcon className="size-4" />
-                  Close all trades
-                </Button>
-              )}
-            </DisabledReason>
-          </div>
-        </>
-      }
+      status={{ label: "Open", dot: MADE_MONEY_DOT }}
+      footer={{
+        kind: "trade-position",
+        // Tyler, 11 Nov 2026: "The footer should only have 2 buttons with icon
+        // [Close trade] [Close all trades]". The rest is in the ⋮.
+        defaults: ["close", "close-all"],
+        actions: positionActions({
+          owned: position.owned !== undefined,
+          busy: data.busy,
+          onClose: () => actions.onClose(position),
+          onCloseAll: actions.onCloseAll,
+          onAdd: () => actions.onAdd(position),
+          onExits: () => actions.onExits(position),
+          onShare: () => sharePosition(symbol, position, profit, fills, hideMoney),
+        }),
+      }}
     >
+      {noStop ? (
+        <RecordNotice onClick={() => actions.onExits(position)}>
+          No stop. Nothing closes this trade if the price goes the wrong way.
+        </RecordNotice>
+      ) : null}
+      <DetailsCard>
+        <PropertyFact icon={<CoinsIcon />} label="Market" value={symbol} />
+        <PropertyFact icon={<CircleDotIcon />} label="Status" value="Open" />
+        <PropertyFact icon={<TrendingUpIcon />} label="Side" value={<PositionSideBadge position={position} />} />
+        {position.owned ? null : (
+          <PropertyFact
+            icon={<ShieldAlertIcon />}
+            label="Stop"
+            tone={noStop ? "missing" : "plain"}
+            value={stopPx === null ? (noStop ? "None" : "Reading") : formatPrice(stopPx)}
+          />
+        )}
+        <PropertyFact icon={<WalletIcon />} label="Wallet" value={data.walletName(position.walletId)} />
+        <MakerFact maker={maker} flowRunId={flowRunId} copiedFrom={undefined} />
+      </DetailsCard>
       <PanelCard storageId="trade-details-summary" icon={<ChartLineIcon />} title="Summary">
         <FigureGroup title="Now">
           <FigureStat
-            label="Made or lost"
+            label="Making / losing"
             value={position.owned?.entryKnown === false ? "-" : formatSignedUsd(profit)}
             tone={profit}
             valueClassName={hiddenPnl}
           />
           <FigureLine label="Value" value={formatUsd(positionValue(position, mark))} />
         </FigureGroup>
-        <FigureGroup title="The trade" small>
-          <div className="flex items-baseline gap-3">
-            <dt className="min-w-0 flex-1 text-foreground/75">Side</dt>
-            <dd><PositionSideBadge position={position} /></dd>
-          </div>
+        <FigureGroup title="Costs" small>
           <FigureLine
             label="Fees"
             value={position.live ? (fees ? formatFeeUsd(fees.paid) : "-") : formatFeeUsd(position.feesPaid)}
           />
           <FigureLine label="Slippage" value={fees?.slippage == null ? "-" : formatSignedUsd(fees.slippage)} />
-          <FigureLine label="Wallet" value={data.walletName(position.walletId)} />
-          <MakerLine maker={maker} flowRunId={flowRunId} copiedFrom={undefined} />
         </FigureGroup>
         {order?.kind === "grid" ? <GridSetup grid={order} /> : null}
       </PanelCard>
@@ -346,11 +350,11 @@ function PositionDetails({
       <EarlierTrades marketKey={position.marketKey} except={null} data={data} actions={actions} />
       {order?.kind === "dca" ? <LadderSteps ladder={order} /> : null}
       <FillsCard fills={fills} />
-    </OpenRunPanel>
+    </TradeFrame>
   )
 }
 
-function sharePosition(
+export function sharePosition(
   symbol: string,
   position: TradePosition,
   profit: number,
@@ -368,6 +372,18 @@ function sharePosition(
   })
 }
 
+export function shareTrade(symbol: string, trade: LiveTrade, hideMoney: boolean) {
+  downloadTradePicture({
+    symbol,
+    direction: trade.direction,
+    money: trade.pnl,
+    returnPct: trade.returnPct,
+    from: trade.openedAt,
+    to: trade.closedAt,
+    hideMoney,
+  })
+}
+
 function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; actions: DetailsActions }) {
   const hiddenPnl = useHiddenPnlClass()
   const hideMoney = useHidePnl()
@@ -376,43 +392,41 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
   const slippage = fillsSlippage(trade.fills)
   const maker = tradeMaker(trade.fills, trade.copiedFrom)
   const flowRunId = tradeFlowRunId(trade.fills)
-  const share = () =>
-    downloadTradePicture({
-      symbol,
-      direction: trade.direction,
-      money: trade.pnl,
-      returnPct: trade.returnPct,
-      from: trade.openedAt,
-      to: trade.closedAt,
-      hideMoney,
-    })
-  const menuActions: RecordAction[] = [
-    { label: "Show on chart", icon: <ChartCandlestickIcon className="size-4" />, onClick: () => actions.onShowOnChart(trade) },
-    { label: "Share as a picture", icon: <ImageDownIcon className="size-4" />, onClick: share },
-    { label: "Remove", icon: <Trash2Icon className="size-4" />, onClick: () => actions.onRemove(trade), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE, destructive: true },
-  ]
+  const share = () => shareTrade(symbol, trade, hideMoney)
   const gridSales = trade.fills.some((fill) => fill.grid)
   return (
-    <OpenRunPanel
+    <TradeFrame
       title={symbol}
-      icon={ReceiptTextIcon}
-      hideLabel="Hide the trade"
-      menu={<RecordMenu label={`${symbol} trade menu`} actions={menuActions} />}
-      footer={
-        <>
-          <span className="mr-auto text-xs text-muted-foreground">{tradeEndingLabel(trade)}</span>
-          <IconAction label="Remove from the Journal" disabled={data.busy} onClick={() => actions.onRemove(trade)}>
-            <Trash2Icon className="size-4" />
-          </IconAction>
-          <Button type="button" size="sm" onClick={() => actions.onShowOnChart(trade)}>
-            Show on chart
-          </Button>
-        </>
-      }
+      status={{ label: "Closed", dot: CLOSED_DOT }}
+      footer={{
+        kind: "trade-finished",
+        defaults: ["chart", "delete"],
+        actions: journalActions({
+          busy: data.busy,
+          onShowOnChart: () => actions.onShowOnChart(trade),
+          onShare: share,
+          onDelete: () => actions.onRemove(trade),
+        }),
+      }}
     >
+      <DetailsCard>
+        <PropertyFact icon={<CoinsIcon />} label="Market" value={symbol} />
+        <PropertyFact icon={<CircleDotIcon />} label="Status" value="Closed" />
+        <PropertyFact icon={<TrendingUpIcon />} label="Side" value={trade.direction === "long" ? "Long" : "Short"} />
+        <PropertyFact icon={<CalendarIcon />} label="Opened" value={<PropertyDate value={new Date(trade.openedAt)} time />} />
+        <PropertyFact icon={<CalendarCheckIcon />} label="Closed" value={<PropertyDate value={new Date(trade.closedAt)} time />} />
+        <PropertyFact icon={<HourglassIcon />} label="Held" value={formatDuration(trade.heldMs)} />
+        <PropertyFact icon={<WalletIcon />} label="Wallet" value={data.walletName(trade.walletId)} />
+        <MakerFact
+          maker={maker}
+          flowRunId={flowRunId}
+          copiedFrom={trade.copiedFrom}
+          copiedAddress={trade.copiedAddress}
+        />
+      </DetailsCard>
       <PanelCard storageId="trade-details-summary" icon={<ChartLineIcon />} title="Summary">
         <FigureGroup title="Result">
-          <FigureStat label="Made or lost" value={formatSignedUsd(trade.pnl)} tone={trade.pnl} valueClassName={hiddenPnl} />
+          <FigureStat label="Made / lost" value={formatSignedUsd(trade.pnl)} tone={trade.pnl} valueClassName={hiddenPnl} />
           <FigureLine label="Return" value={`${trade.returnPct >= 0 ? "+" : ""}${trade.returnPct.toFixed(1)}%`} />
           <FigureLine
             label="Ended"
@@ -420,23 +434,12 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
           />
         </FigureGroup>
         <FigureGroup title="The trade" small>
-          <FigureLine label="Side" value={trade.direction === "long" ? "Long" : "Short"} />
-          <FigureLine label="Opened" value={formatDateTime(new Date(trade.openedAt))} />
-          <FigureLine label="Closed" value={formatDateTime(new Date(trade.closedAt))} />
-          <FigureLine label="Held" value={formatDuration(trade.heldMs)} />
           <FigureLine label="Entry" value={formatPrice(trade.entryPx)} />
           <FigureLine label="Exit" value={formatPrice(trade.exitPx)} />
           <FigureLine label="Size" value={`${formatSize(trade.sz)} ${symbol}`} />
           <FigureLine label="Put in" value={formatUsd(trade.amountUsd)} />
           <FigureLine label="Fees" value={formatFeeUsd(fees)} />
           <FigureLine label="Slippage" value={slippage === null ? "-" : formatSignedUsd(slippage)} />
-          <FigureLine label="Wallet" value={data.walletName(trade.walletId)} />
-          <MakerLine
-            maker={maker}
-            flowRunId={flowRunId}
-            copiedFrom={trade.copiedFrom}
-            copiedAddress={trade.copiedAddress}
-          />
         </FigureGroup>
       </PanelCard>
 
@@ -453,7 +456,7 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
       ) : null}
 
       <FillsCard fills={trade.fills} />
-    </OpenRunPanel>
+    </TradeFrame>
   )
 }
 
@@ -473,76 +476,41 @@ function HistoryDetails({
   if (held) return <PositionDetails position={held} data={data} actions={actions} />
   const symbol = symbolOf(data, history.marketKey)
   return (
-    <OpenRunPanel
+    <TradeFrame
       title={symbol}
-      icon={ReceiptTextIcon}
-      hideLabel="Hide the trade"
-      menu={
-        history.open ? null : (
-          <RecordMenu
-            label={`${symbol} history menu`}
-            actions={[
-              { label: "Remove", icon: <Trash2Icon className="size-4" />, onClick: () => actions.onRemove(history), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE, destructive: true },
-            ]}
-          />
-        )
+      status={{ label: history.open ? "Open, history incomplete" : "History incomplete", dot: history.open ? MADE_MONEY_DOT : CLOSED_DOT }}
+      footer={
+        history.open
+          ? undefined
+          : {
+              kind: "trade-history",
+              defaults: ["delete"],
+              actions: journalActions({ busy: data.busy, onDelete: () => actions.onRemove(history) }),
+            }
       }
     >
+      <DetailsCard>
+        <PropertyFact icon={<CoinsIcon />} label="Market" value={symbol} />
+        <PropertyFact icon={<CircleDotIcon />} label="Status" value={history.open ? "Open, history incomplete" : "History incomplete"} />
+        <PropertyFact icon={<CalendarIcon />} label="First fill" value={<PropertyDate value={new Date(history.firstAt)} time />} />
+        <PropertyFact icon={<CalendarCheckIcon />} label="Last fill" value={<PropertyDate value={new Date(history.lastAt)} time />} />
+        <PropertyFact icon={<WalletIcon />} label="Wallet" value={data.walletName(history.walletId)} />
+        <MakerFact maker={tradeMaker(history.fills)} flowRunId={tradeFlowRunId(history.fills)} copiedFrom={undefined} />
+      </DetailsCard>
       <PanelCard storageId="trade-details-summary" icon={<ChartLineIcon />} title="Summary">
         <p className="text-sm text-muted-foreground">
           {history.fills.length.toLocaleString()} saved {history.fills.length === 1 ? "fill" : "fills"} whose
           matching entry or exit is missing, so they do not make a whole trade.
         </p>
-        <FigureGroup title="The fills" small>
-          <FigureLine label="First" value={formatDateTime(new Date(history.firstAt))} />
-          <FigureLine label="Last" value={formatDateTime(new Date(history.lastAt))} />
-          <FigureLine label="Wallet" value={data.walletName(history.walletId)} />
-          <MakerLine maker={tradeMaker(history.fills)} flowRunId={tradeFlowRunId(history.fills)} copiedFrom={undefined} />
-        </FigureGroup>
       </PanelCard>
       <EarlierTrades marketKey={history.marketKey} except={null} data={data} actions={actions} />
       <FillsCard fills={history.fills} />
-    </OpenRunPanel>
-  )
-}
-
-/**
- * A footer button drawn as its icon, named on its tooltip. Greyed, the tooltip
- * says why instead: the panel only greys a button while an order is going
- * through.
- */
-function IconAction({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string
-  disabled?: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  const button = (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} onClick={onClick}>
-      {children}
-    </Button>
-  )
-  if (disabled)
-    return (
-      <DisabledReason reason={WAITING_ON_EXCHANGE} disabled>
-        {button}
-      </DisabledReason>
-    )
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    </TradeFrame>
   )
 }
 
 /** "Who placed it", with a link to the bot's run or the copied trader's page. */
-function MakerLine({
+function MakerFact({
   maker,
   flowRunId,
   copiedFrom,
@@ -564,10 +532,7 @@ function MakerLine({
       </a>
     ) : null
   return (
-    <div className="flex items-baseline gap-3">
-      <dt className="min-w-0 flex-1 text-foreground/75">Placed by</dt>
-      <dd className="shrink-0 text-right">{link ?? TRADE_MAKER_LABELS[maker]}</dd>
-    </div>
+    <PropertyFact icon={<UserIcon />} label="Placed by" value={link ?? TRADE_MAKER_LABELS[maker]} />
   )
 }
 
@@ -891,7 +856,7 @@ function EarlierTrades({
       ) : (
         <>
           <FigureGroup title="All of them">
-            <FigureStat label="Made or lost" value={formatSignedUsd(total)} tone={total} valueClassName={hiddenPnl} />
+            <FigureStat label="Made / lost" value={formatSignedUsd(total)} tone={total} valueClassName={hiddenPnl} />
             <FigureLine
               label="Made money"
               value={`${earlier.filter((trade) => trade.pnl > 0).length} of ${earlier.length}`}

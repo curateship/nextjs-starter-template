@@ -2,11 +2,13 @@ import * as React from "react"
 import { ArrowLeftIcon } from "lucide-react"
 
 import type { CopyTradeSectionProps } from "@/components/copy-trade/copy-trade-dashboard"
-import { CrmTable, Dot, MainCell } from "@/components/crm/crm-table"
+import { CopiedTradeView } from "@/components/copy-trade/trade-view"
+import { CrmTable, CrmTableRow, Dot, MainCell } from "@/components/crm/crm-table"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
+import { ChartWait, tradeStatus, TradeWindow, type WindowTrade } from "@/components/trade/trade-window/trade-window"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -19,6 +21,7 @@ import { formatDateTime } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import { formatChange } from "@/lib/trade/format"
 import { MADE_MONEY_DOT, moneyTone } from "@/lib/trade/money-tone"
+import { tradeTime } from "@/lib/trade/trade-time"
 import { cn } from "@/lib/utils"
 
 /** A copy opened in the middle: what it copied beside what the trader got, and what it skipped. */
@@ -32,7 +35,7 @@ export function CopyRecord({
 }: {
   copy: CopyListRow
   right: { label: string; content: React.ReactNode }
-} & Omit<CopyTradeSectionProps, "heading">) {
+} & CopyTradeSectionProps) {
   const tab = search.tab === "skipped" ? "skipped" : "copied"
   const name = traderName(copy)
   // Read again when the list says something was copied, sold or skipped.
@@ -42,6 +45,13 @@ export function CopyRecord({
     { keys: [copy.id, copy.copied, copy.skipped, copy.madeUsd] }
   )
   const detail = data?.id === copy.id ? data.detail : null
+  // The big window lists the trades in the table's order.
+  const [order, toggleSort] = useOrder<CopiedColumn>("closed", ["coin", "side"])
+  const trades = React.useMemo(
+    () => inOrderOf(detail?.trades ?? [], COPIED_VALUE[order.sort], order.dir),
+    [detail, order]
+  )
+  const pick = (trade: string | undefined, how?: { push: boolean }) => go({ ...search, trade }, how)
 
   return frame({
     ids: [copy.id],
@@ -54,7 +64,7 @@ export function CopyRecord({
           variant="ghost"
           size="icon-sm"
           aria-label="Back to the copies"
-          onClick={() => go({ ...search, full: undefined, tab: undefined }, { push: true })}
+          onClick={() => go({ ...search, full: undefined, tab: undefined, trade: undefined }, { push: true })}
         >
           <ArrowLeftIcon className="size-4" />
         </Button>
@@ -62,7 +72,7 @@ export function CopyRecord({
         <DashboardTabs
           className="flex-none"
           value={tab}
-          onValueChange={(value) => go({ ...search, tab: value === "skipped" ? "skipped" : undefined })}
+          onValueChange={(value) => go({ ...search, tab: value === "skipped" ? "skipped" : undefined, trade: undefined })}
           tabs={[
             { value: "copied", label: `Copied ${copy.copied.toLocaleString("en-US")}` },
             { value: "skipped", label: `Skipped ${copy.skipped.toLocaleString("en-US")}` },
@@ -73,7 +83,14 @@ export function CopyRecord({
     ),
     middle: detail ? (
       tab === "copied" ? (
-        <CopiedTrades trades={detail.trades} name={name} />
+        <CopiedTrades
+          trades={trades}
+          name={name}
+          order={order}
+          onSort={toggleSort}
+          openTradeId={search.trade}
+          onOpenTrade={(trade) => pick(trade, { push: true })}
+        />
       ) : (
         <SkippedTrades skipped={detail.skipped} total={copy.skipped} />
       )
@@ -83,10 +100,40 @@ export function CopyRecord({
       <LoadingRow label="Reading the copied trades" />
     ),
     right,
+    windows: (
+      <TradeWindow
+        trades={trades.map(listed)}
+        picked={search.trade ?? null}
+        onPick={(trade) => pick(trade)}
+        onClose={() => pick(undefined)}
+        line={`Copied from ${name}`}
+      >
+        {(id) => {
+          const trade = trades.find((one) => one.id === id)
+          if (trade) return <CopiedTradeView key={id} trade={trade} />
+          return detail ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">This copy has no such trade.</p>
+          ) : (
+            <ChartWait label="Reading the trade" />
+          )
+        }}
+      </TradeWindow>
+    ),
   })
 }
 
-/** As tall as the rows of the other tables. These open nothing, so nothing about them says they do. */
+function listed(trade: CopiedTrade): WindowTrade {
+  return {
+    id: trade.id,
+    coin: marketSymbolOf(trade.marketId),
+    direction: trade.direction,
+    line: trade.closedAt === null ? `Open since ${tradeTime(trade.openedAt)}` : tradeTime(trade.closedAt),
+    result: trade.yours === null ? null : { words: formatChange(trade.yours / 100), tone: moneyTone(trade.yours) },
+    status: tradeStatus(trade.yours, trade.closedAt === null),
+  }
+}
+
+/** As tall as the rows of the other tables. A skipped trade opens nothing, so nothing about it says it does. */
 const PLAIN_ROW = "h-9 [&>td]:py-1"
 
 type CopiedColumn = "coin" | "side" | "closed" | "yours" | "trader" | "later" | "away"
@@ -112,22 +159,44 @@ const COPIED_VALUE: Record<CopiedColumn, (trade: CopiedTrade) => number | string
   away: (trade) => trade.priceAway,
 }
 
-function CopiedTrades({ trades, name }: { trades: readonly CopiedTrade[]; name: string }) {
-  const [order, toggle] = useOrder<CopiedColumn>("closed", ["coin", "side"])
-  const rows = inOrderOf(trades, COPIED_VALUE[order.sort], order.dir)
+function CopiedTrades({
+  trades,
+  name,
+  order,
+  onSort,
+  openTradeId,
+  onOpenTrade,
+}: {
+  trades: readonly CopiedTrade[]
+  name: string
+  order: Order<CopiedColumn>
+  onSort: (column: CopiedColumn) => void
+  openTradeId: string | undefined
+  onOpenTrade: (tradeId: string) => void
+}) {
   return (
     <CrmTable
       columns={COPIED}
       sort={order.sort}
       direction={order.dir}
-      onSort={toggle}
+      onSort={onSort}
       actions={false}
-      empty={rows.length ? null : `Nothing copied yet. The next trade ${name} makes shows here.`}
+      empty={
+        trades.length ? null : (
+          <span className="whitespace-normal">{`Nothing copied yet. The next trade ${name} makes shows here.`}</span>
+        )
+      }
     >
-      {rows.map((trade) => {
+      {trades.map((trade) => {
         const coin = marketSymbolOf(trade.marketId)
         return (
-          <TableRow key={trade.id} className={PLAIN_ROW}>
+          <CrmTableRow
+            key={trade.id}
+            open={trade.id === openTradeId}
+            label={`${coin} ${trade.direction}`}
+            cog={false}
+            onOpen={() => onOpenTrade(trade.id)}
+          >
             <MainCell
               name={coin}
               lead={
@@ -156,7 +225,7 @@ function CopiedTrades({ trades, name }: { trades: readonly CopiedTrade[]; name: 
             <TableCell column="meta" className="hidden @4xl:table-cell">
               {awayText(trade.priceAway)}
             </TableCell>
-          </TableRow>
+          </CrmTableRow>
         )
       })}
     </CrmTable>

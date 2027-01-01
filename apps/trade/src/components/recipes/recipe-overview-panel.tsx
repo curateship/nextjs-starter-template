@@ -1,7 +1,11 @@
 import * as React from "react"
 import {
+  CalendarIcon,
   CandlestickChartIcon,
   ChartLineIcon,
+  CirclePlayIcon,
+  FlaskConicalIcon,
+  ListChecksIcon,
   SlidersHorizontalIcon,
   WorkflowIcon,
 } from "lucide-react"
@@ -9,12 +13,18 @@ import {
 import type { BacktestCoinRow, BacktestRunView } from "@/components/backtest/backtest-run-page"
 import { BacktestStatsPanel } from "@/components/backtest/backtest-stats-panel"
 import { useBacktestFigures } from "@/components/backtest/use-backtest-figures"
-import { OpenRunPanel } from "@/components/bots/bots-record"
+import { NameRow } from "@/components/bots/bots-record"
+import { RecipeSavedResults } from "@/components/bots/recipe-saved-results"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getBacktestErrorMessage, loadBacktest, loadLastBacktestId } from "@/lib/api/trade/backtests"
+import type { RecipeListItem } from "@/lib/api/trade/recipes"
 import type { AutomationGraph } from "@/lib/automations/graph"
 import { formatDateTime, formatRelativeTime } from "@/lib/format/format-time"
 import { recipeNodeDescription, recipeNodeIcon, recipeNodeName } from "@/lib/recipes/registry"
@@ -34,13 +44,18 @@ export function RecipeOverviewPanel({
   graph,
   onPickStep,
   onOpenBacktest,
-  menu = null,
-  footer,
+  record,
 }: {
-  /** The recipe's ⋮, where the panel is drawn beside the Recipes table. */
-  menu?: React.ReactNode
-  /** Open canvas, on a recipe picked in the Recipes table. */
-  footer?: React.ReactNode
+  /**
+   * The recipe itself, beside the Recipes table: its Details, its saved
+   * results and its buttons. The canvas's own header has them there.
+   */
+  record?: {
+    row: RecipeListItem
+    status: React.ReactNode
+    actions: RecordAction[]
+    onRename: (name: string) => void
+  }
   recipeId: string
   graph: AutomationGraph
   onPickStep: (nodeId: string) => void
@@ -52,7 +67,31 @@ export function RecipeOverviewPanel({
   const steps = [...graph.nodes].sort((one, two) => one.x - two.x || one.y - two.y)
 
   return (
-    <OpenRunPanel title="Recipe" icon={WorkflowIcon} menu={menu} hideLabel="Hide the recipe" footer={footer}>
+    <RecordFrame
+      avatar={<WorkflowIcon />}
+      title={record?.row.name ?? "Recipe"}
+      hideLabel="Hide the recipe"
+      footer={
+        record ? (
+          <RecordFooter kind="bots-recipe" defaults={["canvas", "duplicate"]} label="More for this recipe" actions={record.actions} />
+        ) : undefined
+      }
+      body={
+        <>
+      {record ? (
+        <RecordDetails storageId="recipe-details">
+          <PropertyRows>
+            <NameRow value={record.row.name} onCommit={record.onRename} />
+            <PropertyFact icon={<CirclePlayIcon />} label="Status" value={record.status} />
+            <PropertyFact icon={<ListChecksIcon />} label="Steps" value={record.row.nodeCount.toLocaleString("en-US")} />
+            <PropertyFact
+              icon={<CalendarIcon />}
+              label="Updated"
+              value={<PropertyDate value={new Date(record.row.updated_at)} time />}
+            />
+          </PropertyRows>
+        </RecordDetails>
+      ) : null}
       <PanelCard
         storageId="recipe-last-result"
         icon={<ChartLineIcon />}
@@ -107,7 +146,16 @@ export function RecipeOverviewPanel({
           </ul>
         )}
       </PanelCard>
-    </OpenRunPanel>
+      {record ? (
+        <PanelCard storageId="recipe-saved-results" icon={<FlaskConicalIcon />} title="Saved results">
+          <div className="-mx-2.5">
+            <RecipeSavedResults recipeId={recipeId} onOpen={onOpenBacktest} />
+          </div>
+        </PanelCard>
+      ) : null}
+        </>
+      }
+    />
   )
 }
 

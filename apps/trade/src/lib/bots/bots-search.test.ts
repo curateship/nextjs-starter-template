@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest"
 import { botsRecordHref, botsViewOf, readBotsSearch, readBotsSections } from "@/lib/bots/bots-search"
 
 describe("the Bots dashboard's address", () => {
-  it("opens on Overview, and keeps nothing else there", () => {
-    expect(botsViewOf(readBotsSearch({}))).toBe("overview")
+  it("opens on Recipes for a first visit, and keeps nothing else on Overview", () => {
+    expect(botsViewOf(readBotsSearch({}))).toBe("recipes")
     expect(readBotsSearch({ view: "overview", open: "x", q: "btc" })).toEqual({ view: "overview" })
-    expect(readBotsSearch({ view: "nonsense" })).toEqual({ view: undefined })
+    expect(readBotsSearch({ view: "nonsense" })).toMatchObject({ view: undefined, open: undefined })
   })
 
   it("picks a line, then opens it in the middle", () => {
@@ -40,6 +40,11 @@ describe("the Bots dashboard's address", () => {
     expect(href).toBe("/bots?view=bots&open=a%26b&full=1")
     const params = Object.fromEntries(new URL(href, "https://trade.example").searchParams)
     expect(readBotsSearch(params)).toMatchObject({ view: "bots", open: "a&b", full: true })
+  })
+
+  it("keeps Needs you on Bots only", () => {
+    expect(readBotsSearch({ view: "bots", needs: 1 }).needs).toBe(true)
+    expect(readBotsSearch({ view: "recipes", needs: 1 }).needs).toBeUndefined()
   })
 
   it("keeps a recipe filter on Backtests only", () => {

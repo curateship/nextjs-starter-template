@@ -20,12 +20,8 @@ import {
   type ChartTakeProfitState,
 } from "@/components/trade/chart-take-profit"
 import { ClosePositionView } from "@/components/trade/close-position-dialog"
-import { DropdownAt } from "@/components/trade/dropdown-view"
-import {
-  useDropdownAt,
-  type ShownAt,
-  type ShownView,
-} from "@/components/trade/use-dropdown-at"
+import { DropdownAt } from "@/components/shared/dropdown-view"
+import { useDropdownAt, type ShownView } from "@/components/shared/use-dropdown-at"
 import { IndicatorLayer } from "@/components/trade/indicator-layer"
 import { MeasureLayer } from "@/components/trade/measure-layer"
 import { OrderEditWindow } from "@/components/trade/order-edit-window"
@@ -567,7 +563,7 @@ export function ChartPanel({
   }
   /** Told after a drawn line's alert is switched on or off and saved. */
   onDrawingAlertChange?: () => void
-  /** The master switch in Settings is off, which the line's window says. */
+  /** The master switch in the left ⋮ is off, which the line's window says. */
   lineAlertsPaused?: boolean
   /** The Line alerts switch in that window: every line is watched again. */
   onResumeLineAlerts?: () => void
@@ -790,7 +786,7 @@ export function ChartPanel({
 
   // The line's window opening reads this market's lines again, and the
   // account's line alerts with them, so a fire the engine wrote and the
-  // master switch in Settings are both current the moment the window shows.
+  // master switch in the left ⋮ are both current the moment the window shows.
   const refreshPaint = paint.refresh
   const onAlertOpen = React.useCallback(() => {
     refreshPaint()
@@ -1898,7 +1894,7 @@ export function ChartPanel({
     [tradingSetGridStop]
   )
   const tradingSetGridEnd = trading.setGridEnd
-  // Switching End Grid off leaves the grid running without an end line.
+  // Switching End grid off leaves the grid running without an end line.
   const onRemoveGridEnd = React.useCallback(
     (one: SmartGrid) => tradingSetGridEnd(one.walletId, one.id, null),
     [tradingSetGridEnd]
@@ -2321,7 +2317,7 @@ export function ChartPanel({
   const reverseDisabledReason = React.useCallback(
     (grid: SmartGrid): string | null => {
       if (grid.plan.takeProfitPx === null) {
-        return "This grid has no End Grid line, and the reversal makes the new stop from it. Switch End Grid on first."
+        return "This grid has no End grid line, and the reversal makes the new stop from it. Switch End grid on first."
       }
       if (
         trading.ladders.some(
@@ -3156,7 +3152,7 @@ export function ChartPanel({
             heldUsd !== null
               ? `${plan.direction === "long" ? "Sells" : "Buys back"} about ${formatUsd(heldUsd)} at market, then places`
               : "The grid holds nothing, so this just places"
-          return `${closes} a ${reversal.direction === "short" ? "selling" : "buying"} grid over the same range. Its stop goes on the old End Grid line at ${formatPrice(reversal.stopPx)}, and a new End Grid sits past the old stop. Both lines can be dragged afterwards. The new grid will not reverse again on its own.`
+          return `${closes} a ${reversal.direction === "short" ? "selling" : "buying"} grid over the same range. Its stop goes on the old End grid line at ${formatPrice(reversal.stopPx)}, and a new End grid sits past the old stop. Both lines can be dragged afterwards. The new grid will not reverse again on its own.`
         })()}
         confirmLabel="Reverse the grid"
         onConfirm={() => {
@@ -3386,7 +3382,7 @@ function CloseFromChart({
   priceOf,
   walletNameOf,
 }: {
-  closing: ShownAt<string>
+  closing: NonNullable<ReturnType<typeof useDropdownAt<string>>["shown"]>
   viewRef: React.RefObject<ShownView | null>
   trading: Trading
   priceOf: (position: TradePosition) => number

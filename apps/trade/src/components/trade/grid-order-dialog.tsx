@@ -336,7 +336,7 @@ export function GridOrderDialog({
   const [tpOn, setTpOn] = React.useState(
     seeded ? seeded.takeProfitPct !== null : true
   )
-  // End Grid and the stop both sit one gap past the range — Tyler, 3 Sep
+  // End grid and the stop both sit one gap past the range — Tyler, 3 Sep
   // 2026 — so neither has a box of its own. Dragging one of them on the chart
   // gives it its own distance until the gap is typed again, which takes both
   // back to the gap.
@@ -565,7 +565,7 @@ export function GridOrderDialog({
   // the whole preview vanishing with nothing left to drag back.
   const stopUnderPct =
     slDragPct ?? (gap === null ? null : Math.min(gap, MAX_GRID_STOP_UNDER_PCT))
-  // End Grid is measured from the higher of the range's top and today's
+  // End grid is measured from the higher of the range's top and today's
   // price (the lower of the two on a selling grid): a line on the wrong side
   // of the price would close the grid the moment it was placed. The readout
   // says which one it was measured from.
@@ -1134,7 +1134,7 @@ export function GridOrderDialog({
             }
             summary={
               draggedRange
-                ? `${formatPrice(draggedRange.bottomPx)} – ${formatPrice(draggedRange.topPx)}`
+                ? `${formatPrice(draggedRange.bottomPx)} to ${formatPrice(draggedRange.topPx)}`
                 : depths === null
                   ? "-"
                   : anchor === "click"
@@ -1487,7 +1487,7 @@ export function GridOrderDialog({
             foldWhenOff={false}
             /**
              * The box the card was always named for. Off, the grid is placed
-             * with no stop at all: it runs until End Grid is reached or
+             * with no stop at all: it runs until End grid is reached or
              * somebody ends it by hand — Tyler, 22 Sep 2026.
              *
              * Switching it off drops the drawing-alert stop with it. A line
@@ -1542,7 +1542,7 @@ export function GridOrderDialog({
                 />
                 <FieldLabel
                   htmlFor="grid-reverse-on"
-                  hint="When the stop fires, a grid running the other way is placed over the same range, with its stop on the End Grid line. The new grid starts with this off. Needs End Grid on."
+                  hint="When the stop fires, a grid running the other way is placed over the same range, with its stop on the End grid line. The new grid starts with this off. Needs End grid on."
                 >
                   Reverse on stop loss
                 </FieldLabel>
@@ -1575,7 +1575,7 @@ export function GridOrderDialog({
               ) : null
             }
           >
-            {/* End Grid: on or off, one gap past the range. It lived on a card
+            {/* End grid: on or off, one gap past the range. It lived on a card
                 of its own with a percent of its own; Tyler moved it here and
                 tied it to the gap on 3 Sep 2026. */}
             <div className="flex items-center gap-2">
@@ -1595,7 +1595,7 @@ export function GridOrderDialog({
                     : "A fixed line one gap below the range, or below today's price if that is lower. Reaching it closes the grid. Off, the grid runs until you stop it or the stop fires."
                 }
               >
-                End Grid
+                End grid
               </FieldLabel>
             </div>
             {tpOn ? (
@@ -1625,7 +1625,7 @@ export function GridOrderDialog({
                 htmlFor="grid-follow"
                 hint={
                   direction === "long"
-                    ? "Price past the top slides the range up behind it. End Grid stays fixed."
+                    ? "Price past the top slides the range up behind it. End grid stays fixed."
                     : "Careful: walks the grid towards its loss, adding one higher short per pass. Sold levels keep their buy-backs."
                 }
               >
@@ -1646,7 +1646,7 @@ export function GridOrderDialog({
                 hint={
                   direction === "long"
                     ? "Careful: walks the grid towards its loss, adding one lower buy per pass. Filled levels keep their sells."
-                    : "Price past the bottom slides the range down behind it. End Grid stays fixed."
+                    : "Price past the bottom slides the range down behind it. End grid stays fixed."
                 }
               >
                 Follow price down

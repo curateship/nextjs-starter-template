@@ -96,9 +96,9 @@ without keeping a second set of duration rules.
 
 ## Fees beside profit
 
-The trading overview's Made or lost figure stays net: settled trade money after
+The trading overview's Made / lost figure stays net: settled trade money after
 fees, plus current open profit. Settled is the banked part of that answer.
-The small fee note beside Made or lost adds the exchange's stated charge on
+The small fee note beside Made / lost adds the exchange's stated charge on
 every fill in the same window, even when the exchange did not state what a sale
 made. Fees do not take their own headline figure or wallet column.
 
@@ -180,7 +180,7 @@ dashboard's panels, and went to `text-xs`.
 
 - The right panel's Buys and sells table at 10.8px (11 Nov 2026: "Maybe try
   resize the font by 10%").
-- The PnL Graph's badge on a phone at 10px (23 Nov 2026: "reduce the size of
+- The PnL graph's badge on a phone at 10px (23 Nov 2026: "reduce the size of
   this on mobile by 20%"), and its row of figures at 11.2px (23 Sep 2026).
 - The "% away" under a Manual order's price at 10px (14 Sep 2026).
 

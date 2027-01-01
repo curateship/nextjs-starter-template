@@ -171,7 +171,7 @@ instant's price or it does not fill at all. The code is
   smart orders already send nothing until the price arrives
   (`../orders/smart-orders.md`); on Solana what is sent at that moment is the
   swap. A plain Buy or Sell placed at a level is always watched here, whatever
-  the account's resting choice in Settings says, because there is nowhere for
+  the account's choice in Trade's left ⋮, Trading engine, says, because there is nowhere for
   it to rest. "Swap now at the current price" in the order window sends the
   swap straight away.
 - **The order window and the chart's right-click menu say Buy and Sell, not

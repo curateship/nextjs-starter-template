@@ -1,19 +1,19 @@
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, between, count, desc, eq, inArray, sql } from "drizzle-orm"
 
 import { dayResults, type DayResult } from "@/lib/copy-trade/day-totals"
 import { addHistories } from "@/lib/copy-trade/account-history"
 import { whyNotRanked } from "@/lib/copy-trade/ranking"
-import type { TradeOrder } from "@/lib/copy-trade/round-trips"
 import { TRADER_PERIODS } from "@/lib/copy-trade/rules"
 import { styleKeys } from "@/lib/copy-trade/style-labels"
 import type {
+  ChartedTrade,
   TraderDetail,
   TraderFiguresByPeriod,
   TraderReading,
   TraderTradePage,
-  TraderTradeRow,
   TraderTradeSort,
 } from "@/lib/copy-trade/trader"
+import type { LatestMove } from "@/lib/copy-trade/trader-moves"
 import type { TraderPosition } from "@/lib/copy-trade/warning-signs"
 import { db, type CustomShellDb } from "@/server/db"
 import {
@@ -200,43 +200,66 @@ export async function loadTraderTrades(
   return { trades: rows, total }
 }
 
-/**
- * One finished trade with its orders, and the ones before and after it, for
- * the chart. The newest one when no id is given.
- */
+/** One finished trade with its orders, for its chart. */
 export async function loadTraderTrade(
   address: string,
-  tradeId: string | null,
+  tradeId: string,
   database: CustomShellDb = db
-): Promise<{
-  trade: TraderTradeRow & { orders: TradeOrder[] }
-  older: string | null
-  newer: string | null
-} | null> {
-  const wallets = await countedWallets(address, database)
-  const mine = inArray(trades.address, wallets)
+): Promise<ChartedTrade | null> {
   const [trade] = await database
     .select({ ...tradeFields, orders: trades.orders })
     .from(trades)
-    .where(and(mine, tradeId === null ? undefined : eq(trades.id, tradeId)))
-    .orderBy(desc(trades.closedAt), desc(trades.id))
+    .where(and(inArray(trades.address, await countedWallets(address, database)), eq(trades.id, tradeId)))
     .limit(1)
-  if (!trade) return null
-  const beside = async (older: boolean) => {
-    const place = sql`(${trades.closedAt}, ${trades.id})`
-    const here = sql`(${trade.closedAt}, ${trade.id})`
-    const [next] = await database
-      .select({ id: trades.id })
-      .from(trades)
-      .where(and(mine, older ? sql`${place} < ${here}` : sql`${place} > ${here}`))
-      .orderBy(
-        ...(older ? [desc(trades.closedAt), desc(trades.id)] : [asc(trades.closedAt), asc(trades.id)])
+  return trade ?? null
+}
+
+/** A move is heard piece by piece and a trade is read later, so their times can differ by a little. */
+const SAME_MOMENT_MS = 60_000
+
+/**
+ * The trade one of Latest trades' lines was the start or the end of, or null
+ * when Trade holds no record of it. One that is still held is read from the
+ * trades its last read left open.
+ */
+export async function loadTradeOfMove(
+  move: Pick<LatestMove, "address" | "marketId" | "at" | "kind" | "direction">,
+  database: CustomShellDb = db
+): Promise<ChartedTrade | null> {
+  const when = move.kind === "opened" ? trades.openedAt : trades.closedAt
+  const [finished] = await database
+    .select({ ...tradeFields, orders: trades.orders })
+    .from(trades)
+    .where(
+      and(
+        eq(trades.address, move.address),
+        eq(trades.marketId, move.marketId),
+        eq(trades.direction, move.direction),
+        between(when, move.at - SAME_MOMENT_MS, move.at + SAME_MOMENT_MS)
       )
-      .limit(1)
-    return next?.id ?? null
+    )
+    .orderBy(sql`abs(${when} - ${move.at})`)
+    .limit(1)
+  if (finished || move.kind === "closed") return finished ?? null
+  const [record] = await database
+    .select({ coins: records.openTrades })
+    .from(records)
+    .where(eq(records.address, move.address))
+  const open = record?.coins[move.marketId]?.trade
+  if (!open?.orders || open.direction !== move.direction) return null
+  if (Math.abs(open.openedAt - move.at) > SAME_MOMENT_MS) return null
+  return {
+    id: `${move.marketId}:${open.openFillId}`,
+    marketId: move.marketId,
+    direction: open.direction,
+    openedAt: open.openedAt,
+    closedAt: null,
+    entryPx: open.openCost / open.openSz,
+    exitPx: null,
+    usd: open.mostUsd,
+    pnl: null,
+    orders: open.orders,
   }
-  const [older, newer] = await Promise.all([beside(true), beside(false)])
-  return { trade, older, newer }
 }
 
 /** Reads going on in this process, so a second request waits for the first. */

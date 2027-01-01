@@ -27,6 +27,7 @@ import {
 } from "@/lib/trade/format"
 import type { ChartColors } from "@/lib/trade/chart-theme"
 import { cn } from "@/lib/utils"
+import { CHART_TIP_DELAY, WithTip } from "@/components/trade/tip"
 
 /**
  * A placed DCA ladder, drawn over the candles — and, while the placement
@@ -486,34 +487,36 @@ function PreviewLines({
               }}
               data-order-frame-control
             >
-              <button
-                type="button"
-                className={cn(
-                  "flex cursor-ns-resize items-center gap-0.5 rounded",
-                  focusRing
-                )}
-                aria-label={`Move the whole DCA ladder from rung ${index + 1}`}
-                title="Drag to move the whole DCA ladder"
-                onPointerDown={startDrag("move", index)}
-                onKeyDown={moveFromKey("move", index)}
-              >
-                <GripVerticalIcon className="size-3" />
-                Rung {index + 1} · {formatUsdRounded(rung.dollars)}
-              </button>
-              {index === deepestIndex ? (
+              <WithTip tip="Drag to move the whole DCA ladder" delay={CHART_TIP_DELAY}>
                 <button
                   type="button"
                   className={cn(
-                    "cursor-ns-resize rounded p-0.5 hover:bg-current/15",
+                    "flex cursor-ns-resize items-center gap-0.5 rounded",
                     focusRing
                   )}
-                  aria-label="Expand or contract the DCA ladder"
-                  title="Drag to spread the rungs apart or bring them closer"
-                  onPointerDown={startDrag("resize", index)}
-                  onKeyDown={moveFromKey("resize", index)}
+                  aria-label={`Move the whole DCA ladder from rung ${index + 1}`}
+                  onPointerDown={startDrag("move", index)}
+                  onKeyDown={moveFromKey("move", index)}
                 >
-                  <ArrowUpDownIcon className="size-3" />
+                  <GripVerticalIcon className="size-3" />
+                  Rung {index + 1} · {formatUsdRounded(rung.dollars)}
                 </button>
+              </WithTip>
+              {index === deepestIndex ? (
+                <WithTip tip="Drag to spread the rungs apart or bring them closer" delay={CHART_TIP_DELAY}>
+                  <button
+                    type="button"
+                    className={cn(
+                      "cursor-ns-resize rounded p-0.5 hover:bg-current/15",
+                      focusRing
+                    )}
+                    aria-label="Expand or contract the DCA ladder"
+                    onPointerDown={startDrag("resize", index)}
+                    onKeyDown={moveFromKey("resize", index)}
+                  >
+                    <ArrowUpDownIcon className="size-3" />
+                  </button>
+                </WithTip>
               ) : null}
               {placed && onCancelRung ? (
                 <button
@@ -550,28 +553,30 @@ function PreviewLines({
             }}
             data-order-frame-control
           >
-            <button
-              type="button"
-              disabled={!preview.onMoveStop}
-              className={cn("flex cursor-ns-resize items-center gap-0.5 rounded", focusRing)}
-              aria-label="Move DCA stop loss"
-              title={`Combined loss if every rung fills, before fees. Stop at ${formatPrice(stopPx!)}. Drag to move the stop.`}
-              onPointerDown={startDrag("stop", deepestIndex)}
-              onKeyDown={moveFromKey("stop", deepestIndex)}
-            >
-              <GripVerticalIcon className="size-3" />
-              Stop loss · {formatSignedUsd(stopPnl)}
-            </button>
-            {placed && onClearStop ? (
+            <WithTip tip={`Combined loss if every rung fills, before fees. Stop at ${formatPrice(stopPx!)}. Drag to move the stop.`} delay={CHART_TIP_DELAY}>
               <button
                 type="button"
-                className={cn("rounded p-0.5 hover:bg-current/15", focusRing)}
-                aria-label="Remove the DCA ladder's stop loss"
-                title="Take the stop off. The rungs stay where they are."
-                onClick={onClearStop}
+                disabled={!preview.onMoveStop}
+                className={cn("flex cursor-ns-resize items-center gap-0.5 rounded", focusRing)}
+                aria-label="Move DCA stop loss"
+                onPointerDown={startDrag("stop", deepestIndex)}
+                onKeyDown={moveFromKey("stop", deepestIndex)}
               >
-                <XIcon className="size-3" />
+                <GripVerticalIcon className="size-3" />
+                Stop loss · {formatSignedUsd(stopPnl)}
               </button>
+            </WithTip>
+            {placed && onClearStop ? (
+              <WithTip tip="Take the stop off. The rungs stay where they are." delay={CHART_TIP_DELAY}>
+                <button
+                  type="button"
+                  className={cn("rounded p-0.5 hover:bg-current/15", focusRing)}
+                  aria-label="Remove the DCA ladder's stop loss"
+                  onClick={onClearStop}
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </WithTip>
             ) : null}
           </span>
         </div>
@@ -626,21 +631,22 @@ function PreviewLines({
               }}
               data-order-frame-control
             >
-              <button
-                type="button"
-                className={cn(
-                  "flex cursor-ns-resize items-center gap-0.5 rounded",
-                  focusRing
-                )}
-                aria-label={`Move the whole exit ladder from rung ${sourceRungIndex + 1}'s exit`}
-                title="Drag to move every exit and change the gap above the buys"
-                onPointerDown={startDrag("exit", index)}
-                onKeyDown={moveFromKey("exit", index)}
-              >
-                <GripVerticalIcon className="size-3" />
-                Exit rung {sourceRungIndex + 1} for profit at{" "}
-                {formatSignedUsd(profit)}
-              </button>
+              <WithTip tip="Drag to move every exit and change the gap above the buys" delay={CHART_TIP_DELAY}>
+                <button
+                  type="button"
+                  className={cn(
+                    "flex cursor-ns-resize items-center gap-0.5 rounded",
+                    focusRing
+                  )}
+                  aria-label={`Move the whole exit ladder from rung ${sourceRungIndex + 1}'s exit`}
+                  onPointerDown={startDrag("exit", index)}
+                  onKeyDown={moveFromKey("exit", index)}
+                >
+                  <GripVerticalIcon className="size-3" />
+                  Exit rung {sourceRungIndex + 1} for profit at{" "}
+                  {formatSignedUsd(profit)}
+                </button>
+              </WithTip>
             </span>
           </div>
         )
@@ -750,54 +756,56 @@ function LadderLines({
   // anchor. In exit-ladder mode the anchor is Exit 1, and the exit line already
   // owns that price. After the first buy, the position entry carries them.
   const summary = bought ? null : (
-    <span
-      data-chart-order-bar
-      className={TAG_CLASS}
-      style={{
-        borderColor: colors.up,
-        color: colors.up,
-        pointerEvents: controls,
-      }}
-      title={`${walletName(ladder.walletId)}: the ladder hangs from ${formatPrice(plan.anchorPx)}.${shapeMoves ? " Drag any rung to move it, or use the deepest rung's resize handle." : " Rung prices are frozen after the ladder starts buying."}`}
-    >
-      {shapeMoves ? (
-        <button
-          type="button"
-          className={cn(
-            "flex cursor-ns-resize items-center gap-0.5 rounded",
-            focusRing
-          )}
-          aria-label="Move the whole DCA ladder from summary"
-          title="Drag to move the whole DCA ladder"
-          data-dca-ladder-move
-        >
-          <GripVerticalIcon className="size-3" />
-          DCA ladder{waiting > 0 ? ` · ${waiting} waiting` : ""}
-        </button>
-      ) : (
-        <>DCA ladder{waiting > 0 ? ` · ${waiting} waiting` : ""}</>
-      )}
-      {readOnly ? null : (
-        <button
-          type="button"
-          aria-label="Change the ladder settings"
-          className="rounded p-0.5 hover:bg-current/15 focus-visible:bg-current/15 focus-visible:outline-none"
-          onClick={(event) => onOpenSettings?.(ladder, event.currentTarget)}
-        >
-          <SettingsIcon className="size-3" />
-        </button>
-      )}
-      {waiting > 0 && !readOnly ? (
-        <button
-          type="button"
-          aria-label="Stop buying deeper: cancel every waiting rung"
-          className="rounded p-0.5 hover:bg-current/15 focus-visible:bg-current/15 focus-visible:outline-none"
-          onClick={() => onCancelLadder?.(ladder)}
-        >
-          <XIcon className="size-3" />
-        </button>
-      ) : null}
-    </span>
+    <WithTip tip={`${walletName(ladder.walletId)}: the ladder hangs from ${formatPrice(plan.anchorPx)}.${shapeMoves ? " Drag any rung to move it, or use the deepest rung's resize handle." : " Rung prices are frozen after the ladder starts buying."}`} delay={CHART_TIP_DELAY}>
+      <span
+        data-chart-order-bar
+        className={TAG_CLASS}
+        style={{
+          borderColor: colors.up,
+          color: colors.up,
+          pointerEvents: controls,
+        }}
+      >
+        {shapeMoves ? (
+          <WithTip tip="Drag to move the whole DCA ladder" delay={CHART_TIP_DELAY}>
+            <button
+              type="button"
+              className={cn(
+                "flex cursor-ns-resize items-center gap-0.5 rounded",
+                focusRing
+              )}
+              aria-label="Move the whole DCA ladder from summary"
+              data-dca-ladder-move
+            >
+              <GripVerticalIcon className="size-3" />
+              DCA ladder{waiting > 0 ? ` · ${waiting} waiting` : ""}
+            </button>
+          </WithTip>
+        ) : (
+          <>DCA ladder{waiting > 0 ? ` · ${waiting} waiting` : ""}</>
+        )}
+        {readOnly ? null : (
+          <button
+            type="button"
+            aria-label="Change the ladder settings"
+            className="rounded p-0.5 hover:bg-current/15 focus-visible:bg-current/15 focus-visible:outline-none"
+            onClick={(event) => onOpenSettings?.(ladder, event.currentTarget)}
+          >
+            <SettingsIcon className="size-3" />
+          </button>
+        )}
+        {waiting > 0 && !readOnly ? (
+          <button
+            type="button"
+            aria-label="Stop buying deeper: cancel every waiting rung"
+            className="rounded p-0.5 hover:bg-current/15 focus-visible:bg-current/15 focus-visible:outline-none"
+            onClick={() => onCancelLadder?.(ladder)}
+          >
+            <XIcon className="size-3" />
+          </button>
+        ) : null}
+      </span>
+    </WithTip>
   )
 
   return (
@@ -874,16 +882,7 @@ function LadderLines({
                 className="border-t border-dashed"
                 style={{ borderColor: colors.up }}
               />
-              <span
-                data-chart-order-bar
-                className={TAG_CLASS}
-                style={{
-                  borderColor: colors.up,
-                  color: colors.up,
-                  pointerEvents: controls,
-                }}
-                title={
-                  skipped
+              <WithTip tip={skipped
                     ? "This rung never bought. Price reached it while the cash was already spent, or passed it while it sat under your stop. It will not buy now."
                     : rung.dead
                       ? "Below your stop. If the stop hits, this rung is cancelled without buying. It wakes up if the stop moves back down."
@@ -893,27 +892,35 @@ function LadderLines({
                           : "Watching. Nothing rests on the book until price reaches it and two green candles confirm."
                         : readOnly
                           ? "A waiting rung. Nothing rests on the book. It buys at market the moment price reaches this level."
-                          : "A waiting rung. Nothing rests on the book. It buys at market the moment price reaches this level. The × calls it off."
-                }
-              >
-                {/* Dollars, not a coin count. "Rung 1 · 2" read as a range,
-                  and 2 of a coin says nothing about what is at stake. */}
-                {skipped
-                  ? `Rung ${index + 1} · skipped`
-                  : `Rung ${index + 1} · ${formatUsdRounded(rung.px * rung.sz)}`}
-                {skipped || readOnly ? null : (
-                  <button
-                    type="button"
-                    aria-label={`Cancel rung ${index + 1}`}
-                    className="rounded p-0.5 hover:bg-current/15 focus-visible:bg-current/15 focus-visible:outline-none"
-                    onClick={() =>
-                      onCancelRung?.(ladder.walletId, ladder.id, index)
-                    }
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                )}
-              </span>
+                          : "A waiting rung. Nothing rests on the book. It buys at market the moment price reaches this level. The × calls it off."} delay={CHART_TIP_DELAY}>
+                <span
+                  data-chart-order-bar
+                  className={TAG_CLASS}
+                  style={{
+                    borderColor: colors.up,
+                    color: colors.up,
+                    pointerEvents: controls,
+                  }}
+                >
+                  {/* Dollars, not a coin count. "Rung 1 · 2" read as a range,
+                    and 2 of a coin says nothing about what is at stake. */}
+                  {skipped
+                    ? `Rung ${index + 1} · skipped`
+                    : `Rung ${index + 1} · ${formatUsdRounded(rung.px * rung.sz)}`}
+                  {skipped || readOnly ? null : (
+                    <button
+                      type="button"
+                      aria-label={`Cancel rung ${index + 1}`}
+                      className="rounded p-0.5 hover:bg-current/15 focus-visible:bg-current/15 focus-visible:outline-none"
+                      onClick={() =>
+                        onCancelRung?.(ladder.walletId, ladder.id, index)
+                      }
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  )}
+                </span>
+              </WithTip>
             </div>
           )
         })
@@ -973,18 +980,19 @@ function LadderLines({
               className="border-t border-dashed"
               style={{ borderColor: colors.down }}
             />
-            <span
-              data-chart-order-bar
-              className={TAG_CLASS}
-              style={{
-                borderColor: colors.down,
-                color: colors.down,
-                pointerEvents: controls,
-              }}
-              title="Rung sell, managed by the ladder, so it cannot be dragged. Change the exit rules to move it."
-            >
-              Rung {index + 1} sell · {formatUsdRounded(exitPx * rung.sz)}
-            </span>
+            <WithTip tip="Rung sell, managed by the ladder, so it cannot be dragged. Change the exit rules to move it." delay={CHART_TIP_DELAY}>
+              <span
+                data-chart-order-bar
+                className={TAG_CLASS}
+                style={{
+                  borderColor: colors.down,
+                  color: colors.down,
+                  pointerEvents: controls,
+                }}
+              >
+                Rung {index + 1} sell · {formatUsdRounded(exitPx * rung.sz)}
+              </span>
+            </WithTip>
           </div>
         )
       })}
@@ -1004,18 +1012,19 @@ function LadderLines({
                   className="border-t border-dashed"
                   style={{ borderColor: colors.down }}
                 />
-                <span
-                  data-chart-order-bar
-                  className={TAG_CLASS}
-                  style={{
-                    borderColor: colors.down,
-                    color: colors.down,
-                    pointerEvents: controls,
-                  }}
-                  title="One limit sell for everything the ladder holds. The ladder manages it, so it cannot be dragged. Change the exit in the ladder's settings to move it."
-                >
-                  Sell all · {formatUsdRounded(exitPx * limitExit.sz)}
-                </span>
+                <WithTip tip="One limit sell for everything the ladder holds. The ladder manages it, so it cannot be dragged. Change the exit in the ladder's settings to move it." delay={CHART_TIP_DELAY}>
+                  <span
+                    data-chart-order-bar
+                    className={TAG_CLASS}
+                    style={{
+                      borderColor: colors.down,
+                      color: colors.down,
+                      pointerEvents: controls,
+                    }}
+                  >
+                    Sell all · {formatUsdRounded(exitPx * limitExit.sz)}
+                  </span>
+                </WithTip>
               </div>
             )
           })()
@@ -1143,18 +1152,19 @@ function PlannedExitLine({
         className="border-t border-dashed"
         style={{ borderColor: colors.down }}
       />
-      <span
-        data-chart-order-bar
-        className={cn(TAG_CLASS, faded && "opacity-80")}
-        style={{
-          borderColor: colors.down,
-          color: colors.down,
-          pointerEvents: controls,
-        }}
-        title={title}
-      >
-        {label}
-      </span>
+      <WithTip tip={title} delay={CHART_TIP_DELAY}>
+        <span
+          data-chart-order-bar
+          className={cn(TAG_CLASS, faded && "opacity-80")}
+          style={{
+            borderColor: colors.down,
+            color: colors.down,
+            pointerEvents: controls,
+          }}
+        >
+          {label}
+        </span>
+      </WithTip>
     </div>
   )
 }
@@ -1295,40 +1305,39 @@ function ExitLadderLines({
           className={cn("border-t", !armed && "border-dashed")}
           style={{ borderColor: colors.down }}
         />
-        <span
-          data-chart-order-bar
-          className={TAG_CLASS}
-          style={{
-            borderColor: colors.down,
-            color: colors.down,
-            pointerEvents: controls,
-          }}
-          title={
-            movable
+        <WithTip tip={movable
               ? "Drag to move every exit and change the gap above the buys."
               : armed
                 ? "A reduce-only sell managed by the ladder."
-                : "This exit becomes active once the ladder holds enough coins to cover it."
-          }
-        >
-          {movable ? (
-            <button
-              type="button"
-              className={cn(
-                "flex cursor-ns-resize items-center gap-0.5 rounded",
-                focusRing
-              )}
-              aria-label={`Move the whole exit ladder from rung ${sourceRungIndex + 1}'s exit`}
-              onPointerDown={startDrag(index)}
-              onKeyDown={moveFromKey(index)}
-            >
-              <GripVerticalIcon className="size-3" />
-              {label}
-            </button>
-          ) : (
-            label
-          )}
-        </span>
+                : "This exit becomes active once the ladder holds enough coins to cover it."} delay={CHART_TIP_DELAY}>
+          <span
+            data-chart-order-bar
+            className={TAG_CLASS}
+            style={{
+              borderColor: colors.down,
+              color: colors.down,
+              pointerEvents: controls,
+            }}
+          >
+            {movable ? (
+              <button
+                type="button"
+                className={cn(
+                  "flex cursor-ns-resize items-center gap-0.5 rounded",
+                  focusRing
+                )}
+                aria-label={`Move the whole exit ladder from rung ${sourceRungIndex + 1}'s exit`}
+                onPointerDown={startDrag(index)}
+                onKeyDown={moveFromKey(index)}
+              >
+                <GripVerticalIcon className="size-3" />
+                {label}
+              </button>
+            ) : (
+              label
+            )}
+          </span>
+        </WithTip>
       </div>
     )
   })

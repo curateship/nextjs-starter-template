@@ -1,8 +1,8 @@
 import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
-import { DropdownView } from "@/components/trade/dropdown-view"
-import { onSingleClick } from "@/components/trade/on-single-click"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import { onSingleClick } from "@/lib/on-single-click"
 import { OptionCard } from "@/components/trade/option-card"
 import { OrderRefusal } from "@/components/trade/order-refusal"
 import { Button } from "@/components/ui/button"
@@ -142,7 +142,7 @@ export function ClosePositionView({
 
   return (
     <DropdownView
-      title={`Close ${all ? "the" : "part of the"} ${symbol} position in ${walletName}?`}
+      title={`Close ${all ? "the" : "part of the"} ${symbol} trade in ${walletName}?`}
       back={false}
       // Only an amount typed by hand. A share or an order type is one click
       // to pick again.

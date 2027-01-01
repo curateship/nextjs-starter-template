@@ -31,6 +31,7 @@ import {
   type CopyRow,
 } from "@/server/trade/copy-engine"
 import { realMoneyCopying, setRealMoneyCopying } from "@/server/trade/copy-ledger"
+import { whyOutOfWinners } from "@/server/trade/copy-trade/list"
 import { loadCopyDefaults, loadListening } from "@/server/trade/copy-trade/settings"
 import { db } from "@/server/trade/db"
 import {
@@ -82,7 +83,7 @@ function walletRefusal(wallet: TradeWallet, realMoney: boolean): string | null {
   if (wallet.status !== "active") return "This wallet is switched off."
   if (wallet.kind === "paper") return null
   if (!realMoney) {
-    return "Real-money copying is off. You switch it on in Settings, Copy trade."
+    return "Real-money copying is off. You switch it on in Copy trade's left ⋮."
   }
   return wallet.hasKey ? null : "Save this wallet's trading key first."
 }
@@ -372,7 +373,7 @@ export async function stopCopying(
   })
 }
 
-/** Settings, Copy trade. Off pauses every copy into a real wallet and closes nothing. */
+/** Copy trade's left ⋮, Settings. Off pauses every copy into a real wallet and closes nothing. */
 export async function switchRealMoneyCopies(on: boolean): Promise<void> {
   await setRealMoneyCopying(on)
   if (!on) await pauseRealCopies()
@@ -491,6 +492,8 @@ async function copyRows(userId: string, id?: string) {
         copy.status === "paused" && copy.pausedReason
           ? copyPauseWords(copy.pausedReason, nameOf(copy.traderAddress, name))
           : null,
+      pausedItself: copy.status === "paused" && copy.pausedReason !== null && copy.pausedReason !== "you-paused",
+      traderLeft: null,
       walletLabel: walletLabel ?? "Removed wallet",
       money: walletKind === "live" ? "real" : "practice",
       settings: settingsOf(copy),
@@ -505,8 +508,13 @@ async function copyRows(userId: string, id?: string) {
 /** Every copy, the newest first, with whether trades are being heard. */
 export async function loadCopies(userId: string): Promise<CopyList> {
   const [copies, listening] = await Promise.all([copyRows(userId), loadListening()])
+  const left = await whyOutOfWinners(
+    copies.flatMap(({ row }) => (row.status === "stopped" ? [] : row.address))
+  )
   return {
-    rows: copies.map((copy) => copy.row),
+    rows: copies.map(({ row }) =>
+      row.status === "stopped" ? row : { ...row, traderLeft: left.get(row.address) ?? null }
+    ),
     hearing: hearingNow(listening.listen, listening.state, Date.now()),
   }
 }

@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 
 import { act } from "react"
-import { createRoot } from "react-dom/client"
-import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 
 import { ChartPriceAction } from "@/components/trade/chart-price-action"
@@ -12,6 +10,7 @@ import type { ChartSurface } from "@/components/trade/price-chart"
 import type { ChartColors } from "@/lib/trade/chart-theme"
 import { baseStopDetection } from "@/lib/trade/dca"
 import type { SmartGrid } from "@/lib/trade/smart-plan"
+import { createRoot, renderToStaticMarkup, tipOf } from "@/components/trade/render-with-tooltips"
 
 ;(
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -408,7 +407,7 @@ describe("the grid stop-loss line", () => {
     }
   })
 
-  it("switches End Grid off from the × on its line", async () => {
+  it("switches End grid off from the × on its line", async () => {
     const host = document.createElement("div")
     const root = createRoot(host)
     const ending = grid("long")
@@ -425,7 +424,7 @@ describe("the grid stop-loss line", () => {
         )
       )
       const close = host.querySelector<HTMLButtonElement>(
-        '[aria-label="Remove End Grid"]'
+        '[aria-label="Remove End grid"]'
       )!
       expect(close).not.toBeNull()
       await act(async () => {
@@ -452,7 +451,7 @@ describe("the grid stop-loss line", () => {
     }
   })
 
-  it("draws no × on End Grid when nothing can switch it off", async () => {
+  it("draws no × on End grid when nothing can switch it off", async () => {
     const host = document.createElement("div")
     const root = createRoot(host)
     const ending = grid("long")
@@ -461,7 +460,7 @@ describe("the grid stop-loss line", () => {
       await act(async () => root.render(layer(ending)))
       expect(host.textContent).toContain("END GRID")
       expect(
-        host.querySelector('[aria-label="Remove End Grid"]')
+        host.querySelector('[aria-label="Remove End grid"]')
       ).toBeNull()
     } finally {
       await act(async () => root.unmount())
@@ -777,14 +776,28 @@ describe("the names on a placed grid's range", () => {
     const long = render(grid("long"))
     expect(yOfName(long, "Carried buy sells here")).toBe("80px")
     expect(colourOfName(long, "Carried buy sells here")).toBe("theme-down")
-    expect(long).toContain("sells its 0.5 coins here, at $120")
 
     const short = render(grid("short"))
     expect(yOfName(short, "Carried short buys back here")).toBe("120px")
     expect(colourOfName(short, "Carried short buys back here")).toBe("theme-up")
-    expect(short).toContain("buys back its 0.5 coins here, at $80")
 
     expect(render(grid("long", false))).not.toContain("Carried buy")
+  })
+
+  it("says what a carried rung's line does when it is pointed at", async () => {
+    const says = async (direction: "long" | "short", name: string) => {
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      await act(async () => root.render(layer(grid(direction))))
+      const bar = [...host.querySelectorAll("[data-tip]")].find((one) => one.textContent?.includes(name))!
+      const words = await tipOf(bar)
+      await act(async () => root.unmount())
+      host.remove()
+      return words
+    }
+    expect(await says("long", "Carried buy sells here")).toContain("sells its 0.5 coins here, at $120")
+    expect(await says("short", "Carried short buys back here")).toContain("buys back its 0.5 coins here, at $80")
   })
 
   it("shows the selling grid's strip and move-down line only once rung 1 sells", () => {
@@ -816,7 +829,7 @@ describe("the names on a placed grid's range", () => {
     )
   })
 
-  it("colours the range by direction and End Grid orange", () => {
+  it("colours the range by direction and End grid orange", () => {
     const long = grid("long", false)
     long.plan.takeProfitPx = 120
     const longHtml = render(long)

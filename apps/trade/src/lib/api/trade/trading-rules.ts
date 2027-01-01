@@ -7,16 +7,10 @@ import {
   tradingRulesSchema,
   type TradingRules,
 } from "@/lib/trade/trading-rules"
-import { userGet, userPost } from "@/server/guards"
-import { loadTradingRules, saveTradingRules } from "@/server/trade/prefs"
+import { userPost } from "@/server/guards"
+import { saveTradingRules } from "@/server/trade/prefs"
 
 const saveTradingRulesSchema = z.object({ rules: tradingRulesSchema })
-
-const loadTradingRulesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
-  .handler(async ({ context }): Promise<{ rules: TradingRules }> => ({
-    rules: await loadTradingRules(context.user.id),
-  }))
 
 const saveTradingRulesFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -26,10 +20,6 @@ const saveTradingRulesFn = createServerFn({ method: "POST" })
     return { saved: true }
   })
 
-export function loadTradingRulesSettings() {
-  return loadTradingRulesFn()
-}
-
 export async function saveTradingRulesSettings(rules: TradingRules) {
   const answer = await saveTradingRulesFn({ data: { rules } })
   // The dashboard carries the rules in its opening answer; the next visit
@@ -37,11 +27,6 @@ export async function saveTradingRulesSettings(rules: TradingRules) {
   invalidateDashboardBootstrap()
   return answer
 }
-
-export const getTradingRulesLoadErrorMessage = createErrorMessage(
-  {},
-  "Your trading rules could not be loaded. Try again."
-)
 
 export const getTradingRulesSaveErrorMessage = createErrorMessage(
   {},

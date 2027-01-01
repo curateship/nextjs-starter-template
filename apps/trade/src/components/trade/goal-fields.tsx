@@ -21,7 +21,7 @@ import {
 
 /**
  * Percent or dollars, how much, and what that comes to today. The same boxes
- * in Settings → Goals and under the header's goal button.
+ * under the header's goal button.
  */
 export function GoalFields({
   goal,

@@ -37,6 +37,7 @@ piece reaches every dashboard.
 | The note that goes with an answer | `useKeptNotes`, `NoteBackCard`, `answerActions` | `request-answer.tsx` |
 | Somebody who used a form on the site | `VisitorRecord`, `emailAction` | `visitor-record.tsx`, `email-them.tsx` |
 | Overview | `DashboardOverview`, `NumberCard`, `NeedsYouCard`, `OverviewList` | `overview.tsx`, `number-card.tsx` |
+| A big window over the dashboard | `BigWindow` | `shared/big-window.tsx` |
 | Saving while somebody types | `useFormAutoSave`, `PropertySaveRow` | `lib/hooks/use-auto-save.ts`, `shared/property-rows.tsx` |
 
 ## The left panel
@@ -123,10 +124,24 @@ piece reaches every dashboard.
   arranged its Overview.
 - **A widget's id is saved** in every site's layout, so only its title is ever changed.
 
+## The big window
+
+`BigWindow` is the frame for a window that fills most of the page. Only windows Tyler
+asked for use it: Directory's window for writing a post, and Trade's list of trades
+beside a chart.
+
+- **It draws** the header with the name, its dot, one grey line and the ×, up to three
+  columns, and a footer.
+- **The side columns** are `left` and `right`. Each needs a `label` for screen readers.
+- **On a phone** `narrowShows` picks the one column that shows. The dashboard draws the
+  button that switches.
+- **Escape and the ×** put the keyboard back on what opened it. Tell it with `.focus()`
+  when that thing doesn't take the keyboard on a click.
+
 ## Rules for using them
 
 - **Never draw a second one.** No `ThreePanels`, `CrmTable`, ⋮ or window in a
-  dashboard's own file. Directory has a test that fails and names the file:
+  dashboard's own file. A big window is a `BigWindow`. Directory has a test that fails and names the file:
   `src/components/directory/dashboards-share-their-ui.test.ts`.
 - **A gap in a piece is fixed in the shell,** so every dashboard gets it.
 - **Never rename** a table's `name`, an action's `tick`, a card's `storageId`, a

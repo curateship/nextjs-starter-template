@@ -1,19 +1,19 @@
 import {
   readTraderFilters,
-  TRADER_SORTS,
+  readTraderOrder,
   type TraderFilters,
   type TraderOrder,
 } from "@/lib/copy-trade/filters"
-import { readDirection, readOneOf, readSearchText } from "@/lib/nav/list-search"
+import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 
 /**
  * The Copy trade dashboard's address.
  *
  * - `?view=` is the row picked in the left page's Dashboards block.
  * - `?open=` is the record on the right: a trader's address, or a copy's id.
- * - `?full=1` opens it in the middle: a trader's trades and chart, or what a
- *   copy copied and skipped. `?tab=` is which of the two shows.
- * - `?trade=` is the finished trade on an opened trader's chart.
+ * - `?full=1` opens it in the middle: a trader's trades, or what a copy copied
+ *   and skipped. `?tab=` is which of a copy's two shows.
+ * - `?trade=` is the trade open in the big window, out of the list in the middle.
  * - The Traders table's period, filters and sort are the rest
  *   (`filters.ts`), so a reload and a pasted link show the same rows.
  *
@@ -29,15 +29,18 @@ export const COPY_TRADE_VIEW_LABELS: Record<CopyTradeView, string> = {
   copying: "Copying",
 }
 
-const TRADER_TABS = ["trades", "chart"] as const
 const COPY_TABS = ["copied", "skipped"] as const
-type TraderTab = (typeof TRADER_TABS)[number]
 type CopyTab = (typeof COPY_TABS)[number]
 
-/** Slices of the Copying table, each a row under Filter. */
-export const COPY_SHOWS = ["active", "paused", "stopped", "practice", "real"] as const
+/**
+ * Slices of the Copying table, each a row under Filter. With none picked it
+ * lists the copies that run or are paused, and so do Practice and Real: a
+ * stopped copy shows only under Stopped and Every copy.
+ */
+export const COPY_SHOWS = ["every", "active", "paused", "stopped", "practice", "real"] as const
 export type CopyShow = (typeof COPY_SHOWS)[number]
 export const COPY_SHOW_LABELS: Record<CopyShow, string> = {
+  every: "Every copy",
   active: "Active",
   paused: "Paused",
   stopped: "Stopped",
@@ -50,14 +53,19 @@ export type CopyTradeSearch = {
   view?: CopyTradeView
   open?: string
   full?: true
-  tab?: TraderTab | CopyTab
+  tab?: CopyTab
   trade?: string
   copies?: CopyShow
+  /** Copying's second tab: the copies that wait for an answer. */
+  needs?: true
+  /** The page of All or Favorites, past the first. */
+  page?: number
 } & TraderFilters &
   TraderOrder
 
 const ADDRESS = /^0x[0-9a-f]{40}$/
 const COPY_ID = /^[\w-]{1,36}$/
+const TRADE_ID = /^[\w:.@#/-]{1,120}$/
 
 /** `1`, as the address writes it, or `true`, as the router hands it back. */
 function readFlag(value: unknown): true | undefined {
@@ -74,27 +82,27 @@ export function readCopyTradeSearch(search: Record<string, unknown>): CopyTradeS
   if (view === "copying") {
     const open = matching(search.open, COPY_ID)
     const full = open ? readFlag(search.full) : undefined
+    const tab = full && readOneOf(search.tab, COPY_TABS) === "skipped" ? "skipped" : undefined
     return {
       view,
       open,
       full,
-      tab: full && readOneOf(search.tab, COPY_TABS) === "skipped" ? "skipped" : undefined,
+      tab,
+      trade: full && !tab ? matching(search.trade, TRADE_ID) : undefined,
       copies: readOneOf(search.copies, COPY_SHOWS),
+      needs: readFlag(search.needs),
       q: readSearchText(search.q),
     }
   }
   const open = matching(typeof search.open === "string" ? search.open.toLowerCase() : undefined, ADDRESS)
   const full = open ? readFlag(search.full) : undefined
-  const tab = full && readOneOf(search.tab, TRADER_TABS) === "chart" ? "chart" : undefined
   return {
     view,
     open,
     full,
-    tab,
-    trade: tab === "chart" ? matching(search.trade, /^[\w:.@#/-]{1,120}$/) : undefined,
+    trade: full ? matching(search.trade, TRADE_ID) : undefined,
     ...readTraderFilters(search),
-    sort: readOneOf(search.sort, TRADER_SORTS),
-    dir: readDirection(search.dir),
+    ...readTraderOrder(search),
   }
 }
 

@@ -119,7 +119,8 @@ Directory, in `src/components/directory/`.
 
 ## What only opens as a window
 
-- **The big window for writing a post,** which Tyler kept.
+- **The big window for writing a post,** which Tyler kept. Its frame is the shell's
+  `BigWindow`, which Trade uses too.
 - **Sending a newsletter and importing contacts** are the shell's own windows, shared
   with the CRM.
 - **`/admin/event-submissions`** is an older page of its own, not a dashboard.

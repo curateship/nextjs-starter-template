@@ -32,6 +32,7 @@ import {
   type CopyForm,
 } from "@/lib/copy-trade/copy-form"
 import { hearingWords, type Hearing } from "@/lib/copy-trade/listen-state"
+import { traderName } from "@/lib/copy-trade/trader-names"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import { focusRingInset } from "@/lib/layout/focus-ring"
@@ -49,9 +50,6 @@ import { cn } from "@/lib/utils"
  * The Copy dropdown and the two that change a running copy. Each is a
  * footer action's own view, so it opens from its button or inside the ⋮.
  */
-
-/** A little wider than the usual dropdown, for a coin list and two-line labels. */
-export const COPY_DROPDOWN_WIDTH = "22rem"
 
 /** What a first copy starts with (`workspace/docs/copy-trade/copying.md`). */
 const NOTES = [
@@ -476,64 +474,110 @@ function TypedField({
   )
 }
 
-/** Stop copying's one question: close what the copy holds now, or leave it. */
-export function StopCopyView({
+type Failed = { copy: CopyListRow; why: string }
+
+/**
+ * Stop copying, for one copy or for several: one question, asked once. They
+ * stop one after another, so the closes go out inside Hyperliquid's limits,
+ * and one that can't be stopped is named with its reason and holds up nobody.
+ */
+export function StopCopiesView({
   dropdown,
-  copy,
-  name,
-  onStopped,
+  copies,
+  all = false,
+  onDone,
 }: {
   dropdown: ActionView
-  copy: CopyListRow
-  name: string
-  onStopped: () => Promise<unknown>
+  copies: readonly CopyListRow[]
+  /** Every copy there is, so the title says so. */
+  all?: boolean
+  onDone: () => Promise<unknown>
 }) {
-  const [run, busy] = useAsyncAction(getCopyTradeErrorMessage)
   const [closing, setClosing] = React.useState(false)
-  const stop = (closePositions: boolean) => {
+  const [at, setAt] = React.useState<{ nth: number; of: number; name: string } | null>(null)
+  const [failed, setFailed] = React.useState<Failed[] | null>(null)
+  // The list behind is read again while they stop, so the question keeps the copies it was asked about.
+  const [asked] = React.useState(copies)
+  const busy = at !== null
+
+  const stop = async (list: readonly CopyListRow[], closePositions: boolean) => {
     setClosing(closePositions)
-    void run(async () => {
-      await stopCopy(copy.id, closePositions)
-      await onStopped()
-      dropdown.onClose()
-    })
+    const left: Failed[] = []
+    for (const [index, copy] of list.entries()) {
+      setAt({ nth: index + 1, of: list.length, name: traderName(copy) })
+      try {
+        await stopCopy(copy.id, closePositions)
+      } catch (error) {
+        left.push({ copy, why: getCopyTradeErrorMessage(error) })
+      }
+    }
+    await onDone().catch(() => undefined)
+    setAt(null)
+    if (left.length) setFailed(left)
+    else dropdown.onClose()
   }
+
+  const one = asked.length === 1
+  const title = failed
+    ? `${failed.length} ${failed.length === 1 ? "copy" : "copies"} could not be stopped`
+    : one
+      ? `Stop copying ${traderName(asked[0])}`
+      : all
+        ? `Stop all ${asked.length} copies`
+        : `Stop ${asked.length} copies`
   return (
     <DropdownView
-      title={`Stop copying ${name}`}
+      title={title}
       back={dropdown.back}
       busy={busy}
       onLeave={dropdown.onLeave}
-      footer={<StopButtons busy={busy} closing={closing} onStop={stop} />}
+      footer={
+        failed ? (
+          <>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={dropdown.onClose}>
+              Done
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => void stop(failed.map(({ copy }) => copy), closing)}
+            >
+              Try again
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void stop(asked, false)}>
+              {busy && !closing ? <Loader2Icon className="size-4 animate-spin" /> : null}
+              Leave them open
+            </Button>
+            <Button type="button" size="sm" disabled={busy} onClick={() => void stop(asked, true)}>
+              {busy && closing ? <Loader2Icon className="size-4 animate-spin" /> : null}
+              Close them now
+            </Button>
+          </>
+        )
+      }
     >
-      <p className="text-sm text-muted-foreground">
-        New trades stop being copied either way. What should happen to the positions this copy holds?
-      </p>
+      {at && at.of > 1 ? (
+        <p role="status" className="text-sm">
+          {`Stopping ${at.nth} of ${at.of}. ${at.name}`}
+        </p>
+      ) : failed ? (
+        <ul className="grid gap-2 text-sm">
+          {failed.map(({ copy, why }) => (
+            <li key={copy.id} className="grid gap-0.5">
+              <span className="font-medium">{traderName(copy)}</span>
+              <span className="text-muted-foreground">{why}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {`New trades stop being copied either way. What should happen to the positions ${one ? "this copy holds" : "these copies hold"}?`}
+        </p>
+      )}
     </DropdownView>
-  )
-}
-
-/** The two answers, for one copy and for every copy at once. */
-export function StopButtons({
-  busy,
-  closing,
-  onStop,
-}: {
-  busy: boolean
-  /** Which of the two is on its way. */
-  closing: boolean
-  onStop: (closePositions: boolean) => void
-}) {
-  return (
-    <>
-      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onStop(false)}>
-        {busy && !closing ? <Loader2Icon className="size-4 animate-spin" /> : null}
-        Leave them open
-      </Button>
-      <Button type="button" size="sm" disabled={busy} onClick={() => onStop(true)}>
-        {busy && closing ? <Loader2Icon className="size-4 animate-spin" /> : null}
-        Close them now
-      </Button>
-    </>
   )
 }

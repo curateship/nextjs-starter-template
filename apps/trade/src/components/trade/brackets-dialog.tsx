@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
-import { DropdownView } from "@/components/trade/dropdown-view"
+import { DropdownView } from "@/components/shared/dropdown-view"
 import { OptionCard } from "@/components/trade/option-card"
 import { OrderRefusal } from "@/components/trade/order-refusal"
 import { Button } from "@/components/ui/button"

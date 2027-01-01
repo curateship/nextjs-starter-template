@@ -15,6 +15,7 @@ import {
 import { useLiveFigures } from "@/lib/trade/live-market"
 import type { MarketRow } from "@/lib/protocols/contracts"
 import { cn } from "@/lib/utils"
+import { CutText } from "@/components/trade/tip"
 
 /**
  * The one set of columns the header row and every market row are both drawn
@@ -134,13 +135,13 @@ export const MarketRowLine = React.memo(function MarketRowLine({
             never moves on the rows that are not picked. */}
         <span className="flex min-w-0 items-center self-center">
           <SlideBar on={selected} />
-          <span
-            title={row.symbol}
+          <CutText
+            full={row.symbol} always={tickerLabel(row.symbol) !== row.symbol}
             className="min-w-0 truncate text-sm font-medium"
           >
             <span className="sr-only">{row.symbol}</span>
             <span aria-hidden>{tickerLabel(row.symbol)}</span>
-          </span>
+          </CutText>
         </span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {formatCompactUsd(volume24hUsd)}

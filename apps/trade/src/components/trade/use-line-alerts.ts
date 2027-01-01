@@ -99,7 +99,7 @@ export function useLineAlerts() {
     [list]
   )
 
-  /** Every line alert is watched again: the Line alerts switch in Settings. */
+  /** Every line alert is watched again: the Line alerts switch in the left ⋮. */
   const resume = React.useCallback(() => {
     const show = (paused: boolean) => {
       revision.current += 1

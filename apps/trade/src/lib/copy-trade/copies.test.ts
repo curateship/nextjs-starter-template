@@ -73,6 +73,12 @@ describe("a copy's score", () => {
     expect(score.priceAway).toBeCloseTo((0.01 + 1 / 110) / 2, 9)
     expect(score.trades[0].yours).toBeCloseTo((15.8 / 202) * 100, 6)
     expect(score.trades[0].direction).toBe("long")
+    // What the big window's chart draws.
+    expect(score.trades[0]).toMatchObject({ entryPx: 101, exitPx: 109 })
+    expect(score.trades[0].orders.map(({ side, px, traderPx }) => [side, px, traderPx])).toEqual([
+      ["buy", 101, 100],
+      ["sell", 109, 110],
+    ])
   })
 
   it("counts a better price as a minus, on a short too", () => {
@@ -91,6 +97,7 @@ describe("a copy's score", () => {
       ["SOL", false, null],
       ["ETH", true, 10],
     ])
+    expect(score.trades[0]).toMatchObject({ entryPx: 100, exitPx: null })
   })
 
   it("does not measure speed on a close the trader never made", () => {

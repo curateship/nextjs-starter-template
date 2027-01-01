@@ -180,6 +180,8 @@ change made in another browser tab reaches it too.
 Stop keeps the existing whole-run cancellation behavior. A stopped run offers
 Run again in the same footer, on its original wallet. The confirmation says that today's saved
 recipe runs, and shows the recipe's last change time if edited after the stop.
+It can't be answered until the recipe has been read, and says why when it could
+not be.
 The server reads the current recipe under its recipe lock, takes the wallet ID
 from the owner's stopped run, and runs the normal start checks. A busy wallet
 refuses the restart. The saved recipe's wallet choice is not changed. A

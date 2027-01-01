@@ -4,7 +4,6 @@ import {
   ChartLineIcon,
 } from "lucide-react"
 
-import { FlowRunControls } from "@/components/flow-run/flow-run-controls"
 import * as React from "react"
 
 import { FlowRunChartPanel } from "@/components/flow-run/flow-run-chart-panel"
@@ -12,11 +11,17 @@ import { FlowRunCoinsPanel, type CoinsTab } from "@/components/flow-run/flow-run
 import { FlowRunStatsPanel } from "@/components/flow-run/flow-run-stats-panel"
 import { FlowRunTradesPanel } from "@/components/flow-run/flow-run-trades-panel"
 import { useTradePanelLayouts } from "@/components/trade/use-panel-layouts"
-import { OpenRunPanel } from "@/components/bots/bots-record"
+import { botActions } from "@/components/bots/bots-actions"
+import { RecordFrame } from "@/components/crm/record-frame"
+import { BotDetails } from "@/components/flow-run/bot-details"
+import { RecordFooter } from "@/components/shared/record-footer"
 import { TradeColumnsMenu } from "@/components/bots/trade-columns-menu"
 import { TRADES_POPOVER_LIST_MAX, TradesPopover } from "@/components/bots/trades-popover"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { PanelCard } from "@/components/shared/panel-card"
+import { botStatus } from "@/lib/bots/bot-needs"
+import { flowActionProblem } from "@/lib/api/trade/flow-trading"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { getCandlesErrorMessage, loadCandles } from "@/lib/api/trade/candles"
 import {
   loadFlowRun,
@@ -41,8 +46,8 @@ import type { TradePanelLayouts } from "@/lib/trade/panel-layout"
 
 /**
  * One bot opened on the Bots dashboard: the money line or a coin's candles
- * fill the middle, and the right panel holds two folding cards, as an open
- * backtest's does (Tyler, 10 Nov 2026): Result, the run in figures, then
+ * fill the middle, and the right panel holds folding cards, as an open
+ * backtest's does (Tyler, 10 Nov 2026): Details, Result, the run in figures, then
  * Trades, with Traded and Coins tabs, and Pause and Stop in its footer.
  * Pressing a coin charts it and opens its finished trades in a popover that
  * can be pinned and dragged, in place of the trades panel that sat under the
@@ -62,7 +67,9 @@ export function FlowRunPage({
   chartView: savedChartView,
   initialPanelLayouts,
   heading,
-  menu,
+  needsYou,
+  onOpenCanvas,
+  onDelete,
   onCoin,
   onRunAgain,
   frame,
@@ -75,8 +82,11 @@ export function FlowRunPage({
   initialPanelLayouts: TradePanelLayouts
   /** The end of the middle's header: the button that reopens a shut right panel. */
   heading: React.ReactNode
-  /** The bot's ⋮, in the right panel's header. */
-  menu: React.ReactNode
+  /** It stopped itself and its recipe has not run since. */
+  needsYou: boolean
+  /** Opens its recipe on the canvas. */
+  onOpenCanvas: () => void
+  onDelete: () => Promise<void>
   /** Puts the coin on the chart in the address. */
   onCoin: (marketKey: string) => void
   /** Opens the new run "Run again" started. */
@@ -102,6 +112,10 @@ export function FlowRunPage({
     setRead({ from: initial, report: initial })
   }
   const actionPending = React.useRef(false)
+  const [busy, setBusy] = React.useState(false)
+  React.useEffect(() => {
+    actionPending.current = busy
+  }, [busy])
   const report = read.report
   // The server's own clock, sent with the answer. The head of the money line is
   // drawn at that moment, so reading the browser's would put the last point
@@ -271,6 +285,10 @@ export function FlowRunPage({
       now={now}
     />
   )
+  const reread = async () => {
+    const fresh = await loadFlowRun(report.head.id)
+    setRead((was) => ({ from: was.from, report: fresh }))
+  }
   const coinsPanel = (
     <FlowRunCoinsPanel
       key={report.head.id}
@@ -278,32 +296,36 @@ export function FlowRunPage({
       report={report}
       openCoin={tradesOpen && popCoin ? popCoin : activeCoin}
       onOpenCoin={pressCoin}
-      onRefresh={async () => {
-        const fresh = await loadFlowRun(report.head.id)
-        setRead((was) => ({ from: was.from, report: fresh }))
-      }}
+      onRefresh={reread}
     />
   )
-  const runControls = (
-    <FlowRunControls
-      key={report.head.id}
-      onRunAgain={onRunAgain}
-      onWorking={(working) => {
-        actionPending.current = working
-      }}
-      head={report.head}
-      onPaused={(paused) =>
-        setRead((was) => ({
-          ...was,
-          report: { ...was.report, head: { ...was.report.head, paused } },
-        }))
-      }
-      onRefresh={async () => {
-        const fresh = await loadFlowRun(report.head.id)
-        setRead((was) => ({ from: was.from, report: fresh }))
-      }}
-    />
-  )
+  const act = async (work: () => Promise<boolean | void>) => {
+    if (busy) return false
+    setBusy(true)
+    try {
+      return (await work()) !== false
+    } catch (error) {
+      showErrorToast(flowActionProblem(error, report.head.walletLabel))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  const actions = botActions({
+    head: report.head,
+    busy,
+    act,
+    onPaused: (paused) =>
+      setRead((was) => ({
+        ...was,
+        report: { ...was.report, head: { ...was.report.head, paused } },
+      })),
+    onRefresh: reread,
+    onRunAgain,
+    onOpenCanvas,
+    onDelete,
+  })
+  const status = botStatus(report.head, needsYou)
   const chartPanel = (
     <FlowRunChartPanel
       spec={report.spec}
@@ -356,7 +378,23 @@ export function FlowRunPage({
   )
 
   const right = (
-    <OpenRunPanel title="Bot" icon={BotIcon} menu={menu} hideLabel="Hide the bot" footer={runControls}>
+    <RecordFrame
+      avatar={<BotIcon />}
+      title={report.head.automationName}
+      line={report.head.walletLabel}
+      status={status}
+      hideLabel="Hide the bot"
+      footer={
+        <RecordFooter
+          kind="bots-bot"
+          defaults={["pause", "stop", "again"]}
+          label="More for this bot"
+          actions={actions}
+        />
+      }
+      body={
+        <>
+      <BotDetails report={report} status={status} needsYou={needsYou} onOpenCanvas={onOpenCanvas} />
       <PanelCard storageId="bot-result" icon={<ChartLineIcon />} title="Result">
         {statsPanel}
       </PanelCard>
@@ -384,7 +422,9 @@ export function FlowRunPage({
           />
         )}
       </TradesPopover>
-    </OpenRunPanel>
+        </>
+      }
+    />
   )
 
   return frame({ header: null, middle, right: { label: "Bot", content: right } })

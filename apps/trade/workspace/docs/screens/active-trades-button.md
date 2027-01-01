@@ -35,7 +35,7 @@ is hidden or the tab changes, and it never gets wider than the window.
 - **A ticker longer than 144px is cut short**, and nothing else ever is.
   MARSCOINUSDTM once held the panel 4px past its edge. A clipped ticker is
   still readable and the full name is on the chart one click away. A clipped
-  figure is money with a digit missing, so the P/L column never gives.
+  figure is money with a digit missing, so the Making / losing column never gives.
 
 ## Its tabs follow the Dashboard tabs setting
 
@@ -46,14 +46,14 @@ the same tabs every dashboard uses, so they are words and a count with no icon.
 
 ## The ⋮ hides columns
 
-A ⋮ sits after the Filter (Tyler, 13 Nov 2026: "Add a 3 vertical dot icon here
+A ⋮ sits at the end of the headings (Tyler, 13 Nov 2026: "Add a 3 vertical dot icon here
 for a drop down for me to hide/unhide cols"). It lists the showing tab's
 columns, each with an open eye while it shows and an eye with a slash while it
 is hidden. One press swaps it and the menu stays open for the next.
 
 - **Each tab keeps its own choice.** Active trades can hide Type, Order, Value
-  and P/L. Watching can hide Order, Wallet and Distance.
-- **The Ticker always shows**, so a row always says which coin it is.
+  and Making / losing. Watching can hide Order, Wallet and Distance.
+- **The Market always shows**, so a row always says which coin it is.
 - **The Total row drops the same columns as the rows**, so a total never sits
   under the wrong heading.
 - **A hidden column stops being the sort.** The rows go A to Z by ticker,

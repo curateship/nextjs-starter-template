@@ -100,7 +100,7 @@ grid deliberately share it.
   open, and their coins were left showing as Manual.
 - The ladder's take profit is sized to the ladder's own coins while paired,
   so it cannot sell the grid's. The grid never writes a take profit at all.
-  Its End Grid line sells only the grid's holdings if price jumps past it.
+  Its End grid line sells only the grid's holdings if price jumps past it.
 
 ## Where the pieces live
 

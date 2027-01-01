@@ -91,9 +91,9 @@ or Skipped with the reason in a sentence. Under the list one line adds it up:
 ## Real money
 
 Nothing is sent unless both real-money switches are on: the server's
-`TRADE_ENABLE_MAINNET` lock and the switch in Settings. It reads both
-when it opens. With either off it says so above the list, with a link to
-Settings, Trading engine. The link never flips the switch. Clicking Sweep
+`TRADE_ENABLE_MAINNET` lock and the real-money switch in Trading engine. It reads both
+when it opens. With either off it says so above the list, and that the switch is in
+the left ⋮, Trading engine. Clicking Sweep
 shows the same sentence in the error message and sends nothing. The close path
 also checks both switches again just before signing, so a switch turned off
 mid-sweep stops the coins that have not gone yet.

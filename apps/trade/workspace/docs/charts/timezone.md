@@ -42,7 +42,8 @@ date and a winter date come out shifted by different amounts. That is what
 
 - The axis labels and the crosshair label, through
   `src/components/trade/price-chart.tsx`.
-- A copied trader's chart in Copy trade, `src/components/copy-trade/trader-chart.tsx`.
+- The chart in the trade window,
+  `src/components/trade/trade-window/trade-window-chart.tsx`.
 - Every indicator, handed in as `context.zone` — see
   `opening-range-indicator.md`. An indicator carrying a timezone of its own
   could draw a box at 09:30 New York on an axis labelled in UTC, and there would

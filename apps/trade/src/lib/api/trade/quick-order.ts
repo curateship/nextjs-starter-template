@@ -8,7 +8,6 @@ import {
 import { ORDER_STYLES, type OrderStyle } from "@/lib/trade/order-style"
 import { userGet, userPost } from "@/server/guards"
 import {
-  loadOrderStyle,
   loadQuickOrder,
   saveOrderStyle,
   saveQuickOrder,
@@ -49,18 +48,13 @@ export function saveQuickOrderPrefs(prefs: QuickOrderPrefs) {
 const styleSchema = z.object({ orderStyle: z.enum(ORDER_STYLES) })
 
 /**
- * How a plain order waits, read and written from the Trading engine settings.
+ * How a plain order waits, written from Trading engine in the left ⋮, which
+ * reads it with the rest of its page.
  *
- * Its own pair of doors rather than a field on the order window's remembered
+ * A door of its own rather than a field on the order window's remembered
  * settings: those are saved when an order is placed, and this one has to be
  * changeable without placing anything.
  */
-const loadOrderStyleFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
-  .handler(async ({ context }): Promise<{ orderStyle: OrderStyle }> => {
-    return { orderStyle: await loadOrderStyle(context.user.id) }
-  })
-
 const saveOrderStyleFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(styleSchema)
@@ -68,10 +62,6 @@ const saveOrderStyleFn = createServerFn({ method: "POST" })
     await saveOrderStyle(context.user.id, data.orderStyle)
     return { saved: true }
   })
-
-export function loadRememberedOrderStyle() {
-  return loadOrderStyleFn()
-}
 
 export function saveRememberedOrderStyle(orderStyle: OrderStyle) {
   return saveOrderStyleFn({ data: { orderStyle } })

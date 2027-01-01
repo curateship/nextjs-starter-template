@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 import { act } from "react"
-import { createRoot } from "react-dom/client"
-import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { WatchedOrdersList } from "@/components/trade/watched-orders-list"
@@ -9,6 +7,7 @@ import type { LiveRefusal } from "@/lib/trade/live"
 import type { MarketRow } from "@/lib/protocols/contracts"
 import type { TradeOrder, TradePosition } from "@/lib/trade/paper"
 import type { SmartOrder } from "@/lib/trade/smart-plan"
+import { createRoot, renderToStaticMarkup } from "@/components/trade/render-with-tooltips"
 
 /**
  * The Manual orders panel's four answers, told apart.
@@ -511,9 +510,9 @@ it("keeps waiting levels under the holdings whichever column is sorted", () => {
     )
   )
 
-  // XMR is the waiting level and SOL the holding. Sorting by Ticker would put
+  // XMR is the waiting level and SOL the holding. Sorting by Market would put
   // SOL after XMR on its own, and by Held would put XMR first on value.
-  for (const column of ["Ticker", "Type", "Value", "PnL"]) {
+  for (const column of ["Market", "Type", "Value", "Making / losing"]) {
     for (const press of [1, 2]) {
       const heading = [...host.querySelectorAll("button")].find((node) =>
         node.textContent?.startsWith(column)

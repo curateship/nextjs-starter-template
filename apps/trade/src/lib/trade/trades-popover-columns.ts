@@ -16,16 +16,16 @@ export const TRADES_POPOVER_COLUMNS = {
     { key: "entry", label: "Entry" },
     { key: "exit", label: "Exit" },
     { key: "amount", label: "Amount" },
-    { key: "pnl", label: "P&L" },
+    { key: "pnl", label: "Made / lost" },
     { key: "returnPct", label: "Return" },
-    { key: "cumPnl", label: "Cum. P&L" },
+    { key: "cumPnl", label: "Running total" },
   ],
   bot: [
     { key: "market", label: "Market" },
     { key: "opened", label: "Opened" },
     { key: "ended", label: "How it ended" },
     { key: "amount", label: "Amount" },
-    { key: "pnl", label: "Made or lost" },
+    { key: "pnl", label: "Made / lost" },
     { key: "returnPct", label: "Return" },
     { key: "running", label: "Running total" },
   ],
@@ -34,7 +34,7 @@ export const TRADES_POPOVER_COLUMNS = {
     { key: "type", label: "Type" },
     { key: "order", label: "Order" },
     { key: "value", label: "Value" },
-    { key: "profit", label: "P/L" },
+    { key: "profit", label: "Making / losing" },
   ],
   /** The header button's Watching tab. */
   watching: [

@@ -17,6 +17,9 @@ import type { IndicatorSettings } from "@/lib/trade/indicators/registry"
 
 export type TradeFlowRunStatus = "running" | "stopping" | "stopped"
 
+/** The reason stored when Tyler clicked Stop. Any other reason, or none, is a bot that stopped itself. */
+export const STOPPED_BY_HAND = "Switched off by hand."
+
 /**
  * Everything a switched-on flow works from. The settings freeze when it
  * starts; a chosen folder's coin list keeps following that folder.

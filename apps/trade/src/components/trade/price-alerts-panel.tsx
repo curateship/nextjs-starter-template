@@ -1,10 +1,7 @@
 import * as React from "react"
-import { BellOffIcon, BellRingIcon, HistoryIcon, Loader2Icon, Trash2Icon } from "lucide-react"
+import { BellOffIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 
-import {
-  DashboardCardTab,
-  DashboardCardTabsHeader,
-} from "@/components/shared/dashboard-card-header"
+import { DropdownTab, DropdownTabsHeader } from "@/components/trade/dropdown-tabs"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { useErrorToast } from "@/lib/toast/error-toast"
@@ -25,6 +22,7 @@ import type { LineAlert } from "@/lib/trade/line-alerts"
 import type { FiredPriceAlert, PriceAlert } from "@/lib/trade/price-alerts"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { CutText, WithTip } from "@/components/trade/tip"
 
 const FIRED_REFRESH_MS = 2_000
 
@@ -194,22 +192,20 @@ export function PriceAlertsPanelContent({
       }}
       className="h-full min-h-0 flex-1 gap-0 overflow-hidden bg-card"
     >
-      <DashboardCardTabsHeader>
-        <DashboardCardTab
+      <DropdownTabsHeader>
+        <DropdownTab
           value="fired"
-          icon={<HistoryIcon className="size-4" />}
           label="Fired"
           count={
             fired.known ? fired.alerts.length + lines.fired.length : undefined
           }
         />
-        <DashboardCardTab
+        <DropdownTab
           value="alerts"
-          icon={<BellRingIcon className="size-4" />}
           label="Alert"
           count={alerts.length + lines.armed.length}
         />
-      </DashboardCardTabsHeader>
+      </DropdownTabsHeader>
 
       <TabsContent value="alerts" className="min-h-0 flex-1">
         <ActiveAlertsView
@@ -518,20 +514,21 @@ function LineAlertRow({
         <span className="shrink-0 font-medium">
           {marketSymbol(alert.marketKey)}
         </span>
-        <span
+        <CutText
+          full={detail}
           className="min-w-0 truncate text-xs text-muted-foreground"
-          title={detail}
         >
           {detail}
-        </span>
+        </CutText>
       </span>
       {rightText ? (
-        <span
-          className="shrink-0 text-xs text-muted-foreground tabular-nums"
-          title={rightTitle}
-        >
-          {rightText}
-        </span>
+        <WithTip tip={rightTitle}>
+          <span
+            className="shrink-0 text-xs text-muted-foreground tabular-nums"
+          >
+            {rightText}
+          </span>
+        </WithTip>
       ) : null}
     </button>
   )
@@ -565,16 +562,17 @@ function PriceAlertRow({
         </span>
       </span>
       {rightText ? (
-        <span
-          className={
-            rightMuted
-              ? "shrink-0 text-xs text-muted-foreground tabular-nums"
-              : "shrink-0 tabular-nums"
-          }
-          title={rightTitle}
-        >
-          {rightText}
-        </span>
+        <WithTip tip={rightTitle}>
+          <span
+            className={
+              rightMuted
+                ? "shrink-0 text-xs text-muted-foreground tabular-nums"
+                : "shrink-0 tabular-nums"
+            }
+          >
+            {rightText}
+          </span>
+        </WithTip>
       ) : null}
     </button>
   )

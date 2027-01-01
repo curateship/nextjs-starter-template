@@ -39,7 +39,7 @@ type FilterableOrder = {
 }
 
 const WATCHING_COLUMNS = [
-  { key: "market", label: "Ticker" },
+  { key: "market", label: "Market" },
   { key: "order", label: "Order" },
   { key: "wallet", label: "Wallet" },
   { key: "distance", label: "Distance" },
@@ -54,8 +54,8 @@ const NONE_HIDDEN: readonly never[] = []
 /**
  * The header button's panel: Active trades and Watching as tabs drawn the way
  * Settings → Styling → Dashboard tabs says (Tyler, 13 Nov 2026: "Wire these
- * tabs into the tabs setting"), with the Filter and a ⋮ that hides the
- * showing tab's columns.
+ * tabs into the tabs setting"), with the Filter. The ⋮ after the
+ * headings hides the showing tab's columns.
  */
 export function ActiveTradesDropdown({
   snapshot,
@@ -98,6 +98,13 @@ export function ActiveTradesDropdown({
     tab === "active" ? snapshot.activeTrades : snapshot.watchingOrders
   const protocols = tab === "active" ? activeProtocols : watchingProtocols
   const wallets = tab === "active" ? activeWallets : watchingWallets
+  const columnsMenu = (
+    <TradeColumnsMenu
+      kind={tab}
+      hidden={hidden[tab] ?? NONE_HIDDEN}
+      onChange={(columns) => onHiddenChange(tab, columns)}
+    />
+  )
 
   return (
     <TableSurface
@@ -128,7 +135,7 @@ export function ActiveTradesDropdown({
             items={filterItems}
             groups={[
               {
-                label: "Exchange",
+                label: "Protocol",
                 value: protocols,
                 valueOf: (order) => order.protocol,
                 onChange:
@@ -153,19 +160,13 @@ export function ActiveTradesDropdown({
               }
             }}
           />
-          <span data-more-button className="flex">
-            <TradeColumnsMenu
-              kind={tab}
-              hidden={hidden[tab] ?? NONE_HIDDEN}
-              onChange={(columns) => onHiddenChange(tab, columns)}
-            />
-          </span>
         </div>
       </DashboardCardHeader>
       {tab === "active" ? (
         <ActiveTradesTable
           trades={activeTrades}
           hidden={hidden.active}
+          columnsMenu={columnsMenu}
           emptyWords={
             activeProtocols || activeWallets
               ? "No active trades match these filters."
@@ -179,6 +180,7 @@ export function ActiveTradesDropdown({
         <WatchingOrdersTable
           orders={watchingOrders}
           hidden={hidden.watching ?? NONE_HIDDEN}
+          columnsMenu={columnsMenu}
           emptyWords={
             watchingProtocols || watchingWallets
               ? "No watched orders match these filters."
@@ -206,11 +208,13 @@ function filterOrders<Order extends FilterableOrder>(
 function WatchingOrdersTable({
   orders: unsorted,
   hidden,
+  columnsMenu,
   emptyWords,
   onTradeOpen,
 }: {
   orders: readonly TradingOverviewWatchingOrder[]
   hidden: readonly WatchingColumn[]
+  columnsMenu: React.ReactNode
   emptyWords: string
   onTradeOpen?: () => void
 }) {
@@ -262,6 +266,7 @@ function WatchingOrdersTable({
   return (
     <TradeTableContent
       columns={columns}
+      trailingHeader={columnsMenu}
       rows={orders}
       loading={false}
       failed={false}
@@ -331,6 +336,7 @@ function WatchingOrdersTable({
                 <OrderDistanceBadge distance={distances.get(order.id) ?? null} />
               </TableCell>
             ) : null}
+            <TableCell column="meta" aria-hidden />
           </TableRow>
         )
       }}

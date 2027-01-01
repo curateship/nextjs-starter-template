@@ -7,7 +7,7 @@ import {
   copySettingsProblem,
 } from "@/lib/trade/copy/copy-rules"
 
-/** One number in Settings, Copy trade: what it is called, and what it may be. */
+/** One number in Copy trade's left ⋮: what it is called, and what it may be. */
 export type NumberSetting<Key extends string> = {
   key: Key
   label: string

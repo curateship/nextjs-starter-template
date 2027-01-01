@@ -25,7 +25,7 @@ the dollars with percentages.
 press, on every wallet including real money. There used to be a second,
 confirming press on live wallets; Tyler had it removed. Two switches still
 stand between a real-money order and the exchange. The server must allow
-mainnet, and Real-money trading must be on in Settings.
+mainnet, and Real-money trading must be on in Trade's left ⋮, Trading engine.
 
 Once an order or position window sends a change, every box, tick and choice in
 that window locks while the answer is on its way. Cancel and Done lock too. The
@@ -327,8 +327,8 @@ does with each of these is in `grid-orders.md`; this is what is on screen.
   card's own header says how many; Share of account % stays, because it still
   sets the money. The Range card's readouts then say the smallest and biggest buy instead
   of one figure for each, since the levels are deliberately different sizes.
-- **Advanced settings** holds End Grid, Follow price up, Follow
-  price down, Pair out old buys and the liquidity guard. End Grid is a tick box,
+- **Advanced settings** holds End grid, Follow price up, Follow
+  price down, Pair out old buys and the liquidity guard. End grid is a tick box,
   on by default, with a "Grid ends at" line while it is on. The card has no
   following summary on its folded header.
 - **Leverage** sits in the Range card under Share of account, because it
@@ -343,10 +343,10 @@ does with each of these is in `grid-orders.md`; this is what is on screen.
   spread tooltip compares its two choices with prices. Dollar spacing can put
   levels at $100, $90 and $80. Spacing them 10% apart puts them at $100, $90
   and $81, which keeps the same percentage move on every cycle.
-- **End Grid** sits one gap above today's price or the top of the range,
+- **End grid** sits one gap above today's price or the top of the range,
   whichever is higher, so the line always starts above both. It has no percent
   of its own; the gap between rungs is its distance (Tyler, 3 Sep 2026).
-  Follow price up leaves End Grid switched on. The range walks upward under the
+  Follow price up leaves End grid switched on. The range walks upward under the
   fixed line until price reaches it. On the chart the line reads **END GRID**,
   in orange.
 - **Stop loss** is always on. Its card has no checkbox because a grid cannot be
@@ -369,9 +369,9 @@ still compress or expand around one open entry. Leverage also locks when a DCA
 ladder shares the position. A **Rungs** card sits after Slices with the same
 rows as the placement window, filled from what the running levels actually
 hold. Its rows and its switch lock whenever the grid holds coin for the same
-reason. The **End Grid**
+reason. The **End grid**
 card can switch the line on or off and change its percentage. The **Following**
-card says that the fixed End Grid line stays in place and shows how many times
+card says that the fixed End grid line stays in place and shows how many times
 the range has moved so far.
 
 ## A placed grid is on the chart at once
@@ -393,23 +393,23 @@ that banked. Each sale says how long ago it happened, its clock time, and the
 gross dollars sold. The exact date and time stays in the hover text. The market
 price no longer takes the sold amount's place.
 
-The list is a sortable table with four columns: Ticker, Type, Value and PnL.
+The list is a sortable table with four columns: Market, Type, Value and Making / losing.
 The third was called Held until 14 Sep 2026, when Tyler renamed it in both this
 panel and Manual orders.
-Type is Long or Short and uses the same green and red badge as Active Trades.
+Type is Long or Short and uses the same green and red badge as Active trades.
 Pressing Type sorts long and short smart orders. The strategy, such as a DCA
-ladder or grid, remains in the details tooltip. There is no Exchange column.
-The favicon stays beside the ticker. Ticker uses 34% of the table, Type 22%,
-Value 20% and PnL 24%. Tyler set those on 13 Sep 2026. There was a Banked column
+ladder or grid, remains in the details tooltip. There is no Protocol column.
+The favicon stays beside the ticker. Market uses 34% of the table, Type 22%,
+Value 20% and Making / losing 24%. Tyler set those on 13 Sep 2026. There was a Banked column
 until that day, and the width it freed was shared out rather than all handed to
 the ticker. Value stays the narrowest because its figures are the shortest,
-which keeps PnL beside it. Measured in the running app that is 100, 65, 59 and
+which keeps Making / losing beside it. Measured in the running app that is 100, 65, 59 and
 71 pixels. A ticker longer than its cell is cut short with "…" before the
 Type column (Tyler, 24 Sep 2026: "Truncate the text if it bleeds into another
 col"). At those widths the name has 56 pixels, so NVDA and ONDO show whole and
 SOFTBANK shows as "SOFTB…". The full name is in the details card. Every column reads from the left, headings and
-figures alike. PnL and Banked used to hug the right edge, with Banked's sort
-mark before its label, which left a hole between Value and PnL once Value moved
+figures alike. Making / losing and Banked used to hug the right edge, with Banked's sort
+mark before its label, which left a hole between Value and Making / losing once Value moved
 to the left. Cell content keeps a 16px gutter from
 both panel edges while row backgrounds remain full width. The ticker is the
 coin name from the market list, not the exchange's contract ID. Aster drops
@@ -422,7 +422,7 @@ tooltip calls "Held to sell" or "Held to buy back", rounded, and it was added
 to the table on 13 Sep 2026 at Tyler's ask. A watched price and a signal trade
 show a dash, because neither holds anything of its own. Pressing Value sorts by
 the largest amount held.
-PnL is the profit or loss on what the smart order still holds, and it is the
+Making / losing is the profit or loss on what the smart order still holds, and it is the
 column the list opens sorted by, largest first.
 
 **What an order has banked is read in its details card, not in a column.**
@@ -456,8 +456,8 @@ action. A paused watched price is not here; its Resume is on its Open orders
 row (`watched-orders.md`).
 
 Pressing a row opens its market on the chart and keeps the whole row light gray
-while that market is selected. Pressing a heading sorts that column. PnL is the
-opening sort, with the largest profit first. Ticker starts A to Z when pressed,
+while that market is selected. Pressing a heading sorts that column. Making / losing is the
+opening sort, with the largest profit first. Market starts A to Z when pressed,
 and Value starts with the largest amount held. Figures the exchange has not
 stated stay at the end in either direction.
 A long Smart orders list scrolls inside the panel beneath its tabs. The panel
@@ -508,7 +508,7 @@ did not change, because renaming a saved field breaks records already saved.
 
 In Order settings and in Stop and exit, Enter in a box does what Save changes
 does, with the same checks and the same refusals. Nothing is sent while a save
-is still running, so Enter twice sends one change. Close position is left out on
+is still running, so Enter twice sends one change. Close trade is left out on
 purpose, because it sells what is held.
 
 ## Floating window width

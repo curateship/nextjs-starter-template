@@ -31,7 +31,7 @@ export function MarketInfoFacts({
       : `${selection.row.maxLeverage}×`
   const minimum = minimumOrderLabel(selection.row)
   const rows: [string, string][] = [
-    ["Exchange", selection.protocolLabel],
+    ["Protocol", selection.protocolLabel],
     ["Network", selection.networkLabel],
     ["Price tick", String(selection.row.priceTick ?? "Exchange rounding rule")],
     ["List price", "Mark price"],

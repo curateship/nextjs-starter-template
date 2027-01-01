@@ -1,22 +1,21 @@
 import * as React from "react"
-import { CopyIcon, Loader2Icon, PlusIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
+import { Trash2Icon } from "lucide-react"
 
+import { deleteAction, RECIPE_GOES, recipeActions } from "@/components/bots/bots-actions"
 import type { BotsSectionProps } from "@/components/bots/bots-dashboard"
 import { RecordMenu } from "@/components/bots/bots-record"
+import { NewRecipe } from "@/components/bots/new-recipe"
 import { RecipeSavedResults } from "@/components/bots/recipe-saved-results"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { RecipeEditor } from "@/components/recipes/recipe-editor"
 import { RecipeOverviewPanel } from "@/components/recipes/recipe-overview-panel"
-import { FoldingMenu } from "@/components/shared/folding-menu"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
+import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { useRowActions } from "@/components/shared/three-panel/row-actions"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { FieldLabel } from "@/components/ui/field-label"
-import { Input } from "@/components/ui/input"
 import { TableCell } from "@/components/ui/table"
 import {
-  createRecipe,
   deleteRecipes,
   duplicateRecipe,
   getRecipeErrorMessage,
@@ -26,7 +25,7 @@ import {
   type RecipeListItem,
 } from "@/lib/api/trade/recipes"
 import { describeBulkResult } from "@/lib/format/bulk-result"
-import { formatDate, formatDateTime } from "@/lib/format/format-time"
+import { formatDate } from "@/lib/format/format-time"
 import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -43,12 +42,18 @@ type Column = "name" | "status" | "steps" | "updated"
 /** Every column Recipes sorts by, for the sort this browser remembers. */
 const SORTS: readonly Column[] = ["name", "status", "steps", "updated"]
 
-const COLUMNS = [
-  { key: "name", label: "Name", column: "main" },
+/** When each column joins, by the list's own width, so nothing is cut. Measured with long names and five-figure amounts. */
+const SHOWS = {
+  updated: "hidden @min-[680px]:table-cell",
+  steps: "hidden @min-[790px]:table-cell",
+}
+
+const COLUMNS: TableHeaderColumn<Column>[] = [
+  { key: "name", label: "Name", column: "main", className: "min-w-56" },
   { key: "status", label: "Status", column: "meta" },
-  { key: "steps", label: "Steps", column: "meta", className: "hidden @3xl:table-cell" },
-  { key: "updated", label: "Updated", column: "meta", className: "hidden @2xl:table-cell" },
-] as const
+  { key: "steps", label: "Steps", column: "meta", className: SHOWS.steps },
+  { key: "updated", label: "Updated", column: "meta", className: SHOWS.updated },
+]
 
 /**
  * A recipe's name split at its dashes, drawn as the name and a chip per part
@@ -97,7 +102,7 @@ function RunStatus({ recipe }: { recipe: RecipeListItem }) {
         <span className={cn("size-1.5 rounded-full", STATUS_DOT[run.status] ?? "bg-muted-foreground")} aria-hidden />
         {run.status}
       </span>
-      {after ? <span className="text-muted-foreground">{after}</span> : null}
+      {after ? <span className="hidden text-muted-foreground @md:inline">{after}</span> : null}
     </span>
   )
 }
@@ -126,7 +131,8 @@ export function RecipesSection({
   go,
   openElsewhere,
   onChanged,
-}: BotsSectionProps & { loaded: RecipesLoaded }) {
+  onCreated,
+}: BotsSectionProps & { loaded: RecipesLoaded; onCreated: (recipe: RecipeDetail) => unknown }) {
   const [read, setRead] = React.useState({ from: loaded.recipes, recipes: loaded.recipes })
   if (read.from !== loaded.recipes) setRead({ from: loaded.recipes, recipes: loaded.recipes })
   const recipes = read.recipes
@@ -134,15 +140,10 @@ export function RecipesSection({
     setRead((was) => ({ from: was.from, recipes: change(was.recipes) }))
   const [massOn, setMassOn] = React.useState(false)
   const [ticked, setTicked] = React.useState<Set<string>>(() => new Set())
-  const [deleting, setDeleting] = React.useState<RecipeListItem[] | null>(null)
-  const [deleteBusy, setDeleteBusy] = React.useState(false)
+  const rowActions = useRowActions()
   const [duplicating, setDuplicating] = React.useState<string | null>(null)
   const [rowMenu, setRowMenu] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [newOpen, setNewOpen] = React.useState(false)
-  // Clicking away keeps the typed name for the next opening (UI standard, "New …").
-  const [newName, setNewName] = React.useState("")
-  const [creating, setCreating] = React.useState(false)
-  const { sort, direction, toggleSort } = useRememberedTableSort<Column>(
+  const { sort, direction, toggleSort, resetSort } = useRememberedTableSort<Column>(
     "bots-recipes",
     SORTS,
     "status",
@@ -169,27 +170,6 @@ export function RecipesSection({
   const ids = sorted.map((recipe) => recipe.id)
   const openId = search.open
   const chosen = recipes.filter((recipe) => ticked.has(recipe.id) && ids.includes(recipe.id))
-
-  const create = async () => {
-    const name = newName.trim()
-    if (!name || creating) {
-      if (!name) showErrorToast("Recipe name is required.")
-      return
-    }
-    setCreating(true)
-    try {
-      const created = await createRecipe(name)
-      setRecipes((current) => [toRecipeListItem(created), ...current])
-      setNewName("")
-      setNewOpen(false)
-      onChanged()
-      go({ view: "recipes", open: created.id, full: true }, { push: true })
-    } catch (error) {
-      showErrorToast(getRecipeErrorMessage(error))
-    } finally {
-      setCreating(false)
-    }
-  }
 
   const rename = async (recipe: RecipeListItem, name: string) => {
     if (!name) {
@@ -229,7 +209,6 @@ export function RecipesSection({
   }
 
   const remove = async (targets: RecipeListItem[]) => {
-    setDeleteBusy(true)
     try {
       const gone = new Set(targets.map((recipe) => recipe.id))
       const { count } = await deleteRecipes([...gone])
@@ -244,25 +223,26 @@ export function RecipesSection({
     } catch (error) {
       // A recipe with a live run cannot be deleted; the server says which.
       showErrorToast(getRecipeErrorMessage(error))
-    } finally {
-      setDeleteBusy(false)
-      setDeleting(null)
     }
   }
+
+  const actionsOf = (recipe: RecipeListItem, onOpenCanvas?: () => void) =>
+    recipeActions({
+      name: recipe.name,
+      busy: duplicating !== null,
+      onOpenCanvas,
+      onDuplicate: () => void duplicate(recipe),
+      onDelete: () => remove([recipe]),
+    })
+  const openCanvas = (recipeId: string, node?: string) =>
+    go({ view: "recipes", open: recipeId, full: true, q: search.q, node }, { push: true })
 
   const menuFor = (recipe: RecipeListItem) => (
     <RecordMenu
       label="Recipe menu"
       name={{ value: recipe.name, onCommit: (name) => void rename(recipe, name) }}
-      actions={[
-        {
-          label: "Duplicate",
-          icon: duplicating === recipe.id ? <Loader2Icon className="size-4 animate-spin" /> : <CopyIcon className="size-4" />,
-          disabled: duplicating !== null,
-          onClick: () => void duplicate(recipe),
-        },
-        { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onClick: () => setDeleting([recipe]) },
-      ]}
+      actions={actionsOf(recipe)}
+      start={rowActions.start}
       tabs={[
         {
           value: "saved-results",
@@ -283,25 +263,7 @@ export function RecipesSection({
 
   const windows = (
     <>
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null)
-        }}
-        title={
-          deleting && deleting.length > 1
-            ? `Delete ${deleting.length} recipes?`
-            : deleting?.[0]
-              ? `Delete "${deleting[0].name}"?`
-              : "Delete this recipe?"
-        }
-        description="Its canvas goes with it. Its backtests and bots stay. A recipe with a bot still switched on cannot be deleted: stop the bot first."
-        confirmLabel={deleting && deleting.length > 1 ? "Delete recipes" : "Delete recipe"}
-        loading={deleteBusy}
-        onConfirm={() => {
-          if (deleting) void remove(deleting)
-        }}
-      />
+      {rowActions.asked}
       {rowMenu ? (
         <CrmRowMenu
           at={rowMenu}
@@ -314,11 +276,7 @@ export function RecipesSection({
           }}
           items={(() => {
             const recipe = recipes.find((one) => one.id === rowMenu.id)
-            if (!recipe) return []
-            return [
-              { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void duplicate(recipe) },
-              { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([recipe]) },
-            ]
+            return recipe ? rowActions.items(actionsOf(recipe, () => openCanvas(recipe.id))) : []
           })()}
           onClose={() => setRowMenu(null)}
         />
@@ -360,7 +318,13 @@ export function RecipesSection({
                 className="text-destructive hover:text-destructive"
                 onClick={() => {
                   menu.close()
-                  setDeleting(chosen)
+                  rowActions.start(
+                    deleteAction({
+                      title: chosen.length === 1 ? `Delete ${chosen[0].name}?` : `Delete ${chosen.length} recipes?`,
+                      description: RECIPE_GOES,
+                      onDelete: () => remove(chosen),
+                    })
+                  )
                 }}
               >
                 <Trash2Icon className="size-4" />
@@ -370,45 +334,7 @@ export function RecipesSection({
           />
         ) : null
       }
-      primary={
-        <FoldingMenu
-          label="New recipe"
-          open={newOpen}
-          onOpenChange={setNewOpen}
-          trigger={
-            <Button type="button" size="sm">
-              <PlusIcon className="size-4" />
-              <span className="@max-3xl:sr-only">New recipe</span>
-            </Button>
-          }
-        >
-          <form
-            className="grid gap-3 p-1"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void create()
-            }}
-          >
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="new-recipe-name">Recipe name</FieldLabel>
-              <Input
-                id="new-recipe-name"
-                autoFocus
-                value={newName}
-                maxLength={80}
-                placeholder="DCA on watched coins"
-                onChange={(event) => setNewName(event.target.value)}
-              />
-            </div>
-            <div className="flex justify-end">
-              <Button type="submit" size="sm" disabled={creating}>
-                {creating ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                Create recipe
-              </Button>
-            </div>
-          </form>
-        </FoldingMenu>
-      }
+      primary={<NewRecipe onCreated={onCreated} />}
       menuLabel="More for recipes"
       search={{
         name: "recipes-search",
@@ -429,11 +355,14 @@ export function RecipesSection({
 
   const allTicked = ids.length > 0 && ids.every((id) => ticked.has(id))
   const table = (
-    <CrmTable
-      columns={[...COLUMNS]}
+    <CrmTable<Column>
+      name="bots-recipes"
+      columns={COLUMNS}
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      onSortReset={resetSort}
+      listKey={JSON.stringify([query, sort, direction])}
       select={
         massOn
           ? {
@@ -446,14 +375,17 @@ export function RecipesSection({
       }
       empty={
         sorted.length > 0 ? null : query ? (
-          <span className="grid justify-items-center gap-2">
+          <span className="grid justify-items-center gap-2 whitespace-normal">
             {`No recipes match "${search.q}".`}
             <Button type="button" variant="outline" size="sm" onClick={() => go({ view: "recipes" })}>
               Clear filters
             </Button>
           </span>
         ) : (
-          "No recipes yet. Click New recipe to make the first one."
+          <span className="grid justify-items-center gap-2 whitespace-normal">
+            No recipes yet.
+            <NewRecipe onCreated={onCreated} />
+          </span>
         )
       }
     >
@@ -487,7 +419,7 @@ export function RecipesSection({
             label: `Show ${recipe.name} on the right`,
             onPress: () => go({ view: "recipes", open: recipe.id, q: search.q }),
           }}
-          onDelete={() => setDeleting([recipe])}
+          onDelete={() => rowActions.start(actionsOf(recipe).at(-1)!)}
           onRightClick={(x, y) => setRowMenu({ id: recipe.id, x, y })}
         >
           <MainCell name={nameParts(recipe.name).name}>
@@ -501,13 +433,13 @@ export function RecipesSection({
           <TableCell column="meta">
             <RunStatus recipe={recipe} />
           </TableCell>
-          <TableCell column="meta" className="hidden whitespace-nowrap @3xl:table-cell">
+          <TableCell column="meta" className={SHOWS.steps}>
             <span className="inline-flex min-w-6 items-center justify-center rounded-md border bg-muted px-1.5 font-mono text-xs tabular-nums">
               {recipe.nodeCount}
             </span>
             <span className="ml-2 text-muted-foreground">{recipe.nodeCount === 1 ? "step" : "steps"}</span>
           </TableCell>
-          <TableCell column="meta" className="hidden @2xl:table-cell" title={formatDateTime(new Date(recipe.updated_at))}>
+          <TableCell column="meta" className={SHOWS.updated}>
             {formatDate(recipe.updated_at)}
           </TableCell>
         </CrmTableRow>
@@ -519,8 +451,6 @@ export function RecipesSection({
   // Open canvas in the footer, as a picked backtest shows its Result.
   const picked = loaded.opened && loaded.opened.id === openId ? loaded.opened : null
   const pickedRow = picked ? recipes.find((recipe) => recipe.id === picked.id) : undefined
-  const openCanvas = (recipeId: string, node?: string) =>
-    go({ view: "recipes", open: recipeId, full: true, q: search.q, node }, { push: true })
   const right = picked
     ? {
         label: "Recipe",
@@ -529,15 +459,18 @@ export function RecipesSection({
             key={picked.id}
             recipeId={picked.id}
             graph={picked.graph}
-            menu={pickedRow ? menuFor(pickedRow) : null}
+            record={
+              pickedRow
+                ? {
+                    row: pickedRow,
+                    status: <RunStatus recipe={pickedRow} />,
+                    actions: actionsOf(pickedRow, () => openCanvas(pickedRow.id)),
+                    onRename: (name) => void rename(pickedRow, name),
+                  }
+                : undefined
+            }
             onPickStep={(nodeId) => openCanvas(picked.id, nodeId)}
             onOpenBacktest={(runId) => openElsewhere("backtests", runId)}
-            footer={
-              <Button type="button" size="sm" className="ml-auto" onClick={() => openCanvas(picked.id)}>
-                <WorkflowIcon className="size-4" />
-                Open canvas
-              </Button>
-            }
           />
         ),
       }

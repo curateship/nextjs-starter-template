@@ -50,7 +50,7 @@ own Hyperliquid wallets, at the dollars per trade you picked. There is no fee.
   than 5 minutes old is still never opened. For anything older the copy is only
   put in step with what the trader holds: it sells, and never buys. A trader who
   was only quiet that long is copied as usual.
-- **The switch is Listen to every coin**, in Settings, Copy trade. It starts off.
+- **The switch is Listen to every coin**, in the Listening tab of Copy trade's left ⋮. It starts off.
   While it is off nothing is copied and nobody's notices are sent, and the
   screens say so.
 
@@ -184,14 +184,33 @@ skips nothing for them: how much leverage the trader used, how far the price had
 moved, and how busy the coin was. The real result is usually lower. Once your
 copies of a trader have been measured, the card uses their price difference.
 
-## Settings, Copy trade
+## The list and its record
+
+Tyler's rules of 1 Jan 2027, when Copying took the three-panel design's shape.
+
+- **Two tabs, Copying and Needs you.** Needs you holds the copies that paused
+  themselves and wait for you to resume or stop them. `src/lib/copy-trade/copy-needs.ts`
+  decides it, for the tab, its number on Overview and the orange dot.
+- **Stopped copies are out of the list at first.** Filter, Show brings them back.
+- **One coloured dot says how a copy stands.** Green is running, grey is paused by
+  you or stopped, and orange is one that paused itself or whose trader no longer
+  passes Winners' rules. A click on an orange dot says which.
+- **Everything a copy can do is in its footer:** Pause or Resume, Change settings,
+  Stop copying and Open the trader. A right-click on a row has the same list.
+- **Mass select** pauses, resumes or stops several. Stopping asks, and says how
+  many hold something.
+- **Try with practice money** opens the copy it starts.
+
+## Its settings, in the left ⋮
 
 - **The list** and **Style labels:** `the-list-of-traders.md`.
 - **New copies start with:** $200 per trade, $1,000 at once, 5x, $1 in every
   $100 of price movement, no loss limit and no limit over all copies.
 - **Real-money copying:** off at first. Switching it on asks first. Switching it
   off pauses the copies on real wallets.
-- **Listen to every coin:** the switch, and what listening uses while it is on.
+- **Listening** is a tab of its own (Tyler, 1 Jan 2027: "Listening should be its own
+  tab"). It has the Listen to every coin switch, and under it what is heard and what
+  listening uses while it is on.
 
 ## What it costs and how fast it is
 

@@ -79,7 +79,7 @@ The grip has no hover message.
   appears once there is something to clear, it names how many go, and it takes
   this market's lines only — the others keep theirs. There is no Undo on that
   one; the question is asked before it runs instead.
-- **Settings > Drawings clears trendlines, fibs and price alerts from every
+- **Drawings, in Trade's left ⋮, clears trendlines, fibs and price alerts from every
   market at once.** Tyler asked for this on 24 Sep 2026, and then for a
   checkbox for each kind so he can choose what goes. Nothing starts ticked.
   Each row says how many there are and on how many markets.

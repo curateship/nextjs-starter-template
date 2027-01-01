@@ -14,6 +14,7 @@ import { readOneOf, readSearchText } from "@/lib/nav/list-search"
  * - `?coin=` is the coin on an opened run's chart, a full market key.
  * - `?node=` is the step picked on an opened recipe's canvas.
  * - `?q=` is the table's search, and `?archived=1` shows archived backtests.
+ * - `?needs=1` is the Bots table's Needs you tab.
  * - `?recipe=` shows only the backtests one recipe ran, by the recipe's id
  *   (the Backtests table's Filter → Recipe).
  *
@@ -31,7 +32,7 @@ export const BOTS_VIEW_LABELS: Record<BotsView, string> = {
 }
 
 export type BotsSearch = {
-  /** Overview when absent. */
+  /** Recipes when absent: a first visit opens a list, not Overview. */
   view?: BotsView
   open?: string
   full?: true
@@ -40,6 +41,8 @@ export type BotsSearch = {
   q?: string
   archived?: true
   recipe?: string
+  /** Bots' second tab: the ones that stopped by themselves. */
+  needs?: true
 }
 
 /** A market key or a step id: short text, or nothing. */
@@ -55,7 +58,7 @@ function readFlag(value: unknown): true | undefined {
 /** Every value is checked before use; a key the open section does not own is dropped. */
 export function readBotsSearch(search: Record<string, unknown>): BotsSearch {
   const view = readOneOf(search.view, BOTS_VIEWS)
-  if (!view || view === "overview") return { view }
+  if (view === "overview") return { view }
   const { open } = readOpenSearch(search)
   const full = open ? readFlag(search.full) : undefined
   return {
@@ -63,16 +66,17 @@ export function readBotsSearch(search: Record<string, unknown>): BotsSearch {
     open,
     full,
     // A coin only means something on an opened run, a step on an opened recipe.
-    coin: full && view !== "recipes" ? readShortText(search.coin, 120) : undefined,
-    node: full && view === "recipes" ? readShortText(search.node, 60) : undefined,
+    coin: full && view && view !== "recipes" ? readShortText(search.coin, 120) : undefined,
+    node: full && view !== "backtests" && view !== "bots" ? readShortText(search.node, 60) : undefined,
     q: readSearchText(search.q),
     archived: view === "backtests" ? readFlag(search.archived) : undefined,
     recipe: view === "backtests" ? readShortText(search.recipe, 80) : undefined,
+    needs: view === "bots" ? readFlag(search.needs) : undefined,
   }
 }
 
 export function botsViewOf(search: BotsSearch): BotsView {
-  return search.view ?? "overview"
+  return search.view ?? "recipes"
 }
 
 /** The address for a row picked in the Dashboards block: that row alone. */

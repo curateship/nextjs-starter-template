@@ -1,4 +1,4 @@
-import { BotIcon } from "lucide-react"
+import { BotIcon, InboxIcon } from "lucide-react"
 
 import {
   cleanWidgetLayout,
@@ -9,14 +9,15 @@ import {
 
 /**
  * The Bots dashboard's Overview widgets, in the shell's rows (Tyler, 9 Nov
- * 2026: an Overview row first in the Dashboards block). Running bots is the
- * one widget to start; widgets for backtests come later. Running bots stays
+ * 2026: an Overview row first in the Dashboards block): how many bots need you,
+ * then the running ones. Widgets for backtests come later. Running bots stays
  * on the Trade Overview too ("Both dashboards"). The layout is each person's
  * own, saved in `trade_prefs.bots_widgets`, apart from the Trade Overview's.
  */
-export type BotsWidgetId = "running-bots"
+export type BotsWidgetId = "needs-you" | "running-bots"
 
 export const BOTS_WIDGETS = [
+  { id: "needs-you", label: "Needs you", icon: InboxIcon },
   { id: "running-bots", label: "Running bots", icon: BotIcon },
 ] as const satisfies readonly (WidgetChoice & { id: BotsWidgetId })[]
 
@@ -29,10 +30,11 @@ export function findBotsWidget(id: string) {
   return BOTS_WIDGETS.find((widget) => widget.id === id)
 }
 
-/** A fresh start: Running bots across the top row, no bottom row. */
+/** A fresh start: Needs you, then Running bots with most of the width, no bottom row. */
 export const DEFAULT_BOTS_WIDGET_LAYOUT: WidgetLayout = {
-  top: { columns: 1, spots: ["running-bots"] },
+  top: { columns: 2, spots: ["needs-you", "running-bots"] },
   bottom: { columns: 0, spots: [] },
+  columnShares: [[25, 75]],
 }
 
 /** A stored or sent layout made safe; nothing stored reads as the fresh start. */

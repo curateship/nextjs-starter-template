@@ -19,10 +19,10 @@ Backtests    Dashboards block        backtests table (a line opens chart)  Resul
 Bots         Dashboards block        bots table (a line opens it)          none
 Open recipe  Dashboards block        step list | ← name, status,           the step picked; with none,
                                      Backtest, ⋮; canvas                   Last result and Parameters
-Open backtest Dashboards block       [Chart|Graph], chart                  Result, Trades and Skipped
-                                                                           cards, Stop
-Open bot     Dashboards block        [Chart|Graph], chart                  Result card, Trades card
-                                                                           [Traded | Coins], Pause/Stop
+Open backtest Dashboards block       [Chart|Graph], chart                  Details, Result, Trades and
+                                                                           Skipped cards, one footer
+Open bot     Dashboards block        [Chart|Graph], chart                  Details, Result, Trades
+                                                                           [Traded | Coins], one footer
                                      a coin pressed in Trades opens its trades in a popover over the chart
 ```
 
@@ -68,8 +68,9 @@ Open bot     Dashboards block        [Chart|Graph], chart                  Resul
 - Result on an open recipe (Results until 10 Nov) is greyed out with a
   tooltip while there is no backtest yet ("Just remove the toast altogether and gray out the result tab
   if no result is ready with a tooltip").
-- Search and Mass select are in the middle header's ⋮, as on the CRM ("Inside
-  the ⋮, like CRM"), not buttons of their own.
+- Search and Select are buttons in the middle header, as in every list of the
+  three-panel design. Until 1 Jan 2027 they were inside its ⋮ (9 Nov 2026:
+  "Inside the ⋮, like CRM").
 
 ## Tyler's rules (10 Nov 2026)
 
@@ -111,20 +112,33 @@ Open bot     Dashboards block        [Chart|Graph], chart                  Resul
   saved at once in `trade_prefs.hidden_bots_sections` and
   `trade_prefs.bots_section_order` (migration 0250), cleaned by
   `readBotsSections` in `src/lib/bots/bots-search.ts`.
-- **Its ⋮:** General (Cover photo, Lock the notes) and Widgets (the Overview's
-  two rows).
+- **Its ⋮:** Settings (Cover photo, Lock blocks) and Widgets (the Overview's
+  rows). Cover photo holds "Use on every dashboard"
+  (`where-trades-settings-live.md`).
+- **The +** beside the ⋮ makes a recipe, whatever list is open. It opens under
+  the button, and the new recipe opens on its canvas.
 
 ## The middle
 
-- **One header:** the section's icon and name, the "N selected" menu while
-  lines are ticked, Filter (Backtests: Show archived), New recipe (Recipes
-  only; Backtests and Bots have none, because those only come from a run),
-  then the ⋮ with Search and Mass select. The tables have no right panel, so
-  there is no button to reopen one.
+- **One header:** the list's name, or its tabs, then the "N selected" menu
+  while lines are ticked, Search, Select, Filter (Backtests: Show archived) and
+  New recipe (Recipes only, because a backtest or a bot only comes from a run).
+- **Bots has two tabs, Bots and Needs you.** Needs you holds each recipe's
+  newest bot when it stopped by itself. One leaves once its recipe runs again
+  or the bot is deleted. `src/lib/bots/bot-needs.ts` decides it, for the tab,
+  its number on Overview and the orange dot.
 - **The tables:** the shell's CRM table. Names are grey, dark when pointed at
   or open, with the sliding bar before the open line. Columns drop out as the
-  middle narrows. A right-click on a line offers Mass select, Duplicate
-  (recipes) and Delete.
+  middle narrows, and on a phone what matters most shows under the name.
+- **Columns:** the ⋮ at the end of the headings hides, shows and moves them.
+  The name always shows. Each column joins at a width measured with long names and
+  five-figure amounts, so no list slides sideways. They drop in this order: Bots
+  loses Coins working, Wallet, then Started; Backtests loses Took, Worst dip,
+  Coins, then Ran; Recipes loses Steps, then Updated. On a phone a bot's status is
+  under its name.
+- **A right-click on a line** offers Mass select and then everything the
+  record's footer does, from the same list (`bots-actions.tsx`), so the two
+  can't differ.
 - **What each table keeps:** pinned backtests stay on top; bots still switched
   on stay above finished ones, and only finished bots can be ticked or
   deleted. While a backtest runs the table reads again every two seconds, and
@@ -165,24 +179,26 @@ Open bot     Dashboards block        [Chart|Graph], chart                  Resul
   "Swap both": the chart icon that opened the chart, 11 Nov 2026, became
   the cog). The line ends in the cog, the recipe's icon, which opens the
   recipe it ran on its canvas, and the bin.
-- **The Recipes and Bots tables have none** (Tyler, 9 Nov 2026: "we dont need
-  the right panel for backtest dashboard. it should go straight to the result
-  chart. same with bots dashboard"). A line opens its record in the middle in
-  one click.
-- **An opened backtest:** the header says Backtest, then the button that
-  folds or opens every card, the backtest's ⋮ (the Name, Pin to top, Archive,
-  Delete in red under a line) and the collapse button. Under it, the Result
-  card, the Trades card and the Skipped card, and Stop in the footer while it
-  runs, which asks first. `../backtests/backtest-screens.md` has the cards
-  and the trades popover.
-- **An opened bot:** the same, headed Bot: Result, then Trades (Traded |
-  Coins); the bot's ⋮ (Delete, which says why while the bot is switched on: a
-  run is a record of money that moved, and one still switched on is stopped,
-  never deleted), and Pause, Stop and Run again in the footer. A coin pressed
-  in Trades opens that coin's finished trades in the same popover as a
-  backtest's. Its ⋮ hides Market, Opened, How it ended, Amount, Made or lost,
-  Return and Running total, kept on the account apart from a backtest's;
-  Closed always shows. The bot's chart already opened at the Trade chart's
+- **The Bots table has none** (Tyler, 9 Nov 2026: "we dont need the right panel
+  for backtest dashboard. it should go straight to the result chart. same with
+  bots dashboard"). A line opens its record in the middle in one click.
+- **Every open record has the design's shape:** its name with one coloured dot,
+  the cards, and one footer. A click on an orange dot says what is wrong. The
+  footer's ⋮ holds the rest, with an eye beside each action to keep it in the
+  footer or out of it. There is no ⋮ in the header.
+- **An opened backtest:** a Details card (its name, which is changed there, its
+  status, recipe, candles, coins, when it ran and how long it took), then Result, Trades and Skipped. Its footer has
+  Stop while it runs, Open canvas, Pin to top, Archive and Delete.
+  `../backtests/backtest-screens.md` has the cards and the trades popover.
+- **An opened bot:** Details (its name, status, why it stopped, wallet, real or
+  practice money, and when it started), then Result, then Trades (Traded | Coins). Its footer has Pause or
+  Resume and Stop while it runs, Run again once stopped, Open canvas and
+  Delete. Delete says why while the bot is switched on, because a bot still on
+  is stopped, never deleted.
+- **A coin clicked in a bot's Trades** opens that coin's finished trades in the
+  same popover as a backtest's. Its ⋮ hides Market, Opened, How it ended,
+  Amount, Made / lost, Return and Running total, kept on the account apart from
+  a backtest's; Closed always shows. The bot's chart opened at the Trade chart's
   saved view, and still saves back to it when panned.
 - **The cards** are the shell's `PanelCard`, folded or open per card in this
   browser; the right panel scrolls as one column.
@@ -195,14 +211,14 @@ Open bot     Dashboards block        [Chart|Graph], chart                  Resul
 ## Overview
 
 Two panels, the widgets taking the right panel's room, under the same width
-key as the tables and a canvas with no step picked. The one widget so far
-is Running bots, the same card the Trade Overview has; widgets for backtests
-come later. With two rows, a top widget's bottom edge drags to change its
+key as the tables and a canvas with no step picked. Needs you counts the bots
+that stopped by themselves and opens that tab. Running bots is the same card the
+Trade Overview has. With two rows, a top widget's bottom edge drags to change its
 height, and with two columns or more the gap between them drags to change a
 whole column's width, as on the Trade Overview (`trading-overview.md`).
 The layout is each admin's own, in `trade_prefs.bots_widgets`,
-apart from the Trade Overview's, and starts as Running bots across the top
-row. Its figures are read again every fifteen seconds while the tab shows.
+apart from the Trade Overview's. A layout saved before 1 Jan 2027 gets Needs you
+from Widgets in the left ⋮. Its figures are read again every fifteen seconds while the tab shows.
 
 ## The address
 
@@ -210,7 +226,8 @@ row. Its figures are read again every fifteen seconds while the tab shows.
 read by `src/lib/bots/bots-search.ts`. `open` is the line picked and `full`
 opens it in the middle. Picking a line replaces the address; opening it adds
 to the history, so Back closes it. A bare `/bots` goes back to the place last
-open in this browser; a first visit opens Overview.
+open in this browser; a first visit opens Recipes. `needs=true` is Bots' Needs
+you tab.
 
 ## Where the old links went
 
@@ -261,17 +278,12 @@ reload draws the table already in that order. Backtests does not, and opens
 newest first every time. `src/components/trade/use-remembered-table-sort.ts`
 holds the rule, the same one the Trade dashboard's bottom tables use.
 
-## What the delete windows say
+## What the questions say
 
-The window names the thing being deleted, in its title and on its button. A
-bot's reads "Delete this bot?" with Delete bot, or "Delete 3 bots?" with
-Delete bots, because the row's menu and the list both call it a bot. A
-recipe's button is Delete recipe or Delete recipes.
-
-A row in a record's ⋮ can carry the reason it is greyed, shown on hover and
-on keyboard focus. The Trade details panel uses it for "Waiting on the
-exchange." Delete on a bot still switched on is not greyed at all and says why
-when clicked, as below.
+A question opens where its button was clicked, in the same dropdown, and names
+the thing: "Delete Large cap DCA?". For several it counts them: "Delete 3
+bots?". Neither answer has the keyboard when it opens. Stop, Run again and
+Delete ask. Pause, Pin to top, Archive and Duplicate act at once.
 
 ## How the three tables read (11 Nov 2026)
 
@@ -281,17 +293,17 @@ recipes table design", "revamp bots table"):
 - **Backtests:** the name a run was given, else its recipe's, with the
   timeframe as a grey chip ("Large cap DCA" 4h; a saved name ending ", 4h"
   loses the ending to the chip, and a run named by hand has none). Coins and
-  Made or lost sit right-aligned, the money on a green or red pill; Worst dip
+  Made / lost sit right-aligned, the money on a green or red pill; Worst dip
   is the dollars then a red bar, the deepest dip listed filling it; Ran is the
   day with the time in grey; Took is the duration alone. Then the chart
   button, the recipe button and the bin.
 - **Recipes:** the name split at its dashes, the first part the name and the
-  rest grey chips ("DCA" Aster). Status is a dot and word on a grey pill
-  (green running, amber paused or stopping, grey stopped) with the day it
+  rest grey chips ("DCA" Aster). Status is a dot and a word, with the day it
   stopped or where it runs in grey after it; never run is a faint dot and the
   words. Steps is the count on a light grey box, then "steps". The summary
   column is gone.
-- **Bots:** the full name and an amber "Real money" chip with a dot; the
-  wallet in a fixed-width face with its group as a small chip ("HL1" GRID);
+- **Bots:** the full name and a "Real money" chip; Status as one dot and a word
+  (green for running and waiting, grey for paused, stopping and stopped, orange
+  for one that stopped by itself); the wallet in a fixed-width face with its group as a small chip ("HL1" GRID);
   None and No trades yet in grey, money on a green or red pill once a trade
   closed; Started as the day with the time in grey.
