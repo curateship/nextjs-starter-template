@@ -108,8 +108,9 @@ export function WidgetCard({
     >
       {/* As tall as a panel's header, as a block's heading is. When the
           widget's buttons do not fit beside its name, they and the ⋮ go to a
-          second line under it, rather than squeezing the name away. */}
-      <div className="flex min-h-[var(--dashboard-card-header-height,57px)] shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 py-2.5 pr-2.5 pl-4">
+          second line under it, rather than squeezing the name away. A ⋮ alone
+          stays beside the name, which is cut short. */}
+      <div className="flex min-h-[var(--dashboard-card-header-height,57px)] shrink-0 items-center has-[[data-widget-buttons]:not(:empty)]:flex-wrap gap-x-2 gap-y-1.5 py-2.5 pr-2.5 pl-4">
         <span className="shrink-0 text-muted-foreground [&_svg]:size-4">{icon}</span>
         <h2 className="min-w-0 truncate text-base leading-tight font-semibold text-foreground/75">{title}</h2>
         {count !== undefined ? (
@@ -117,7 +118,7 @@ export function WidgetCard({
         ) : null}
         {/* The widget's own buttons, then its ⋮, at the heading's right end. */}
         <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5">
-          <span ref={setActions} className="flex min-w-0 items-center gap-1.5 empty:hidden" />
+          <span ref={setActions} data-widget-buttons="" className="flex min-w-0 items-center gap-1.5 empty:hidden" />
           {menu}
         </div>
       </div>

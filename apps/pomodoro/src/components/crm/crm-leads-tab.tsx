@@ -50,7 +50,7 @@ type LeadSort = NonNullable<CrmLeadsSearch["sort"]>
  *   conversation, read and answered in place as in Inbox
  *   (`ConversationRecord`); a lead nobody has written to opens the lead panel
  *   (`LeadRecord`). Its ⋮ adds them to the subscribers, or opens them there
- *   when they already are one.
+ *   when they already are one, and deletes the lead.
  */
 export function CrmLeadsTab({
   page,
@@ -90,7 +90,8 @@ export function CrmLeadsTab({
   // mass select").
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
-  useClearSelectionOnListChange(selection.setSelected, `${q}|${stage ?? ""}|${sort}|${direction}|${pageNumber}`)
+  const listKey = `${q}|${stage ?? ""}|${sort}|${direction}|${pageNumber}`
+  useClearSelectionOnListChange(selection.setSelected, listKey)
   const selectedIds = ids.filter((id) => selection.selected.has(id))
   const toggleMassSelect = (tickId?: string) => {
     if (massSelect) {
@@ -228,6 +229,9 @@ export function CrmLeadsTab({
         massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
       />
       <CrmTable<LeadSort>
+        name="leads"
+        listKey={listKey}
+        onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
         columns={columns}
         sort={sort}
         direction={direction}
@@ -267,7 +271,7 @@ export function CrmLeadsTab({
               key={lead.id}
               open={lead.id === openId}
               label={name}
-              tick={{ shown: massSelect, ticked: selection.selected.has(lead.id), onToggle: () => selection.toggle(lead.id) }}
+              tick={{ shown: massSelect, ticked: selection.selected.has(lead.id), onToggle: (shift) => selection.toggle(lead.id, shift ? ids : undefined) }}
               onOpen={() => setOpen(lead.id)}
               onDelete={() => setDeleteTarget(lead)}
               onRightClick={(x, y) => setRightClick({ id: lead.id, x, y })}
@@ -373,9 +377,10 @@ export function CrmLeadsTab({
           reloadToken={changes}
           onListChanged={refresh}
           onOpenContact={onOpenSubscriber}
+          onDeleteLead={() => setDeleteTarget(openLead)}
         />
       ) : openLead ? (
-        <LeadRecord key={openLead.id} leadId={openLead.id} reloadToken={changes} onOpenContact={onOpenSubscriber} onChanged={async () => refresh()} />
+        <LeadRecord key={openLead.id} leadId={openLead.id} reloadToken={changes} onOpenContact={onOpenSubscriber} onDelete={() => setDeleteTarget(openLead)} onChanged={async () => refresh()} />
       ) : (
         <EmptyRecord
           hideLabel="Hide the lead"

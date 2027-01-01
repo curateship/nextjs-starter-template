@@ -46,7 +46,8 @@ export function MenuFooterButton({
       type="button"
       variant="ghost"
       disabled={disabled}
-      className={dropdownAction}
+      // The icon and the words start where a row's do.
+      className={cn(dropdownAction, "gap-2 px-[5px]")}
       onClick={onClick}
     >
       {icon}
@@ -215,7 +216,7 @@ export function TabbedMenu({
               brings its own space, `grid gap-3 p-3`, the same on every side. */}
           <div className="grid grid-cols-[minmax(0,1fr)]">{shown?.content}</div>
         </ScrollArea>
-        {shown?.footer ? <div className={cn("border-t p-1.5", flat && "bg-muted/50")}>{shown.footer}</div> : null}
+        {shown?.footer ? <div className={cn("border-t px-1.5 py-1", flat && "bg-muted/50")}>{shown.footer}</div> : null}
         </div>
       </PopoverContent>
     </Popover>

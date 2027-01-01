@@ -660,6 +660,11 @@ const startConversationFn = createServerFn({ method: "POST" })
     return { threadId: result.threadId, leadExisted: result.leadExisted }
   })
 
+/** Whether the site has an address to email somebody from. Without one an answer would have nowhere to come back to. */
+const canEmailFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }) => Boolean(await getCrmReplySender(await currentWorkspaceId(context.user.id))))
+
 /** Saves a conversation for the Saved tab, or takes the mark off. */
 const setSavedFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
@@ -851,6 +856,10 @@ export function startConversation(input: {
   fromAddress?: string
 }) {
   return startConversationFn({ data: input })
+}
+
+export function canEmailFromSite() {
+  return canEmailFn()
 }
 
 export function setConversationSaved(threadId: string, saved: boolean) {

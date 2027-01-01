@@ -70,6 +70,9 @@ export const SettingsCardOnly = React.createContext<string | null>(null)
  */
 export const SettingsCardTipSpot = React.createContext<HTMLElement | null>(null)
 
+/** What says somebody is using the page. */
+const TOUCHES = ["wheel", "pointerdown", "keydown"] as const
+
 /**
  * A settings card whose body collapses. Hovering the card reveals an arrow in
  * the header; clicking the header toggles the body, and the open/closed choice
@@ -92,6 +95,26 @@ export function CollapsibleSettingsCard({
   const [open, setOpen, noFlashKey] = collapse
     ? [collapse.open, collapse.onOpenChange, collapse.noFlashKey]
     : own
+  // A link to this card, `#` and its storage id, opens it and brings it into sight.
+  const cardRef = React.useRef<HTMLDivElement>(null)
+  const showWhenLinked = React.useEffectEvent(() => {
+    const card = cardRef.current
+    if (!card || window.location.hash !== `#${storageId}`) return
+    setOpen(true)
+    // The cards above it are still being read and push it down, so it is
+    // brought back for two seconds, or until the page is touched.
+    const watch = new ResizeObserver(() => card.scrollIntoView({ block: "start" }))
+    const stop = () => {
+      watch.disconnect()
+      window.clearTimeout(timer)
+      for (const event of TOUCHES) window.removeEventListener(event, stop)
+    }
+    const timer = window.setTimeout(stop, 2000)
+    for (const event of TOUCHES) window.addEventListener(event, stop, { passive: true })
+    if (card.parentElement) watch.observe(card.parentElement)
+    return stop
+  })
+  React.useEffect(() => showWhenLinked(), [])
   const only = React.useContext(SettingsCardOnly)
   const tipSpot = React.useContext(SettingsCardTipSpot)
 
@@ -111,7 +134,7 @@ export function CollapsibleSettingsCard({
   }
 
   return (
-    <Card size={size} className={className}>
+    <Card ref={cardRef} size={size} className={cn("scroll-mt-4", className)}>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CardTitle className={cn(action && "flex items-start gap-2 pr-4 group-data-[size=sm]/card:pr-3")}>
           <CollapsibleTrigger asChild>

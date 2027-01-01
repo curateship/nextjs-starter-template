@@ -73,6 +73,7 @@ export function ConversationRecord({
   reloadToken = 0,
   onListChanged,
   onOpenContact,
+  onDeleteLead,
 }: {
   /** The conversation open, or null when none is. */
   threadId: string | null
@@ -88,6 +89,8 @@ export function ConversationRecord({
   onListChanged: () => void
   /** Opens the person's contact, for a lead already on the mailing list. */
   onOpenContact?: (contactId: string) => void
+  /** Asks, then deletes the lead. Left out where the list is conversations, not leads. */
+  onDeleteLead?: () => void
 }) {
   const [loaded, setLoaded] = React.useState<{
     conversation: Conversation
@@ -250,6 +253,7 @@ export function ConversationRecord({
         return draft
       }}
       onOpenContact={onOpenContact}
+      onDeleteLead={onDeleteLead}
     />
   )
 }

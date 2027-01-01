@@ -212,7 +212,8 @@ export function InboxListPanel({
   onStarted: (threadId: string) => void
   onFiltersChange: (next: Partial<InboxFilters>) => void
   onOpen: (thread: InboxThread) => void
-  onToggleTick: (threadId: string) => void
+  /** `among`, the rows on screen, is given when Shift was held. */
+  onToggleTick: (threadId: string, among?: string[]) => void
   onClearTicks: () => void
   onMarkTickedRead: () => void
   /** Every unread conversation the search, filters and view match, loaded or not. */
@@ -468,6 +469,7 @@ export function InboxListPanel({
         <OutboxTable emails={outbox ?? []} openId={openOutboxId} onOpen={onOpenOutbox} />
       ) : (
         <CrmTable
+          name="inbox"
           columns={INBOX_COLUMNS(filters.sort)}
           sort="when"
           direction={filters.sort === "oldest" ? "asc" : "desc"}
@@ -562,7 +564,7 @@ export function InboxListPanel({
                       siteTags={siteTags}
                       actions={actions}
                       onOpen={() => onOpen(thread)}
-                      onToggleTick={() => onToggleTick(thread.id)}
+                      onToggleTick={(shift) => onToggleTick(thread.id, shift ? threads.map((each) => each.id) : undefined)}
                       onRightClick={(x, y) => setRightClick({ thread, x, y })}
                     />
                   ))}
@@ -696,7 +698,7 @@ function InboxRow({
   siteTags: string[]
   actions: InboxRowActions
   onOpen: () => void
-  onToggleTick: () => void
+  onToggleTick: (shift: boolean) => void
   onRightClick: (x: number, y: number) => void
 }) {
   const who = thread.leadName?.trim() || thread.leadEmail
@@ -733,7 +735,7 @@ function InboxRow({
         {waiting ? <Chip>Waiting {waitedDays} {plural(waitedDays, "day")}</Chip> : null}
         {followUpDue ? <Chip>To follow up</Chip> : null}
       </MainCell>
-      <TableCell column="preview" className="w-full max-w-0 min-w-40">
+      <TableCell column="preview" className="hidden w-full max-w-0 min-w-40 md:hidden @xl:table-cell">
         <span className={cn("block truncate", thread.unread ? "text-foreground" : "text-muted-foreground")}>
           {thread.match ? (
             // While searching, the line the word was found in, the word
@@ -783,12 +785,12 @@ function INBOX_COLUMNS(sort: CrmInboxSort): TableHeaderColumn<"who" | "words" | 
     // From takes only what the names need and Email takes the rest, so the
     // words sit next to who sent them (Tyler, 7 Nov 2026: "move the latest
     // col closer to the from col and rename latest to Email").
-    { key: "who", label: "From", sortable: false, column: "main", className: "w-px min-w-40" },
+    { key: "who", label: "From", sortable: false, column: "main", className: "w-px min-w-40 @max-xl:w-full" },
     // Email's floor is 10rem, not 14rem, so a name as long as MainCell's
     // 10rem cap, with its chips, still fits a 738px middle without running
     // the row's buttons off the edge (Tyler, 25 Nov 2026: "users col got cut
     // off").
-    { key: "words", label: "Email", sortable: false, column: "preview", className: "w-full max-w-none min-w-40" },
+    { key: "words", label: "Email", sortable: false, column: "preview", className: "hidden w-full max-w-none min-w-40 md:hidden @xl:table-cell" },
     // `md:hidden` takes away a preview column's own `md:table-cell`, which
     // showed it on any laptop however narrow the middle, running the table
     // past it. Each shows only once there is room for every column before it.

@@ -22,6 +22,14 @@ export const feedbackStatusLabels: Record<FeedbackStatus, string> = {
   done: "Done",
 }
 
+/** Its dot, in the list and on the record: amber waiting, violet planned, blue under way, green done. */
+export const feedbackStatusDot: Record<FeedbackStatus, string> = {
+  open: "bg-amber-500",
+  planned: "bg-violet-500",
+  in_progress: "bg-blue-500",
+  done: "bg-green-600",
+}
+
 /**
  * Colours for the statuses that mean something moved. "Open" stays a plain
  * outline badge — it is the resting state of every new item, and painting it

@@ -15,11 +15,12 @@ import {
   pickWaitMs,
   validateDripConfig,
 } from "@/lib/broadcasts/drip"
+import { personalizeEmail } from "@/lib/broadcasts/render"
 import {
-  personalizeEmail,
-  renderBroadcastEmailHtml,
-} from "@/lib/broadcasts/render"
-import { getWorkspaceBroadcast, getWorkspaceTemplate } from "@/server/email/broadcasts"
+  getWorkspaceBroadcast,
+  getWorkspaceTemplate,
+  renderBroadcastHtml,
+} from "@/server/email/broadcasts"
 import {
   getSegmentDefinition,
   segmentConditions,
@@ -219,7 +220,7 @@ async function validateReadyToSend(
 
   return {
     audienceCount,
-    renderedHtml: renderBroadcastEmailHtml(blocks, {
+    renderedHtml: renderBroadcastHtml(blocks, {
       preheader: broadcast.preheader,
       appName: await emailBrandName(broadcast.workspaceId, database),
     }),
@@ -384,7 +385,11 @@ export async function sendTestTemplate(
   )
 }
 
-async function sendTestCopy(
+/**
+ * One copy of any email to a chosen address. Exported for an app whose test
+ * is not what is stored, such as a template filled in as it would be today.
+ */
+export async function sendTestCopy(
   workspaceId: string,
   email: {
     blocks: BroadcastBlock[]
@@ -402,7 +407,7 @@ async function sendTestCopy(
   if (!config) throw new Error(await getEmailSetupProblem(workspaceId, database))
   if (!canBuildUnsubscribeLinks()) throw new Error("UNSUBSCRIBE_NOT_CONFIGURED")
 
-  const html = renderBroadcastEmailHtml(blocks, {
+  const html = renderBroadcastHtml(blocks, {
     preheader: email.preheader,
     appName: await emailBrandName(workspaceId, database),
   })
@@ -651,7 +656,7 @@ async function processBroadcastBatch(
   const moreWaiting = unsent.length > batchSize
   const html =
     broadcast.renderedHtml ||
-    renderBroadcastEmailHtml(parseStoredBlocks(broadcast.blocks), {
+    renderBroadcastHtml(parseStoredBlocks(broadcast.blocks), {
       preheader: broadcast.preheader,
       appName: await emailBrandName(broadcast.workspaceId, database),
     })

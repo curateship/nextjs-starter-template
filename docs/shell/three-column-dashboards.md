@@ -47,7 +47,11 @@ All of them are in `src/components/shared/`.
   (`src/lib/layout/panel-layout.ts`). Under 1280px one panel shows at a time
   under a row of pills, and all three stay mounted. From 1000 to 1280px, a tablet on
   its side, the list and a 320px right panel show together, and the left one is behind
-  the other pill (31 Dec 2026). Crossing 1280px draws the
+  the other pill (31 Dec 2026). A dashboard whose clicks depend on whether the
+  open record is on screen asks `recordShowsBesideList()`
+  (`src/lib/layout/wide-screen.ts`) when the click comes, and never keeps the
+  1000 of its own. Travel's Trips does, so a click on the trip already open goes
+  to its page where the trip shows beside the list. Crossing 1280px draws the
   panels again from the start, so `useWideScreen`
   (`src/lib/layout/wide-screen.ts`) holds its answer while anything is full
   screen: a video in a narrow window made the page as wide as the screen, was

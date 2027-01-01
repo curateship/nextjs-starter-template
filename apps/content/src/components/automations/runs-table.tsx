@@ -4,21 +4,11 @@ import { LoadMoreButton } from "@/components/shared/load-more-button"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { TableCell } from "@/components/ui/table"
 import type { AutomationRunItem } from "@/lib/api/automations/automation-runs"
-import { automationRunStatusLabel, type AutomationRunStatus } from "@/lib/automations/run"
+import { automationRunDot, automationRunStatusLabel } from "@/lib/automations/run"
 import { formatDateTime, formatRecentDayAndTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 
 type Column = "run" | "flow" | "who" | "progress" | "status" | "step" | "deadline" | "steps"
-
-/** A run's dot: blue going, amber waiting on you, green done, red failed, grey stopped. */
-const STATUS_DOT: Record<AutomationRunStatus, string> = {
-  active: "bg-blue-500",
-  waiting_approval: "bg-amber-500",
-  completed: "bg-emerald-500",
-  failed: "bg-red-500",
-  rejected: "bg-muted-foreground/40",
-  canceled: "bg-muted-foreground/40",
-}
 
 /** Who a run was about, in a table cell. */
 function runWho(run: AutomationRunItem) {
@@ -90,6 +80,8 @@ export function RunsTable({
 
   return (
     <CrmTable<Column>
+      // Each has columns of its own, so each keeps its own choice of them.
+      name={waiting ? "runs-waiting" : sequenceColumns ? "sequence-runs" : "runs"}
       columns={columns}
       sort={"run" as Column}
       direction="desc"
@@ -119,7 +111,7 @@ export function RunsTable({
             <TableCell column="main" className="!min-w-0 max-w-0">
               <span className="flex min-w-0 items-center gap-2">
                 <OpenBar />
-                <Dot className={STATUS_DOT[run.status]} label={status} />
+                <Dot className={automationRunDot[run.status]} label={status} />
                 <span data-row-name="" className="truncate font-medium">
                   {line}
                 </span>
@@ -134,7 +126,7 @@ export function RunsTable({
             <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
               <span className="block max-w-64 truncate text-muted-foreground">{runWho(run)}</span>
             </TableCell>
-            {sequenceColumns ? <SequenceCells sequence={run.sequence} /> : null}
+            {sequenceColumns ? sequenceCells(run.sequence) : null}
             {waiting ? (
               <>
                 <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
@@ -166,7 +158,7 @@ export function RunsTable({
  * The two sequence cells. One person shows their bar and word; a Run now that
  * started a whole audience shows the summed bar and how many people.
  */
-function SequenceCells({ sequence }: { sequence: AutomationRunItem["sequence"] }) {
+function sequenceCells(sequence: AutomationRunItem["sequence"]) {
   if (!sequence) {
     return (
       <>

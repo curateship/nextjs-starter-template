@@ -11,15 +11,24 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-/** "Save as a template", from a broadcast's footer: a name, and its blocks are kept under it. */
+/**
+ * "Save as a template", from a broadcast's footer: a name, and its blocks are
+ * kept under it. An app with templates of its own says what is kept and saves
+ * it itself.
+ */
 export function SaveTemplateView({
   blocks,
+  tip = `Keeps ${blocks.length === 1 ? "this" : "these"} ${blocks.length} ${plural(blocks.length, "block")} so the next broadcast can start from ${blocks.length === 1 ? "it" : "them"}.`,
+  keep = createBroadcastTemplate,
   onSaved,
   back,
   onLeave,
   onClose,
 }: ActionView & {
   blocks: BroadcastBlock[]
+  tip?: string
+  /** Saves the blocks under the name. The CRM's own templates unless said. */
+  keep?: (name: string, blocks: BroadcastBlock[]) => Promise<unknown>
   /** Tells the Templates tab to go and fetch the list again. */
   onSaved: () => void
 }) {
@@ -36,7 +45,7 @@ export function SaveTemplateView({
       return
     }
     void run(async () => {
-      await createBroadcastTemplate(name.trim(), blocks)
+      await keep(name.trim(), blocks)
       onSaved()
       onClose()
     })
@@ -45,7 +54,7 @@ export function SaveTemplateView({
   return (
     <DropdownView
       title="Save as a template"
-      tip={`Keeps ${blocks.length === 1 ? "this" : "these"} ${blocks.length} ${plural(blocks.length, "block")} so the next broadcast can start from ${blocks.length === 1 ? "it" : "them"}.`}
+      tip={tip}
       back={back}
       dirty={Boolean(name.trim())}
       busy={saving}

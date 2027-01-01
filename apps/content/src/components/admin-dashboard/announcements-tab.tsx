@@ -35,7 +35,7 @@ import type {
   AdminSearch,
   AnnouncementSortColumn,
 } from "@/lib/admin-dashboard/admin-search"
-import { announcementStatus, announcementStatusLabels } from "@/lib/admin-dashboard/announcement-status"
+import { announcementStatus, announcementStatusDot, announcementStatusLabels } from "@/lib/admin-dashboard/announcement-status"
 import { ANNOUNCEMENT_LEVELS, announcementLevelLabels } from "@/lib/announcement"
 import {
   deleteAdminAnnouncements,
@@ -57,15 +57,6 @@ import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/lis
 
 /** What the route's loader read for the Announcements tab: every one the site has. */
 export type AnnouncementsLoaded = Announcement[]
-
-type Status = ReturnType<typeof announcementStatus>
-
-/** A row's dot: green up now, blue starting later, grey over. */
-const STATUS_DOT: Record<Status, string> = {
-  showing: "bg-green-600",
-  scheduled: "bg-blue-500",
-  ended: "bg-muted-foreground/40",
-}
 
 /** Where it shows, in a word or three. */
 function whereText(announcement: Announcement) {
@@ -394,6 +385,9 @@ export function AnnouncementsTab({
     middle: (
       <div className="@container flex min-h-0 flex-1 flex-col">
         <CrmTable<AnnouncementSortColumn>
+          name="announcements"
+          listKey={listKey}
+          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
           columns={columns}
           sort={sort}
           direction={direction}
@@ -435,7 +429,7 @@ export function AnnouncementsTab({
                 label={quoteOneLine(item.title)}
                 tick={
                   massSelect
-                    ? { shown: true, ticked: selection.selected.has(item.id), onToggle: () => selection.toggle(item.id) }
+                    ? { shown: true, ticked: selection.selected.has(item.id), onToggle: (shift: boolean) => selection.toggle(item.id, shift ? shownIds : undefined) }
                     : null
                 }
                 onOpen={() => openRow(item.id)}
@@ -445,7 +439,7 @@ export function AnnouncementsTab({
                 <TableCell column="main" className="w-full max-w-0 min-w-40">
                   <span className="flex min-w-0 items-center gap-2">
                     <OpenBar />
-                    <Dot className={STATUS_DOT[status]} label={announcementStatusLabels[status]} />
+                    <Dot className={announcementStatusDot[status]} label={announcementStatusLabels[status]} />
                     <span data-row-name="" className="truncate font-medium">
                       {item.title}
                     </span>

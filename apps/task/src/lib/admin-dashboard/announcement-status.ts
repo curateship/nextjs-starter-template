@@ -16,6 +16,13 @@ export const announcementStatusLabels: Record<AnnouncementStatus, string> = {
   ended: "Ended",
 }
 
+/** Its dot, in the list and on the record: green up now, blue starting later, grey over. */
+export const announcementStatusDot: Record<AnnouncementStatus, string> = {
+  showing: "bg-green-600",
+  scheduled: "bg-blue-500",
+  ended: "bg-muted-foreground/40",
+}
+
 export function announcementStatus(
   announcement: Announcement,
   nowMs: number

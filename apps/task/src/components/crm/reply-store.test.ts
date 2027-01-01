@@ -121,7 +121,7 @@ describe("undo send", () => {
     store.holdNewEmail({ to: "sam@example.com", subject: "Hello", body: "Hi Sam" })
     await vi.advanceTimersByTimeAsync(10_000)
     expect(api.startConversation).toHaveBeenCalledOnce()
-    expect(sent).toHaveBeenCalledWith({ kind: "new-email", threadId: "t-new" })
+    expect(sent).toHaveBeenCalledWith({ kind: "new-email", threadId: "t-new", to: "sam@example.com" })
   })
 })
 

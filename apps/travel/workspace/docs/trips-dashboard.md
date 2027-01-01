@@ -307,16 +307,24 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   picked opens the trip's page (Tyler, 18 Dec 2026: "When a trip is selected,
   clicking on it again opens up the trip page"). Enter does the same while the
   pressed row still has the cursor.
+  - The keyboard works as in every shell list since 31 Dec 2026: Tab stops once
+    in the table, the up and down arrows move between rows, and Enter on a row
+    is a press on it. Enter on the picked trip is taken by Trips before the
+    shell's row hears it (`onKeyDownCapture` in `trips-table-section.tsx`), or
+    the page would be opened twice.
   - The first row is picked by itself on arrival, so one press opens its page.
-  - On a phone, or any window under 1280px, one panel shows at a time. A trip
-    picked by itself hasn't been seen there yet, so its first press shows the
-    panel and the next opens the page.
+  - Under 1000px one panel shows at a time. A trip picked by itself hasn't been
+    seen there yet, so its first press shows the panel and the next opens the
+    page. From 1000px the trip is already beside the list, so one press opens
+    its page. The shell says which it is (`recordShowsBesideList` in
+    `src/lib/layout/wide-screen.ts`). Until 31 Dec 2026 the line was 1280px.
   - With the right panel shut, pressing the picked trip opens the panel, and
     the next press opens the page (Tyler, 27 Dec 2026: "if the right panel is
     collapsed and I click on the middle table item then the right panel should
     open up and not stay hidden"). Enter still goes straight to the page.
-  - With Mass select on, a press only ticks. In the Bin a second press does
-    nothing, since the trip has no page.
+  - With Mass select on, a press only ticks, and Enter on a row ticks it or
+    takes its tick off. In the Bin a second press does nothing, since the trip
+    has no page.
 - **The table has no actions column.** A row's right-click menu has Mass
   select, Open trip, Copy, Archive or Bring back, and Delete.
 - **New trip** opens the New trip window. It asks for the name, destination,

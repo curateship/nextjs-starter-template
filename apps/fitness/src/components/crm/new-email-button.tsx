@@ -50,7 +50,6 @@ export function NewEmailButton({
   // (CRM task 38, part 1). It is held in the CRM's reply store, so it still
   // goes if the dropdown or the Inbox is left meanwhile.
   const held = useReplyStore().newEmail
-  const seconds = useSecondsLeft(held && !held.sending ? held.sendAt : null)
 
   // Gone: what was typed goes, and the new conversation opens. A refused one
   // keeps what was typed here, with the reason in the error toast.
@@ -152,16 +151,24 @@ export function NewEmailButton({
         />
         <CutAtLimitNote length={draft.body.length} limit={CRM_MAX_BODY_LENGTH} />
       </div>
-      {held ? (
-        <p className="flex items-center justify-end gap-2 text-xs text-muted-foreground" aria-live="polite">
-          {held.sending ? "Sending…" : `Sending in ${seconds}s`}
-          {held.sending ? null : (
-            <Button type="button" variant="outline" size="xs" onClick={undoHeldNewEmail}>
-              Undo
-            </Button>
-          )}
-        </p>
-      ) : null}
+      <HeldEmail />
     </NewRecordDropdown>
+  )
+}
+
+/** "Sending in 8s", with Undo, while an email that was just sent waits out its ten seconds. */
+export function HeldEmail() {
+  const held = useReplyStore().newEmail
+  const seconds = useSecondsLeft(held && !held.sending ? held.sendAt : null)
+  if (!held) return null
+  return (
+    <p className="flex items-center justify-end gap-2 text-xs text-muted-foreground" aria-live="polite">
+      {held.sending ? "Sending…" : `Sending in ${seconds}s`}
+      {held.sending ? null : (
+        <Button type="button" variant="outline" size="xs" onClick={undoHeldNewEmail}>
+          Undo
+        </Button>
+      )}
+    </p>
   )
 }

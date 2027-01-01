@@ -4,6 +4,7 @@ import { SearchIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { SelectTrigger } from "@/components/ui/select"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { cn } from "@/lib/utils"
 
 function DashboardToolbar({
@@ -52,12 +53,40 @@ const dashboardToolbarButtonActiveClassName =
 function DashboardToolbarSearch({
   className,
   inputClassName,
+  fitPlaceholder = false,
+  placeholder,
   ...props
-}: React.ComponentProps<typeof Input> & { inputClassName?: string }) {
+}: React.ComponentProps<typeof Input> & {
+  inputClassName?: string
+  /** The words in the empty box become "Search" while they would be cut. */
+  fitPlaceholder?: boolean
+}) {
   const hasValue = props.value != null && String(props.value).length > 0
+  const boxRef = React.useRef<HTMLDivElement>(null)
+  const wordsRef = React.useRef<HTMLSpanElement>(null)
+  const [short, setShort] = React.useState(false)
+  useEffectBeforePaint(() => {
+    const box = boxRef.current
+    const words = wordsRef.current
+    if (!box || !words || typeof ResizeObserver === "undefined") return
+    const watch = new ResizeObserver(() => {
+      // 40px for the magnifying glass, 12 at the end.
+      if (box.clientWidth) setShort(words.offsetWidth > box.clientWidth - 52)
+    })
+    watch.observe(box)
+    watch.observe(words)
+    return () => watch.disconnect()
+  }, [placeholder])
 
   return (
-    <div className={cn("relative min-w-0 flex-1 sm:flex-none", className)}>
+    <div ref={boxRef} className={cn("relative min-w-0 flex-1 sm:flex-none", className)}>
+      {fitPlaceholder ? (
+        <span aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+          <span ref={wordsRef} className="invisible absolute text-sm whitespace-nowrap">
+            {placeholder}
+          </span>
+        </span>
+      ) : null}
       <SearchIcon
         className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground sm:size-5"
         aria-hidden="true"
@@ -67,9 +96,11 @@ function DashboardToolbarSearch({
         inputMode="search"
         autoComplete="off"
         className={cn(
-          "h-8 w-full pr-8 pl-9 text-sm sm:w-[180px] sm:pl-10 lg:w-[240px]",
+          "h-8 w-full pl-9 text-sm sm:w-[180px] sm:pl-10 lg:w-[240px]",
+          hasValue && "pr-8",
           inputClassName
         )}
+        placeholder={short ? "Search" : placeholder}
         {...props}
       />
       {hasValue ? (

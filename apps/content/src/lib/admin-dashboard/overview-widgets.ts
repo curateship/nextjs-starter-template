@@ -190,6 +190,13 @@ function shareCount(layout: Rows) {
   return columnsLineUp(layout) ? layout.top.columns : 1
 }
 
+/**
+ * The height a dashboard's starting layout gives a top widget that holds one
+ * number, out of 100, so the lists under it get the room. A layout a site
+ * saved keeps its own heights.
+ */
+export const NUMBER_SHARE = 25
+
 /** Which of `topShares` a spot goes by: its own column's, or the row's one. */
 export function shareIndex(layout: WidgetLayout, spot: number) {
   return shareCount(layout) === 1 ? 0 : spot
@@ -303,11 +310,13 @@ export const DEFAULT_WIDGET_LAYOUT: WidgetLayout = {
 /**
  * What the CRM's Overview starts with: Unread and Waiting on you on top, Mail
  * per day and Time to first answer under them. A site that saved a layout
- * keeps it; the new widgets are offered there, never pushed in.
+ * keeps it; the new widgets are offered there, never pushed in. The top two
+ * hold one number each, so they start short.
  */
 export const DEFAULT_CRM_WIDGET_LAYOUT: WidgetLayout = {
   top: { columns: 2, spots: ["unread", "waiting"] },
   bottom: { columns: 2, spots: ["mail-per-day", "first-answer"] },
+  topShares: [NUMBER_SHARE, NUMBER_SHARE],
 }
 
 export function defaultWidgetLayout(board: WidgetBoard): WidgetLayout {
@@ -325,15 +334,16 @@ function readColumns(value: unknown, allowed: readonly number[], fallback: numbe
  * kept within their range, and heights and widths only when there is one for
  * every column they belong to.
  * `known` is every widget id there is; the server passes the same list.
- * `defaults` is the dashboard's starting layout, which a row never saved
- * reads as.
+ * `defaults` is the dashboard's starting layout, heights included, which a
+ * site that saved none reads as. A saved layout with a row missing reads that
+ * row from it.
  */
 export function cleanWidgetLayout(
   value: unknown,
   known: readonly string[],
   defaults: WidgetLayout = DEFAULT_WIDGET_LAYOUT
 ): WidgetLayout {
-  const raw = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>
+  const raw = (typeof value === "object" && value !== null ? value : defaults) as Record<string, unknown>
   const seen = new Set<string>()
   const row = (name: WidgetRowName, allowed: readonly number[]): WidgetRow => {
     // A row never saved reads as the default row, widgets and all.

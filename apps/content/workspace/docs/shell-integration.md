@@ -28,6 +28,37 @@ on these:
 Viral had also changed `src/lib/layout/scaffold-styling.ts`, the styling the
 Personal IDE writes when it makes an app. Content keeps Video's.
 
+## Shell merges into Content
+
+One entry for a merge that changed what Content's own files must do, newest last. The git history of `apps/content` holds the others.
+
+### Shell merge, 31 December 2026 (shared three-panel pieces)
+
+Every shell change since the merge earlier the same day (shell `fe43f3b5e`) is in Content, up to the shell at `8d4a9f5c5`: 100 files replaced, 44 added and 2 deleted. Each replaced file was an unedited copy of the shell's file at `fe43f3b5e`.
+
+**What arrived.**
+
+- **Admin, the CRM and Automations have one left panel.** Its ⋮ says Settings where it said General, every row in it has an icon, and every row opens inside the same box. The Dashboards block has a ⋮ that hides its rows and drags them into order for the whole site.
+- **Every table on those three dashboards has a ⋮ at the end of its headings.** It hides, shows and drags the columns, saved for the whole site.
+- **Lists take the keyboard.** Tab stops once in a list, the up and down arrows move between rows, and Enter is a press on the row. With Select on, Shift and a click ticks every row in between.
+- **An open record shows how it stands as one coloured dot** after its name, on a lead, a broadcast, a user, a run, an announcement and a feedback thread.
+- **From 1000 to 1280px wide the list and the open record stand side by side**, on every dashboard the shell's `ThreePanels` draws.
+- **Typing that saves itself sends one save at a time**, each with the value as it stands when its turn comes, and a failed save keeps what was typed (`useAutoSave`).
+- **The pieces of a three-panel dashboard are in the shell**, in `src/components/shared/three-panel/`, with the rules in `docs/shell/three-panel-pieces.md`. Content's own dashboards don't use them yet.
+- **An app can keep emails of its own beside the CRM's, add email blocks, put one thing in the public footer, and let a test run really run one of its own automation steps.** The options are `email.blockKinds`, `email.blocks`, `pages.footerSection` and `automations.testRunKinds` in `docs/shell/shell-and-apps.md`. Content sets none of them.
+
+**Three shell fixes made during this merge**, in `apps/shell` and copied here unchanged.
+
+- **A window opened from a dropdown keeps the keyboard.** The two could hand it to each other without end (`src/components/shared/dropdown-view.tsx`, with a test beside it).
+- **`recordShowsBesideList()`** in `src/lib/layout/wide-screen.ts` says whether the list and the open record are on screen together, for a click that depends on it.
+- **The billing tests' plan ended on 1 Jan 2027**, so 15 of them began failing that day. Their dates are now in 2099 (`src/server/billing/saas.test.ts`).
+
+**Migration.** The shell's 0125 is Content's 0330, the same file renumbered. It adds `app_area` to `broadcasts` and `broadcast_templates`, and keeps one default template for each area. It only adds, so the release before it keeps working. It has run on no database yet: the local one takes it at the next `db:setup`, and live at the next deploy.
+
+**Changed in Content for it.** Nothing. `src/theme.css` is still Content's own and was not part of this merge.
+
+**Checked.** The type check is clean. 3,649 tests in the merged areas and in Content's own screens pass. 10 fail, in `projects-migration`, `profiles-migration`, `voices` and `old-addresses-migration`, and the same 10 fail on a copy of Content without the merge. The built app was opened in Chromium on a throwaway database: Admin, the CRM, Automations, Projects, Anti-detect, Comments, Thumbnails, the video editor, Video flow, Carousels, Exports and Phone drew with no console errors, and a row opened where the list had one. Nothing was saved, and nothing that reads files from the bucket could run there.
+
 ## What each app recorded before
 
 The three apps' own records of their shell merges, kept as they were.

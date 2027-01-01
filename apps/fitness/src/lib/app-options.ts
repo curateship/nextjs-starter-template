@@ -14,6 +14,10 @@ import {
   normalizePublicTheme,
   type PublicTheme,
 } from "@/lib/public-theme"
+import {
+  APP_EMAIL_BLOCK_KEY_PATTERN,
+  type AppEmailBlockContent,
+} from "@/lib/broadcasts/blocks"
 import type { AppFrontPageRowSettings } from "@/lib/pages/front-page"
 import type { AppSettingsTab } from "@/lib/settings-tab"
 import {
@@ -63,6 +67,7 @@ export type AppOptions = {
   landing?: LandingOptions
   pages?: PagesOptions
   automations?: AutomationOptions
+  email?: EmailOptions
   workspaces?: WorkspaceOptions
   settings?: SettingsOptions
   notifications?: NotificationOptions
@@ -538,6 +543,17 @@ type PagesOptions = {
    * found something.
    */
   pricingSection?: PricingSection
+
+  /**
+   * One thing of the app's own in the public footer, over its last line, on
+   * every page that draws the footer. Directory puts its newsletter sign-up box
+   * there.
+   *
+   * A pointer, `() => import(...)`. It reads whatever it needs by itself, after
+   * the page has loaded, and draws nothing when it has nothing to show, so no
+   * page waits for its footer.
+   */
+  footerSection?: () => Promise<{ default: ComponentType }>
 }
 
 /**
@@ -608,6 +624,76 @@ export type AppFrontPageRowKind = {
   component: () => Promise<{
     default: ComponentType<AppFrontPageRowProps>
   }>
+}
+
+type EmailOptions = {
+  /**
+   * Extra kinds of block this app can put in an email, beside the shell's six.
+   *
+   * Each one brings the box its cog opens and what the editor draws. What it
+   * looks like in an inbox, and the check on what is saved, are the other half
+   * and server-side: they go in `src/app/server-options.ts` under the same
+   * `key`.
+   *
+   * **Listing a kind here offers it nowhere.** An editor offers the entries
+   * its owner passes to `EmailPage` as `appBlocks`, because only the owner
+   * knows which blocks suit that email. The CRM passes none, so a broadcast
+   * keeps its six.
+   *
+   * An app block is stored as one shape, the app's key and a bag of content
+   * the shell keeps and never reads. A stored block whose kind the app has
+   * stopped offering is kept and left out of the email.
+   *
+   * Two kinds sharing a key are refused out loud.
+   */
+  blockKinds?: readonly AppEmailBlockKind[]
+}
+
+/**
+ * Changes one block. Handed the content as it is at that moment, so an answer
+ * that took a while never undoes what was typed while it was on its way.
+ */
+export type ChangeAppEmailBlock = (
+  update: (content: AppEmailBlockContent) => AppEmailBlockContent
+) => void
+
+/** What the shell hands the box an app block's cog opens. */
+export type AppEmailBlockPanelProps = {
+  blockId: string
+  content: AppEmailBlockContent
+  /** True when the email can no longer be changed, as once it has been sent. */
+  disabled: boolean
+  onChange: ChangeAppEmailBlock
+  /** Takes the block out of the email. */
+  onRemove: () => void
+}
+
+/** What the shell hands the component that draws an app block in the editor. */
+export type AppEmailBlockProps = {
+  blockId: string
+  content: AppEmailBlockContent
+  /** The name the email goes out under. */
+  appName: string
+  disabled: boolean
+  selected: boolean
+  onChange: ChangeAppEmailBlock
+}
+
+/** One kind of email block an app adds. */
+export type AppEmailBlockKind = {
+  /** Lower-case letters, numbers and dashes, unique within the app. */
+  key: string
+  /** What the editor calls it, such as "Events". */
+  label: string
+  /** A name that depends on how this one is set up, or null for the label. */
+  nameOf?: (content: AppEmailBlockContent) => string | null
+  /** The whole box its cog opens, heading and all. */
+  panel: () => Promise<{ default: ComponentType<AppEmailBlockPanelProps> }>
+  /**
+   * The block on the email in the editor. It draws the same picture the
+   * server's `html` makes, and may add what only the editor shows.
+   */
+  component: () => Promise<{ default: ComponentType<AppEmailBlockProps> }>
 }
 
 type AutomationOptions = {
@@ -979,6 +1065,42 @@ export function appFrontPageRowKind(
 }
 
 /**
+ * The kinds of email block this app adds, in the order it wrote them. A bad
+ * key or one used twice is said out loud, for the same reasons as a front page
+ * row's above.
+ */
+export function appEmailBlockKinds(
+  options: AppOptions = appOptions
+): readonly AppEmailBlockKind[] {
+  const kinds = options.email?.blockKinds ?? []
+
+  const seen = new Set<string>()
+  for (const kind of kinds) {
+    if (!APP_EMAIL_BLOCK_KEY_PATTERN.test(kind.key)) {
+      throw new Error(
+        `"${kind.key}" is not an email block key. Use lower-case letters, numbers and dashes.`
+      )
+    }
+    if (seen.has(kind.key)) {
+      throw new Error(
+        `Two email block kinds both call themselves "${kind.key}". Each one needs its own key.`
+      )
+    }
+    seen.add(kind.key)
+  }
+
+  return kinds
+}
+
+/** One of the app's email block kinds by its key, or null when it has no such kind. */
+export function appEmailBlockKind(
+  key: string,
+  options: AppOptions = appOptions
+): AppEmailBlockKind | null {
+  return appEmailBlockKinds(options).find((kind) => kind.key === key) ?? null
+}
+
+/**
  * The app's controls on the signed-in header, in the order the app wrote them.
  *
  * Two controls sharing an id would draw one of them twice under one key and
@@ -1062,6 +1184,11 @@ export function catchAllOverride(
   options: AppOptions = appOptions
 ): CatchAllPage | null {
   return options.pages?.catchAll ?? null
+}
+
+/** The app's own part of the public footer, or null for the shell's footer alone. */
+export function appFooterSection(options: AppOptions = appOptions) {
+  return options.pages?.footerSection ?? null
 }
 
 /** The app's part of the Pricing page, or null for the plans alone. */

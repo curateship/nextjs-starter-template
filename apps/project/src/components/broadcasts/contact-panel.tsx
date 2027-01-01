@@ -189,6 +189,7 @@ function OpenContact({
       avatar={initialsOf(name, contact.email)}
       title={name || contact.email}
       line={name ? contact.email : null}
+      status={{ label: segmentStatusLabels[contact.status], dot: segmentStatusDotClassName[contact.status] }}
       body={
         <>
           <RecordDetails storageId="crm-subscriber-details">

@@ -34,6 +34,7 @@ import {
   clampSidePanelWidth,
 } from "@/lib/layout/styling-values"
 import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
+import { pageGutter } from "@/lib/layout/shell-gutter"
 import { useWideScreen } from "@/lib/layout/wide-screen"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { cn } from "@/lib/utils"
@@ -149,7 +150,7 @@ export function PanelReopenButton({ side, label }: { side: "left" | "right"; lab
 export function MiddleHeading({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
     <span className="flex min-w-0 shrink items-center gap-2">
-      <PanelReopenButton side="left" label="Show the page" />
+      <PanelReopenButton side="left" label="Show the menu" />
       <span aria-hidden className="ml-1 flex shrink-0 text-muted-foreground [&_svg]:size-4">
         <Icon />
       </span>
@@ -218,10 +219,12 @@ function BareMiddle({ className, ...props }: React.ComponentProps<"div">) {
  * collapse by being dragged shut or by a double-click on blank space, come
  * back from a tab on the middle panel's edge, and their widths are remembered
  * in this browser under `layoutKey`, one of `panelLayoutKey`. The page fills
- * the screen and each panel scrolls on its own. Below 1280px one panel shows
- * at a time, with a pill for each. All three stay mounted and the hidden two
- * are `inert`, so switching keeps each panel's own tab, scroll and loaded
- * lists instead of starting it over.
+ * the screen and each panel scrolls on its own. Under 1280px the left panel
+ * goes behind a pill, and the list and its record stay side by side down to
+ * 1000px, a tablet on its side (Tyler's polish pick, 31 Dec 2026). Under that
+ * one panel shows at a time, with a pill for each. All three stay mounted, so
+ * switching keeps each panel's own tab and loaded lists instead of starting it
+ * over.
  *
  * `place` is not optional: every three-column dashboard goes back to where it
  * was and opens its first row on arrival (`useDashboardPlace`).
@@ -374,32 +377,55 @@ export function ThreePanels({
   }, [wide, fold])
 
   if (!wide) {
+    const views = [
+      { key: "middle", label: middle.label },
+      { key: "left", label: left.label },
+      ...(right ? [{ key: "right", label: right.label }] : []),
+    ]
+    // From 1000px the list and its record are one view, with the left panel behind the other pill.
+    const beside = Boolean(right) && narrowView !== "left"
+    const pills = (shown: typeof views, value: string, className?: string) => (
+      <Tabs value={value} onValueChange={(next) => setNarrowView(next as typeof narrowView)} className={className}>
+        <TabsList>
+          {shown.map((view) => (
+            <TabsTrigger key={view.key} value={view.key}>
+              {view.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    )
     return (
       <ShowLeftPanel.Provider value={showLeft}>
-      <div className="flex min-h-0 flex-1 flex-col gap-2">
-        <Tabs value={narrowView} onValueChange={(value) => setNarrowView(value as typeof narrowView)}>
-          <TabsList>
-            <TabsTrigger value="middle">{middle.label}</TabsTrigger>
-            <TabsTrigger value="left">{left.label}</TabsTrigger>
-            {right ? <TabsTrigger value="right">{right.label}</TabsTrigger> : null}
-          </TabsList>
-        </Tabs>
-        {(["middle", "left", "right"] as const).map((side) => {
-          if (side === "right" && !right) return null
-          const Box = side === "middle" && middle.bare ? BareMiddle : WorkspacePanel
-          return (
-            <Box
-              key={side}
-              className={narrowView === side ? "flex min-w-0 flex-1 flex-col" : "hidden"}
-              inert={narrowView !== side}
-              onClickCapture={side === "middle" ? onMiddleClick : undefined}
-            >
-              {side === "middle" ? middle.content : side === "left" ? left.content : right?.content}
-            </Box>
-          )
-        })}
-        {children}
-      </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          {pills(views, narrowView, right && "min-[1000px]:hidden")}
+          {right ? pills(views.slice(0, 2), beside ? "middle" : "left", "hidden min-[1000px]:flex") : null}
+          <div className="flex min-h-0 flex-1" style={{ gap: pageGutter }}>
+            {(["middle", "left", "right"] as const).map((side) => {
+              if (side === "right" && !right) return null
+              const Box = side === "middle" && middle.bare ? BareMiddle : WorkspacePanel
+              return (
+                <React.Fragment key={side}>
+                  {/* Flat mode takes the panels' own borders, so a line parts them. */}
+                  {side === "right" && beside ? <div aria-hidden className="hidden w-px bg-border min-[1000px]:in-data-[flat=true]:block" /> : null}
+                  <Box
+                    className={cn(
+                      "min-w-0 flex-1 flex-col",
+                      // A hidden panel is out of reach of the keyboard too.
+                      narrowView === side ? "flex" : "hidden",
+                      beside && side !== "left" && "min-[1000px]:flex",
+                      side === "right" && "min-[1000px]:w-80 min-[1000px]:flex-none"
+                    )}
+                    onClickCapture={side === "middle" ? onMiddleClick : undefined}
+                  >
+                    {side === "middle" ? middle.content : side === "left" ? left.content : right?.content}
+                  </Box>
+                </React.Fragment>
+              )
+            })}
+          </div>
+          {children}
+        </div>
       </ShowLeftPanel.Provider>
     )
   }

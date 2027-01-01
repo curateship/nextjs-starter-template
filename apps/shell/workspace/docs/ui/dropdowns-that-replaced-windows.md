@@ -53,6 +53,14 @@ because it is the Workspaces dashboard's form.
   the upper middle of the screen.
 - **What is wrong is said in the app's own red message**, never in the browser's
   bubble.
+- **A window opened from a dropdown keeps the keyboard.** The dropdown stays open
+  behind it with what was typed. Before any key or click, a dropdown takes the
+  keyboard back from the menu row that opened it, and it never takes it back
+  from a window. Until 31 Dec 2026 it did, and the window took it again, without
+  end. A test of Travel's Rename tag, which asks "Join tags?" in a window, found
+  it. It needs a form sent with no key or click since the dropdown opened, so
+  nobody is known to have met it on screen. `dropdown-view.test.tsx` holds the
+  case.
 
 ## A record's panel
 

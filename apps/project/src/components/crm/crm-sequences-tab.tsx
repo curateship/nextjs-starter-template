@@ -188,6 +188,8 @@ export function CrmSequencesTab({
         massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
       />
       <CrmTable
+        name="sequences"
+        listKey={query}
         columns={[
           { key: "name", label: "Sequence", sortable: false, column: "main", className: "min-w-40" },
           { key: "emails", label: "Emails", sortable: false, column: "preview" },
@@ -229,7 +231,7 @@ export function CrmSequencesTab({
               key={sequence.id}
               open={sequence.id === openId}
               label={sequence.name}
-              tick={{ shown: massSelect, ticked: selection.selected.has(sequence.id), onToggle: () => selection.toggle(sequence.id) }}
+              tick={{ shown: massSelect, ticked: selection.selected.has(sequence.id), onToggle: (shift) => selection.toggle(sequence.id, shift ? ids : undefined) }}
               onOpen={() => setOpenRecord(sequence.id)}
               onDelete={() => setDeleteTargets([sequence])}
               onRightClick={(x, y) => setRightClick({ id: sequence.id, x, y })}

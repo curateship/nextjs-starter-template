@@ -324,6 +324,9 @@ export function CrmPeopleList({
       />
 
       <CrmTable<ContactSortColumn | "kind" | "tags" | "opened">
+        name="contacts"
+        listKey={listKey}
+        onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
         columns={columns}
         sort={sort}
         direction={direction}
@@ -370,9 +373,9 @@ export function CrmPeopleList({
               tick={{
                 shown: massSelect,
                 ticked: allMatching || selection.selected.has(contact.id),
-                onToggle: () => {
+                onToggle: (shift) => {
                   setMatchingList(null)
-                  selection.toggle(contact.id)
+                  selection.toggle(contact.id, shift ? visibleIds : undefined)
                 },
               }}
               onOpen={() => onOpen(contact.id)}

@@ -988,7 +988,7 @@ describe("stripe webhooks", () => {
   })
 })
 
-const periodEndSeconds = Math.floor(new Date("2027-01-01").getTime() / 1_000)
+const periodEndSeconds = Math.floor(new Date("2099-01-01").getTime() / 1_000)
 
 /** What Stripe answers after a cancel call, shaped like its real payloads. */
 function stripeAnswer(overrides: Record<string, unknown> = {}) {
@@ -1027,7 +1027,7 @@ async function seedStripeSubscription(
       status: "active",
       interval: "monthly",
       source: "stripe",
-      currentPeriodEnd: new Date("2027-01-01"),
+      currentPeriodEnd: new Date("2099-01-01"),
       cancelAtPeriodEnd: false,
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -1054,7 +1054,7 @@ describe("admin cancels subscriptions", () => {
     )
 
     expect(result.mode).toBe("period_end")
-    expect(result.endsAt).toBe(new Date("2027-01-01").toISOString())
+    expect(result.endsAt).toBe(new Date("2099-01-01").toISOString())
 
     const { entitlements } = await loadEntitlements(user.id, database)
     expect(entitlements.isPaid).toBe(true)
@@ -1159,7 +1159,7 @@ describe("members cancel subscriptions", () => {
       }
     )
 
-    expect(result.endsAt).toBe(new Date("2027-01-01").toISOString())
+    expect(result.endsAt).toBe(new Date("2099-01-01").toISOString())
     const [answer] = await database
       .select()
       .from(customShellCancellations)
@@ -1221,7 +1221,7 @@ describe("members cancel subscriptions", () => {
       )
     ).resolves.toEqual({
       mode: "period_end",
-      endsAt: new Date("2027-01-01").toISOString(),
+      endsAt: new Date("2099-01-01").toISOString(),
     })
 
     expect((await loadEntitlements(user.id, database)).entitlements.cancelAtPeriodEnd).toBe(true)
@@ -1648,7 +1648,7 @@ describe("billing history", () => {
     // Midday, not midnight: the sentence names the day in the reader's own
     // timezone, so a moment on the stroke of midnight UTC would read as the day
     // before for anyone west of Greenwich, this machine included.
-    const endsAt = new Date(2027, 0, 1, 12)
+    const endsAt = new Date(2099, 0, 1, 12)
     await cancelSubscriptionByAdmin(user.id, "period_end", database, {
       ...neverCallsStripe,
       stopRenewal: async () =>
@@ -1663,7 +1663,7 @@ describe("billing history", () => {
     expect(afterCancel.kind).toBe("cancel_scheduled")
     expect(afterCancel.source).toBe("admin")
     expect(describeSubscriptionEvent(afterCancel)).toBe(
-      "An admin set Pro to end on Jan 1, 2027, with no renewal."
+      "An admin set Pro to end on Jan 1, 2099, with no renewal."
     )
 
     // Stripe's own event for the same cancel arrives afterwards and finds the
@@ -1681,7 +1681,7 @@ describe("billing history", () => {
     const plan = await getPlanBySlug("pro", database)
 
     // Midday for the same reason the cancel test uses it.
-    await grantManualPlan(user.id, plan!.id, new Date(2027, 2, 1, 12), database)
+    await grantManualPlan(user.id, plan!.id, new Date(2099, 2, 1, 12), database)
     await grantManualPlan(user.id, null, null, database)
     // Removing a grant that was never there changed nothing, so it says nothing.
     await grantManualPlan(user.id, null, null, database)
@@ -1693,7 +1693,7 @@ describe("billing history", () => {
     ])
     expect(history.every((row) => row.source === "admin")).toBe(true)
     expect(describeSubscriptionEvent(history[1])).toBe(
-      "An admin granted Pro until Mar 1, 2027."
+      "An admin granted Pro until Mar 1, 2099."
     )
   })
 

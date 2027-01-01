@@ -18,7 +18,7 @@ vi.mock("@/lib/toast/error-toast", () => ({
   dismissErrorToast: vi.fn(),
 }))
 
-const { useAutoSave } = await import("@/lib/hooks/use-auto-save")
+const { useAutoSave, useFormAutoSave } = await import("@/lib/hooks/use-auto-save")
 
 type Draft = { name: string; body: string }
 
@@ -187,5 +187,109 @@ describe("useAutoSave", () => {
     expect(showErrorToast).toHaveBeenCalledWith("Could not save.")
     expect(seen.isSaved()).toBe(false)
     act(() => root.unmount())
+  })
+})
+
+describe("useFormAutoSave", () => {
+  let root: Root
+  let form: ReturnType<typeof useFormAutoSave<string>>
+  const save = vi.fn<(value: string) => Promise<unknown>>()
+
+  function Record({ text, ready = true }: { text: string; ready?: boolean }) {
+    const result = useFormAutoSave({ value: text, ready, save, describeError: () => "Could not save." })
+    React.useEffect(() => {
+      form = result
+    })
+    return null
+  }
+  const show = (text: string, ready?: boolean) => act(() => root.render(<Record text={text} ready={ready} />))
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+  beforeEach(() => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    vi.useFakeTimers()
+    showErrorToast.mockClear()
+    save.mockReset().mockResolvedValue(undefined)
+    root = createRoot(document.createElement("div"))
+    show("Joe's")
+  })
+  afterEach(() => {
+    act(() => root.unmount())
+    vi.useRealTimers()
+  })
+
+  it("saves two quick changes once, and says how it stands", async () => {
+    show("Joe's D")
+    await pass(300)
+    show("Joe's Diner")
+    expect(form.state).toBe("waiting")
+    await pass(700)
+    expect(save.mock.calls).toEqual([["Joe's Diner"]])
+    expect(form.state).toBe("saved")
+  })
+
+  it("sends what was typed when the browser tab is hidden, as it is before it is shut", async () => {
+    show("Last words")
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+    document.dispatchEvent(new Event("visibilitychange"))
+    await pass(0)
+    hidden.mockRestore()
+    expect(save.mock.calls).toEqual([["Last words"]])
+  })
+
+  it("sends what was typed when another record opens", async () => {
+    show("Last words")
+    act(() => root.render(<Record key="another" text="Another" />))
+    await pass(0)
+    expect(save.mock.calls).toEqual([["Last words"]])
+  })
+
+  it("sends the old words again when they are put back while a save is on its way", async () => {
+    let land = () => {}
+    save.mockImplementationOnce(() => new Promise<void>((resolve) => (land = resolve)))
+    show("Joe's!")
+    await pass(700)
+    show("Joe's")
+    await act(async () => land())
+    await pass(700)
+    expect(save.mock.calls).toEqual([["Joe's!"], ["Joe's"]])
+    expect(form.state).toBe("saved")
+  })
+
+  it("says Saved again when a change is undone before it was sent", async () => {
+    show("Joe's!")
+    show("Joe's")
+    await pass(700)
+    expect(save).not.toHaveBeenCalled()
+    expect(form.state).toBe("saved")
+  })
+
+  it("holds a value the server would refuse, sends it once it is put right, and says so when it is closed instead", async () => {
+    show("Joe's 11", false)
+    await pass(700)
+    expect(save).not.toHaveBeenCalled()
+    expect(await form.flush()).toBe(false)
+    show("Joe's 11", true)
+    await pass(700)
+    expect(save.mock.calls).toEqual([["Joe's 11"]])
+
+    show("Joe's 12", false)
+    act(() => root.unmount())
+    await pass(0)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(showErrorToast).toHaveBeenCalledOnce()
+    root = createRoot(document.createElement("div"))
+  })
+
+  it("keeps what was typed when the connection drops, and sends it with the next change", async () => {
+    save.mockRejectedValueOnce(new Error("offline"))
+    show("One")
+    await pass(700)
+    expect(form.state).toBe("failed")
+    expect(showErrorToast).toHaveBeenCalledWith("Could not save.")
+    show("One, two")
+    await pass(700)
+    expect(save).toHaveBeenLastCalledWith("One, two")
+    expect(form.state).toBe("saved")
   })
 })

@@ -67,3 +67,17 @@ export function useWideScreen() {
 
   return wide
 }
+
+/**
+ * Whether a three-panel dashboard has its list and the open record on screen
+ * together right now. On a wide window it always does. Under 1280px it does
+ * from 1000px, where `ThreePanels` stands the two side by side
+ * (`min-[1000px]` in `src/components/shared/three-panels.tsx`), and under that
+ * one panel shows at a time.
+ *
+ * For a click to ask, never for drawing: it measures the window as it is, so
+ * the server has no answer to it.
+ */
+export function recordShowsBesideList() {
+  return window.matchMedia("(min-width: 1000px)").matches
+}

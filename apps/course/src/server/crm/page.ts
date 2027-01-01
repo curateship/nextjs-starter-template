@@ -230,7 +230,13 @@ export async function getCrmBlockFigures(
     database
       .select({ total: count() })
       .from(customShellBroadcasts)
-      .where(eq(customShellBroadcasts.workspaceId, workspaceId)),
+      .where(
+        and(
+          eq(customShellBroadcasts.workspaceId, workspaceId),
+          // An app's own emails are not the CRM's, so its count leaves them out.
+          isNull(customShellBroadcasts.appArea)
+        )
+      ),
   ])
 
   // Each lead's newest conversation, which pressing the row opens.

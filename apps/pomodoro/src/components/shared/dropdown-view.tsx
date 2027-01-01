@@ -131,6 +131,19 @@ export function DropdownAt({
   /** The mouse went down on the button after the dropdown opened. */
   const pressedRef = React.useRef(false)
   const leftByMouseRef = React.useRef(false)
+  /** A key or the mouse was used since it opened. */
+  const usedRef = React.useRef(false)
+  React.useEffect(() => {
+    const onUse = () => {
+      usedRef.current = true
+    }
+    document.addEventListener("pointerdown", onUse, true)
+    document.addEventListener("keydown", onUse, true)
+    return () => {
+      document.removeEventListener("pointerdown", onUse, true)
+      document.removeEventListener("keydown", onUse, true)
+    }
+  }, [])
 
   // A second click on the button that opened it closes it, as it does on any
   // dropdown. The button's own click is held back, or it would open it again.
@@ -187,6 +200,19 @@ export function DropdownAt({
             // as it closes. It belongs in here.
             if (!pressedRef.current)
               (typingInRef.current?.isConnected ? typingInRef.current : boxRef.current)?.focus()
+            return
+          }
+          // Nobody has touched anything yet, so the keyboard was moved by the box
+          // this one took over from, which hands it back to its line as it
+          // closes. Shutting here would throw the question away unread.
+          if (!usedRef.current && event.type === "dismissableLayer.focusOutside") {
+            event.preventDefault()
+            // A window opened from in here holds the keyboard itself. Taking it
+            // back would have the two hand it to each other without end.
+            const inWindow =
+              event.target instanceof Element &&
+              event.target.closest("[data-slot=dialog-content], [data-slot=sheet-content]")
+            if (!inWindow) boxRef.current?.focus()
             return
           }
           keepOpenForInnerBoxes(event)

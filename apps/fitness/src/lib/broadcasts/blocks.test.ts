@@ -4,7 +4,9 @@ import {
   createBroadcastBlock,
   describeAudienceFilter,
   parseAudienceFilter,
+  parseStoredBlocks,
   placeBlockInRichText,
+  type AppEmailBlockEntry,
   type BroadcastBlock,
 } from "@/lib/broadcasts/blocks"
 
@@ -117,5 +119,34 @@ describe("placeBlockInRichText", () => {
   it("changes nothing for a block that is gone", () => {
     const blocks = [text("<p>one</p>")]
     expect(placeBlockInRichText(blocks, "missing", "button", { before: "", after: "" })).toBe(blocks)
+  })
+
+  it("puts one of the app's own blocks there, a fresh copy of what its entry holds", () => {
+    const entry: AppEmailBlockEntry = {
+      key: "just-opened",
+      label: "Just opened",
+      icon: () => null,
+      group: "From the site",
+      appKind: "places",
+      content: { status: ["open"] },
+    }
+    const source = text("<p>one</p>")
+    const next = placeBlockInRichText([source], source.id, entry, { before: "<p>one</p>", after: "" })
+    expect(next[1]).toMatchObject({ kind: "app", appKind: "places", content: { status: ["open"] } })
+    expect(next[1].content).not.toBe(entry.content)
+  })
+})
+
+describe("an app's own block in storage", () => {
+  const block = { id: "a1", kind: "app", appKind: "long-gone", content: { words: "kept" } }
+
+  it("is kept whether or not the app still has its kind", () => {
+    expect(parseStoredBlocks([block])).toEqual([block])
+  })
+
+  it("is refused without a plain key, or with content that isn't an object or is far too big", () => {
+    expect(parseStoredBlocks([{ ...block, appKind: "Not A Key" }])).toEqual([])
+    expect(parseStoredBlocks([{ ...block, content: ["a"] }])).toEqual([])
+    expect(parseStoredBlocks([{ ...block, content: { words: "x".repeat(200_001) } }])).toEqual([])
   })
 })

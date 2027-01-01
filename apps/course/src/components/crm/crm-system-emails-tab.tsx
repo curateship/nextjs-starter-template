@@ -84,6 +84,7 @@ export function CrmSystemEmailsTab({
         massSelect={null}
       />
         <CrmTable<Column>
+          name="system-emails"
           columns={columns}
           sort={"name" as Column}
           direction="asc"

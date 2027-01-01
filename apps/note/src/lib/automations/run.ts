@@ -40,6 +40,16 @@ export type AutomationRunStepStatus = "completed" | "failed" | "rejected"
 
 export type AutomationApprovalDecision = "approved" | "rejected" | "timed_out"
 
+/** A run's dot, in the list and on the record: blue going, amber waiting on you, green done, red failed, grey stopped. */
+export const automationRunDot: Record<AutomationRunStatus, string> = {
+  active: "bg-blue-500",
+  waiting_approval: "bg-amber-500",
+  completed: "bg-emerald-500",
+  failed: "bg-red-500",
+  rejected: "bg-muted-foreground/40",
+  canceled: "bg-muted-foreground/40",
+}
+
 /**
  * What the badge says. A rejected run reads differently depending on *why* it
  * was rejected, so the label takes the decision too — "Rejected" when a person

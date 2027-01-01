@@ -8,149 +8,172 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 /** Same rhythm as every other auto-save in this app. */
 const SAVE_DEBOUNCE_MS = 700
 
+/** How a draft that saves itself stands. "waiting" is typed and not sent yet. */
+export type SaveState = "saved" | "waiting" | "saving" | "failed" | { blocked: string }
+
+type SaveOptions<T> = {
+  /** May answer `false` to say it refused without failing. The draft then stays unsaved. */
+  save: (value: T) => Promise<unknown>
+  describeError: (error: unknown) => string
+  /** Stops a save before it starts, for a draft that cannot be saved yet, and says why. */
+  blockedReason?: (value: T) => string | null
+  delay?: number
+}
+
 /**
- * A draft that saves itself 700ms after the last change, for the email editor
- * and the automation editor.
+ * The one way anything typed here saves itself: a whole value, 700ms after the
+ * last change. `useAutoSave` and `useFormAutoSave` are its two shapes.
  *
- * - Saves run one at a time, in the order they were made, so rapid edits land
- *   in order. A version counter means only the newest save's answer moves the
- *   header: an older save finishing late cannot say "Saved" over a newer one.
- * - `save` may answer `false` to say it refused without failing. The draft then
- *   stays unsaved and the header goes quiet.
- * - `blockedReason` stops a save before it starts and says why in the header,
- *   for a draft that cannot be saved yet.
- * - Leaving mid-wait sends the last change rather than dropping it.
- * - The state goes in the sticky header as it is, "idle" included, and "Saved"
- *   clears itself after two seconds.
- *
- * `save`, `describeError` and `blockedReason` may be written inline: the latest
- * ones are always used.
+ * - **One save at a time**, each sending the value as it stands when its turn
+ *   comes, so an older save can never land after a newer one.
+ * - **A change made during a save** is sent after it, even one that only puts
+ *   the old words back.
+ * - **Closing the record sends the last change** rather than dropping it, and
+ *   so does hiding the browser tab, which is often a tab about to be shut.
+ *   When something typed can't be saved, closing says so.
+ * - **A refused or failed save keeps what was typed**, and the next change, or
+ *   closing, tries again.
  */
-export function useAutoSave<T>(
-  initial: T,
-  {
-    save,
-    describeError,
-    blockedReason,
-  }: {
-    save: (value: T) => Promise<unknown>
-    describeError: (error: unknown) => string
-    blockedReason?: (value: T) => string | null
-  }
-) {
-  const { reportSaveStatus } = useShellRuntime()
-  const [value, setValue] = React.useState(initial)
-  const [saveStatus, setSaveStatus] = React.useState<SaveStatus>("idle")
-
-  const latestRef = React.useRef(initial)
-  const lastSavedRef = React.useRef(JSON.stringify(initial))
-  const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  const saveQueueRef = React.useRef(Promise.resolve())
-  const saveVersionRef = React.useRef(0)
-  // Read inside the flush-on-unmount effect, which must not re-run — and so
-  // must not depend on — functions that change on every render.
-  const options = React.useRef({ save, describeError, blockedReason })
+function useSaver<T>(initial: T, given: SaveOptions<T>, onState: (state: SaveState) => void) {
+  const latest = React.useRef(initial)
+  const savedText = React.useRef(JSON.stringify(initial))
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const queue = React.useRef<Promise<unknown>>(Promise.resolve())
+  const again = React.useRef<() => void>(() => undefined)
+  // The newest ones are always used, so callers may write them inline.
+  const options = React.useRef(given)
+  const told = React.useRef(onState)
   useEffectBeforePaint(() => {
-    options.current = { save, describeError, blockedReason }
+    options.current = given
+    told.current = onState
   })
-
-  const saveNow = React.useCallback(async () => {
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current)
-      saveTimerRef.current = null
-    }
-    const snapshot = latestRef.current
-    const serialized = JSON.stringify(snapshot)
-    if (serialized === lastSavedRef.current) return true
-    const blocked = options.current.blockedReason?.(snapshot)
-    if (blocked) {
-      setSaveStatus({ blocked })
-      return false
-    }
-
-    const version = saveVersionRef.current + 1
-    saveVersionRef.current = version
-    setSaveStatus("saving")
-
-    const pending = saveQueueRef.current
-      .catch(() => undefined)
-      .then(() => options.current.save(snapshot))
-    saveQueueRef.current = pending.then(
-      () => undefined,
-      () => undefined
-    )
-
-    try {
-      const saved = await pending
-      if (saved === false) {
-        if (version === saveVersionRef.current) setSaveStatus("idle")
-        return false
-      }
-      lastSavedRef.current = serialized
-      if (version === saveVersionRef.current) setSaveStatus("saved")
-      return true
-    } catch (error) {
-      if (version === saveVersionRef.current) {
-        setSaveStatus("idle")
-        showErrorToast(options.current.describeError(error))
-      }
-      return false
-    }
+  const state = React.useRef<SaveState>("saved")
+  const report = React.useCallback((next: SaveState) => {
+    state.current = next
+    told.current(next)
   }, [])
 
+  const isSaved = React.useCallback(() => JSON.stringify(latest.current) === savedText.current, [])
+
+  const send = React.useCallback((closing = false): Promise<boolean> => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    const run = queue.current.then(async () => {
+      const value = latest.current
+      const text = JSON.stringify(value)
+      if (text === savedText.current) {
+        // Typed and put back before it was sent.
+        if (state.current !== "saved") report("saved")
+        return true
+      }
+      const blocked = options.current.blockedReason?.(value)
+      if (blocked) {
+        report({ blocked })
+        if (closing) {
+          showErrorToast("Your last changes there were not saved, because one field held something that could not be.")
+        }
+        return false
+      }
+      report("saving")
+      try {
+        if ((await options.current.save(value)) === false) {
+          report("failed")
+          return false
+        }
+      } catch (error) {
+        report("failed")
+        showErrorToast(options.current.describeError(error))
+        return false
+      }
+      savedText.current = text
+      if (JSON.stringify(latest.current) === text) report("saved")
+      else {
+        report("waiting")
+        // Put back to what was saved before this save landed: nothing else would send it.
+        timer.current ??= setTimeout(() => again.current(), options.current.delay ?? SAVE_DEBOUNCE_MS)
+      }
+      return true
+    })
+    queue.current = run
+    return run
+  }, [report])
+  useEffectBeforePaint(() => {
+    again.current = () => void send()
+  }, [send])
+
+  /** The draft changed: it is sent once the typing stops. */
   const change = React.useCallback(
-    (updater: (current: T) => T) => {
-      // Worked out eagerly from the ref rather than inside a functional
-      // setState: the ref has to move synchronously, because the save snapshot
-      // reads it, and a setState updater must stay pure — React may run it
-      // twice.
-      const next = updater(latestRef.current)
-      latestRef.current = next
-      setValue(next)
-      dismissErrorToast()
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-      saveTimerRef.current = setTimeout(() => {
-        saveTimerRef.current = null
-        void saveNow()
-      }, SAVE_DEBOUNCE_MS)
+    (next: T) => {
+      latest.current = next
+      if (timer.current) clearTimeout(timer.current)
+      report("waiting")
+      timer.current = setTimeout(() => {
+        timer.current = null
+        void send()
+      }, options.current.delay ?? SAVE_DEBOUNCE_MS)
     },
-    [saveNow]
+    [report, send]
   )
 
   /** Takes a value the server already holds, throwing away the draft. */
   const reset = React.useCallback((next: T) => {
-    latestRef.current = next
-    lastSavedRef.current = JSON.stringify(next)
-    setValue(next)
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    latest.current = next
+    savedText.current = JSON.stringify(next)
   }, [])
 
-  /** The draft as it stands this instant, for event handlers. */
-  const latest = React.useCallback(() => latestRef.current, [])
-
-  /** True once everything on screen has been saved. */
-  const isSaved = React.useCallback(
-    () => JSON.stringify(latestRef.current) === lastSavedRef.current,
-    []
-  )
-
-  // Flush a pending edit if the editor goes away mid-wait, so navigating off
-  // cannot drop the last thing that was typed. Fire-and-forget: the editor is
-  // going away.
   React.useEffect(() => {
-    return () => {
-      if (!saveTimerRef.current) return
-      clearTimeout(saveTimerRef.current)
-      saveTimerRef.current = null
-      const snapshot = latestRef.current
-      if (JSON.stringify(snapshot) === lastSavedRef.current) return
-      if (options.current.blockedReason?.(snapshot)) return
-      // Behind any save still on its way, so an older one cannot land last.
-      const save = options.current.save
-      void saveQueueRef.current
-        .then(() => save(snapshot))
-        .catch(() => undefined)
+    const hiding = () => {
+      if (document.visibilityState === "hidden") void send()
     }
-  }, [])
+    document.addEventListener("visibilitychange", hiding)
+    return () => {
+      document.removeEventListener("visibilitychange", hiding)
+      void send(true)
+    }
+  }, [send])
+
+  return { latest, isSaved, send, change, reset }
+}
+
+/**
+ * A draft that saves itself (`useSaver`) and says so in the sticky header, for
+ * the email editor and the automation editor. "Saved" clears itself after two
+ * seconds.
+ */
+export function useAutoSave<T>(initial: T, options: SaveOptions<T>) {
+  const { reportSaveStatus } = useShellRuntime()
+  const [value, setValue] = React.useState(initial)
+  const [saveStatus, setSaveStatus] = React.useState<SaveStatus>("idle")
+  const saver = useSaver(initial, options, (state) => {
+    // The header says nothing of a change until it is on its way.
+    if (state !== "waiting") setSaveStatus(state === "failed" ? "idle" : state)
+  })
+  const { latest: latestRef, send, change: changed, reset: resetSaver, isSaved } = saver
+
+  const change = React.useCallback(
+    (updater: (current: T) => T) => {
+      // Worked out eagerly from the ref rather than inside a functional
+      // setState: the ref has to move synchronously, because the save reads
+      // it, and a setState updater must stay pure — React may run it twice.
+      const next = updater(latestRef.current)
+      setValue(next)
+      dismissErrorToast()
+      changed(next)
+    },
+    [changed, latestRef]
+  )
+  const saveNow = React.useCallback(() => send(), [send])
+  const reset = React.useCallback(
+    (next: T) => {
+      resetSaver(next)
+      setValue(next)
+    },
+    [resetSaver]
+  )
+  /** The draft as it stands this instant, for event handlers. */
+  const latest = React.useCallback(() => latestRef.current, [latestRef])
 
   React.useEffect(() => {
     if (saveStatus !== "saved") return
@@ -169,4 +192,47 @@ export function useAutoSave<T>(
   }, [reportSaveStatus])
 
   return { value, latest, change, saveNow, reset, isSaved }
+}
+
+/**
+ * An open record that saves itself (`useSaver`) while it is typed in. The
+ * record keeps its own fields and hands over the whole `value` on each render;
+ * the first one is the record as it opened, already saved, so key the form by
+ * the record's id. `state` is for Details' Changes line (`PropertySaveRow`).
+ */
+export function useFormAutoSave<T>({
+  value,
+  ready,
+  ...options
+}: Omit<SaveOptions<T>, "blockedReason"> & {
+  value: T
+  /** False while a field holds something the server would refuse. */
+  ready: boolean
+}): {
+  state: SaveState
+  /**
+   * Saves what was typed now, before something that must come after it, such
+   * as a post's Update. Answers false when something typed is still not saved.
+   */
+  flush: () => Promise<boolean>
+} {
+  const [state, setState] = React.useState<SaveState>("saved")
+  const { send, change, isSaved } = useSaver(
+    value,
+    { ...options, blockedReason: () => (ready ? null : "Not saved yet") },
+    setState
+  )
+  // A field put right can be all that changed, and what waited for it goes then.
+  const text = `${ready} ${JSON.stringify(value)}`
+  const seen = React.useRef(text)
+  useEffectBeforePaint(() => {
+    if (seen.current === text) return
+    seen.current = text
+    change(value)
+  })
+  const flush = React.useCallback(async () => {
+    await send()
+    return isSaved()
+  }, [send, isSaved])
+  return { state, flush }
 }

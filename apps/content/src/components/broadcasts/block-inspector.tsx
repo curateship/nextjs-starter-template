@@ -20,10 +20,8 @@ import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import {
-  BROADCAST_BLOCK_META,
-  type BroadcastBlock,
-} from "@/lib/broadcasts/blocks"
+import { emailBlockName } from "@/lib/broadcasts/block-name"
+import type { BroadcastBlock } from "@/lib/broadcasts/blocks"
 import { cn } from "@/lib/utils"
 
 type ContentChange = (field: string, value: unknown) => void
@@ -563,7 +561,7 @@ export function BlockInspector({
         // No icon for a block: its name says what it is (Tyler, 14 Dec 2026:
         // "remove all the cards and spacing and email").
         icon={block ? undefined : <SettingsIcon className="size-4" />}
-        title={block ? BROADCAST_BLOCK_META[block.kind].name : "Email settings"}
+        title={block ? emailBlockName(block) : "Email settings"}
         action={
           block ? (
             <DisabledReason
@@ -602,7 +600,7 @@ export function BlockInspector({
           {block && editingDefault ? (
             <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               This block is not in the email. What you change here is how every
-              new {BROADCAST_BLOCK_META[block.kind].name} block starts out. Use
+              new {emailBlockName(block)} block starts out. Use
               the plus in the left panel to put one in.
             </p>
           ) : null}
@@ -644,7 +642,10 @@ export function BlockInspector({
               onContentChange={onContentChange}
               disabled={disabled}
             />
-          ) : (
+          ) : block.kind === "app" ? // The app draws this whole box itself (`app-email-block.tsx`). This one is
+          // what shows while that loads, and all there is of a block the app
+          // no longer has: its name and the bin.
+          null : (
             <FooterFields
               block={block}
               onContentChange={onContentChange}

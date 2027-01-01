@@ -26,6 +26,7 @@ export function OutboxTable({
 }) {
   return (
     <CrmTable
+      name="outbox"
       columns={[
         { key: "to", label: "To", sortable: false, column: "main", className: "min-w-40" },
         { key: "subject", label: "Subject", sortable: false, column: "preview", className: "min-w-56" },

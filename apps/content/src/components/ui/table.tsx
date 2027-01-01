@@ -43,6 +43,8 @@ type TableRowProps = React.ComponentProps<"tr"> & {
    * has something to give focus back to when it closes.
    */
   rowAction?: () => void
+  /** The same with Shift held, for a list whose rows are being ticked. Without it Shift does nothing. */
+  rowShiftAction?: () => void
 }
 
 /**
@@ -179,13 +181,15 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   )
 }
 
-function TableRow({ className, rowAction, onClick, ...props }: TableRowProps) {
+function TableRow({ className, rowAction, rowShiftAction, onClick, ...props }: TableRowProps) {
   function handleClick(event: React.MouseEvent<HTMLTableRowElement>) {
     onClick?.(event)
     if (!rowAction || event.defaultPrevented) return
     // A held modifier means "open this somewhere else", which a row is not a
     // link and cannot do. Doing nothing beats doing the wrong thing.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const action = event.shiftKey ? rowShiftAction : rowAction
+    if (!action) return
     if (!(event.target instanceof Element)) return
     // A click in a dropdown opened from one of the row's cells reaches here
     // through React though the dropdown is drawn elsewhere on the page.
@@ -219,7 +223,7 @@ function TableRow({ className, rowAction, onClick, ...props }: TableRowProps) {
     // table scrolled sideways yanks it back to the left on every click. The row
     // was just clicked, so it is already where the reader can see it.
     event.currentTarget.focus({ preventScroll: true })
-    rowAction()
+    action()
   }
 
   return (

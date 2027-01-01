@@ -6,7 +6,6 @@ import {
   EyeOffIcon,
   HourglassIcon,
   HandshakeIcon,
-  LayoutDashboardIcon,
   PlusIcon,
   UsersIcon,
 } from "lucide-react"
@@ -17,11 +16,10 @@ import {
   useBlockMenu,
 } from "@/components/shared/notes/block-card"
 import { DOT } from "@/components/crm/crm-table"
-import { DashboardsRows } from "@/components/shared/notes/dashboards-rows"
 import { SideRows } from "@/components/shared/notes/side-rows"
+import { dashboardsBlock } from "@/components/shared/three-panel/dashboards-block"
 import {
   blockNode,
-  keepOnPage,
   type AppBlock,
 } from "@/components/shared/notes/note-block-nodes"
 import { Button } from "@/components/ui/button"
@@ -35,9 +33,8 @@ import type { CrmBlockFigures } from "@/lib/api/crm/page"
 import { CRM_STAGE_LABELS, CRM_STAGES, type CrmStage } from "@/lib/crm/crm"
 import { CRM_SECTIONS_NODE } from "@/lib/crm/crm-page"
 import { SYSTEM_EMAIL_KINDS } from "@/lib/system-emails/kinds"
-import { CRM_TAB_LABELS, CRM_TABS, type CrmTab } from "@/lib/crm/crm-search"
+import { CRM_TABS, type CrmTab } from "@/lib/crm/crm-search"
 import { formatDate } from "@/lib/format/format-time"
-import { orderSections } from "@/lib/layout/styling-values"
 import { plural } from "@/lib/format/plural"
 
 /**
@@ -49,17 +46,6 @@ import { plural } from "@/lib/format/plural"
 
 export type CrmBlocks = {
   figures: CrmBlockFigures | null
-  /** The section the middle shows, and picking another, for the Dashboards block. */
-  section: CrmTab
-  onPickSection: (section: CrmTab) => void
-  /** Sections left out of the Dashboards block, and changing them from its ⋮. */
-  hiddenSections: readonly CrmTab[]
-  onHiddenSectionsChange: (hidden: CrmTab[]) => void
-  /** The sections' saved order, dragged in the block's ⋮, as Admin's. */
-  sectionOrder?: readonly string[]
-  onSectionOrderChange?: (order: string[]) => void
-  /** How many widgets Overview shows; null while the layout is read. */
-  widgetCount: number | null
   /** The address the inbox is narrowed to, lowered, or "". */
   activeAddress: string
   onAddress: (address: string) => void
@@ -151,7 +137,7 @@ function Reading() {
 }
 
 /** Each section's count in the Dashboards block, from the figures; Overview counts its widgets. */
-const SECTION_COUNT: Record<Exclude<CrmTab, "overview">, (figures: CrmBlockFigures) => number> = {
+export const CRM_SECTION_COUNT: Record<Exclude<CrmTab, "overview">, (figures: CrmBlockFigures) => number> = {
   inbox: (figures) => figures.openCount,
   leads: (figures) => figures.leadCount,
   subscribers: (figures) => figures.subscriberCount,
@@ -165,62 +151,7 @@ const SECTION_COUNT: Record<Exclude<CrmTab, "overview">, (figures: CrmBlockFigur
  * The sections the Dashboards block lists. Leads is not one: it has a card of
  * its own, the Leads block, whose first row opens it (9 Nov 2026).
  */
-const DASHBOARD_TABS = CRM_TABS.filter((section) => section !== "leads")
-
-/**
- * Dashboards: Overview, Inbox, People and Broadcasts, the one showing picked
- * (Tyler, 8 Nov 2026: "We need to get the CRM dashboard up to date with the
- * new admin dashboard"), as the Admin page's. Inbox counts open
- * conversations, People everybody once, Broadcasts every newsletter. Also
- * drawn on its own while the page is read.
- */
-export function CrmSectionsBlock() {
-  const blocks = useCrmBlocks()
-  // Show and hide from the block's ⋮, as the Admin Dashboards block's
-  // (Tyler, 9 Nov 2026: "apply all the design pattern we did for dashboard
-  // to crm"): an eye on each section but Overview, the menu staying open,
-  // and the section showing keeping its row until another is picked.
-  const hidden = blocks?.hiddenSections ?? []
-  const changeHidden = blocks?.onHiddenSectionsChange
-  // In the order saved, dragged in the ⋮, as Admin's. Overview stays first.
-  const ordered = orderSections(DASHBOARD_TABS, blocks?.sectionOrder)
-  useBlockMenu(
-    changeHidden
-      ? ordered.filter((section) => section !== "overview").map((section) => {
-          const isHidden = hidden.includes(section)
-          return {
-            label: CRM_TAB_LABELS[section],
-            ariaLabel: `${isHidden ? "Show" : "Hide"} ${CRM_TAB_LABELS[section]}`,
-            muted: isHidden,
-            keepOpen: true,
-            end: isHidden ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />,
-            sortKey: section,
-            onSelect: () =>
-              changeHidden(isHidden ? hidden.filter((other) => other !== section) : [...hidden, section]),
-          }
-        })
-      : undefined,
-    blocks?.onSectionOrderChange
-  )
-  if (!blocks) return <NotHere />
-  const { figures } = blocks
-  return (
-    <DashboardsRows
-      current={blocks.section}
-      onPick={blocks.onPickSection}
-      sections={ordered.filter((section) => section === blocks.section || !hidden.includes(section)).map((section) => ({
-        key: section,
-        label: CRM_TAB_LABELS[section],
-        value:
-          section === "overview"
-            ? blocks.widgetCount?.toLocaleString()
-            : figures
-              ? SECTION_COUNT[section](figures).toLocaleString()
-              : undefined,
-      }))}
-    />
-  )
-}
+export const CRM_DASHBOARD_TABS = CRM_TABS.filter((section) => section !== "leads")
 
 /**
  * Follow up today: leads whose chase date has come, soonest first, the note
@@ -388,14 +319,6 @@ function StagesBlock() {
   )
 }
 
-const SectionsBlockView = blockView({
-  kind: "crm-sections",
-  title: "Dashboards",
-  icon: <LayoutDashboardIcon />,
-  Draw: CrmSectionsBlock,
-  fixed: true,
-})
-
 const FollowUpsBlockView = blockView({
   kind: "crm-follow-ups",
   title: "Follow up today",
@@ -432,14 +355,7 @@ const StagesBlockView = blockView({
  * with.
  */
 export const CRM_APP_BLOCKS: readonly AppBlock[] = [
-  {
-    key: "crmSections",
-    label: "Dashboards",
-    icon: LayoutDashboardIcon,
-    node: CRM_SECTIONS_NODE,
-    extension: keepOnPage(blockNode(CRM_SECTIONS_NODE, {}, SectionsBlockView)),
-    offered: false,
-  },
+  dashboardsBlock({ key: "crmSections", node: CRM_SECTIONS_NODE, kind: "crm-sections" }),
   {
     key: "crmFollowUps",
     label: "Follow up today",

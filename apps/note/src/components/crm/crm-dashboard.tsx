@@ -5,6 +5,7 @@ import { HandshakeIcon, InboxIcon, MailCheckIcon, MegaphoneIcon, UsersIcon, type
 import { CrmBroadcastsTab } from "@/components/crm/crm-broadcasts-tab"
 import { BroadcastListTabs, CrmSequencesTab } from "@/components/crm/crm-sequences-tab"
 import { CrmSegmentActionsContext, useCrmFrame, type CrmSegmentActions } from "@/components/crm/crm-frame"
+import { CRM_DASHBOARD_TABS, CRM_SECTION_COUNT } from "@/components/crm/crm-blocks"
 import { CrmPagePanel } from "@/components/crm/crm-page-panel"
 import { askForNewSegment, CrmPeopleTab } from "@/components/crm/crm-people-tab"
 import { CrmSystemEmailsTab } from "@/components/crm/crm-system-emails-tab"
@@ -12,6 +13,7 @@ import { CrmLeadsTab } from "@/components/crm/crm-leads-tab"
 import { CrmWorkspace } from "@/components/crm/crm-workspace"
 import type { InboxFilters } from "@/components/crm/inbox-list-panel"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
+import type { DashboardsBlockRows } from "@/components/shared/three-panel/dashboards-block"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
 import { useWidgetLayout } from "@/components/shared/widgets/use-widget-layout"
@@ -40,7 +42,6 @@ import type { BroadcastBlockDefaults } from "@/lib/broadcasts/blocks"
 import { CRM_DEFAULT_INBOX_SORT, CRM_STAGES, type CrmStage } from "@/lib/crm/crm"
 import {
   CRM_TAB_LABELS,
-  CRM_TABS,
   crmTabOf,
   crmTabSearch,
   type CrmSearch,
@@ -105,7 +106,7 @@ const CRM_PAGE_READ = "crm-page"
  * any CRM widgets so lets leave it empty for now").
  *
  * - **Left:** the site's page of blocks. Its fixed Dashboards block picks
- *   the section: Overview, Inbox, People or Broadcasts. Its ⋮ holds General,
+ *   the section: Overview, Inbox, People or Broadcasts. Its ⋮ holds Settings,
  *   Emails, System emails and Widgets.
  * - **Middle:** one header (the section's icon and name, then its own
  *   toolbar), a pill row, and a table of one shape (`CrmTable`). Overview
@@ -151,7 +152,8 @@ export function CrmDashboard({
     onLoad: (read) => setFigures(read.figures),
   })
   const crmPage = pageRead.data?.page ?? null
-  const setCrmPage = (page: StoredPage) => pageRead.setData((current) => (current ? { ...current, page } : current))
+  const setCrmPage = (change: Partial<StoredPage>) =>
+    pageRead.setData((current) => (current ? { ...current, page: { ...current.page, ...change } } : current))
   // Each fresh read of the section reads the figures again too, so a count
   // on the left never disagrees with the list beside it. The first is
   // skipped: the page's own read brought them.
@@ -247,15 +249,28 @@ export function CrmDashboard({
   // The sections the Dashboards block leaves out, kept with the site's look
   // as the Admin dashboard's are.
   const { config, onConfigChange } = useShellRuntime()
-  const hiddenSections = (config.styling.hiddenCrmSections ?? []).filter((section): section is CrmTab =>
-    (CRM_TABS as readonly string[]).includes(section)
-  )
+  const dashboards: DashboardsBlockRows = {
+    current: tab,
+    rows: CRM_DASHBOARD_TABS.map((key) => ({
+      key,
+      label: CRM_TAB_LABELS[key],
+      count:
+        key === "overview"
+          ? widgets.layout && widgetsShown(widgets.layout)
+          : figures && CRM_SECTION_COUNT[key](figures),
+      fixed: key === "overview",
+    })),
+    hidden: config.styling.hiddenCrmSections ?? [],
+    onHide: (hidden) => onConfigChange({ ...config, styling: { ...config.styling, hiddenCrmSections: hidden } }),
+    order: config.styling.crmSectionOrder,
+    onReorder: (order) => onConfigChange({ ...config, styling: { ...config.styling, crmSectionOrder: order } }),
+    onPick: (key) => goTo(crmTabSearch(key as CrmTab)),
+  }
   const hiddenLeadStages = (config.styling.hiddenLeadStages ?? []).filter((stage): stage is CrmStage =>
     (CRM_STAGES as readonly string[]).includes(stage)
   )
   const leadStage = onLeads && search.stage && search.stage !== "all" ? search.stage : null
   const blocks = {
-    section: tab,
     activeLeadStage: onLeads ? (leadStage ?? ("all" as const)) : null,
     // On Leads the list narrows in place; anywhere else Leads opens.
     onLeadStage: (stage: CrmStage | "all") => {
@@ -266,14 +281,6 @@ export function CrmDashboard({
     hiddenLeadStages,
     onHiddenLeadStagesChange: (hidden: CrmStage[]) =>
       onConfigChange({ ...config, styling: { ...config.styling, hiddenLeadStages: hidden } }),
-    onPickSection: (next: CrmTab) => goTo(crmTabSearch(next)),
-    hiddenSections,
-    onHiddenSectionsChange: (hidden: CrmTab[]) =>
-      onConfigChange({ ...config, styling: { ...config.styling, hiddenCrmSections: hidden } }),
-    sectionOrder: config.styling.crmSectionOrder,
-    onSectionOrderChange: (order: string[]) =>
-      onConfigChange({ ...config, styling: { ...config.styling, crmSectionOrder: order } }),
-    widgetCount: widgets.layout ? widgetsShown(widgets.layout) : null,
     activeAddress: onInbox ? filters.toAddress.toLowerCase() : "",
     openThreadId: onInbox && filters.view !== "outbox" ? (search.open ?? null) : null,
     activeSegment: onPeople ? (search.segment ?? "") : "",
@@ -331,7 +338,7 @@ export function CrmDashboard({
     // 16 Nov 2026: "remove icon"). The first tab is the section's own name.
     const listTabs = (
       <>
-        <PanelReopenButton side="left" label="Show the page" />
+        <PanelReopenButton side="left" label="Show the menu" />
         {/* Straight in the header, never wrapped: underlined tabs stretch to
             the header's full height so their line sits on its bottom line. */}
         <BroadcastListTabs
@@ -451,8 +458,8 @@ export function CrmDashboard({
         showRightFor={place?.showRightFor}
         reopenInHeader={!overview}
         left={{
-          label: "Page",
-          showLabel: "Show the page",
+          label: "Menu",
+          showLabel: "Show the menu",
           content: (
             <CrmPagePanel
               page={crmPage}
@@ -461,6 +468,7 @@ export function CrmDashboard({
               figures={figures}
               onPageChange={setCrmPage}
               onFiguresChanged={reload}
+              dashboards={dashboards}
               blocks={blocks}
               menuState={leftMenu}
               widgets={

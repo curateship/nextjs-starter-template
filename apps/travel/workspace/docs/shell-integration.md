@@ -83,3 +83,30 @@ Every shell change since the 14 Dec shell at `0d61d6756` is in Travel, up to the
 **Changed in Travel for it.** Saving the Trips Overview takes the dragged sizes (`src/lib/api/travel/trips-dashboard.ts`), or a widget would jump back when let go. On a short widget the two maps shrink to fit, and Next trip, Next trip's money and the small card on a clicked pin scroll. At the shortest, the World map used to lose 140px at its foot.
 
 **Checked.** The type check is clean. The 733 tests in the 27 changed shell test files and Travel's own widget and Trips test files pass. The Trips widgets were drawn at their shortest and dragged in Chromium with made-up data. The card on a clicked pin was drawn over a stand-in map. The Google map itself was not drawn, because that check had no map key. The app itself was not opened in a browser: nothing runs on Travel's port 3026 from workspace-4.
+
+## Shell merge, 31 December 2026 (shared three-panel pieces)
+
+Every shell change since the merge earlier the same day (shell `fe43f3b5e`) is in Travel, up to the shell at `8d4a9f5c5`: 100 files replaced, 44 added and 2 deleted. Each replaced file was an unedited copy of the shell's file at `fe43f3b5e`. The merges of 29, 30 and 31 Dec before this one have no entry here. The git history of the app's folder holds them.
+
+**What arrived.**
+
+- **Admin, the CRM and Automations have one left panel.** Its ⋮ says Settings where it said General, every row in it has an icon, and every row opens inside the same box. The Dashboards block has a ⋮ that hides its rows and drags them into order for the whole site.
+- **Every table on those three dashboards has a ⋮ at the end of its headings.** It hides, shows and drags the columns, saved for the whole site.
+- **Lists take the keyboard.** Tab stops once in a list, the up and down arrows move between rows, and Enter is a press on the row. With Select on, Shift and a click ticks every row in between.
+- **An open record shows how it stands as one coloured dot** after its name, on a lead, a broadcast, a user, a run, an announcement and a feedback thread.
+- **From 1000 to 1280px wide the list and the open record stand side by side**, on every dashboard the shell's `ThreePanels` draws.
+- **Typing that saves itself sends one save at a time**, each with the value as it stands when its turn comes, and a failed save keeps what was typed (`useAutoSave`).
+- **The pieces of a three-panel dashboard are in the shell**, in `src/components/shared/three-panel/`, with the rules in `docs/shell/three-panel-pieces.md`. Travel's own dashboards don't use them yet.
+- **An app can keep emails of its own beside the CRM's, add email blocks, put one thing in the public footer, and let a test run really run one of its own automation steps.** The options are `email.blockKinds`, `email.blocks`, `pages.footerSection` and `automations.testRunKinds` in `docs/shell/shell-and-apps.md`. Travel sets none of them.
+
+**Three shell fixes made during this merge**, in `apps/shell` and copied here unchanged.
+
+- **A window opened from a dropdown keeps the keyboard.** The two could hand it to each other without end (`src/components/shared/dropdown-view.tsx`, with a test beside it).
+- **`recordShowsBesideList()`** in `src/lib/layout/wide-screen.ts` says whether the list and the open record are on screen together, for a click that depends on it.
+- **The billing tests' plan ended on 1 Jan 2027**, so 15 of them began failing that day. Their dates are now in 2099 (`src/server/billing/saas.test.ts`).
+
+**Migration.** The shell's 0125 is Travel's 0151, the same file renumbered. It adds `app_area` to `broadcasts` and `broadcast_templates`, and keeps one default template for each area. It only adds, so the release before it keeps working. It has run on no database yet: the local one takes it at the next `db:setup`, and live at the next deploy.
+
+**Changed in Travel for it.** Two things in the Trips table (`src/components/travel/trips-table-section.tsx`), both written up in `trips-dashboard.md`. Enter on the trip already open is taken before the shell's row hears it, because the shell's row now answers Enter too and the trip's page was opened twice. And a click on the trip already open goes to its page from 1000px wide, where the trip now shows beside the list. It used to need a second click up to 1280px. With Mass select on, Enter on a row now ticks it or takes its tick off, as in every shell list.
+
+**Checked.** The type check is clean, and every test in the merged areas and in Travel's own screens passes, about 2,480 of them. The built app was opened in Chromium on a throwaway database: Admin, the CRM, Automations and Trips drew with no console errors. On Trips, Enter and a click on the open trip each went to its page once, and at 1100px wide one click did. Nothing was saved.

@@ -1,8 +1,8 @@
 import * as React from "react"
 
-import { Button } from "@/components/ui/button"
 import { EmptyChart } from "@/components/shared/dashboard/chart-card"
 import { DailyBarChart } from "@/components/shared/dashboard/daily-bar-chart"
+import { NumberCard } from "@/components/shared/three-panel/number-card"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
 import type { ChartConfig } from "@/components/ui/chart"
@@ -44,21 +44,19 @@ export function CrmOverviewWidget({
   switch (id) {
     case "unread":
       return card(
-        <BigNumber
+        <NumberCard
           value={figures.unread}
           line={plural(figures.unread, "conversation is unread", "conversations are unread")}
-          action={figures.unread > 0 ? "Open Unread" : null}
-          onAction={() => onOpenInbox("unread")}
+          onOpen={() => onOpenInbox("unread")}
         />
       )
     case "waiting":
       return card(
         figures.waitingOn ? (
-          <BigNumber
+          <NumberCard
             value={figures.waiting}
             line={plural(figures.waiting, "person is waiting for an answer", "people are waiting for an answer")}
-            action={figures.waiting > 0 ? "Open Waiting" : null}
-            onAction={() => onOpenInbox("waiting")}
+            onOpen={() => onOpenInbox("waiting")}
           />
         ) : (
           <p className="p-3 text-sm text-muted-foreground">
@@ -89,7 +87,7 @@ export function CrmOverviewWidget({
             No answers yet. Conversations that started in the last 30 days show here once you reply to them.
           </p>
         ) : (
-          <BigNumber
+          <NumberCard
             value={answerTimeWords(figures.typicalFirstAnswerMs)}
             line={`is the typical wait for a first answer, over ${figures.answered.toLocaleString()} ${
               plural(figures.answered, "conversation")
@@ -98,31 +96,6 @@ export function CrmOverviewWidget({
         )
       )
   }
-}
-
-/** One figure, large, with what it is under it and the press that opens it. */
-function BigNumber({
-  value,
-  line,
-  action = null,
-  onAction,
-}: {
-  value: number | string
-  line: string
-  action?: string | null
-  onAction?: () => void
-}) {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center gap-1 p-4">
-      <p className="text-3xl font-semibold tabular-nums">{typeof value === "number" ? value.toLocaleString() : value}</p>
-      <p className="text-sm text-muted-foreground">{line}</p>
-      {action && onAction ? (
-        <Button type="button" variant="link" size="sm" onClick={onAction} className="mt-1 h-auto w-fit px-0">
-          {action}
-        </Button>
-      ) : null}
-    </div>
-  )
 }
 
 /**

@@ -3,12 +3,18 @@ import * as React from "react"
 import { RecordCollapseAll, RecordCollapseAllButton } from "@/components/shared/collapse-all"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
+import { RecordStatusDot, RecordStatusProvider, type RecordStatus } from "@/components/shared/record-status"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
+import { ErrorRow } from "@/components/ui/error-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+
+/** How many records have been opened, so each one's scrolling box has a name of its own. */
+let openings = 0
 
 /**
  * The CRM's one right-panel shape (the Admin 3 panel design, "Right panel";
@@ -23,6 +29,8 @@ import { cn } from "@/lib/utils"
  *   In a panel too narrow for a record with buttons of its own, the fold icon
  *   goes first and then the picture, so the hide button is never cut off.
  *   With `onRename`, a click on the name turns it into a box to rename it.
+ *   A coloured dot after the name says how the record stands (`status`), and
+ *   turns orange while something needs a look (`record-status.tsx`).
  *   Wrapped in its own div so the shell's table line never matches it.
  * - **No line under the header** (Tyler, 30 Dec 2026: "remove all these labels
  *   below the header. If its important then put it in the details block"). How
@@ -35,6 +43,7 @@ export function RecordFrame({
   avatar,
   title,
   line,
+  status,
   actions,
   state,
   body,
@@ -50,6 +59,8 @@ export function RecordFrame({
   avatar: React.ReactNode
   title: string
   line?: string | null
+  /** How it stands, as the dot after its name. */
+  status?: RecordStatus
   /** The record's own header buttons, the ⋮ last. */
   actions?: React.ReactNode
   /** Only for apps' own records that have not moved it into Details yet. */
@@ -77,9 +88,20 @@ export function RecordFrame({
   titleEnd?: React.ReactNode
 }) {
   const cover = useRightCover()
+  const frameRef = React.useRef<HTMLDivElement>(null)
+  // The router gives a page's scrolling boxes the place the last page left them
+  // at, matched by where they sit, so the next record opened scrolled down. A
+  // name of its own for each opening matches nothing, and it starts at its top.
+  React.useLayoutEffect(() => {
+    const opening = ++openings
+    frameRef.current
+      ?.querySelectorAll("[data-slot=scroll-area-viewport]")
+      .forEach((box, index) => box.setAttribute("data-scroll-restoration-id", `record-${opening}-${index}`))
+  }, [])
   return (
     <RecordCollapseAll>
-    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
+    <RecordStatusProvider>
+    <div ref={frameRef} className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <RightPanelCover />
       <div className="@container">
         <DashboardCardHeader className={cn("gap-2", cover && "border-b-transparent")}>
@@ -103,18 +125,15 @@ export function RecordFrame({
           {/* Up and down 1px, or two lines of words make this header 2px taller
               than the left panel's, and the headings under them don't line up. */}
           <span className="-my-px grid min-w-0 flex-1 leading-tight">
-            {onRename ? (
-              <RenamableTitle key={title} title={title} onRename={onRename} />
-            ) : (
-              titleEnd ? (
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
-                  {titleEnd}
-                </span>
+            <span className="flex min-w-0 items-center gap-1">
+              {onRename ? (
+                <RenamableTitle key={title} title={title} onRename={onRename} />
               ) : (
                 <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
-              )
-            )}
+              )}
+              <RecordStatusDot status={status} />
+              {titleEnd}
+            </span>
             {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
           </span>
           {actions}
@@ -148,6 +167,7 @@ export function RecordFrame({
         </div>
       ) : null}
     </div>
+    </RecordStatusProvider>
     </RecordCollapseAll>
   )
 }
@@ -243,6 +263,49 @@ export function FooterState({ children }: { children: React.ReactNode }) {
   // At least 8rem, so a narrow panel wraps the button under the words rather
   // than squeezing the words to nothing.
   return <div className="flex min-w-32 flex-1 items-center gap-2 text-sm">{children}</div>
+}
+
+/**
+ * The panel while its record is read. It shows nothing, so nothing flashes
+ * (Tyler, 7 Nov 2026: "remove the loading circle... in the right panel"). A
+ * failed reading says so with Try again, and a record that is gone says that,
+ * then `onGone` opens another.
+ */
+export function OpeningRecord({
+  title,
+  icon,
+  noun,
+  error,
+  onRetry,
+  gone,
+  onGone,
+}: {
+  /** The name its row already shows, so the header holds still. */
+  title: string
+  icon: React.ReactNode
+  /** "place", for "Hide the place" and what is said when it is gone. */
+  noun: string
+  error: string | null | undefined
+  onRetry: () => void
+  /** It was read and isn't there. */
+  gone: boolean
+  /** Lets go of a record that is gone, so the list's first row opens. */
+  onGone: () => void
+}) {
+  const leave = React.useEffectEvent(onGone)
+  React.useEffect(() => {
+    if (!gone) return
+    showErrorToast(`That ${noun} is gone.`)
+    leave()
+  }, [gone, noun])
+  return (
+    <RecordFrame
+      avatar={icon}
+      title={title}
+      hideLabel={`Hide the ${noun}`}
+      body={error ? <ErrorRow message={error} onRetry={onRetry} /> : null}
+    />
+  )
 }
 
 /**

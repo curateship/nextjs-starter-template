@@ -539,6 +539,9 @@ export function AutomationsTab({
         }
       />
       <CrmTable<AutomationSort>
+        name="automations"
+        listKey={`${q}|${sort}|${direction}`}
+        onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
         columns={columns}
         sort={sort}
         direction={direction}
@@ -575,7 +578,7 @@ export function AutomationsTab({
             tick={{
               shown: massSelect,
               ticked: selection.selected.has(automation.id),
-              onToggle: () => selection.toggle(automation.id),
+              onToggle: (shift) => selection.toggle(automation.id, shift ? ids : undefined),
             }}
             onOpen={() => openCanvas(automation.id)}
             onRightClick={(x, y) => setRightClick({ id: automation.id, x, y })}

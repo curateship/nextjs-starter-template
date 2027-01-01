@@ -1,4 +1,5 @@
 import * as React from "react"
+import { createLink } from "@tanstack/react-router"
 
 import { BoxDropdown, ChoiceDropdown, DayDropdown } from "@/components/shared/property-rows"
 import { TextBox } from "@/components/shared/property-text-row"
@@ -37,6 +38,22 @@ const CellButton = React.forwardRef<HTMLButtonElement, React.ComponentProps<"but
   }
 )
 
+/** An empty cell, in every table. */
+export const NoneCell = () => <span className="text-muted-foreground">None</span>
+
+/** Another record named in a cell. A click on the name opens that record, and anywhere else on the row opens the row's own. A long name is cut before it pushes the table past its panel. */
+export const LinkCell = createLink(
+  React.forwardRef<HTMLAnchorElement, React.ComponentProps<"a">>(function LinkCell({ className, ...props }, ref) {
+    return (
+      <a
+        ref={ref}
+        className={cn("block w-fit max-w-48 truncate rounded-sm hover:text-foreground @4xl:max-w-96 hover:underline hover:underline-offset-2", focusRingInset, className)}
+        {...props}
+      />
+    )
+  })
+)
+
 /** What was picked, shown until the save has answered. */
 function usePicked<Value>(value: Value, onPick: (value: Value) => Promise<unknown> | void) {
   const [picked, setPicked] = React.useState<{ value: Value } | null>(null)
@@ -63,7 +80,7 @@ export function ChoiceCell<Value extends string>({
 }: {
   label: string
   value: Value
-  options: { value: Value; label: string }[]
+  options: { value: Value; label: React.ReactNode }[]
   onPick: (value: Value) => Promise<unknown> | void
   /** Said while there is nothing to choose yet. */
   empty?: string

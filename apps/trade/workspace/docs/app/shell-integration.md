@@ -374,3 +374,30 @@ Every shell change since `04d976ea4` is in Trade, up to the shell at `3d6037c83`
 
 **Checked.** Typecheck is clean apart from `block-heights.ts`, which fails the same way before the merge. 344 of 345 tests in the changed folders pass; `page-visibility.test.ts` looks for `src/routes/tools/compound-growth.tsx`, which Trade does not have, and fails the same way before the merge. Not checked in a browser: this app's port runs its own
 worktree, not workspace-4.
+
+## Shell merge, 31 December 2026 (shared three-panel pieces)
+
+Every shell change since the merge earlier the same day (shell `fe43f3b5e`) is in Trade, up to the shell at `8d4a9f5c5`: 100 files replaced, 44 added and 2 deleted. Each replaced file was an unedited copy of the shell's file at `fe43f3b5e`. The merges of 29, 30 and 31 Dec before this one have no entry here. The git history of the app's folder holds them.
+
+**What arrived.**
+
+- **Admin, the CRM and Automations have one left panel.** Its ⋮ says Settings where it said General, every row in it has an icon, and every row opens inside the same box. The Dashboards block has a ⋮ that hides its rows and drags them into order for the whole site.
+- **Every table on those three dashboards has a ⋮ at the end of its headings.** It hides, shows and drags the columns, saved for the whole site.
+- **Lists take the keyboard.** Tab stops once in a list, the up and down arrows move between rows, and Enter is a press on the row. With Select on, Shift and a click ticks every row in between.
+- **An open record shows how it stands as one coloured dot** after its name, on a lead, a broadcast, a user, a run, an announcement and a feedback thread.
+- **From 1000 to 1280px wide the list and the open record stand side by side**, on every dashboard the shell's `ThreePanels` draws.
+- **Typing that saves itself sends one save at a time**, each with the value as it stands when its turn comes, and a failed save keeps what was typed (`useAutoSave`).
+- **The pieces of a three-panel dashboard are in the shell**, in `src/components/shared/three-panel/`, with the rules in `docs/shell/three-panel-pieces.md`. Trade's own dashboards don't use them yet.
+- **An app can keep emails of its own beside the CRM's, add email blocks, put one thing in the public footer, and let a test run really run one of its own automation steps.** The options are `email.blockKinds`, `email.blocks`, `pages.footerSection` and `automations.testRunKinds` in `docs/shell/shell-and-apps.md`. Trade sets none of them.
+
+**Three shell fixes made during this merge**, in `apps/shell` and copied here unchanged.
+
+- **A window opened from a dropdown keeps the keyboard.** The two could hand it to each other without end (`src/components/shared/dropdown-view.tsx`, with a test beside it).
+- **`recordShowsBesideList()`** in `src/lib/layout/wide-screen.ts` says whether the list and the open record are on screen together, for a click that depends on it.
+- **The billing tests' plan ended on 1 Jan 2027**, so 15 of them began failing that day. Their dates are now in 2099 (`src/server/billing/saas.test.ts`).
+
+**Migration.** The shell's 0125 is Trade's 0273, the same file renumbered. It adds `app_area` to `broadcasts` and `broadcast_templates`, and keeps one default template for each area. It only adds, so the release before it keeps working. It has run on no database yet: the local one takes it at the next `db:setup`, and live at the next deploy.
+
+**Changed in Trade for it.** Two of Trade's own tests follow the shell's new rules, and no screen changed. The Copy trade table's test hands the table the place it reads its saved columns from (`copy-trade-screens.test.tsx`). The market settings test expects 5 then 500 when 5, 50 and 500 are typed fast, because a save now sends the number as it stands when its turn comes (`market-settings.test.tsx`). `src/lib/app-options.test.ts` is still Trade's own, with its `/trade?market=x` address, and took the shell's new cases by a three-way merge.
+
+**Checked.** The type check is clean. 2,729 tests in the merged areas and in Trade's own screens pass. 16 fail, in `watched-orders-list`, `block-columns`, `smart-order-exits-dialog`, `alerts` and `recipes-cutover`, and the same 16 fail on a copy of Trade without the merge. The built app was opened in Chromium on a throwaway database: Admin, the CRM, Automations, Trade, Bots, Copy trade, Tools and Settings → Markets drew with no console errors, a CRM row opened, and the left ⋮ and the columns ⋮ opened. Nothing was saved and no order was placed.

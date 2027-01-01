@@ -43,7 +43,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { useWideScreen } from "@/lib/layout/wide-screen"
+import { recordShowsBesideList, useWideScreen } from "@/lib/layout/wide-screen"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { countdown, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -240,11 +240,12 @@ export function TripsTableSection({
    * selected, clicking on it again opens up the trip page"). With the right
    * panel shut, a press on that trip shows it first (the frame opens the
    * panel; Tyler, 27 Dec 2026), and the next opens its page. A trip in the Bin
-   * has no page.
+   * has no page. Where one panel shows at a time, under 1000px, a trip picked
+   * by itself has not been seen yet, so its first press shows it too.
    */
   const pressTrip = (trip: TripListRow, rightShut: boolean) => {
     if (trip.id !== openId) pick(trip.id)
-    else if (rightShut || (!wide && pressedId !== trip.id)) setPressedId(trip.id)
+    else if (rightShut || (!wide && !recordShowsBesideList() && pressedId !== trip.id)) setPressedId(trip.id)
     else if (!trip.deletedAt) openTripPage(trip)
   }
 
@@ -326,9 +327,12 @@ export function TripsTableSection({
     <div
       className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card"
       // A press leaves the cursor on the row, so Enter there is a second press; with the right panel shut it goes in.
-      onKeyDown={(event) => {
+      // Taken on the way down to the row: the shell's row answers Enter too, and the trip would be pressed twice.
+      onKeyDownCapture={(event) => {
         if (event.key !== "Enter" || massSelect || !openTrip) return
         if (!(event.target instanceof HTMLTableRowElement) || event.target.getAttribute("aria-current") !== "true") return
+        event.preventDefault()
+        event.stopPropagation()
         if (rightShut && !openTrip.deletedAt) openTripPage(openTrip)
         else pressTrip(openTrip, rightShut)
       }}

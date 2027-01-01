@@ -16,6 +16,7 @@ import {
 
 import { ForwardView } from "@/components/crm/forward-view"
 import { LeadDetails } from "@/components/crm/lead-details"
+import { deleteLeadAction } from "@/components/crm/lead-record"
 import { ReplyComposer } from "@/components/crm/reply-composer"
 import {
   changeReplyDraft,
@@ -97,6 +98,7 @@ export function ConversationPanel({
   onDraft,
   onScheduledChanged,
   onOpenContact,
+  onDeleteLead,
 }: {
   conversation: Conversation | null
   /** Who it is with, or null while that is still being read. */
@@ -134,6 +136,8 @@ export function ConversationPanel({
   onScheduledChanged: () => void
   /** Opens the person in Subscribers, for a lead already on the list. */
   onOpenContact?: (contactId: string) => void
+  /** Asks, then deletes the lead. Left out where the list is conversations, not leads. */
+  onDeleteLead?: () => void
 }) {
   const endRef = React.useRef<HTMLDivElement | null>(null)
   const cover = useRightCover()
@@ -268,6 +272,7 @@ export function ConversationPanel({
       />
     ),
   })
+  if (onDeleteLead) actions.push(deleteLeadAction(onDeleteLead))
 
   return (
     <RecordCollapseAll>

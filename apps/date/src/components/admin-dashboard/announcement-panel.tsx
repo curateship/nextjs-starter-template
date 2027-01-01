@@ -27,6 +27,7 @@ import {
   announcementStatus,
   announcementStatusLabels,
   windowText,
+  announcementStatusDot,
 } from "@/lib/admin-dashboard/announcement-status"
 import {
   ANNOUNCEMENT_LEVELS,
@@ -270,6 +271,7 @@ function AnnouncementForm({
       avatar={<MegaphoneIcon aria-hidden />}
       title={announcement ? announcement.title : "New announcement"}
       line={announcement ? windowText(announcement) : "Not saved yet"}
+      status={status ? { label: announcementStatusLabels[status], dot: announcementStatusDot[status] } : undefined}
       body={
         // Enter in the title saves, as in any form.
         <form

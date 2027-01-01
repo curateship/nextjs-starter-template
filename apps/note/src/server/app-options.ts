@@ -1,6 +1,8 @@
 import type Stripe from "stripe"
 
 import { appServerOptions } from "@/app/server-options"
+import type { AppEmailBlockContent } from "@/lib/broadcasts/blocks"
+import type { AppEmailBlockContext } from "@/lib/broadcasts/render"
 import type { AppFrontPageRowData } from "@/lib/pages/front-page"
 import type { SiteSearchResult } from "@/lib/pages/site-search"
 import type { SavedViewValues } from "@/lib/saved-views"
@@ -33,6 +35,7 @@ export type AppServerOptions = {
   media?: MediaServerOptions
   pages?: PagesServerOptions
   automations?: AutomationServerOptions
+  email?: EmailServerOptions
   background?: BackgroundServerOptions
   security?: SecurityServerOptions
   auth?: AuthServerOptions
@@ -358,6 +361,40 @@ type AutomationServerOptions = {
    * its own; it never quietly changes what one of the shell's does.
    */
   executors?: Record<string, AutomationExecutor>
+  /**
+   * Which of those steps a test run really runs. The rest are skipped, because
+   * a test must not change anything outside itself. List a step only when what
+   * it does in a test is what the admin testing it wants to see, and have it
+   * read `testRun` to mark what it makes.
+   */
+  testRunKinds?: readonly string[]
+}
+
+/** The server's half of one kind of email block an app added. */
+export type AppEmailBlockServer = {
+  /**
+   * Checks and cleans a block's content on its way into the database, as Rich
+   * text is cleaned by the shell. Everything in it came from a browser. A
+   * throw refuses the save.
+   */
+  clean: (content: AppEmailBlockContent) => AppEmailBlockContent
+  /**
+   * The block as email HTML: tables with inline styles, the one layout mail
+   * apps agree on, with every word escaped. "" leaves the block out.
+   *
+   * Runs in the middle of a send, on content an older version may have saved,
+   * so it must answer "" for content it can't read and never throw. The tokens
+   * (`{{firstName}}`, `{{unsubscribe_url}}`) are filled in afterwards.
+   */
+  html: (content: AppEmailBlockContent, context: AppEmailBlockContext) => string
+}
+
+type EmailServerOptions = {
+  /**
+   * What each of the app's email blocks saves and looks like in an inbox, by
+   * the same `key` the kind carries in `src/app/options.ts`.
+   */
+  blocks?: Record<string, AppEmailBlockServer>
 }
 
 /*
@@ -395,6 +432,29 @@ export function appAutomationExecutors(
   options: AppServerOptions = appServerOptions
 ): Record<string, AutomationExecutor> {
   return options.automations?.executors ?? {}
+}
+
+/** Whether the app lets a test run really run this step of its own. */
+export function appStepRunsInTest(
+  kind: string,
+  options: AppServerOptions = appServerOptions
+): boolean {
+  const { executors, testRunKinds } = options.automations ?? {}
+  return Boolean(
+    testRunKinds?.includes(kind) && executors && Object.hasOwn(executors, kind)
+  )
+}
+
+/**
+ * The server's half of one of the app's email blocks, or null when the app has
+ * no such kind (any more).
+ */
+export function appEmailBlock(
+  appKind: string,
+  options: AppServerOptions = appServerOptions
+): AppEmailBlockServer | null {
+  const blocks = options.email?.blocks
+  return blocks && Object.hasOwn(blocks, appKind) ? blocks[appKind] : null
 }
 
 /**

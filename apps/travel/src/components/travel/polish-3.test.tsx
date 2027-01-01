@@ -77,7 +77,7 @@ vi.mock("@/lib/api/travel/types", () => ({
   saveActivityType: vi.fn(async () => undefined),
 }))
 // The shell's reads a cookie on the server, where a test counts as running.
-vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => wide }))
+vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => wide, recordShowsBesideList: () => beside }))
 vi.mock("@/components/travel/use-is-admin", () => ({ useIsAdmin: () => true }))
 vi.mock("@/components/travel/use-travel-offline", () => ({ useTravelOffline: () => false }))
 vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => () => {} }))
@@ -95,11 +95,14 @@ let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 let phone = false
 let wide = true
+/** Under 1280px: whether the list and the open trip still stand side by side, as they do from 1000px. */
+let beside = false
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   phone = false
   wide = true
+  beside = false
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: phone && query.includes("639px"),
     addEventListener: () => {},
@@ -755,13 +758,26 @@ describe("the Trips table (parts 16, 17, 18 and 21)", () => {
     expect(pages()).toEqual(["Tokyo"])
   })
 
+  it("opens the page on the first press where the trip is already beside the list, a tablet on its side", async () => {
+    wide = false
+    beside = true
+    table([tokyo])
+    await settle()
+    act(() => row("Tokyo").click())
+    expect(pages()).toEqual(["Tokyo"])
+  })
+
   it("only ticks while Mass select is on, and does nothing for a trip in the Bin", async () => {
     table([tokyo])
     await settle()
     act(() => button("Mass select")!.click())
+    const ticked = () => row("Tokyo").querySelector('[role="checkbox"]')?.getAttribute("aria-checked")
     act(() => row("Tokyo").click())
+    expect(ticked()).toBe("true")
+    // Enter on a row is a press in every shell list (31 Dec 2026), so it takes the tick off again and opens nothing.
     press(row("Tokyo"), "Enter")
-    expect(row("Tokyo").querySelector('[role="checkbox"]')?.getAttribute("aria-checked")).toBe("true")
+    expect(ticked()).toBe("false")
+    expect(pages()).toEqual([])
     table([tripRow("Osaka", { deletedAt: "2098-12-30T00:00:00.000Z" as never })], { show: "bin" })
     await settle()
     act(() => row("Osaka").click())

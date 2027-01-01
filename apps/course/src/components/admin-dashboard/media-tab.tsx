@@ -764,8 +764,10 @@ export function MediaTab({
     />
   )
 
-  const tick = (id: string) =>
-    massSelect ? { shown: true, ticked: selectedIds.has(id), onToggle: () => selection.toggle(id) } : null
+  const tick = (id: string, among: string[]) =>
+    massSelect
+      ? { shown: true, ticked: selectedIds.has(id), onToggle: (shift?: boolean) => selection.toggle(id, shift ? among : undefined) }
+      : null
 
   const list =
     viewMode === "gallery" ? (
@@ -781,7 +783,7 @@ export function MediaTab({
                     label={row.name}
                     badge={problemLabel(row.kind)}
                     open={openOrphan ? orphanKey(openOrphan) === orphanKey(row) : false}
-                    tick={tick(orphanKey(row))}
+                    tick={tick(orphanKey(row), visibleOrphans.map(orphanKey))}
                     onOpen={() => setListSearch({ orphan: orphanKey(row), open: undefined })}
                     onDelete={() => {
                       setDeletingAll(false)
@@ -797,7 +799,7 @@ export function MediaTab({
                     label={item.original_name}
                     badge={item.file_type}
                     open={item.id === openMediaId}
-                    tick={tick(item.id)}
+                    tick={tick(item.id, media.map((each) => each.id))}
                     onOpen={() => setOpen(item.id)}
                     onDelete={() => setDeleteIds([item.id])}
                   >
@@ -819,6 +821,7 @@ export function MediaTab({
       </ScrollArea>
     ) : showOrphans ? (
       <CrmTable<OrphanSort>
+        name="media-orphans"
         columns={orphanColumns}
         sort={orphanSort}
         direction={orphanDirection}
@@ -840,7 +843,7 @@ export function MediaTab({
             key={orphanKey(row)}
             open={openOrphan ? orphanKey(openOrphan) === orphanKey(row) : false}
             label={row.name}
-            tick={tick(orphanKey(row))}
+            tick={tick(orphanKey(row), visibleOrphans.map(orphanKey))}
             onOpen={() => setListSearch({ orphan: orphanKey(row), open: undefined })}
             onDelete={() => {
               setDeletingAll(false)
@@ -865,6 +868,9 @@ export function MediaTab({
       </CrmTable>
     ) : (
       <CrmTable<AdminMediaSort>
+        name="media"
+        listKey={`${typeFilter}|${listKey}`}
+        onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
         columns={mediaColumns}
         sort={sort}
         direction={direction}
@@ -886,7 +892,7 @@ export function MediaTab({
             key={item.id}
             open={item.id === openMediaId}
             label={item.original_name}
-            tick={tick(item.id)}
+            tick={tick(item.id, media.map((each) => each.id))}
             onOpen={() => setOpen(item.id)}
             onDelete={() => setDeleteIds([item.id])}
           >

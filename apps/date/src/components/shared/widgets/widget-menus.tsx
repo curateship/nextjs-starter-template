@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, EllipsisVerticalIcon, LayoutGridIcon, PlusIcon } from "lucide-react"
+import { CheckIcon, Columns3Icon, EllipsisVerticalIcon, LayoutGridIcon, PlusIcon, SquareIcon } from "lucide-react"
 
 import { MenuBand, MenuChoiceRow } from "@/components/shared/notes/menu-views"
 import { keepOpenForInnerBoxes, PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
@@ -83,61 +83,62 @@ export function WidgetSettings({
     ...choices.map((choice) => ({ value: choice.id, label: choice.label })),
   ]
   const rows: WidgetRowName[] = layout.bottom.columns > 0 ? ["top", "bottom"] : ["top"]
-  const Group = flat ? FlatGroup : PickGroup
-  const Row = flat ? FlatRow : PickMenuRow
+  const columnsRow = (name: WidgetRowName) => ({
+    label: ROW_TITLES[name],
+    value: columnsLabel(layout[name].columns),
+    empty: layout[name].columns === 0,
+    options: (name === "top" ? TOP_ROW_COLUMNS : BOTTOM_ROW_COLUMNS).map((columns) => ({ value: String(columns), label: columnsLabel(columns) })),
+    selected: String(layout[name].columns),
+    onPick: (value: string) => onChange(setRowColumns(layout, name, Number(value))),
+  })
+  const spotRow = (name: WidgetRowName, id: string | null, index: number) => ({
+    value: labelOf(id) ?? "Empty",
+    empty: !id,
+    options: spotOptions,
+    selected: id ?? EMPTY,
+    onPick: (value: string) => onChange(placeWidget(layout, name, index, value === EMPTY ? null : value)),
+  })
+  const none = choices.length === 0
+  if (flat) {
+    return (
+      <div className="grid">
+        <MenuBand storageId="widget-settings-rows" icon={<LayoutGridIcon />} title="Rows">
+          <MenuChoiceRow id="widgets top" icon={<Columns3Icon />} {...columnsRow("top")} />
+          <MenuChoiceRow id="widgets bottom" icon={<Columns3Icon />} {...columnsRow("bottom")} />
+        </MenuBand>
+        {none ? <p className="px-4 py-3 text-sm text-muted-foreground">{noWidgetsText(source)}</p> : null}
+        {(none ? [] : rows).map((name) => (
+          <MenuBand key={name} storageId={`widget-settings-${name}-row`} icon={<LayoutGridIcon />} title={ROW_TITLES[name]}>
+            {layout[name].spots.map((id, index) => (
+              <MenuChoiceRow
+                key={index}
+                id={`widgets ${name} ${index}`}
+                icon={<SquareIcon />}
+                label={`Spot ${index + 1}`}
+                {...spotRow(name, id, index)}
+              />
+            ))}
+          </MenuBand>
+        ))}
+      </div>
+    )
+  }
   return (
-    <div className={flat ? "grid" : "grid gap-3 p-3"}>
-      <Group title="Rows">
-        <Row
-          label="Top row"
-          value={columnsLabel(layout.top.columns)}
-          options={TOP_ROW_COLUMNS.map((columns) => ({ value: String(columns), label: columnsLabel(columns) }))}
-          selected={String(layout.top.columns)}
-          onPick={(value) => onChange(setRowColumns(layout, "top", Number(value)))}
-        />
-        <Row
-          label="Bottom row"
-          value={columnsLabel(layout.bottom.columns)}
-          empty={layout.bottom.columns === 0}
-          options={BOTTOM_ROW_COLUMNS.map((columns) => ({ value: String(columns), label: columnsLabel(columns) }))}
-          selected={String(layout.bottom.columns)}
-          onPick={(value) => onChange(setRowColumns(layout, "bottom", Number(value)))}
-        />
-      </Group>
-      {choices.length === 0 ? <p className={cn("text-sm text-muted-foreground", flat ? "px-4 py-3" : "px-1")}>{noWidgetsText(source)}</p> : null}
-      {(choices.length === 0 ? [] : rows).map((name) => (
-        <Group key={name} title={ROW_TITLES[name]}>
+    <div className="grid gap-3 p-3">
+      <PickGroup title="Rows">
+        <PickMenuRow {...columnsRow("top")} />
+        <PickMenuRow {...columnsRow("bottom")} />
+      </PickGroup>
+      {none ? <p className="px-1 text-sm text-muted-foreground">{noWidgetsText(source)}</p> : null}
+      {(none ? [] : rows).map((name) => (
+        <PickGroup key={name} title={ROW_TITLES[name]}>
           {layout[name].spots.map((id, index) => (
-            <Row
-              key={index}
-              label={`Spot ${index + 1}`}
-              value={labelOf(id) ?? "Empty"}
-              empty={!id}
-              options={spotOptions}
-              selected={id ?? EMPTY}
-              onPick={(value) => onChange(placeWidget(layout, name, index, value === EMPTY ? null : value))}
-            />
+            <PickMenuRow key={index} label={`Spot ${index + 1}`} {...spotRow(name, id, index)} />
           ))}
-        </Group>
+        </PickGroup>
       ))}
     </div>
   )
-}
-
-/** The row of headings a flat widget list hangs its rows' names on, so "Spot 1" of each row is its own view. */
-const FlatGroupTitle = React.createContext("")
-
-function FlatGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <MenuBand storageId={`widget-settings-${title.toLowerCase().replaceAll(" ", "-")}`} icon={<LayoutGridIcon />} title={title}>
-      <FlatGroupTitle.Provider value={title}>{children}</FlatGroupTitle.Provider>
-    </MenuBand>
-  )
-}
-
-function FlatRow(row: Omit<React.ComponentProps<typeof MenuChoiceRow>, "id">) {
-  const title = React.useContext(FlatGroupTitle)
-  return <MenuChoiceRow id={`widgets ${title} ${row.label}`} {...row} />
 }
 
 /** Where a widget sits: its row and its spot in the row. */

@@ -1,6 +1,7 @@
 import * as React from "react"
-import { UserIcon, UserPlusIcon, UsersIcon } from "lucide-react"
+import { Trash2Icon, UserIcon, UserPlusIcon, UsersIcon } from "lucide-react"
 
+import { DOT } from "@/components/crm/crm-table"
 import { LeadDetails } from "@/components/crm/lead-details"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
@@ -10,10 +11,21 @@ import {
   loadLead,
   type LeadBundle,
 } from "@/lib/api/crm/leads"
+import { CRM_STAGE_LABELS } from "@/lib/crm/crm"
 import { initialsFor } from "@/lib/crm/inbox-time"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { showErrorToast } from "@/lib/toast/error-toast"
+
+/** Delete in the ⋮ of a lead, and of the conversation that stands in its place. */
+export const deleteLeadAction = (onDelete: () => void): RecordAction => ({
+  tick: "delete-lead",
+  label: "Delete lead",
+  short: "Delete",
+  icon: Trash2Icon,
+  destructive: true,
+  act: onDelete,
+})
 
 /**
  * A lead opened on the People tab, in the frame every record on the right
@@ -32,12 +44,15 @@ export function LeadRecord({
   leadId,
   reloadToken = 0,
   onOpenContact,
+  onDelete,
   onChanged,
 }: {
   leadId: string
   /** Goes up when the lead was changed in the list, so it is read again. */
   reloadToken?: number
   onOpenContact: (contactId: string) => void
+  /** Asks, then deletes the lead. */
+  onDelete: () => void
   /** The list is read again after a change made here. */
   onChanged: () => Promise<void>
 }) {
@@ -105,6 +120,7 @@ export function LeadRecord({
       avatar={initialsFor(lead.name, lead.email)}
       title={name}
       line={lead.company?.trim() || (lead.name ? lead.email : null)}
+      status={{ label: CRM_STAGE_LABELS[lead.stage], dot: DOT.stage[lead.stage] }}
       body={
         <>
         <LeadDetails lead={lead} siteTags={bundle.siteTags} onLeadChanged={changed} storageId="crm-lead-details" />
@@ -118,7 +134,7 @@ export function LeadRecord({
         </>
       }
       footer={
-        <RecordFooter kind="lead" defaults={["list"]} label="More for this lead" actions={[listAction]} />
+        <RecordFooter kind="lead" defaults={["list"]} label="More for this lead" actions={[listAction, deleteLeadAction(onDelete)]} />
       }
     />
   )

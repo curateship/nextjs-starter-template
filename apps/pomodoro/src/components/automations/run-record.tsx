@@ -36,6 +36,7 @@ import {
 } from "@/lib/api/automations/automation-runs"
 import { automationNodeRunResult } from "@/lib/automations/node-registry"
 import {
+  automationRunDot,
   automationRunStatusLabel,
   automationRunStepStatusLabels,
   finalAutomationRunStatuses,
@@ -214,6 +215,7 @@ export function RunRecord({
         avatar={<RunStatusIcon status={shown.status} />}
         title={shown.automation_name}
         line={shown.subject_label ?? (shown.trigger_name ? shown.trigger_name : "Started by hand")}
+        status={{ label: automationRunStatusLabel(shown.status, shown.approval_decision), dot: automationRunDot[shown.status] }}
         body={
           <>
             <RecordDetails storageId="automation-run-details">

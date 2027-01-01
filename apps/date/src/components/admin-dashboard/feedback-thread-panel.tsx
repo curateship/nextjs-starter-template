@@ -40,7 +40,7 @@ import {
   type FeedbackItem,
   type FeedbackType,
 } from "@/lib/api/feedback"
-import { FEEDBACK_STATUSES, feedbackStatusLabels, type FeedbackStatus } from "@/lib/feedback/feedback-status"
+import { FEEDBACK_STATUSES, feedbackStatusDot, feedbackStatusLabels, type FeedbackStatus } from "@/lib/feedback/feedback-status"
 import { feedbackTagLabels } from "@/lib/feedback/feedback-tags"
 import { feedbackTypeLabels } from "@/lib/feedback/feedback-type"
 import { formatDateTime, formatRelativeTime } from "@/lib/format/format-time"
@@ -210,6 +210,7 @@ function OpenThread({
         avatar={<MessageSquareTextIcon aria-hidden />}
         title={feedback.message.replace(/\s+/g, " ").trim()}
         line={line}
+        status={{ label: feedbackStatusLabels[feedback.status], dot: feedbackStatusDot[feedback.status] }}
         body={
           <>
             <RecordDetails storageId="admin-feedback-details">

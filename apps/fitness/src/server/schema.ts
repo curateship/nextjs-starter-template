@@ -2088,6 +2088,12 @@ export const customShellBroadcasts = pgTable(
      * stored text is dropped; migration 0123 copied it into empty subjects.
      */
     name: varchar("name", { length: 255 }).notNull().default(""),
+    /**
+     * The part of the app this belongs to, such as Directory's "newsletters".
+     * Empty is the CRM's own. The CRM lists only those, and the sender treats
+     * both alike.
+     */
+    appArea: varchar("app_area", { length: 64 }),
     subject: text("subject").notNull().default(""),
     /** The grey line the inbox shows after the subject. */
     preheader: text("preheader").notNull().default(""),
@@ -2141,6 +2147,8 @@ export const customShellBroadcastTemplates = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    /** Whose template it is, as on `broadcasts`. Empty is the CRM's own. */
+    appArea: varchar("app_area", { length: 64 }),
     name: varchar("name", { length: 255 }).notNull(),
     blocks: jsonb("blocks")
       .notNull()
@@ -2151,9 +2159,9 @@ export const customShellBroadcastTemplates = pgTable(
   },
   (table) => [
     index("ix_broadcast_templates_workspace").on(table.workspaceId),
-    // Only one template can be the one new broadcasts start from.
+    // Only one template of each area can be the one its new emails start from.
     uniqueIndex("ux_broadcast_templates_default")
-      .on(table.workspaceId)
+      .on(table.workspaceId, sql`coalesce(${table.appArea}, '')`)
       .where(sql`${table.isDefault}`),
   ]
 )

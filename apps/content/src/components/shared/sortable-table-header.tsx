@@ -60,6 +60,7 @@ export function SortableTableHeader<Column extends string>({
             return (
               <TableHead
                 key={column.key}
+                data-column-key={column.key}
                 column={column.column}
                 className={column.className}
               >
@@ -71,6 +72,7 @@ export function SortableTableHeader<Column extends string>({
           return (
             <TableHead
               key={column.key}
+              data-column-key={column.key}
               column={column.column}
               className={column.className}
               aria-sort={

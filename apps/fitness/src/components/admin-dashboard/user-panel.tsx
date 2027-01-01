@@ -1,9 +1,11 @@
 import { SquareMousePointerIcon, UserIcon } from "lucide-react"
 
 import type { AccountDone } from "@/components/admin-dashboard/account-actions"
+import { STANDING_DOT } from "@/components/admin-dashboard/account-words"
 import { UserDetails } from "@/components/admin-dashboard/user-details"
 import { UserFooter } from "@/components/admin-dashboard/user-footer"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { isPendingDeletion } from "@/lib/account-deletion"
 import { getAdminUserErrorMessage, loadAdminAccountDetail } from "@/lib/api/people/admin-users"
 import { initialsFor } from "@/lib/crm/inbox-time"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -77,12 +79,19 @@ function OpenUser({
 
   const { detail, plans } = loaded
   const { profile } = detail
+  // The same words as the Status line of Details.
+  const status = isPendingDeletion(profile)
+    ? { label: "Scheduled for deletion", dot: STANDING_DOT.leaving }
+    : profile.status === "suspended"
+      ? { label: "Suspended", dot: STANDING_DOT.stopped }
+      : { label: "Active", dot: STANDING_DOT.active }
   return (
     <RecordFrame
       hideLabel="Hide the person"
       avatar={initialsFor(profile.name, profile.email)}
       title={profile.name || profile.email}
       line={profile.name ? profile.email : null}
+      status={status}
       body={<UserDetails detail={detail} plans={plans} onChanged={onChanged} />}
       footer={<UserFooter detail={detail} currentUserId={currentUserId} onDone={onDone} />}
     />

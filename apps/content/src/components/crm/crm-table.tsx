@@ -1,11 +1,13 @@
 import * as React from "react"
 import { ChevronDownIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 
+import type { RowDrag } from "@/components/shared/drag-rows"
 import {
   SelectAllTableHead,
   SortableTableHeader,
   type TableHeaderColumn,
 } from "@/components/shared/sortable-table-header"
+import { TableColumnsMenu, useTableColumns } from "@/components/shared/table-columns"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -25,8 +27,13 @@ import { pressSlideClassName } from "@/lib/layout/press-motion"
 import { SHOWS_RECORD, TICKS_ROW } from "@/lib/layout/right-panel-opens"
 import { cn } from "@/lib/utils"
 
-/** Whether the table showing has its end column of open buttons. */
-const CrmTableActions = React.createContext(true)
+/** What the table tells its rows: whether they end in buttons, and which of their cells show, in order. */
+const CrmTableRows = React.createContext<{
+  actions: boolean
+  /** The end column stands with nothing in it, under the ⋮ in the headings. */
+  dots: boolean
+  cells: { count: number; shown: number[] } | null
+}>({ actions: true, dots: false, cells: null })
 
 /**
  * The CRM's lists as tables, laid out the way Project's middle panel lays out
@@ -45,23 +52,39 @@ const CrmTableActions = React.createContext(true)
  * - **Actions** last: the open button, then a bin on a row that can be
  *   deleted, as Project's rows have (Tyler, 7 Nov 2026: "missing a trashcan
  *   icon").
- * - **Mass select** adds a tick column only as wide as the box.
+ * - **Mass select** adds a tick column only as wide as the box. Shift and a
+ *   tick takes every row between.
+ * - **The ⋮ in the headings** hides, shows and moves the columns
+ *   (`table-columns.tsx`), on a table with a `name`. Each row then draws one
+ *   cell for every column, in the columns' own order.
+ * - **The keyboard** stops at one row. Up and down move between rows, Enter
+ *   opens one, and Tab goes on through that row's own buttons (Tyler's polish
+ *   pick, 31 Dec 2026).
  */
 export function CrmTable<Column extends string>({
-  columns,
+  name,
+  columns: allColumns,
   sort,
   direction,
   onSort,
+  onSortReset,
+  listKey,
   select,
   empty,
   after,
   actions = true,
   children,
 }: {
+  /** What its columns are saved under, for the whole site. Never renamed. Left out, the columns stay as they are. */
+  name?: string
   columns: TableHeaderColumn<Column>[]
   sort: Column
   direction: TableSortDirection
   onSort: (column: Column) => void
+  /** Back to the list's usual order, when the column it is sorted by is hidden. */
+  onSortReset?: () => void
+  /** The page, search, filters and sort the rows answer to. A new one starts at the first row. */
+  listKey?: string
   /** Mass select's tick-all box, while it is on. */
   select?: {
     noun: string
@@ -81,7 +104,19 @@ export function CrmTable<Column extends string>({
   actions?: boolean
   children: React.ReactNode
 }) {
-  const colSpan = columns.length + (select ? 1 : 0) + (actions ? 1 : 0)
+  const arranged = useTableColumns(name, allColumns)
+  const columns = arranged.shown.map((index) => allColumns[index])
+  const dots = name !== undefined && arranged.save !== undefined && allColumns.length > 1
+  const ends = actions || dots
+  const colSpan = columns.length + (select ? 1 : 0) + (ends ? 1 : 0)
+  const shownCells = arranged.shown.join()
+  const count = allColumns.length
+  const rows = React.useMemo(
+    () => ({ actions, dots, cells: name ? { count, shown: shownCells.split(",").map(Number) } : null }),
+    [actions, dots, name, count, shownCells]
+  )
+  const { bodyRef, bodyProps } = useRowKeys()
+  useTopOfNewList(bodyRef, listKey)
   const [pressed, setPressed] = React.useState<object | null>(null)
   // The one record waiting to open: a new press cancels it, and so does the
   // table going away (found by the audit, 8 Nov 2026).
@@ -122,14 +157,25 @@ export function CrmTable<Column extends string>({
             ) : null
           }
           trailing={
-            actions ? (
-              <TableHead column="meta">
-                <span className="sr-only">Actions</span>
+            ends ? (
+              <TableHead column="meta" className={cn("text-right", PHONE_HIDES)}>
+                {dots ? (
+                  <TableColumnsMenu
+                    name={name}
+                    columns={allColumns}
+                    arranged={arranged}
+                    onHide={(key) => {
+                      if (key === sort) onSortReset?.()
+                    }}
+                  />
+                ) : (
+                  <span className="sr-only">Actions</span>
+                )}
               </TableHead>
             ) : null
           }
         />
-        <TableBody>
+        <TableBody ref={bodyRef} {...bodyProps}>
           {empty ? (
             <TableRow>
               <TableCell colSpan={colSpan} className="py-8 text-center text-sm text-muted-foreground">
@@ -138,7 +184,7 @@ export function CrmTable<Column extends string>({
             </TableRow>
           ) : (
             <CrmTableSpan.Provider value={colSpan}>
-              <CrmTableActions.Provider value={actions}>{children}</CrmTableActions.Provider>
+              <CrmTableRows.Provider value={rows}>{children}</CrmTableRows.Provider>
             </CrmTableSpan.Provider>
           )}
         </TableBody>
@@ -148,6 +194,83 @@ export function CrmTable<Column extends string>({
     </ScrollArea>
     </RowPress.Provider>
   )
+}
+
+/**
+ * On a phone a row is its name: a tap opens it, and what its buttons did is in
+ * the record's own ⋮ (Tyler's polish pick, 31 Dec 2026).
+ */
+const PHONE_HIDES = "max-sm:hidden"
+
+/** A new page, search, filter or sort starts at the first row. Opening a record moves nothing. */
+function useTopOfNewList(bodyRef: React.RefObject<HTMLTableSectionElement | null>, listKey: string | undefined) {
+  const shown = React.useRef(listKey)
+  React.useEffect(() => {
+    if (shown.current === listKey) return
+    shown.current = listKey
+    bodyRef.current?.closest("[data-slot=scroll-area-viewport]")?.scrollTo({ top: 0 })
+  }, [bodyRef, listKey])
+}
+
+const ROW = "tr[data-list-row]"
+/** Where the arrow keys already mean something. */
+const TYPES = "input, textarea, select, [contenteditable=true], [role=combobox], [role=slider]"
+
+/**
+ * One stop for Tab in the whole list, on the row last used, or else the open
+ * one, or the first. Its buttons come after it; every other row's are passed.
+ */
+function useRowKeys() {
+  const bodyRef = React.useRef<HTMLTableSectionElement>(null)
+  const used = React.useRef<Element | null>(null)
+  const settle = () => {
+    const rows = [...(bodyRef.current?.querySelectorAll<HTMLElement>(ROW) ?? [])]
+    const stop = rows.find((row) => row === used.current) ?? rows.find((row) => row.ariaCurrent === "true") ?? rows[0]
+    for (const row of rows) {
+      row.tabIndex = row === stop ? 0 : -1
+      row.querySelectorAll<HTMLElement>("a, button").forEach((control) => {
+        if (row === stop) control.removeAttribute("tabindex")
+        else control.tabIndex = -1
+      })
+    }
+  }
+  // After every draw: rows come, go and gain buttons.
+  React.useEffect(settle)
+  return {
+    bodyRef,
+    bodyProps: {
+      onFocus: (event: React.FocusEvent) => {
+        const row = event.target.closest(ROW)
+        if (!row || row === used.current) return
+        used.current = row
+        settle()
+      },
+      onKeyDown: (event: React.KeyboardEvent<HTMLTableSectionElement>) => {
+        const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
+        if (!step || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+        const { target, currentTarget } = event
+        // In a cell's own dropdown, which is drawn elsewhere on the page.
+        if (!(target instanceof Element) || !currentTarget.contains(target) || target.closest(TYPES)) return
+        const rows = [...currentTarget.querySelectorAll<HTMLElement>(ROW)]
+        const next = rows[rows.findIndex((row) => row.contains(target)) + step]
+        event.preventDefault()
+        next?.focus()
+      },
+    },
+  }
+}
+
+/** A row's cells as the table arranges its columns. A fragment's are its row's. */
+function arrangedCells(children: React.ReactNode, cells: { count: number; shown: number[] } | null): React.ReactNode {
+  if (!cells) return children
+  const drawn = React.Children.toArray(children).flatMap((child) =>
+    React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment
+      ? React.Children.toArray(child.props.children)
+      : [child]
+  )
+  if (drawn.length === cells.count) return cells.shown.map((index) => drawn[index])
+  if (import.meta.env.DEV) console.error(`A row draws ${drawn.length} cells for a table of ${cells.count} columns, so its columns can't be moved.`)
+  return children
 }
 
 /**
@@ -166,6 +289,18 @@ const GROUP_EDGES = [
 
 /** How many columns a group heading spans, handed down from the table. */
 const CrmTableSpan = React.createContext(1)
+
+/** One row across the whole table, for something that is not one of its records yet. */
+export function CrmWideRow({ children }: { children: React.ReactNode }) {
+  const colSpan = React.useContext(CrmTableSpan)
+  return (
+    <TableRow>
+      <TableCell colSpan={colSpan} className="px-4">
+        {children}
+      </TableCell>
+    </TableRow>
+  )
+}
 
 /**
  * A group heading across the table: its label and a muted count, folding the
@@ -272,8 +407,11 @@ export function CrmTableRow({
   onRightClick,
   cog,
   buttons,
+  drag,
   children,
 }: {
+  /** The row drags into order, by a grip its main cell draws (`drag-rows.tsx`). */
+  drag?: RowDrag
   /**
    * What the cog does in place of opening the row, and what it is called:
    * a Pages row's cog opens its page in the builder (Tyler, 9 Nov 2026: "in
@@ -292,7 +430,13 @@ export function CrmTableRow({
   /** What the row is, for its open button and tick box: "Jane Okafor". */
   label: string
   /** `none`: the row keeps the tick column's place but has no box, as a lead does. */
-  tick?: { shown: boolean; ticked: boolean; onToggle: () => void; none?: boolean } | null
+  tick?: {
+    shown: boolean
+    ticked: boolean
+    /** `shift` takes every row since the last tick, with `useSelection`'s `toggle(id, ids)`. */
+    onToggle: (shift: boolean) => void
+    none?: boolean
+  } | null
   onOpen: () => void
   onRightClick?: (x: number, y: number) => void
   children: React.ReactNode
@@ -303,7 +447,7 @@ export function CrmTableRow({
   // browser busy for about 170ms and froze a bar growing at the same time.
   // With less motion asked for, it opens at once.
   const presses = React.useContext(RowPress)
-  const withActions = React.useContext(CrmTableActions)
+  const { actions: withActions, dots, cells } = React.useContext(CrmTableRows)
   const ticks = Boolean(tick?.shown && !tick.none)
   // This row's own mark, made once, which the table holds while it is pressed.
   const [token] = React.useState(() => ({}))
@@ -336,6 +480,8 @@ export function CrmTableRow({
   }
   return (
     <TableRow
+      ref={drag?.ref}
+      style={drag?.style}
       // Drawn as Project's rows are: no line between rows and no shade on the
       // open one (Tyler, 7 Nov 2026: "THe one you made is inconsistence and a
       // bit off"). The open one has `OpenBar` before its name (8 Nov 2026),
@@ -348,13 +494,28 @@ export function CrmTableRow({
         // sit too close together").
         !withActions && "h-9",
         tick?.ticked && "bg-muted/40",
+        drag?.moving && "relative z-10 bg-muted",
         // The name grey, black while pointed at and while open (Tyler,
         // 8 Nov 2026: "change the items to gray and if hover over it turns
         // black and when selected it stays black").
         "[&_[data-row-name]]:text-muted-foreground [&_[data-row-name]]:transition-colors hover:[&_[data-row-name]]:text-foreground",
         shownOpen && "[&_[data-row-name]]:text-foreground"
       )}
-      rowAction={ticks ? tick?.onToggle : press}
+      data-list-row=""
+      rowAction={ticks ? () => tick?.onToggle(false) : press}
+      rowShiftAction={ticks ? () => tick?.onToggle(true) : undefined}
+      // Shift and a click would otherwise select the words between the two.
+      onMouseDown={(event) => {
+        if (ticks && event.shiftKey) event.preventDefault()
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key === "Enter" || (ticks && event.key === " ")) {
+          event.preventDefault()
+          if (ticks) tick?.onToggle(event.shiftKey)
+          else press()
+        }
+      }}
       {...(ticks ? TICKS_ROW : null)}
       onContextMenu={(event) => {
         if (!onRightClick) return
@@ -369,13 +530,21 @@ export function CrmTableRow({
       {tick?.shown ? (
         <TableCell column="select">
           {tick.none ? null : (
-            <Checkbox checked={tick.ticked} onCheckedChange={tick.onToggle} aria-label={`Tick ${label}`} />
+            <Checkbox
+              checked={tick.ticked}
+              aria-label={`Tick ${label}`}
+              onClick={(event) => {
+                // The box's own change doesn't say whether Shift was held.
+                event.preventDefault()
+                tick.onToggle(event.shiftKey)
+              }}
+            />
           )}
         </TableCell>
       ) : null}
-      <RowOpen.Provider value={shownOpen}>{children}</RowOpen.Provider>
+      <RowOpen.Provider value={shownOpen}>{arrangedCells(children, cells)}</RowOpen.Provider>
       {withActions ? (
-      <TableCell column="actions">
+      <TableCell column="actions" className={PHONE_HIDES}>
         {cog === false ? null : (
           <Button
             type="button"
@@ -414,6 +583,8 @@ export function CrmTableRow({
           </Button>
         ) : null}
       </TableCell>
+      ) : dots ? (
+        <TableCell column="actions" className={PHONE_HIDES} />
       ) : null}
     </TableRow>
   )
@@ -424,6 +595,7 @@ export function MainCell({
   lead,
   name,
   line,
+  narrow,
   avatar,
   strong = false,
   oneLine = false,
@@ -432,7 +604,9 @@ export function MainCell({
   lead?: React.ReactNode
   name: string
   /** A muted second line under the name, such as a subscriber's address. */
-  line?: string
+  line?: React.ReactNode
+  /** On a narrow table, the fact its column has no room for, before the line: an event's day, a job's pay. */
+  narrow?: string
   /**
    * A person's row: their initials in a small round avatar between the dot
    * and the name (Tyler, 9 Nov 2026: "Users, inbox, subscribers and leads
@@ -479,12 +653,20 @@ export function MainCell({
             <AvatarFallback className="text-[0.5625rem] font-medium">{initialsFor(avatar.name, avatar.email)}</AvatarFallback>
           </Avatar>
         ) : null}
-        {line ? (
+        {line || narrow ? (
           <span className="grid min-w-0 leading-tight">
             <span data-row-name="" className={cn("min-w-0", wrap, strong ? "font-semibold" : "font-medium")}>
               {name}
             </span>
-            <span className={cn("min-w-0 text-xs text-muted-foreground", wrap)}>{line}</span>
+            <span className={cn("min-w-0 text-xs text-muted-foreground", wrap, !line && "@md:hidden")}>
+              {narrow ? (
+                <span className="@md:hidden">
+                  {narrow}
+                  {line ? " · " : null}
+                </span>
+              ) : null}
+              {line}
+            </span>
           </span>
         ) : (
           <span data-row-name="" className={cn("min-w-0", wrap, strong ? "font-semibold" : "font-medium")}>

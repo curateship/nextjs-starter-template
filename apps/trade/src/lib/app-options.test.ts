@@ -5,6 +5,8 @@ import { z } from "zod"
 
 import {
   appAutomationNodes,
+  appEmailBlockKind,
+  appEmailBlockKinds,
   appCanvasHeaderStatus,
   appCanvasPanel,
   appHeaderLeftContentForRole,
@@ -18,6 +20,7 @@ import {
   appShowsRunButton,
   appOffersMemberTest,
   appPaletteGroups,
+  appFooterSection,
   appPricingSection,
   appPublicTheme,
   appSettingsTabs,
@@ -28,6 +31,7 @@ import {
   whoMayHaveWorkspaces,
   capitalise,
   workspaceWord,
+  type AppEmailBlockKind,
 } from "@/lib/app-options"
 import { createDefaultPublicTheme } from "@/lib/public-theme"
 import { workspaceAddress } from "@/lib/workspaces/addresses"
@@ -88,6 +92,11 @@ describe("an option nobody set means what the shell always did", () => {
     expect(signInFrameLoader({})).toBeNull()
   })
 
+  it("adds no email blocks of its own", () => {
+    expect(appEmailBlockKinds({})).toEqual([])
+    expect(appEmailBlockKind("events", {})).toBeNull()
+  })
+
   it("adds no automation steps of its own", () => {
     expect(appAutomationNodes({})).toEqual([])
   })
@@ -116,6 +125,7 @@ describe("an option nobody set means what the shell always did", () => {
 
   it("leaves the Pricing page to the plans alone", () => {
     expect(appPricingSection({})).toBeNull()
+    expect(appFooterSection({})).toBeNull()
   })
 })
 
@@ -592,5 +602,24 @@ describe("header left content", () => {
     const options = { header: { leftContent: content } }
     expect(appHeaderLeftContentForRole("admin", options)).toBeNull()
     expect(appHeaderLeftContentForRole("member", options)).toBe(content)
+  })
+})
+
+describe("the app's email blocks", () => {
+  const kind = (key: string): AppEmailBlockKind => ({
+    key,
+    label: key,
+    panel: async () => ({ default: () => null }),
+    component: async () => ({ default: () => null }),
+  })
+  const withKinds = (...keys: string[]) => ({ email: { blockKinds: keys.map(kind) } })
+
+  it("are found by their key", () => {
+    expect(appEmailBlockKind("events", withKinds("events", "jobs"))?.label).toBe("events")
+  })
+
+  it("are refused out loud when two share a key or a key can't be stored", () => {
+    expect(() => appEmailBlockKinds(withKinds("events", "events"))).toThrow("Two email block kinds")
+    expect(() => appEmailBlockKinds(withKinds("My Events"))).toThrow("is not an email block key")
   })
 })

@@ -106,7 +106,7 @@ export function DashboardsRows<Key extends string>({
               // aligned"). 34px tall, so 16px sits between one name and the
               // next, 10% less than the 18px a 36px row left (Tyler, 11 Nov
               // 2026: "decrease the gap between the items by 10%").
-              "grid min-h-[34px] min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg py-1 pr-2.5 pl-3 text-left text-sm",
+              "grid min-h-[34px] min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg py-1 pr-2.5 pl-3 text-left text-sm @max-[11rem]/left-panel:gap-1",
               "hover:[&>span:first-child]:text-foreground",
               focusRingInset
             )}
@@ -121,7 +121,7 @@ export function DashboardsRows<Key extends string>({
               <span className="min-w-0 truncate">{section.label}</span>
             </span>
             {section.value !== undefined ? (
-              <span className="shrink-0 rounded-full bg-muted/50 px-2.5 py-0.5 font-medium text-muted-foreground tabular-nums">
+              <span className="shrink-0 rounded-full bg-muted/50 px-2.5 py-0.5 font-medium @max-[11rem]/left-panel:bg-transparent @max-[11rem]/left-panel:px-0 @max-[11rem]/left-panel:text-xs text-muted-foreground tabular-nums">
                 {section.value}
               </span>
             ) : null}

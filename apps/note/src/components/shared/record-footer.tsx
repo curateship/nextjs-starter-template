@@ -1,13 +1,11 @@
 import * as React from "react"
-import { EllipsisVerticalIcon, Loader2Icon, type LucideIcon } from "lucide-react"
+import { EllipsisVerticalIcon, EyeIcon, EyeOffIcon, Loader2Icon, type LucideIcon } from "lucide-react"
 
 import { DropdownAt, DropdownViews, DropdownViewsContent } from "@/components/shared/dropdown-view"
 import { useDropdownAt } from "@/components/shared/use-dropdown-at"
 import { RULER, RULERS, useRowFit } from "@/components/shared/use-row-fit"
 import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { InfoTip } from "@/components/ui/field-label"
 import { PopoverAnchor, PopoverTrigger } from "@/components/ui/popover"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -239,8 +237,9 @@ export function RecordFooter({
 
 /**
  * The ⋮ at the end of a record's footer: everything that can be done to it. A
- * click on a name does it, asking first inside the same dropdown; its checkbox
- * shows or hides the button and changes nothing else. It opens above the whole
+ * click on a name does it, asking first inside the same dropdown; its eye shows
+ * or hides the button for every admin and changes nothing else (Tyler, 31 Dec
+ * 2026: "Replace checkbox with eye icon to hide and unhide"). It opens above the whole
  * footer, never beside it (Tyler, 30 Dec 2026: "the dropdown should be on top,
  * not to the side"), so the buttons being ticked stay in view under it.
  */
@@ -327,21 +326,21 @@ function RecordActionsMenu({
         align="end"
         sideOffset={8}
         aria-label={label}
+        // An action can open a form of its own elsewhere, such as New category
+        // under this one. Its box has the keyboard by now, and taking that
+        // back for the ⋮ would shut it.
+        onCloseAutoFocus={(event) => {
+          if (document.activeElement instanceof HTMLInputElement) event.preventDefault()
+        }}
       >
         {asking?.view ? (
           asking.view({ back: true, onLeave: () => setAsking(null), onClose: close })
         ) : (
-          <div ref={listRef} className="grid min-h-0 grid-cols-[minmax(0,1fr)] overflow-y-auto px-1 pb-1">
-            <div className="-mx-1 mb-1 flex min-h-10 items-center gap-1.5 border-b bg-muted px-2.5 text-sm font-medium">
-              Footer buttons
-              <InfoTip
-                about="Footer buttons"
-                tip="Tick an action to show its button in the footer. Every admin sees the same buttons."
-              />
-            </div>
+          <div ref={listRef} className="grid min-h-0 grid-cols-[minmax(0,1fr)] overflow-y-auto p-1">
             {actions.map((action) => {
               const waiting = action.busy || preparing === action.tick
               const Icon = waiting ? Loader2Icon : action.icon
+              const shows = ticked.includes(action.tick)
               return (
                 <div key={action.tick} className="flex items-center rounded-md hover:bg-muted">
                   <button
@@ -356,18 +355,21 @@ function RecordActionsMenu({
                     onClick={() => void start(action)}
                   >
                     <Icon className={cn("size-4 shrink-0", waiting && "animate-spin")} />
-                    {/* A name too long for one line takes two, never cut and never over the checkbox. */}
+                    {/* A name too long for one line takes two, never cut and never over the eye. */}
                     <span className="min-w-0 py-1 leading-tight">{action.label}</span>
                   </button>
-                  <label className="grid size-7 shrink-0 cursor-pointer place-items-center">
-                    {/* Its click area stops at this square: reaching further, it gave the list a sideways scrollbar. */}
-                    <Checkbox
-                      className="after:-inset-1.5"
-                      checked={ticked.includes(action.tick)}
-                      onCheckedChange={(on) => onTick(action.tick, on === true)}
-                      aria-label={`Show ${action.label} in the footer`}
-                    />
-                  </label>
+                  <button
+                    type="button"
+                    aria-label={shows ? `Hide ${action.label} from the footer` : `Show ${action.label} in the footer`}
+                    className={cn(
+                      "grid size-7 shrink-0 cursor-pointer place-items-center rounded-md hover:text-foreground [&_svg]:size-4",
+                      shows ? "text-foreground/75" : "text-muted-foreground/60",
+                      focusRingInset
+                    )}
+                    onClick={() => onTick(action.tick, !shows)}
+                  >
+                    {shows ? <EyeIcon /> : <EyeOffIcon />}
+                  </button>
                 </div>
               )
             })}

@@ -109,7 +109,7 @@ export function useReplyStore(): ReplyStoreState {
 
 // ——— Sent events ———
 
-type SentEvent = { kind: "reply"; threadId: string } | { kind: "new-email"; threadId: string }
+type SentEvent = { kind: "reply"; threadId: string } | { kind: "new-email"; threadId: string; to: string }
 const sentListeners = new Set<(event: SentEvent) => void>()
 
 /**
@@ -351,7 +351,7 @@ async function sendHeldNewEmail() {
   try {
     const { threadId } = await startConversation(held.input)
     change({ ...state, newEmail: null })
-    announceSent({ kind: "new-email", threadId })
+    announceSent({ kind: "new-email", threadId, to: held.input.to })
   } catch (error) {
     // The dropdown still holds what was typed, so it can be sent again.
     change({ ...state, newEmail: null })

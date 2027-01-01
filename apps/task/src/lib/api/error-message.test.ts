@@ -11,8 +11,8 @@ describe("createErrorMessage", () => {
     expect(say(new Error("OTHER"))).toBe("Something went wrong.")
   })
 
-  it("tells a newsletter that is not sending from one that is", () => {
-    expect(getBroadcastErrorMessage(new Error("NOT_SENDING"))).toBe("That newsletter is not sending right now.")
+  it("tells a broadcast that is not sending from one that is", () => {
+    expect(getBroadcastErrorMessage(new Error("NOT_SENDING"))).toBe("That broadcast is not sending right now.")
     expect(getBroadcastErrorMessage(new Error("SENDING"))).toBe("This one is sending right now. Pause it before you edit it.")
   })
 })

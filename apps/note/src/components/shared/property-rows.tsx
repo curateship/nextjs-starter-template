@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon } from "lucide-react"
+import { CheckIcon, SaveIcon } from "lucide-react"
 
 import { keepOpenForInnerBoxes } from "@/components/shared/notes/pick-rows"
 import { Button } from "@/components/ui/button"
@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatDate, formatDateTime, formatMonthDay, formatRecentDay } from "@/lib/format/format-time"
+import type { SaveState } from "@/lib/hooks/use-auto-save"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
@@ -41,7 +42,7 @@ export type PropertyTone = "plain" | "empty" | "missing" | "wrong"
 
 const TONES: Record<PropertyTone, string> = {
   plain: "",
-  empty: "text-muted-foreground/70",
+  empty: "text-muted-foreground",
   missing: "text-amber-700 dark:text-amber-300",
   wrong: "text-destructive",
 }
@@ -104,17 +105,21 @@ export function PropertyDate({ value, time = false }: { value: string | Date; ti
 
 /** The left of a line: its icon, its name and its "i". */
 const NAME =
-  "flex max-w-full shrink-0 items-center gap-2 text-muted-foreground @[14.75rem]/details:min-w-0 [&_svg]:size-4 [&_svg]:shrink-0 @max-[11rem]/details:[&>svg]:hidden"
+  "flex max-w-full min-w-17 items-center gap-2 text-muted-foreground @[14.75rem]/details:min-w-0 [&_svg]:size-4 [&_svg]:shrink-0 @max-[11rem]/details:[&>svg]:hidden"
+
+/** The right of a line. At the narrowest a long name is cut before its value is gone. */
+const VALUE =
+  "flex max-w-full min-w-14 shrink-[9] items-center justify-end gap-2 @[14.75rem]/details:min-w-0 @[14.75rem]/details:justify-start [&>a]:min-w-0 [&>a]:truncate"
 
 function NameAndValue({ icon, label, value, tone = "plain", after }: PropertyLook & { after?: React.ReactNode }) {
   return (
     <>
       <span className={NAME}>
         {icon}
-        <span className="truncate">{label}</span>
+        <OneLine full={label}>{label}</OneLine>
         {after}
       </span>
-      <span className={cn("flex min-w-0 items-center gap-2", TONES[tone])}>
+      <span className={cn(VALUE, TONES[tone])}>
         {typeof value === "string" ? <OneLine full={value}>{value}</OneLine> : value}
       </span>
     </>
@@ -131,10 +136,95 @@ export function PropertyFact({ tip, ...look }: PropertyLook & { tip?: string }) 
 }
 
 /**
+ * A line somebody asked to change: the old answer crossed out over the new
+ * one, under the record's own icon and name. Both are read to decide, so they
+ * wrap in full where every other value stays on one line.
+ *
+ * An empty answer is the word "None". An old one is left out, so a line that
+ * had nothing shows only what is new.
+ */
+export function PropertyChange({ was, now, ...look }: Omit<PropertyLook, "value" | "tone"> & { was: React.ReactNode; now: React.ReactNode }) {
+  return (
+    <PropertyLong {...look}>
+      {was === "None" ? null : (
+        <div className="min-w-0 text-muted-foreground line-through [&_img]:opacity-50">
+          <span className="sr-only">Was: </span>
+          {was}
+        </div>
+      )}
+      <div className={cn("min-w-0", now === "None" && TONES.empty)}>
+        <span className="sr-only">Now: </span>
+        {now}
+      </div>
+    </PropertyLong>
+  )
+}
+
+/**
+ * Words somebody wrote that have to be read whole, such as a reason: beside the
+ * line's name like every other value (Tyler, 31 Dec 2026, of a Description
+ * under its name: "it should be here"), wrapping in full. A panel too narrow
+ * for a column of values has them under the name.
+ */
+export function PropertyLong({
+  icon,
+  label,
+  tip,
+  stacked = false,
+  children,
+}: Omit<PropertyLook, "value" | "tone"> & {
+  tip?: string
+  /** Under the name at every width, for tiles that need the whole line, such as photos. */
+  stacked?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        "grid gap-1 px-2 py-2 text-sm",
+        !stacked &&
+          "@[14.75rem]/details:grid-cols-[7.25rem_minmax(0,1fr)] @[14.75rem]/details:items-start @[14.75rem]/details:gap-2 @[16rem]/details:grid-cols-[8.5rem_minmax(0,1fr)] @[16rem]/details:gap-3"
+      )}
+    >
+      <span className={NAME}>
+        {icon}
+        <span className="truncate">{label}</span>
+        {tip ? <InfoTip about={label} tip={tip} /> : null}
+      </span>
+      <div className="grid min-w-0 whitespace-pre-line wrap-anywhere">{children}</div>
+    </div>
+  )
+}
+
+/**
+ * How a record that saves itself stands, as a line of its Details: "Changes,
+ * Saved" (Tyler, 30 Dec 2026: "remove all these labels below the header. If
+ * its important then put it in the details block"). While a field stops the
+ * save the line says why in red, and a click goes to that field.
+ */
+export function PropertySaveRow({
+  state,
+  stopped,
+}: {
+  state: SaveState
+  /** What stops the save, in a few words, and the way to it. */
+  stopped?: { words: string; fix: () => void } | null
+}) {
+  const look = { icon: <SaveIcon />, label: "Changes" }
+  if (stopped) return <PropertyButton {...look} value={stopped.words} tone="wrong" onClick={stopped.fix} />
+  const words = state === "saved" ? "Saved" : state === "failed" ? "Not saved, change something to try again" : "Saving…"
+  return (
+    <div role="status">
+      <PropertyFact {...look} value={words} tone={state === "saved" ? "empty" : state === "failed" ? "wrong" : "plain"} />
+    </div>
+  )
+}
+
+/**
  * A line to click. `busy` is a save on its way: the line fades and does
  * nothing, and keeps the keyboard, which a disabled button would drop.
  */
-const PropertyButton = React.forwardRef<
+export const PropertyButton = React.forwardRef<
   HTMLButtonElement,
   PropertyLook & {
     open?: boolean
@@ -183,22 +273,35 @@ export function PropertyMenuRow({
   onOpen,
   ...look
 }: PropertyLook & { tip?: string } & Omit<React.ComponentProps<typeof ChoiceDropdown>, "children">) {
-  const line = (
-    <ChoiceDropdown options={options} selected={selected} onPick={onPick} empty={empty} busy={busy} onOpen={onOpen}>
-      {(open) => <PropertyButton {...look} busy={busy} open={open} tipRoom={Boolean(tip)} />}
-    </ChoiceDropdown>
+  return (
+    <TipOver look={look} tip={tip}>
+      <ChoiceDropdown options={options} selected={selected} onPick={onPick} empty={empty} busy={busy} onOpen={onOpen}>
+        {(open) => <PropertyButton {...look} busy={busy} open={open} tipRoom={Boolean(tip)} />}
+      </ChoiceDropdown>
+    </TipOver>
   )
-  if (!tip) return line
+}
+
+/** A line to click with an "i" after its name. The line has `tipRoom`. */
+function TipOver({ look: { label, value }, tip, children }: { look: PropertyLook; tip?: string; children: React.ReactNode }) {
+  if (!tip) return children
   return (
     <div className="relative">
-      {line}
-      {/* The line's own shape again, so the "i" lands after the name at every width. */}
+      {children}
+      {/* The line's own shape again, value and all, so the "i" lands after the name at every width. */}
       <div className={cn(PROPERTY_ROW, "pointer-events-none absolute inset-0")}>
         <span className={NAME}>
           <span aria-hidden className="size-4 shrink-0 @max-[11rem]/details:hidden" />
-          <span aria-hidden data-name={look.label} className="invisible truncate before:content-[attr(data-name)]" />
-          <InfoTip about={look.label} tip={tip} className="pointer-events-auto" />
+          <span aria-hidden data-name={label} className="invisible truncate before:content-[attr(data-name)]" />
+          <InfoTip about={label} tip={tip} className="pointer-events-auto" />
         </span>
+        {typeof value === "string" ? (
+          <span aria-hidden data-value={value} className={cn(VALUE, "invisible before:truncate before:content-[attr(data-value)]")} />
+        ) : (
+          <span aria-hidden className={cn(VALUE, "invisible")}>
+            {value}
+          </span>
+        )}
       </div>
     </div>
   )
@@ -253,18 +356,27 @@ export function ChoiceDropdown({
   )
 }
 
-/** A line with a day: the month drops from it, a pick saves, and `clearLabel` takes the day away. */
+/**
+ * A line with a day: the month drops from it, a pick saves, and `clearLabel`
+ * takes the day away. `open` and `onOpenChange` let something elsewhere open
+ * it, as on `PropertyBoxRow`.
+ */
 export function PropertyDayRow({
+  tip,
+  busy = false,
   day,
   onPick,
   clearLabel,
-  busy = false,
+  open,
+  onOpenChange,
   ...look
-}: PropertyLook & { day: Date | null; onPick: (day: Date | null) => void; clearLabel: string; busy?: boolean }) {
+}: PropertyLook & { tip?: string } & Omit<React.ComponentProps<typeof DayDropdown>, "children" | "align" | "label">) {
   return (
-    <DayDropdown day={day} onPick={onPick} clearLabel={clearLabel} label={look.label} busy={busy} align="end">
-      {(open) => <PropertyButton {...look} busy={busy} open={open} />}
-    </DayDropdown>
+    <TipOver look={look} tip={tip}>
+      <DayDropdown day={day} onPick={onPick} clearLabel={clearLabel} label={look.label} busy={busy} align="end" open={open} onOpenChange={onOpenChange}>
+        {(shown) => <PropertyButton {...look} busy={busy} open={shown} tipRoom={Boolean(tip)} />}
+      </DayDropdown>
+    </TipOver>
   )
 }
 
@@ -276,18 +388,28 @@ export function DayDropdown({
   label,
   busy = false,
   align,
+  open: openFromOutside,
+  onOpenChange,
   children,
 }: {
   day: Date | null
   onPick: (day: Date | null) => void
-  clearLabel: string
+  /** Left out for a day the record can't be without. */
+  clearLabel?: string
   label: string
   busy?: boolean
   align: "start" | "end"
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   /** The button it drops from. */
   children: (open: boolean) => React.ReactElement
 }) {
-  const [open, setOpen] = React.useState(false)
+  const [ownOpen, setOwnOpen] = React.useState(false)
+  const open = openFromOutside ?? ownOpen
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   return (
     <Popover open={open} onOpenChange={(next) => setOpen(next && !busy)}>
       <PopoverTrigger asChild>{children(open)}</PopoverTrigger>
@@ -302,7 +424,7 @@ export function DayDropdown({
             if (picked && picked.getTime() !== day?.getTime()) onPick(picked)
           }}
         />
-        {day ? (
+        {day && clearLabel ? (
           <Button
             type="button"
             variant="ghost"
@@ -367,7 +489,8 @@ export function BoxDropdown({
   label: string
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  wide?: boolean
+  /** "writing" is for long text with its own toolbar. */
+  wide?: boolean | "writing"
   busy?: boolean
   align: "start" | "end"
   /** The button it drops from. */
@@ -394,7 +517,7 @@ export function BoxDropdown({
         collisionPadding={16}
         aria-label={label}
         onInteractOutside={keepOpenForInnerBoxes}
-        className={cn("gap-0 p-0", wide ? "w-[min(26rem,calc(100vw-2rem))]" : "w-[min(20rem,calc(100vw-2rem))]")}
+        className={cn("gap-0 p-0", wide === "writing" ? "w-[min(38rem,calc(100vw-2rem))]" : wide ? "w-[min(26rem,calc(100vw-2rem))]" : "w-[min(20rem,calc(100vw-2rem))]")}
       >
         {/* The height goes on the scrolling box itself, never its root, or a tall box spills past the screen. */}
         <ScrollArea className="min-h-0" viewportClassName="max-h-(--radix-popover-content-available-height)">
@@ -413,7 +536,8 @@ export function PropertyChip({
 }: {
   className: string
   small?: boolean
-  children: string
+  /** Words alone say the whole of themselves when they are cut and pointed at. */
+  children: React.ReactNode
 }) {
   return (
     <span
@@ -423,7 +547,7 @@ export function PropertyChip({
         className
       )}
     >
-      <OneLine full={children}>{children}</OneLine>
+      {typeof children === "string" ? <OneLine full={children}>{children}</OneLine> : children}
     </span>
   )
 }

@@ -742,7 +742,7 @@ export function AutomationEditor({
 
   const header = (
     <DashboardCardHeader className="@container gap-2">
-      <PanelReopenButton side="left" label="Show the page" />
+      <PanelReopenButton side="left" label="Show the menu" />
       {wide && stepsState.collapsed ? (
         // First in the header while the page is open, its icon 16px in, where
         // the step list's own collapse button sat (Tyler, 9 Nov 2026: "The

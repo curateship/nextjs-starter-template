@@ -7,6 +7,7 @@ import { MenuViewsContext } from "@/components/shared/notes/menu-views-context"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { InfoTip } from "@/components/ui/field-label"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { dropdownAction, dropdownRow } from "@/lib/layout/dropdown-look"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { HOVER_ARROW } from "@/lib/layout/hover-arrow"
@@ -15,20 +16,27 @@ import { cn } from "@/lib/utils"
 
 /**
  * The flat look of a tabbed ⋮ (Tyler, 30 Dec 2026, drawing the left panel's:
- * grey headings edge to edge that fold, then plain rows with their value and
- * an arrow), and rows that open inside the same box under a back arrow, in
+ * grey headings edge to edge that fold, then plain rows with their
+ * value), and rows that open inside the same box under a back arrow, in
  * place of a second box beside it.
  *
  * A ⋮ asks for it by using these in place of `PickGroup` and `PickMenuRow`.
  * One that doesn't, in an app that has not moved yet, keeps the boxed look.
  */
 
-/** A grey heading that folds what is under it, across the dropdown's whole width. */
+/**
+ * A grey heading that folds what is under it, across the dropdown's whole
+ * width. For three rows or more that belong together. One or two stand in the
+ * tab with no heading over them (Tyler, 31 Dec 2026: "1 or 2 off fields should
+ * not be in a toggle").
+ */
 export function MenuBand({
   storageId,
   icon,
   title,
   tip,
+  form = false,
+  openWhen = false,
   children,
 }: {
   /** Plain characters only; it names the band's remembered open or shut state. */
@@ -37,12 +45,21 @@ export function MenuBand({
   title: string
   /** Behind an "i" after the title. */
   tip?: React.ReactNode
+  /** Holds boxes to type in, one part of a form, so it has more room than rows need. */
+  form?: boolean
+  /** Opens it each time this turns true, such as for a box inside that stops the save. */
+  openWhen?: boolean
   children: React.ReactNode
 }) {
   const [open, setOpen, noFlashKey] = useRememberedCollapse(collapseStorageKey.settingsCard(storageId))
+  // Before the frame is drawn, so whoever asked can put the keyboard in a box inside.
+  useEffectBeforePaint(() => {
+    if (openWhen) setOpen(true)
+  }, [openWhen, setOpen])
   return (
-    // Up 1px, so its top line lands on the line above it and never doubles.
-    <Collapsible open={open} onOpenChange={setOpen} className="-mt-px">
+    // Up 1px, so its top line lands on the line above it and never doubles. The
+    // last one, folded, leaves its bottom line to the menu's footer or edge.
+    <Collapsible open={open} onOpenChange={setOpen} className="-mt-px last:data-[state=closed]:[&>div:first-child]:border-b-0">
       {/* Grey only while it is open (Tyler, 30 Dec 2026: "when its collapsed, it should be white"). */}
       <div className={cn("group/arrow flex min-h-11 items-center gap-1.5 border-y px-3", open && "bg-muted/50")}>
         <h3 className="min-w-0 text-sm font-semibold">
@@ -59,8 +76,8 @@ export function MenuBand({
         {tip ? <InfoTip about={title} tip={tip} /> : null}
         <FoldArrow open={open} />
       </div>
-      <CollapsibleContent data-collapse-key={noFlashKey} className="p-1.5">
-        {children}
+      <CollapsibleContent data-collapse-key={noFlashKey} className={form ? "p-3" : "p-1.5"}>
+        {form ? <div className="grid grid-cols-[minmax(0,1fr)] gap-3">{children}</div> : children}
       </CollapsibleContent>
     </Collapsible>
   )
@@ -109,28 +126,32 @@ export function MenuPanelRow({
   )
 }
 
-/** A plain row in a dropdown: its name, its value and an arrow. */
+/** A plain row in a dropdown: its icon, its name, and its value (Tyler, 31 Dec 2026: "Add icon to label", then "remove arrow"). */
 const MenuRow = React.forwardRef<
   HTMLButtonElement,
-  { label: React.ReactNode; value?: React.ReactNode; empty?: boolean } & Omit<React.ComponentProps<"button">, "value">
->(function MenuRow({ label, value, empty = false, className, ...props }, ref) {
+  { icon: React.ReactNode; label: React.ReactNode; value?: React.ReactNode; empty?: boolean } & Omit<React.ComponentProps<"button">, "value">
+>(function MenuRow({ icon, label, value, empty = false, className, ...props }, ref) {
   return (
     <button
       ref={ref}
       type="button"
       className={cn(
         dropdownRow,
-        "group/arrow gap-3 disabled:cursor-default disabled:opacity-60",
+        "gap-3 disabled:cursor-default disabled:opacity-60",
         focusRingInset,
         className
       )}
       {...props}
     >
-      <span className="flex min-w-0 shrink-0 items-center gap-2">{label}</span>
+      <span className="flex min-w-0 shrink-0 items-center gap-2">
+        <span aria-hidden className="grid size-4 shrink-0 place-items-center text-muted-foreground [&>svg]:size-4">
+          {icon}
+        </span>
+        {label}
+      </span>
       <span className={cn("min-w-0 flex-1 truncate text-right text-muted-foreground", empty && "text-muted-foreground/70")}>
         {value}
       </span>
-      <ChevronRightIcon aria-hidden className={cn("size-4 shrink-0 text-muted-foreground/70", HOVER_ARROW)} />
     </button>
   )
 })
@@ -164,6 +185,7 @@ export function MenuViewRow({
   ...look
 }: {
   id: string
+  icon: React.ReactNode
   label: React.ReactNode
   value?: React.ReactNode
   empty?: boolean
@@ -245,7 +267,9 @@ export function MenuViewIconButton({
 /** A row whose choices open in the same box: one click picks and goes back. */
 export function MenuChoiceRow({
   id,
+  icon,
   label,
+  tip,
   value,
   empty,
   options,
@@ -253,7 +277,10 @@ export function MenuChoiceRow({
   onPick,
 }: {
   id: string
+  icon: React.ReactNode
   label: string
+  /** Behind an "i" beside its name, over the choices. */
+  tip?: React.ReactNode
   value: React.ReactNode
   empty?: boolean
   options: { value: string; label: React.ReactNode }[]
@@ -263,11 +290,12 @@ export function MenuChoiceRow({
   return (
     <MenuViewRow
       id={id}
+      icon={icon}
       label={label}
       value={value}
       empty={empty}
       view={(leave) => (
-        <DropdownView title={label} flush onLeave={leave}>
+        <DropdownView title={label} tip={tip} flush onLeave={leave}>
           <div role="radiogroup" aria-label={label} className="grid p-1.5">
             {options.map((option) => (
               <button

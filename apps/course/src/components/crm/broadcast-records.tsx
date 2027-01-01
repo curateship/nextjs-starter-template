@@ -18,10 +18,12 @@ import { BroadcastStatusPanel } from "@/components/broadcasts/broadcast-status-p
 import { SaveTemplateView } from "@/components/broadcasts/save-template-view"
 import { SendBroadcastDialog } from "@/components/broadcasts/send-broadcast-dialog"
 import { SendTestView } from "@/components/broadcasts/send-test-view"
+import { DOT } from "@/components/crm/crm-table"
 import { deleteBroadcastsQuestion, deleteTemplatesQuestion } from "@/components/crm/delete-questions"
 import { EmailDetails, FromNameRow } from "@/components/crm/email-details"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { useOpenBroadcast } from "@/components/crm/use-open-broadcast"
 import { ActionQuestion } from "@/components/shared/action-question"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { PropertyDate, PropertyFact, PropertyMenuRow } from "@/components/shared/property-rows"
@@ -32,7 +34,6 @@ import {
   getBroadcastErrorMessage,
   sendTemplateTestEmail,
   sendTestEmail,
-  updateBroadcast,
   updateBroadcastTemplate,
   type BroadcastDetail,
   type BroadcastListItem,
@@ -61,19 +62,6 @@ export function broadcastProgress(item: BroadcastListItem) {
   // reads as stuck. Saying when the next batch goes makes it read as waiting.
   const next = item.status === "sending" ? describeNextBatch(item.next_batch_at) : null
   return `${item.totalSent} of ${item.totalRecipients} sent${failed}${next ? `, ${next}` : ""}`
-}
-
-const POLL_MS = 5000
-const SLEEPING_POLL_MS = 30_000
-const EDITABLE_STATUSES = new Set(["draft", "scheduled", "paused"])
-
-function fieldsOf(detail: BroadcastDetail): EmailEditableFields {
-  return {
-    subject: detail.subject,
-    preheader: detail.preheader,
-    fromName: detail.fromName ?? "",
-    blocks: detail.blocks,
-  }
 }
 
 /**
@@ -171,42 +159,13 @@ function OpenBroadcast({
   /** Deletes it, once its question has been answered. */
   onDelete: (item: BroadcastListItem) => Promise<void>
 }) {
-  const [broadcast, setBroadcast] = React.useState(initial)
-  const [incoming, setIncoming] = React.useState(() => fieldsOf(initial))
-  const [version, setVersion] = React.useState(0)
+  const { broadcast, fields, change, saveNow, adopt, editable } = useOpenBroadcast(initial, onListChanged)
   const [sendOpen, setSendOpen] = React.useState(false)
   const [templateList, setTemplateList] = React.useState<BroadcastTemplateItem[] | null>(null)
   const segmentNames = React.useMemo(
     () => Object.fromEntries(segments.map((one) => [one.id, one.name])),
     [segments]
   )
-  const editable = EDITABLE_STATUSES.has(broadcast.status)
-
-  const listChangedRef = React.useRef(onListChanged)
-  React.useEffect(() => {
-    listChangedRef.current = onListChanged
-  })
-
-  // The subject is the list's name for it, so a new one reads the list again.
-  const savedSubject = React.useRef(initial.subject)
-  const save = React.useCallback(
-    async (next: EmailEditableFields) => {
-      const saved = await updateBroadcast({
-        broadcastId: initial.id,
-        subject: next.subject,
-        preheader: next.preheader,
-        fromName: next.fromName.trim() || null,
-        blocks: next.blocks,
-      })
-      setBroadcast(saved)
-      if (saved.subject !== savedSubject.current) {
-        savedSubject.current = saved.subject
-        listChangedRef.current()
-      }
-    },
-    [initial.id]
-  )
-  const { fields, change, saveNow } = useEmailDraft({ incoming, version, onSave: save })
 
   // A template picked over an email that already has blocks waits here for
   // a yes, because it replaces every block.
@@ -214,35 +173,6 @@ function OpenBroadcast({
   const applyTemplate = (template: BroadcastTemplateItem) => {
     change((current) => ({ ...current, blocks: template.blocks }))
   }
-
-  /** Takes the server's copy as the truth, boxes and all. */
-  const adopt = React.useCallback((next: BroadcastDetail) => {
-    savedSubject.current = next.subject
-    setBroadcast(next)
-    setIncoming(fieldsOf(next))
-    setVersion((current) => current + 1)
-    listChangedRef.current()
-  }, [])
-
-  // A send in progress moves on its own, so its numbers are read again while
-  // it runs: every 5 seconds, or every 30 while it sleeps between batches.
-  const nextBatchAt = broadcast.next_batch_at
-  React.useEffect(() => {
-    if (broadcast.status !== "sending" && broadcast.status !== "scheduled") return
-    const sleeping = nextBatchAt !== null && new Date(nextBatchAt).getTime() - Date.now() > 60_000
-    const timer = setInterval(
-      () => {
-        getBroadcast(broadcast.id)
-          .then((read) => {
-            if (EDITABLE_STATUSES.has(read.status)) setBroadcast(read)
-            else adopt(read)
-          })
-          .catch(() => undefined)
-      },
-      sleeping ? SLEEPING_POLL_MS : POLL_MS
-    )
-    return () => clearInterval(timer)
-  }, [adopt, broadcast.id, broadcast.status, nextBatchAt])
 
   const readTemplates = () => {
     if (templateList !== null) return
@@ -317,6 +247,7 @@ function OpenBroadcast({
         // 13 Dec 2026: "there should not be any fallbacks when its empty.
         // there is no such thing as broadcast name. only subject").
         title={fields.subject}
+        status={{ label: BROADCAST_STATUS_LABELS[broadcast.status], dot: DOT.broadcast[broadcast.status] }}
         bare
         body={
           <EmailPage

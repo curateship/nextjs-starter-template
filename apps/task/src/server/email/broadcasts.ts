@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, ne, sql } from "drizzle-orm"
+import { and, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm"
 import sanitizeHtml from "sanitize-html"
 
 import {
@@ -10,7 +10,9 @@ import {
 } from "@/lib/broadcasts/blocks"
 import { validateDripConfig, type DripConfig } from "@/lib/broadcasts/drip"
 import { renderBroadcastEmailHtml } from "@/lib/broadcasts/render"
+import { appEmailBlock } from "@/server/app-options"
 import { db, type CustomShellDb } from "@/server/db"
+import { emailBrandName } from "@/server/email/branding"
 import { getDripDefaults } from "@/server/email/settings"
 import {
   customShellBroadcastTemplates,
@@ -92,7 +94,26 @@ export function sanitizeBlocks(blocks: BroadcastBlock[]): BroadcastBlock[] {
       }
     }
 
+    // An app's block is cleaned by the app that made it. One whose app has
+    // stopped offering it is kept as it is: nothing draws it or mails it.
+    if (block.kind === "app") {
+      const app = appEmailBlock(block.appKind)
+      return app ? { ...block, content: app.clean(block.content) } : block
+    }
+
     return block
+  })
+}
+
+/** A broadcast or a template as email HTML, the app's own blocks included. */
+export function renderBroadcastHtml(
+  blocks: BroadcastBlock[],
+  options: { preheader: string; appName: string }
+) {
+  return renderBroadcastEmailHtml(blocks, {
+    ...options,
+    renderAppBlock: (block, context) =>
+      appEmailBlock(block.appKind)?.html(block.content, context) ?? "",
   })
 }
 
@@ -107,6 +128,7 @@ export const BROADCAST_STATUS_GROUPS = {
 } as const
 export type BroadcastStatusGroup = keyof typeof BROADCAST_STATUS_GROUPS
 
+/** The CRM's broadcasts. An app's own (`app_area`) are listed by the app. */
 export async function listWorkspaceBroadcasts(
   workspaceId: string,
   options: {
@@ -122,7 +144,10 @@ export async function listWorkspaceBroadcasts(
   const offset = Math.max(options.offset ?? 0, 0)
   const search = options.search?.trim()
 
-  const filters = [eq(customShellBroadcasts.workspaceId, workspaceId)]
+  const filters = [
+    eq(customShellBroadcasts.workspaceId, workspaceId),
+    isNull(customShellBroadcasts.appArea),
+  ]
   if (options.group) {
     filters.push(
       inArray(customShellBroadcasts.status, [...BROADCAST_STATUS_GROUPS[options.group]])
@@ -172,7 +197,12 @@ export async function countBroadcastGroups(
       total: sql<number>`count(*)::int`,
     })
     .from(customShellBroadcasts)
-    .where(eq(customShellBroadcasts.workspaceId, workspaceId))
+    .where(
+      and(
+        eq(customShellBroadcasts.workspaceId, workspaceId),
+        isNull(customShellBroadcasts.appArea)
+      )
+    )
     .groupBy(customShellBroadcasts.status)
   const counts: Record<BroadcastStatusGroup, number> = { drafts: 0, scheduled: 0, sent: 0 }
   for (const row of rows) {
@@ -214,25 +244,40 @@ export async function getWorkspaceBroadcast(
  * The text typed is its subject. A broadcast has nothing else to call it
  * by (Tyler, 13 Dec 2026: "there is no such thing as broadcast name. only
  * subject").
+ *
+ * An app making an email of its own names its `appArea`, and may hand over
+ * the finished `blocks` in place of a template.
  */
 export async function createWorkspaceBroadcast(
   workspaceId: string,
-  input: { subject: string; templateId?: string | null },
+  input: {
+    subject: string
+    templateId?: string | null
+    appArea?: string
+    blocks?: BroadcastBlock[]
+  },
   database: CustomShellDb = db
 ): Promise<CustomShellBroadcast> {
+  const appArea = input.appArea ?? null
   const template =
-    input.templateId === null
+    input.templateId === null || input.blocks
       ? null
       : input.templateId === undefined
-        ? await findDefaultTemplate(workspaceId, database)
+        ? await findDefaultTemplate(workspaceId, appArea, database)
         : await getWorkspaceTemplate(workspaceId, input.templateId, database)
   // A template picked by id that is not this workspace's (deleted since the
-  // list was read, or never its own) is said, not swapped for another.
-  if (input.templateId && !template) throw new Error("TEMPLATE_NOT_FOUND")
+  // list was read, or never its own) is said, not swapped for another. One
+  // from another area holds blocks this email has no use for.
+  if (input.templateId && template?.appArea !== appArea) {
+    throw new Error("TEMPLATE_NOT_FOUND")
+  }
 
-  const templateBlocks = template ? parseStoredBlocks(template.blocks) : []
-  const blocks =
-    templateBlocks.length > 0 ? templateBlocks : createStarterBlocks()
+  const startBlocks = input.blocks
+    ? sanitizeBlocks(input.blocks)
+    : template
+      ? parseStoredBlocks(template.blocks)
+      : []
+  const blocks = startBlocks.length > 0 ? startBlocks : createStarterBlocks()
 
   // Copied onto the newsletter rather than read from the settings at send time,
   // so changing the workspace default later cannot quietly re-pace a newsletter
@@ -246,6 +291,7 @@ export async function createWorkspaceBroadcast(
     .values({
       id: uuid(),
       workspaceId,
+      appArea,
       subject,
       blocks,
       dripConfig,
@@ -309,8 +355,9 @@ export async function updateWorkspaceBroadcast(
       input.blocks !== undefined
         ? (values.blocks as BroadcastBlock[])
         : parseStoredBlocks(existing.blocks)
-    values.renderedHtml = renderBroadcastEmailHtml(blocks, {
+    values.renderedHtml = renderBroadcastHtml(blocks, {
       preheader: input.preheader ?? existing.preheader,
+      appName: await emailBrandName(workspaceId, database),
     })
   }
 
@@ -346,6 +393,7 @@ export async function duplicateWorkspaceBroadcast(
     .values({
       id: uuid(),
       workspaceId,
+      appArea: existing.appArea,
       // The same subject, word for word: it is what gets sent, so a
       // "(copy)" on it would go out to every reader.
       subject: existing.subject,
@@ -380,14 +428,26 @@ export async function deleteWorkspaceBroadcasts(
   return deleted.length
 }
 
+/** The templates of one area: the CRM's own for null, else the app's. */
+function inTemplateArea(workspaceId: string, appArea: string | null) {
+  return and(
+    eq(customShellBroadcastTemplates.workspaceId, workspaceId),
+    appArea === null
+      ? isNull(customShellBroadcastTemplates.appArea)
+      : eq(customShellBroadcastTemplates.appArea, appArea)
+  )
+}
+
+/** The CRM's templates, or the ones of the app area named. */
 export async function listWorkspaceTemplates(
   workspaceId: string,
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  appArea: string | null = null
 ): Promise<CustomShellBroadcastTemplate[]> {
   const rows = await database
     .select()
     .from(customShellBroadcastTemplates)
-    .where(eq(customShellBroadcastTemplates.workspaceId, workspaceId))
+    .where(inTemplateArea(workspaceId, appArea))
     .orderBy(desc(customShellBroadcastTemplates.updatedAt))
 
   // The default one first, then most recently touched.
@@ -416,6 +476,7 @@ export async function getWorkspaceTemplate(
 
 async function findDefaultTemplate(
   workspaceId: string,
+  appArea: string | null,
   database: CustomShellDb
 ): Promise<CustomShellBroadcastTemplate | null> {
   const [row] = await database
@@ -423,7 +484,7 @@ async function findDefaultTemplate(
     .from(customShellBroadcastTemplates)
     .where(
       and(
-        eq(customShellBroadcastTemplates.workspaceId, workspaceId),
+        inTemplateArea(workspaceId, appArea),
         eq(customShellBroadcastTemplates.isDefault, true)
       )
     )
@@ -432,11 +493,12 @@ async function findDefaultTemplate(
 }
 
 /**
- * Two templates may not share a name, case ignored: New broadcast lists them
- * by name, and two "Weekly update"s there can't be told apart.
+ * Two templates of one area may not share a name, case ignored: New broadcast
+ * lists them by name, and two "Weekly update"s there can't be told apart.
  */
 async function refuseTakenTemplateName(
   workspaceId: string,
+  appArea: string | null,
   name: string,
   exceptId: string | null,
   database: CustomShellDb
@@ -446,7 +508,7 @@ async function refuseTakenTemplateName(
     .from(customShellBroadcastTemplates)
     .where(
       and(
-        eq(customShellBroadcastTemplates.workspaceId, workspaceId),
+        inTemplateArea(workspaceId, appArea),
         sql`lower(${customShellBroadcastTemplates.name}) = ${name.toLowerCase()}`,
         exceptId ? ne(customShellBroadcastTemplates.id, exceptId) : undefined
       )
@@ -461,17 +523,19 @@ async function refuseTakenTemplateName(
  */
 export async function createWorkspaceTemplate(
   workspaceId: string,
-  input: { name: string; blocks?: BroadcastBlock[] },
+  input: { name: string; blocks?: BroadcastBlock[]; appArea?: string },
   database: CustomShellDb = db
 ): Promise<CustomShellBroadcastTemplate> {
   const name = input.name.trim().slice(0, 255)
-  await refuseTakenTemplateName(workspaceId, name, null, database)
+  const appArea = input.appArea ?? null
+  await refuseTakenTemplateName(workspaceId, appArea, name, null, database)
   const timestamp = now()
   const [created] = await database
     .insert(customShellBroadcastTemplates)
     .values({
       id: uuid(),
       workspaceId,
+      appArea,
       name,
       blocks: input.blocks ? sanitizeBlocks(input.blocks) : createStarterBlocks(),
       createdAt: timestamp,
@@ -497,8 +561,10 @@ export async function updateWorkspaceTemplate(
     updatedAt: now(),
   }
   if (input.name !== undefined) {
+    const template = await getWorkspaceTemplate(workspaceId, input.id, database)
+    if (!template) return null
     values.name = input.name.trim().slice(0, 255)
-    await refuseTakenTemplateName(workspaceId, values.name, input.id, database)
+    await refuseTakenTemplateName(workspaceId, template.appArea, values.name, input.id, database)
   }
   if (input.blocks !== undefined) values.blocks = sanitizeBlocks(input.blocks)
 
@@ -516,7 +582,7 @@ export async function updateWorkspaceTemplate(
 }
 
 /**
- * Marks one template as the one new broadcasts start from. In a transaction,
+ * Marks one template as the one its area's new emails start from. In a transaction,
  * because clearing the old default and setting the new one have to land
  * together — the unique index refuses two defaults, so a half-applied change
  * would fail outright.
@@ -547,7 +613,7 @@ export async function setDefaultWorkspaceTemplate(
         .set({ isDefault: false, updatedAt: timestamp })
         .where(
           and(
-            eq(customShellBroadcastTemplates.workspaceId, workspaceId),
+            inTemplateArea(workspaceId, template.appArea),
             eq(customShellBroadcastTemplates.isDefault, true)
           )
         )

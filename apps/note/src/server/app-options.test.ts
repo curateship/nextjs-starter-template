@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest"
 
 import {
   appAutomationExecutors,
+  appStepRunsInTest,
   appBackgroundWorkers,
+  appEmailBlock,
   appHandlesStripeEvent,
   appSitemapChunkFiles,
   appSitemapEntries,
@@ -29,6 +31,12 @@ import {
 describe("an option nobody set means what the shell always did", () => {
   it("adds no automation executors of its own", () => {
     expect(appAutomationExecutors({})).toEqual({})
+  })
+
+  it("draws no email blocks of its own, whatever a stored one is called", () => {
+    expect(appEmailBlock("events", {})).toBeNull()
+    expect(appStepRunsInTest("draft", {})).toBe(false)
+    expect(appEmailBlock("constructor", { email: { blocks: {} } })).toBeNull()
   })
 
   it("runs no background workers of its own", () => {
@@ -89,6 +97,11 @@ describe("an app's answer wins", () => {
     const executors = {
       sendSms: async () => ({ type: "next" as const, summary: "Sent." }),
     }
+    const [own] = Object.keys(executors)
+    expect(appStepRunsInTest(own, { automations: { executors } })).toBe(false)
+    expect(appStepRunsInTest(own, { automations: { executors, testRunKinds: [own] } })).toBe(true)
+    // Named, and not one of the app's own: the shell's rule stands.
+    expect(appStepRunsInTest("other", { automations: { executors, testRunKinds: ["other"] } })).toBe(false)
     expect(appAutomationExecutors({ automations: { executors } })).toBe(
       executors
     )

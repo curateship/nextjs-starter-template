@@ -177,10 +177,11 @@ describe("market settings", () => {
     }
     expect(vi.mocked(saveMarketSettings).mock.calls).toEqual([[5]])
     await act(async () => answers[0]())
-    expect(vi.mocked(saveMarketSettings).mock.calls).toEqual([[5], [50]])
+    // One save at a time, each sending the number as it stands when its turn
+    // comes: 50 was typed over before then, so it is never sent.
+    expect(vi.mocked(saveMarketSettings).mock.calls).toEqual([[5], [500]])
     await act(async () => answers[1]())
-    await act(async () => answers[2]())
-    expect(vi.mocked(saveMarketSettings).mock.calls).toEqual([[5], [50], [500]])
+    expect(vi.mocked(saveMarketSettings).mock.calls).toEqual([[5], [500]])
   })
 
   it("never puts an older number back when a wrong one follows a save on its way", async () => {

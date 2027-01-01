@@ -1,3 +1,4 @@
+import type * as React from "react"
 import { Link } from "@tanstack/react-router"
 
 import { BrandLogo } from "@/components/shell/brand-logo"
@@ -114,6 +115,7 @@ export function PublicFooter({
   footerBorder,
   pageWidthStyle,
   chromeBackground,
+  section,
 }: {
   appName: string
   logo: string
@@ -129,6 +131,8 @@ export function PublicFooter({
   pageWidthStyle: { maxWidth: number } | undefined
   /** Public styling's header and footer colour, or undefined for the theme's. */
   chromeBackground: string | undefined
+  /** The app's own part of the footer (`pages.footerSection`), or nothing. */
+  section?: React.ReactNode
 }) {
   const copyrightText = renderCopyrightText(
     copyright,
@@ -196,6 +200,7 @@ export function PublicFooter({
               ))}
             </ul>
           ) : null}
+          {section}
         </div>
 
         <div

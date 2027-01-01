@@ -33,8 +33,12 @@ vi.mock("@tanstack/react-router", async (original) => ({
   useRouter: () => ({ invalidate: async () => undefined }),
   useBlocker: () => undefined,
 }))
-// The autosave reports to the header's save mark, which is not drawn here.
-vi.mock("@/components/shell/shell-layout", () => ({ useShellRuntime: () => ({ reportSaveStatus: () => undefined }) }))
+// The autosave reports to the header's save mark, which is not drawn here. A table
+// reads its saved columns from the same place, and with none keeps every column.
+vi.mock("@/components/shell/shell-layout", () => ({
+  useShellRuntime: () => ({ reportSaveStatus: () => undefined }),
+  useOptionalShellRuntime: () => null,
+}))
 vi.mock("@/app/page-title", () => ({ useTradePageTitle: () => undefined }))
 
 const { CopyingSection } = await import("@/components/copy-trade/copying-section")

@@ -275,6 +275,29 @@ describe("on a narrow screen", () => {
   })
 })
 
+describe("on a tablet on its side", () => {
+  // jsdom has no widths, so what the 1000px rule shows is read from its classes.
+  const beside = (text: string) => [...host.querySelectorAll("div")].find((box) => box.className.includes("flex-col") && box.className.includes("min-w-0") && box.textContent === text)!.classList.contains("min-[1000px]:flex")
+  const pills = () => [...host.querySelectorAll("[role=tablist]")].map((list) => [...list.querySelectorAll("[role=tab]")].map((pill) => pill.textContent))
+
+  it("keeps the record beside the list, with the left panel behind the other pill", () => {
+    screen.wide = false
+    show({ open: "ana" })
+    settle()
+    expect(pills()).toEqual([["People", "Page", "Person"], ["People", "Page"]])
+    expect(beside("ana")).toBe(true)
+    const page = host.querySelectorAll("[role=tablist]")[1]!.querySelectorAll("[role=tab]")[1]!
+    act(() => void page.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })))
+    expect(beside("ana")).toBe(false)
+  })
+
+  it("has one row of pills when there is no record panel", () => {
+    screen.wide = false
+    show({ right: false })
+    expect(pills()).toEqual([["People", "Page"]])
+  })
+})
+
 describe("asksForOpenRecord", () => {
   function on(html: string) {
     host.innerHTML = html

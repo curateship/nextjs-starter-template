@@ -286,6 +286,8 @@ export function CrmBroadcastsTab({
       />
       {view === "templates" ? (
         <CrmTable
+          name="email-templates"
+          listKey={query}
           columns={[
             { key: "name", label: "Template", sortable: false, column: "main", className: "min-w-40" },
             { key: "blocks", label: "Blocks", sortable: false, column: "preview" },
@@ -322,7 +324,7 @@ export function CrmBroadcastsTab({
               key={template.id}
               open={template.id === openId}
               label={template.name}
-              tick={{ shown: massSelect, ticked: selection.selected.has(template.id), onToggle: () => selection.toggle(template.id) }}
+              tick={{ shown: massSelect, ticked: selection.selected.has(template.id), onToggle: (shift) => selection.toggle(template.id, shift ? shownTemplates.map((each) => each.id) : undefined) }}
               onOpen={() => open(template.id)}
               onDelete={() => setTemplateDelete([template])}
               onRightClick={(x, y) => setRightClick({ id: template.id, x, y })}
@@ -343,6 +345,8 @@ export function CrmBroadcastsTab({
         </CrmTable>
       ) : (
         <CrmTable
+          name="broadcasts"
+          listKey={query}
           columns={[
             { key: "name", label: "Broadcast", sortable: false, column: "main", className: "min-w-40" },
             { key: "status", label: "Status", sortable: false, column: "preview" },
@@ -395,7 +399,7 @@ export function CrmBroadcastsTab({
               key={item.id}
               open={item.id === openId}
               label={item.subject}
-              tick={{ shown: massSelect, ticked: selection.selected.has(item.id), onToggle: () => selection.toggle(item.id) }}
+              tick={{ shown: massSelect, ticked: selection.selected.has(item.id), onToggle: (shift) => selection.toggle(item.id, shift ? broadcasts.map((each) => each.id) : undefined) }}
               onOpen={() => open(item.id)}
               onDelete={() => setDeleteTargets([item])}
               onRightClick={(x, y) => setRightClick({ id: item.id, x, y })}

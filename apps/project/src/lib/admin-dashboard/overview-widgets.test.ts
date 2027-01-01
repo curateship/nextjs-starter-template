@@ -53,6 +53,8 @@ describe("Overview's widget layout", () => {
     expect(cleanWidgetLayout(undefined, crmKnown, DEFAULT_CRM_WIDGET_LAYOUT)).toEqual({
       top: { columns: 2, spots: ["unread", "waiting"] },
       bottom: { columns: 2, spots: ["mail-per-day", "first-answer"] },
+      // The top two hold one number each, so they start short.
+      topShares: [25, 25],
     })
   })
 

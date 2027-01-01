@@ -12,10 +12,23 @@ import * as React from "react"
 export function useSelection() {
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
 
-  const toggle = React.useCallback((id: string) => {
+  /** The row ticked last, where a Shift tick starts from. */
+  const last = React.useRef<string | null>(null)
+
+  /**
+   * Ticks a row, or takes its tick off. `among`, the rows on screen, is given
+   * when Shift was held: every row from the one ticked last to this one is
+   * then ticked.
+   */
+  const toggle = React.useCallback((id: string, among?: string[]) => {
+    const from = among && last.current ? among.indexOf(last.current) : -1
+    const to = among ? among.indexOf(id) : -1
+    last.current = id
     setSelected((current) => {
       const next = new Set(current)
-      if (next.has(id)) next.delete(id)
+      if (among && from >= 0 && to >= 0) {
+        among.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((each) => next.add(each))
+      } else if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
     })
@@ -34,7 +47,10 @@ export function useSelection() {
     })
   }, [])
 
-  const clear = React.useCallback(() => setSelected(new Set()), [])
+  const clear = React.useCallback(() => {
+    last.current = null
+    setSelected(new Set())
+  }, [])
 
   /** What the header checkbox shows for the rows on screen. */
   const selectAllState = React.useCallback(

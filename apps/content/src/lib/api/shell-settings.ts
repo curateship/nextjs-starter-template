@@ -97,20 +97,21 @@ import {
 } from "@/lib/public-theme-presets"
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from "@/lib/layout/sidebar-width"
 import {
+  DARK_SHADE_IDS,
+  DASHBOARD_TAB_STYLES,
+  DEFAULT_DARK_SHADE,
+  DEFAULT_LEFT_PANEL_WIDTH,
+  DEFAULT_RIGHT_PANEL_WIDTH,
   MAX_CARD_BORDER_WIDTH,
   MAX_CONTENT_GUTTER,
   MAX_MODAL_PADDING,
-  MIN_CONTENT_GUTTER,
-  DARK_SHADE_IDS,
-  DASHBOARD_TAB_STYLES,
-  SIDEBAR_STYLES,
-  DEFAULT_DARK_SHADE,
-  SHELL_BACKGROUND_MODES,
-  DEFAULT_LEFT_PANEL_WIDTH,
-  DEFAULT_RIGHT_PANEL_WIDTH,
-  MAX_STEP_LIST_WIDTH,
-  MIN_STEP_LIST_WIDTH,
+  MAX_SAVED_COLUMNS,
   MAX_SIDE_PANEL_WIDTH,
+  MAX_STEP_LIST_WIDTH,
+  MIN_CONTENT_GUTTER,
+  MIN_STEP_LIST_WIDTH,
+  SHELL_BACKGROUND_MODES,
+  SIDEBAR_STYLES,
 } from "@/lib/layout/styling-values"
 import { MAX_TOAST_SECONDS, MIN_TOAST_SECONDS } from "@/lib/toast/toast-seconds"
 import { db } from "@/server/db"
@@ -251,6 +252,8 @@ const shellModalStylingSchema = z.object({
   cardBorderColor: shellBackgroundSchema,
 })
 
+const columnKeys = z.array(z.string().min(1).max(40)).max(MAX_SAVED_COLUMNS)
+
 const shellStylingSchema = z.object({
   gutter: z.number().int().min(0).max(48),
   phoneGutter: z.number().int().min(0).max(48).optional(),
@@ -287,6 +290,9 @@ const shellStylingSchema = z.object({
   adminSectionOrder: z.array(z.string().min(1).max(40)).max(20).optional(),
   adminUserFooterButtons: z.array(z.string().min(1).max(40)).max(20).optional(),
   recordFooterButtons: z.record(z.string().min(1).max(40), z.array(z.string().min(1).max(40)).max(20)).optional(),
+  tableColumns: z
+    .record(z.string().min(1).max(60), z.object({ order: columnKeys, hidden: columnKeys }))
+    .optional(),
   crmSectionOrder: z.array(z.string().min(1).max(40)).max(20).optional(),
   hiddenAutomationSections: z.array(z.string().min(1).max(40)).max(20).optional(),
   automationSectionOrder: z.array(z.string().min(1).max(40)).max(20).optional(),

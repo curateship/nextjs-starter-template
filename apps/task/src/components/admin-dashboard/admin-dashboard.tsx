@@ -2,7 +2,7 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import {
-  ChartNoAxesColumnIcon,
+  CalendarRangeIcon,
   ImageIcon,
   LayoutDashboardIcon,
   MegaphoneIcon,
@@ -13,9 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import type { AdminBlocks } from "@/components/admin-dashboard/admin-blocks"
-import { PlanMenuRows } from "@/components/admin-dashboard/admin-blocks"
-import { AdminPagePanel } from "@/components/admin-dashboard/admin-page-panel"
+import { adminBlocks, AdminBlocksProvider, PlanMenuRows, type AdminBlocks } from "@/components/admin-dashboard/admin-blocks"
 import { OpenPersonProvider } from "@/components/admin-dashboard/admin-parts"
 import { AnnouncementsTab, type AnnouncementsLoaded } from "@/components/admin-dashboard/announcements-tab"
 import { FeedbackTab, type FeedbackLoaded } from "@/components/admin-dashboard/feedback-tab"
@@ -40,9 +38,11 @@ import { PlanView } from "@/components/admin/plan-view"
 import { DropdownAt } from "@/components/shared/dropdown-view"
 import { useDropdownAt } from "@/components/shared/use-dropdown-at"
 import { Button } from "@/components/ui/button"
-import { MenuBand, MenuChoiceRow, MenuViewFooterButton } from "@/components/shared/notes/menu-views"
+import { MenuChoiceRow, MenuViewFooterButton } from "@/components/shared/notes/menu-views"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
+import type { DashboardsBlockRows } from "@/components/shared/three-panel/dashboards-block"
+import { DashboardPagePanel, type DashboardPageApi } from "@/components/shared/three-panel/page-panel"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
@@ -62,7 +62,15 @@ import {
   ANALYTICS_RANGES,
   type AnalyticsRange,
 } from "@/lib/analytics/range"
-import { getAdminErrorMessage, loadAdminPages, loadAdminSectionCounts } from "@/lib/api/admin-dashboard"
+import {
+  getAdminErrorMessage,
+  getAdminPageErrorMessage,
+  loadAdminPages,
+  loadAdminSectionCounts,
+  lockAdminPage,
+  saveAdminPage,
+  setAdminPageCoverPhoto,
+} from "@/lib/api/admin-dashboard"
 import { loadAdminPlans, type AdminPlan } from "@/lib/api/billing/admin-plans"
 import { dropdownAction } from "@/lib/layout/dropdown-look"
 import { panelLayoutKey } from "@/lib/layout/panel-layout"
@@ -81,6 +89,13 @@ const SECTION_ICONS: Record<Exclude<AdminTab, TabbedSection>, LucideIcon> = {
   feedback: MessageSquareIcon,
   announcements: MegaphoneIcon,
   media: ImageIcon,
+}
+
+const PAGE_API: DashboardPageApi = {
+  save: (body) => saveAdminPage("left", body),
+  lock: (locked) => lockAdminPage("left", locked),
+  setCover: (cover) => setAdminPageCoverPhoto("left", cover),
+  message: getAdminPageErrorMessage,
 }
 
 /** What the route's loader read, for the section showing. */
@@ -153,11 +168,11 @@ function samePlace(a: TabPlace | null, b: TabPlace) {
  *
  * - **Left:** the site's Admin page, beside every section. Its fixed
  *   Dashboards block picks the section: Overview, Users, Feedback,
- *   Announcements or Media library. Its ⋮ holds General (cover photo, Lock
+ *   Announcements or Media library. Its ⋮ holds Settings (cover photo, Lock
  *   blocks last) and Plans; Announcements left it for a section of its own
  *   on 9 Nov 2026 ("Move the announcement from the top left settings into
  *   its own dashboard").
- *   Its ⋮ also holds Overview's date range (General) and its widgets
+ *   Its ⋮ also holds Overview's date range (Settings) and its widgets
  *   (Widgets).
  * - **Middle:** one header (the section's name, then its own toolbar), then
  *   the section, edge to edge. Overview has no middle panel: its widgets sit
@@ -225,29 +240,39 @@ export function AdminDashboard({
   // The sections the Dashboards block leaves out, kept with the site's look
   // and saved as the rest of Settings is.
   const { config, onConfigChange } = useShellRuntime()
-  const hiddenSections = (config.styling.hiddenAdminSections ?? []).filter((section): section is AdminTab =>
-    (ADMIN_TABS as readonly string[]).includes(section)
-  )
-  const blocks: AdminBlocks = {
-    tab,
-    hiddenSections,
-    onHiddenSectionsChange: (hidden) =>
-      onConfigChange({ ...config, styling: { ...config.styling, hiddenAdminSections: hidden } }),
-    sectionOrder: config.styling.adminSectionOrder,
-    onSectionOrderChange: (order) =>
-      onConfigChange({ ...config, styling: { ...config.styling, adminSectionOrder: order } }),
+  const sectionCounts: Record<AdminTab, number | null | undefined> = {
+    overview: widgets.layout ? widgetsShown(widgets.layout) : null,
+    pages: countsRead.data?.pages,
     // Styling counts its groups and Navigations its tabs, known here
     // without asking the server.
-    localCounts: { styling: STYLE_GROUP_COUNT, navigation: navigationAudiences().length },
-    widgetCount: widgets.layout ? widgetsShown(widgets.layout) : null,
-    onPickTab: pickTab,
+    styling: STYLE_GROUP_COUNT,
+    navigation: navigationAudiences().length,
+    users: countsRead.data?.users,
+    feedback: countsRead.data?.feedback,
+    announcements: countsRead.data?.announcements,
+    media: countsRead.data?.media,
+  }
+  const dashboards: DashboardsBlockRows = {
+    current: tab,
+    rows: ADMIN_TABS.map((key) => ({
+      key,
+      label: ADMIN_TAB_LABELS[key],
+      count: sectionCounts[key],
+      fixed: key === "overview",
+    })),
+    hidden: config.styling.hiddenAdminSections ?? [],
+    onHide: (hidden) => onConfigChange({ ...config, styling: { ...config.styling, hiddenAdminSections: hidden } }),
+    order: config.styling.adminSectionOrder,
+    onReorder: (order) => onConfigChange({ ...config, styling: { ...config.styling, adminSectionOrder: order } }),
+    onPick: (key) => pickTab(key as AdminTab),
     // Pressing Pages while a page is being built goes back to the list, with
     // that page open on the right, as Automations leaves an open flow. Any
     // other second press changes nothing, so a search or a record stays.
-    onRepickTab: (again) => {
+    onRepick: (again) => {
       if (again === "pages" && search.edit) void navigate({ search: { ...adminTabSearch("pages", days), open: search.edit } })
     },
-    counts: countsRead.data,
+  }
+  const blocks: AdminBlocks = {
     days,
     plans: plansRead.data,
     plansError: plansRead.error,
@@ -279,13 +304,13 @@ export function AdminDashboard({
   // edge ("underline should be at the edge").
   const SectionIcon = tab in SECTION_ICONS ? SECTION_ICONS[tab as keyof typeof SECTION_ICONS] : null
   // Pages, Styling and Navigations draw their own tabs after this.
-  const reopenLeft = <PanelReopenButton side="left" label="Show the page" />
+  const reopenLeft = <PanelReopenButton side="left" label="Show the menu" />
   const heading =
     tab === "pages" || tab === "styling" || tab === "navigation" ? (
       reopenLeft
     ) : !SectionIcon ? (
       <>
-        <PanelReopenButton side="left" label="Show the page" />
+        <PanelReopenButton side="left" label="Show the menu" />
         <DashboardTabs
           value={search.role ?? "all"}
           onValueChange={pickRole}
@@ -299,7 +324,8 @@ export function AdminDashboard({
       <MiddleHeading icon={SectionIcon} label={ADMIN_TAB_LABELS[tab]} />
     )
 
-  const setPage = (page: StoredPage) => pagesRead.setData((current) => (current ? { ...current, left: page } : current))
+  const setPage = (change: Partial<StoredPage>) =>
+    pagesRead.setData((current) => (current?.left ? { ...current, left: { ...current.left, ...change } } : current))
 
   // Where a tab's record panel is drawn: a spot in the right panel that stays
   // while the tab changes, and what the tab says about its rows.
@@ -419,14 +445,18 @@ export function AdminDashboard({
         // knob (Tyler, 8 Nov 2026).
         reopenInHeader={!bareMiddle}
         left={{
-          label: "Page",
-          showLabel: "Show the page",
+          label: "Menu",
+          showLabel: "Show the menu",
           content: (
-            <AdminPagePanel
+            <DashboardPagePanel
               title="Admin"
-              menuLabel="Admin settings"
               menuState={leftMenu}
-              actions={
+              dashboards={dashboards}
+              appBlocks={adminBlocks()}
+              blocks={(children) => <AdminBlocksProvider value={blocks}>{children}</AdminBlocksProvider>}
+              api={PAGE_API}
+              addLabel="New"
+              add={
                 <AddMenu
                   onPageCreated={async (path) => {
                     await navigate({ search: pageEditSearch(path) })
@@ -444,27 +474,25 @@ export function AdminDashboard({
               page={pages?.left ?? null}
               error={pagesRead.error}
               onRetry={pagesRead.retry}
-              blocks={blocks}
               onPageChange={setPage}
-              general={
+              settings={
                 // Overview's range, in place of the select in its old header
                 // (Tyler, 8 Nov 2026: "move the date filter into general
                 // settings options").
-                <MenuBand storageId="admin-menu-overview" icon={<ChartNoAxesColumnIcon />} title="Overview">
-                  <MenuChoiceRow
-                    id="range"
-                    label="Date range"
-                    value={ANALYTICS_RANGE_LABELS[days]}
-                    options={ANALYTICS_RANGES.map((range) => ({
-                      value: String(range),
-                      label: ANALYTICS_RANGE_LABELS[range],
-                    }))}
-                    selected={String(days)}
-                    onPick={(value) => pickRange(Number(value) as AnalyticsRange)}
-                  />
-                </MenuBand>
+                <MenuChoiceRow
+                  id="range"
+                  icon={<CalendarRangeIcon />}
+                  label="Overview dates"
+                  value={ANALYTICS_RANGE_LABELS[days]}
+                  options={ANALYTICS_RANGES.map((range) => ({
+                    value: String(range),
+                    label: ANALYTICS_RANGE_LABELS[range],
+                  }))}
+                  selected={String(days)}
+                  onPick={(value) => pickRange(Number(value) as AnalyticsRange)}
+                />
               }
-              menuTabs={[
+              tabs={[
                 {
                   value: "plans",
                   label: "Plans",
@@ -475,7 +503,7 @@ export function AdminDashboard({
                   ) : (
                     <p className="p-3 text-sm text-muted-foreground">Reading…</p>
                   ),
-                  // The same footer as General's Lock blocks (Tyler, 9 Nov
+                  // The same footer as Settings' Lock blocks (Tyler, 9 Nov
                   // 2026: "make both footer the same ui").
                   footer: (
                     <MenuViewFooterButton

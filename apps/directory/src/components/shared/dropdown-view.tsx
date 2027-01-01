@@ -207,7 +207,12 @@ export function DropdownAt({
           // closes. Shutting here would throw the question away unread.
           if (!usedRef.current && event.type === "dismissableLayer.focusOutside") {
             event.preventDefault()
-            boxRef.current?.focus()
+            // A window opened from in here holds the keyboard itself. Taking it
+            // back would have the two hand it to each other without end.
+            const inWindow =
+              event.target instanceof Element &&
+              event.target.closest("[data-slot=dialog-content], [data-slot=sheet-content]")
+            if (!inWindow) boxRef.current?.focus()
             return
           }
           keepOpenForInnerBoxes(event)

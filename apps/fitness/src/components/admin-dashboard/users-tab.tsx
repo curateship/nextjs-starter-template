@@ -421,6 +421,9 @@ export function UsersTab({
     middle: (
       <div className="@container flex min-h-0 flex-1 flex-col">
         <CrmTable<UserSortColumn>
+          name="users"
+          listKey={listKey}
+          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
           columns={columns}
           sort={sort}
           direction={direction}
@@ -477,7 +480,7 @@ export function UsersTab({
                         shown: true,
                         ticked: selection.selected.has(account.id),
                         none: own,
-                        onToggle: () => selection.toggle(account.id),
+                        onToggle: (shift: boolean) => selection.toggle(account.id, shift ? selectableIds : undefined),
                       }
                     : null
                 }

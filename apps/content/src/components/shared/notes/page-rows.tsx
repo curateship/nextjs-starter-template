@@ -1,12 +1,14 @@
 import * as React from "react"
-import { LockIcon, LockOpenIcon, PlusIcon, XIcon } from "lucide-react"
+import { ImageIcon, ImagesIcon, LockIcon, LockOpenIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { MediaPicker } from "@/components/media/media-picker"
+import { ActionQuestion } from "@/components/shared/action-question"
 import { DropdownView } from "@/components/shared/dropdown-view"
 import { MenuViewRow } from "@/components/shared/notes/menu-views"
 import { CoverSky } from "@/components/shared/notes/cover-sky"
 import { PickRow } from "@/components/shared/notes/pick-rows"
 import { MenuFooterButton } from "@/components/shared/notes/tabbed-menu"
+import { Button } from "@/components/ui/button"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { MAX_COVER_IMAGES, SKY_COVER } from "@/lib/notes/page-cover"
 import { cn } from "@/lib/utils"
@@ -19,7 +21,7 @@ import { cn } from "@/lib/utils"
  */
 
 /**
- * "Lock blocks", the General tab's footer, under a line across the menu
+ * "Lock blocks", the Settings tab's footer, under a line across the menu
  * (Tyler, 9 Nov 2026: "this should be in the bottom and rename it to \"Lock
  * blocks\"", then "this should sepearted with divider just like the new
  * plan footer"). Pass it as the tab's `footer`.
@@ -86,20 +88,61 @@ export function CoverRow({ cover }: { cover: PageCover }) {
   )
 }
 
+/** Puts one page's cover on every dashboard, once its question is answered. */
+export type CoverEverywhere = {
+  description: string
+  work: (cover: { coverUrl: string | null; coverImages: string[] }) => Promise<unknown>
+  describeError: (error: unknown) => string
+}
+
 /** The same row in a flat ⋮: its tiles open in the same box, under a back arrow. */
-export function CoverViewRow({ cover }: { cover: PageCover }) {
+export function CoverViewRow({ cover, everywhere }: { cover: PageCover; everywhere?: CoverEverywhere }) {
   return (
     <MenuViewRow
       id="cover"
+      icon={<ImageIcon />}
       label="Cover photo"
       value={coverWords(cover)}
       empty={cover.url === null}
-      view={(leave) => (
-        <DropdownView title="Cover photo" onLeave={leave}>
-          <CoverTiles cover={cover} />
-        </DropdownView>
-      )}
+      view={(leave) => <CoverView cover={cover} everywhere={everywhere} onLeave={leave} />}
     />
+  )
+}
+
+/** The tiles, with "Use on every dashboard" under them (Tyler, 31 Dec 2026: it "should be in the same panel as cover photo"). */
+function CoverView({ cover, everywhere, onLeave }: { cover: PageCover; everywhere?: CoverEverywhere; onLeave: () => void }) {
+  const [asking, setAsking] = React.useState(false)
+  if (everywhere && asking) {
+    const back = () => setAsking(false)
+    return (
+      <ActionQuestion
+        back
+        onLeave={back}
+        onClose={back}
+        title="Use this cover on every dashboard?"
+        description={everywhere.description}
+        confirmLabel="Use everywhere"
+        destructive={false}
+        describeError={everywhere.describeError}
+        work={() => everywhere.work({ coverUrl: cover.url, coverImages: cover.images })}
+      />
+    )
+  }
+  return (
+    <DropdownView
+      title="Cover photo"
+      onLeave={onLeave}
+      footer={
+        everywhere ? (
+          <Button type="button" variant="outline" size="sm" disabled={cover.busy} onClick={() => setAsking(true)}>
+            <ImagesIcon />
+            Use on every dashboard
+          </Button>
+        ) : undefined
+      }
+    >
+      <CoverTiles cover={cover} />
+    </DropdownView>
   )
 }
 

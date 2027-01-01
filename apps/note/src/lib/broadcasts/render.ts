@@ -1,6 +1,7 @@
 import {
   ACTION_URL_TOKEN,
   safeLinkUrl,
+  type AppEmailBlock,
   type BroadcastBlock,
 } from "@/lib/broadcasts/blocks"
 import { escapeHtml } from "@/lib/email/escape-html"
@@ -16,6 +17,22 @@ import { resolveAppName } from "@/lib/branding"
 const EMAIL_MAX_WIDTH = 600
 
 export type EmailRenderStyle = "standard" | "system"
+
+/** What an app's block is drawn with, beside its own content. */
+export type AppEmailBlockContext = {
+  appName: string
+  renderStyle: EmailRenderStyle
+}
+
+/**
+ * Turns an app's block into email HTML, or "" to leave it out. Handed in by
+ * the server (`src/server/email/broadcasts.ts`), because the app's half of it
+ * is in `src/app/server-options.ts` and this file also runs in the browser.
+ */
+export type RenderAppEmailBlock = (
+  block: AppEmailBlock,
+  context: AppEmailBlockContext
+) => string
 
 function mergeStyleStrings(currentStyles: string, extraStyles: string) {
   const styles = new Map<string, string>()
@@ -169,7 +186,11 @@ function headerTextColor(backgroundColor: string) {
 
 export function renderBroadcastBlockHtml(
   block: BroadcastBlock,
-  options: { appName?: string; renderStyle?: EmailRenderStyle } = {}
+  options: {
+    appName?: string
+    renderStyle?: EmailRenderStyle
+    renderAppBlock?: RenderAppEmailBlock
+  } = {}
 ): string {
   const renderStyle = options.renderStyle ?? "standard"
   switch (block.kind) {
@@ -269,6 +290,14 @@ export function renderBroadcastBlockHtml(
       }
       return `<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:20px;text-align:${alignment};font-family:Arial,sans-serif;font-size:12px;color:#999999;">${inner}</td></tr></table>`
     }
+
+    case "app":
+      return (
+        options.renderAppBlock?.(block, {
+          appName: resolveAppName(options.appName),
+          renderStyle,
+        }) ?? ""
+      )
   }
 }
 
@@ -278,6 +307,7 @@ export function renderBroadcastEmailHtml(
     preheader?: string
     appName?: string
     renderStyle?: EmailRenderStyle
+    renderAppBlock?: RenderAppEmailBlock
   } = {}
 ): string {
   const preheader = options.preheader?.trim()
@@ -293,10 +323,15 @@ export function renderBroadcastEmailHtml(
   const wrappedBlocks =
     identityRow +
     blocks
-      .map(
-        (block) =>
-          `<tr><td>${renderBroadcastBlockHtml(block, { appName, renderStyle: options.renderStyle })}</td></tr>`
-      )
+      .map((block) => {
+        const html = renderBroadcastBlockHtml(block, {
+          appName,
+          renderStyle: options.renderStyle,
+          renderAppBlock: options.renderAppBlock,
+        })
+        // An app block with nothing to show takes no row at all.
+        return block.kind === "app" && !html ? "" : `<tr><td>${html}</td></tr>`
+      })
       .join("")
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta name="format-detection" content="address=no"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>@media only screen and (max-width:${EMAIL_MAX_WIDTH + 20}px){.email-container{width:100%!important;}}.unstyle-auto-detected-links a[x-apple-data-detectors],.unstyle-auto-detected-links a{color:inherit!important;text-decoration:none!important;font-size:inherit!important;font-family:inherit!important;font-weight:inherit!important;line-height:inherit!important;}</style></head><body style="margin:0;padding:0;font-family:Arial,sans-serif;">${preheaderHtml}<center><!--[if mso]><table role="presentation" width="${EMAIL_MAX_WIDTH}" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]--><table role="presentation" class="email-container" width="${EMAIL_MAX_WIDTH}" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">${wrappedBlocks}</table><!--[if mso]></td></tr></table><![endif]--></center></body></html>`
