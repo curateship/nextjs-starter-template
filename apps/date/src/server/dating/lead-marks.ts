@@ -33,6 +33,20 @@ async function ownRecords(member: DatingMember, records: LeadRecord[], db: Custo
   return { cards, chats }
 }
 
+/** What is kept the same on a card and on a chat. */
+type Mark = Partial<{ laterUntil: Date | null; starredAt: Date | null; ownName: string; ownScore: number | null }>
+
+async function writeMark({ cards, chats }: Awaited<ReturnType<typeof ownRecords>>, mark: Mark, db: CustomShellDb, now: Date): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const card of cards) await tx.update(dateProfiles).set({ ...mark, updatedAt: now }).where(eq(dateProfiles.id, card.id))
+    for (const chat of chats) await tx.update(dateMatches).set({ ...mark, updatedAt: now }).where(eq(dateMatches.id, chat.id))
+  })
+}
+
+async function markEvery(member: DatingMember, records: LeadRecord[], mark: Mark, db: CustomShellDb, now: Date): Promise<void> {
+  await writeMark(await ownRecords(member, records, db), mark, db, now)
+}
+
 /**
  * Later: the lead waits on nobody until 7:00 the next morning, or until they
  * write. Taking it back brings it straight back. A chat flagged as a scam is
@@ -43,21 +57,29 @@ export async function putLeadOff(member: DatingMember, records: LeadRecord[], of
   const scam = chats.find((chat) => chat.flaggedReason === "scam")
   if (off && scam) throw new Error(`${scam.theirName}'s chat is flagged as a scam, so it can't be put off. Report it, or let the AI draft there again.`)
   const timeZone = await memberZone(member, db)
-  const laterUntil = off ? phoneMoment(timeZone, dayAfter(phoneDay(timeZone, now)), LATER_UNTIL_HOUR) : null
-  await db.transaction(async (tx) => {
-    for (const card of cards) await tx.update(dateProfiles).set({ laterUntil, updatedAt: now }).where(eq(dateProfiles.id, card.id))
-    for (const chat of chats) await tx.update(dateMatches).set({ laterUntil, updatedAt: now }).where(eq(dateMatches.id, chat.id))
-  })
+  await writeMark({ cards, chats }, { laterUntil: off ? phoneMoment(timeZone, dayAfter(phoneDay(timeZone, now)), LATER_UNTIL_HOUR) : null }, db, now)
 }
 
 /** The star on a lead. A person joined across two apps has one, kept on every record of theirs. */
 export async function starLead(member: DatingMember, records: LeadRecord[], on: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
-  const { cards, chats } = await ownRecords(member, records, db)
-  const starredAt = on ? now : null
-  await db.transaction(async (tx) => {
-    for (const card of cards) await tx.update(dateProfiles).set({ starredAt, updatedAt: now }).where(eq(dateProfiles.id, card.id))
-    for (const chat of chats) await tx.update(dateMatches).set({ starredAt, updatedAt: now }).where(eq(dateMatches.id, chat.id))
-  })
+  await markEvery(member, records, { starredAt: on ? now : null }, db, now)
+}
+
+/**
+ * The member's own name for a lead (part 61 of "Polish/01"), or empty for the
+ * app's again. Only the dashboard shows it: the phone finds a chat by the
+ * app's name, so that one is never written.
+ */
+export async function nameLead(member: DatingMember, records: LeadRecord[], name: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const ownName = name.trim().replace(/\s+/g, " ")
+  if (ownName.length > 120) throw new Error("Keep the name under 120 characters.")
+  await markEvery(member, records, { ownName }, db, now)
+}
+
+/** The member's own score for a lead, or null for the AI's again. It shows, sorts and filters. What the AI learns and decides goes by its own. */
+export async function scoreLead(member: DatingMember, records: LeadRecord[], score: number | null, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  if (score !== null && !(Number.isInteger(score) && score >= 0 && score <= 100)) throw new Error("A score is a whole number from 0 to 100.")
+  await markEvery(member, records, { ownScore: score }, db, now)
 }
 
 /** A card the AI liked or passed by its own score, or swiped as it was before, which the member can say was wrong. */

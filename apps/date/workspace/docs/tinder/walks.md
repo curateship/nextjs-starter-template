@@ -35,7 +35,7 @@ The walk kit (`src/server/tinder/walks/kit.ts`) drives whichever app the walk is
 WhatsApp, Zalo, Viber, Text, Instagram and Telegram run on the same kit, in `src/server/chat-apps/walks.ts`: open a lead's chat, read it, send in it, send a photo, take a message back, react with a heart, block, save and delete a contact, the test on your own chat, the check after an update, and who is signed in. `../chats/chat-apps.md` says what each is for.
 
 - **There is no walk that reads a list of chats.** A chat opens from a link with the lead's number or username, else by searching the app for the contact Date saved. The top of the chat has to show that person.
-- **What the phone sent back is wiped** as a chat app's walk ends, and a failed one keeps no picture. So a missing button there can't be fixed with a click in the Phone panel: the failed step names it, and its line in `screen-words.ts` is changed.
+- **What the phone sent back is wiped** as a chat app's walk ends, and a failed one keeps no picture. So a missing button there can't be fixed with a click on a picture: the failed step names it, and its line in `screen-words.ts` is changed.
 - **Block counts only when the app asked to confirm** and Date clicked it. With no such question the walk fails, "WhatsApp did not ask to confirm the block, so Noor may not be blocked", and the lead is not marked blocked or Over. The AI writes to them no more either way.
 - **Deleting a contact** that fails or is called off says so under What the phone did, with how the contact's name ends. Their name itself is wiped from Date either way.
 - **Labels and links** are in `src/server/chat-apps/screen-words.ts` and `src/lib/dating/chat-address.ts`. All were written on 24 Dec 2026 before any phone read one, so they are guesses until the first real run. Refresh them as Tinder's, below.
@@ -45,15 +45,15 @@ WhatsApp, Zalo, Viber, Text, Instagram and Telegram run on the same kit, in `src
 - **One walk per phone at a time**, oldest first, whichever app on the phone it is for. The same walk waiting for the same app is not added twice.
 - **A walk runs apart from the 15-second pass**, so a card that takes a minute never holds up the shell's emails.
 - **A lease is moved on before every step.** A walk past its lease belonged to a process that stopped and is marked "stopped part-way".
-- **A failed walk keeps a picture** of the screen it stopped on, on its last step, shown under What the phone did in the dashboard's phone panel.
+- **A failed walk keeps a picture** of the screen it stopped on, on its last step, shown under What the phone did in the open phone.
 
 ## Tinder's labels, and refreshing them
 
 Every word and label the walks look for is in `src/server/tinder/screen-words.ts`. They were written on 18 Oct 2026 before any phone was read (the edit screen's Done, the About me box and a prompt's answer box on 22 Oct 2026), from how Tinder's Android app is known to label itself. Each thing has several candidates, so one renamed label does not break a walk.
 
-**Until the first run on the real phone these are guesses.** When a walk cannot find something, it fails saying what, with a picture. For the buttons in `APP_BUTTONS` (`src/lib/dating/options.ts`), on Tinder and Facebook Dating, the member fixes it from the Phone panel with one click, and no code changes (`stop-screens-and-limits.md`). For anything else:
+**Until the first run on the real phone these are guesses.** When a walk cannot find something, it fails saying what, with a picture. For the buttons in `APP_BUTTONS` (`src/lib/dating/options.ts`), on Tinder and Facebook Dating, the member fixes it in the open phone, under Phone and profile, with one click, and no code changes (`stop-screens-and-limits.md`). For anything else:
 
-1. In the dashboard's phone panel, under What the phone did, open the failed step's picture to see the screen.
+1. Under Phone and profile on the dashboard, open the phone, and under What the phone did open the failed step's picture to see the screen.
 2. Take a picture of that screen, or let a walk read it, and look at the box's words or label.
 3. Change or add the line in `screen-words.ts`.
 4. The walks are tested against hand-made screens in `src/server/tinder/fixtures/`. Swap a hand-made screen for a real one there when a real one is read, and run `src/server/tinder/walks.test.ts`.

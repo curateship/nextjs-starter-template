@@ -3,16 +3,25 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { MyProfilePanel } from "@/components/dating/my-profile-panel"
+const api = vi.hoisted(() => ({
+  applyProfileSuggestion: vi.fn(async (_what: unknown) => {}),
+  undoProfileApply: vi.fn(async () => {}),
+  startFirstPhotoTest: vi.fn(async () => {}),
+}))
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
+vi.mock("@/lib/api/dating/own-profile", async (original) => ({ ...(await original<object>()), ...api }))
+
+import { drawnDashboard } from "@/components/dating/fixtures/drawn"
+import { drawnDating, InDating } from "@/components/dating/fixtures/in-dating"
+import { MyProfileRecord } from "@/components/dating/my-profile-panel"
 import type { OpenPicture } from "@/components/dating/picture-dialog"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 /**
- * What a browser would show of task "features/03-your-profile" on the My
- * profile panel, drawn by the real component with the data the dashboard
+ * What a browser would show of task "features/03-your-profile" on the
+ * open Tinder profile, drawn by the real component with the data the dashboard
  * sends: before and after with Apply, Applied with Undo, a prompt to keep, a
  * change the phone is making and one that failed, and the first-photo test.
  */
@@ -53,14 +62,11 @@ const own: Own = {
 
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
-const applied: unknown[] = []
 const opened: OpenPicture[] = []
-const startTest = vi.fn(async () => true)
 
 beforeEach(() => {
-  applied.length = 0
   opened.length = 0
-  startTest.mockClear()
+  vi.clearAllMocks()
   // The photos are fetched by address; the test has none to give.
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })))
 })
@@ -75,22 +81,12 @@ async function mount(value: Own, reading?: DatingDashboard["reads"][number]) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
+  const dating = drawnDating({ data: drawnDashboard({ own: value, reads: reading ? [reading] : [] }), openPicture: (picture) => opened.push(picture) })
   await act(async () =>
     root.render(
-      <TooltipProvider>
-        <MyProfilePanel
-          own={value}
-          reading={reading}
-          busy={null}
-          onReadAgain={() => {}}
-          onReviewAgain={() => {}}
-          onApply={(what) => applied.push(what)}
-          onUndo={() => applied.push("undo")}
-          onStartTest={startTest}
-          onStopTest={async () => true}
-          onOpenPicture={(picture) => opened.push(picture)}
-        />
-      </TooltipProvider>
+      <InDating dating={dating}>
+        <MyProfileRecord />
+      </InDating>
     )
   )
 }
@@ -106,26 +102,26 @@ function block(title: string): HTMLElement {
   return heading.closest("section") as HTMLElement
 }
 
-function press(inside: HTMLElement, label: string) {
+function clickIn(inside: HTMLElement, label: string) {
   const button = [...inside.querySelectorAll("button")].find((item) => item.textContent === label)
   if (!button) throw new Error(`No ${label} button`)
-  act(() => button.click())
+  return act(async () => button.click())
 }
 
-describe("the My profile panel", () => {
+describe("the member's own profile", () => {
   it("shows each suggestion with before and after, and Apply asks for that one change only", async () => {
     await mount(own)
     expect(block("Bio").textContent).toContain("BeforeProduct person who cooks too much.AfterCooks too much, shares the leftovers.")
     expect(block("My simple pleasures").textContent).toContain("BeforeCoffee.AfterSourdough on a Sunday.")
-    press(block("Bio"), "Apply")
-    press(block("My simple pleasures"), "Apply")
-    press(block("Photo order"), "Apply")
-    expect(applied).toEqual([{ kind: "bio" }, { kind: "prompt", question: "My simple pleasures" }, { kind: "photos" }])
+    await clickIn(block("Bio"), "Apply")
+    await clickIn(block("My simple pleasures"), "Apply")
+    await clickIn(block("Photo order"), "Apply")
+    expect(api.applyProfileSuggestion.mock.calls.map(([what]) => what)).toEqual([{ kind: "bio" }, { kind: "prompt", question: "My simple pleasures" }, { kind: "photos" }])
   })
 
   it("opens a photo full size with the others in the order it was clicked in", async () => {
     await mount(own)
-    const click = (row: Element, at: number) => act(() => (row.querySelectorAll('button[aria-label^="Open photo"]')[at] as HTMLElement).click())
+    const click = (row: Element, at: number) => act(() => (row.querySelectorAll('button[aria-label^="Open "]')[at] as HTMLElement).click())
     click(host, 0)
     expect(opened.at(-1)).toMatchObject({ id: own.photoIds[0], set: own.photoIds })
     click(block("Photo order"), own.photoIds.length)
@@ -148,9 +144,9 @@ describe("the My profile panel", () => {
       changing: { key: "prompt:My simple pleasures", undo: false },
       failed: null,
     })
-    expect(block("Bio").textContent).toContain("Applied 1 Jan")
-    press(block("Bio"), "Undo")
-    expect(applied).toEqual(["undo"])
+    expect(block("Bio").textContent).toContain("Applied Jan 1")
+    await clickIn(block("Bio"), "Undo")
+    expect(api.undoProfileApply).toHaveBeenCalledTimes(1)
     expect(block("My simple pleasures").textContent).toContain("Applying on the phone")
 
     act(() => root.unmount())
@@ -181,12 +177,12 @@ describe("the My profile panel", () => {
     const asks = document.querySelector('[role="alertdialog"], [role="dialog"]')!
     expect(asks.textContent).toContain("It runs for three weeks.")
     expect(asks.textContent).toContain("Undo for the photo order you applied goes.")
-    expect(startTest).not.toHaveBeenCalled()
+    expect(api.startFirstPhotoTest).not.toHaveBeenCalled()
     await click("Cancel", asks)
-    expect(startTest).not.toHaveBeenCalled()
+    expect(api.startFirstPhotoTest).not.toHaveBeenCalled()
     await click("Test my first photo", host)
     await click("Start the test", document.querySelector('[role="alertdialog"], [role="dialog"]')!)
-    expect(startTest).toHaveBeenCalledTimes(1)
+    expect(api.startFirstPhotoTest).toHaveBeenCalledTimes(1)
   })
 
   it("shows the test's weeks so far with how many likes each had, and the winner at the end", async () => {

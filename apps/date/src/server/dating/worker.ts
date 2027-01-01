@@ -728,7 +728,7 @@ async function loopStep(
 ): Promise<void> {
   const name = appName(account.app)
   if (account.stoppedReason || !phone.inControl) {
-    await endLoop(account, account.stoppedReason ? `A ${name} screen stopped it.` : "Date was switched off in the dashboard's Phone panel.", db, now)
+    await endLoop(account, account.stoppedReason ? `A ${name} screen stopped it.` : "Date was switched off under Phone and profile on the dashboard.", db, now)
     return
   }
   if (!phone.lastSeenAt || now.getTime() - phone.lastSeenAt.getTime() > AWAY_STOPS_LOOP_MS) {
@@ -878,9 +878,9 @@ export async function startLoop(account: DatingAccount, db: CustomShellDb = defa
   const paused = await pauseOn(account.id, db)
   if (paused) throw new Error(pausedRefusal(paused))
   const phone = await accountPhone(account, db)
-  if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it in the dashboard's Phone panel first.`)
-  if (!phone.inControl) throw new Error(`Date is switched off for ${phone.name}. Switch it on in the dashboard's Phone panel first.`)
-  if (account.stoppedReason) throw new Error(`A ${appName(account.app)} screen stopped it. Click Resume in the dashboard's Phone panel once it is sorted.`)
+  if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it under Phone and profile on the dashboard first.`)
+  if (!phone.inControl) throw new Error(`Date is switched off for ${phone.name}. Switch it on under Phone and profile on the dashboard first.`)
+  if (account.stoppedReason) throw new Error(`A ${appName(account.app)} screen stopped it. Click Resume under Phone and profile on the dashboard once it is sorted.`)
   const settings = await readDatingSettings(account.id, db)
   // Tyler, 24 Dec 2026: "Looking for blocks". Without it the AI would judge every card on warmth and clear photos alone.
   if (!settings.lookingFor.trim()) throw new Error("Looking for is empty, so the AI has nothing to judge a card by. Fill it in under You in the Dating settings first.")

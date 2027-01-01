@@ -541,6 +541,7 @@ export function AutomationsTab({
       <CrmTable<AutomationSort>
         name="automations"
         listKey={`${q}|${sort}|${direction}`}
+        usualSort={{ sort: "updated", direction: "desc" }}
         onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
         columns={columns}
         sort={sort}

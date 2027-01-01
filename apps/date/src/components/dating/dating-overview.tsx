@@ -1,115 +1,81 @@
-import { Fragment } from "react"
-import type * as React from "react"
+import * as React from "react"
 import { ClockIcon, Loader2Icon } from "lucide-react"
 
-import { WidgetCard } from "@/components/shared/widgets/widget-card"
-import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
-import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
+import { EmptyRow } from "@/components/shared/feed-card"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { DashboardOverview, NeedsYouCard } from "@/components/shared/three-panel/overview"
+import { useRowActions } from "@/components/shared/three-panel/row-actions"
+import { QuestionView } from "@/components/shared/dropdown-view"
 import { Button } from "@/components/ui/button"
 import { Meter } from "@/components/ui/meter"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
-import type { DatingDashboard } from "@/lib/api/dating/dashboard"
-import { DATING_WIDGET_OFFER, findDatingWidget, type DatingWidgetId } from "@/lib/dating/dating-page"
+import { readCardInFront, readMatchesNow, type DatingDashboard } from "@/lib/api/dating/dashboard"
+import { DATING_WIDGET_OFFER, type DatingWidgetId } from "@/lib/dating/dating-page"
 import { CHAT_END_WORDS, ENDS_NEEDS_CHATS, HOUR_NEEDS_LIKES, listedEnds, MOVES_NEEDED, perHundredLikes, suggestionWords } from "@/lib/dating/insights"
+import { needsYouCount, shownLeads, type LeadListItem } from "@/lib/dating/leads"
 import { BAND_NEEDS_LIKES, appName, OPENER_STYLE_WORDS, type AnyApp, type DatingApp } from "@/lib/dating/options"
 import { hourWords } from "@/lib/dating/phone-clock"
+import { formatRecentDay } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { cn } from "@/lib/utils"
 
 import { AppPicker } from "./apps"
+import { phoneOf } from "./phone-apps"
+import { LIKE_AT_ROW, SWIPING_HOURS_ROW } from "./app-rules"
+import { useDating } from "./use-dating"
 import { dollars, phoneReadWords } from "./words"
 
 /**
- * The Dating dashboard's Overview (part 5 of task
- * "features/07-three-panel-design"): what the left panel's stats were, each
- * in the shell's widget card, in the shell's two rows straight on the
- * dashboard beside the left page. Set in the left ⋮'s Widgets tab. The
- * figures are the dashboard's own, read again with it, and count every app
- * together (Tyler, 23 Dec 2026: "All apps together").
+ * The Dating dashboard's Overview: its widgets in the shell's two rows,
+ * straight on the dashboard beside the left panel, and set in the left ⋮'s
+ * Widgets tab. The figures are the dashboard's own, read again with it, and
+ * count every app together (Tyler, 23 Dec 2026: "All apps together"). Needs you
+ * opens the tab it counts.
  */
-export function DatingOverview({
-  data,
-  layout,
-  busy,
-  onChange,
-  onReadCard,
-  onReadChats,
-  onChangeRules,
-}: {
-  data: DatingDashboard
-  layout: WidgetLayout
-  busy: string | null
-  onChange: (layout: WidgetLayout) => void
-  onReadCard: (app: DatingApp) => void
-  onReadChats: (app: DatingApp) => void
-  /** Change hours and Change like line: the left ⋮ at Rules, on that app's set when one is named. */
-  onChangeRules: (app?: DatingApp) => void
-}) {
+export function DatingOverview({ layout, onChange, onNeedsYou }: { layout: WidgetLayout; onChange: (layout: WidgetLayout) => void; onNeedsYou: () => void }) {
+  const { data, openAppSettings } = useDating()
+  const changeHours = (app?: DatingApp) => openAppSettings(app, SWIPING_HOURS_ROW)
+  const draw = (children: React.ReactNode) => (
+    <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+      <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-3 p-3">{children}</div>
+    </ScrollArea>
+  )
   return (
-    <WidgetGrid
+    <DashboardOverview<DatingWidgetId, DatingDashboard>
       offer={DATING_WIDGET_OFFER}
       layout={layout}
       onChange={onChange}
-      drawWidget={(id) => {
-        const widget = findDatingWidget(id)
-        if (!widget) return null
-        const Icon = widget.icon
-        return (
-          <WidgetCard title={widget.label} icon={<Icon />} menu={<WidgetMenu title={widget.label} />}>
-            <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
-              <div className="grid content-start gap-3 p-3">
-                <WidgetBody id={widget.id} data={data} busy={busy} onReadCard={onReadCard} onReadChats={onReadChats} onChangeRules={onChangeRules} />
-              </div>
-            </ScrollArea>
-          </WidgetCard>
-        )
+      // Read with the dashboard, so there is nothing of its own to wait for or to fail.
+      read={{ data, error: null, retry: () => {} }}
+      draw={{
+        "needs-you": () => <NeedsYouCard waiting={needsYouCount(data.leads)} oldest={oldestWait(data.leads)} onOpen={onNeedsYou} />,
+        today: () => draw(<Today data={data} />),
+        spend: () => draw(<Spend data={data} />),
+        week: () => draw(<Week data={data} />),
+        openers: () => draw(<Openers data={data} />),
+        working: () => draw(<Working data={data} onChangeLikeLine={(app) => openAppSettings(app, LIKE_AT_ROW)} />),
+        ends: () => draw(<Ends data={data} />),
+        passes: () => draw(<Passes data={data} />),
+        hours: () => draw(<Hours data={data} onChangeHours={() => changeHours()} />),
+        moves: () => draw(<AfterMove data={data} />),
+        compare: () => draw(<Compare data={data} onChangeHours={changeHours} />),
       }}
     />
   )
 }
 
-function WidgetBody({
-  id,
-  data,
-  busy,
-  onReadCard,
-  onReadChats,
-  onChangeRules,
-}: {
-  id: DatingWidgetId
-  data: DatingDashboard
-  busy: string | null
-  onReadCard: (app: DatingApp) => void
-  onReadChats: (app: DatingApp) => void
-  onChangeRules: (app?: DatingApp) => void
-}) {
-  if (id === "today") return <Today data={data} busy={busy} onReadCard={onReadCard} onReadChats={onReadChats} />
-  if (id === "spend") return <Spend data={data} />
-  if (id === "week") return <Week data={data} />
-  if (id === "openers") return <Openers data={data} />
-  if (id === "working") return <Working data={data} onChangeRules={onChangeRules} />
-  if (id === "ends") return <Ends data={data} />
-  if (id === "passes") return <Passes data={data} />
-  if (id === "hours") return <Hours data={data} onChangeRules={onChangeRules} />
-  if (id === "moves") return <AfterMove data={data} />
-  return <Compare data={data} onChangeRules={onChangeRules} />
+/** When the longest wait started. A Second Look card waits for nobody, so it never counts as one. */
+function oldestWait(leads: LeadListItem[]): Date | null {
+  const since = shownLeads(leads, { group: "waiting" }).flatMap((lead) => (lead.waiting !== "second-look" && lead.waitingSince ? [new Date(lead.waitingSince).getTime()] : []))
+  return since.length ? new Date(Math.min(...since)) : null
 }
 
 /** The day's swipes against the apps' limits added up, its counts, and the two reads a phone does on request. */
-function Today({
-  data,
-  busy,
-  onReadCard,
-  onReadChats,
-}: {
-  data: DatingDashboard
-  busy: string | null
-  onReadCard: (app: DatingApp) => void
-  onReadChats: (app: DatingApp) => void
-}) {
-  if (!data.apps.length) return <p className="text-sm text-muted-foreground">Shows once you add an app.</p>
+function Today({ data }: { data: DatingDashboard }) {
+  if (!data.apps.length) return <EmptyRow>Shows once you add an app.</EmptyRow>
   const today = data.tally[0]
   const swipes = data.apps.reduce((sum, app) => sum + app.hour.swipesToday, 0)
   const limit = data.apps.reduce((sum, app) => sum + app.rules.swipesPerDay, 0)
@@ -126,8 +92,8 @@ function Today({
         ]}
       />
       <div className="flex flex-wrap gap-2">
-        <ReadButton data={data} label="Profiles" hint="Read the profile on the phone's screen now, without swiping" busy={busy === "read-card"} onRead={onReadCard} />
-        <ReadButton data={data} label="Chats" hint="Read the app's chat list on the phone now" busy={busy === "read-matches"} onRead={onReadChats} />
+        <ReadButton data={data} label="Profiles" hint="Read the profile on the phone's screen now, without swiping" work="read-card" read={readCardInFront} />
+        <ReadButton data={data} label="Chats" hint="Read the app's chat list on the phone now" work="read-matches" read={readMatchesNow} />
       </div>
       <div className="grid gap-1 text-xs text-muted-foreground empty:hidden" aria-live="polite">
         {data.reads.map((read) =>
@@ -156,38 +122,61 @@ function Spend({ data }: { data: DatingDashboard }) {
       <Facts
         rows={[
           ["Spent this month", `${dollars(spent)} of $${capDollars}`],
-          ["Cost per match", data.matchCost.perMatch === null ? "None yet" : dollars(data.matchCost.perMatch)],
-          ["Cost per date", data.matchCost.perDate === null ? "None yet" : dollars(data.matchCost.perDate)],
+          ["Cost per match", data.matchCost.perMatch === null ? "-" : dollars(data.matchCost.perMatch)],
+          ["Cost per date", data.matchCost.perDate === null ? "-" : dollars(data.matchCost.perDate)],
         ]}
       />
       {data.spend.pace ? <p className="text-sm">{data.spend.pace}</p> : null}
-      {everyApp.length > 1 ? <Note>{everyApp.map(({ app }) => `${appName(app)} ${dollars(spentOn(app))}`).join(" · ")}</Note> : null}
+      {everyApp.length > 1 ? <p className="text-xs text-muted-foreground">{everyApp.map(({ app }) => `${appName(app)} ${dollars(spentOn(app))}`).join(", ")}</p> : null}
     </>
+  )
+}
+
+/** The look both of Overview's tables have: the widget's own padding at the sides, and close rows. */
+const widgetTable =
+  "tabular-nums [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_tbody_tr:first-child:not([data-slot=table-group-row])_td]:pt-2 [&_tbody_tr:last-child:not([data-slot=table-group-row])_td]:pb-0"
+
+/** A table in a widget: its first column names the row, and the rest are figures. A long heading wraps in its column. */
+function FiguresTable({ first, columns, rows }: { /** The first column's heading, or what it is for a screen reader. */ first: React.ReactNode; columns: { key: string; label: string }[]; rows: { key: string; label: string; cells: (string | number | null)[] }[] }) {
+  return (
+    <Table className={widgetTable}>
+      <TableHeader className="[&_tr]:bg-transparent">
+        <TableRow>
+          <TableHead className="h-auto px-1.5 pb-2 align-bottom text-xs">{first}</TableHead>
+          {columns.map((column) => (
+            <TableHead key={column.key} className="h-auto px-1.5 pb-2 text-right align-bottom text-xs whitespace-normal">
+              {column.label}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.key}>
+            <TableCell className="px-1.5 py-1 text-muted-foreground whitespace-normal">{row.label}</TableCell>
+            {row.cells.map((cell, index) => (
+              <TableCell key={columns[index].key} className={cn("px-1.5 py-1 text-right whitespace-normal", cell === null && "text-muted-foreground")}>
+                {cell ?? "Not enough yet"}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 
 function Week({ data }: { data: DatingDashboard }) {
   return (
-    <table className="w-full text-sm tabular-nums">
-      <thead className="text-left text-xs text-muted-foreground">
-        <tr>
-          <th className="pb-1 font-normal">Day</th>
-          <th className="pb-1 text-right font-normal">Swipes</th>
-          <th className="pb-1 text-right font-normal">Likes</th>
-          <th className="pb-1 text-right font-normal">Matches</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.tally.map((day, index) => (
-          <tr key={day.day}>
-            <td className="py-0.5 text-muted-foreground">{dayName(day.day, index)}</td>
-            <td className="py-0.5 text-right">{day.swipes}</td>
-            <td className="py-0.5 text-right">{day.likes}</td>
-            <td className="py-0.5 text-right">{day.matches}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <FiguresTable
+      first="Day"
+      columns={[
+        { key: "swipes", label: "Swipes" },
+        { key: "likes", label: "Likes" },
+        { key: "matches", label: "Matches" },
+      ]}
+      rows={data.tally.map((day, index) => ({ key: day.day, label: dayName(day.day, index), cells: [day.swipes, day.likes, day.matches] }))}
+    />
   )
 }
 
@@ -197,16 +186,15 @@ function Openers({ data }: { data: DatingDashboard }) {
       {data.openers.length ? (
         <Facts rows={data.openers.map((row) => [OPENER_STYLE_WORDS[row.style], `${row.replied} of ${row.sent} replied`])} />
       ) : (
-        <p className="text-sm text-muted-foreground">No first messages sent yet.</p>
+        <EmptyRow>No first messages sent yet.</EmptyRow>
       )}
       {data.openerLean ? <p className="text-sm">The AI now leans to: {OPENER_STYLE_WORDS[data.openerLean]}.</p> : null}
-      <Note>A reply means an answer within three days. A few dozen openers are needed before this means much.</Note>
     </>
   )
 }
 
 /** Liked cards by score, down to the dates that went well, and a like line worth raising (parts 1 and 30 of "features/10"). Nothing changes by itself. */
-function Working({ data, onChangeRules }: { data: DatingDashboard; onChangeRules: (app: DatingApp) => void }) {
+function Working({ data, onChangeLikeLine }: { data: DatingDashboard; onChangeLikeLine: (app: DatingApp) => void }) {
   return (
     <>
       {data.bands.length ? (
@@ -218,19 +206,18 @@ function Working({ data, onChangeRules }: { data: DatingDashboard; onChangeRules
               </span>
               <span className="text-muted-foreground">
                 {band.likes < BAND_NEEDS_LIKES
-                  ? `${band.likes} likes, not enough yet`
-                  : `${band.matches} of ${band.likes} likes matched, ${band.replied} replied, ${band.datesWell} ${band.datesWell === 1 ? "date" : "dates"} went well`}
+                  ? `${band.likes} ${plural(band.likes, "like")}, not enough yet`
+                  : `${band.matches} of ${band.likes} ${plural(band.likes, "like")} matched, ${band.replied} replied, ${band.datesWell} ${plural(band.datesWell, "date")} went well`}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">No liked cards with a score yet.</p>
+        <EmptyRow>No liked cards with a score yet.</EmptyRow>
       )}
       {data.likeLines.map((hint) => (
-        <Hint key={hint.app} words={hint.words} button="Change like line" onClick={() => onChangeRules(hint.app)} />
+        <Hint key={hint.app} words={hint.words} button="Change like line" onClick={() => onChangeLikeLine(hint.app)} />
       ))}
-      <Note>Liked cards by score, in bands of 10. A band needs {BAND_NEEDS_LIKES} likes before its numbers show. Samples are not counted.</Note>
     </>
   )
 }
@@ -249,43 +236,17 @@ const COMPARED: Array<{ label: string; value: (row: DatingDashboard["compare"]["
  * column of its own, side by side, and the suggestion to move swiping hours when one app clearly does
  * better. Change hours opens that app's Rules; nothing changes by itself.
  */
-function Compare({ data, onChangeRules }: { data: DatingDashboard; onChangeRules: (app: DatingApp) => void }) {
+function Compare({ data, onChangeHours }: { data: DatingDashboard; onChangeHours: (app: DatingApp) => void }) {
   const { rows, moveHours } = data.compare
-  if (rows.length < 2) return <p className="text-sm text-muted-foreground">Shows once you have two apps.</p>
+  if (rows.length < 2) return <EmptyRow>Shows once you have two apps.</EmptyRow>
   return (
     <>
-      {/* The widget has its own padding, and a long app name wraps in its column. */}
-      <Table className="tabular-nums [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_tbody_tr:first-child:not([data-slot=table-group-row])_td]:pt-2 [&_tbody_tr:last-child:not([data-slot=table-group-row])_td]:pb-0">
-        <TableHeader className="[&_tr]:bg-transparent">
-          <TableRow>
-            <TableHead className="h-auto px-1.5 pb-2 align-bottom">
-              <span className="sr-only">This month</span>
-            </TableHead>
-            {rows.map((row) => (
-              <TableHead key={row.app} className="h-auto px-1.5 pb-2 text-right align-bottom text-xs whitespace-normal">
-                {appName(row.app)}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {COMPARED.map(({ label, value }) => (
-            <TableRow key={label}>
-              <TableCell className="px-1.5 py-1 text-muted-foreground whitespace-normal">{label}</TableCell>
-              {rows.map((row) => {
-                const shown = value(row)
-                return (
-                  <TableCell key={row.app} className={cn("px-1.5 py-1 text-right whitespace-normal", shown === null && "text-muted-foreground")}>
-                    {shown ?? "Not enough yet"}
-                  </TableCell>
-                )
-              })}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {moveHours ? <Hint words={moveHours.words} button="Change hours" onClick={() => onChangeRules(moveHours.to)} /> : null}
-      <Note>Likes and matches since the 1st, and what the AI cost. Samples are not counted.</Note>
+      <FiguresTable
+        first={<span className="sr-only">This month</span>}
+        columns={rows.map((row) => ({ key: row.app, label: appName(row.app) }))}
+        rows={COMPARED.map(({ label, value }) => ({ key: label, label, cells: rows.map(value) }))}
+      />
+      {moveHours ? <Hint words={moveHours.words} button="Change hours" onClick={() => onChangeHours(moveHours.to)} /> : null}
     </>
   )
 }
@@ -293,14 +254,7 @@ function Compare({ data, onChangeRules }: { data: DatingDashboard; onChangeRules
 /** Where chats end (part 27 of "features/10"): every ended chat under what came last in it, then what the date suggestions got by how far in they came. */
 function Ends({ data }: { data: DatingDashboard }) {
   const { total, ends, suggestions } = data.chatEnds
-  if (total < ENDS_NEEDS_CHATS) {
-    return (
-      <>
-        <p className="text-sm text-muted-foreground">{total === 1 ? "1 chat" : `${total} chats`} ended, not enough yet.</p>
-        <Note>It needs {ENDS_NEEDS_CHATS} ended chats. Samples are not counted.</Note>
-      </>
-    )
-  }
+  if (total < ENDS_NEEDS_CHATS) return <p className="text-sm text-muted-foreground">{total} {plural(total, "chat")} ended, not enough yet.</p>
   return (
     <>
       <Facts rows={[...listedEnds(ends).map(({ end, count }): [string, number] => [CHAT_END_WORDS[end], count]), ["Ended chats", total]]} />
@@ -311,7 +265,6 @@ function Ends({ data }: { data: DatingDashboard }) {
           ))}
         </ul>
       ) : null}
-      <Note>A chat with no answer counts as ended 30 days after your last message. Samples are not counted.</Note>
     </>
   )
 }
@@ -321,27 +274,25 @@ function Passes({ data }: { data: DatingDashboard }) {
   const { total, reasons } = data.passReasons
   return (
     <>
-      {total ? <Facts rows={[...reasons.map(({ words, count }): [string, number] => [words, count]), ["Passed this month", total]]} /> : <p className="text-sm text-muted-foreground">Nothing passed this month yet.</p>}
-      <Note>Each pass counts under one reason. Samples are not counted.</Note>
+      {total ? <Facts rows={[...reasons.map(({ words, count }): [string, number] => [words, count]), ["Passed this month", total]]} /> : <EmptyRow>Nothing passed this month yet.</EmptyRow>}
     </>
   )
 }
 
 /** Best hours to swipe (part 29 of "features/10"): what the likes of each hour of the day came to, on the phone's clock. */
-function Hours({ data, onChangeRules }: { data: DatingDashboard; onChangeRules: () => void }) {
+function Hours({ data, onChangeHours }: { data: DatingDashboard; onChangeHours: () => void }) {
   return (
     <>
       {data.hours.length ? (
         <>
-          <Facts rows={data.hours.map(({ hour, likes, matches }) => [hourWords(hour), likes < HOUR_NEEDS_LIKES ? `${likes} ${likes === 1 ? "like" : "likes"}, not enough yet` : `${perHundredLikes(likes, matches)} per 100 likes`])} />
-          <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChangeRules()}>
+          <Facts rows={data.hours.map(({ hour, likes, matches }) => [hourWords(hour), likes < HOUR_NEEDS_LIKES ? `${likes} ${plural(likes, "like")}, not enough yet` : `${perHundredLikes(likes, matches)} per 100 likes`])} />
+          <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={onChangeHours}>
             Change hours
           </Button>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">No likes given yet.</p>
+        <EmptyRow>No likes given yet.</EmptyRow>
       )}
-      <Note>Matches from every like so far, by the hour the like was given, on the phone's clock. Samples are not counted.</Note>
     </>
   )
 }
@@ -357,15 +308,14 @@ function AfterMove({ data }: { data: DatingDashboard }) {
             <li key={app} className="grid gap-0.5">
               <span className="font-medium">{appName(app)}</span>
               <span className="text-muted-foreground">
-                {moved < MOVES_NEEDED ? `${moved} moved, not enough yet` : `${moved} moved, ${answered} answered there, ${dates} ${dates === 1 ? "date" : "dates"}`}
+                {moved < MOVES_NEEDED ? `${moved} moved, not enough yet` : `${moved} moved, ${answered} answered there, ${dates} ${plural(dates, "date")}`}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">Nobody moved to a chat app yet.</p>
+        <EmptyRow>Nobody moved to a chat app yet.</EmptyRow>
       )}
-      <Note>A chat app needs {MOVES_NEEDED} leads who moved there before its numbers show. Samples are not counted.</Note>
     </>
   )
 }
@@ -386,41 +336,63 @@ function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
     <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
       {rows.map(([label, value]) => (
-        <Fragment key={label}>
+        <React.Fragment key={label}>
           {/* Wraps: a dealbreaker is as long as the member typed it. */}
           <dt className="min-w-0 break-words text-muted-foreground">{label}</dt>
           <dd className="text-right tabular-nums">{value}</dd>
-        </Fragment>
+        </React.Fragment>
       ))}
     </dl>
   )
 }
 
-function Note({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>
-}
-
 function dayName(day: string, index: number): string {
   if (index === 0) return "Today"
   if (index === 1) return "Yesterday"
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
+  // Noon here, so the day is the same one in every time zone.
+  return formatRecentDay(new Date(`${day}T12:00:00`))
 }
 
-/** One of Today's two reads. With two apps set up, it asks which. */
-function ReadButton({ data, label, hint, busy, onRead }: { data: DatingDashboard; label: string; hint: string; busy: boolean; onRead: (app: DatingApp) => void }) {
+/** One of Today's two reads. With two apps set up, it asks which, and an app with no phone says so and opens where one is paired. */
+function ReadButton({ data, label, hint, work, read }: { data: DatingDashboard; label: string; hint: string; work: "read-card" | "read-matches"; read: (app: DatingApp) => Promise<unknown> }) {
+  const { busy, act, openPhones } = useDating()
+  const { start, asked } = useRowActions()
+  const ask = (app: DatingApp): RecordAction => ({
+    tick: "read",
+    label,
+    icon: ClockIcon,
+    ...(data.apps.some((each) => each.app === app && phoneOf(data, each))
+      ? { act: () => void act(work, () => read(app)) }
+      : {
+          view: ({ onLeave, onClose }) => (
+            <QuestionView
+              title="Pair a phone first"
+              description={`Date reads ${appName(app)} on a phone you pair with it.`}
+              confirmLabel="Pair a phone"
+              destructive={false}
+              onLeave={onLeave}
+              onConfirm={() => {
+                onClose()
+                openPhones()
+              }}
+            />
+          ),
+        }),
+  })
   return (
     <Tooltip>
-      <AppPicker label={`${label}, on which app`} data={data} apps={data.apps} onPick={onRead}>
+      <AppPicker label={`${label}, on which app`} data={data} apps={data.apps} onPick={(app) => start(ask(app))}>
         {(onClick) => (
           <TooltipTrigger asChild>
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onClick}>
-              {busy ? <Loader2Icon className="animate-spin" /> : null}
+            <Button type="button" variant="outline" size="sm" disabled={busy === work} onClick={onClick}>
+              {busy === work ? <Loader2Icon className="animate-spin" /> : null}
               {label}
             </Button>
           </TooltipTrigger>
         )}
       </AppPicker>
       <TooltipContent>{hint}</TooltipContent>
+      {asked}
     </Tooltip>
   )
 }

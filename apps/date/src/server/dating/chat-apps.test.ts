@@ -256,7 +256,7 @@ describe("chats outside the dating app", () => {
       expect(t.drafts()[1].text).toContain("647 555 0199")
       t.answers.push(draft("Call 647 555 0199"), draft("Or 647 555 0199"))
       const again = await draftReply(id, t.db, t.clock, { ask: t.ask }, { anyTurn: true })
-      expect(again).toMatchObject({ status: "failed", words: expect.stringContaining("held a number or username that is not in Rules") })
+      expect(again).toMatchObject({ status: "failed", words: expect.stringContaining("held a number or username that is not in your settings") })
     })
 
     it("offers the move after a yes to a lead at 85 and not to one at 75, and gives out no number before a yes", async () => {
@@ -1041,7 +1041,7 @@ describe("chats outside the dating app", () => {
     await t.db.update(dateAccounts).set({ phoneId: null }).where(eq(dateAccounts.id, t.account.id))
     const viber = await setUpChatApp(nobody, "viber", t.db, t.clock)
     expect(viber.phoneId).toBeNull()
-    await expect(testChatApp(nobody, "viber", NOOR, t.db, t.clock)).rejects.toThrow("Viber has no phone. Pick one in the Phone panel.")
+    await expect(testChatApp(nobody, "viber", NOOR, t.db, t.clock)).rejects.toThrow("Viber has no phone. Pick one under Phone and profile.")
     expect(await t.db.select().from(dateWalks)).toEqual([])
     expect((await t.db.select().from(dateAccounts).where(eq(dateAccounts.id, viber.id)))[0]).toMatchObject({ testedAt: null, testAddress: "" })
   })

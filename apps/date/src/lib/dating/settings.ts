@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { plural } from "@/lib/format/plural"
+
 import { CHAT_APPS, isChatApp, type AnyApp } from "./options"
 import { hourWords } from "./phone-clock"
 
@@ -33,6 +35,10 @@ export const DATING_STYLE_WORDS: Record<DatingStyle, string> = {
 }
 
 export const MAX_EXAMPLES = 5
+export const MAX_EXAMPLE_LENGTH = 500
+
+/** The longest About me, Looking for and Dealbreakers may be. */
+export const MAX_YOU_LENGTH = 4_000
 
 /** At most this many words or phrases on Words the AI never uses. */
 export const MAX_NEVER_WORDS = 20
@@ -52,7 +58,7 @@ export type ReplyPace = (typeof REPLY_PACES)[number]
 
 export const REPLY_PACE_WORDS: Record<ReplyPace, string> = {
   random: "A random wait",
-  theirs: "About as long as they take",
+  theirs: "As long as they take",
 }
 
 /** At most this many people on the People I know list. */
@@ -86,9 +92,9 @@ const inTheEvening = (time: string) => Number(time.slice(0, 2)) >= EVENING_FROM
 /** You: the member's own, used on every app. */
 export const datingYouShape = z.object({
   /** Facts about the member the AI may use. It never makes one up. */
-  aboutMe: z.string().max(4_000).default(""),
-  lookingFor: z.string().max(4_000).default(""),
-  dealbreakers: z.string().max(4_000).default(""),
+  aboutMe: z.string().max(MAX_YOU_LENGTH).default(""),
+  lookingFor: z.string().max(MAX_YOU_LENGTH).default(""),
+  dealbreakers: z.string().max(MAX_YOU_LENGTH).default(""),
   ageMin: z.number().int().min(18).max(99).default(18),
   ageMax: z.number().int().min(18).max(99).default(99),
   /** Each app's own distance filter, in kilometres. The phone copies it and the ages into every app. Tyler's choice, 18 Oct 2026: 25 to start with. */
@@ -96,7 +102,7 @@ export const datingYouShape = z.object({
   /** Cards with one of these names and ages are passed without an AI call. Tyler, 18 Oct 2026: typed as "Sarah, 31". */
   knownPeople: z.array(knownPersonShape).max(MAX_KNOWN_PEOPLE).default([]),
   /** Messages the member has sent, three to five, so the AI writes in their voice. */
-  examples: z.array(z.string().max(500)).max(MAX_EXAMPLES).default([]),
+  examples: z.array(z.string().max(MAX_EXAMPLE_LENGTH)).max(MAX_EXAMPLES).default([]),
   style: z.enum(DATING_STYLES).default("examples"),
   /** The member's last ten own messages, written or changed by them, are also examples of their voice. On to start with (18 Oct 2026). */
   learnFromSends: z.boolean().default(true),
@@ -162,6 +168,14 @@ const replyMinutes = z
   .max(1_440)
   .transform((minutes) => Math.max(minutes, SOONEST_REPLY_MINUTES))
 
+/** "10 to 90 min", and a wait of whole hours in hours: "5 min to 24 hours". */
+export function replyWaitWords(soonest: number, latest: number): string {
+  const inHours = (minutes: number) => minutes >= 60 && minutes % 60 === 0
+  const words = (minutes: number) => (inHours(minutes) ? `${minutes / 60} ${plural(minutes / 60, "hour")}` : `${minutes} min`)
+  if (inHours(soonest) !== inHours(latest)) return `${words(soonest)} to ${words(latest)}`
+  return `${inHours(soonest) ? soonest / 60 : soonest} to ${words(latest)}`
+}
+
 /** Rules: one set per app. */
 export const datingRulesShape = z.object({
   /** Like a card scored at this or more, out of 100. */
@@ -226,7 +240,7 @@ export function datingYouProblem(you: DatingYou): string | null {
 /** What is wrong with a set of Rules as a whole, in words, or null. */
 export function datingRulesProblem(rules: DatingRules): string | null {
   if (rules.replyDelayMin > rules.replyDelayMax) return "The shortest reply wait is longer than the longest."
-  if (rules.dateAfter > rules.dateNowAt) return "The AI would have to ask for a date before it may suggest one. Suggest a date after can't be above Ask now at."
+  if (rules.dateAfter > rules.dateNowAt) return "The AI would have to ask for a date before it may suggest one. Suggest a date at can't be above Ask now at."
   for (const [start, end] of [
     [rules.scheduleStart, rules.scheduleEnd],
     [rules.scheduleStart2, rules.scheduleEnd2],

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as React from "react"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -14,64 +15,23 @@ const api = vi.hoisted(() => ({
   loadForgottenToo: vi.fn(),
   forgetLead: vi.fn(),
   saveDatePlan: vi.fn(),
-  loadDatingDashboard: vi.fn(),
-  navigate: vi.fn(),
 }))
-/** What the dashboard hands its list and the open lead, which are drawn as nothing but the Send lines they are given. */
-const drawn = vi.hoisted(() => ({ list: null as unknown, panel: null as unknown }))
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
+vi.mock("@/lib/api/dating/chats", async (original) => ({ ...(await original<object>()), loadDeadMatches: api.loadDeadMatches, clearDeadMatchesNow: api.clearDeadMatchesNow, saveDatePlan: api.saveDatePlan }))
+vi.mock("@/lib/api/dating/dashboard", async (original) => ({ ...(await original<object>()), loadDatingMatch: api.loadDatingMatch, sendFromPhone: api.sendFromPhone, undoSend: api.undoSend }))
+vi.mock("@/lib/api/dating/leads", async (original) => ({ ...(await original<object>()), searchEveryMessage: api.searchEveryMessage, sendDraftsNow: api.sendDraftsNow, loadForgottenToo: api.loadForgottenToo, forgetLead: api.forgetLead }))
 
-vi.mock("@tanstack/react-router", async (original) => ({ ...(await original<object>()), useNavigate: () => api.navigate }))
-vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
-vi.mock("@/lib/api/dating/chats", () => ({ loadDeadMatches: api.loadDeadMatches, clearDeadMatchesNow: api.clearDeadMatchesNow, saveDatePlan: api.saveDatePlan }))
-vi.mock("@/lib/api/dating/apps", () => ({}))
-vi.mock("@/lib/api/dating/dashboard", () => ({
-  loadDatingDashboard: api.loadDatingDashboard,
-  loadDatingMatch: api.loadDatingMatch,
-  markDatingMatchSeen: async () => {},
-  sendFromPhone: api.sendFromPhone,
-  undoSend: api.undoSend,
-}))
-vi.mock("@/lib/api/dating/leads", () => ({ searchEveryMessage: api.searchEveryMessage, sendDraftsNow: api.sendDraftsNow, loadForgottenToo: api.loadForgottenToo, forgetLead: api.forgetLead }))
-vi.mock("@/lib/api/dating/moves", () => ({}))
-vi.mock("@/lib/api/dating/own-profile", () => ({}))
-vi.mock("@/lib/api/dating/page", () => ({ loadDatingWidgets: () => new Promise(() => {}), saveDatingWidgetLayout: vi.fn() }))
-vi.mock("@/lib/api/dating/phone", () => ({}))
-vi.mock("@/components/shared/three-panels", () => ({
-  ThreePanels: ({ middle, right, children }: { middle: { content: React.ReactNode }; right?: { content: React.ReactNode }; children: React.ReactNode }) => (
-    <>
-      {middle.content}
-      {right?.content}
-      {children}
-    </>
-  ),
-  MiddleHeading: () => null,
-  PanelReopenButton: () => null,
-  useShowLeftPanel: () => null,
-  middleGutterClassName: "",
-}))
-vi.mock("@/components/dating/apps", () => ({ AddAppDialog: () => null, AppTabs: () => null, AppTabsRow: () => null }))
-vi.mock("@/components/dating/dating-overview", () => ({ DatingOverview: () => null }))
-vi.mock("@/components/dating/phone-panel", () => ({ PhonePanel: () => null }))
-vi.mock("@/components/dating/my-profile-panel", () => ({ MyProfilePanel: () => null }))
-vi.mock("@/components/dating/lead-list", () => ({
-  LeadList: (props: { sending: React.ReactNode }) => {
-    drawn.list = props
-    return <div data-list>{props.sending}</div>
-  },
-}))
-vi.mock("@/components/dating/lead-panel", () => ({
-  LeadPanel: (props: { sending: React.ReactNode }) => {
-    drawn.panel = props
-    return <div data-panel>{props.sending}</div>
-  },
-}))
-
-import { DatingWorkspace } from "@/components/dating/dating-workspace"
-import { drawnLead, drawnMatch } from "@/components/dating/fixtures/drawn"
-import type { LeadList } from "@/components/dating/lead-list"
-import type { LeadPanel } from "@/components/dating/lead-panel"
-import { TooltipProvider } from "@/components/ui/tooltip"
-import type { DatingDashboard } from "@/lib/api/dating/dashboard"
+import { drawnChat, drawnDashboard, drawnLead, drawnMatch, WHATSAPP } from "@/components/dating/fixtures/drawn"
+import { drawnDating, InDating, WithQuestions } from "@/components/dating/fixtures/in-dating"
+import { leadActions, planAction, type LeadActionTools } from "@/components/dating/lead-actions"
+import { leadBulk } from "@/components/dating/lead-bulk"
+import { SendingLine } from "@/components/dating/sending-line"
+import type { Dating } from "@/components/dating/use-dating"
+import { useMessageSearch } from "@/components/dating/use-message-search"
+import type { OpenLead } from "@/components/dating/use-open-lead"
+import { useSending, type Sending } from "@/components/dating/use-sending"
+import type { RecordAction } from "@/components/shared/record-footer"
+import type { RecordsListState } from "@/components/shared/three-panel/records-list"
 import type { LeadListItem } from "@/lib/dating/leads"
 import { readUnsent, readUnsentPhoto } from "@/lib/dating/unsent-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -80,42 +40,23 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * What the Dating dashboard itself decides (task "features/13"): which Send
- * each Undo takes back, which chats Unmatch dead chats names, and what shows
- * while the server is still answering.
+ * each Undo takes back, which chats Unmatch dead chats names, whose every
+ * record Forget deletes, and what shows while the server is still answering.
  */
 
 const lead = (id: string, name: string, over: Partial<LeadListItem> = {}) =>
-  drawnLead({ id, matchId: id, name, waiting: "draft", places: [{ matchId: id, chatId: null, app: "tinder", at: new Date("2099-01-01"), open: true }], ...over })
+  drawnLead({ id, matchId: id, name, waiting: "draft", places: [{ matchId: id, chatId: null, app: "tinder", at: new Date("2099-01-01"), open: true, address: "", canBlock: false }], ...over })
 const leads = [lead("vera", "Vera"), lead("noor", "Noor"), lead("ana", "Ana"), lead("sam", "Sam", { sample: true })]
-const dashboard = {
-  siteId: "site",
-  apps: [],
-  chatApps: [],
-  chatAppOrder: [],
-  reads: [],
-  phones: [],
-  strangers: [],
-  usualPlaces: [],
-  daysOff: [],
-  leads,
-  own: null,
-} as unknown as DatingDashboard
 
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
+let dating: Dating
 
-const show = (search: React.ComponentProps<typeof DatingWorkspace>["search"], initial = dashboard) =>
-  act(async () =>
-    root.render(
-      <TooltipProvider>
-        <DatingWorkspace initial={initial} views={[]} initialPage={{ error: "" }} search={search} />
-      </TooltipProvider>
-    )
-  )
+const draw = (element: React.ReactElement) => act(async () => root.render(<InDating dating={dating}>{element}</InDating>))
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.clearAllMocks()
-  api.loadDatingDashboard.mockResolvedValue(dashboard)
+  dating = drawnDating({ data: drawnDashboard({ leads }) })
   api.loadDatingMatch.mockImplementation(async (id: string) => drawnMatch({ id, theirName: leads.find((item) => item.id === id)!.name }))
   api.sendFromPhone.mockImplementation(async (id: string) => ({ batchId: `batch-${id}`, sendAt: new Date(Date.now() + 10_000) }))
   host = document.createElement("div")
@@ -129,167 +70,182 @@ afterEach(() => {
   window.sessionStorage.clear()
 })
 
-const list = () => drawn.list as React.ComponentProps<typeof LeadList>
-const panel = () => drawn.panel as React.ComponentProps<typeof LeadPanel>
-const lines = (part: "list" | "panel") => [...host.querySelectorAll(`[data-${part}] > div`)].map((line) => (line.textContent ?? "").replace(/in \d+/, "in N"))
-const dialog = () => (document.querySelector("[role=dialog], [role=alertdialog]")?.textContent ?? "").replace(/\s+/g, " ")
+const dropdown = () => (document.querySelector("[data-slot=popover-content], [role=dialog]")?.textContent ?? "").replace(/\s+/g, " ")
 const buttonIn = (part: ParentNode, words: string) => [...part.querySelectorAll("button")].find((item) => item.textContent?.trim() === words)
 const click = (button: HTMLButtonElement | undefined) => act(async () => button!.click())
-const escape = () => act(async () => void document.querySelector("[role=dialog]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
-/** Opens a lead and waits for their chat. */
-const openLead = (id: string) => show({ open: id })
-const send = (words: string) => act(async () => void (await panel().actions.send(words, { at: null, english: "", photo: null })))
+/** An action as a row, the footer or the "N selected" menu starts it, with its question open. */
+async function ask(action: RecordAction) {
+  await draw(<div key={Math.random()}><WithQuestions>{(start) => <button onClick={() => start(action)}>Start it</button>}</WithQuestions></div>)
+  await click(buttonIn(host, "Start it"))
+  await act(async () => {})
+}
 
 describe("Undo for each Send (part 14)", () => {
+  let sending: Sending
+  const open = { chatId: null, setPick: vi.fn() } as unknown as OpenLead
+  function Lines({ on }: { on: LeadListItem }) {
+    const now = useSending({ dating, lead: on, open, shown: leads })
+    React.useEffect(() => {
+      sending = now
+    })
+    return now.sentNow.map((sent) => <SendingLine key={sent.batchId} sent={sent} busy={null} onUndo={() => void now.undo(sent)} />)
+  }
+  const show = (on: LeadListItem) => draw(<Lines on={on} />)
+  const send = (on: LeadListItem, words: string) => act(async () => void (await sending.send(drawnMatch({ id: on.id }), words, { at: null, english: "", photo: null })))
+  const lines = () => [...host.querySelectorAll("div")].map((line) => (line.textContent ?? "").replace(/in \d+/, "in N"))
+
   it("keeps two Sends' Undos side by side, each taking back its own", async () => {
-    await openLead("vera")
-    await send("Hi Vera")
-    await openLead("noor")
-    await send("Hi Noor")
-    // On a lead she just wrote to, that one's Undo is in the chat itself.
-    expect(lines("panel")).toEqual(["Sending to Vera in NUndo"])
-    await openLead("ana")
-    expect(lines("panel")).toEqual(["Sending to Vera in NUndo", "Sending to Noor in NUndo"])
+    await show(leads[0])
+    await send(leads[0], "Hi Vera")
+    // Send goes on to the next lead that waits.
+    expect(dating.openLead).toHaveBeenLastCalledWith("noor", true)
+    await show(leads[1])
+    await send(leads[1], "Hi Noor")
+    expect(dating.openLead).toHaveBeenLastCalledWith("ana", true)
+    await show(leads[2])
+    expect(lines()).toEqual(["Sending to Vera in NUndo", "Sending to Noor in NUndo"])
 
     api.undoSend.mockResolvedValueOnce([{ matchId: "vera", text: "Hi Vera", photo: "QUJD" }])
-    await click(buttonIn(host.querySelector("[data-panel] > div")!, "Undo"))
+    await click(buttonIn(host, "Undo"))
     expect(api.undoSend).toHaveBeenCalledWith("batch-vera", "vera")
-    expect(lines("panel")).toEqual(["Sending to Noor in NUndo"])
+    expect(lines()).toEqual(["Sending to Noor in NUndo"])
+    expect(dating.openLead).toHaveBeenLastCalledWith("vera", true)
     // Both the words and the photo are back in her box (part 2).
     expect(readUnsent("vera", null)).toBe("Hi Vera")
     expect(readUnsentPhoto("vera", null)?.base64).toBe("QUJD")
   })
 
-  it("keeps Send drafts as one line under the list, beside a Send to one lead", async () => {
-    await openLead("vera")
-    await send("Hi Vera")
-    await openLead("ana")
-    api.sendDraftsNow.mockResolvedValueOnce({ batchId: "batch-all", sent: ["vera", "noor"], left: 0, skipped: 0, words: "" })
-    await act(async () => list().onSendDrafts([{ ...leads[0], draft: "Hey", draftApp: "whatsapp" }, { ...leads[1], draft: "Hi", draftApp: "tinder" }]))
-    // Where each goes, which is the chat it answers and not the app they are from (part 9).
-    expect(dialog()).toContain("Vera on WhatsApp")
-    expect(dialog()).toContain("Noor on Tinder")
-    await click(buttonIn(document.querySelector("[role=dialog]")!, "Send drafts"))
-    expect(lines("list")).toEqual(["Sending 2 drafts in NUndo"])
-    expect(lines("panel")).toEqual(["Sending to Vera in NUndo"])
+  it("has one Undo for Send drafts, which opens nobody", async () => {
+    await show(leads[2])
+    await act(async () => sending.addSent({ batchId: "batch-all", sendAt: new Date(Date.now() + 10_000), to: null, count: 2 }))
+    expect(lines()).toEqual(["Sending 2 drafts in NUndo"])
+    api.undoSend.mockResolvedValueOnce([])
+    await click(buttonIn(host, "Undo"))
+    expect(api.undoSend).toHaveBeenCalledWith("batch-all", null)
+    expect(dating.openLead).not.toHaveBeenCalled()
   })
 
   it("says so when the photo could not come back, and gives the words", async () => {
-    await openLead("vera")
-    await send("Look")
-    await openLead("ana")
+    await show(leads[0])
+    await send(leads[0], "Look")
+    await show(leads[2])
     api.undoSend.mockResolvedValueOnce([{ matchId: "vera", text: "Look", photo: null }])
-    await click(buttonIn(host.querySelector("[data-panel] > div")!, "Undo"))
+    await click(buttonIn(host, "Undo"))
     expect(readUnsent("vera", null)).toBe("Look")
     expect(showErrorToast).toHaveBeenCalledWith("The photo could not be brought back. Pick it again.")
   })
 })
 
 describe("Unmatch dead chats (part 22)", () => {
+  const unmatch = (ticked: LeadListItem[]) =>
+    leadBulk({ list: {} as RecordsListState, ticked, dating, leaves: false, onSent: vi.fn(), run: vi.fn() }).actions.find((action) => action.tick === "dead") as RecordAction
+
   it("names the dead ones only, with their last day, and sends no other", async () => {
-    await show({})
     api.loadDeadMatches.mockResolvedValueOnce([
       { id: "vera", theirName: "Vera", lastAt: new Date("2025-01-05T12:00:00"), noMessages: false },
       { id: "ana", theirName: "Ana", lastAt: new Date("2025-01-02T12:00:00"), noMessages: true },
     ])
-    await act(async () => list().onClearDead(leads))
+    await ask(unmatch(leads))
     // A sample is never asked about: the server refuses a whole list for one.
     expect(api.loadDeadMatches).toHaveBeenCalledWith(["vera", "noor", "ana"])
-    expect(dialog()).toContain("VeraLast message 5 Jan")
-    expect(dialog()).toContain("AnaMatched 2 Jan")
-    expect(dialog()).toContain("no messages")
-    expect(dialog()).not.toContain("Noor")
-    expect(dialog()).toContain("The other 2 chats you ticked are not dead")
+    expect(dropdown()).toContain("Unmatch 2 dead chats?")
+    expect(dropdown()).toContain("VeraLast message Jan 5, 2025")
+    expect(dropdown()).toContain("AnaMatched Jan 2, 2025, no messages")
+    expect(dropdown()).not.toContain("Noor")
+    expect(dropdown()).toContain("The other 2 chats you ticked are not dead")
 
     api.clearDeadMatchesNow.mockResolvedValueOnce({ queued: ["ana"], skipped: ["vera"] })
-    await click(buttonIn(document.querySelector("[role=dialog]")!, "Unmatch dead chats"))
+    await click(buttonIn(document, "Unmatch 2 dead chats"))
     expect(api.clearDeadMatchesNow).toHaveBeenCalledWith(["vera", "ana"])
     expect(showErrorToast).toHaveBeenCalledWith("1 chat left as it is: not dead any more.")
-    expect(dialog()).toBe("")
+    expect(dropdown()).toBe("")
   })
 
   it("says none is dead, with no Unmatch button", async () => {
-    await show({})
     api.loadDeadMatches.mockResolvedValueOnce([])
-    await act(async () => list().onClearDead(leads.slice(0, 2)))
-    expect(dialog()).toContain("None of these 2 chats is dead")
-    expect(buttonIn(document.querySelector("[role=dialog]")!, "Unmatch dead chats")).toBeUndefined()
-    await act(async () => buttonIn(document.querySelector("[role=dialog]")!, "Done")!.click())
-    expect(dialog()).toBe("")
+    await ask(unmatch(leads.slice(0, 2)))
+    expect(dropdown()).toContain("None of these 2 chats is dead")
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent?.startsWith("Unmatch"))).toBe(false)
   })
 })
 
+const tools = (over: Partial<LeadActionTools> = {}): LeadActionTools => ({ dating, gone: async (_lead, job) => await job(), moved: vi.fn(), dateSet: vi.fn(), ...over })
+
 describe("Set the time", () => {
   it("shows the line they said yes with, or the one asking for another day (part 17), and turns the month to the day saved (part 29)", async () => {
+    const dateSet = vi.fn()
+    const plan = () => ask(planAction(tools({ dateSet }), leads[0], leads[0]))
     const yes = drawnMatch({ id: "vera", dateAcceptedAt: new Date(), dateAcceptedLine: "Friday works, after eight" })
     api.loadDatingMatch.mockResolvedValue(yes)
-    await openLead("vera")
-    await act(async () => panel().actions.planDate())
-    expect(dialog()).toContain("Vera said yes: “Friday works, after eight”")
-    expect(list().dateSet).toBeNull()
+    await plan()
+    expect(dropdown()).toContain("Vera said yes: “Friday works, after eight”")
 
     api.loadDatingMatch.mockResolvedValue({ ...yes, otherDay: "Can we do Sunday?", dateAt: new Date(2099, 1, 7, 19, 0), datePlace: "Bar Luce" })
-    await escape()
-    await show({ open: "noor" })
-    await openLead("vera")
-    await act(async () => panel().actions.planDate())
-    expect(dialog()).toContain("Vera wants another day: “Can we do Sunday?”")
+    await plan()
+    expect(dropdown()).toContain("Vera wants another day: “Can we do Sunday?”")
+    expect(dateSet).not.toHaveBeenCalled()
     api.saveDatePlan.mockResolvedValueOnce({ googleWords: "" })
-    await click(buttonIn(document.querySelector("[role=dialog]")!, "Save changes"))
-    expect(api.saveDatePlan).toHaveBeenCalledWith("vera", new Date(2099, 1, 7, 19, 0), "Bar Luce", "")
-    await act(async () => {})
-    expect(list().dateSet).toEqual(new Date(2099, 1, 7, 19, 0))
+    await click(buttonIn(document, "Save changes"))
+    expect(api.saveDatePlan).toHaveBeenCalledWith("vera", new Date(2099, 1, 7, 19, 0), "Bar Luce", "", false)
+    expect(dateSet).toHaveBeenCalledWith(new Date(2099, 1, 7, 19, 0))
   })
 
-  it("shows nothing where there is no line", async () => {
-    await openLead("ana")
-    await act(async () => panel().actions.planDate())
-    expect(dialog()).not.toContain("said yes")
+  it("shows no line where there is none, and says what saving it means", async () => {
+    api.loadDatingMatch.mockResolvedValue(drawnMatch({ id: "ana", dateAcceptedAt: null }))
+    await ask(planAction(tools(), leads[2], leads[2]))
+    expect(dropdown()).not.toContain("said yes: ")
+    expect(dropdown()).toContain("Saving this says Ana said yes to a date.")
   })
 })
 
 describe("Forget this person", () => {
-  it("asks about, and deletes, the open lead on every app they are on, and says why when it could not ask", async () => {
+  it("asks about, and deletes, the lead on every app they are on, and says why when it could not ask", async () => {
     const both = lead("vera", "Vera", { profileId: "card", halves: [lead("vera", "Vera", { profileId: "card" }), lead("fb", "Vera", { app: "facebook", profileId: "fb", matchId: null })] })
-    await show({ open: "vera" }, { ...dashboard, leads: [both] })
+    const gone = vi.fn(async (_lead: LeadListItem, job: () => Promise<void>) => await job())
+    const forget = () => leadActions(tools({ gone }), both).find((action) => action.tick === "forget") as RecordAction
     api.loadForgottenToo.mockResolvedValueOnce([])
     api.forgetLead.mockResolvedValueOnce({ left: [] })
     const records = [{ cardId: "card", matchId: "vera" }, { cardId: "fb", matchId: null }]
-    expect(await act(() => panel().actions.forgottenToo())).toEqual([])
+    await ask(forget())
     expect(api.loadForgottenToo).toHaveBeenCalledWith(records)
     expect(api.forgetLead).not.toHaveBeenCalled()
-    expect(await act(() => panel().actions.forget())).toBe(true)
+    await click(buttonIn(document, "Forget this person"))
     expect(api.forgetLead).toHaveBeenCalledWith(records)
+    expect(gone).toHaveBeenCalledTimes(1)
 
-    api.loadForgottenToo.mockRejectedValueOnce(new Error("down"))
-    expect(await act(() => panel().actions.forgottenToo())).toBeNull()
-    expect(showErrorToast).toHaveBeenCalled()
+    // The dashboard says why it could not, and nothing is asked.
+    dating = drawnDating({ fetchIt: async () => null })
+    await ask(forget())
+    expect(dropdown()).toBe("")
   })
 })
 
 describe("while the server answers", () => {
   it("is still looking in the messages until they answer, and stops when that fails (part 27)", async () => {
+    function Search({ words }: { words: string }) {
+      const { searching, found } = useMessageSearch(words)
+      return <p>{searching ? "looking" : `found ${found.size}`}</p>
+    }
     let answer: (rows: unknown[]) => void = () => {}
     api.searchEveryMessage.mockReturnValueOnce(new Promise((done) => (answer = done)))
-    await show({ q: "bold" })
-    expect(list().searching).toBe(true)
-    await act(async () => answer([]))
-    expect(list().searching).toBe(false)
+    await draw(<Search words="bold" />)
+    expect(host.textContent).toBe("looking")
+    await act(async () => answer([{ matchId: "vera", chatId: null, messageId: "m", text: "bold" }]))
+    expect(host.textContent).toBe("found 1")
     api.searchEveryMessage.mockRejectedValueOnce(new Error("down"))
-    await show({ q: "bolder" })
-    expect(list().searching).toBe(false)
+    await draw(<Search words="bolder" />)
+    expect(host.textContent).toBe("found 0")
     expect(showErrorToast).toHaveBeenCalled()
   })
 
-  it("opens Move to at once with the lead's name, and stays shut when it was closed before the answer (part 30)", async () => {
-    await show({})
+  it("opens Move to at once with the lead's name, before their chats are read (part 30)", async () => {
+    dating = drawnDating({ data: drawnDashboard({ leads, chatApps: [WHATSAPP] }) })
     let answer: (match: unknown) => void = () => {}
     api.loadDatingMatch.mockReturnValue(new Promise((done) => (answer = done)))
-    await act(async () => list().onRowAction("move", leads[1]))
-    expect(dialog()).toContain("Noor")
-    await escape()
-    expect(dialog()).toBe("")
-    await act(async () => answer(drawnMatch({ id: "noor" })))
-    expect(dialog()).toBe("")
+    await ask(leadActions(tools(), leads[1]).find((action) => action.tick === "move") as RecordAction)
+    expect(dropdown()).toContain("Move Noor to another app")
+    expect(buttonIn(document, "Move to WhatsApp")).toBeUndefined()
+    await act(async () => answer(drawnMatch({ id: "noor", chats: [drawnChat()] })))
+    expect(buttonIn(document, "Move to WhatsApp")).toBeDefined()
   })
 })

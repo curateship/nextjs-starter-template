@@ -160,10 +160,35 @@ export async function restoreDraft(member: DatingMember, matchId: string, db: Cu
   await db.update(dateMatches).set({ ...draft, draftBefore: null, draftDismissedFor: null, updatedAt: now }).where(eq(dateMatches.id, match.id))
 }
 
-/** "Not over": the AI read the chat as over and the member disagrees. It drafts here again from the next pass. */
+/**
+ * Over, picked as the lead's Status (part 61 of "Polish/01"): the member is
+ * done here. Nothing reaches the app, the waiting draft goes and the AI
+ * writes nothing more, until Not over.
+ */
+export async function markOver(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
+  if (match.endedAt) return
+  // One being written just now goes too, as it does when the date's time moves.
+  await db.update(dateMatches).set({ ...NO_DRAFT, aiStartedAt: null, endedAt: now, endedLine: "", endedBy: "member", updatedAt: now }).where(eq(dateMatches.id, match.id))
+}
+
+/** "Not over": the AI read the chat as over and the member disagrees, or they marked it so themselves. It drafts here again from the next pass. */
 export async function setNotOver(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   const match = await ownMatch(member, matchId, db)
-  await db.update(dateMatches).set({ endedAt: null, endedLine: "", aiError: "", updatedAt: now }).where(eq(dateMatches.id, match.id))
+  await db.update(dateMatches).set({ endedAt: null, endedLine: "", endedBy: null, aiError: "", updatedAt: now }).where(eq(dateMatches.id, match.id))
+}
+
+export type DatePlan = { dateAt: Date | null; place: string; /** Left out, the link is made from the place. */ map?: string }
+
+/** The place and the map link as they are kept, or an error that says what is wrong with the plan. */
+export function checkedPlan(plan: DatePlan): { place: string; map: string } {
+  const place = plan.place.trim()
+  if (place.length > 300) throw new Error("Keep the place under 300 characters.")
+  const map = plan.map?.trim() ?? ""
+  if (map && !/^https:\/\/\S+$/.test(map)) throw new Error("A map link starts with https://.")
+  if (map.length > 1_000) throw new Error("Keep the map link under 1,000 characters.")
+  if (plan.dateAt && Number.isNaN(plan.dateAt.getTime())) throw new Error("That time is not a real date.")
+  return { place, map }
 }
 
 /**
@@ -175,18 +200,13 @@ export async function setNotOver(member: DatingMember, matchId: string, db: Cust
 export async function setDatePlan(
   member: DatingMember,
   matchId: string,
-  plan: { dateAt: Date | null; place: string; /** Left out, the link is made from the place. */ map?: string },
+  plan: DatePlan,
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<void> {
   const match = await ownMatch(member, matchId, db)
   if (!match.dateAcceptedAt || match.dateOutcome) throw new Error(`${match.theirName} has not said yes to a date yet, so there is nothing to put in the calendar.`)
-  const place = plan.place.trim()
-  if (place.length > 300) throw new Error("Keep the place under 300 characters.")
-  const map = plan.map?.trim() ?? ""
-  if (map && !/^https:\/\/\S+$/.test(map)) throw new Error("A map link starts with https://.")
-  if (map.length > 1_000) throw new Error("Keep the map link under 1,000 characters.")
-  if (plan.dateAt && Number.isNaN(plan.dateAt.getTime())) throw new Error("That time is not a real date.")
+  const { place, map } = checkedPlan(plan)
   // A confirming draft names the old time and place, so it goes and the AI writes it again for the new ones.
   const newTime = match.dateAt?.getTime() !== plan.dateAt?.getTime()
   const moved = newTime || match.datePlace !== (plan.dateAt ? place : "") || match.dateMap !== (plan.dateAt ? map : "")

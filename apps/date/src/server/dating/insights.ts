@@ -55,6 +55,7 @@ export async function whereChatsEnd(accountIds: string[], db: CustomShellDb = de
         unmatchedAt: sql<Date | null>`case when ${goesOnElsewhere} then null else ${dateMatches.unmatchedAt} end`.mapWith(dateMatches.unmatchedAt),
         unmatchedBy: dateMatches.unmatchedBy,
         endedAt: dateMatches.endedAt,
+        endedBy: dateMatches.endedBy,
         movedToTextAt: dateMatches.movedToTextAt,
         outcome: dateMatches.dateOutcome,
         nudgedAt: dateMatches.nudgedAt,
@@ -114,6 +115,7 @@ type EndedChat = {
   unmatchedAt: Date | null
   unmatchedBy: "member" | "them" | null
   endedAt: Date | null
+  endedBy: "member" | null
   movedToTextAt: Date | null
   outcome: (typeof dateMatches.$inferSelect)["dateOutcome"]
   nudgedAt: Date | null
@@ -126,7 +128,8 @@ type EndedChat = {
 /** What ended one chat, or null for one that only waits on the member, moved to text, or went on after a date. */
 function endOf(chat: EndedChat): ChatEnd | null {
   if (chat.outcome === "no_spark") return "no_spark"
-  if (chat.endedAt) return "no"
+  // One the member marked as over was not a no of theirs, so what was said last decides.
+  if (chat.endedAt && chat.endedBy !== "member") return "no"
   if (chat.unmatchedAt && chat.unmatchedBy === "them") return "them"
   if (chat.movedToTextAt || chat.outcome === "well") return null
   if (chat.lastDirection !== "out") return chat.unmatchedAt ? "you" : null

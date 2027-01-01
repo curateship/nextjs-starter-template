@@ -2,14 +2,15 @@ import * as React from "react"
 import { Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import { dismissAiDraft, redraftWithTone } from "@/lib/api/dating/chats"
+import { reactWithHeart, regenerateDraft, type MatchDetail } from "@/lib/api/dating/dashboard"
 import { burstsOf } from "@/lib/dating/chat-words"
 import { heldDraftWords } from "@/lib/dating/date-talk"
-import { DRAFT_TONE_WORDS, DRAFT_TONES, HEART, type DraftKind } from "@/lib/dating/options"
+import { appName, DRAFT_TONE_WORDS, DRAFT_TONES, HEART, type DraftKind } from "@/lib/dating/options"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
-import type { ReplyActions } from "./reply-box"
+import { useDating } from "./use-dating"
 import { comingWords } from "./words"
 
 const DRAFT_LABELS: Record<DraftKind, string> = {
@@ -52,7 +53,7 @@ export function draftLine(match: MatchDetail): { words: string; itself: boolean 
 }
 
 /**
- * The AI's draft in its own box: "AI draft · 1 of 3" with Next, the words as
+ * The AI's draft in its own box: "AI draft, 1 of 3" with Back and Next, the words as
  * the short messages they go out as in a chat app, their English, why the AI
  * wrote it, and when it goes or why it waits. A heart in place of words says
  * React with ❤️, with Write a reply beside it (part 40 of "features/12").
@@ -63,10 +64,8 @@ export function DraftBox({
   drafts,
   at,
   quiet,
-  busy,
   undo,
-  actions,
-  onNext,
+  onShow,
   onUse,
   onWork,
 }: {
@@ -76,16 +75,20 @@ export function DraftBox({
   at: number
   /** The AI writes nothing here, so no tones are offered. */
   quiet: boolean
-  busy: string | null
   /** Undo the draft, once a click here took one away. */
   undo: React.ReactNode
-  actions: ReplyActions
-  onNext: () => void
+  /** Back or Next: the draft to show. */
+  onShow: (at: number) => void
   /** Use this: the words into the box, with their English. */
   onUse: (words: string, english: string) => void
   /** Dismiss, a tone or Write a reply is on its way; it resolves true once the draft went. */
   onWork: (work: Promise<boolean>) => void
 }) {
+  const { busy, act, openAppSettings } = useDating()
+  const { id, sample } = match
+  /** Nothing about a sample is asked of the AI or the phone. */
+  const ask = (key: string, work: () => Promise<unknown>) => !sample && onWork(act(key, work))
+  const draftApp = match.chats.find((chat) => chat.id === match.draftChatId)?.app ?? match.app
   const heart = match.draftKind === "react"
   const first = at === 0
   const line = first ? draftLine(match) : null
@@ -96,13 +99,19 @@ export function DraftBox({
         <SparklesIcon className="size-3.5" aria-hidden />
         <span className="min-w-0 flex-1">
           {DRAFT_LABELS[match.draftKind]}
-          {drafts.length > 1 ? ` · ${at + 1} of ${drafts.length}` : ""}
-          {match.draftProposesDate && first ? " · suggests meeting up" : ""}
+          {drafts.length > 1 ? `, ${at + 1} of ${drafts.length}` : ""}
+          {match.draftProposesDate && first ? ", suggests meeting up" : ""}
         </span>
         {drafts.length > 1 ? (
-          <Button type="button" variant="ghost" size="xs" className="font-medium text-foreground" onClick={onNext}>
-            Next
-          </Button>
+          // Each keeps its place at its own end, so Next never moves under the pointer.
+          <span className="flex">
+            <Button type="button" variant="ghost" size="xs" className={cn("font-medium text-foreground", first && "invisible")} onClick={() => onShow(at - 1)}>
+              Back
+            </Button>
+            <Button type="button" variant="ghost" size="xs" className={cn("font-medium text-foreground", at === drafts.length - 1 && "invisible")} onClick={() => onShow(at + 1)}>
+              Next
+            </Button>
+          </span>
         ) : null}
       </div>
       {heart ? (
@@ -126,9 +135,9 @@ export function DraftBox({
           {line.itself ? (
             <>
               {" "}
-              Dismiss stops it, or switch automate off in{" "}
-              <button type="button" className={cn("rounded-sm font-medium text-foreground underline underline-offset-2", focusRing)} onClick={actions.openRules}>
-                Rules
+              Dismiss stops it, or switch it off in the{" "}
+              <button type="button" className={cn("cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2", focusRing)} onClick={() => openAppSettings(draftApp)}>
+                {appName(draftApp)} settings
               </button>
               .
             </>
@@ -138,11 +147,11 @@ export function DraftBox({
       <div className="flex flex-wrap gap-2">
         {heart ? (
           <>
-            <Button type="button" variant="outline" size="sm" disabled={busy === "react"} onClick={() => onWork(actions.react())}>
+            <Button type="button" variant="outline" size="sm" disabled={busy === "react"} onClick={() => ask("react", () => reactWithHeart(id))}>
               {busy === "react" ? <Loader2Icon className="animate-spin" /> : null}
               React with {HEART}
             </Button>
-            <Button type="button" variant="outline" size="sm" disabled={busy === "write-reply"} onClick={() => onWork(actions.writeReply())}>
+            <Button type="button" variant="outline" size="sm" disabled={busy === "write-reply"} onClick={() => ask("write-reply", () => regenerateDraft(id))}>
               {busy === "write-reply" ? <Loader2Icon className="animate-spin" /> : null}
               Write a reply
             </Button>
@@ -152,7 +161,7 @@ export function DraftBox({
             Use this
           </Button>
         )}
-        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" disabled={busy === "dismiss"} onClick={() => onWork(actions.dismissDraft())}>
+        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" disabled={busy === "dismiss"} onClick={() => onWork(act("dismiss", () => dismissAiDraft(id)))}>
           {busy === "dismiss" ? <Loader2Icon className="animate-spin" /> : null}
           Dismiss
         </Button>
@@ -168,7 +177,7 @@ export function DraftBox({
               size="xs"
               // One at a time: two answers would race to be the draft.
               disabled={writing}
-              onClick={() => onWork(actions.tone(tone, drafts[at]))}
+              onClick={() => ask(`tone:${tone}`, () => redraftWithTone(id, tone, drafts[at]))}
             >
               {busy === `tone:${tone}` ? <Loader2Icon className="animate-spin" /> : null}
               {DRAFT_TONE_WORDS[tone]}

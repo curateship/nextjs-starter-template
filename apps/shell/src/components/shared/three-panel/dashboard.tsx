@@ -93,6 +93,7 @@ export function useDashboard<Read extends DashboardRead, Search extends Record<s
     search,
     filters,
     filterName,
+    seed,
   }: {
     /** The row the address names. */
     section: string
@@ -103,10 +104,12 @@ export function useDashboard<Read extends DashboardRead, Search extends Record<s
     filters: readonly (keyof Search & string)[]
     /** Names them in this browser. Never renamed. */
     filterName: string
+    /** The left panel's read as the route brought it, so the panel is there on the first paint. */
+    seed?: Read | null
   }
 ) {
   const router = useRouter()
-  const pageRead = useLoad(api.load, api.page.message, { remember: api.remember })
+  const pageRead = useLoad(api.load, api.page.message, { remember: api.remember, seed })
   const read = pageRead.data
   const setRead = pageRead.setData
 

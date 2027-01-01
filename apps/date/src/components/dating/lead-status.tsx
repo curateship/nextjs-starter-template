@@ -1,4 +1,7 @@
+import { StatusLabel } from "@/components/shared/status-label"
+import { NoneCell } from "@/components/shared/table-cells"
 import { LEAD_STATUS_WORDS, type LeadListItem, type LeadStatus } from "@/lib/dating/leads"
+import { waitedTooLong } from "@/lib/format/waiting"
 import { cn } from "@/lib/utils"
 
 import { LEAD_DOT, LEAD_PILL, needsWords } from "./lead-status-style"
@@ -14,24 +17,17 @@ export function StatusPill({ status }: { status: LeadStatus }) {
   )
 }
 
-/** The same words at the head of the grey line, while the list is too narrow for the Needs column. A date's own day has its place there already. */
-export function NeedsLine({ lead }: { lead: LeadListItem }) {
+/** What a lead needs, for the head of the grey line while the Needs column doesn't show. A date's own day has its place there already. */
+export function needsLineWords(lead: LeadListItem): string {
   const words = needsWords(lead)?.words
-  if (!words || (lead.dateAt && words === dateDayWords(lead.dateAt))) return null
-  return <span className="@2xl/list:hidden">{words.endsWith("?") ? words : `${words},`} </span>
+  if (!words || (lead.dateAt && words === dateDayWords(lead.dateAt))) return ""
+  return words.endsWith("?") ? `${words} ` : `${words}, `
 }
 
+/** What the lead needs, orange when it is urgent or has waited three days. Nobody waits for an answer on Second Look, so that never is. */
 export function NeedsBadge({ lead }: { lead: LeadListItem }) {
   const needs = needsWords(lead)
-  if (!needs) return <span className="text-muted-foreground">-</span>
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-md border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
-        needs.urgent ? "border-destructive/40 text-destructive" : "bg-background"
-      )}
-    >
-      {needs.words}
-    </span>
-  )
+  if (!needs) return <NoneCell />
+  const late = lead.waiting !== null && lead.waiting !== "second-look" && lead.waitingSince !== null && waitedTooLong(lead.waitingSince)
+  return <StatusLabel tone={needs.urgent || late ? "waiting" : "quiet"}>{needs.words}</StatusLabel>
 }

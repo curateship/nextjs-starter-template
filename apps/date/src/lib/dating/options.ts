@@ -90,7 +90,7 @@ export const ACTION_WORDS: Record<PhoneActionKind, string> = {
   tap: "Tap",
   swipe: "Swipe",
   type: "Type",
-  back: "Press back",
+  back: "Go back",
   home: "Go home",
   screenshot: "Take a picture",
   "close-app": "Close an app",
@@ -144,8 +144,8 @@ export const WALK_WORDS: Record<WalkKind, string> = {
   like: "Liking",
   "super-like": "Super Liking",
   pass: "Passing",
-  "read-matches": "Reading the matches",
-  "read-conversation": "Reading a conversation",
+  "read-matches": "Reading the chats",
+  "read-conversation": "Reading a chat",
   "send-message": "Sending a message",
   unmatch: "Unmatching",
   "read-own-profile": "Reading your profile",
@@ -170,7 +170,7 @@ export const WALK_STATUSES = ["waiting", "running", "done", "failed", "cancelled
 export type WalkStatus = (typeof WALK_STATUSES)[number]
 
 /**
- * Screens that stop an app until the member clicks Resume in the Phone panel.
+ * Screens that stop an app until the member clicks Resume under Phone and profile.
  * The words are what the dashboard says about each, with the app named.
  * `tinder_missing` is stored as it was first named and means the app is not
  * installed, whichever app that is.
@@ -373,16 +373,6 @@ export function plainName(name: string): string {
 /** On What's working, a band of scores with fewer likes than this says "not enough yet" instead of its numbers. */
 export const BAND_NEEDS_LIKES = 20
 
-/**
- * The three panels' remembered widths. Not in the shell's `panelLayoutKey`,
- * which is a shell file. Bumped to 3 for the Admin 3 panel design (task
- * "features/07-three-panel-design"), so side panels open at their narrowest.
- */
-export const DATING_PANEL_LAYOUT_KEY = "date-dating-panels-3"
-
-/** Overview's two panels, the left page and the widgets, kept apart from the three. */
-export const DATING_TWO_PANEL_LAYOUT_KEY = "date-dating-panels-two-1"
-
 /** Where the Dating dashboard was, for the shell's `useDashboardPlace`, kept beside the layout for the same reason. */
 export const DATING_PLACE_KEY = "date-dating-place"
 
@@ -522,5 +512,5 @@ export function appGoneWords(app?: AnyApp): string {
 
 /** An app with no phone to run on. */
 export function noPhoneWords(app: AnyApp): string {
-  return `No phone is paired for ${appName(app)} yet. Pair one in the dashboard's Phone panel first.`
+  return `No phone is paired for ${appName(app)} yet. Pair one under Phone and profile on the dashboard first.`
 }

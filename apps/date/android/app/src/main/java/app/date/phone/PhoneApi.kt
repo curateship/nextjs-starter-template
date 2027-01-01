@@ -100,7 +100,7 @@ class PhoneApi(private val server: String, private val phoneId: String, private 
         }
 
         /**
-         * Swaps the six-digit code from the Phone screen for this phone's id and
+         * Swaps the six-digit code from the dashboard for this phone's id and
          * key. Not signed, because the phone has no key yet.
          */
         fun pair(server: String, code: String, model: String, android: String, appVersion: String): Pairing {

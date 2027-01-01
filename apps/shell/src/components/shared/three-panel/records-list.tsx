@@ -27,6 +27,46 @@ import { cn } from "@/lib/utils"
 /** What a list calls its records: "place", "places". */
 export type Noun = { one: string; many: string }
 
+/** A heading across the table with the rows under it. */
+export type ListGroup<Row> = {
+  /** What its fold is kept under. */
+  key: string
+  label: string
+  has: (row: Row) => boolean
+  /** Headings one step further in, such as the cities of a country. They share out the rows this one has. */
+  groups?: Omit<ListGroup<Row>, "groups">[]
+}
+
+/** Which headings are folded, for a dashboard that keeps them between visits. */
+export type ListFolds = { folded: (key: string) => boolean; toggle: (key: string) => void }
+
+/** The rows each heading takes, and no heading without any. With `repeats`, each takes all of its own. */
+function shareOut<Row, Group extends { has: (row: Row) => boolean }>(rows: readonly Row[], groups: readonly Group[], repeats: boolean) {
+  return groups
+    .map((group, index) => ({
+      group,
+      rows: rows.filter((row) => (repeats ? group.has(row) : groups.findIndex((each) => each.has(row)) === index)),
+    }))
+    .filter((taken) => taken.rows.length > 0)
+}
+
+/**
+ * The rows under their headings as the table draws them, folded ones left out,
+ * for `useRecordsList`'s `shownIds`. `repeats` as the list has it.
+ */
+export function shownRowIds<Row extends { id: string }>(
+  rows: readonly Row[],
+  groups: readonly ListGroup<Row>[],
+  folds: ListFolds,
+  repeats = false
+): string[] {
+  const shown = shareOut(rows, groups, repeats).flatMap(({ group, rows: its }) => {
+    if (folds.folded(group.key)) return []
+    return group.groups ? shownRowIds(its, group.groups, folds, repeats) : its.map((row) => row.id)
+  })
+  return [...new Set(shown)]
+}
+
 /**
  * What a dashboard's list remembers while it shows: the rows ticked, the one
  * clicked, the right-click menu. The address, the reads and the saves stay the
@@ -35,6 +75,7 @@ export type Noun = { one: string; many: string }
 export function useRecordsList({
   noun,
   rows,
+  shownIds,
   tickable,
   openId,
   filterKey,
@@ -45,6 +86,12 @@ export function useRecordsList({
   noun: Noun
   /** The rows on this page, in their order. */
   rows: readonly { id: string; name: string }[]
+  /**
+   * The rows in sight, in the order the table draws them, for a list whose
+   * folded headings the dashboard keeps (`shownRowIds`). The first row that
+   * opens and the one after a deleted one are picked from these.
+   */
+  shownIds?: string[]
   /** The ones Select can tick, where not every row can be changed. */
   tickable?: string[]
   openId: string | undefined
@@ -62,7 +109,8 @@ export function useRecordsList({
   const [pressedId, setPressedId] = React.useState<string>()
   const [menuAt, setMenuAt] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const rowActions = useRowActions()
-  const ids = rows.map((row) => row.id)
+  const allIds = rows.map((row) => row.id)
+  const ids = shownIds ?? allIds
   useOpenFirstRow(ids, openId, listKey)
   useClearSelectionOnListChange(setSelected, filterKey)
   // A row ticked on another page is still named when it is refused.
@@ -72,7 +120,7 @@ export function useRecordsList({
   })
 
   const ticked = selecting ? [...selected] : []
-  const elsewhere = ticked.filter((id) => !ids.includes(id)).length
+  const elsewhere = ticked.filter((id) => !allIds.includes(id)).length
 
   /** "Of them 3 are on other pages", after what a question says: they can't be seen while it is answered. */
   const withElsewhere = (words: string) =>
@@ -112,7 +160,7 @@ export function useRecordsList({
   return {
     noun,
     ids,
-    tickable: tickable ?? ids,
+    tickable: tickable ?? allIds,
     openId,
     listKey,
     selection: { selected, toggle, toggleVisible, clear, selectAllState },
@@ -133,7 +181,7 @@ export function useRecordsList({
     toggleSelecting: (tickId?: string) => {
       if (selecting) clear()
       setSelecting(!selecting)
-      if (!selecting && tickId && (tickable ?? ids).includes(tickId)) setSelected(new Set([tickId]))
+      if (!selecting && tickId && (tickable ?? allIds).includes(tickId)) setSelected(new Set([tickId]))
     },
     /** Does it, with a refusal said in a toast. */
     change: (job: () => Promise<BulkChange>) => void work.run(() => changeMany(ticked, job)),
@@ -194,19 +242,6 @@ export type ListColumn<Row, Sort extends string> = TableHeaderColumn<Sort> & {
   cell: (row: Row) => React.ReactNode
 }
 
-/** A heading across the table with the rows under it. */
-export type ListGroup<Row> = {
-  /** What its fold is kept under. */
-  key: string
-  label: string
-  has: (row: Row) => boolean
-  /** Headings one step further in, such as the cities of a country. They share out the rows this one has. */
-  groups?: Omit<ListGroup<Row>, "groups">[]
-}
-
-/** Which headings are folded, for a list that remembers them between visits. */
-export type ListFolds = { folded: (key: string) => boolean; toggle: (key: string) => void }
-
 /** One field set on every ticked row, a page of the "N selected" menu. */
 export type BulkPick = {
   key: string
@@ -241,10 +276,12 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   sort,
   direction,
   onSort,
+  usualSort,
   onSortReset,
   groups,
   repeats = false,
   folds: keptFolds,
+  around,
   above,
   actions,
   rowButtons = true,
@@ -280,14 +317,18 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   sort: Sort
   direction: TableSortDirection
   onSort: (column: Sort) => void
+  /** The order the list has before anybody sorts it. In any other, the sorted heading has an × that goes back to it. Every list that sorts needs it. */
+  usualSort?: { sort: Sort; direction: TableSortDirection }
   /** Back to the list's usual order. Only for a list whose address names its sort in words of its own. */
   onSortReset?: () => void
   /** Headings across the table. Each row stands under the first that takes it, and one with no rows isn't drawn. */
   groups?: ListGroup<Row>[]
   /** A row stands under every heading that takes it, such as a trip under each of its two countries. */
   repeats?: boolean
-  /** Left out, a fold is forgotten once the list is left. */
+  /** The dashboard's own folds, where they are kept between visits. Without them every heading starts open. */
   folds?: ListFolds
+  /** Draws something beside the table, such as a month over it with a handle to drag. It is handed the table and has to draw it. */
+  around?: (table: React.ReactNode) => React.ReactNode
   /** `CrmWideRow`s over the first row, for what is not a record yet, such as a draft being written. */
   above?: React.ReactNode
   /** What can be done to a row: its right-click, its copy icon and its bin. The record's footer offers the same. */
@@ -411,16 +452,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
   const arranged = useTableColumns(name, allColumns)
   const span = arranged.shown.length + (massSelect ? 1 : 0) + (rowButtons || (arranged.save && allColumns.length > 1) ? 1 : 0)
 
-  /** The rows each heading takes. With `repeats`, each takes all of its own. */
-  const shareOut = <Group extends { has: (row: Row) => boolean }>(all: readonly Row[], among: readonly Group[]) =>
-    among
-      .map((group, index) => ({
-        group,
-        rows: all.filter((row) => (repeats ? group.has(row) : among.findIndex((each) => each.has(row)) === index)),
-      }))
-      .filter((taken) => taken.rows.length > 0)
-
-  const table = (
+  const bareTable = (
     <CrmTable<Sort>
       name={name}
       columns={allColumns}
@@ -428,6 +460,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
       sort={sort}
       direction={direction}
       onSort={onSort}
+      usualSort={usualSort}
       onSortReset={onSortReset ?? (() => setListSearch({ sort: undefined, direction: undefined, page: undefined }))}
       listKey={list.listKey}
       select={
@@ -444,7 +477,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
     >
       {above}
       {groups
-        ? shareOut(rows, groups).map(({ group, rows: its }) => {
+        ? shareOut(rows, groups, repeats).map(({ group, rows: its }) => {
             const folded = folds.folded(group.key)
             return (
               <React.Fragment key={group.key}>
@@ -452,7 +485,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
                 {folded
                   ? null
                   : group.groups
-                    ? shareOut(its, group.groups).map(({ group: inner, rows: inside }) => (
+                    ? shareOut(its, group.groups, repeats).map(({ group: inner, rows: inside }) => (
                         <React.Fragment key={inner.key}>
                           <InnerGroupRow
                             label={inner.label}
@@ -471,6 +504,7 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
         : rows.map(drawRow)}
     </CrmTable>
   )
+  const table = around ? around(bareTable) : bareTable
 
   return (
     <div

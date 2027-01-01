@@ -8,7 +8,7 @@ This is the small Android app that lets Date run Tinder on a phone. It has not b
 - **It only does what the server asks.** All the knowledge of what Tinder looks like lives on the Date server. The phone runs one plain step at a time and says what happened.
 - **It calls the server, never the other way round.** Nothing on the phone listens for outside connections. It checks in every 15 seconds and asks for its next step.
 - **Every message is signed.** Pairing gives the phone a secret key. Each message carries a signature made with that key, and the phone ignores any answer that is not signed with it.
-- **One switch stops it.** "Date is in control" on the phone, or the same switch on the Phone screen of the dashboard, stops all steps at once.
+- **One switch stops it.** "Date is in control" on the phone, or the same switch under Phone and profile on the dashboard, stops all steps at once.
 
 ## The phone to buy
 
@@ -47,13 +47,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Pair it with the dashboard
 
-1. On the dashboard, open Dating, then Phone, and press Pair a phone. It shows a six-digit code that works for 10 minutes.
+1. On the dashboard, open Dating, then Phone and profile, and click Pair a phone. It shows a six-digit code that works for 10 minutes.
 2. On the phone, open Date.
 3. Type the server's address.
    - For the live site, type its normal address.
    - For the local dev server, type `http://` and the Mac's Wi-Fi address with `:3023` on the end, such as `http://192.168.1.20:3023`. The phone has to be on the same Wi-Fi. The Mac's address is in System Settings, Wi-Fi, Details.
-4. Type the code and press Pair. The phone shows up on the Phone screen within 15 seconds.
-5. Press Open accessibility settings, find Date in the list and switch it on.
+4. Type the code and tap Pair. The phone shows up under Phone and profile within 15 seconds. A wrong address or code is said in red under its box.
+5. Tap Open accessibility settings, find Date in the list and switch it on.
 6. Allow notifications when the phone asks. A quiet "Date is linked" notification stays while the link runs, so Android does not stop it.
 
 7. For the chat apps, tap **Allow** beside Notifications and beside Contacts on Date's screen.
@@ -64,7 +64,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Good to know
 
-- **Unpair on this phone** forgets the key on the phone only. Press Unpair on the Phone screen as well, so the server stops trusting the old key.
+- **The three steps** on Date's screen (pair, accessibility, permissions) each say Done once they are.
+- **Here or Away** under the switch is what the dashboard says too: Away after 45 seconds without an answer.
+- **Unpair on this phone** forgets the key on the phone only, and asks first. Click Unpair under Phone and profile on the dashboard too, so the server stops trusting the old key.
 - **The phone's clock must be right.** A message more than five minutes off the server's time is refused.
 - **A plain http address is not encrypted.** The app warns about it. Use one only on your own Wi-Fi for the dev server.
 - **If Tinder changes how it looks,** the fix is on the server, in the list of words the walks look for. The phone app does not need a new version.

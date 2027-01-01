@@ -7,9 +7,9 @@ import { appName, DATING_APP_WORDS, DATING_APPS, type AnyApp, type DatingApp } f
 export type AppOnDashboard = DatingDashboard["apps"][number]
 type ChatAppOnDashboard = DatingDashboard["chatApps"][number]
 
-/** "Tinder · Facebook Dating", in the apps' own order. */
+/** "Tinder, Facebook Dating", in the apps' own order. */
 export function appNames(apps: readonly AnyApp[]): string {
-  return apps.map((app) => appName(app)).join(" · ")
+  return apps.map((app) => appName(app)).join(", ")
 }
 
 /** "Tinder and Facebook Dating", inside a sentence. */

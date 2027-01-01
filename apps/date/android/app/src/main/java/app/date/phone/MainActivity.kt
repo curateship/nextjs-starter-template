@@ -2,6 +2,7 @@ package app.date.phone
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -28,12 +29,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Date's one screen on the phone: the server's address and the code that pairs
- * the phone, then the "Date is in control" switch and when the server last
- * answered. While Date is off in Accessibility settings it says what that
- * switch lets Date do and opens the settings. Once paired, Notifications and
- * Contacts each say what Date does with them, with Allow beside them until
- * they are given.
+ * Date's one screen on the phone. Once paired, the "Date is in control" switch
+ * is at the top, with Here or Away under it. Then setup in three steps, each
+ * saying when it is done: the server's address and the code that pairs the
+ * phone, Date's switch in Accessibility settings, and Notifications and
+ * Contacts, each with what Date does with it and Allow until it is given. What
+ * is wrong with a box is in red under it.
  */
 class MainActivity : Activity() {
 
@@ -61,8 +62,13 @@ class MainActivity : Activity() {
     private lateinit var answerLine: TextView
     private lateinit var messageLine: TextView
     private lateinit var httpWarning: TextView
+    private lateinit var serverProblem: TextView
+    private lateinit var codeProblem: TextView
+    private lateinit var pairStep: TextView
+    private lateinit var accessStep: TextView
+    private lateinit var allowStep: TextView
 
-    /** Set while the screen moves the switch itself, so that is not taken for a press. */
+    /** Set while the screen moves the switch itself, so that is not taken for a tap. */
     private var settingSwitch = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,10 +89,15 @@ class MainActivity : Activity() {
         answerLine = findViewById(R.id.answerLine)
         messageLine = findViewById(R.id.messageLine)
         httpWarning = findViewById(R.id.httpWarning)
+        serverProblem = findViewById(R.id.serverProblem)
+        codeProblem = findViewById(R.id.codeProblem)
+        pairStep = findViewById(R.id.pairStep)
+        accessStep = findViewById(R.id.accessStep)
+        allowStep = findViewById(R.id.allowStep)
 
         serverField.setText(store.server)
         pairButton.setOnClickListener { pair() }
-        findViewById<Button>(R.id.unpairButton).setOnClickListener { unpairHere() }
+        findViewById<Button>(R.id.unpairButton).setOnClickListener { askToUnpair() }
         findViewById<Button>(R.id.accessButton).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -118,15 +129,10 @@ class MainActivity : Activity() {
 
     private fun pair() {
         val server = PhoneApi.normaliseServer(serverField.text.toString())
-        if (server == null) {
-            say("Type the server's address, such as https://your-date-site.com.")
-            return
-        }
+        problem(serverProblem, if (server == null) "Type the server's address, such as https://your-date-site.com." else "")
         val code = codeField.text.toString().filter { it.isDigit() }
-        if (code.length != 6) {
-            say("Type the six digits shown on the Phone screen of the dashboard.")
-            return
-        }
+        problem(codeProblem, if (code.length != 6) "Type the six digits shown under Phone and profile on the dashboard." else "")
+        if (server == null || code.length != 6) return
         store.server = server
         // The old refusal would otherwise cover this attempt's own words each second.
         LinkStatus.unpairedWords = ""
@@ -141,18 +147,18 @@ class MainActivity : Activity() {
                 LinkStatus.reset()
                 codeField.setText("")
                 restartLink()
-                say("Paired. This phone now shows on the Phone screen of the dashboard.")
+                say("Paired. This phone now shows under Phone and profile on the dashboard.")
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                say(
-                    when (error) {
-                        is PhoneApi.Refused -> error.message ?: "The server said no."
-                        is PhoneApi.BadReply -> error.message ?: "The server's answer could not be read. Check the address."
-                        is java.io.IOException -> "Could not reach $server: ${error.message ?: "no connection"}. Check the address and the Wi-Fi."
-                        else -> error.message ?: "Pairing did not work."
-                    }
-                )
+                say("")
+                when (error) {
+                    // The server was there and turned the code down.
+                    is PhoneApi.Refused -> problem(codeProblem, error.message ?: "The server said no.")
+                    is PhoneApi.BadReply -> problem(serverProblem, error.message ?: "The server's answer could not be read. Check the address.")
+                    is java.io.IOException -> problem(serverProblem, "Could not reach $server: ${error.message ?: "no connection"}. Check the address and the Wi-Fi.")
+                    else -> say(error.message ?: "Pairing did not work.")
+                }
             } finally {
                 pairButton.isEnabled = true
                 refresh()
@@ -160,14 +166,23 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Forgets the key on this phone only. The Phone screen's Unpair cancels it on the server too. */
+    private fun askToUnpair() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.unpair_question)
+            .setMessage(R.string.unpair_explain)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.unpair_yes) { _, _ -> unpairHere() }
+            .show()
+    }
+
+    /** Forgets the key on this phone only. Unpair under Phone and profile on the dashboard cancels it on the server too. */
     private fun unpairHere() {
         store.forgetPairing()
         Listening.forget()
         SharedPhoto.deleteAll(this)
         stopService(Intent(this, LinkService::class.java))
         LinkStatus.reset()
-        say("This phone forgot its key. Press Unpair on the Phone screen of the dashboard as well, or pair again with a new code.")
+        say("This phone forgot its key. Click Unpair under Phone and profile on the dashboard too, or pair again with a new code.")
         refresh()
     }
 
@@ -188,10 +203,22 @@ class MainActivity : Activity() {
         val pairing = store.pairing()
         pairSection.visibility = if (pairing == null) View.VISIBLE else View.GONE
         pairedSection.visibility = if (pairing == null) View.GONE else View.VISIBLE
-        accessSection.visibility = if (accessibilityOn()) View.GONE else View.VISIBLE
-        chatAppsSection.visibility = if (pairing == null) View.GONE else View.VISIBLE
-        showAllowed(notificationsButton, ChatApps.hearsNotifications(this))
-        showAllowed(contactsButton, Contacts.allowed(this))
+        val accessOn = accessibilityOn()
+        val hears = ChatApps.hearsNotifications(this)
+        val contacts = Contacts.allowed(this)
+        accessSection.visibility = if (accessOn) View.GONE else View.VISIBLE
+        chatAppsSection.visibility = if (pairing == null || (hears && contacts)) View.GONE else View.VISIBLE
+        showAllowed(notificationsButton, hears)
+        showAllowed(contactsButton, contacts)
+        pairStep.setText(if (pairing == null) R.string.step_to_do else R.string.step_done)
+        accessStep.setText(if (accessOn) R.string.step_done else R.string.step_to_do)
+        allowStep.setText(
+            when {
+                hears && contacts -> R.string.step_done
+                pairing == null -> R.string.step_after_pairing
+                else -> R.string.step_to_do
+            }
+        )
 
         val server = pairing?.server ?: store.server
         httpWarning.text = if (server.startsWith("http://")) {
@@ -209,12 +236,26 @@ class MainActivity : Activity() {
         settingSwitch = true
         controlSwitch.isChecked = store.switchOn
         settingSwitch = false
-        answerLine.text = when {
-            LinkStatus.lastProblem.isNotEmpty() -> "Last problem: ${LinkStatus.lastProblem}"
-            LinkStatus.lastAnswerAt > 0L ->
-                "The server last answered at ${DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(LinkStatus.lastAnswerAt))}."
-            else -> "Waiting for the server's first answer."
+        answerLine.text = hereOrAway()
+    }
+
+    /** "Here" or "Away since 9:40 PM", by the dashboard's own rule, with what went wrong last under it. */
+    private fun hereOrAway(): String {
+        val answered = LinkStatus.lastAnswerAt
+        val here = answered > 0L && System.currentTimeMillis() - answered < AWAY_MS
+        val line = when {
+            here -> "Here"
+            answered > 0L -> "Away since ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(answered))}"
+            else -> "Waiting for the server's first answer"
         }
+        val problem = LinkStatus.lastProblem
+        return if (problem.isEmpty()) line else "$line\n$problem"
+    }
+
+    /** What is wrong with a box, in red under it, or nothing. */
+    private fun problem(under: TextView, words: String) {
+        under.text = words
+        under.visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun showAllowed(button: Button, allowed: Boolean) {
@@ -253,5 +294,8 @@ class MainActivity : Activity() {
     private companion object {
         const val NOTIFICATIONS_REQUEST = 1
         const val CONTACTS_REQUEST = 2
+
+        /** As long as the dashboard waits before it says Away (`PHONE_AWAY_MS` on the server). */
+        const val AWAY_MS = 45_000L
     }
 }

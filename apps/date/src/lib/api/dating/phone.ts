@@ -30,7 +30,7 @@ import { datePhones } from "@/server/phone/schema"
 import { dateProfiles, dateWalks } from "@/server/tinder/schema"
 
 /**
- * The dashboard's Phone panel's server functions: pairing, the "Date is in control"
+ * The server functions of Phone and profile on the dashboard: pairing, the "Date is in control"
  * switch, Resume, the picture button, the live screen window, and the sample
  * data. Every one is behind sign-in. A phone named from the browser is proved
  * to be the member's on this site (`ownPhone`), and pairing and Resume are

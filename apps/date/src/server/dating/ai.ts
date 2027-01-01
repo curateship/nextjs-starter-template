@@ -438,7 +438,7 @@ function draftBlockedWords(match: MatchRow, inChatApp: boolean, now: Date): stri
   if (match.unmatchedAt && !inChatApp) return `${match.theirName} is unmatched, so the AI does not write here.`
   if (match.aiOff) return "You took this chat over, so the AI does not write here. Switch AI drafts back on to let it."
   if (match.movedToTextAt) return "You moved this chat to text, so the AI does not write here."
-  if (match.endedAt) return "The AI read this chat as over. Click Not over to let it write here again."
+  if (match.endedAt) return `${match.endedBy === "member" ? "You marked this as over" : "The AI read this chat as over"}. Click Not over to let it write here again.`
   if (match.dateOutcome === "no_spark") return "You said there was no spark, so the AI does not write here. Change how the date went to let it."
   if (match.flaggedReason && STOPPING_FLAGS.includes(match.flaggedReason)) {
     return "This conversation is flagged for you, so the AI does not draft in it."
@@ -606,7 +606,7 @@ export async function askForDraft(
     }
     if (stray) {
       chat.notThis = `${text} (That gives out "${stray}", which nobody gave you to send. Write no number and no username.)`
-      fault = `The AI's draft for ${match.theirName} held a number or username that is not in Rules, twice. Nothing was sent.`
+      fault = `The AI's draft for ${match.theirName} held a number or username that is not in your settings, twice. Nothing was sent.`
       continue
     }
     const long = emojiAllowed ? value.text.trim() : withoutEmoji(value.text)
@@ -766,7 +766,7 @@ export async function draftReply(
     }
     if (answer.kind === "ended") {
       const line = answer.endedLine.trim() || [...messages].reverse().find((message) => message.direction === "in")?.text || ""
-      return await keep({ ...NO_DRAFT, ...wrote, endedAt: now, endedLine: line.slice(0, 1_000), askQuestion: "", aiError: "", updatedAt: now })
+      return await keep({ ...NO_DRAFT, ...wrote, endedAt: now, endedLine: line.slice(0, 1_000), endedBy: null, askQuestion: "", aiError: "", updatedAt: now })
     }
     if (answer.kind === "confirmed") {
       // An answer only a confirm may give. From any other draft it is a failure, kept so the pass does not ask again every time.
@@ -1138,7 +1138,9 @@ export async function readChatNotes(
     const agreed = accepted || (match.dateAcceptedAt !== null && again === null)
     const wish = value.wantsToMove && !place.chat && !match.stayHereAt ? lineOf(value.wantsToMoveLine) : null
     const early = wish !== null && !agreed && messages.indexOf(wish) < FIRST_FEW_MESSAGES
-    const handled = agreed && (number !== "" || Object.keys(usernames).length > 0 || (card?.aiScore ?? -1) >= settings.moveAtScore)
+    const heardYes = match.yesByHand && offered && value.dateAccepted && lineOf(value.acceptedLine) !== null
+    // No move is offered on a yes the member set by hand, so there the wish goes to them.
+    const handled = agreed && (!match.yesByHand || accepted || heardYes) && (number !== "" || Object.keys(usernames).length > 0 || (card?.aiScore ?? -1) >= settings.moveAtScore)
     const wantsMove = wish !== null && !early && !handled
 
     // They can't make the date that is set, or none of the times that were offered.
@@ -1162,6 +1164,8 @@ export async function readChatNotes(
       ...(isZone(value.livesInZone) ? { zoneSaid: value.livesInZone } : {}),
       ...(value.memberOffered && !match.dateProposedAt ? { dateProposedAt: now } : {}),
       ...(accepted ? { dateAcceptedAt: now, dateAcceptedLine: acceptedLine.slice(0, 1_000), askedOutAt: null, wantsMoveAt: null, ...(again ? NEXT_DATE : {}) } : {}),
+      // The member set this yes by hand, and now they said it themselves: the date stays as it was set.
+      ...(accepted || heardYes ? { yesByHand: false } : {}),
       ...(accepted && again === "well" ? { earlierDatesWell: match.earlierDatesWell + 1 } : {}),
       ...(invitation && !accepted ? { askedOutAt: now, askedOutLine: invitation.text.slice(0, 1_000) } : {}),
       ...(wantsMove && wish ? { ...NO_DRAFT, wantsMoveAt: now, wantsMoveLine: wish.text.slice(0, 1_000) } : {}),

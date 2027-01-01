@@ -225,7 +225,7 @@ export function MediaTab({
   const [pageSize, setPageSize] = React.useState(loaded.pageSize)
   // List or gallery is a habit, not a per-visit decision.
   const [viewMode, setViewMode] = useRememberedChoice(MEDIA_VIEW_STORAGE_KEY, "gallery", viewModes)
-  const { sort, direction, toggleSort: sortBy } = useTableSort<AdminMediaSort>("created", "desc", mediaSortDirection)
+  const { sort, direction, toggleSort: sortBy, usualSort, resetSort } = useTableSort<AdminMediaSort>("created", "desc", mediaSortDirection)
   const [upload, setUpload] = React.useState<UploadState | null>(null)
   const uploadStopRef = React.useRef<AbortController | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
@@ -248,7 +248,13 @@ export function MediaTab({
   const [rescanning, setRescanning] = React.useState(false)
   const [orphanError, setOrphanError] = React.useState<string | null>(null)
   const scanning = rescanning || (showOrphans && !orphanData && !orphanError)
-  const { sort: orphanSort, direction: orphanDirection, toggleSort: toggleOrphanSort } = useTableSort<OrphanSort>(
+  const {
+    sort: orphanSort,
+    direction: orphanDirection,
+    toggleSort: toggleOrphanSort,
+    usualSort: usualOrphanSort,
+    resetSort: resetOrphanSort,
+  } = useTableSort<OrphanSort>(
     "size",
     "desc",
     orphanSortDirection
@@ -826,6 +832,8 @@ export function MediaTab({
         sort={orphanSort}
         direction={orphanDirection}
         onSort={toggleOrphanSort}
+        usualSort={usualOrphanSort}
+        onSortReset={resetOrphanSort}
         select={
           massSelect
             ? {
@@ -870,7 +878,11 @@ export function MediaTab({
       <CrmTable<AdminMediaSort>
         name="media"
         listKey={`${typeFilter}|${listKey}`}
-        onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+        usualSort={usualSort}
+        onSortReset={() => {
+          resetSort()
+          setPage(1)
+        }}
         columns={mediaColumns}
         sort={sort}
         direction={direction}

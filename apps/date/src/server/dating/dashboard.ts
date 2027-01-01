@@ -9,6 +9,7 @@ import {
   CHAT_APPS,
   DATING_APPS,
   isLike,
+  isRepeat,
   SECOND_LOOK_POINTS,
   type AnyApp,
   type CardFlag,
@@ -303,6 +304,19 @@ async function phoneReads(accounts: Array<{ id: string; app: AnyApp }>, db: Cust
   return [...reads.values()]
 }
 
+/** The walks that swipe a card. */
+const SWIPES = ["like", "super-like", "pass"] as const satisfies readonly WalkKind[]
+
+/** The cards with a like or a pass waiting for the phone, or on it now. */
+async function cardsBeingSwiped(accountIds: string[], db: CustomShellDb): Promise<Set<unknown>> {
+  if (!accountIds.length) return new Set()
+  const rows = await db
+    .select({ input: dateWalks.input })
+    .from(dateWalks)
+    .where(and(inArray(dateWalks.accountId, accountIds), inArray(dateWalks.kind, [...SWIPES]), inArray(dateWalks.status, ["waiting", "running"])))
+  return new Set(rows.map((row) => row.input.profileId))
+}
+
 /** The newest cards and chats that belong to a chat app itself, with no dating app here behind them. */
 async function rowsOfChatApps(accountIds: string[], db: CustomShellDb): Promise<{ cards: CardRow[]; chats: ChatRow[] }> {
   if (!accountIds.length) return { cards: [], chats: [] }
@@ -343,7 +357,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
   const facebook = accounts.find((account) => account.app === "facebook")
   const tinder = accounts.find((account) => account.app === "tinder")
 
-  const [perChat, answered, trends, drafts, openers, overruled, bandsByApp, chatEnds, passReasons, hours, tally, matchCost, compare, nearMisses, [own], strangers, afterMove, reads] = await Promise.all([
+  const [perChat, answered, trends, drafts, openers, overruled, bandsByApp, chatEnds, passReasons, hours, tally, matchCost, compare, nearMisses, [own], strangers, afterMove, reads, swipesOnWay] = await Promise.all([
     newestPerChat(chats.map((chat) => chat.id), db),
     timesAnswered(chats, db),
     // A chat with fewer messages from them than a trend needs is too early to tell, so its messages are not read.
@@ -364,6 +378,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
     strangerViews(member, chatAccounts, db, now),
     chatAccounts.length ? afterTheMove(member, db) : Promise.resolve([]),
     phoneReads(everyAccount, db),
+    cardsBeingSwiped(ids, db),
   ])
   // A near miss outside the newest cards read above is a lead all the same.
   const secondLook = new Set(nearMisses.map((card) => card.id))
@@ -385,9 +400,13 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
       name: row.name,
       age: row.age,
       photoId: row.photoIds[0] ?? null,
+      ownName: row.ownName,
+      ownScore: row.ownScore,
       score: row.aiScore,
       swipe: row.swipe,
       swipedBy: row.swipedBy ?? null,
+      swipeOnWay: swipesOnWay.has(row.id),
+      wrongCall: canBeWrongCall(row) ? { made: row.wrongCallAt !== null, repeats: isRepeat(row) } : null,
       swipedAt: row.swipedAt,
       readAt: row.readAt,
       sample: row.sample,
@@ -728,7 +747,7 @@ export async function loadProfileDetail(member: DatingMember, profileId: string,
     ? await db
         .select({ kind: dateWalks.kind, input: dateWalks.input })
         .from(dateWalks)
-        .where(and(eq(dateWalks.phoneId, row.phoneId), inArray(dateWalks.status, ["waiting", "running"]), inArray(dateWalks.kind, ["like", "super-like", "pass"])))
+        .where(and(eq(dateWalks.phoneId, row.phoneId), inArray(dateWalks.status, ["waiting", "running"]), inArray(dateWalks.kind, [...SWIPES])))
     : []
   const swipeWalk = pending.find((walk) => walk.input.profileId === row.id)
   const [app, seenOn] = await Promise.all([appOf(row.accountId, db), row.seenOnAccountId ? appOf(row.seenOnAccountId, db) : null])

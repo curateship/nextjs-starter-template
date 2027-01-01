@@ -12,13 +12,15 @@ type Seen = { data: string | null; setData: (value: string) => void }
 function Probe({
   load,
   remember,
+  seed,
   seen,
 }: {
   load: () => Promise<string>
   remember?: string
+  seed?: string | null
   seen: Seen[]
 }) {
-  const read = useLoad(load, () => "failed", { remember })
+  const read = useLoad(load, () => "failed", { remember, seed })
   seen.push({ data: read.data, setData: read.setData })
   return <p>{read.data ?? "nothing yet"}</p>
 }
@@ -38,10 +40,10 @@ describe("useLoad remember", () => {
     document.body.replaceChildren()
   })
 
-  async function show(load: () => Promise<string>, remember?: string) {
+  async function show(load: () => Promise<string>, remember?: string, seed?: string | null) {
     const seen: Seen[] = []
     const root = createRoot(host)
-    await act(async () => root.render(<Probe load={load} remember={remember} seen={seen} />))
+    await act(async () => root.render(<Probe load={load} remember={remember} seed={seed} seen={seen} />))
     return { seen, root }
   }
 
@@ -73,5 +75,24 @@ describe("useLoad remember", () => {
     const second = await show(never)
     expect(second.seen[0]?.data).toBeNull()
     await act(async () => second.root.unmount())
+  })
+
+  it("draws what the route read on the first draw, over an older kept copy, and reads it again behind it", async () => {
+    const before = await show(() => Promise.resolve("last visit"), "test-seed")
+    await act(async () => before.root.unmount())
+
+    const seeded = await show(() => Promise.resolve("read again"), "test-seed", "from the route")
+    expect(seeded.seen[0]?.data).toBe("from the route")
+    expect(host.textContent).toBe("read again")
+    await act(async () => seeded.root.unmount())
+  })
+
+  it("starts from the kept copy when the route could not read it", async () => {
+    const before = await show(() => Promise.resolve("last visit"), "test-no-seed")
+    await act(async () => before.root.unmount())
+
+    const unseeded = await show(never, "test-no-seed", null)
+    expect(unseeded.seen[0]?.data).toBe("last visit")
+    await act(async () => unseeded.root.unmount())
   })
 })

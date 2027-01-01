@@ -1,4 +1,5 @@
 import * as React from "react"
+import { XIcon } from "lucide-react"
 
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -8,6 +9,8 @@ import {
   TableSortButton,
   type TableSortDirection,
 } from "@/components/ui/table"
+import { focusRing } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
 
 export type SortableColumn<Column extends string> = {
   key: Column
@@ -35,12 +38,16 @@ export type TableHeaderColumn<Column extends string> =
  * `TableSortButton` per column, plus slots for the cells that are not sort
  * buttons — `leading` for the select-all checkbox, `trailing` for "Actions".
  *
+ * A list sorted away from its usual order has an × after the sorted heading's
+ * arrow, which puts it back (Tyler, 1 Jan 2027: "There is no way to clear the
+ * sorting to go back to the default view").
  */
 export function SortableTableHeader<Column extends string>({
   columns,
   sort,
   direction,
   onSort,
+  onClearSort,
   leading,
   trailing,
 }: {
@@ -48,6 +55,8 @@ export function SortableTableHeader<Column extends string>({
   sort: Column
   direction: TableSortDirection
   onSort: (column: Column) => void
+  /** Back to the list's usual order. Left out while the list is in it. */
+  onClearSort?: () => void
   leading?: React.ReactNode
   trailing?: React.ReactNode
 }) {
@@ -83,14 +92,34 @@ export function SortableTableHeader<Column extends string>({
                   : "none"
               }
             >
-              <TableSortButton
-                aria-label={column.label}
-                active={sort === column.key}
-                direction={direction}
-                onClick={() => onSort(column.key)}
-              >
-                {column.label}
-              </TableSortButton>
+              {/* The × stands in the heading's own side space, so a column is no wider while it is sorted. */}
+              <span className="relative inline-flex">
+                <TableSortButton
+                  aria-label={column.label}
+                  active={sort === column.key}
+                  direction={direction}
+                  onClick={() => onSort(column.key)}
+                >
+                  {column.label}
+                </TableSortButton>
+                {onClearSort && sort === column.key ? (
+                  <button
+                    type="button"
+                    aria-label={`Clear the sort by ${column.label}`}
+                    className={cn(
+                      "absolute top-1/2 left-full grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground",
+                      focusRing
+                    )}
+                    onClick={(event) => {
+                      // The × goes with the sort, so the keyboard stays on the heading.
+                      event.currentTarget.parentElement?.querySelector("button")?.focus()
+                      onClearSort()
+                    }}
+                  >
+                    <XIcon aria-hidden className="size-3" />
+                  </button>
+                ) : null}
+              </span>
             </TableHead>
           )
         })}
