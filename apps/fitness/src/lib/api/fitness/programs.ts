@@ -4,8 +4,9 @@ import { z } from "zod"
 import { EQUIPMENT } from "@/lib/fitness/exercise-catalog"
 import { ROUTINE_TYPE_IDS } from "@/lib/fitness/routine-types"
 import { EXPERIENCE, GOALS, PLAN_TEMPLATES } from "@/lib/fitness/templates"
+import { createSampleProgram, loadNewProgramStart, loadProgramsOverview } from "@/server/fitness/programs-dashboard"
 import { userGet, userPost } from "@/server/guards"
-import { programFor } from "@/server/fitness/access"
+import { personName, programFor } from "@/server/fitness/access"
 import { applyAiPlan, buildAiPlan } from "@/server/fitness/ai-plan"
 import {
   currentPause,
@@ -13,33 +14,48 @@ import {
   loadScheduledDay,
   moveScheduled,
   pauseProgram,
+  planExtra,
+  removeExtra,
   resumeProgram,
   skipScheduled,
   todayFor,
 } from "@/server/fitness/calendar"
+import {
+  addDayExercises,
+  addIdeas,
+  changeDayExercises,
+  copyDayToDays,
+  copyExerciseToDays,
+  listIdeas,
+  moveDayExercises,
+  moveIdeas,
+  moveToIdeas,
+  removeDayExercises,
+  removeIdeas,
+  saveDayNote,
+  swapWeekDays,
+  updateIdea,
+} from "@/server/fitness/board"
+import { listProgramBin } from "@/server/fitness/bin"
 import { checkInDue, listCheckIns } from "@/server/fitness/check-ins"
 import { COACH_ROLE, listClients, listMyCoaches } from "@/server/fitness/coach"
 import { listExercises } from "@/server/fitness/exercises"
-import { preferencesFor } from "@/server/fitness/profile"
+import { screenPreferencesFor } from "@/server/fitness/profile"
 import {
   createProgram,
-  deleteProgram,
-  deletePrograms,
   listPrograms,
   openProgramWorkout,
   renameProgram,
   runProgramAgain,
   setActiveProgram,
   setProgramArchived,
-  setProgramPictures,
+  setProgramPicture,
   setProgramWeeks,
 } from "@/server/fitness/programs"
 import { loadWeeklyGoal } from "@/server/fitness/progress"
 import { setProgramShared } from "@/server/fitness/sharing"
 import {
-  addDayExercise,
   applyTemplate,
-  copyWeekDay,
   loadBaseline,
   loadCalisthenicsSettings,
   loadStrengthSettings,
@@ -56,11 +72,12 @@ import {
   setWeekDay,
   updateDayExercise,
 } from "@/server/fitness/week"
-import { discardUntouchedWorkouts, lastTimesFor, openWorkout } from "@/server/fitness/workouts"
+import { discardUntouchedWorkouts, lastTimesFor, openWorkout, setsDoneThisWeek } from "@/server/fitness/workouts"
 
 export type { ProgramSummary } from "@/server/fitness/programs"
 export type { Baseline, CalisthenicsSettings, DayExercise, StrengthSettings, WeekDay } from "@/server/fitness/week"
 export type { CalendarDay } from "@/server/fitness/calendar"
+export type { Idea } from "@/server/fitness/board"
 export type { PlanDraft } from "@/server/fitness/ai-plan"
 
 const id = z.string().min(1).max(36)
@@ -105,19 +122,47 @@ const loadProgramsPageFn = createServerFn({ method: "GET" })
       isCoach,
       today: await todayFor(context.user.id),
       programs: await listPrograms(context.user.id, personId),
+      bin: await listProgramBin(context.user.id, personId),
       openWorkout: own ? await openWorkout(personId) : null,
       weeklyGoal: await loadWeeklyGoal(personId),
-      preferences: await preferencesFor(personId),
+      preferences: await screenPreferencesFor(context.user.id, personId),
       coaches: own ? await listMyCoaches(personId) : [],
       clients: isCoach && own ? await listClients(context.user.id) : null,
       checkInDue: own ? await checkInDue(personId) : null,
-      // A coach reads a client's check-ins on the client's Programs dashboard.
-      checkIns: own ? null : await listCheckIns(context.user.id, personId),
+      // A coach reads a client's here, and a person the ones they sent (pick 85).
+      checkIns: await listCheckIns(context.user.id, personId),
     }
   })
 
 export function loadProgramsPage(personId?: string) {
   return loadProgramsPageFn({ data: { personId } })
+}
+
+const overviewFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .handler(async ({ context }) => loadProgramsOverview(context.user.id))
+
+/** Overview's figures: today, this week, records, bodyweight and the last four weeks. */
+export function loadOverviewFigures() {
+  return overviewFn()
+}
+
+const newProgramStartFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(z.object({ personId: id.optional() }))
+  .handler(async ({ data, context }) => loadNewProgramStart(context.user.id, data.personId ?? context.user.id))
+
+/** The answers a new program starts from, off that person's last one. */
+export function loadProgramStart(personId?: string) {
+  return newProgramStartFn({ data: { personId } })
+}
+
+const sampleFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .handler(async ({ context }) => createSampleProgram(context.user.id))
+
+export function makeSampleProgram() {
+  return sampleFn()
 }
 
 /** The New program window: name, routine type and starting data, saved together. */
@@ -170,6 +215,8 @@ const loadProgramFn = createServerFn({ method: "GET" })
         isActive: program.isActive,
         archived: Boolean(program.archivedAt),
         mine: program.userId === context.user.id,
+        /** Named for a coach, so a client's program never reads as their own. */
+        ownerName: program.userId === context.user.id ? null : await personName(program.userId),
         bannerUrl: program.bannerUrl,
         avatarUrl: program.avatarUrl,
         weeks: program.weeks,
@@ -177,14 +224,16 @@ const loadProgramFn = createServerFn({ method: "GET" })
       strength: await loadStrengthSettings(program.id),
       calisthenics: await loadCalisthenicsSettings(program.id),
       week,
+      ideas: await listIdeas(program.id),
       baseline: await loadBaseline(program.id),
       exercises: await listExercises(program.userId, undefined, program.routineType),
-      preferences: await preferencesFor(program.userId),
+      preferences: await screenPreferencesFor(context.user.id, program.userId),
       weeklyGoal: await loadWeeklyGoal(program.userId, undefined, program.id),
       lastTimes: await lastTimesFor(
         program.userId,
         week.flatMap((day) => day.exercises.map((exercise) => exercise.exerciseId))
       ),
+      weekSets: await setsDoneThisWeek(program.id, today),
       openWorkout: program.userId === context.user.id ? await openProgramWorkout(program.id) : null,
       templates: PLAN_TEMPLATES.filter((template) => template.routineType === program.routineType).map(
         ({ id: templateId, label, description }) => ({ id: templateId, label, description })
@@ -223,15 +272,12 @@ const programChangeFn = createServerFn({ method: "POST" })
       z.object({ action: z.literal("rename"), programId: id, name: z.string().max(80) }),
       z.object({ action: z.literal("activate"), programId: id }),
       z.object({ action: z.literal("archive"), programId: id, archived: z.boolean() }),
-      z.object({ action: z.literal("delete"), programId: id }),
-      z.object({ action: z.literal("deleteMany"), programIds: z.array(id).min(1).max(100) }),
       z.object({ action: z.literal("share"), programId: id, shared: z.boolean() }),
       z.object({
-        action: z.literal("pictures"),
+        action: z.literal("picture"),
         programId: id,
         // An empty address clears the picture, the same as null.
-        bannerUrl: z.string().trim().max(2048).nullable().optional().transform((value) => (value === "" ? null : value)),
-        avatarUrl: z.string().trim().max(2048).nullable().optional().transform((value) => (value === "" ? null : value)),
+        avatarUrl: z.string().trim().max(2048).nullable().transform((value) => value || null),
       }),
       z.object({
         action: z.literal("pause"),
@@ -244,6 +290,8 @@ const programChangeFn = createServerFn({ method: "POST" })
       z.object({ action: z.literal("weeks"), programId: id, weeks: programWeeks }),
       z.object({ action: z.literal("runAgain"), programId: id }),
       z.object({ action: z.literal("move"), scheduledId: id, toDay: day }),
+      z.object({ action: z.literal("planExtra"), programId: id, day, dayId: id.nullable().optional(), name: z.string().max(80).optional() }),
+      z.object({ action: z.literal("removeExtra"), scheduledId: id }),
       z.object({ action: z.literal("skip"), scheduledId: id, skipped: z.boolean() }),
       z.object({ action: z.literal("template"), programId: id, templateId: z.string().max(40) }),
     ])
@@ -260,13 +308,8 @@ const programChangeFn = createServerFn({ method: "POST" })
       case "archive":
         await setProgramArchived(actor, data.programId, data.archived)
         return {}
-      case "delete":
-        await deleteProgram(actor, data.programId)
-        return {}
-      case "deleteMany":
-        return deletePrograms(actor, data.programIds)
-      case "pictures":
-        await setProgramPictures(actor, data.programId, { bannerUrl: data.bannerUrl, avatarUrl: data.avatarUrl })
+      case "picture":
+        await setProgramPicture(actor, data.programId, data.avatarUrl)
         return {}
       case "share":
         return setProgramShared(actor, data.programId, data.shared)
@@ -284,6 +327,12 @@ const programChangeFn = createServerFn({ method: "POST" })
         return {}
       case "move":
         await moveScheduled(actor, data.scheduledId, data.toDay)
+        return {}
+      case "planExtra":
+        await planExtra(actor, data.programId, data)
+        return {}
+      case "removeExtra":
+        await removeExtra(actor, data.scheduledId)
         return {}
       case "skip":
         await skipScheduled(actor, data.scheduledId, data.skipped)
@@ -376,6 +425,93 @@ const dayExerciseFields = {
   repsMax: z.number().int().min(1).max(100).nullable().optional(),
 }
 
+const ids = z.array(id).min(1).max(100)
+const weekdays = z.array(weekday).min(1).max(7)
+const beforeId = id.nullable().optional()
+const newExercises = z.array(z.object({ exerciseId: id, ...dayExerciseFields })).min(1).max(40)
+
+/** What a Board change answers with: the day it landed on, and whether that day was made for it. */
+type BoardAnswer = {
+  dayId?: string | null
+  madeDay?: boolean
+  ids?: string[]
+  done?: number[]
+  kept?: number[]
+  held?: number
+}
+
+/** The Board: moving, copying and changing exercises and days, one or several at a time, and Ideas. */
+const boardChangeFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(
+    z.discriminatedUnion("action", [
+      z.object({ action: z.literal("move"), ids, weekday, beforeId }),
+      z.object({ action: z.literal("swapDays"), programId: id, from: weekday, to: weekday }),
+      z.object({ action: z.literal("copyDay"), dayId: id, weekdays }),
+      z.object({ action: z.literal("copyExercise"), dayExerciseId: id, weekdays }),
+      z.object({
+        action: z.literal("change"),
+        ids,
+        change: z
+          .object({ sets: dayExerciseFields.sets, reps: dayExerciseFields.reps, restSeconds: dayExerciseFields.restSeconds })
+          .partial(),
+      }),
+      z.object({ action: z.literal("add"), programId: id, weekday, items: newExercises }),
+      z.object({ action: z.literal("remove"), ids }),
+      z.object({ action: z.literal("dayNote"), dayId: id, note: z.string().max(300) }),
+      z.object({ action: z.literal("toIdeas"), ids, beforeId }),
+      z.object({ action: z.literal("addIdeas"), programId: id, items: newExercises }),
+      z.object({ action: z.literal("changeIdea"), ideaId: id, change: z.object(dayExerciseFields).partial() }),
+      z.object({ action: z.literal("removeIdeas"), ids }),
+      z.object({ action: z.literal("moveIdeas"), ids, weekday: weekday.nullable(), beforeId }),
+    ])
+  )
+  .handler(async ({ data, context }): Promise<BoardAnswer> => {
+    const actor = context.user.id
+    switch (data.action) {
+      case "move":
+        return moveDayExercises(actor, data.ids, data)
+      case "swapDays":
+        await swapWeekDays(actor, data.programId, [data.from, data.to])
+        return {}
+      case "copyDay":
+        await copyDayToDays(actor, data.dayId, data.weekdays)
+        return {}
+      case "copyExercise":
+        return copyExerciseToDays(actor, data.dayExerciseId, data.weekdays)
+      case "change":
+        return changeDayExercises(actor, data.ids, data.change)
+      case "add":
+        return addDayExercises(actor, data.programId, data.weekday, data.items)
+      case "remove":
+        await removeDayExercises(actor, data.ids)
+        return {}
+      case "dayNote":
+        await saveDayNote(actor, data.dayId, data.note)
+        return {}
+      case "toIdeas":
+        return moveToIdeas(actor, data.ids, data.beforeId)
+      case "addIdeas":
+        return addIdeas(actor, data.programId, data.items)
+      case "changeIdea":
+        await updateIdea(actor, data.ideaId, data.change)
+        return {}
+      case "removeIdeas":
+        await removeIdeas(actor, data.ids)
+        return {}
+      case "moveIdeas":
+        return moveIdeas(
+          actor,
+          data.ids,
+          data.weekday === null ? { ideas: true, beforeId: data.beforeId } : { weekday: data.weekday, beforeId: data.beforeId }
+        )
+    }
+  })
+
+export function changeBoard(data: Parameters<typeof boardChangeFn>[0]["data"]) {
+  return boardChangeFn({ data })
+}
+
 /** The week: which weekdays are workouts, and each workout's exercises. */
 const weekChangeFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -383,8 +519,6 @@ const weekChangeFn = createServerFn({ method: "POST" })
     z.discriminatedUnion("action", [
       z.object({ action: z.literal("setDay"), programId: id, weekday, name: z.string().max(60) }),
       z.object({ action: z.literal("restDay"), dayId: id }),
-      z.object({ action: z.literal("copyDay"), dayId: id, toWeekday: weekday }),
-      z.object({ action: z.literal("addExercise"), dayId: id, exerciseId: id, ...dayExerciseFields }),
       z.object({
         action: z.literal("updateExercise"),
         dayExerciseId: id,
@@ -403,10 +537,6 @@ const weekChangeFn = createServerFn({ method: "POST" })
       case "restDay":
         await restWeekDay(actor, data.dayId)
         return {}
-      case "copyDay":
-        return copyWeekDay(actor, data.dayId, data.toWeekday)
-      case "addExercise":
-        return addDayExercise(actor, data.dayId, data.exerciseId, data)
       case "updateExercise":
         await updateDayExercise(actor, data.dayExerciseId, data.change)
         return {}

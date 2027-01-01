@@ -1,9 +1,8 @@
 import * as React from "react"
 
-import { describeChanges, SLOT_LABELS } from "@/components/fitness/photos/measurements"
+import { describeChanges, SLOT_LABELS, SLOTS } from "@/components/fitness/photos/measurements"
 import { PrivatePhoto } from "@/components/fitness/photos/private-photo"
-import { FieldLabel } from "@/components/ui/field-label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SegmentedChoice } from "@/components/fitness/segmented-choice"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { PhotoSession, PhotoSlot } from "@/lib/api/fitness/photos"
 import { formatDay } from "@/lib/fitness/dates"
@@ -11,49 +10,41 @@ import type { WeightUnit } from "@/lib/fitness/weights"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
-const SLOTS: PhotoSlot[] = ["front", "side", "back"]
-
 /**
  * Two photo days side by side, slot by slot, or one over the other with a
  * divider to drag across. The later day always sits on the right, so "after"
  * reads the same way in both. It fills the Photos view's middle panel while
- * `?compare=` is set, with no card of its own.
+ * `?compare=` is set, until Stop comparing in the header.
  */
 export function CompareView({
   sessions,
-  firstId,
-  secondId,
+  ids,
   unit,
-  onPick,
 }: {
   sessions: readonly PhotoSession[]
-  firstId: string
-  secondId: string
+  /** The two days, in either order. */
+  ids: readonly string[]
   unit: WeightUnit
-  onPick: (firstId: string, secondId: string) => void
 }) {
   const [mode, setMode] = React.useState<"side" | "slider">("side")
   const [slot, setSlot] = React.useState<PhotoSlot>("front")
-  const chosen = [sessions.find((entry) => entry.id === firstId), sessions.find((entry) => entry.id === secondId)]
-    .filter((entry): entry is PhotoSession => Boolean(entry))
-    .sort((a, b) => a.day.localeCompare(b.day))
-  const [earlier, later] = chosen
+  const [earlier, later] = sessions.filter((entry) => ids.includes(entry.id)).sort((a, b) => a.day.localeCompare(b.day))
   const changes = earlier && later ? describeChanges(earlier, later, unit) : []
 
   return (
     <section className="@container grid gap-4 p-3" aria-label="Compare two photo days">
-        <div className="grid gap-4 @lg:grid-cols-[1fr_1fr_auto] @lg:items-end">
-          <DayPick id="compare-first" label="Before" value={firstId} sessions={sessions} onChange={(id) => onPick(id, secondId)} />
-          <DayPick id="compare-second" label="After" value={secondId} sessions={sessions} onChange={(id) => onPick(firstId, id)} />
-          <Tabs value={mode} onValueChange={(value) => setMode(value as "side" | "slider")}>
-            <TabsList aria-label="How to compare">
-              <TabsTrigger value="side">Side by side</TabsTrigger>
-              <TabsTrigger value="slider">Slider</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-        {!earlier || !later || earlier.id === later.id ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Pick two different days to compare.</p>
+        <SegmentedChoice
+          label="How to compare"
+          value={mode}
+          options={[
+            { value: "side", label: "Side by side" },
+            { value: "slider", label: "Slider" },
+          ]}
+          className="w-fit justify-self-end [&>button]:flex-none [&>button]:px-3"
+          onChange={setMode}
+        />
+        {!earlier || !later ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">One of these two days is gone. Click Stop comparing, then tick two others.</p>
         ) : mode === "side" ? (
           <div className="grid gap-4">
             {SLOTS.map((entry) => (
@@ -68,7 +59,7 @@ export function CompareView({
           </div>
         ) : (
           <div className="grid gap-3">
-            <Tabs value={slot} onValueChange={(value) => setSlot(value as PhotoSlot)}>
+            <Tabs value={slot} onValueChange={(value) => setSlot(value as PhotoSlot)} className="w-fit">
               <TabsList aria-label="Which photo">
                 {SLOTS.map((entry) => (
                   <TabsTrigger key={entry} value={entry}>
@@ -86,44 +77,12 @@ export function CompareView({
               <li key={line}>{line}</li>
             ))}
           </ul>
-        ) : earlier && later && earlier.id !== later.id ? (
+        ) : earlier && later ? (
           <p className="text-sm text-muted-foreground">
             Add bodyweight or measurements to both days to see what changed.
           </p>
         ) : null}
     </section>
-  )
-}
-
-function DayPick({
-  id,
-  label,
-  value,
-  sessions,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  sessions: readonly PhotoSession[]
-  onChange: (id: string) => void
-}) {
-  return (
-    <div className="grid gap-2">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id}>
-          <SelectValue placeholder="Pick a day" />
-        </SelectTrigger>
-        <SelectContent>
-          {sessions.map((session) => (
-            <SelectItem key={session.id} value={session.id}>
-              {formatDay(session.day)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
   )
 }
 

@@ -1,24 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { findCurrentUser } from "@/server/auth/security"
-import { PHOTO_SLOTS, photoKeyFor, type PhotoSlot } from "@/server/fitness/photos"
+import { PHOTO_SLOTS, photoKeyFor, smallPhotoKeyFor, type PhotoSlot } from "@/server/fitness/photos"
 import { getFromR2 } from "@/server/media/storage"
 
 /**
  * One before and after photo, for its owner or a coach they let see photos.
  * Anyone else, signed out or not, and an id that doesn't exist get the same
- * 404, so the address tells an outsider nothing. Never cached by anything
+ * 404, so the address tells an outsider nothing. `?size=small` is the small copy
+ * the lists draw, behind the same check. Never cached by anything
  * between the bucket and the person.
  */
 export const Route = createFileRoute("/api/fitness/photos/$sessionId/$slot")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         const notFound = Response.json({ detail: "That photo doesn't exist or you can't see it." }, { status: 404 })
         const user = await findCurrentUser()
         if (!user) return notFound
         if (!(PHOTO_SLOTS as readonly string[]).includes(params.slot)) return notFound
-        const key = await photoKeyFor(user.id, params.sessionId, params.slot as PhotoSlot)
+        const find = new URL(request.url).searchParams.get("size") === "small" ? smallPhotoKeyFor : photoKeyFor
+        const key = await find(user.id, params.sessionId, params.slot as PhotoSlot)
         if (!key) return notFound
         try {
           const object = await getFromR2(key)

@@ -4,6 +4,7 @@ import { addDays, todayIn } from "@/lib/fitness/dates"
 import { appUrlFor } from "@/server/app-url"
 import { db, type CustomShellDb } from "@/server/db"
 import { ensureScheduled } from "@/server/fitness/calendar"
+import { keptProgram } from "@/server/fitness/kept"
 import {
   fitnessWeekDays,
   fitnessProfiles,
@@ -18,7 +19,7 @@ import {
  * place of a sign-in; resetting it in the app stops the old one working.
  *
  * One all-day event per planned workout, from 30 days back to four weeks
- * ahead, for every program that isn't archived. It is one way: moving an event
+ * ahead, for every program that isn't archived, in the Bin or the sample. It is one way: moving an event
  * in Google does not move the workout.
  */
 export async function calendarFeedFor(token: string, database: CustomShellDb = db): Promise<string | null> {
@@ -33,7 +34,7 @@ export async function calendarFeedFor(token: string, database: CustomShellDb = d
   const programs = await database
     .select({ id: fitnessPrograms.id, name: fitnessPrograms.name })
     .from(fitnessPrograms)
-    .where(and(eq(fitnessPrograms.userId, profile.userId), isNull(fitnessPrograms.archivedAt)))
+    .where(and(eq(fitnessPrograms.userId, profile.userId), isNull(fitnessPrograms.archivedAt), eq(fitnessPrograms.sample, false), keptProgram))
   const events: string[] = []
   for (const program of programs) {
     await ensureScheduled(program.id, today, database)
@@ -45,6 +46,7 @@ export async function calendarFeedFor(token: string, database: CustomShellDb = d
         skippedAt: fitnessScheduledWorkouts.skippedAt,
         weekDayName: fitnessWeekDays.name,
         workoutName: fitnessWorkouts.name,
+        extraName: fitnessScheduledWorkouts.name,
       })
       .from(fitnessScheduledWorkouts)
       .leftJoin(fitnessWeekDays, eq(fitnessWeekDays.id, fitnessScheduledWorkouts.dayId))
@@ -57,7 +59,7 @@ export async function calendarFeedFor(token: string, database: CustomShellDb = d
       )
       .orderBy(asc(fitnessScheduledWorkouts.day))
     for (const row of rows) {
-      const name = row.weekDayName ?? row.workoutName ?? "Workout"
+      const name = row.weekDayName ?? row.workoutName ?? row.extraName ?? "Workout"
       const start = row.day.replaceAll("-", "")
       const end = addDays(row.day, 1).replaceAll("-", "")
       events.push(

@@ -1,5 +1,4 @@
 import type { AppOptions } from "@/lib/app-options"
-import { FITNESS_SETTINGS_TABS } from "@/lib/fitness/app-settings"
 import { fitnessNavSection } from "@/lib/fitness/menu"
 import {
   FITNESS_NOTICE_CATEGORIES,
@@ -23,21 +22,6 @@ import {
  * The type is written as an annotation rather than `satisfies` so that an empty
  * object still reads as the full shape. Both catch a misspelled option.
  */
-type SettingsTabs = typeof import("@/components/fitness/settings/fitness-settings-tabs")
-
-/**
- * A pointer to one of Fitness's Settings tabs, never the component: the tabs'
- * module builds server functions as it loads, and this file is read on the
- * server. Through `import.meta.glob`, as Pomoder does, so the background
- * worker's build never follows it into the shell's settings screens.
- */
-function settingsTab(name: keyof SettingsTabs) {
-  const tabs = import.meta.glob<SettingsTabs>("/src/components/fitness/settings/fitness-settings-tabs.tsx")
-  return tabs["/src/components/fitness/settings/fitness-settings-tabs.tsx"]().then((module) => ({
-    default: module[name],
-  }))
-}
-
 export const appOptions: AppOptions = {
   /** The home-screen icon opens Programs. */
   homeScreen: { startPath: "/programs" },
@@ -76,19 +60,5 @@ export const appOptions: AppOptions = {
         ])
       )
     },
-  },
-  /**
-   * Fitness's own settings, under App settings in the Settings rail. Tyler,
-   * 18 Oct 2026: "all these settings live in settings page in the app
-   * settings reserved for the app." One answer for the whole app, saved as
-   * it changes.
-   */
-  settings: {
-    tabs: [
-      { id: FITNESS_SETTINGS_TABS.units, label: "Units and plates", panel: () => settingsTab("UnitsSettingsTab") },
-      { id: FITNESS_SETTINGS_TABS.workouts, label: "Workouts", panel: () => settingsTab("WorkoutsSettingsTab") },
-      { id: FITNESS_SETTINGS_TABS.reminders, label: "Reminders", panel: () => settingsTab("RemindersSettingsTab") },
-      { id: FITNESS_SETTINGS_TABS.calendar, label: "Calendar feed", panel: () => settingsTab("CalendarFeedSettingsTab") },
-    ],
   },
 }

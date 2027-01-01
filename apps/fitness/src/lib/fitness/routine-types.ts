@@ -11,7 +11,7 @@ export const ROUTINE_TYPES = [
   {
     id: "strength",
     label: "Strength training",
-    description: "Barbell, dumbbell and machine lifts with sets, reps and weights.",
+    description: "Barbell, dumbbell and machine exercises with sets, reps and weights.",
     live: true,
   },
   {

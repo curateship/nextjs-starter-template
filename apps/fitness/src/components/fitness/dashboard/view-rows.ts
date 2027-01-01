@@ -1,6 +1,7 @@
 import type { ProgramViewProps } from "@/components/fitness/dashboard/view-props"
 import type { PhotoSession } from "@/lib/api/fitness/photos"
 import type { HistoryRow } from "@/lib/api/fitness/workouts"
+import { formatDay, formatMonth } from "@/lib/fitness/dates"
 import { filterHistory } from "@/lib/fitness/history-filters"
 
 /**
@@ -27,6 +28,25 @@ export function ownRecords(page: ProgramViewProps["page"]) {
   return page.viewData.progress.records.filter((record) => record.routineType === page.program.routineType)
 }
 
+/** The lifts the search leaves, by exercise. */
+export function shownRecords({ page, search }: Pick<ProgramViewProps, "page" | "search">) {
+  return ownRecords(page).filter((record) => matches(search.find, record.name))
+}
+
 export function newestFirst(sessions: readonly PhotoSession[]) {
   return [...sessions].sort((a, b) => b.day.localeCompare(a.day))
+}
+
+/** Whether every word searched for is in one of these. */
+export function matches(find: string | undefined, ...texts: string[]) {
+  const text = texts.join(" ").toLowerCase()
+  return (find ?? "").toLowerCase().split(/\s+/).every((word) => text.includes(word))
+}
+
+/** The photo days the search leaves, by date or note, newest first. */
+export function shownPhotoDays({ page, search }: Pick<ProgramViewProps, "page" | "search">) {
+  if (page.viewData.view !== "photos") return []
+  return newestFirst(page.viewData.photos.sessions).filter((session) =>
+    matches(search.find, formatDay(session.day), formatMonth(session.day), session.note)
+  )
 }

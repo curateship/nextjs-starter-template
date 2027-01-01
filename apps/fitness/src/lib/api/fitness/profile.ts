@@ -10,8 +10,8 @@ import { calendarTokenFor, resetCalendarToken, saveTimeZone, turnCalendarFeedOff
 export type { FitnessPreferences } from "@/server/fitness/profile"
 
 /**
- * Fitness's app-wide settings, for the tabs under Settings, App settings.
- * Only the site admin reaches that page, so only the site admin's calls work.
+ * Fitness's app-wide settings, for the site admin's rows in the left ⋮ of
+ * Programs. Nobody else is drawn those rows, and their calls are refused.
  */
 const loadSettingsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -26,12 +26,10 @@ const keySchema = z.enum(Object.keys(appSettingSchemas) as [AppSettingKey, ...Ap
 const saveSettingFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(z.object({ key: keySchema, value: z.unknown() }))
-  .handler(async ({ data, context }) =>
-    saveAppSetting(data.key, appSettingSchemas[data.key].parse(data.value) as never, context.user.id)
-  )
+  .handler(async ({ data, context }) => saveAppSetting(data.key, appSettingSchemas[data.key].partial().parse(data.value), context.user.id))
 
-export function saveFitnessSetting<K extends AppSettingKey>(key: K, value: AppSettingValue<K>) {
-  return saveSettingFn({ data: { key, value } }) as Promise<AppSettingValue<K>>
+export function saveFitnessSetting<K extends AppSettingKey>(key: K, change: Partial<AppSettingValue<K>>) {
+  return saveSettingFn({ data: { key, value: change } }) as Promise<AppSettingValue<K>>
 }
 
 /**

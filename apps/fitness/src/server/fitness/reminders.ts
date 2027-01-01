@@ -1,17 +1,20 @@
 import { aliasedTable, and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, max, ne, or, sql } from "drizzle-orm"
 
+import { resolveAppName } from "@/lib/branding"
 import { checkInWeek } from "@/lib/fitness/check-in"
 import { addDays, todayIn, weekdayOf, type Day } from "@/lib/fitness/dates"
-import { escapeHtml } from "@/lib/email/escape-html"
 import { appUrlFor } from "@/server/app-url"
 import { db, type CustomShellDb } from "@/server/db"
 import { getWorkspaceSystemEmailSender } from "@/server/email/app-sender"
+import { emailBrandName } from "@/server/email/branding"
 import { getEmailProvider } from "@/server/email/provider"
 import { getAppEmailApiKey } from "@/server/email/settings"
 import { loadAppSettings } from "@/server/fitness/app-settings"
 import { currentPause } from "@/server/fitness/calendar"
+import { keptPhotoDay, keptProgram } from "@/server/fitness/kept"
 import { sendFitnessNotice } from "@/server/fitness/notices"
 import { profileFor } from "@/server/fitness/profile"
+import { composeReminderEmail } from "@/server/fitness/reminder-email"
 import {
   fitnessCheckIns,
   fitnessCoachClients,
@@ -23,6 +26,7 @@ import {
   fitnessStrengthSettings,
 } from "@/server/fitness/schema"
 import { customShellUsers } from "@/server/schema"
+import { readShellGlobals } from "@/server/shell-settings"
 
 /**
  * Workout-day reminders, the nudge after a missed workout, the coach's notice
@@ -38,7 +42,7 @@ import { customShellUsers } from "@/server/schema"
  *   running at once send it once.
  */
 export async function runReminderJobs(database: CustomShellDb = db, at: Date = new Date()) {
-  // One answer for the whole app, set in Settings, App settings.
+  // One answer for the whole app, set in the left ⋮ of Programs.
   const { reminders } = await loadAppSettings(database)
   if (reminders.remindersOn || reminders.nudgeOn) await runWorkoutReminders(reminders, database, at)
   await runCoachMissNotices(reminders, database, at)
@@ -64,7 +68,8 @@ async function runWorkoutReminders(reminders: ReminderSettings, database: Custom
       and(
         eq(fitnessPrograms.userId, fitnessProfiles.userId),
         eq(fitnessPrograms.isActive, true),
-        isNull(fitnessPrograms.archivedAt)
+        isNull(fitnessPrograms.archivedAt),
+        keptProgram
       )
     )
   for (const row of people) {
@@ -125,7 +130,8 @@ async function runCoachMissNotices(reminders: ReminderSettings, database: Custom
       and(
         eq(fitnessPrograms.userId, fitnessCoachClients.clientUserId),
         eq(fitnessPrograms.isActive, true),
-        isNull(fitnessPrograms.archivedAt)
+        isNull(fitnessPrograms.archivedAt),
+        keptProgram
       )
     )
     .where(
@@ -165,6 +171,7 @@ async function runCoachMissNotices(reminders: ReminderSettings, database: Custom
         skippedAt: fitnessScheduledWorkouts.skippedAt,
         coachNoticedAt: fitnessScheduledWorkouts.coachNoticedAt,
         name: fitnessWeekDays.name,
+        extraName: fitnessScheduledWorkouts.name,
       })
       .from(fitnessScheduledWorkouts)
       .leftJoin(fitnessWeekDays, eq(fitnessWeekDays.id, fitnessScheduledWorkouts.dayId))
@@ -212,7 +219,7 @@ async function runCoachMissNotices(reminders: ReminderSettings, database: Custom
       )
       .returning({ id: fitnessScheduledWorkouts.id })
     if (claimedRows.length !== run.length) continue
-    const names = run.map((row) => row.name ?? "Workout").reverse()
+    const names = run.map((row) => row.name ?? row.extraName ?? "Workout").reverse()
     const message =
       run.length === 2
         ? `${clientName} missed ${names[0]} and ${names[1]} in a row`
@@ -303,7 +310,7 @@ async function runCheckInAsks(reminders: ReminderSettings, database: CustomShell
         kind: "checkin",
         message: "Your weekly check-in",
         detail: "Tell your coach how the week went. It takes a minute.",
-        href: "/programs",
+        href: "/programs?show=needs",
         linkText: "Send your check-in",
       },
       database
@@ -332,7 +339,7 @@ async function runPhotoReminders(reminders: ReminderSettings, database: CustomSh
     })
     .from(fitnessProfiles)
     .innerJoin(customShellUsers, eq(customShellUsers.id, fitnessProfiles.userId))
-    .innerJoin(fitnessPhotoSessions, eq(fitnessPhotoSessions.userId, fitnessProfiles.userId))
+    .innerJoin(fitnessPhotoSessions, and(eq(fitnessPhotoSessions.userId, fitnessProfiles.userId), keptPhotoDay))
     .where(isNull(customShellUsers.deletedAt))
     .groupBy(
       fitnessProfiles.userId,
@@ -368,7 +375,8 @@ async function runPhotoReminders(reminders: ReminderSettings, database: CustomSh
         and(
           eq(fitnessPrograms.userId, person.userId),
           eq(fitnessPrograms.isActive, true),
-          isNull(fitnessPrograms.archivedAt)
+          isNull(fitnessPrograms.archivedAt),
+          keptProgram
         )
       )
       .limit(1)
@@ -438,21 +446,22 @@ async function claimed(
         isNull(fitnessScheduledWorkouts[column])
       )
     )
-    .returning({ id: fitnessScheduledWorkouts.id, dayId: fitnessScheduledWorkouts.dayId })
+    .returning({ id: fitnessScheduledWorkouts.id, dayId: fitnessScheduledWorkouts.dayId, name: fitnessScheduledWorkouts.name })
   if (rows.length === 0) return null
   const [weekDay] = await database
     .select({ name: fitnessWeekDays.name })
     .from(fitnessWeekDays)
     .where(inArray(fitnessWeekDays.id, rows.flatMap((row) => (row.dayId ? [row.dayId] : []))))
     .limit(1)
-  return { id: rows[0].id, name: weekDay?.name ?? "Workout" }
+  return { id: rows[0].id, name: weekDay?.name ?? rows[0].name ?? "Workout" }
 }
 
 async function remind(person: Person, today: Day, database: CustomShellDb) {
   const row = await claimed(person, today, "remindedAt", database)
   if (!row) return
   const message = `Workout today: ${row.name}`
-  const href = `/programs/${person.programId}`
+  // The Board by name, which opens on today: a bare address goes back to wherever they last were (pick 34).
+  const href = `/programs/${person.programId}?view=board`
   await deliver(person, { kind: "reminder", message, detail: "Open it when you get to the gym.", href }, database)
 }
 
@@ -489,12 +498,12 @@ async function sendReminderEmail(person: Recipient, notice: Notice, database: Cu
     ""
   if (!apiKey) return
   const sender = await getWorkspaceSystemEmailSender(person.workspaceId, database)
-  const link = appUrlFor(notice.href)
+  const appName = person.workspaceId
+    ? await emailBrandName(person.workspaceId, database)
+    : resolveAppName((await readShellGlobals(database)).appName)
   await getEmailProvider(apiKey).send({
     from: sender.from,
     to: person.email,
-    subject: notice.message,
-    text: [notice.message, "", notice.detail, "", link].join("\n"),
-    html: `<p>${escapeHtml(notice.message)}</p><p>${escapeHtml(notice.detail)}</p><p><a href="${escapeHtml(link)}">${escapeHtml(notice.linkText ?? "Open the program")}</a></p>`,
+    ...composeReminderEmail({ message: notice.message, detail: notice.detail, link: appUrlFor(notice.href), linkText: notice.linkText, appName }),
   })
 }

@@ -20,14 +20,22 @@ export function fromKg(kg: number, unit: WeightUnit): number {
   return unit === "kg" ? kg : kg / KG_PER_LB
 }
 
-/** "92.5 kg", "205 lb". Shows at most one decimal, and none when it is .0. */
+const SHOWN = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 })
+
+/** "92.5 kg", "205 lb", "12,345 kg". At most one decimal, and none when it is .0. */
 export function formatWeight(kg: number, unit: WeightUnit): string {
   return `${formatWeightNumber(kg, unit)} ${unit}`
 }
 
+/** The number alone, with commas: never for a box, which reads `weightForBox`. */
 export function formatWeightNumber(kg: number, unit: WeightUnit): string {
-  const value = Math.round(fromKg(kg, unit) * 10) / 10
-  return Number.isInteger(value) ? String(value) : value.toFixed(1)
+  return SHOWN.format(fromKg(kg, unit))
+}
+
+/** A weight already in the reader's unit, as a box holds it: no commas. Quarters keep both decimals, as in 61.25 kg; the rest keep one. */
+export function weightForBox(value: number): string {
+  const quarters = Math.round(value * 4) / 4
+  return String(Math.abs(value - quarters) < 1e-6 ? quarters : Math.round(value * 10) / 10)
 }
 
 /**

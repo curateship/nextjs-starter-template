@@ -47,7 +47,14 @@ export type CalisthenicsSettings = { autoStepUp: boolean; sessionsToStep: number
 export const DEFAULT_CALISTHENICS: CalisthenicsSettings = { autoStepUp: true, sessionsToStep: 1 }
 
 /** One weekday that holds a workout. A weekday with no entry is a rest day. */
-export type WeekDay = { id: string; name: string; weekday: number; exercises: DayExercise[] }
+export type WeekDay = {
+  id: string
+  name: string
+  weekday: number
+  /** A line or two about the workout, for the person and their coach. Never on the shared page. */
+  note: string
+  exercises: DayExercise[]
+}
 
 export type Baseline = {
   bodyweightKg: number | null
@@ -119,6 +126,7 @@ export async function loadWeek(programId: string, database: FitnessDb = db): Pro
     id: day.id,
     name: day.name,
     weekday: day.weekday,
+    note: day.note,
     exercises: exercises
       .filter((exercise) => exercise.dayId === day.id)
       .map(({ dayId: _day, ...exercise }) => exercise),
@@ -264,14 +272,16 @@ export async function removeBaselineLift(
   return loadBaseline(programId, database)
 }
 
-async function dayFor(actorId: string, dayId: string, database: FitnessDb, forChange = true) {
+/** A weekday's workout and its program, for someone who may change them. */
+export async function dayFor(actorId: string, dayId: string, database: FitnessDb, forChange = true) {
   const [day] = await database.select().from(fitnessWeekDays).where(eq(fitnessWeekDays.id, dayId)).limit(1)
   if (!day) throw new Error(FITNESS_ERRORS.weekDayNotFound)
   const program = await programFor(actorId, day.programId, database, { forChange })
   return { day, program }
 }
 
-async function relayCalendar(program: FitnessProgram, database: FitnessDb) {
+/** Lays the calendar out again from today, once the week has changed. */
+export async function relayCalendar(program: FitnessProgram, database: FitnessDb) {
   await rescheduleFromToday(program.id, await todayFor(program.userId, database), database)
 }
 
@@ -311,32 +321,25 @@ export async function restWeekDay(actorId: string, dayId: string, database: Fitn
   await relayCalendar(program, database)
 }
 
-/**
- * Copies one day's exercises onto another weekday, replacing whatever was
- * there, so a week of Mon A, Wed B, Fri A is built from two days of typing.
- */
-export async function copyWeekDay(actorId: string, dayId: string, toWeekday: number, database: FitnessDb = db) {
-  const { day, program } = await dayFor(actorId, dayId, database)
-  if (day.weekday === toWeekday) return { id: day.id }
-  const target = await setWeekDay(actorId, program.id, toWeekday, day.name, database)
+/** Replaces one day's exercises with a copy of another's: new supersets, and streaks from zero. */
+export async function copyExercisesOnto(fromDayId: string, toDayId: string, database: FitnessDb) {
   const source = await database
     .select()
     .from(fitnessDayExercises)
-    .where(eq(fitnessDayExercises.dayId, day.id))
+    .where(eq(fitnessDayExercises.dayId, fromDayId))
     .orderBy(asc(fitnessDayExercises.position))
-  await database.delete(fitnessDayExercises).where(eq(fitnessDayExercises.dayId, target.id))
+  await database.delete(fitnessDayExercises).where(eq(fitnessDayExercises.dayId, toDayId))
   const groups = new Map<string, string>()
   const rows = source.map((exercise) => {
     const groupKey = exercise.groupKey ? (groups.get(exercise.groupKey) ?? uuid()) : null
     if (exercise.groupKey && groupKey) groups.set(exercise.groupKey, groupKey)
-    return { ...exercise, id: uuid(), dayId: target.id, groupKey, missStreak: 0, goodStreak: 0 }
+    return { ...exercise, id: uuid(), dayId: toDayId, groupKey, missStreak: 0, goodStreak: 0 }
   })
   if (rows.length) await database.insert(fitnessDayExercises).values(rows)
-  await settleDayOrder(target.id, database)
-  return target
+  await settleDayOrder(toDayId, database)
 }
 
-type DayExerciseInput = {
+export type DayExerciseInput = {
   sets: number
   reps: number
   weightKg: number
@@ -344,6 +347,13 @@ type DayExerciseInput = {
   /** Calisthenics only: the rep range. Without one, a move gets its target up to four more. */
   repsMin?: number | null
   repsMax?: number | null
+}
+
+/** A Calisthenics move counts no weight and lives in a rep range; a strength exercise has no range. */
+export function countedFor(routineType: string, { sets, reps, weightKg, restSeconds, repsMin, repsMax }: DayExerciseInput) {
+  return routineType === "calisthenics"
+    ? { sets, restSeconds, weightKg: 0, ...settleRange(reps, repsMin ?? reps, repsMax ?? defaultRange(reps).repsMax) }
+    : { sets, reps, weightKg, restSeconds, repsMin: null, repsMax: null }
 }
 
 export async function addDayExercise(
@@ -360,15 +370,7 @@ export async function addDayExercise(
     .from(fitnessDayExercises)
     .where(eq(fitnessDayExercises.dayId, dayId))
   const id = uuid()
-  // A Calisthenics move counts no weight and lives in a rep range.
-  const counted =
-    program.routineType === "calisthenics"
-      ? {
-          ...input,
-          weightKg: 0,
-          ...settleRange(input.reps, input.repsMin ?? input.reps, input.repsMax ?? defaultRange(input.reps).repsMax),
-        }
-      : { ...input, repsMin: null, repsMax: null }
+  const counted = countedFor(program.routineType, input)
   await database.insert(fitnessDayExercises).values({
     id,
     dayId,
@@ -382,7 +384,7 @@ export async function addDayExercise(
   return { id }
 }
 
-async function dayExerciseFor(actorId: string, dayExerciseId: string, database: FitnessDb) {
+export async function dayExerciseFor(actorId: string, dayExerciseId: string, database: FitnessDb) {
   const [row] = await database
     .select()
     .from(fitnessDayExercises)
@@ -398,6 +400,20 @@ export async function updateDayExercise(
   dayExerciseId: string,
   change: Partial<DayExerciseInput & { exerciseId: string }>,
   database: FitnessDb = db
+) {
+  await database.transaction(async (tx) => {
+    // Held until the change is in: a move's range is settled from its reps, so
+    // two changes at once would each settle it from the same old numbers.
+    await tx.select({ id: fitnessDayExercises.id }).from(fitnessDayExercises).where(eq(fitnessDayExercises.id, dayExerciseId)).for("update")
+    await changeDayExercise(actorId, dayExerciseId, change, tx)
+  })
+}
+
+async function changeDayExercise(
+  actorId: string,
+  dayExerciseId: string,
+  change: Partial<DayExerciseInput & { exerciseId: string }>,
+  database: FitnessDb
 ) {
   const { row, program } = await dayExerciseFor(actorId, dayExerciseId, database)
   if (change.exerciseId) await exerciseForRoutine(program.userId, change.exerciseId, program.routineType, database)

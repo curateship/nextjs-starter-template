@@ -35,34 +35,29 @@ These are the most private thing in the app.
 
 ## Using it
 
-Laid out as Tyler drew it on 18 Oct 2026.
+- **Photo days** stand under their months, "October 2026 · 3", newest first, as
+  the Board's cards. One with no photos is a single line with its date, its
+  measurements and Add photos. A line on top says who can see the photos.
+- **New photo day** drops from its button: the date, bodyweight, five tape
+  measurements and a note. Only the date is needed. A date that already has one
+  opens it, and doubles saved before 1 Jan 2027 stay.
+- **Adding photos:** pick or drop up to three together, front, side and back, then
+  drag to swap two. One that fails doesn't lose the others. A photo whose place
+  was changed while it uploaded is refused, so no photo is deleted unseen.
+- **On the right:** the date, each figure with its change since the day before it,
+  the note, and the three photos. Each figure changes with a click.
+- **A click on a photo** shows it large, with arrows through the same side of the
+  other days.
+- **Removing one photo** asks, because a single photo has no Bin. **Deleting a photo
+  day** moves it to the program's Bin for 30 days, and its photos leave storage
+  only when it goes for good (`the-bin.md`).
+- **Search** finds a day by date or note.
 
-- **The middle header** holds Timeline and Compare as two pills, then New
-  photo day, right of the view tabs.
-- **The middle panel** starts with a lock and a line saying who can see the
-  photos. Under it, every photo
-  day newest first, each a card: the date and "0 of 3 photos", three boxes for
-  Front, Side and Back ("or browse files"; a photo file can also be dropped on
-  a box), and its figures as small tags, "Waist **84 cm**". Clicking a card
-  outlines it, opens it on the right and sets `?open=<day>`. Arriving on
-  Photos with nothing open opens the newest day. A photo added in
-  the middle opens that day too.
-- **New photo day** opens a window, because it asks for the date,
-  bodyweight, chest, waist, hips, arm and thigh in centimetres, and a note.
-  All but the date are optional. The new day opens on the right, where its
-  photos go in one slot at a time; each slot opens the phone's camera or
-  photo library.
-- **The right panel** shows the picked day. Its header holds the date with
-  "Photo day" after it, the bin (delete the day), the cog (edit the date and
-  figures) and an × that closes it.
-  Then Photos, "0 of 3", with a box each to add, replace or remove a photo,
-  and Measurements: bodyweight and the five tape measurements as figures two
-  by two, each with what changed since the day before it ("Down 3 cm since
-  Oct 1"), and the note under them.
-- **Replace and remove** work per photo. A replaced or removed photo is deleted
-  from storage too.
-- **Delete a photo day** asks first, then deletes the day, its figures and its
-  photos.
+## The small copies
+
+Lists load a small copy of each photo, made with `sharp` and kept the right way up.
+The large view loads the full one. A photo from before gets its small copy the first
+time a list asks for it. Both go through the same private check.
 
 ## The photo day reminder and the measurements chart
 
@@ -71,10 +66,9 @@ Laid out as Tyler drew it on 18 Oct 2026.
 
 ## Compare
 
-Compare opens on the earliest day and the picked one, or the
-latest, and puts `?compare=<a>,<b>` in the address. Timeline goes back to the
-list. The comparison fills the middle panel, and either day can be changed
-there. Two ways to look:
+Select, tick two photo days, then Compare in "2 selected" (picks 18 and 75). It puts
+`?compare=<a>,<b>` in the address, and the button then reads Stop comparing. The
+comparison fills the middle panel. Two ways to look:
 
 - **Side by side**: front, side and back, earlier day on the left.
 - **Slider**: the later photo laid over the earlier one, showing only to the
@@ -86,9 +80,7 @@ words. A figure missing on either day is left out rather than guessed.
 
 ## Where it lives
 
-- `src/components/fitness/photos/photos-views.tsx` (the two panels),
-  `photo-slot.tsx`, `private-photo.tsx`, `compare-view.tsx`,
-  `photo-day-dialog.tsx`
+- `src/components/fitness/photos/`
 - `src/server/fitness/photos.ts`, `src/lib/api/fitness/photos.ts`
 - `src/routes/api/fitness/photos.$sessionId.$slot.ts` serves one photo
 - Table `fitness_photo_sessions`

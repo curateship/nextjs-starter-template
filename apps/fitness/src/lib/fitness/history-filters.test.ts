@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest"
 import { filterHistory, groupHistory, historyFilterCount, readHistoryFilters } from "@/lib/fitness/history-filters"
 
 const rows = [
-  { id: "a", name: "Legs", day: "2026-10-19", finished: true, note: "", exerciseNames: ["Squat", "Lunge"] },
-  { id: "b", name: "Push", day: "2026-10-14", finished: false, note: "shoulder sore", exerciseNames: ["Bench press"] },
-  { id: "c", name: "Legs", day: "2026-09-30", finished: true, note: "", exerciseNames: ["Squat"] },
+  { id: "a", name: "Legs", day: "2026-10-19", finished: true, note: "", coachNote: false, exerciseNames: ["Squat", "Lunge"] },
+  { id: "b", name: "Push", day: "2026-10-14", finished: false, note: "shoulder sore", coachNote: false, exerciseNames: ["Bench press"] },
+  { id: "c", name: "Legs", day: "2026-09-30", finished: true, note: "", coachNote: false, exerciseNames: ["Squat"] },
 ]
 
 describe("History's filters", () => {

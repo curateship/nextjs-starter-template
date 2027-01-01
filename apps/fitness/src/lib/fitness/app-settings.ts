@@ -3,9 +3,10 @@ import { z } from "zod"
 import { WEIGHT_UNITS } from "@/lib/fitness/weights"
 
 /**
- * Fitness's app-wide settings. Tyler, 18 Oct 2026: they live in Settings, App
- * settings, one answer for the whole app, set by the site admin. Each group is
- * one row in `fitness_app_settings`, saved on its own.
+ * Fitness's app-wide settings, one answer for the whole app, set by the site
+ * admin in the left ⋮ of Programs (Tyler, 1 Jan 2027, Part 22; until then they
+ * were tabs under Settings, App settings). Each group is one row in
+ * `fitness_app_settings`, saved on its own.
  */
 
 export const appSettingSchemas = {
@@ -34,6 +35,19 @@ export const appSettingSchemas = {
   }),
 } as const
 
+/**
+ * What each person sets for themselves (Tyler, 1 Jan 2027, pick 71): kg or
+ * pounds, the bar, the plates, the smallest jump and the weekly goal. The
+ * app-wide answers above are only what a new account starts with.
+ */
+export const ownUnitsSchema = appSettingSchemas.units.extend({ weeklyGoal: appSettingSchemas.workouts.shape.weeklyGoal })
+export type OwnUnits = z.infer<typeof ownUnitsSchema>
+
+/** Plates heaviest first, each once. */
+export function tidyPlates(platesKg: readonly number[]) {
+  return [...new Set(platesKg)].sort((a, b) => b - a)
+}
+
 export type AppSettingKey = keyof typeof appSettingSchemas
 export type AppSettingValue<K extends AppSettingKey> = z.infer<(typeof appSettingSchemas)[K]>
 export type FitnessAppSettings = { [K in AppSettingKey]: AppSettingValue<K> }
@@ -53,11 +67,3 @@ export const DEFAULT_APP_SETTINGS: FitnessAppSettings = {
     photoReminderOn: true,
   },
 }
-
-/** The tabs under Settings, App settings, in order. */
-export const FITNESS_SETTINGS_TABS = {
-  units: "fitness-units",
-  workouts: "fitness-workouts",
-  reminders: "fitness-reminders",
-  calendar: "fitness-calendar",
-} as const

@@ -2,6 +2,7 @@ import {
   APP_SETTING_KEYS,
   DEFAULT_APP_SETTINGS,
   appSettingSchemas,
+  tidyPlates,
   type AppSettingKey,
   type AppSettingValue,
   type FitnessAppSettings,
@@ -28,16 +29,17 @@ export async function loadAppSettings(database: FitnessDb = db): Promise<Fitness
   return settings
 }
 
+/** Saves some of one group's answers. The rest stay as they are. */
 export async function saveAppSetting<K extends AppSettingKey>(
   key: K,
-  value: AppSettingValue<K>,
+  change: Partial<AppSettingValue<K>>,
   actorUserId: string,
   database: FitnessDb = db
 ): Promise<AppSettingValue<K>> {
-  const parsed = appSettingSchemas[key].parse(value) as AppSettingValue<K>
+  const parsed = appSettingSchemas[key].parse({ ...(await loadAppSettings(database))[key], ...change }) as AppSettingValue<K>
   const stored =
     key === "units"
-      ? { ...(parsed as AppSettingValue<"units">), platesKg: [...new Set((parsed as AppSettingValue<"units">).platesKg)].sort((a, b) => b - a) }
+      ? { ...(parsed as AppSettingValue<"units">), platesKg: tidyPlates((parsed as AppSettingValue<"units">).platesKg) }
       : parsed
   await database
     .insert(fitnessAppSettings)

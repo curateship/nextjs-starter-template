@@ -14,8 +14,10 @@ import {
   varchar,
 } from "drizzle-orm/pg-core"
 
+import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import type { HistoryFilters } from "@/lib/fitness/history-filters"
 import type { FitnessNoticeKind } from "@/lib/fitness/notices"
+import type { WeightUnit } from "@/lib/fitness/weights"
 import { customShellNotifications, customShellUsers } from "@/server/schema"
 
 /**
@@ -31,7 +33,12 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull()
 const day = (name: string) => date(name, { mode: "string" })
 
-/** A person's own clock and calendar feed secret. Every other setting is app-wide (`fitnessAppSettings`). */
+/**
+ * A person's own clock, calendar feed secret, units, plates and weekly goal
+ * (`drizzle/0130_fitness_board_bin_and_own_units.sql`). The units are empty
+ * only until the first read copies the app-wide answer in. Warm-ups, the "sex"
+ * answer and reminders stay app-wide (`fitnessAppSettings`).
+ */
 export const fitnessProfiles = pgTable("fitness_profiles", {
   userId: varchar("user_id", { length: 36 })
     .primaryKey()
@@ -44,13 +51,18 @@ export const fitnessProfiles = pgTable("fitness_profiles", {
   photoNudgedAt: timestamp("photo_nudged_at", { withTimezone: true }),
   /** The Monday of the week the weekly check-in was last asked for. */
   checkInAskedFor: day("check_in_asked_for"),
+  unit: varchar("unit", { length: 2 }).$type<WeightUnit>(),
+  stepKg: doublePrecision("step_kg"),
+  barKg: doublePrecision("bar_kg"),
+  platesKg: doublePrecision("plates_kg").array(),
+  weeklyGoal: smallint("weekly_goal"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
 
 /**
  * Fitness's app-wide settings, one row per group (`units`, `workouts`,
- * `reminders`), edited by the site admin in Settings, App settings
+ * `reminders`), edited by the site admin in the left ⋮ of Programs
  * (`drizzle/0097_fitness_programs_and_the_week.sql`).
  */
 export const fitnessAppSettings = pgTable("fitness_app_settings", {
@@ -77,6 +89,10 @@ export const fitnessPrograms = pgTable("fitness_programs", {
   avatarUrl: varchar("avatar_url", { length: 2048 }),
   /** How many weeks the program runs from its start day. Null runs for good. */
   weeks: smallint("weeks"),
+  /** The sample program: it is never the active one and isn't in the calendar feed. */
+  sample: boolean("sample").notNull().default(false),
+  /** In the Bin since; 30 days later it goes for good (`bin.ts`). */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
@@ -154,8 +170,9 @@ export const fitnessWeekDays = pgTable("fitness_week_days", {
     .notNull()
     .references(() => fitnessPrograms.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 60 }).notNull(),
-  /** 0 is Sunday, 6 is Saturday. A weekday with no row is a rest day. */
+  /** 0 is Sunday, 6 is Saturday. A weekday with no row is a rest day. -1 only while two days swap. */
   weekday: smallint("weekday").notNull(),
+  note: varchar("note", { length: 300 }).notNull().default(""),
 })
 
 export const fitnessDayExercises = pgTable("fitness_day_exercises", {
@@ -199,6 +216,12 @@ export const fitnessScheduledWorkouts = pgTable("fitness_scheduled_workouts", {
   skippedAt: timestamp("skipped_at", { withTimezone: true }),
   /** Stamped on each missed date of a run once the person's coaches were told. */
   coachNoticedAt: timestamp("coach_noticed_at", { withTimezone: true }),
+  /** An extra on this one date, kept when the week is laid out again. */
+  extra: boolean("extra").notNull().default(false),
+  /** The date was made by logging a forgotten workout, so it goes when that workout does. */
+  logged: boolean("logged").notNull().default(false),
+  /** An extra's own name, since it may have no weekday behind it. */
+  name: varchar("name", { length: 80 }),
 })
 
 export const fitnessPauses = pgTable("fitness_pauses", {
@@ -238,6 +261,10 @@ export const fitnessWorkouts = pgTable("fitness_workouts", {
   effort: smallint("effort"),
   note: text("note").notNull(),
   importKey: varchar("import_key", { length: 160 }),
+  /** In the Bin since. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  /** The calendar date it was on when it was binned, for Put back. Not always the day it was done. */
+  hadDay: day("had_day"),
 })
 
 export const fitnessWorkoutSets = pgTable("fitness_workout_sets", {
@@ -293,6 +320,11 @@ export const fitnessPhotoSessions = pgTable("fitness_photo_sessions", {
   frontKey: text("front_key"),
   sideKey: text("side_key"),
   backKey: text("back_key"),
+  frontSmallKey: text("front_small_key"),
+  sideSmallKey: text("side_small_key"),
+  backSmallKey: text("back_small_key"),
+  /** In the Bin since. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   note: text("note").notNull(),
   createdAt: createdAt(),
 })
@@ -409,4 +441,76 @@ export const fitnessCalisthenicsSettings = pgTable("fitness_calisthenics_setting
     .references(() => fitnessPrograms.id, { onDelete: "cascade" }),
   autoStepUp: boolean("auto_step_up").notNull(),
   sessionsToStep: smallint("sessions_to_step").notNull(),
+})
+
+/** The Board's Ideas column: exercises to try that aren't on a day. */
+export const fitnessProgramIdeas = pgTable("fitness_program_ideas", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  programId: varchar("program_id", { length: 36 })
+    .notNull()
+    .references(() => fitnessPrograms.id, { onDelete: "cascade" }),
+  exerciseId: varchar("exercise_id", { length: 36 })
+    .notNull()
+    .references(() => fitnessExercises.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  sets: smallint("sets").notNull(),
+  reps: smallint("reps").notNull(),
+  repsMin: smallint("reps_min"),
+  repsMax: smallint("reps_max"),
+  weightKg: doublePrecision("weight_kg").notNull(),
+  restSeconds: smallint("rest_seconds").notNull(),
+  createdAt: createdAt(),
+})
+
+/** A person's own notes on a program. A coach never reads them. */
+export const fitnessProgramNotes = pgTable("fitness_program_notes", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  programId: varchar("program_id", { length: 36 })
+    .notNull()
+    .references(() => fitnessPrograms.id, { onDelete: "cascade" }),
+  body: text("body").notNull(),
+  pinnedAt: timestamp("pinned_at", { withTimezone: true }),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+/** A program's left page, one per person and program. The cover showing is the program's own `bannerUrl`. */
+export const fitnessProgramPages = pgTable(
+  "fitness_program_pages",
+  {
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(userRef, { onDelete: "cascade" }),
+    programId: varchar("program_id", { length: 36 })
+      .notNull()
+      .references(() => fitnessPrograms.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    coverImages: jsonb("cover_images").$type<string[]>().notNull(),
+    locked: boolean("locked").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.programId] })]
+)
+
+/** The Programs dashboard's left page, Overview's widgets and the Dashboards block's order, one per person. */
+export const fitnessProgramsPages = pgTable("fitness_programs_pages", {
+  userId: varchar("user_id", { length: 36 })
+    .primaryKey()
+    .references(userRef, { onDelete: "cascade" }),
+  body: text("body").notNull(),
+  coverUrl: text("cover_url"),
+  coverImages: jsonb("cover_images").$type<string[]>().notNull(),
+  locked: boolean("locked").notNull(),
+  widgets: jsonb("widgets").$type<WidgetLayout>(),
+  sections: jsonb("sections").$type<{ hidden?: string[]; order?: string[] }>().notNull(),
+  updatedAt: updatedAt(),
+})
+
+/** Who was given the sample program, so a deleted one never comes back by itself. */
+export const fitnessSampleGiven = pgTable("fitness_sample_given", {
+  userId: varchar("user_id", { length: 36 })
+    .primaryKey()
+    .references(userRef, { onDelete: "cascade" }),
+  givenAt: timestamp("given_at", { withTimezone: true }).notNull(),
 })

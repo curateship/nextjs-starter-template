@@ -1,16 +1,20 @@
 import * as React from "react"
-import { Loader2Icon, MessageSquarePlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
+import { Loader2Icon, MessageSquareIcon, MessageSquarePlusIcon, Trash2Icon } from "lucide-react"
 
-import { PanelCard } from "@/components/fitness/panel-card"
+import { ActionsMenu } from "@/components/fitness/actions-menu"
+import { NoteInPlace } from "@/components/fitness/note-in-place"
+import { ActionQuestion } from "@/components/shared/action-question"
+import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { changeCoachNote, type CoachNote } from "@/lib/api/fitness/coaching"
-import { FITNESS_ERRORS } from "@/lib/fitness/errors"
-import { reportFitnessError } from "@/lib/fitness/report-error"
+import { FITNESS_ERRORS, getFitnessErrorMessage } from "@/lib/fitness/errors"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { showErrorToast } from "@/lib/toast/error-toast"
+
+/** The most a note holds, as the server has it. */
+const NOTE_MAX = 1000
 
 /**
  * Coach notes on a finished workout in History (Tyler, 21 Oct 2026: "The
@@ -33,7 +37,7 @@ export function WorkoutCoachNotes({ notes, canNote, finished, workoutId, onChang
   const own = whole.find((note) => note.mine) ?? null
   if (whole.length === 0 && !canNote) return null
   return (
-    <PanelCard storageId="fitness-history-coach-notes" title="Coach notes" meta={whole.length || undefined}>
+    <PanelCard icon={<MessageSquareIcon />} storageId="fitness-history-coach-notes" title="Coach notes" meta={whole.length || undefined}>
       <ul className="grid gap-2 empty:hidden">
         {whole
           .filter((note) => !note.mine || !canNote)
@@ -94,7 +98,7 @@ export function LiftCoachNotes({
         ) : (
           <Button type="button" variant="ghost" size="sm" className="justify-self-start" onClick={() => setWriting(true)}>
             <MessageSquarePlusIcon />
-            Note on this lift
+            Note on this exercise
           </Button>
         )
       ) : null}
@@ -112,8 +116,9 @@ function NoteLine({ note }: { note: CoachNote }) {
 }
 
 /**
- * A coach's own note: the text with a cog to change it and a bin, or the box
- * to write it. Save note keeps the text; a refused save keeps what was typed.
+ * A coach's own note. A click on it changes its words in place, and emptied it
+ * goes back to its old ones; Delete is in its ⋮ (Tyler, 1 Jan 2027, pick 90).
+ * With none yet it is a box and Save note, as the person hears of a new one.
  */
 function NoteEditor({
   label,
@@ -131,78 +136,57 @@ function NoteEditor({
   onDone?: () => void
 }) {
   const id = React.useId()
-  const [editing, setEditing] = React.useState(note === null)
-  const [text, setText] = React.useState(note?.text ?? "")
-  const [busy, setBusy] = React.useState(false)
-  const [deleting, setDeleting] = React.useState(false)
+  const [writing, setWriting] = React.useState(false)
+  const [text, setText] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
+  const [run, busy] = useAsyncAction(getFitnessErrorMessage)
+  const save = (words: string) =>
+    run(async () => {
+      onChange(await changeCoachNote({ action: "save", workoutId, position, text: words }))
+    })
 
-  async function save() {
-    if (!text.trim()) {
-      setInvalid(true)
-      showErrorToast(FITNESS_ERRORS.noteNeeded)
-      return
-    }
-    setInvalid(false)
-    setBusy(true)
-    try {
-      onChange(await changeCoachNote({ action: "save", workoutId, position, text }))
-      setEditing(false)
-      onDone?.()
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function remove() {
-    if (!note) return
-    setBusy(true)
-    try {
-      onChange(await changeCoachNote({ action: "delete", workoutId, noteId: note.id }))
-      setDeleting(false)
-      setText("")
-      onDone?.()
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (note && !editing) {
+  if (note) {
     return (
       <div className="flex items-start gap-1 rounded-md bg-muted/60 py-1 pr-1 pl-2.5 text-[13px]">
-        <p className="min-w-0 flex-1 py-1 whitespace-pre-line">
-          <span className="font-medium">You: </span>
-          {note.text}
-        </p>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Change your note" onClick={() => setEditing(true)}>
-              <SettingsIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Change your note</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Delete your note" onClick={() => setDeleting(true)}>
-              <Trash2Icon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Delete your note</TooltipContent>
-        </Tooltip>
-        <ConfirmDialog
-          open={deleting}
-          onOpenChange={setDeleting}
-          title="Delete your note?"
-          description="It goes from their History. The notice they already got stays in their bell."
-          confirmLabel="Delete note"
-          destructive
-          loading={busy}
-          onConfirm={() => void remove()}
+        <span className="py-1 font-medium">You:</span>
+        <div className="min-w-0 flex-1 py-1">
+          <NoteInPlace
+            keepsWords
+            label={label}
+            note={note.text}
+            maxLength={NOTE_MAX}
+            writing={writing}
+            onWriting={setWriting}
+            onSave={save}
+            className="text-[13px] text-foreground"
+          />
+        </div>
+        <ActionsMenu
+          label={`More for ${label.toLowerCase()}`}
+          size="icon-sm"
+          busy={busy}
+          actions={[
+            {
+              tick: "delete",
+              label: "Delete",
+              icon: Trash2Icon,
+              destructive: true,
+              view: (dropdown) => (
+                <ActionQuestion
+                  {...dropdown}
+                  title="Delete your note?"
+                  description="It goes from their History. The notice they already got stays in their bell."
+                  confirmLabel="Delete note"
+                  destructive
+                  describeError={getFitnessErrorMessage}
+                  work={async () => {
+                    onChange(await changeCoachNote({ action: "delete", workoutId, noteId: note.id }))
+                    onDone?.()
+                  }}
+                />
+              ),
+            },
+          ]}
         />
       </div>
     )
@@ -214,30 +198,31 @@ function NoteEditor({
       <Textarea
         id={id}
         rows={1}
-        maxLength={1000}
+        maxLength={NOTE_MAX}
         placeholder="Good depth on every set. Add 2.5 kg next week."
         aria-invalid={invalid || undefined}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
       <div className="flex justify-end gap-2">
-        {note || onDone ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => {
-              setText(note?.text ?? "")
-              setEditing(false)
-              setInvalid(false)
-              onDone?.()
-            }}
-          >
+        {onDone ? (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onDone}>
             Cancel
           </Button>
         ) : null}
-        <Button type="button" size="sm" disabled={busy} onClick={() => void save()}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            if (!text.trim()) {
+              setInvalid(true)
+              return showErrorToast(FITNESS_ERRORS.noteNeeded)
+            }
+            setInvalid(false)
+            void save(text).then((done) => done && onDone?.())
+          }}
+        >
           {busy ? <Loader2Icon className="animate-spin" /> : null}
           Save note
         </Button>

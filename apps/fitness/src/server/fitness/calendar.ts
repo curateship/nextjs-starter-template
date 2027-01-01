@@ -14,6 +14,7 @@ import {
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
 import { programFor, type FitnessDb } from "@/server/fitness/access"
+import { keptProgram } from "@/server/fitness/kept"
 import { profileFor } from "@/server/fitness/profile"
 import {
   fitnessPauses,
@@ -146,7 +147,7 @@ export async function ensureScheduled(programId: string, today: Day, database: F
  *
  * Throws away every planned date from today on that wasn't moved or skipped
  * by hand and has no workout started on it, and every planned date whose
- * weekday is now a rest day. A date with a workout on it, finished or
+ * weekday is now a rest day. An extra stays: it was put on that one date. A date with a workout on it, finished or
  * started, is never touched, so the calendar keeps its history and an open
  * workout keeps its date.
  */
@@ -157,6 +158,7 @@ export async function rescheduleFromToday(programId: string, today: Day, databas
       and(
         eq(fitnessScheduledWorkouts.programId, programId),
         eq(fitnessScheduledWorkouts.status, "planned"),
+        eq(fitnessScheduledWorkouts.extra, false),
         isNull(fitnessScheduledWorkouts.workoutId),
         or(
           and(
@@ -185,6 +187,10 @@ export type CalendarDay = {
   moved: boolean
   lightWeek: boolean
   workoutId: string | null
+  /** An extra on this one date, not part of the week. */
+  extra: boolean
+  /** The date a moved workout came from. */
+  movedFrom: Day | null
 }
 
 export async function loadCalendar(
@@ -212,6 +218,9 @@ export async function loadCalendar(
       moved: fitnessScheduledWorkouts.moved,
       skippedAt: fitnessScheduledWorkouts.skippedAt,
       workoutId: fitnessScheduledWorkouts.workoutId,
+      extra: fitnessScheduledWorkouts.extra,
+      extraName: fitnessScheduledWorkouts.name,
+      movedFrom: fitnessScheduledWorkouts.movedFrom,
     })
     .from(fitnessScheduledWorkouts)
     .leftJoin(fitnessWeekDays, eq(fitnessWeekDays.id, fitnessScheduledWorkouts.dayId))
@@ -237,9 +246,9 @@ export async function loadCalendar(
   return {
     today,
     pause: asWindow(current),
-    days: rows.map(({ weekDayName, workoutName, skippedAt, ...row }) => ({
+    days: rows.map(({ weekDayName, workoutName, extraName, skippedAt, ...row }) => ({
       ...row,
-      dayName: weekDayName ?? workoutName ?? "Workout",
+      dayName: weekDayName ?? workoutName ?? extraName ?? "Workout",
       status: displayStatus(row.status, row.day, today, pauseOn(row.day), Boolean(skippedAt)),
       lightWeek: strength ? isLightWeek(row.day, strength.startDay, strength.blockWeeks) : false,
     })),
@@ -395,5 +404,81 @@ export async function pausesFor(userId: string, database: FitnessDb = db, progra
     .select({ fromDay: fitnessPauses.fromDay, untilDay: fitnessPauses.untilDay })
     .from(fitnessPauses)
     .innerJoin(fitnessPrograms, eq(fitnessPrograms.id, fitnessPauses.programId))
-    .where(and(eq(fitnessPrograms.userId, userId), programId ? eq(fitnessPauses.programId, programId) : undefined))
+    .where(and(eq(fitnessPrograms.userId, userId), keptProgram, programId ? eq(fitnessPauses.programId, programId) : undefined))
+}
+
+/**
+ * Puts an extra on one coming date: one of the program's workouts, or an empty
+ * one with a name. Only that date changes, and it stays when the week is laid
+ * out again. A coach may plan one.
+ */
+export async function planExtra(
+  actorId: string,
+  programId: string,
+  input: { day: Day; dayId?: string | null; name?: string },
+  database: FitnessDb = db
+): Promise<{ id: string }> {
+  const program = await programFor(actorId, programId, database, { forChange: true })
+  const today = await todayFor(program.userId, database)
+  if (input.day < today) throw new Error(FITNESS_ERRORS.dateNotAhead)
+  const name = await extraName(programId, input, database)
+  await requireOpenDate(program, input.day, database)
+  return insertDate({ programId, day: input.day, dayId: input.dayId ?? null, name, logged: false }, database)
+}
+
+/** Takes a planned extra off its date. One with a workout on it stays. */
+export async function removeExtra(actorId: string, scheduledId: string, database: FitnessDb = db) {
+  const [row] = await database.select().from(fitnessScheduledWorkouts).where(eq(fitnessScheduledWorkouts.id, scheduledId)).limit(1)
+  if (!row?.extra) throw new Error(FITNESS_ERRORS.scheduledNotFound)
+  const program = await programFor(actorId, row.programId, database, { forChange: true })
+  if (row.workoutId) throw new Error(FITNESS_ERRORS.skipHasWorkout)
+  await database.delete(fitnessScheduledWorkouts).where(eq(fitnessScheduledWorkouts.id, scheduledId))
+  // The week's own workout takes the date back, when the extra sat on one.
+  await rescheduleFromToday(program.id, await todayFor(program.userId, database), database)
+}
+
+/** What an extra is called: its weekday's workout, or the name typed. */
+export async function extraName(programId: string, input: { dayId?: string | null; name?: string }, database: FitnessDb) {
+  if (input.dayId) {
+    const [weekDay] = await database
+      .select({ name: fitnessWeekDays.name })
+      .from(fitnessWeekDays)
+      .where(and(eq(fitnessWeekDays.id, input.dayId), eq(fitnessWeekDays.programId, programId)))
+      .limit(1)
+    if (!weekDay) throw new Error(FITNESS_ERRORS.weekDayNotFound)
+    return weekDay.name
+  }
+  const name = input.name?.trim()
+  if (!name) throw new Error(FITNESS_ERRORS.nameNeeded)
+  return name.slice(0, 80)
+}
+
+/** Refuses a date inside a pause or past the program's last day. */
+async function requireOpenDate(program: { id: string; weeks: number | null }, day: Day, database: FitnessDb) {
+  const pauses = await database.select().from(fitnessPauses).where(eq(fitnessPauses.programId, program.id))
+  if (pauses.some((pause) => day >= pause.fromDay && (pause.untilDay === null || day <= pause.untilDay))) {
+    throw new Error(FITNESS_ERRORS.datePaused)
+  }
+  const [strength] = await database
+    .select({ startDay: fitnessStrengthSettings.startDay })
+    .from(fitnessStrengthSettings)
+    .where(eq(fitnessStrengthSettings.programId, program.id))
+    .limit(1)
+  const end = strength ? programEndDay(strength.startDay, program.weeks) : null
+  if (end && day > end) throw new Error(FITNESS_ERRORS.dateAfterEnd)
+}
+
+/** Writes one hand-made calendar date. A date holds one workout, so a second is refused. */
+export async function insertDate(
+  input: { programId: string; day: Day; dayId: string | null; name: string; logged: boolean },
+  database: FitnessDb
+) {
+  const id = uuid()
+  const added = await database
+    .insert(fitnessScheduledWorkouts)
+    .values({ id, ...input, status: "planned", moved: false, workoutId: null, extra: true })
+    .onConflictDoNothing()
+    .returning({ id: fitnessScheduledWorkouts.id })
+  if (added.length === 0) throw new Error(FITNESS_ERRORS.dayTaken)
+  return { id }
 }

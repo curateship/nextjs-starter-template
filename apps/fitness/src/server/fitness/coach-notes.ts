@@ -4,6 +4,7 @@ import { FITNESS_ERRORS } from "@/lib/fitness/errors"
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
 import { canReachPerson, type FitnessDb } from "@/server/fitness/access"
+import { keptWorkout } from "@/server/fitness/kept"
 import { sendFitnessNotice } from "@/server/fitness/notices"
 import { fitnessCoachNotes, fitnessWorkoutSets, fitnessWorkouts } from "@/server/fitness/schema"
 import { customShellUsers } from "@/server/schema"
@@ -30,7 +31,7 @@ export type CoachNote = {
 export type LiftNote = { coachName: string; text: string; day: string }
 
 async function workoutRow(workoutId: string, database: FitnessDb) {
-  const [workout] = await database.select().from(fitnessWorkouts).where(eq(fitnessWorkouts.id, workoutId)).limit(1)
+  const [workout] = await database.select().from(fitnessWorkouts).where(and(eq(fitnessWorkouts.id, workoutId), keptWorkout)).limit(1)
   return workout ?? null
 }
 
@@ -103,6 +104,7 @@ export async function liftNotesFor(
     .where(
       and(
         eq(fitnessWorkouts.userId, personId),
+        keptWorkout,
         ne(fitnessWorkouts.id, excludeWorkoutId),
         isNotNull(fitnessCoachNotes.exercisePosition),
         inArray(fitnessWorkoutSets.exerciseId, [...new Set(exerciseIds)]),

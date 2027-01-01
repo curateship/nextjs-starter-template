@@ -30,7 +30,7 @@
  */
 export const appOpenEndpoints: Record<string, string> = {
   "fitness/sharing.ts:sharedFn":
-    "A program its owner shared is a public page anyone with the link may open. It answers only while sharing is switched on, and hands out the program's name, days, lifts, sets, reps and rest, never the owner's name, weights, workouts, starting data or photos.",
+    "A program its owner shared is a public page anyone with the link may open. It answers only while sharing is switched on, and hands out the program's name, days, exercises, sets, reps and rest, never the owner's name, weights, workouts, starting data or photos.",
 }
 
 /**

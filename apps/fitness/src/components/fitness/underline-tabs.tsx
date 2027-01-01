@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
@@ -23,8 +24,14 @@ export function UnderlineTabs({
   /** What the row switches between, read out: "View". */
   label: string
 }) {
+  const row = React.useRef<HTMLDivElement>(null)
+  // The chosen tab is always in view, however narrow the row: a link to Photos used to open with Photos off the screen.
+  React.useEffect(() => {
+    row.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "center" })
+  }, [value])
   return (
     <TabsPrimitive.Root
+      ref={row}
       value={value}
       onValueChange={onValueChange}
       // Out to the header's top and bottom edges, so the line sits on its divider.

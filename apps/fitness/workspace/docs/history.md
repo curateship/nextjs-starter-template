@@ -1,44 +1,35 @@
 # History
 
-History is a view on each program's dashboard: `/programs/<program>?view=history`. It lists the workouts logged in that program, newest first.
+A tab of each program, `/programs/<program>?view=history`: the workouts logged in that program, newest first, by week and then by month.
 
-## The middle panel
+## A workout's card
 
-Laid out as Tyler drew it on 18 Oct 2026:
+- The name, the day, the sets done, the exercises, the total lifted and the minutes. An unfinished one says so.
+- **A trophy** when it broke a record, and **a note icon** when a coach left one. A coach only sees their own notes. Records are worked out from the sets each time, so they stay right after a set is changed.
+- A workout with nothing ticked is never listed.
 
-- **Groups:** "This week", "Last week", then by month ("September 2026"), each heading with how many workouts it holds: "THIS WEEK · 1".
-- **Each workout is a card:** a date tile (OCT over 18), the workout's name, then the day, how many sets were done and which lifts, and on wider screens the total lifted and the minutes as two small tags. An unfinished workout is marked Unfinished so it can be picked up again. A workout with no set ticked is never listed: there is nothing in it to look back on.
-- Starting a workout happens on the Day view, not here: History is what was done.
-- **Clicking a row** opens it on the right. On a phone that switches to the right panel's pill.
-- **Arriving on History** with nothing open opens the newest workout the filters leave (`program-dashboard.md`).
-- Workouts logged before workouts belonged to programs show in no program's history.
+## On the right
 
-## The right panel
+- Its details, the records it broke, each exercise with its sets, and the coach's notes (`coach-notes.md`).
+- **Change a past set:** click "60 kg × 5", type, Enter. Records and charts follow. Next time's weights never move.
+- **Open** logs or changes it in the middle. **Do this again** starts a new one with the same exercises and last time's weights.
+- **Delete** moves it to the program's Bin for 30 days, without asking. A calendar day it was on goes back to planned (`the-bin.md`).
+- A coach opens and reads it, and can't change or delete it.
 
-- **Nothing open:** the header says Workout, then an icon and "Click a workout to see its lifts and sets here.", and a Last four weeks card of four figures in a grid: workouts finished, sets done and total lifted in the last four weeks, and workouts all time.
-- **A workout open:** the header holds its name, its day and an × that closes it. Under it, its summary (day, minutes, sets done, total lifted, the effort score and the note) and every lift with its done sets, "60 x 5, 60 x 5".
-- **Coach notes:** a card under the summary with the notes a coach left on the workout, and each lift's notes under its sets. A coach writes them here. See `coach-notes.md`.
-- **A Calisthenics workout** lists its sets as reps, "12, 12, 11 reps", and has no Total lifted (`calisthenics.md`).
-- **Open** opens it in the middle panel to log or change it. **Do this again** starts a new workout in the same program with the same lifts and last time's weights as the targets, and opens it. **Delete** asks first; its sets leave the history, records and charts, and a calendar day it was on goes back to planned.
+## Search, Filter, Views and Select
 
-## A workout that isn't on the week
+- **Search** finds every word typed in the workout's name, its exercises or its note.
+- **Filter:** Workout, Status, Exercise, Coach's note, and Group by week, by month or not at all.
+- **They stay** when you open another tab and come back (pick 78).
+- **Save as view,** in Filter, keeps them under a name. Each person has their own, at most 30 on a program. A view that names an exercise no longer here opens without it and says so.
+- **Select** ticks several, and Delete moves them to the Bin.
 
-"Log an extra workout", in the Day view's actions menu, makes a workout in this program with no lifts and opens it, for a session done off the plan. It counts toward the weekly goal and the records like any other. It lived on History as "Start an empty workout" until 18 Oct 2026, when Tyler found the button and the empty row it left confusing and asked for it to move.
+Everything is in the address, so a link opens the same list. Views are in `fitness_saved_views`.
 
-## Search, Filter and Views
+## Elsewhere
 
-Tyler took the first version's search box out on 18 Oct 2026, and on 20 Oct 2026 asked for search, Filter and Views back ("Add them"), the UI standard's tools for a middle panel that lists records. They sit in the middle header, left of the day's menu.
+- **The last four weeks** moved to Overview on the Programs dashboard (pick 95), over all programs.
+- **A workout that isn't on the week** is "Log an extra workout" in + Add, or a click on a date in the Calendar.
+- **No import.** The first version read Strong and Hevy files. Tyler took it out on 18 Oct 2026. Workouts imported before then stay and count.
 
-- **Search,** a magnifying glass that opens into a box, finds every word typed in the workout's name, its lifts or its note. "legs squat" finds a Legs day with squats. Escape empties it.
-- **Filter** counts the filters set ("Filter 2") and holds a row each for Workout (one workout name, such as Chest day), Status (Finished or Unfinished) and Exercise (one lift), then Group: Week (This week, Last week, then the month, as before), Month, or None. Clear empties the three filters and leaves Group alone.
-- **Save as view,** in Filter, names the search, filters and Group as they are now. **Views** lists the person's own views on this program, each with what it shows ("Legs · Unfinished · Group: Month"). Clicking one sets them all again. The bin beside a view deletes it.
-- A view whose workout name or lift no longer appears in this program's History opens without that filter and says so in a toast.
-- A coach's views are their own, and the person never sees them. A person has at most 30 views on one program.
-- Everything is in the address (`q`, `name`, `status`, `exercise`, `group`), so a link opens the same list. Moving to another view empties them. A workout open on the right stays open while the filters still show it.
-- Views are stored in `fitness_saved_views` (`drizzle/0100_fitness_saved_views.sql`): the person, the program, the name and the filters. The filters themselves are `src/lib/fitness/history-filters.ts`, the server side `src/server/fitness/saved-views.ts`.
-
-## No import
-
-The first version had an Import button that read Strong and Hevy exports. Tyler took it out on 18 Oct 2026. Workouts already imported before then stay, and count like any other.
-
-Code: `src/components/fitness/history/history-views.tsx` and `workout-detail.tsx`.
+Code: `src/components/fitness/history/`, `src/lib/fitness/history-filters.ts`, `src/server/fitness/workouts.ts`.

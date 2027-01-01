@@ -1,23 +1,10 @@
 import * as React from "react"
 
 import type { loadProgram } from "@/lib/api/fitness/programs"
-import type { Day } from "@/lib/fitness/dates"
 import { reportFitnessError } from "@/lib/fitness/report-error"
 
 /** Everything `loadProgram` hands a program's dashboard. */
 export type ProgramPageData = Awaited<ReturnType<typeof loadProgram>>
-
-/** A calendar day as a local Date for the shared date picker, and back. */
-export function dayToDate(day: Day): Date {
-  const [year, month, date] = day.split("-").map(Number)
-  return new Date(year, month - 1, date)
-}
-
-export function dateToDay(date: Date): Day {
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-  return `${date.getFullYear()}-${month}-${day}`
-}
 
 /**
  * The program cards' save-as-you-go: `soon` waits 700ms after the last change to a

@@ -35,7 +35,7 @@ Rings and Parallettes joined the equipment list for these. A person's own Calist
 - **New program:** Calisthenics can be picked. Best lifts are left out, because there is no weight to start from.
 - **The week:** a row reads "8 to 12 reps · Rest 2 min · Last: 10 reps". New exercise asks for Reps from, To, Sets and Rest, with no weight.
 - **The picked move** has Sets, Reps from and To, the next session's target, and Next time: "Every set at 12" leads to the harder version's name, and "Any set short of 12: next time aims one more than your lowest set" leads to "Same move".
-- **The settings window** has Step-up rules in place of Weight rules and Training blocks: whether moves step up by themselves, and how many good sessions in a row that takes. They are stored in `fitness_calisthenics_settings`.
+- **The program's ⋮** has Step-up rules in place of Weight rules and Training blocks: whether moves step up by themselves, and how many good sessions in a row that takes. They are stored in `fitness_calisthenics_settings`.
 - **The live workout:** each set has Reps (or Seconds) and Done, with no weight box, no plates and no warm-up sets.
 - **Finishing** lists each step up: "Knee push-up steps up to Push-up, starting at 8 reps."
 - **History** reads "12, 12, 11 reps" and leaves out Total lifted.

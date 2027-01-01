@@ -8,13 +8,13 @@ import {
   PHOTO_MAX_BYTES,
   PHOTO_SLOTS,
   createPhotoSession,
-  deletePhotoSession,
   listPhotoSessions,
   removePhoto,
   savePhoto,
+  swapPhotos,
   updatePhotoSession,
 } from "@/server/fitness/photos"
-import { preferencesFor } from "@/server/fitness/profile"
+import { screenPreferencesFor } from "@/server/fitness/profile"
 import { R2StorageNotConfiguredError } from "@/server/media/storage"
 
 export type { PhotoSession, PhotoSlot } from "@/server/fitness/photos"
@@ -42,7 +42,7 @@ const listFn = createServerFn({ method: "GET" })
     return {
       personId,
       sessions: await listPhotoSessions(context.user.id, personId),
-      preferences: await preferencesFor(personId),
+      preferences: await screenPreferencesFor(context.user.id, personId),
     }
   })
 
@@ -56,8 +56,8 @@ const sessionFn = createServerFn({ method: "POST" })
     z.discriminatedUnion("action", [
       z.object({ action: z.literal("create"), input: sessionFields }),
       z.object({ action: z.literal("update"), sessionId: id, input: sessionFields.partial() }),
-      z.object({ action: z.literal("delete"), sessionId: id }),
       z.object({ action: z.literal("removePhoto"), sessionId: id, slot: z.enum(PHOTO_SLOTS) }),
+      z.object({ action: z.literal("swapPhotos"), sessionId: id, slot: z.enum(PHOTO_SLOTS), to: z.enum(PHOTO_SLOTS) }),
     ])
   )
   .handler(async ({ data, context }) => {
@@ -67,11 +67,10 @@ const sessionFn = createServerFn({ method: "POST" })
         return createPhotoSession(user, data.input)
       case "update":
         return updatePhotoSession(user, data.sessionId, data.input)
-      case "delete":
-        await deletePhotoSession(user, data.sessionId)
-        return null
       case "removePhoto":
         return removePhoto(user, data.sessionId, data.slot)
+      case "swapPhotos":
+        return swapPhotos(user, data.sessionId, data.slot, data.to)
     }
   })
 

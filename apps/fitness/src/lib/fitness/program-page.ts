@@ -1,28 +1,31 @@
 import { loadPhotoSessions } from "@/lib/api/fitness/photos"
+import { loadProgramLeftPage } from "@/lib/api/fitness/pages"
 import { loadProgram } from "@/lib/api/fitness/programs"
 import { loadProgressPage } from "@/lib/api/fitness/progress"
 import { loadSavedViews } from "@/lib/api/fitness/saved-views"
 import { loadWorkoutHistory, loadWorkoutPage } from "@/lib/api/fitness/workouts"
 import { FITNESS_ERRORS } from "@/lib/fitness/errors"
-import type { ProgramView } from "@/lib/fitness/program-search"
+import { loadSavedViews as loadBoardViews } from "@/lib/api/saved-views"
+import { BOARD_VIEW_KIND, type ProgramView } from "@/lib/fitness/program-search"
 import type { RoutineTypeId } from "@/lib/fitness/routine-types"
+import { savedViewScreen } from "@/lib/saved-views"
 
 /**
  * Everything one program's dashboard draws, gathered by its route's loader.
  *
  * The program itself (its week, rules, starting data and its routine type's
- * lifts) always loads. History, Progress and Photos load their own data only
+ * lifts) and its left page always load. History, Progress and Photos load their own data only
  * while they are open, and a workout being logged loads while it is open.
  * Picking an exercise or a weekday never reloads the page.
  */
 export async function loadProgramPage(input: { programId: string; view: ProgramView; workout?: string }) {
-  const program = await loadProgram(input.programId)
+  const [program, left] = await Promise.all([loadProgram(input.programId), loadProgramLeftPage(input.programId)])
   const person = program.program.mine ? undefined : program.program.userId
   const [viewData, workout] = await Promise.all([
     loadViewData(input.view, input.programId, person, program.program.routineType as RoutineTypeId),
     input.workout ? loadWorkoutPage(input.workout).catch(missingWorkout) : null,
   ])
-  return { ...program, viewData, workout }
+  return { ...program, left, viewData, workout }
 }
 
 async function loadViewData(view: ProgramView, programId: string, person: string | undefined, routineType: RoutineTypeId) {
@@ -36,7 +39,11 @@ async function loadViewData(view: ProgramView, programId: string, person: string
       return { view, progress: await loadProgressPage(person, routineType) } as const
     case "photos":
       return { view, photos: await loadPhotoSessions(person) } as const
-    default:
+    case "board":
+    case "list":
+      return { view, views: await loadBoardViews(savedViewScreen(BOARD_VIEW_KIND, programId)) } as const
+    case "day":
+    case "calendar":
       return { view } as const
   }
 }

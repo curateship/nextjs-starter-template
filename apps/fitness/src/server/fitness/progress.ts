@@ -10,6 +10,7 @@ import { db } from "@/server/db"
 import { canReachPerson, type FitnessDb } from "@/server/fitness/access"
 import { pausesFor, todayFor } from "@/server/fitness/calendar"
 import { exercisesById } from "@/server/fitness/exercises"
+import { keptPhotoDay, keptProgram, keptWorkout } from "@/server/fitness/kept"
 import { canSeePhotos } from "@/server/fitness/photos"
 import { preferencesFor, profileFor } from "@/server/fitness/profile"
 import {
@@ -43,6 +44,7 @@ async function loggedSets(personId: string, database: FitnessDb, exerciseId?: st
     .where(
       and(
         eq(fitnessWorkouts.userId, personId),
+        keptWorkout,
         isNotNull(fitnessWorkouts.finishedAt),
         eq(fitnessWorkoutSets.kind, "working"),
         eq(fitnessWorkoutSets.done, true),
@@ -64,6 +66,7 @@ export type LiftRecord = {
   slug: string | null
   sessions: number
   lastDay: Day
+  lastWorkoutId: string
   heaviestKg: number
   oneRepMaxKg: number
   mostReps: number
@@ -89,6 +92,7 @@ export async function loadRecords(actorId: string, personId: string, database: F
         slug: names.get(exerciseId)?.slug ?? null,
         sessions: new Set(mine.map((set) => set.day)).size,
         lastDay: mine[mine.length - 1].day,
+        lastWorkoutId: mine[mine.length - 1].workoutId,
         heaviestKg: best.heaviest,
         oneRepMaxKg: best.oneRepMax,
         mostReps: best.mostReps,
@@ -99,6 +103,8 @@ export async function loadRecords(actorId: string, personId: string, database: F
 }
 
 export type RecordBroken = {
+  /** The workout it was broken in. */
+  workoutId: string
   day: Day
   exerciseId: string
   name: string
@@ -143,6 +149,7 @@ export async function loadRecordTimeline(
       const old = best.get(exerciseId)
       const lift = names.get(exerciseId)
       const base = {
+        workoutId: workout.sets[0].workoutId,
         day: workout.day,
         exerciseId,
         name: lift?.name ?? "Exercise",
@@ -188,7 +195,8 @@ function mergeBest(a: ReturnType<typeof bestNumbers>, b: ReturnType<typeof bestN
   }
 }
 
-export type LiftPoint = { day: Day; oneRepMaxKg: number; heaviestKg: number; volumeKg: number; mostReps: number }
+/** One day of a lift. `workoutId` is the day's last workout with it in, which the chart's dot opens. */
+export type LiftPoint = { day: Day; workoutId: string; oneRepMaxKg: number; heaviestKg: number; volumeKg: number; mostReps: number }
 
 /** One lift's estimated one-rep max, heaviest and most reps for each day it was trained. */
 export async function loadLiftHistory(
@@ -204,7 +212,8 @@ export async function loadLiftHistory(
     const load = (set.weightKg ?? 0) + (set.bodyweightKg ?? 0)
     const reps = set.reps ?? 0
     if (reps <= 0) continue
-    const point = byDay.get(set.day) ?? { day: set.day, oneRepMaxKg: 0, heaviestKg: 0, volumeKg: 0, mostReps: 0 }
+    const point = byDay.get(set.day) ?? { day: set.day, workoutId: set.workoutId, oneRepMaxKg: 0, heaviestKg: 0, volumeKg: 0, mostReps: 0 }
+    point.workoutId = set.workoutId
     point.mostReps = Math.max(point.mostReps, reps)
     point.oneRepMaxKg = Math.max(point.oneRepMaxKg, estimateOneRepMax(load, reps))
     point.heaviestKg = Math.max(point.heaviestKg, load)
@@ -214,36 +223,53 @@ export async function loadLiftHistory(
   return [...byDay.values()]
 }
 
-export type MuscleWeek = { week: Day; sets: Record<string, number> }
+export type MuscleWeek = {
+  week: Day
+  sets: Record<string, number>
+  /** The same sets by exercise. */
+  lifts: { exerciseId: string; name: string; muscle: string; sets: number }[]
+}
 
 /**
- * Working sets per muscle for each of the last `weeks` weeks. A set counts
+ * Working sets per muscle for each of the last `weeks` weeks, or with
+ * "all" for every week since the first one logged. A set counts
  * once for its lift's main muscle, so a bench press set is a chest set.
  */
 export async function loadWeeklySets(
   actorId: string,
   personId: string,
-  weeks: number,
+  weeks: number | "all",
   database: FitnessDb = db
 ): Promise<MuscleWeek[]> {
   await reach(actorId, personId, database)
   const today = await todayFor(personId, database)
-  const first = addDays(weekStart(today), -7 * (weeks - 1))
-  const sets = (await loggedSets(personId, database)).filter((set) => set.day >= first)
+  const logged = await loggedSets(personId, database)
+  const thisWeek = weekStart(today)
+  const oldest = weekStart(logged[0]?.day ?? today)
+  const first = weeks === "all" ? (oldest < thisWeek ? oldest : thisWeek) : addDays(thisWeek, -7 * (weeks - 1))
+  const sets = logged.filter((set) => set.day >= first)
   const names = await exercisesById(sets.map((set) => set.exerciseId), database)
-  const result: MuscleWeek[] = Array.from({ length: weeks }, (_, index) => ({
-    week: addDays(first, index * 7),
-    sets: {},
-  }))
+  const result = new Map<Day, MuscleWeek>()
+  for (let week = first; week <= thisWeek; week = addDays(week, 7)) result.set(week, { week, sets: {}, lifts: [] })
   for (const set of sets) {
-    const muscle = names.get(set.exerciseId)?.muscles[0]
-    if (!muscle) continue
-    const week = result.find((entry) => entry.week === weekStart(set.day))
-    if (week) week.sets[muscle] = (week.sets[muscle] ?? 0) + 1
+    const exercise = names.get(set.exerciseId)
+    const muscle = exercise?.muscles[0]
+    const week = result.get(weekStart(set.day))
+    if (!exercise || !muscle || !week) continue
+    week.sets[muscle] = (week.sets[muscle] ?? 0) + 1
+    const lift = week.lifts.find((entry) => entry.exerciseId === set.exerciseId)
+    if (lift) lift.sets += 1
+    else week.lifts.push({ exerciseId: set.exerciseId, name: exercise.name, muscle, sets: 1 })
   }
-  return result
+  return [...result.values()]
 }
 
+/**
+ * Every bodyweight the person wrote down, oldest first, each with the average
+ * of the seven days ending on it. A photo day's bodyweight is one too, unless
+ * that day has a weigh-in. Like the rest of a photo day, a coach has it only
+ * when photos are switched on for them.
+ */
 export async function loadWeighIns(actorId: string, personId: string, database: FitnessDb = db) {
   await reach(actorId, personId, database)
   const rows = await database
@@ -251,10 +277,25 @@ export async function loadWeighIns(actorId: string, personId: string, database: 
     .from(fitnessWeighIns)
     .where(eq(fitnessWeighIns.userId, personId))
     .orderBy(asc(fitnessWeighIns.day))
-  return weightTrend(rows)
+  const photoDays = (await canSeePhotos(actorId, personId, database))
+    ? await database
+        .select({ id: fitnessPhotoSessions.id, day: fitnessPhotoSessions.day, weightKg: fitnessPhotoSessions.bodyweightKg })
+        .from(fitnessPhotoSessions)
+        .where(and(eq(fitnessPhotoSessions.userId, personId), isNotNull(fitnessPhotoSessions.bodyweightKg), keptPhotoDay))
+        .orderBy(asc(fitnessPhotoSessions.createdAt))
+    : []
+  const weighedOn = new Set(rows.map((row) => row.day))
+  const fromPhotos = new Map(photoDays.filter((row) => !weighedOn.has(row.day)).map((row) => [row.day, row]))
+  return weightTrend([...rows, ...[...fromPhotos.values()].map(({ day, weightKg }) => ({ day, weightKg: weightKg! }))]).map((entry) => ({
+    ...entry,
+    /** The photo day it was written on, or null for a weigh-in. */
+    photoDayId: fromPhotos.get(entry.day)?.id ?? null,
+  }))
 }
 
 export type MeasurementDay = {
+  /** The photo day they were written on. */
+  id: string
   day: Day
   chestCm: number | null
   waistCm: number | null
@@ -276,6 +317,7 @@ export async function loadMeasurements(
   if (!(await canSeePhotos(actorId, personId, database))) return null
   return database
     .select({
+      id: fitnessPhotoSessions.id,
       day: fitnessPhotoSessions.day,
       chestCm: fitnessPhotoSessions.chestCm,
       waistCm: fitnessPhotoSessions.waistCm,
@@ -284,7 +326,7 @@ export async function loadMeasurements(
       thighCm: fitnessPhotoSessions.thighCm,
     })
     .from(fitnessPhotoSessions)
-    .where(eq(fitnessPhotoSessions.userId, personId))
+    .where(and(eq(fitnessPhotoSessions.userId, personId), keptPhotoDay))
     .orderBy(asc(fitnessPhotoSessions.day))
 }
 
@@ -319,6 +361,7 @@ export async function deleteWeighIn(userId: string, day: Day, database: FitnessD
  * This week's finished workouts against the weekly goal, and the run of weeks
  * it was hit. With a program, only that program's workouts count, which is
  * what its own dashboard shows; without one, every workout the person logged.
+ * `thisMonth` is the workouts finished since the 1st.
  */
 export async function loadWeeklyGoal(personId: string, database: FitnessDb = db, programId?: string) {
   const profile = await preferencesFor(personId, database)
@@ -329,6 +372,7 @@ export async function loadWeeklyGoal(personId: string, database: FitnessDb = db,
     .where(
       and(
         eq(fitnessWorkouts.userId, personId),
+        keptWorkout,
         isNotNull(fitnessWorkouts.finishedAt),
         programId ? eq(fitnessWorkouts.programId, programId) : undefined
       )
@@ -349,6 +393,7 @@ export async function loadWeeklyGoal(personId: string, database: FitnessDb = db,
         eq(fitnessPrograms.userId, personId),
         isNotNull(fitnessScheduledWorkouts.skippedAt),
         isNull(fitnessPrograms.archivedAt),
+        keptProgram,
         programId ? eq(fitnessScheduledWorkouts.programId, programId) : undefined
       )
     )
@@ -360,5 +405,5 @@ export async function loadWeeklyGoal(personId: string, database: FitnessDb = db,
     skippedDays: skipped.map((row) => row.day),
   })
   // This week's goal, less any day skipped on purpose.
-  return { goal: weekGoal, thisWeek, streak }
+  return { goal: weekGoal, thisWeek, streak, thisMonth: rows.filter((row) => row.day.slice(0, 7) === today.slice(0, 7)).length }
 }

@@ -1,11 +1,9 @@
 import type * as React from "react"
-import type { LucideIcon } from "lucide-react"
-import { XIcon } from "lucide-react"
 
 import { DashboardCardHeader, DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
-import { Button } from "@/components/ui/button"
+import { useRightCover } from "@/components/shared/notes/page-cover"
+import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 /**
  * The pieces every panel on a program's dashboard is made of, so all three
@@ -30,73 +28,32 @@ export function PanelEmpty({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The right panel with something open (UI standard: "its header holds the
- * status or title on the left, the record's action icons, a cog, then an ×
- * that closes it"). `meta` is the muted words after the title, such as
- * "Exercise 1 of 3 · Chest day"; `actions` are the item's own icons and cog.
+ * The right panel's header: what is open, a muted word about it, its own
+ * buttons, then the collapse icon every side panel ends with. It has no × (the
+ * right panel is never empty). Over the program's cover its line goes
+ * see-through rather than away, so the header keeps its height.
  */
 export function RightHeader({
   title,
   meta,
   actions,
-  closeLabel,
-  onClose,
 }: {
   title: React.ReactNode
   meta?: React.ReactNode
   actions?: React.ReactNode
-  /** "Close this exercise". */
-  closeLabel: string
-  onClose: () => void
 }) {
+  const cover = useRightCover()
   return (
     <DashboardCardTitleHeader
       title={title}
       meta={meta}
+      className={cover ? "border-b-transparent" : undefined}
       action={
         <div className="flex items-center gap-1">
           {actions}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label={closeLabel} onClick={onClose}>
-                <XIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{closeLabel}</TooltipContent>
-          </Tooltip>
+          <SidePanelCollapseButton side="right" label="Hide this panel" />
         </div>
       }
     />
-  )
-}
-
-/**
- * The right panel with nothing open (UI standard): a header naming what will
- * show there, then a centred icon and one line saying what to click.
- * `children` follow under it, for a view whose right panel also holds
- * something that isn't about one item, such as History's last four weeks.
- */
-export function RightEmpty({
-  title,
-  icon: Icon,
-  line,
-  children,
-}: {
-  title: string
-  icon: LucideIcon
-  line: string
-  children?: React.ReactNode
-}) {
-  return (
-    <>
-      <DashboardCardTitleHeader title={title} />
-      <PanelBody>
-        <div className="grid justify-items-center gap-2 px-3 py-8 text-center">
-          <Icon className="size-5 text-muted-foreground" aria-hidden />
-          <p className="max-w-60 text-sm text-muted-foreground">{line}</p>
-        </div>
-        {children}
-      </PanelBody>
-    </>
   )
 }

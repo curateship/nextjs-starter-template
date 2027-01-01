@@ -1,4 +1,4 @@
-import { addDays, weekStart, type Day } from "@/lib/fitness/dates"
+import { addDays, formatMonth, weekStart, type Day } from "@/lib/fitness/dates"
 
 /**
  * History's search, filters and grouping on a program's dashboard (Tyler,
@@ -10,6 +10,7 @@ import { addDays, weekStart, type Day } from "@/lib/fitness/dates"
  * - `name`: one workout name, such as "Chest day".
  * - `status`: finished or unfinished.
  * - `exercise`: one exercise by name, as the rows carry names.
+ * - `coach`: "note", the workouts a coach left a note on.
  * - `group`: how the list is split. Unset is by week: This week, Last week,
  *   then the month.
  */
@@ -30,10 +31,11 @@ export type HistoryFilters = {
   name?: string
   status?: HistoryStatus
   exercise?: string
+  coach?: "note"
   group?: HistoryGroup
 }
 
-export const HISTORY_FILTER_KEYS = ["q", "name", "status", "exercise", "group"] as const
+export const HISTORY_FILTER_KEYS = ["q", "name", "status", "exercise", "coach", "group"] as const
 
 /** Every History key empty, for clearing them all in one address change. */
 export const NO_HISTORY_FILTERS: Record<keyof HistoryFilters, undefined> = {
@@ -41,6 +43,7 @@ export const NO_HISTORY_FILTERS: Record<keyof HistoryFilters, undefined> = {
   name: undefined,
   status: undefined,
   exercise: undefined,
+  coach: undefined,
   group: undefined,
 }
 
@@ -56,6 +59,7 @@ export function readHistoryFilters(source: Record<string, unknown>): HistoryFilt
     name: text(source.name),
     status: (HISTORY_STATUSES as readonly unknown[]).includes(source.status) ? (source.status as HistoryStatus) : undefined,
     exercise: text(source.exercise),
+    coach: source.coach === "note" ? "note" : undefined,
     group: (HISTORY_GROUPS as readonly unknown[]).includes(source.group) ? (source.group as HistoryGroup) : undefined,
   }
   for (const key of HISTORY_FILTER_KEYS) if (result[key] === undefined) delete result[key]
@@ -64,10 +68,10 @@ export function readHistoryFilters(source: Record<string, unknown>): HistoryFilt
 
 /** How many of the Filter popover's rows are set; the search and Group don't count. */
 export function historyFilterCount(filters: HistoryFilters) {
-  return [filters.name, filters.status, filters.exercise].filter(Boolean).length
+  return [filters.name, filters.status, filters.exercise, filters.coach].filter(Boolean).length
 }
 
-type FilterableRow = { name: string; day: Day; finished: boolean; note: string; exerciseNames: string[] }
+type FilterableRow = { name: string; day: Day; finished: boolean; note: string; exerciseNames: string[]; coachNote: boolean }
 
 /** The rows the filters leave, in their own order. */
 export function filterHistory<Row extends FilterableRow>(rows: readonly Row[], filters: HistoryFilters): Row[] {
@@ -76,13 +80,12 @@ export function filterHistory<Row extends FilterableRow>(rows: readonly Row[], f
     if (filters.name && row.name !== filters.name) return false
     if (filters.status && row.finished !== (filters.status === "finished")) return false
     if (filters.exercise && !row.exerciseNames.includes(filters.exercise)) return false
+    if (filters.coach && !row.coachNote) return false
     if (words.length === 0) return true
     const haystack = [row.name, row.note, ...row.exerciseNames].join(" ").toLowerCase()
     return words.every((word) => haystack.includes(word))
   })
 }
-
-const MONTH_LONG = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" })
 
 /** The heading a row sits under: "This week", "Last week", then "September 2026". */
 function groupName(day: Day, today: Day, group: HistoryGroup) {
@@ -92,7 +95,7 @@ function groupName(day: Day, today: Day, group: HistoryGroup) {
     if (day >= monday) return "This week"
     if (day >= addDays(monday, -7)) return "Last week"
   }
-  return MONTH_LONG.format(new Date(`${day}T00:00:00Z`))
+  return formatMonth(day)
 }
 
 /** The rows in their groups, newest group first, keeping the rows' own order. */

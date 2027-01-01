@@ -228,22 +228,26 @@ async function ownExercise(userId: string, exerciseId: string, database: Fitness
   return row
 }
 
-export async function updateExercise(
+/**
+ * One value of the person's own exercise, changed in the list. Only what was
+ * changed is written, so a fast second change never undoes the first.
+ */
+export async function changeExerciseValue(
   userId: string,
   exerciseId: string,
-  given: ExerciseInput,
+  change: Partial<Omit<ExerciseInput, "routineType">>,
   database: FitnessDb = db
-): Promise<Exercise> {
-  const input = settledKind(given)
-  await ownExercise(userId, exerciseId, database)
-  const name = input.name.trim()
-  if (!name) throw new Error(FITNESS_ERRORS.nameNeeded)
-  const [row] = await database
+) {
+  const { routineType } = await ownExercise(userId, exerciseId, database)
+  const name = change.name?.trim()
+  if (name === "") throw new Error(FITNESS_ERRORS.nameNeeded)
+  // A Calisthenics move counts no weight, and nothing else is a hold.
+  if (routineType === "calisthenics") delete change.isBodyweight
+  else delete change.isTimed
+  await database
     .update(fitnessExercises)
-    .set({ ...input, name, updatedAt: now() })
+    .set({ ...change, ...(name ? { name } : {}), updatedAt: now() })
     .where(eq(fitnessExercises.id, exerciseId))
-    .returning()
-  return toExercise(row)
 }
 
 export async function deleteExercise(userId: string, exerciseId: string, database: FitnessDb = db) {
@@ -309,38 +313,6 @@ export async function stopAvoidingExercise(
         eq(fitnessAvoidedExercises.exerciseId, exerciseId)
       )
     )
-}
-
-/**
- * Lifts that can stand in for `exerciseId`: they work the same main muscle,
- * need only equipment the person has (when they said what they have), and are
- * not on their pain list. Same movement first, then by name.
- */
-export async function swapsFor(
-  userId: string,
-  exerciseId: string,
-  equipmentOnHand: readonly string[],
-  database: FitnessDb = db
-): Promise<Exercise[]> {
-  const original = await exerciseFor(userId, exerciseId, database)
-  const main = original.muscles[0]
-  if (!main) return []
-  const all = await listExercises(userId, database, original.routineType)
-  const have = new Set(equipmentOnHand)
-  return all
-    .filter((exercise) => exercise.id !== original.id)
-    .filter((exercise) => exercise.muscles[0] === main)
-    .filter((exercise) => !exercise.avoided)
-    .filter(
-      (exercise) =>
-        have.size === 0 ||
-        exercise.equipment.every((item) => item === "bodyweight" || have.has(item))
-    )
-    .sort((a, b) => {
-      const sameA = a.movement === original.movement ? 0 : 1
-      const sameB = b.movement === original.movement ? 0 : 1
-      return sameA - sameB || a.name.localeCompare(b.name)
-    })
 }
 
 /** Names for a set of exercise ids, for screens that list logged lifts. */

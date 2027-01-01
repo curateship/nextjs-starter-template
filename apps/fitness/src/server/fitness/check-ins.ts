@@ -116,7 +116,7 @@ export async function saveCheckIn(
         kind: "checkin",
         message: `${person?.name ?? "A client"} sent their check-in`,
         detail: "Read it on their Programs dashboard.",
-        href: `/programs?person=${userId}`,
+        href: `/programs?person=${userId}&show=checkins`,
       },
       database
     )
@@ -155,7 +155,7 @@ export async function listCheckIns(
 
 /**
  * The coach has read this client's check-ins, which takes the New mark off
- * the Clients table. Sent once the Check-ins card is on screen, never by a
+ * the Clients list. Sent once the Check-ins tab is on screen, never by a
  * page load, so a preloaded page can't clear it unread.
  */
 export async function markCheckInsSeen(coachId: string, clientId: string, database: FitnessDb = db) {

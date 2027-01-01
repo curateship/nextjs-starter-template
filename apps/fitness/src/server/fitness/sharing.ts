@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto"
 
 import { and, asc, eq, inArray } from "drizzle-orm"
 
+import { orderByBodyPart } from "@/lib/fitness/day-order"
 import { weekOrder } from "@/lib/fitness/dates"
+import type { BodyPart } from "@/lib/fitness/exercise-catalog"
 import { FITNESS_ERRORS } from "@/lib/fitness/errors"
 import type { RoutineTypeId } from "@/lib/fitness/routine-types"
 import { routineTypeLabel } from "@/lib/fitness/routine-types"
@@ -13,6 +15,7 @@ import { db } from "@/server/db"
 import { canReachPerson, programFor, type FitnessDb } from "@/server/fitness/access"
 import { rescheduleFromToday, todayFor } from "@/server/fitness/calendar"
 import { exercisesById } from "@/server/fitness/exercises"
+import { keptProgram } from "@/server/fitness/kept"
 import { preferencesFor } from "@/server/fitness/profile"
 import { createProgram } from "@/server/fitness/programs"
 import { loadBaseline } from "@/server/fitness/week"
@@ -26,7 +29,7 @@ import {
 
 /**
  * Sharing a program as a public page at `/r/<code>`. The page shows the
- * program's days and lifts with sets, reps and rest. It never shows the
+ * program's days and exercises with their body part, sets, reps and rest. It never shows the
  * owner's name, weights, workouts, starting data or photos.
  */
 
@@ -66,7 +69,7 @@ export type SharedProgram = {
     /** 0 is Sunday. Weekdays not listed are rest days. */
     weekday: number
     name: string
-    exercises: { name: string; sets: number; reps: number; restSeconds: number; superset: boolean }[]
+    exercises: { name: string; part: BodyPart; sets: number; reps: number; restSeconds: number; superset: boolean }[]
   }[]
 }
 
@@ -76,7 +79,7 @@ export async function loadSharedProgram(code: string, database: FitnessDb = db):
     .select({ program: fitnessPrograms, strength: fitnessStrengthSettings })
     .from(fitnessStrengthSettings)
     .innerJoin(fitnessPrograms, eq(fitnessPrograms.id, fitnessStrengthSettings.programId))
-    .where(eq(fitnessStrengthSettings.shareSlug, code))
+    .where(and(eq(fitnessStrengthSettings.shareSlug, code), keptProgram))
     .limit(1)
   if (!row || row.program.archivedAt) return null
   const days = (
@@ -97,15 +100,19 @@ export async function loadSharedProgram(code: string, database: FitnessDb = db):
     days: days.map((day) => ({
       weekday: day.weekday,
       name: day.name,
-      exercises: exercises
-        .filter((exercise) => exercise.dayId === day.id)
-        .map((exercise) => ({
+      exercises: orderByBodyPart(
+        exercises.filter((exercise) => exercise.dayId === day.id),
+        (exerciseId) => names.get(exerciseId)?.muscles ?? []
+      ).flatMap(({ part, rows }) =>
+        rows.map((exercise) => ({
           name: names.get(exercise.exerciseId)?.name ?? "Exercise",
+          part,
           sets: exercise.sets,
           reps: exercise.reps,
           restSeconds: exercise.restSeconds,
           superset: exercise.groupKey !== null,
-        })),
+        }))
+      ),
     })),
   }
 }
@@ -203,7 +210,7 @@ async function clientBestLifts(clientId: string, database: FitnessDb) {
   const [active] = await database
     .select({ id: fitnessPrograms.id })
     .from(fitnessPrograms)
-    .where(and(eq(fitnessPrograms.userId, clientId), eq(fitnessPrograms.isActive, true)))
+    .where(and(eq(fitnessPrograms.userId, clientId), eq(fitnessPrograms.isActive, true), keptProgram))
     .limit(1)
   const best = new Map<string, number>()
   if (!active) return best

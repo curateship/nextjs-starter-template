@@ -1,14 +1,19 @@
 import * as React from "react"
+import { ChevronDownIcon, RulerIcon } from "lucide-react"
 import { CartesianGrid, LineChart, Line, XAxis, YAxis } from "recharts"
 
-import { PanelCard } from "@/components/fitness/panel-card"
-import { changeWords, roundTenth } from "@/components/fitness/photos/measurements"
-import { SegmentedChoice } from "@/components/fitness/segmented-choice"
+import { girthChange, roundTenth } from "@/components/fitness/photos/measurements"
+import { OpensDot } from "@/components/fitness/progress/opens-dot"
+import { PanelCard } from "@/components/shared/panel-card"
+import { ChoiceDropdown } from "@/components/shared/property-rows"
+import { Button } from "@/components/ui/button"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import type { MeasurementDay } from "@/lib/api/fitness/progress"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
-import { formatDay } from "@/lib/fitness/dates"
+import { formatDay, type Day } from "@/lib/fitness/dates"
+import { formatLength, girthNumber, lengthUnit } from "@/lib/fitness/lengths"
 import { MEASUREMENTS, type MeasurementKey } from "@/lib/fitness/templates"
+import type { WeightUnit } from "@/lib/fitness/weights"
 
 const config: ChartConfig = { value: { label: "Measurement", color: seriesColour(0) } }
 
@@ -16,35 +21,58 @@ const CHOICES = MEASUREMENTS.map((entry) => ({ value: entry.key, label: entry.la
 
 /**
  * Tape measurements over time, under Bodyweight on Progress's right panel
- * (Tyler, 21 Oct 2026). One measurement at a time, Waist to start: each
+ * (Tyler, 21 Oct 2026). One measurement at a time, picked from the heading,
+ * Waist to start: each
  * photo day holding it is a dot on the line, and under the chart how much it
  * changed since the first. The measurements belong to the person, so every
  * program shows the same chart. Null means the person hasn't let this coach
  * see their photo days, and the card is left out.
  */
-export function MeasurementsCard({ days }: { days: readonly MeasurementDay[] | null }) {
+export function MeasurementsCard({
+  days,
+  since,
+  unit,
+  onPhotoDay,
+}: {
+  days: readonly MeasurementDay[] | null
+  /** The first day the chart draws, or null for all of them. */
+  since: Day | null
+  unit: WeightUnit
+  /** Opens the photo day a dot is from. */
+  onPhotoDay: (id: string) => void
+}) {
   const [picked, setPicked] = React.useState<MeasurementKey>("waistCm")
   if (days === null) return null
   const label = MEASUREMENTS.find((entry) => entry.key === picked)?.label ?? "Waist"
   const points = days.flatMap((entry) => {
     const value = entry[picked]
-    return value === null ? [] : [{ day: entry.day, label: formatDay(entry.day), value: Math.round(value * 10) / 10 }]
+    return value === null || (since && entry.day < since) ? [] : [{ id: entry.id, day: entry.day, label: formatDay(entry.day), cm: value, value: girthNumber(value, unit) }]
   })
   const first = points[0]
   const latest = points[points.length - 1]
-  const change = first && latest && points.length > 1 ? latest.value - first.value : null
+  const change = first && latest && points.length > 1 ? girthChange(first.cm, latest.cm, unit) : null
 
   return (
-    <PanelCard storageId="fitness-right-measurements" title="Measurements" meta={latest ? `${roundTenth(latest.value)} cm` : undefined}>
-      <SegmentedChoice
-        label="Which measurement the line shows"
-        value={picked}
-        options={CHOICES}
-        onChange={setPicked}
-      />
+    <PanelCard
+      icon={<RulerIcon />}
+      storageId="fitness-right-measurements"
+      title="Measurements"
+      // Said here too: the button that changes it shows only while the card is pointed at.
+      meta={label}
+      action={
+        <ChoiceDropdown options={CHOICES} selected={picked} onPick={(key) => setPicked(key as MeasurementKey)}>
+          {() => (
+            <Button type="button" variant="outline" size="xs" aria-label={`Which measurement the line shows: ${label}`}>
+              {label}
+              <ChevronDownIcon />
+            </Button>
+          )}
+        </ChoiceDropdown>
+      }
+    >
       {points.length < 2 ? (
         <p className="text-sm text-muted-foreground">
-          Add measurements to two photo days to see a line.
+          {since ? "Fewer than two photo days have it in this time." : "Add measurements to two photo days to see a line."}
         </p>
       ) : (
         <>
@@ -66,7 +94,7 @@ export function MeasurementsCard({ days }: { days: readonly MeasurementDay[] | n
                       formatter={(value) => (
                         <span className="flex w-full justify-between gap-3">
                           <span className="text-muted-foreground">{label}</span>
-                          <span className="font-medium text-foreground tabular-nums">{roundTenth(Number(value))} cm</span>
+                          <span className="font-medium text-foreground tabular-nums">{roundTenth(Number(value))} {lengthUnit(unit)}</span>
                         </span>
                       )}
                     />
@@ -77,7 +105,8 @@ export function MeasurementsCard({ days }: { days: readonly MeasurementDay[] | n
                   type="monotone"
                   stroke="var(--color-value)"
                   strokeWidth={2}
-                  dot={{ r: 3, fill: "var(--color-value)" }}
+                  dot={<OpensDot fill="var(--color-value)" onOpen={({ id }) => onPhotoDay(String(id))} />}
+                  activeDot={<OpensDot big fill="var(--color-value)" onOpen={({ id }) => onPhotoDay(String(id))} />}
                   isAnimationActive={false}
                 />
               </LineChart>
@@ -85,7 +114,7 @@ export function MeasurementsCard({ days }: { days: readonly MeasurementDay[] | n
           </div>
           {change !== null && first && latest ? (
             <p className="text-[13px]">
-              {label} {roundTenth(latest.value)} cm, {changeWords(change, "cm")} since {formatDay(first.day)}.
+              {label} {formatLength(latest.cm, unit)}, {change} since {formatDay(first.day)}.
             </p>
           ) : null}
         </>

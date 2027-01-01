@@ -16,20 +16,24 @@ import { cn } from "@/lib/utils"
 export function PrivatePhoto({
   src,
   alt,
+  small = false,
   className,
   style,
 }: {
   src: string
+  /** The copy a list draws, a few kilobytes in place of a whole camera photo. */
+  small?: boolean
   alt: string
   className?: string
   style?: React.CSSProperties
 }) {
+  const address = small ? `${src}&size=small` : src
   const [loaded, setLoaded] = React.useState<{ src: string; url: string | null; failed: boolean } | null>(null)
 
   React.useEffect(() => {
     let url: string | null = null
     let live = true
-    fetch(src)
+    fetch(address)
       .then((response) => {
         if (!response.ok) throw new Error(String(response.status))
         return response.blob()
@@ -38,19 +42,19 @@ export function PrivatePhoto({
         (blob) => {
           if (!live) return
           url = URL.createObjectURL(blob)
-          setLoaded({ src, url, failed: false })
+          setLoaded({ src: address, url, failed: false })
         },
         () => {
-          if (live) setLoaded({ src, url: null, failed: true })
+          if (live) setLoaded({ src: address, url: null, failed: true })
         }
       )
     return () => {
       live = false
       if (url) URL.revokeObjectURL(url)
     }
-  }, [src])
+  }, [address])
 
-  const current = loaded?.src === src ? loaded : null
+  const current = loaded?.src === address ? loaded : null
   if (!current?.url) {
     return (
       <span

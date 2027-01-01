@@ -17,6 +17,7 @@ const filters = z
     status: z.enum(HISTORY_STATUSES),
     exercise: text,
     group: z.enum(HISTORY_GROUPS),
+    coach: z.literal("note"),
   })
   .partial()
   .strict()

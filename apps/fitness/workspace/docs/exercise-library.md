@@ -1,44 +1,45 @@
 # Exercise library
 
-Exercises is a dashboard of its own at `/exercises`, in the left menu as Exercises. Tyler, 18 Oct 2026: "Excicses has its own dashboard and filtered by routine type. The program only list excercises that are related to it."
+Exercises is a row of the Programs dashboard, at `/programs?section=exercises`. Until 1 Jan 2027 it was a dashboard of its own at `/exercises`, and links to that still open the right list and exercise.
+
+The word on screen is exercise, never lift (Tyler, 1 Jan 2027, pick 8). Names in the code and the database kept theirs.
 
 ## Routine types
 
-- Every lift belongs to one routine type, such as Strength training (`fitness_exercises.routine_type`).
-- The dashboard opens on Strength training. The Routine type filter switches to another type, and the address keeps it as `?type=`.
-- A program only offers lifts of its own routine type: its week, its starting data and its workout logger all ask the server for that type alone (`listExercises(userId, db, routineType)` in `src/server/fitness/exercises.ts`). Swaps in the logger stay inside the type too. The server holds the same line: adding a lift of another type to a week, a starting lift or a workout is refused (`exerciseForRoutine`).
-- Strength training and Calisthenics have built-in lifts. Running and Mobility show "No running exercises yet" until somebody adds one.
+- Every exercise belongs to one routine type, such as Strength training (`fitness_exercises.routine_type`).
+- The list opens on Strength training, and Routine type in Filter switches it.
+- A program only offers exercises of its own type. The server refuses any other (`exerciseForRoutine`).
+- Strength training and Calisthenics have built-in exercises. Calisthenics' sit in ladders, each naming its next harder version (`calisthenics.md`).
 
-## Built-in lifts
+## Built-in exercises
 
-- Calisthenics' built-in moves sit in ladders, each naming its next harder version, and a hold is logged in seconds. Their window shows "Counts: Reps, no weight" and the harder version. See `calisthenics.md`.
-- They are written once, in `src/lib/fitness/exercise-catalog.ts`, each with a stable slug, its muscles (main one first), its equipment and its movement (push, pull, squat, hinge, lunge, carry, core or single muscle). All of them are Strength training. A lift's body part (Chest, Back, Shoulders, Arms, Core, Legs or Other), which the Day view groups by, comes from its main muscle, so your own lifts get one from the muscles you pick.
-- The server copies that list into `fitness_exercises` the first time anything asks for the library, matched by slug, so plans and logged sets point at one row however a name is later spelled.
-- Nobody can change or delete a built-in lift. Someone who wants a different one adds their own.
+- They are written once, in `src/lib/fitness/exercise-catalog.ts`, with their muscles (main one first), equipment and movement. The body part comes from the main muscle.
+- The server copies that list into `fitness_exercises` the first time anything asks for it, matched by slug, so a changed name keeps its history.
+- Nobody can change or delete one. Somebody who wants a different one adds their own.
+- **No equipment** is what one that needs nothing says. The ab wheel rollout said that too until 1 Jan 2027, and now needs an Ab wheel, so Swap only offers it to somebody who ticked one, or who ticked nothing.
 
-## The table
+## The list
 
-- Columns: Name with Yours and Painful badges, Routine type, Main muscle, Equipment and Movement. Every column sorts. On a phone, Name stays and the others step back as the screen narrows.
-- The toolbar holds, in order: Delete for ticked rows, search by name, the Routine type, Muscle and Equipment filters, and New exercise.
-- Only a person's own lifts can be ticked, because built-in lifts can't be deleted. Deleting several is one request; a lift with logged sets is kept, and the message says how many went and how many stayed.
-- 25 rows a page.
+- **Groups:** by body part, which fold. Group in Filter puts them in one list.
+- **Filter:** Routine type, Group, Muscle, Equipment, Whose (everyone's or yours) and Painful.
+- **In the table,** muscles, equipment and movement of your own exercises change with a click. Two quick changes both stay.
+- **Select:** Add to a day, for any. Delete skips built-in ones and ones with logged sets, and says so.
 
-## The exercise window
+## One exercise, on the right
 
-Clicking a row (or its cog) opens the lift in a window and puts `?open=<id>` in the address, so a link opens the same lift and Back closes it.
+- Its details, your best set, and the days of your active program it is on.
+- **Add to a day** picks a program and a day.
+- **Painful** keeps it out of swaps until the mark comes off, with a note on what hurts. It is still shown, with a mark, on the Board, the Day tab and in the picker.
+- **Your own** also has its picture, which comes from your own uploads, and Delete. One with logged sets can't be deleted, because its history would go with it. One in a binned workout can't either, since the workout can come back.
 
-- **A built-in lift** shows its muscles, equipment, movement and how its weight is counted, with a Done button.
-- **One of your own** shows its fields: name, routine type, muscles, equipment, movement, a bodyweight-lift switch (a "Logged in seconds" switch for a Calisthenics move instead) and an optional picture. Save changes saves them; Delete removes the lift after asking. A lift with logged sets can't be deleted, because its history would go with it.
-- **New exercise** opens the same window empty, with the routine type the table is filtered to already picked. Once made, the new lift opens in the window.
-- The picture uses the shell's normal picture picker, because a picture of how a lift is done is not private, unlike before and after photos. It must be one of the person's own uploads, the same rule as a profile photo, so a lift never shows an outside address that could tell someone when it was looked at.
+## Picking an exercise
 
-## Painful lifts
+The Board, the List, the Day tab, a live workout and this list share one picker (`src/components/fitness/exercise-picker.tsx`).
 
-Every lift's window has a Painful lift section. Marking a lift painful, with a note on what hurts, stops swaps in the workout logger offering it until the mark comes off. The switch saves the moment it is pressed and the note when its field is left, because marking a lift is its own act, separate from Save changes. The table and the shared exercise picker show a "Painful" badge rather than hiding the lift.
+- Tick several, then "Add 3 exercises", each with its usual sets, reps and rest.
+- A search with no match ends in `Add "Cable fly"`, which asks for the muscle and makes your own.
+- Swap lists the ones for the same muscle that fit your equipment first, then "Show all".
 
-## Where it lives
+## Code
 
-- `src/routes/_authenticated/exercises.tsx`
-- `src/components/fitness/exercises/exercises-dashboard.tsx`, `exercise-dialog.tsx`, `exercise-fields.tsx`, `exercise-draft.ts`
-- `src/server/fitness/exercises.ts`, `src/lib/api/fitness/exercises.ts`
-- Tables `fitness_exercises` and `fitness_avoided_exercises`
+`src/components/fitness/exercises/`, `src/server/fitness/exercises.ts`, `src/lib/api/fitness/exercises.ts`. Tables `fitness_exercises` and `fitness_avoided_exercises`.

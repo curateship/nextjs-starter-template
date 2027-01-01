@@ -1,15 +1,15 @@
 import { MessageSquareIcon, PlusIcon } from "lucide-react"
 
 import { TONE } from "@/components/fitness/status-tones"
-import { WeightInput } from "@/components/fitness/weight-input"
-import { RepsInput } from "@/components/fitness/workout/fields"
-import { bestOf, setWords } from "@/components/fitness/workout/live-workout"
+import { CountBox, WeightBox } from "@/components/fitness/number-box"
+import { bestOf } from "@/components/fitness/workout/live-workout"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { LiftNote } from "@/lib/api/fitness/coaching"
 import type { SetView, WorkoutExercise } from "@/lib/api/fitness/workouts"
 import { type WeightUnit } from "@/lib/fitness/weights"
+import { NONE, setWords } from "@/lib/fitness/words"
 import { cn } from "@/lib/utils"
 
 /** The table's columns: Set, Previous, weight, reps, Done. */
@@ -116,35 +116,36 @@ export function SetGrid({
               <li key={set.id} className={cn(grid, "rounded-lg px-2 py-1.5", set.id === next?.id && "bg-muted")}>
                 <SetBadge warmup={warmup} label={label} />
                 <span className="truncate text-sm text-muted-foreground tabular-nums">
-                  {previous ? setWords(previous, unit, exercise.isBodyweight, exercise.measure) : "None"}
+                  {previous ? setWords(previous, unit, exercise.isBodyweight, exercise.measure) : NONE}
                 </span>
                 {counted ? null : (
-                  <WeightInput
-                    aria-label={`${exercise.isBodyweight ? "Added weight" : "Weight"}, ${spoken}, in ${unit}`}
+                  <WeightBox
+                    plain
+                    label={`${exercise.isBodyweight ? "Added weight" : "Weight"}, ${spoken}, in ${unit}`}
                     valueKg={set.weightKg ?? set.targetWeightKg}
                     unit={unit}
                     placeholder="0"
-                    className="bg-background tabular-nums"
-                    showUnit
-                    unitLabel={suffix}
+                    inputClassName="bg-background"
+                    suffix={suffix}
                     onCommit={(kg) => onSetChange(set, { weightKg: kg })}
                   />
                 )}
-                <RepsInput
+                <CountBox
+                  plain
                   id={`reps-${set.id}`}
                   label={`${countLabel}, ${spoken}`}
                   // The target shows as the value, as the weight's does, so ticking
                   // Done without typing logs exactly what is written.
                   value={set.reps ?? set.targetReps}
                   placeholder="0"
-                  className="bg-background tabular-nums"
+                  inputClassName="bg-background"
                   onCommit={(reps) => onSetChange(set, { reps })}
                 />
                 {/* The whole cell is the tap target, not just the 20px box: it is tapped after every set. */}
                 <label className="flex size-10 cursor-pointer items-center justify-center justify-self-center rounded-md">
                   <Checkbox
                     checked={set.done}
-                    aria-label={set.done ? `${spoken} done. Press to undo.` : `Mark ${spoken} done`}
+                    aria-label={set.done ? `${spoken} done. Click to undo.` : `Mark ${spoken} done`}
                     className="size-5 bg-background"
                     onCheckedChange={() => onToggleDone(set)}
                   />

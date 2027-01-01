@@ -12,9 +12,11 @@ import {
   resumeProgram,
   todayFor,
 } from "@/server/fitness/calendar"
-import { builtInBySlug, listExercises, swapsFor, avoidExercise } from "@/server/fitness/exercises"
-import { applyTemplate, copyWeekDay, loadWeek, restWeekDay, saveBaselineLift, saveStrengthSettings, setWeekDay } from "@/server/fitness/week"
-import { createProgram, listPrograms, setProgramPictures } from "@/server/fitness/programs"
+import { copyDayToDays } from "@/server/fitness/board"
+import { builtInBySlug, listExercises, avoidExercise } from "@/server/fitness/exercises"
+import { standIns } from "@/lib/fitness/swaps"
+import { applyTemplate, loadWeek, restWeekDay, saveBaselineLift, saveStrengthSettings, setWeekDay } from "@/server/fitness/week"
+import { createProgram, listPrograms, setProgramPicture } from "@/server/fitness/programs"
 import { fitnessNoticeLinks, fitnessDayExercises, fitnessPrograms, fitnessScheduledWorkouts } from "@/server/fitness/schema"
 import {
   finishWorkout,
@@ -68,9 +70,9 @@ describe("programs", () => {
   it("keeps a banner and picture only from the person's own uploads, and clears them", async () => {
     const { programId } = await fiveByFive()
     await expect(
-      setProgramPictures(anna.id, programId, { bannerUrl: "https://tracker.example.test/pixel.png" }, database)
+      setProgramPicture(anna.id, programId, "https://tracker.example.test/pixel.png", database)
     ).rejects.toThrow(FITNESS_ERRORS.pictureNotYours)
-    await setProgramPictures(anna.id, programId, { bannerUrl: null, avatarUrl: null }, database)
+    await setProgramPicture(anna.id, programId, null, database)
     const [row] = await database
       .select({ bannerUrl: fitnessPrograms.bannerUrl, avatarUrl: fitnessPrograms.avatarUrl })
       .from(fitnessPrograms)
@@ -145,7 +147,7 @@ describe("plan and calendar", () => {
     const { programId } = await fiveByFive()
     const week = await loadWeek(programId, database)
     const monday = week.find((day) => day.weekday === 1)!
-    await copyWeekDay(anna.id, monday.id, 2, database)
+    await copyDayToDays(anna.id, monday.id, [2], database)
     const after = await loadWeek(programId, database)
     const tuesday = after.find((day) => day.weekday === 2)!
     expect(tuesday.name).toBe(monday.name)
@@ -307,11 +309,15 @@ describe("swaps and the pain list", () => {
   it("offers lifts for the same muscle and never a painful one", async () => {
     const lifts = await builtInBySlug(database)
     const squat = lifts.get("back-squat")!
-    const swaps = await swapsFor(anna.id, squat.id, [], database)
+    const swapsFor = async (have: string[]) => {
+      const library = await listExercises(anna.id, database, "strength")
+      return standIns(library, library.find((exercise) => exercise.id === squat.id)!, have)
+    }
+    const swaps = await swapsFor([])
     expect(swaps.map((exercise) => exercise.slug)).toContain("leg-press")
     expect(swaps.map((exercise) => exercise.slug)).not.toContain("bench-press")
     await avoidExercise(anna.id, lifts.get("leg-press")!.id, "Knee", database)
-    const after = await swapsFor(anna.id, squat.id, [], database)
+    const after = await swapsFor([])
     expect(after.map((exercise) => exercise.slug)).not.toContain("leg-press")
     const all = await listExercises(anna.id, database)
     expect(all.find((exercise) => exercise.slug === "leg-press")).toMatchObject({ avoided: true, avoidNote: "Knee" })
@@ -319,7 +325,9 @@ describe("swaps and the pain list", () => {
 
   it("keeps to the equipment the person has", async () => {
     const lifts = await builtInBySlug(database)
-    const swaps = await swapsFor(anna.id, lifts.get("back-squat")!.id, ["dumbbell"], database)
+    const library = await listExercises(anna.id, database, "strength")
+    const squat = library.find((exercise) => exercise.id === lifts.get("back-squat")!.id)!
+    const swaps = standIns(library, squat, ["dumbbell"])
     expect(swaps.every((exercise) => exercise.equipment.every((item) => item === "dumbbell" || item === "bodyweight"))).toBe(true)
     expect(swaps.map((exercise) => exercise.slug)).toContain("goblet-squat")
   })

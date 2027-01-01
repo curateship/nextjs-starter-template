@@ -1,3 +1,5 @@
+import { toKg, type WeightUnit } from "@/lib/fitness/weights"
+
 /**
  * Which plates go on each side of the bar, and the warm-up sets before a heavy
  * one. Nobody should be doing sums with a loaded bar in front of them.
@@ -65,4 +67,46 @@ export function warmUpSets(
     }
   }
   return ramp
+}
+
+/** The plates most gyms have, heaviest first, in their own unit. Kilogram and pound plates are different plates. */
+export const USUAL_PLATES: Record<WeightUnit, readonly number[]> = {
+  kg: [25, 20, 15, 10, 5, 2.5, 1.25, 0.5],
+  lb: [45, 35, 25, 10, 5, 2.5, 1.25],
+}
+
+/** What a gym in each unit starts from: the bar, the smallest jump and the plates. */
+const USUAL_GEAR: Record<WeightUnit, { bar: number; step: number; plates: readonly number[] }> = {
+  kg: { bar: 20, step: 2.5, plates: [25, 20, 15, 10, 5, 2.5, 1.25] },
+  lb: { bar: 45, step: 5, plates: [45, 35, 25, 10, 5, 2.5] },
+}
+
+/** Two weights that are the same plate. A pound plate kept in kilograms is never an exact number. */
+const same = (a: number, b: number) => Math.abs(a - b) < 0.01
+
+/** Whether a plate of this unit is among these, which are in kilograms. */
+export const hasPlate = (platesKg: readonly number[], plate: number, unit: WeightUnit) =>
+  platesKg.some((kg) => same(kg, toKg(plate, unit)))
+
+/** The ones that are not among the usual of this unit, such as a 7.5 kg plate. */
+export const unusualPlates = (platesKg: readonly number[], unit: WeightUnit) =>
+  platesKg.filter((kg) => !USUAL_PLATES[unit].some((plate) => same(kg, toKg(plate, unit))))
+
+type Gear = { unit: WeightUnit; barKg: number; stepKg: number; platesKg: number[] }
+
+/**
+ * Moves somebody to kilograms or pounds. A 20 kg bar becomes a 45 lb one, and
+ * the same for the jump and the plates, since a gym has one or the other.
+ * Anything that isn't the usual for the old unit was typed on purpose and stays.
+ */
+export function inUnit(gear: Gear, unit: WeightUnit): Partial<Gear> {
+  if (gear.unit === unit) return {}
+  const old = USUAL_GEAR[gear.unit]
+  const next = USUAL_GEAR[unit]
+  return {
+    unit,
+    ...(same(gear.barKg, toKg(old.bar, gear.unit)) ? { barKg: toKg(next.bar, unit) } : {}),
+    ...(same(gear.stepKg, toKg(old.step, gear.unit)) ? { stepKg: toKg(next.step, unit) } : {}),
+    ...(unusualPlates(gear.platesKg, gear.unit).length === 0 ? { platesKg: next.plates.map((plate) => toKg(plate, unit)) } : {}),
+  }
 }

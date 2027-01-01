@@ -1,190 +1,182 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
-import { PlusIcon } from "lucide-react"
 
 import type { ProgramViewProps } from "@/components/fitness/dashboard/view-props"
 import { ExerciseList } from "@/components/fitness/exercise-picker"
-import { WeightInput } from "@/components/fitness/weight-input"
-import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { Button } from "@/components/ui/button"
+import { NumberLine, WeightBox } from "@/components/fitness/number-box"
+import { restOptions } from "@/components/fitness/program/plan-rows"
+import { useProgramAction } from "@/components/fitness/program/use-program-action"
+import { FormButtons } from "@/components/shared/clicked-dropdown"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import type { ActionView } from "@/components/shared/record-footer"
 import { Label } from "@/components/ui/label"
-import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Exercise } from "@/lib/api/fitness/exercises"
-import { changeWeek, type WeekDay } from "@/lib/api/fitness/programs"
+import { changeBoard } from "@/lib/api/fitness/programs"
+import { WEEK_MONDAY_FIRST, WEEKDAY_NAMES } from "@/lib/fitness/dates"
 import { BODY_PART_LABELS, bodyPartOf, musclesOfBodyPart, type BodyPart } from "@/lib/fitness/exercise-catalog"
-import { reportFitnessError } from "@/lib/fitness/report-error"
+import { usualSets } from "@/lib/fitness/usual-sets"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-/** The middle header's "New …" button and its dropdown, opening on the right. */
-export function NewButton({ label, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
-  return (
-    <Button type="button" variant="outline" className="@max-3xl:size-8 @max-3xl:px-0" aria-label={label} {...props}>
-      <PlusIcon />
-      <span className="@max-3xl:hidden">{label}</span>
-    </Button>
-  )
-}
+/** Where new exercises go: a weekday, or the program's Ideas. */
+export type PlanPlace = number | "ideas"
 
 /**
- * New exercise: the lift first, then sets and reps, weight and rest, with
- * Create exercise at the bottom. A lift picked fills in the usual reps and
- * rest for its kind, 5 and 3 min for a compound lift, 10 and 1:30 for an
- * isolation one. Clicking away keeps what was chosen for the next opening.
+ * New exercise, in a dropdown from "+ Add", a day's +, a body part's + and the
+ * Ideas column (Tyler, 1 Jan 2027, pick 26). Exercises are ticked first. With
+ * one ticked, its usual sets, reps, weight and rest can be changed before it
+ * goes in. With several, each goes in with its own usual numbers, "Add 3
+ * exercises". Clicking away keeps it open.
  *
- * A Calisthenics program asks for a rep range instead of reps and a weight:
- * 8 to 12, or 20 to 40 seconds for a hold, with 2 min rest.
- *
- * The same dropdown opens from the "+" on a body part's heading in the Day
- * view, already set to that body part: only its lifts are listed (UI
- * standard: a "+" on a group heading opens the same dropdown set to that
- * group). The server files the new lift at the end of its body part
- * (`settleDayOrder`), in the same request that adds it.
+ * A Calisthenics program asks for a rep range instead of reps and a weight.
+ * From a body part's + only that part's exercises are listed. The server puts
+ * each one at the end of its body part (`settleDayOrder`).
  */
-export function NewExercise({
+export function NewExerciseView({
   page,
   go,
-  day,
+  place: start,
   bodyPart,
-  trigger,
-}: Pick<ProgramViewProps, "page" | "go"> & {
-  day: WeekDay
-  bodyPart?: BodyPart
-  /** The button that opens it; the header's "New exercise" when left out. */
-  trigger?: React.ReactNode
-}) {
-  const router = useRouter()
-  const unit = page.preferences.unit
-  const [open, setOpen] = React.useState(false)
-  const [exercise, setExercise] = React.useState<Exercise | null>(null)
-  const [sets, setSets] = React.useState(3)
-  const [reps, setReps] = React.useState(5)
-  const [weightKg, setWeightKg] = React.useState<number | null>(null)
-  const [repsMax, setRepsMax] = React.useState(12)
-  const [rest, setRest] = React.useState("180")
-  // A Calisthenics move has a rep range and no weight.
+  ...dropdown
+}: ActionView & Pick<ProgramViewProps, "page" | "go"> & { place: PlanPlace; bodyPart?: BodyPart }) {
+  const { unit, stepKg } = page.preferences
   const calisthenics = page.program.routineType === "calisthenics"
-  const seconds = exercise?.isTimed ?? false
-  const [busy, setBusy] = React.useState(false)
   const base = React.useId()
+  const [place, setPlace] = React.useState<PlanPlace>(start)
+  const [ticked, setTicked] = React.useState<readonly Exercise[]>([])
+  const [numbers, setNumbers] = React.useState(() => ({ ...usualSets({ movement: "push", isTimed: false }, calisthenics), weightKg: 0 }))
+  const [act, busy] = useProgramAction()
+  const one = ticked.length === 1 ? ticked[0] : null
   const choices = bodyPart ? page.exercises.filter((entry) => bodyPartOf(entry.muscles) === bodyPart) : page.exercises
-  const label = bodyPart ? `New ${BODY_PART_LABELS[bodyPart].toLowerCase()} exercise` : "New exercise"
 
-  function pick(next: Exercise) {
-    setExercise(next)
-    if (calisthenics) {
-      setReps(next.isTimed ? 20 : 8)
-      setRepsMax(next.isTimed ? 40 : 12)
-      setRest("120")
-      return
-    }
-    setReps(next.movement === "isolation" ? 10 : 5)
-    setRest(next.movement === "isolation" ? "90" : "180")
+  function tick(exercise: Exercise) {
+    const next = ticked.some((entry) => entry.id === exercise.id)
+      ? ticked.filter((entry) => entry.id !== exercise.id)
+      : [...ticked, exercise]
+    setTicked(next)
+    if (next.length === 1) setNumbers({ ...usualSets(next[0], calisthenics), weightKg: 0 })
   }
 
-  async function create() {
-    if (!exercise) {
-      showErrorToast("Pick the exercise first.")
-      return
-    }
-    setBusy(true)
-    try {
-      const { id } = await changeWeek({
-        action: "addExercise",
-        dayId: day.id,
-        exerciseId: exercise.id,
-        sets,
-        reps,
-        weightKg: weightKg ?? 0,
-        restSeconds: Number(rest),
-        ...(calisthenics ? { repsMin: reps, repsMax: Math.max(reps, repsMax) } : {}),
-      })
-      await router.invalidate()
-      setOpen(false)
-      setExercise(null)
-      setSets(3)
-      setReps(5)
-      setRepsMax(12)
-      setWeightKg(null)
-      setRest("180")
-      if (id) go({ open: id })
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setBusy(false)
-    }
+  async function add() {
+    if (ticked.length === 0) return showErrorToast("Tick an exercise first.")
+    const items = ticked.map((exercise) => ({
+      exerciseId: exercise.id,
+      ...(one ? { ...numbers, ...(calisthenics ? { reps: numbers.repsMin ?? numbers.reps } : {}) } : { ...usualSets(exercise, calisthenics), weightKg: 0 }),
+    }))
+    let opened: string | undefined
+    const done = await act(async () => {
+      const answer = await changeBoard(
+        place === "ideas"
+          ? { action: "addIdeas", programId: page.program.id, items }
+          : { action: "add", programId: page.program.id, weekday: place, items }
+      )
+      opened = answer.ids?.[0]
+    })
+    if (!done) return
+    dropdown.onClose()
+    if (opened) go({ ...(place === "ideas" ? {} : { day: place }), open: opened })
   }
 
+  const set = (change: Partial<typeof numbers>) => setNumbers((was) => ({ ...was, ...change }))
+  const seconds = one?.isTimed ?? false
   return (
-    <NewRecordDropdown
-      label={label}
-      open={open}
-      onOpenChange={setOpen}
-      submitLabel="Create exercise"
+    <DropdownView
+      title={bodyPart ? `New ${BODY_PART_LABELS[bodyPart].toLowerCase()} exercise` : "New exercise"}
+      back={dropdown.back}
+      dirty={ticked.length > 0}
       busy={busy}
-      onSubmit={() => void create()}
-      trigger={trigger ?? <NewButton label="New exercise" />}
-    >
-      <div className="grid gap-2">
-        <Label>Exercise{exercise ? `: ${exercise.name}` : ""}</Label>
-        <ExerciseList
-          compact
-          exercises={choices}
-          muscles={bodyPart ? musclesOfBodyPart(bodyPart) : undefined}
-          picked={exercise?.id}
-          onPick={pick}
+      onLeave={dropdown.onLeave}
+      onSubmit={() => void add()}
+      footer={
+        <FormButtons
+          submitLabel={ticked.length > 1 ? `Add ${ticked.length} exercises` : "Add exercise"}
+          busy={busy}
+          onCancel={dropdown.onClose}
         />
+      }
+    >
+      <ExerciseList
+        ticks
+        exercises={choices}
+        muscles={bodyPart ? musclesOfBodyPart(bodyPart) : undefined}
+        picked={new Set(ticked.map((entry) => entry.id))}
+        routineType={page.program.mine ? page.program.routineType : undefined}
+        onPick={tick}
+      />
+      <div className="grid gap-2">
+        <Label htmlFor={`${base}-place`}>Goes on</Label>
+        <Select value={String(place)} onValueChange={(value) => setPlace(value === "ideas" ? "ideas" : Number(value))}>
+          <SelectTrigger id={`${base}-place`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {WEEK_MONDAY_FIRST.map((weekday) => (
+              <SelectItem key={weekday} value={String(weekday)}>
+                {WEEKDAY_NAMES[weekday]} · {page.week.find((day) => day.weekday === weekday)?.name ?? "Rest day"}
+              </SelectItem>
+            ))}
+            <SelectItem value="ideas">Ideas</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
-      {calisthenics ? (
-        <div className="grid grid-cols-2 gap-4">
-          <NumberField
-            id={`${base}-reps`}
-            label={seconds ? "Seconds from" : "Reps from"}
-            value={reps}
-            min={1}
-            max={100}
-            onChange={setReps}
-          />
-          <NumberField id={`${base}-reps-to`} label="To" value={repsMax} min={1} max={100} onChange={setRepsMax} />
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-4">
-          <NumberField id={`${base}-sets`} label="Sets" value={sets} min={1} max={20} onChange={setSets} />
-          <NumberField id={`${base}-reps`} label="Reps" value={reps} min={1} max={100} onChange={setReps} />
-        </div>
-      )}
-      <div className="grid grid-cols-2 gap-4">
-        {calisthenics ? (
-          <NumberField id={`${base}-sets`} label="Sets" value={sets} min={1} max={20} onChange={setSets} />
-        ) : (
+      {one ? (
+        <div className="grid grid-cols-2 gap-3">
+          <NumberLine id={`${base}-sets`} label="Sets" value={numbers.sets} min={1} max={20} onCommit={(sets) => set({ sets })} />
+          {calisthenics ? null : (
+            <NumberLine id={`${base}-reps`} label="Reps" value={numbers.reps} min={1} max={100} onCommit={(reps) => set({ reps })} />
+          )}
+          {calisthenics ? (
+            <>
+              <NumberLine
+                id={`${base}-from`}
+                label={seconds ? "Seconds from" : "Reps from"}
+                value={numbers.repsMin ?? numbers.reps}
+                min={1}
+                max={100}
+                onCommit={(from) => set({ repsMin: from, repsMax: Math.max(from, numbers.repsMax ?? from) })}
+              />
+              <NumberLine
+                id={`${base}-to`}
+                label="To"
+                value={numbers.repsMax ?? numbers.reps}
+                min={numbers.repsMin ?? 1}
+                max={100}
+                onCommit={(to) => set({ repsMax: to })}
+              />
+            </>
+          ) : (
+            <div className="grid min-w-0 gap-2">
+              <Label htmlFor={`${base}-weight`}>{one.isBodyweight ? "Added weight" : "Weight"}</Label>
+              <WeightBox
+                id={`${base}-weight`}
+                label="Weight"
+                labelled
+                valueKg={numbers.weightKg}
+                unit={unit}
+                stepKg={stepKg}
+                placeholder="0"
+                onCommit={(weightKg) => set({ weightKg: weightKg ?? 0 })}
+              />
+            </div>
+          )}
           <div className="grid min-w-0 gap-2">
-            <Label htmlFor={`${base}-weight`}>Weight</Label>
-            <WeightInput id={`${base}-weight`} valueKg={weightKg} unit={unit} showUnit placeholder="0" onCommit={setWeightKg} />
+            <Label htmlFor={`${base}-rest`}>Rest</Label>
+            <Select value={String(numbers.restSeconds)} onValueChange={(value) => set({ restSeconds: Number(value) })}>
+              <SelectTrigger id={`${base}-rest`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {restOptions(numbers.restSeconds).map((choice) => (
+                  <SelectItem key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        )}
-        <div className="grid min-w-0 gap-2">
-          <Label htmlFor={`${base}-rest`}>Rest</Label>
-          <Select value={rest} onValueChange={setRest}>
-            <SelectTrigger id={`${base}-rest`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {REST_CHOICES.map((choice) => (
-                <SelectItem key={choice.value} value={choice.value}>
-                  {choice.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
-      </div>
-    </NewRecordDropdown>
+      ) : ticked.length > 1 ? (
+        <p className="text-[13px] text-muted-foreground">Each goes in with its usual sets, reps and rest.</p>
+      ) : null}
+    </DropdownView>
   )
 }
-
-const REST_CHOICES = [
-  { value: "60", label: "1 min" },
-  { value: "90", label: "1:30" },
-  { value: "120", label: "2 min" },
-  { value: "180", label: "3 min" },
-]

@@ -1,28 +1,19 @@
 import * as React from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { CopyIcon, Loader2Icon } from "lucide-react"
+import { CopyIcon, Link2Icon, Loader2Icon } from "lucide-react"
 
+import { CARD_CLASS, PartCards } from "@/components/fitness/board/part-cards"
 import { PublicPageFrame } from "@/components/shell/public-page-frame"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { copyShared, type SharedProgram } from "@/lib/api/fitness/sharing"
 import { WEEK_MONDAY_FIRST, WEEKDAY_NAMES } from "@/lib/fitness/dates"
+import { restWords } from "@/lib/fitness/words"
 import { reportFitnessError } from "@/lib/fitness/report-error"
-
-/** "90 sec", "2 min", "2 min 30 sec". */
-function restLabel(seconds: number) {
-  if (seconds <= 0) return "no rest"
-  if (seconds < 60) return `rest ${seconds} sec`
-  const minutes = Math.floor(seconds / 60)
-  const rest = seconds % 60
-  return `rest ${minutes} min${rest ? ` ${rest} sec` : ""}`
-}
+import { cn } from "@/lib/utils"
 
 /**
- * The public page for a shared program: its week, Monday to Sunday, each day a
- * workout with its lifts, sets, reps and rest, or a rest day. A button copies
- * it into the visitor's own account. Signed out, the button goes to sign in
+ * The public page for a shared program: its week laid out as the Board is, to
+ * read only. It shows no weights and no owner. A button copies it into the visitor's own account. Signed out, the button goes to sign in
  * and comes back here.
  */
 export function SharedProgramPage({ program, signedIn }: { program: SharedProgram; signedIn: boolean }) {
@@ -72,43 +63,78 @@ export function SharedProgramPage({ program, signedIn }: { program: SharedProgra
           </div>
         </header>
 
-        <div className="grid gap-2 md:grid-cols-2 md:gap-3">
-          {WEEK_MONDAY_FIRST.map((weekday) => {
-            const day = program.days.find((entry) => entry.weekday === weekday)
-            return (
-              <Card key={weekday} size="sm">
-                <CardHeader>
-                  <CardTitle>
-                    {WEEKDAY_NAMES[weekday]}
-                    <span className="font-normal text-muted-foreground"> · {day ? day.name : "Rest"}</span>
-                  </CardTitle>
-                </CardHeader>
-                {day ? (
-                  <CardContent>
-                    {day.exercises.length === 0 ? (
-                      <p className="text-muted-foreground">No lifts on this day yet.</p>
-                    ) : (
-                      <ol className="divide-y">
-                        {day.exercises.map((exercise, position) => (
-                          <li key={`${exercise.name}-${position}`} className="flex items-start justify-between gap-3 py-2">
-                            <span className="min-w-0">
-                              <span className="block font-medium">{exercise.name}</span>
-                              <span className="block text-xs text-muted-foreground">
-                                {exercise.sets} x {exercise.reps}, {restLabel(exercise.restSeconds)}
-                              </span>
-                            </span>
-                            {exercise.superset ? <Badge variant="outline">Superset</Badge> : null}
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                  </CardContent>
-                ) : null}
-              </Card>
-            )
-          })}
-        </div>
+        <SharedWeek program={program} />
       </div>
     </PublicPageFrame>
   )
+}
+
+/**
+ * The week as the Board draws it, to read only (Tyler, 1 Jan 2027, pick 46):
+ * a column a day, Monday to Sunday, with each body part's exercises under its
+ * heading. On a phone the days stand one under another.
+ */
+function SharedWeek({ program }: { program: SharedProgram }) {
+  const [folded, setFolded] = React.useState<readonly string[]>([])
+  const toggle = (key: string) => setFolded((was) => (was.includes(key) ? was.filter((each) => each !== key) : [...was, key]))
+  return (
+    <div className="grid gap-3 md:flex md:items-start md:overflow-x-auto md:pb-3" tabIndex={0} role="group" aria-label="The week">
+      {WEEK_MONDAY_FIRST.map((weekday) => {
+        const day = program.days.find((entry) => entry.weekday === weekday)
+        return (
+          <section
+            key={weekday}
+            aria-labelledby={`shared-day-${weekday}`}
+            className={cn(
+              "flex shrink-0 flex-col gap-2 rounded-lg border p-2 md:min-h-56 md:w-64",
+              "bg-(--column) [--column:color-mix(in_oklab,var(--muted)_40%,var(--card))]",
+              day && "not-dark:[--column:var(--card)] not-dark:[--day-card:color-mix(in_oklab,var(--foreground)_1.5%,var(--card))]"
+            )}
+          >
+            <h2 id={`shared-day-${weekday}`} className="flex min-h-7 flex-wrap items-center gap-x-1.5 px-1 text-sm font-medium">
+              <span className={cn("min-w-0 wrap-break-word", !day && "text-muted-foreground")}>{day ? day.name : "Rest day"}</span>
+              <span className="text-xs font-normal text-muted-foreground">{WEEKDAY_NAMES[weekday]}</span>
+            </h2>
+            {day && day.exercises.length === 0 ? <p className="px-1 text-xs text-muted-foreground">No exercises on this day yet.</p> : null}
+            {day
+              ? inParts(day.exercises).map(({ part, rows }) => (
+                  <PartCards
+                    key={part}
+                    part={part}
+                    count={rows.length}
+                    folded={folded.includes(`${weekday}-${part}`)}
+                    onFold={() => toggle(`${weekday}-${part}`)}
+                  >
+                    {rows.map((exercise, position) => (
+                      <li key={`${exercise.name}-${position}`} className={CARD_CLASS}>
+                        <span className="flex min-w-0 items-start gap-1.5">
+                          <span className="min-w-0 flex-1 font-medium wrap-break-word">{exercise.name}</span>
+                          {exercise.superset ? <Link2Icon aria-label="Superset" role="img" className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /> : null}
+                        </span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {exercise.sets} × {exercise.reps} · Rest {restWords(exercise.restSeconds)}
+                        </span>
+                      </li>
+                    ))}
+                  </PartCards>
+                ))
+              : null}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+type SharedExercise = SharedProgram["days"][number]["exercises"][number]
+
+/** The server sends a day in body part order, so each part is one run. */
+function inParts(exercises: readonly SharedExercise[]) {
+  const parts: { part: SharedExercise["part"]; rows: SharedExercise[] }[] = []
+  for (const exercise of exercises) {
+    const last = parts.at(-1)
+    if (last?.part === exercise.part) last.rows.push(exercise)
+    else parts.push({ part: exercise.part, rows: [exercise] })
+  }
+  return parts
 }

@@ -2,11 +2,12 @@ import * as React from "react"
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 
 import { ChartLegend } from "@/components/fitness/progress/chart-legend"
+import { OpensDot } from "@/components/fitness/progress/opens-dot"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { loadLiftChart, type LiftPoint, type LiftRecord } from "@/lib/api/fitness/progress"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
-import { formatDay } from "@/lib/fitness/dates"
+import { formatDay, type Day } from "@/lib/fitness/dates"
 import { getFitnessErrorMessage } from "@/lib/fitness/errors"
 import { fromKg, type WeightUnit } from "@/lib/fitness/weights"
 
@@ -19,21 +20,28 @@ export type LiftMetric = "oneRepMax" | "heaviest" | "mostReps"
  * worked out from its sets) or the heaviest weight actually lifted, as the
  * card's One-rep max and Heaviest choice says. Comparing draws up to four
  * lifts, one line each, and a lift keeps the colour of its place in the
- * comparison. The card around it holds the heading and the choices.
+ * comparison. A click on a dot opens its workout. The card around it holds the
+ * heading and the choices.
  */
 export function LiftChart({
   personId,
   records,
   exerciseIds,
   metric,
+  since,
   unit,
+  onOpen,
 }: {
   personId: string
   records: readonly LiftRecord[]
   /** One lift, or up to four to compare. */
   exerciseIds: readonly string[]
   metric: LiftMetric
+  /** The first day the chart draws, or null for all of them. */
+  since: Day | null
   unit: WeightUnit
+  /** Opens the workout a dot is from. */
+  onOpen: (workoutId: string) => void
 }) {
   const key = `${personId}:${exerciseIds.join(",")}`
   const [result, setResult] = React.useState<{
@@ -68,13 +76,18 @@ export function LiftChart({
   }, [key])
 
   const names = new Map(records.map((record) => [record.exerciseId, record.name]))
-  if (exerciseIds.length === 0) return <Waiting>Finish a workout and its lifts show here, one line each.</Waiting>
-  if (result.key !== key) return <LoadingRow label="Loading the lift" />
+  if (exerciseIds.length === 0) return <Waiting>Finish a workout and its exercises show here, one line each.</Waiting>
+  if (result.key !== key) return <LoadingRow label="Loading the exercise" />
   if (result.error) return <Waiting>{result.error}</Waiting>
+  const histories = Object.fromEntries(
+    Object.entries(result.histories ?? {}).map(([id, points]) => [id, since ? points.filter((point) => point.day >= since) : points])
+  )
   return (
     <LiftLines
       exerciseIds={exerciseIds}
-      histories={result.histories ?? {}}
+      histories={histories}
+      since={since}
+      onOpen={onOpen}
       names={names}
       metric={metric}
       unit={unit}
@@ -82,21 +95,9 @@ export function LiftChart({
   )
 }
 
-/**
- * A chart with no line yet, as Tyler drew it on 18 Oct 2026: a dashed box with
- * a dot, a dotted path and an empty ring, over the sentence that says why.
- */
+/** A chart with no line yet: one line saying why (Tyler, 1 Jan 2027, pick 106). */
 function Waiting({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="grid min-h-48 place-content-center justify-items-center gap-3 rounded-xl border border-dashed p-6 text-center">
-      <span aria-hidden className="flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full bg-foreground" />
-        <span className="w-20 border-t-2 border-dotted border-muted-foreground/50" />
-        <span className="size-2.5 rounded-full border-2 border-dashed border-muted-foreground/60" />
-      </span>
-      <p className="max-w-64 text-sm text-muted-foreground">{children}</p>
-    </div>
-  )
+  return <p className="text-sm text-muted-foreground">{children}</p>
 }
 
 function LiftLines({
@@ -104,9 +105,13 @@ function LiftLines({
   histories,
   names,
   metric,
+  since,
   unit,
+  onOpen,
 }: {
   exerciseIds: readonly string[]
+  since: Day | null
+  onOpen: (workoutId: string) => void
   histories: Record<string, LiftPoint[]>
   names: Map<string, string>
   metric: LiftMetric
@@ -114,13 +119,14 @@ function LiftLines({
 }) {
   const days = [...new Set(exerciseIds.flatMap((id) => (histories[id] ?? []).map((point) => point.day)))].sort()
   const enoughPoints = exerciseIds.some((id) => (histories[id]?.length ?? 0) >= 2)
-  if (!enoughPoints) return <Waiting>Log this lift twice to see a line.</Waiting>
+  if (!enoughPoints) return <Waiting>{since ? "Trained fewer than twice in this time." : "Log this exercise twice to see a line."}</Waiting>
 
   const round = (kg: number) => Math.round(fromKg(kg, unit) * 10) / 10
   const data = days.map((day) => {
     const row: Record<string, string | number | null> = { day, label: formatDay(day) }
     exerciseIds.forEach((id, index) => {
       const point = histories[id]?.find((entry) => entry.day === day)
+      row[`workout${index}`] = point?.workoutId ?? null
       row[`lift${index}`] = !point
         ? null
         : metric === "mostReps"
@@ -135,7 +141,7 @@ function LiftLines({
   const config: ChartConfig = Object.fromEntries(
     exerciseIds.map((id, index) => [
       `lift${index}`,
-      { label: exerciseIds.length > 1 ? (names.get(id) ?? "Lift") : metricLabel, color: seriesColour(index) },
+      { label: exerciseIds.length > 1 ? (names.get(id) ?? "Exercise") : metricLabel, color: seriesColour(index) },
     ])
   )
   const legend = exerciseIds.map((_, index) => ({
@@ -183,8 +189,8 @@ function LiftLines({
                 type="monotone"
                 stroke={`var(--color-lift${index})`}
                 strokeWidth={2}
-                dot={{ r: 3, fill: `var(--color-lift${index})`, stroke: "var(--card)", strokeWidth: 2 }}
-                activeDot={{ r: 5 }}
+                dot={<OpensDot fill={`var(--color-lift${index})`} onOpen={(row) => onOpen(String(row[`workout${index}`]))} />}
+                activeDot={<OpensDot big fill={`var(--color-lift${index})`} onOpen={(row) => onOpen(String(row[`workout${index}`]))} />}
                 connectNulls
                 isAnimationActive={false}
               />

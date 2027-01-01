@@ -1,22 +1,38 @@
 # Fitness's settings
 
-Tyler, 18 Oct 2026: "all these settings live in settings page in the app settings reserved for the app." They are four tabs under App settings in the Settings rail, at `/admin/settings/<tab>`. Only the site admin reaches that page, so each setting is one answer for the whole app, not one per person.
+They are in the left ⋮ of the Programs dashboard, Settings tab (Tyler, 1 Jan 2027, Part 22). Until then they were four tabs under Settings, App settings, which are gone.
 
-## The tabs
+Each is one row. A short answer drops its choices from the row. Calendar feed, My coaches, Units and plates, New accounts and Reminders open in the same dropdown, with a back arrow. None of them folds (Tyler, 1 Jan 2027: "these dont need to be toggles").
 
-- **Units and plates** (`fitness-units`): kilograms or pounds, the smallest jump the plates allow (2.5 kg to start), the empty bar (20 kg) and the plates on hand (25, 20, 15, 10, 5, 2.5 and 1.25 kg). Every weight is stored in kilograms, so switching to pounds changes what every screen shows and nothing that was logged.
-- **Workouts** (`fitness-workouts`): whether heavy lifts start with warm-up sets, the weekly goal (3 workouts to start) and sex, which is only used to compare lifts with others of the same size. Not set hides those comparisons.
-- **Reminders** (`fitness-reminders`): whether people get a notice on workout days, whether they get a nudge the day after a missed one, whether people with a coach are asked for a weekly check-in, whether a photo day reminder goes out (both on to start), the time (07:00 to start, on each person's own clock) and whether it goes to the bell, email or both. See `reminders-and-calendar-feed.md`.
-- **Calendar feed** (`fitness-calendar`): the signed-in person's own feed address for Google or Apple Calendar, with Turn on, Reset address, Turn off and Copy. The feed is the one thing here that is the viewer's own, because the address carries their own secret.
+An old address such as `/admin/settings?tab=fitness-units` opens General settings. Sending it to the ⋮ needs the shell's `settings.moved`, which was built in another workspace and arrives with the next shell merge.
+
+## Your own
+
+Everybody has these, and a change moves nobody else's numbers.
+
+- **Calendar feed:** Turn on, Copy, New address and Turn off (`reminders-and-calendar-feed.md`).
+- **My coaches:** each coach you said yes to, whether they may see your photos, and Remove. Hidden when you have none.
+- **Units and plates:**
+  - **Weights in** kilograms or pounds. Weights are stored in kilograms, so nothing logged changes. The usual bar, jump and plates switch with it, 20 kg to 45 lb. Anything you typed yourself stays.
+  - **Empty bar** and **Smallest jump.**
+  - **Plates:** a button for each usual size, and Other for an unusual one, up to 60 kg. One always stays on.
+  - **Workouts a week,** the weekly goal.
+
+## The site admin's
+
+Nobody else is shown these rows, and the server refuses anybody else who asks.
+
+- **Warm-up sets:** whether heavy exercises start with them.
+- **Sex:** only used to compare an exercise with others of the same size. Not set hides those comparisons.
+- **New accounts:** the units, plates and goal somebody starts with. Nobody who is already here changes.
+- **Reminders:** which ones go out, when, and by bell, email or both.
 
 ## How they save
 
-- Nothing has a Save button. A switch or a pick saves at once; a typed number saves 700ms after the last key, or straight away when the field is left or Enter is pressed. The page header says Saving…, Saved or Not saved.
-- A value that breaks its rules (a weekly goal of 40, a plate list with a word in it) is refused with a red message, and what was typed stays on screen. A refused save puts the old value back.
-- The settings are read once per page and held, so moving between the four tabs draws at once.
+Each change saves itself. A wrong number is marked and never saved. A save that is refused says why and shows what is really kept. Only what changed is sent, so two quick changes both stay.
 
-## Where the code is
+## Code
 
-- The tabs: `src/components/fitness/settings/fitness-settings-tabs.tsx`, listed in `settings.tabs` in `src/app/options.ts`.
-- The rules and defaults: `src/lib/fitness/app-settings.ts`. One row per tab in `fitness_app_settings` (`src/server/fitness/app-settings.ts`); a stored row that no longer fits its rules falls back to the default for that tab.
-- Screens read them through `preferencesFor` in `src/server/fitness/profile.ts`, which adds the person's own time zone and whether their calendar feed is on.
+- The rows: `src/components/fitness/programs/programs-menu.tsx`. The units fields: `src/components/fitness/settings/units-fields.tsx`. The usual plates: `src/lib/fitness/plates.ts`.
+- The rules and the first answers: `src/lib/fitness/app-settings.ts`.
+- A person's own are on their row in `fitness_profiles` (`ownUnitsFor` and `saveOwnUnits` in `src/server/fitness/profile.ts`). The admin's are one row for each group in `fitness_app_settings`.

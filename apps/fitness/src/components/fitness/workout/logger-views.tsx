@@ -1,31 +1,21 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import {
-  ArrowLeftIcon,
-  ArrowLeftRightIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CloudOffIcon,
-  CopyIcon,
-  DumbbellIcon,
-  EllipsisIcon,
-  Link2Icon,
-  Loader2Icon,
-  MinusIcon,
-  PlusIcon,
-  TimerIcon,
-  Trash2Icon,
-  TriangleAlertIcon,
-} from "lucide-react"
+import { ArrowLeftIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloudOffIcon, CopyIcon, DumbbellIcon, GaugeIcon, Link2Icon, Loader2Icon, PlusIcon, TimerIcon, Trash2Icon } from "lucide-react"
 
-import { PanelBody, PanelEmpty, PanelHeader, RightEmpty } from "@/components/fitness/dashboard/panel-parts"
+import { StateWords } from "@/components/fitness/state-words"
+import { runBin } from "@/components/fitness/move-to-bin"
+import { PanelBody, PanelEmpty, PanelHeader } from "@/components/fitness/dashboard/panel-parts"
 import type { ProgramViewProps } from "@/components/fitness/dashboard/view-props"
-import { ExercisePicker } from "@/components/fitness/exercise-picker"
-import { PanelCard } from "@/components/fitness/panel-card"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
-import { HurtsDialog, SwapDialog, type SwapTarget } from "@/components/fitness/workout/exercise-dialogs"
+import { ActionButton, ActionsMenu } from "@/components/fitness/actions-menu"
+import { BodyPartIcon } from "@/components/fitness/body-part-icon"
+import { OwnCover } from "@/components/fitness/own-cover"
+import { useProgramAction } from "@/components/fitness/program/use-program-action"
+import { RecordFrame } from "@/components/crm/record-frame"
+import { PanelCard } from "@/components/shared/panel-card"
+import { RecordFooter } from "@/components/shared/record-footer"
+import { AddToWorkoutView, liveActions } from "@/components/fitness/workout/live-actions"
 import { NoteField } from "@/components/fitness/workout/fields"
-import { EffortPicker, FinishDialog, SummaryDialog } from "@/components/fitness/workout/finish-dialogs"
+import { EffortPicker, FinishView } from "@/components/fitness/workout/finish-view"
 import {
   applyLive,
   bestOf,
@@ -33,7 +23,6 @@ import {
   currentSet,
   live,
   pickFor,
-  setWords,
   useLiveState,
 } from "@/components/fitness/workout/live-workout"
 import { browserStorage, forgetQueue } from "@/components/fitness/workout/offline-queue"
@@ -42,14 +31,7 @@ import { SetGrid } from "@/components/fitness/workout/set-grid"
 import { useSetSync } from "@/components/fitness/workout/use-set-sync"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Label } from "@/components/ui/label"
 import { Meter } from "@/components/ui/meter"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -57,22 +39,23 @@ import {
   beginWorkout,
   changeWorkoutExercise,
   finishTheWorkout,
-  removeWorkout,
+  discardWorkout,
   saveWorkoutDetails,
-  type FinishSummary,
   type SetView,
   type WorkoutExercise,
   type WorkoutView,
 } from "@/lib/api/fitness/workouts"
 import { formatDay } from "@/lib/fitness/dates"
 import { platesFor } from "@/lib/fitness/plates"
+import { bodyPartOf } from "@/lib/fitness/exercise-catalog"
 import { reportFitnessError } from "@/lib/fitness/report-error"
 import { formatWeight, formatWeightNumber } from "@/lib/fitness/weights"
+import { setWords } from "@/lib/fitness/words"
 import { cn } from "@/lib/utils"
 
 /**
  * The workout being logged, inside its program's dashboard (Tyler, 18 Oct
- * 2026: "Inside the program dashboard"). Pressing Start swaps the middle panel
+ * 2026: "Inside the program dashboard"). Clicking Start swaps the middle panel
  * to the live workout; the right panel shows the exercise being done. On a
  * phone the middle panel is its own tab, full width.
  *
@@ -95,7 +78,7 @@ function groupExercises(exercises: readonly WorkoutExercise[]) {
   return groups
 }
 
-/** A rest countdown starting now. Kept out of the component so it reads the clock only when pressed. */
+/** A rest countdown starting now. Kept out of the component so it reads the clock only when clicked. */
 function startRest(seconds: number, exerciseName: string) {
   return { endsAt: Date.now() + seconds * 1000, seconds, exerciseName }
 }
@@ -109,10 +92,20 @@ function useWorkout(data: WorkoutData) {
 
 export function WorkoutMiddle({ page, search, go }: ProgramViewProps) {
   if (!page.workout) return <PanelEmpty>That workout couldn't be opened.</PanelEmpty>
-  return <LiveMiddle key={page.workout.workout.id} data={page.workout} pick={search.at} go={go} />
+  return (
+    <LiveMiddle
+      key={page.workout.workout.id}
+      data={page.workout}
+      routineType={page.program.routineType}
+      pick={search.at}
+      go={go}
+    />
+  )
 }
 
-function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | undefined; go: ProgramViewProps["go"] }) {
+type LiveProps = { data: WorkoutData; routineType: string; pick: string | undefined; go: ProgramViewProps["go"] }
+
+function LiveMiddle({ data, routineType, pick, go }: LiveProps) {
   const router = useRouter()
   const { workout, timer } = useWorkout(data)
   const { send, waiting } = useSetSync(workout.id)
@@ -120,11 +113,6 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
   const canChange = data.canChange
   const unit = data.preferences.unit
   const current = currentExercise(workout, pick)
-  const [picking, setPicking] = React.useState(false)
-  const [finishOpen, setFinishOpen] = React.useState(false)
-  const [finishing, setFinishing] = React.useState(false)
-  const [summary, setSummary] = React.useState<FinishSummary | null>(null)
-  const [deleting, setDeleting] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
 
   async function saveSetChange(set: SetView, change: Partial<SetView>) {
@@ -174,18 +162,10 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
   }
 
   async function finish(input: { effort: number | null; note: string }) {
-    setFinishing(true)
-    try {
-      const result = await finishTheWorkout({ workoutId: workout.id, ...input })
-      forgetQueue(browserStorage(), workout.id)
-      live.setTimer(workout.id, null)
-      setFinishOpen(false)
-      setSummary(result)
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setFinishing(false)
-    }
+    const result = await finishTheWorkout({ workoutId: workout.id, ...input })
+    forgetQueue(browserStorage(), workout.id)
+    live.setTimer(workout.id, null)
+    return result
   }
 
   async function repeat() {
@@ -203,10 +183,10 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
   async function deleteIt() {
     setBusy(true)
     try {
-      await removeWorkout(workout.id)
+      const { kept } = await runBin("bin", "workout", [workout.id])
+      if (kept.length) return
       forgetQueue(browserStorage(), workout.id)
       live.clear(workout.id)
-      setDeleting(false)
       go({ workout: undefined, open: undefined, view: "history" })
     } catch (error) {
       reportFitnessError(error)
@@ -227,9 +207,12 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
     }
     setBusy(true)
     try {
-      await removeWorkout(workout.id)
-      forgetQueue(browserStorage(), workout.id)
-      live.clear(workout.id)
+      // Kept when a set is ticked on the server, such as on another phone: it stays open there.
+      const { discarded } = await discardWorkout(workout.id)
+      if (discarded) {
+        forgetQueue(browserStorage(), workout.id)
+        live.clear(workout.id)
+      }
       go({ workout: undefined, open: undefined })
     } catch (error) {
       reportFitnessError(error)
@@ -311,21 +294,50 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
                     <span className="@max-3xl:hidden">Do this again</span>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Start a new workout with the same lifts</TooltipContent>
+                <TooltipContent>Start a new workout with the same exercises</TooltipContent>
               </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Delete this workout" onClick={() => setDeleting(true)}>
-                    <Trash2Icon className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Delete</TooltipContent>
-              </Tooltip>
+              <ActionsMenu
+                label={`More for ${workout.name}`}
+                actions={[
+                  {
+                    tick: "delete",
+                    label: "Delete workout",
+                    icon: Trash2Icon,
+                    destructive: true,
+                    busy,
+                    act: () => void deleteIt(),
+                  },
+                ]}
+              />
             </>
           ) : (
-            <Button type="button" onClick={() => setFinishOpen(true)}>
+            <ActionButton
+              action={{
+                tick: "finish",
+                label: "Finish workout",
+                icon: CheckIcon,
+                view: (dropdown) => (
+                  <FinishView
+                    {...dropdown}
+                    initialNote={workout.note}
+                    openSets={openSets}
+                    unit={unit}
+                    onFinish={finish}
+                    onDone={(to) => {
+                      dropdown.onClose()
+                      live.clear(workout.id)
+                      go(
+                        to === "history"
+                          ? { workout: undefined, view: "history", open: workout.id }
+                          : { workout: undefined, open: undefined }
+                      )
+                    }}
+                  />
+                ),
+              }}
+            >
               Finish
-            </Button>
+            </ActionButton>
           )
         ) : null}
       </PanelHeader>
@@ -334,7 +346,7 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
         {workout.lightWeek || finished || !canChange || waiting > 0 ? (
           <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3 text-[13px] text-muted-foreground">
             {workout.lightWeek ? <Badge variant="secondary">Light week</Badge> : null}
-            {finished ? <Badge variant="outline">Finished</Badge> : null}
+            {finished ? <StateWords state="finished" /> : null}
             {canChange ? null : <span className="basis-full">You're reading a client's workout. Only they can log or change it.</span>}
             {waiting > 0 ? (
               <span className="flex basis-full items-center gap-1.5" role="status">
@@ -344,8 +356,8 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
             ) : null}
           </div>
         ) : null}
-        {/* A coach reads every set here, but nothing in it answers a press. */}
-        <fieldset disabled={!canChange} className="contents">
+        {/* A coach reads every set here, but nothing in it answers a click. */}
+        <fieldset disabled={!canChange} className="contents" data-type-through>
           {workout.exercises.length === 0 ? (
             <PanelEmpty>Nothing here yet. Add your first exercise.</PanelEmpty>
           ) : (
@@ -378,17 +390,23 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
           )}
           {canChange ? (
             <div className="px-5 py-4">
-              <Button
-                type="button"
+              <ActionButton
+                action={{
+                  tick: "add",
+                  label: "Add exercise",
+                  icon: PlusIcon,
+                  view: (dropdown) => (
+                    <AddToWorkoutView {...dropdown} workoutId={workout.id} exercises={data.exercises} routineType={routineType} />
+                  ),
+                }}
                 variant="outline"
                 size="lg"
                 className="w-full border-dashed bg-transparent shadow-none"
                 disabled={busy}
-                onClick={() => setPicking(true)}
               >
                 <PlusIcon className="size-4" />
                 Add exercise
-              </Button>
+              </ActionButton>
             </div>
           ) : null}
         </fieldset>
@@ -403,49 +421,6 @@ function LiveMiddle({ data, pick, go }: { data: WorkoutData; pick: string | unde
           )
         }
         onSkip={() => live.setTimer(workout.id, null)}
-      />
-
-      <ExercisePicker
-        open={picking}
-        onOpenChange={setPicking}
-        exercises={data.exercises}
-        onPick={(exercise) =>
-          void changeWorkoutExercise({ action: "add", workoutId: workout.id, exerciseId: exercise.id }).then(async () => {
-            await router.invalidate()
-          }, reportFitnessError)
-        }
-      />
-      <FinishDialog
-        open={finishOpen}
-        initialNote={workout.note}
-        openSets={openSets}
-        busy={finishing}
-        onClose={() => setFinishOpen(false)}
-        onFinish={(input) => void finish(input)}
-      />
-      <SummaryDialog
-        summary={summary}
-        unit={unit}
-        onDone={(to) => {
-          const workoutId = workout.id
-          setSummary(null)
-          live.clear(workoutId)
-          go(
-            to === "history"
-              ? { workout: undefined, view: "history", open: workoutId }
-              : { workout: undefined, view: "day", open: undefined }
-          )
-        }}
-      />
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title="Delete this workout?"
-        description="Its sets leave your history, records and charts. If it was on the calendar, that day goes back to planned."
-        confirmLabel="Delete workout"
-        destructive
-        loading={busy}
-        onConfirm={() => void deleteIt()}
       />
     </>
   )
@@ -475,7 +450,15 @@ function addSet(
 
 export function WorkoutRight({ page, search, go }: ProgramViewProps) {
   if (!page.workout) return null
-  return <LiveRight key={page.workout.workout.id} data={page.workout} pick={search.at} go={go} />
+  return (
+    <LiveRight
+      key={page.workout.workout.id}
+      data={page.workout}
+      routineType={page.program.routineType}
+      pick={search.at}
+      go={go}
+    />
+  )
 }
 
 /**
@@ -483,21 +466,18 @@ export function WorkoutRight({ page, search, go }: ProgramViewProps) {
  * the lift's name with arrows to the one before and after, then Up next (the
  * weight and reps of the set to do now, and what that set was last time),
  * Warm-ups, Last time (the best set and how many working sets), and a note on
- * the set. Remove from this workout sits under them. It follows the lift
+ * the set. It follows the lift
  * picked in the middle, or else the first with a set still to do.
  *
  * Tyler took the "Change this lift" card out the same day. Add a set is under
- * each lift in the middle; Remove the last set, Swap for another lift and
- * This hurts are in the three dots in this panel's header.
+ * each lift in the middle; what else can be done to it is in the grey footer
+ * (Tyler, 1 Jan 2027, part 5).
  */
-function LiveRight({ data, pick, go }: { data: WorkoutData; pick: string | undefined; go: ProgramViewProps["go"] }) {
+function LiveRight({ data, routineType, pick, go }: LiveProps) {
   const router = useRouter()
   const { workout } = useWorkout(data)
   const { send } = useSetSync(workout.id)
-  const [swapTarget, setSwapTarget] = React.useState<SwapTarget | null>(null)
-  const [hurtsTarget, setHurtsTarget] = React.useState<SwapTarget | null>(null)
-  const [removing, setRemoving] = React.useState<WorkoutExercise | null>(null)
-  const [busy, setBusy] = React.useState(false)
+  const [act] = useProgramAction()
   const exercise = currentExercise(workout, pick)
   const finished = workout.finishedAt !== null
   const canChange = data.canChange
@@ -508,9 +488,17 @@ function LiveRight({ data, pick, go }: { data: WorkoutData; pick: string | undef
 
   if (!exercise) {
     return (
-      <RightEmpty title="Exercise" icon={DumbbellIcon} line="Add an exercise in the middle to start logging.">
-        {finished && canChange ? <HowItWent workout={workout} onSaved={refresh} /> : null}
-      </RightEmpty>
+      <RecordFrame
+        avatar={<DumbbellIcon />}
+        title="Exercise"
+        hideLabel="Hide the exercise"
+        body={
+          <>
+            <p className="text-sm text-muted-foreground">No exercises yet. Add one in the middle to start logging.</p>
+            {finished && canChange ? <HowItWent workout={workout} onSaved={refresh} /> : null}
+          </>
+        }
+      />
     )
   }
 
@@ -529,27 +517,12 @@ function LiveRight({ data, pick, go }: { data: WorkoutData; pick: string | undef
   const before = workout.exercises[index - 1]
   const after = workout.exercises[index + 1]
   const best = bestOf(exercise.last?.sets ?? [])
-  const target: SwapTarget = {
-    position: exercise.position,
-    exerciseId: exercise.exerciseId,
-    name: exercise.name,
-    fromPlan: exercise.dayExerciseId !== null,
-  }
 
-  async function removeExercise() {
-    if (!removing) return
-    setBusy(true)
-    try {
-      await changeWorkoutExercise({ action: "remove", workoutId: workout.id, position: removing.position })
-      setRemoving(null)
+  const removeExercise = () =>
+    act(async () => {
+      await changeWorkoutExercise({ action: "remove", workoutId: workout.id, position: exercise.position })
       go({ at: undefined }, { replace: true })
-      await refresh()
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
   function removeLastSet() {
     const last = exercise?.sets[exercise.sets.length - 1]
@@ -559,221 +532,160 @@ function LiveRight({ data, pick, go }: { data: WorkoutData; pick: string | undef
   }
 
   const step = (to: WorkoutExercise | undefined, label: string, Icon: typeof ChevronLeftIcon) => (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          aria-label={label}
-          disabled={!to}
-          onClick={() => to && go({ at: pickFor(to.position) }, { replace: true })}
-        >
-          <Icon />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      type="button"
+      variant="outline"
+      size="icon-sm"
+      aria-label={label}
+      disabled={!to}
+      onClick={() => to && go({ at: pickFor(to.position) }, { replace: true })}
+    >
+      <Icon />
+    </Button>
   )
 
   return (
-    <>
-      <DashboardCardTitleHeader
-        // The name over "Exercise 1 of 2", as Tyler drew it, so a narrow panel cuts neither short.
-        title={
-          <span className="grid leading-tight">
-            <span className="truncate">{exercise.name}</span>
-            <span className="truncate text-xs font-normal text-muted-foreground">
-              Exercise {index + 1} of {workout.exercises.length}
-              {library?.avoided ? " · On your pain list" : ""}
-            </span>
-          </span>
-        }
-        action={
-          <div className="flex items-center gap-1">
+    <OwnCover url={library?.builtIn ? null : library?.pictureUrl}>
+      <RecordFrame
+        avatar={<BodyPartIcon part={bodyPartOf(library?.muscles ?? [])} />}
+        title={exercise.name}
+        line={`Exercise ${index + 1} of ${workout.exercises.length}${library?.avoided ? " · Painful" : ""}`}
+        hideLabel="Hide the exercise"
+        actions={
+          // The name needs the room in a narrow panel, and a click in the middle changes exercise too.
+          <span className="contents @max-[13rem]:hidden">
             {step(before, "Previous exercise", ChevronLeftIcon)}
             {step(after, "Next exercise", ChevronRightIcon)}
-            {canChange ? (
-              <DropdownMenu>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <DropdownMenuTrigger asChild>
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`${exercise.name} actions`}>
-                        <EllipsisIcon />
-                      </Button>
-                    </DropdownMenuTrigger>
-                  </TooltipTrigger>
-                  <TooltipContent>{exercise.name} actions</TooltipContent>
-                </Tooltip>
-                <DropdownMenuContent align="end" className="min-w-52">
-                  {/* A lift keeps at least one set; with one left, Remove from this workout is the way out. */}
-                  {exercise.sets.length > 1 ? (
-                    <DropdownMenuItem onSelect={removeLastSet}>
-                      <MinusIcon />
-                      Remove the last set
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem onSelect={() => setSwapTarget(target)}>
-                    <ArrowLeftRightIcon />
-                    Swap for another lift
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setHurtsTarget(target)}>
-                    <TriangleAlertIcon />
-                    This hurts
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+          </span>
+        }
+        body={
+          <>
+            {set ? (
+              <LiveCard
+                title={
+                  open
+                    ? `Up next · ${set.kind === "warmup" ? "Warm-up" : `Set ${workingBefore + 1}`}`
+                    : "Every set done"
+                }
+              >
+                {exercise.measure === "load" ? (
+                  <dl className="grid gap-x-8 gap-y-2 @[15rem]/live:grid-cols-[auto_auto_minmax(0,1fr)]">
+                    <Figure label="Weight" value={formatWeightNumber(weight ?? 0, unit)} unit={exercise.isBodyweight ? `+${unit}` : unit} />
+                    <Figure label="Reps" value={reps === null ? "0" : String(reps)} />
+                    <Figure
+                      label="Last time"
+                      value={lastForSet ? `${formatWeightNumber(lastForSet.weightKg ?? 0, unit)}×${lastForSet.reps ?? 0}` : "None"}
+                      muted
+                    />
+                  </dl>
+                ) : (
+                  // A Calisthenics move counts no weight: just the reps, or seconds for a hold.
+                  <dl className="grid gap-x-8 gap-y-2 @[15rem]/live:grid-cols-[auto_minmax(0,1fr)]">
+                    <Figure label={exercise.measure === "seconds" ? "Seconds" : "Reps"} value={reps === null ? "0" : String(reps)} />
+                    <Figure label="Last time" value={lastForSet ? String(lastForSet.reps ?? 0) : "None"} muted />
+                  </dl>
+                )}
+                {exercise.measure !== "load" ? null : exercise.isBodyweight ? (
+                  <p className="text-[13px] text-muted-foreground">
+                    {set.bodyweightKg != null
+                      ? `With your bodyweight, ${formatWeight(set.bodyweightKg + (weight ?? 0), unit)} in all.`
+                      : "Add a weigh-in on Progress to count your bodyweight."}
+                  </p>
+                ) : plates ? (
+                  <p className="text-[13px] text-muted-foreground tabular-nums">
+                    {plates.perSide.length
+                      ? `${plates.perSide.map((plate) => formatWeightNumber(plate, unit)).join(" + ")} a side on a ${formatWeight(data.preferences.barKg, unit)} bar`
+                      : "Empty bar"}
+                    {plates.short && weight !== null
+                      ? `. Can't make exactly ${formatWeight(weight, unit)}, closest ${formatWeight(plates.loadedKg, unit)}.`
+                      : ""}
+                  </p>
+                ) : null}
+              </LiveCard>
             ) : null}
-          </div>
+
+            {warmups.length === 0 && barbell && !finished ? (
+              // A barbell lift is the one that gets warm-ups, so say why it has none.
+              <LiveCard title="Warm-ups">
+                <p className="text-[13px] text-muted-foreground">
+                  {data.preferences.warmupsOn
+                    ? "No warm-up sets for this exercise in this workout. Exercises from the program's week get them when the workout starts."
+                    : "Warm-ups are off. The site admin turns them on in the menu of Programs."}
+                </p>
+              </LiveCard>
+            ) : null}
+            {warmups.length > 0 ? (
+              <LiveCard title="Warm-ups" meta={`${warmups.filter((one) => one.done).length} of ${warmups.length}`}>
+                <ul className="grid gap-2 text-sm">
+                  {warmups.map((warm) => (
+                    <li key={warm.id} className="flex justify-between gap-3 tabular-nums">
+                      <span>{setWords({ weightKg: warm.weightKg ?? warm.targetWeightKg, reps: warm.reps ?? warm.targetReps }, unit, false)}</span>
+                      <span className="text-[13px] text-muted-foreground">{warm.done ? "Done" : "To do"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </LiveCard>
+            ) : null}
+
+            <LiveCard title="Last time" aside={exercise.last ? formatDay(exercise.last.day) : undefined}>
+              {exercise.last && best ? (
+                <dl className="grid gap-2 @[11rem]/live:grid-cols-2 @[11rem]/live:gap-4">
+                  <Figure label="Best set" value={setWords(best, unit, exercise.isBodyweight, exercise.measure)} small />
+                  <Figure label="Working sets" value={String(exercise.last.sets.length)} small />
+                </dl>
+              ) : (
+                <p className="text-[13px] text-muted-foreground">First time logging this exercise.</p>
+              )}
+            </LiveCard>
+
+            {set && canChange ? (
+              <LiveCard title="Note" meta={setLabel || undefined}>
+                <Label htmlFor={noteId} className="sr-only">
+                  Note on {setLabel}
+                </Label>
+                <NoteField
+                  id={noteId}
+                  label={`Note on ${setLabel}`}
+                  value={set.note}
+                  onCommit={(note) => {
+                    live.patchSet(workout.id, set.id, { note })
+                    void send({ kind: "saveSet", setId: set.id, change: { note } })
+                  }}
+                />
+              </LiveCard>
+            ) : null}
+
+            {finished && canChange ? <HowItWent workout={workout} onSaved={refresh} /> : null}
+          </>
+        }
+        footer={
+          canChange ? (
+            <RecordFooter
+              kind="fitness-live-exercise"
+              defaults={["swap", "painful"]}
+              label={`More for ${exercise.name}`}
+              actions={liveActions({
+                workoutId: workout.id,
+                exercise,
+                exercises: data.exercises,
+                equipment: data.equipment,
+                routineType,
+                onRemoveLastSet: removeLastSet,
+                onRemove: removeExercise,
+              })}
+            />
+          ) : undefined
         }
       />
-      <PanelBody>
-        {set ? (
-          <LiveCard
-            title={
-              open
-                ? `Up next · ${set.kind === "warmup" ? "Warm-up" : `Set ${workingBefore + 1}`}`
-                : "Every set done"
-            }
-          >
-            {exercise.measure === "load" ? (
-              <dl className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-8 gap-y-1">
-                <Figure label="Weight" value={formatWeightNumber(weight ?? 0, unit)} unit={exercise.isBodyweight ? `+${unit}` : unit} />
-                <Figure label="Reps" value={reps === null ? "0" : String(reps)} />
-                <Figure
-                  label="Last time"
-                  value={lastForSet ? `${formatWeightNumber(lastForSet.weightKg ?? 0, unit)}×${lastForSet.reps ?? 0}` : "None"}
-                  muted
-                />
-              </dl>
-            ) : (
-              // A Calisthenics move counts no weight: just the reps, or seconds for a hold.
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-1">
-                <Figure label={exercise.measure === "seconds" ? "Seconds" : "Reps"} value={reps === null ? "0" : String(reps)} />
-                <Figure label="Last time" value={lastForSet ? String(lastForSet.reps ?? 0) : "None"} muted />
-              </dl>
-            )}
-            {exercise.measure !== "load" ? null : exercise.isBodyweight ? (
-              <p className="text-[13px] text-muted-foreground">
-                {set.bodyweightKg != null
-                  ? `With your bodyweight, ${formatWeight(set.bodyweightKg + (weight ?? 0), unit)} in all.`
-                  : "Add a weigh-in on Progress to count your bodyweight."}
-              </p>
-            ) : plates ? (
-              <p className="text-[13px] text-muted-foreground tabular-nums">
-                {plates.perSide.length
-                  ? `${plates.perSide.map((plate) => formatWeightNumber(plate, unit)).join(" + ")} a side on a ${formatWeight(data.preferences.barKg, unit)} bar`
-                  : "Empty bar"}
-                {plates.short && weight !== null
-                  ? `. Can't make exactly ${formatWeight(weight, unit)}, closest ${formatWeight(plates.loadedKg, unit)}.`
-                  : ""}
-              </p>
-            ) : null}
-          </LiveCard>
-        ) : null}
-
-        {warmups.length === 0 && barbell && !finished ? (
-          // A barbell lift is the one that gets warm-ups, so say why it has none.
-          <LiveCard title="Warm-ups">
-            <p className="text-[13px] text-muted-foreground">
-              {data.preferences.warmupsOn
-                ? "No warm-up sets for this lift in this workout. Lifts from the program's week get them when the workout starts."
-                : "Warm-ups are off. The site admin turns them on in Settings, App settings."}
-            </p>
-          </LiveCard>
-        ) : null}
-        {warmups.length > 0 ? (
-          <LiveCard title="Warm-ups" meta={`${warmups.filter((one) => one.done).length} of ${warmups.length}`}>
-            <ul className="grid gap-2 text-sm">
-              {warmups.map((warm) => (
-                <li key={warm.id} className="flex justify-between gap-3 tabular-nums">
-                  <span>{setWords({ weightKg: warm.weightKg ?? warm.targetWeightKg, reps: warm.reps ?? warm.targetReps }, unit, false)}</span>
-                  <span className="text-[13px] text-muted-foreground">{warm.done ? "Done" : "To do"}</span>
-                </li>
-              ))}
-            </ul>
-          </LiveCard>
-        ) : null}
-
-        <LiveCard title="Last time" aside={exercise.last ? formatDay(exercise.last.day) : undefined}>
-          {exercise.last && best ? (
-            <dl className="grid grid-cols-2 gap-4">
-              <Figure label="Best set" value={setWords(best, unit, exercise.isBodyweight, exercise.measure)} small />
-              <Figure label="Working sets" value={String(exercise.last.sets.length)} small />
-            </dl>
-          ) : (
-            <p className="text-[13px] text-muted-foreground">First time logging this lift.</p>
-          )}
-        </LiveCard>
-
-        {set && canChange ? (
-          <LiveCard title="Note" meta={setLabel || undefined}>
-            <Label htmlFor={noteId} className="sr-only">
-              Note on {setLabel}
-            </Label>
-            <NoteField
-              id={noteId}
-              label={`Note on ${setLabel}`}
-              value={set.note}
-              onCommit={(note) => {
-                live.patchSet(workout.id, set.id, { note })
-                void send({ kind: "saveSet", setId: set.id, change: { note } })
-              }}
-            />
-          </LiveCard>
-        ) : null}
-
-        {finished && canChange ? <HowItWent workout={workout} onSaved={refresh} /> : null}
-
-        {canChange ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="w-fit text-destructive hover:text-destructive"
-            onClick={() => setRemoving(exercise)}
-          >
-            <Trash2Icon className="size-4" />
-            Remove from this workout
-          </Button>
-        ) : null}
-      </PanelBody>
-
-      <SwapDialog
-        workoutId={workout.id}
-        target={swapTarget}
-        equipment={data.equipment}
-        onClose={() => setSwapTarget(null)}
-        onSwapped={async () => {
-          await refresh()
-        }}
-      />
-      <HurtsDialog
-        target={hurtsTarget}
-        onClose={() => setHurtsTarget(null)}
-        onSaved={(saved) => {
-          setHurtsTarget(null)
-          void refresh()
-          setSwapTarget(saved)
-        }}
-      />
-      <ConfirmDialog
-        open={removing !== null}
-        onOpenChange={(open) => (open ? undefined : setRemoving(null))}
-        title={`Remove ${removing?.name ?? "this exercise"}?`}
-        description="Its sets in this workout go with it. The program's week stays as it is."
-        confirmLabel="Remove exercise"
-        destructive
-        loading={busy}
-        onConfirm={() => void removeExercise()}
-      />
-    </>
+    </OwnCover>
   )
 }
 
 /**
  * A grey card on the right of the live workout, as Tyler drew them on 20 Oct
  * 2026: a heading, a muted count after it or a date at its right, then the
- * body. It doesn't fold, because everything on it is needed mid-set.
+ * body. It doesn't fold, because everything on it is needed mid-set. In a
+ * narrow panel a figure's number goes to the right of its label.
  */
 function LiveCard({
   title,
@@ -787,15 +699,17 @@ function LiveCard({
   children: React.ReactNode
 }) {
   return (
-    <section aria-label={title} className="grid min-w-0 gap-3 rounded-xl border bg-muted/40 p-4">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="truncate text-[15px] font-semibold">
-          {title}
-          {meta ? <span className="font-normal text-muted-foreground"> · {meta}</span> : null}
-        </h3>
-        {aside ? <span className="shrink-0 text-[13px] text-muted-foreground">{aside}</span> : null}
+    <section aria-label={title} className="@container/live min-w-0 rounded-xl border bg-muted/40">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 @[11rem]/live:p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <h3 className="truncate text-[15px] font-semibold">
+            {title}
+            {meta ? <span className="font-normal text-muted-foreground"> · {meta}</span> : null}
+          </h3>
+          {aside ? <span className="shrink-0 text-[13px] text-muted-foreground">{aside}</span> : null}
+        </div>
+        {children}
       </div>
-      {children}
     </section>
   )
 }
@@ -815,9 +729,14 @@ function Figure({
   small?: boolean
 }) {
   return (
-    <div className="grid min-w-0 content-start gap-0.5">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
-      <dd className={cn("truncate font-semibold tabular-nums", small ? "text-base" : "text-2xl", muted && "text-muted-foreground")}>
+    <div
+      className={cn(
+        "min-w-0 content-start",
+        small ? "grid gap-0.5" : "flex items-baseline justify-between gap-2 @[15rem]/live:grid @[15rem]/live:gap-0.5"
+      )}
+    >
+      <dt className="shrink-0 text-[13px] text-muted-foreground">{label}</dt>
+      <dd className={cn("truncate font-semibold tabular-nums", small ? "text-sm @[11rem]/live:text-base" : "text-base @[15rem]/live:text-2xl", muted && "text-muted-foreground")}>
         {value}
         {unit ? <span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span> : null}
       </dd>
@@ -896,7 +815,7 @@ function HowItWent({ workout, onSaved }: { workout: WorkoutView; onSaved: () => 
   }
 
   return (
-    <PanelCard storageId="fitness-live-how-it-went" title="How it went">
+    <PanelCard icon={<GaugeIcon />} storageId="fitness-live-how-it-went" title="How it went">
       <div className="grid gap-2">
         <span id={effortLabelId} className="text-sm font-medium">
           How hard it was

@@ -3,6 +3,7 @@ import { and, eq, isNotNull } from "drizzle-orm"
 import { FITNESS_ERRORS } from "@/lib/fitness/errors"
 import { db, type CustomShellDb } from "@/server/db"
 import { fitnessCoachClients, fitnessPrograms } from "@/server/fitness/schema"
+import { customShellUsers } from "@/server/schema"
 
 /**
  * Who may see what. Every Fitness endpoint goes through one of these before it
@@ -43,12 +44,16 @@ export async function canReachPerson(
   return Boolean(link)
 }
 
-/** A program the actor may see, or the refusal a missing one gets. */
+/**
+ * A program the actor may see, or the refusal a missing one gets. One in the
+ * Bin says so, to someone who could open it before; `evenInBin` is for the Bin
+ * itself and for a past workout, which stays readable.
+ */
 export async function programFor(
   actorId: string,
   programId: string,
   database: FitnessDb = db,
-  { forChange = false }: { forChange?: boolean } = {}
+  { forChange = false, evenInBin = false }: { forChange?: boolean; evenInBin?: boolean } = {}
 ): Promise<FitnessProgram> {
   const [program] = await database
     .select()
@@ -58,6 +63,17 @@ export async function programFor(
   if (!program || !(await canReachPerson(actorId, program.userId, database))) {
     throw new Error(FITNESS_ERRORS.programNotFound)
   }
+  if (program.deletedAt && !evenInBin) throw new Error(FITNESS_ERRORS.programInBin)
   if (forChange && program.archivedAt) throw new Error(FITNESS_ERRORS.programArchived)
   return program
+}
+
+/** A person's name, for a coach looking at something of theirs. Check they may be reached first. */
+export async function personName(personId: string, database: FitnessDb = db): Promise<string | null> {
+  const [person] = await database
+    .select({ name: customShellUsers.name })
+    .from(customShellUsers)
+    .where(eq(customShellUsers.id, personId))
+    .limit(1)
+  return person?.name ?? null
 }

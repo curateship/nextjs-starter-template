@@ -19,7 +19,8 @@ export function useThisWeek(programId: string, today: Day) {
 
   React.useEffect(() => {
     let live = true
-    loadProgramCalendar(programId, monday, addDays(monday, 6)).then(
+    // Four weeks, so a workout moved out of this week can say where it went.
+    loadProgramCalendar(programId, monday, addDays(monday, 27)).then(
       (result) => {
         if (!live) return
         setLoaded({ key: `${programId}:${monday}:${version}`, days: result.days })
@@ -37,8 +38,13 @@ export function useThisWeek(programId: string, today: Day) {
   // A reload keeps showing last week's rows until the new ones land, rather than flashing empty.
   const days = loaded && loaded.key.startsWith(`${programId}:${monday}:`) ? loaded.days : null
   const byWeekday = React.useMemo(
-    () => new Map((days ?? []).map((entry) => [weekdayOf(entry.day), entry])),
+    () => new Map((days ?? []).filter((entry) => entry.day <= addDays(monday, 6)).map((entry) => [weekdayOf(entry.day), entry])),
+    [days, monday]
+  )
+  /** Where a date's workout was moved to, by the date it was on. */
+  const movedFrom = React.useMemo(
+    () => new Map((days ?? []).flatMap((entry) => (entry.movedFrom ? [[entry.movedFrom, entry] as const] : []))),
     [days]
   )
-  return { monday, byWeekday, loading: days === null && !error, error }
+  return { monday, byWeekday, movedFrom, loading: days === null && !error, error }
 }

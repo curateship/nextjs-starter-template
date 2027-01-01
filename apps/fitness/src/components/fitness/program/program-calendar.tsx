@@ -9,22 +9,28 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core"
-import { ChevronLeftIcon, ChevronRightIcon, FeatherIcon } from "lucide-react"
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, FeatherIcon, PlusIcon } from "lucide-react"
 
-import { moveCalendarDay, SCHEDULE_STATUS } from "@/components/fitness/program/calendar-actions"
+import { useActionsAt } from "@/components/fitness/actions-menu"
+import type { ProgramViewProps } from "@/components/fitness/dashboard/view-props"
+import { HoldRows, holdMark } from "@/components/fitness/hold-rows"
+import { AddToDateView } from "@/components/fitness/program/add-to-date"
+import { canMove, moveCalendarDay, SCHEDULE_STATUS, useCalendarActions } from "@/components/fitness/program/calendar-actions"
 import { useCalendarVersion } from "@/components/fitness/program/calendar-version"
-import { PanelBody, PanelEmpty } from "@/components/fitness/dashboard/panel-parts"
+import { PanelEmpty } from "@/components/fitness/dashboard/panel-parts"
 import { StatusDot, type DotKind } from "@/components/fitness/status-dot"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import { ChoiceDropdown } from "@/components/shared/property-rows"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { loadProgramCalendar, type CalendarDay } from "@/lib/api/fitness/programs"
-import { addDays, formatDay, weekStart, WEEKDAY_LABELS, type Day } from "@/lib/fitness/dates"
+import { addDays, daysBetween, formatDay, formatMonth, weekStart, WEEKDAY_LABELS, type Day } from "@/lib/fitness/dates"
 import { getFitnessErrorMessage } from "@/lib/fitness/errors"
+import { programEndDay } from "@/lib/fitness/schedule"
+import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
-
-const MONTH = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" })
 
 /** Monday-first weekday names for the grid's heading row: MON to SUN. */
 const GRID_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => WEEKDAY_LABELS[index])
@@ -35,22 +41,23 @@ const GRID_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => WEEKDAY_LABELS[index]
  * and the program's week repeated on every week of the month, each workout a
  * small card with its dot. A planned date can be
  * dragged to another date; a click picks it, and the right panel shows it to
- * start, open or move. The grid becomes a list when the panel is narrow,
+ * start, open or move. A click on an empty date puts one workout on it (1 Jan
+ * 2027, pick 72), and the month's name is a list of months. Only the weeks the
+ * month needs are drawn. The grid becomes a list when the panel is narrow,
  * whatever the window's width.
  */
-export function ProgramCalendar({
-  programId,
-  today,
-  hasPlan,
-  pickedId,
-  onPick,
-}: {
-  programId: string
-  today: Day
-  hasPlan: boolean
-  pickedId: string | undefined
-  onPick: (scheduledId: string) => void
-}) {
+export function ProgramCalendar({ page, search, go }: ProgramViewProps) {
+  const { today } = page
+  const programId = page.program.id
+  const pickedId = search.open
+  const onPick = (open: string) => go({ open })
+  const ends = programEndDay(page.strength.startDay, page.program.weeks)
+  const canPlan = !page.program.archived
+  // Only the person logs a workout, and a coach plans one too. A pause and the days after the end take none.
+  const takes = (day: Day) =>
+    canPlan && (day < today ? page.program.mine : !(ends && day > ends) && !(page.pause && day >= page.pause.fromDay && (!page.pause.untilDay || day <= page.pause.untilDay)))
+  const actionsOf = useCalendarActions({ page, go })
+  const [adding, setAdding] = React.useState<Day | null>(null)
   const [month, setMonth] = React.useState(() => today.slice(0, 7))
   const [loaded, setLoaded] = React.useState<{ key: string; days: CalendarDay[] } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -59,7 +66,7 @@ export function ProgramCalendar({
 
   const first = `${month}-01`
   const gridStart = weekStart(first)
-  const gridEnd = addDays(gridStart, 41)
+  const gridEnd = addDays(weekStart(addDays(shiftedMonth(month, 1) + "-01", -1)), 6)
   const key = `${programId}:${gridStart}`
 
   React.useEffect(() => {
@@ -95,14 +102,13 @@ export function ProgramCalendar({
     void moveCalendarDay(entry, target)
   }
 
-  function shiftMonth(by: number) {
-    const [year, monthIndex] = month.split("-").map(Number)
-    const next = new Date(Date.UTC(year, monthIndex - 1 + by, 1))
-    setMonth(next.toISOString().slice(0, 7))
-  }
+  const { openAt, menu } = useActionsAt((id) => {
+    const entry = days?.find((candidate) => candidate.id === id)
+    return entry ? actionsOf(entry) : []
+  })
 
   const monthDays = (days ?? []).filter((entry) => entry.day.startsWith(month))
-  const grid = Array.from({ length: 42 }, (_, index) => addDays(gridStart, index))
+  const grid = Array.from({ length: daysBetween(gridStart, gridEnd) + 1 }, (_, index) => addDays(gridStart, index))
 
   const showsPaused = (days ?? []).some((entry) => entry.status === "paused")
   const showsSkipped = (days ?? []).some((entry) => entry.status === "skipped")
@@ -111,25 +117,22 @@ export function ProgramCalendar({
     <>
       {/* Clear of the header's line above; the calendar under it brings its own 12px gap. */}
       <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-3 pt-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
-              <ChevronLeftIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Previous month</TooltipContent>
-        </Tooltip>
-        <h2 className="min-w-40 text-center text-xl font-semibold tracking-tight" aria-live="polite">
-          {MONTH.format(new Date(`${first}T00:00:00Z`))}
+        <Button type="button" variant="ghost" size="icon" aria-label="Previous month" onClick={() => setMonth(shiftedMonth(month, -1))}>
+          <ChevronLeftIcon />
+        </Button>
+        <h2 className="flex min-w-40 justify-center" aria-live="polite">
+          <ChoiceDropdown options={monthChoices(page.strength.startDay, ends, today, month)} selected={month} onPick={setMonth}>
+            {() => (
+              <Button type="button" variant="ghost" className="text-xl font-semibold tracking-tight">
+                {formatMonth(first)}
+                <ChevronDownIcon className="text-muted-foreground" />
+              </Button>
+            )}
+          </ChoiceDropdown>
         </h2>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label="Next month" onClick={() => shiftMonth(1)}>
-              <ChevronRightIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Next month</TooltipContent>
-        </Tooltip>
+        <Button type="button" variant="ghost" size="icon" aria-label="Next month" onClick={() => setMonth(shiftedMonth(month, 1))}>
+          <ChevronRightIcon />
+        </Button>
         <Button type="button" variant="outline" className="ml-2" onClick={() => setMonth(today.slice(0, 7))}>
           Today
         </Button>
@@ -141,25 +144,28 @@ export function ProgramCalendar({
           {showsSkipped ? <LegendItem kind="skipped" label="Skipped" /> : null}
         </ul>
       </div>
-      {!hasPlan ? (
-        <PanelEmpty>Every day of the week is a rest day. Make a weekday a workout on the Day view, and it repeats here every week.</PanelEmpty>
-      ) : error ? (
+      {page.week.length === 0 ? (
+        <PanelEmpty>Every day of the week is a rest day. Make a weekday a workout on the Board, and it repeats here every week.</PanelEmpty>
+      ) : null}
+      {error ? (
         <ErrorRow className="min-h-32" message={error} onRetry={() => setRetryAt(Date.now())} />
       ) : days === null ? (
         <LoadingRow label="Loading the calendar" className="min-h-32" />
       ) : (
-        <PanelBody>
-          <div className="@container">
+        <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full [&>div]:h-full">
+          <HoldRows rightClick onHold={openAt}>
+          <div className="@container flex min-h-full flex-col p-3">
             <DndContext id={dndId} sensors={sensors} onDragEnd={onDragEnd}>
-              <div className="hidden overflow-hidden rounded-xl border @lg:block">
-                <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] border-b bg-muted/40 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <div className="hidden flex-1 flex-col overflow-hidden rounded-xl border @lg:flex">
+                <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                   {GRID_WEEKDAYS.map((label) => (
                     <div key={label} className="px-3 py-2">
                       {label}
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-[repeat(7,minmax(0,1fr))]">
+                {/* The weeks share whatever height the panel has over. */}
+                <div className="grid flex-1 auto-rows-[minmax(6rem,1fr)] grid-cols-[repeat(7,minmax(0,1fr))]">
                   {grid.map((day) => (
                     <CalendarCell
                       key={day}
@@ -169,11 +175,19 @@ export function ProgramCalendar({
                       entry={byDay.get(day) ?? null}
                       pickedId={pickedId}
                       onPick={onPick}
+                      ends={day === ends}
+                      onAdd={takes(day) ? setAdding : undefined}
                     />
                   ))}
                 </div>
               </div>
             </DndContext>
+            {takes(today) || page.program.mine ? (
+              <Button type="button" variant="outline" className="mb-2 self-start @lg:hidden" disabled={!canPlan} onClick={() => setAdding(today)}>
+                <PlusIcon />
+                Add a workout
+              </Button>
+            ) : null}
             <ul className="grid gap-2 @lg:hidden">
               {monthDays.length === 0 ? (
                 <li className="p-3 text-sm text-muted-foreground">Nothing planned this month.</li>
@@ -201,12 +215,39 @@ export function ProgramCalendar({
                   </li>
                 ))
               )}
+              {ends?.startsWith(month) ? <li className="px-3 py-1 text-[13px] text-muted-foreground">Program ends {formatDay(ends)}</li> : null}
             </ul>
           </div>
-        </PanelBody>
+          </HoldRows>
+        </ScrollArea>
       )}
+      {menu}
+      {adding ? (
+        <ViewDropdown
+          key={adding}
+          label="Add a workout"
+          onClose={() => setAdding(null)}
+          view={(dropdown) => <AddToDateView {...dropdown} page={page} go={go} start={adding} />}
+        />
+      ) : null}
     </>
   )
+}
+
+/** "2026-12" and -1 is "2026-11". */
+function shiftedMonth(month: string, by: number) {
+  const [year, index] = month.split("-").map(Number)
+  return new Date(Date.UTC(year, index - 1 + by, 1)).toISOString().slice(0, 7)
+}
+
+/** The months to pick from: none before the program began, up to its last, or a year ahead for one with no end. */
+function monthChoices(startDay: Day, ends: Day | null, today: Day, shown: string) {
+  const last = [ends?.slice(0, 7) ?? shiftedMonth(today.slice(0, 7), 12), today.slice(0, 7), shown].sort().at(-1)!
+  const choices = []
+  for (let month = startDay.slice(0, 7); month <= last; month = shiftedMonth(month, 1)) {
+    choices.push({ value: month, label: formatMonth(`${month}-01`) })
+  }
+  return choices
 }
 
 /** Today's planned workout is dark; otherwise the dot follows how the date went. */
@@ -244,21 +285,27 @@ function CalendarCell({
   inMonth,
   entry,
   pickedId,
+  ends,
   onPick,
+  onAdd,
 }: {
   day: Day
   today: Day
   inMonth: boolean
   entry: CalendarDay | null
   pickedId: string | undefined
+  /** The program's last day. */
+  ends: boolean
   onPick: (scheduledId: string) => void
+  /** A click on the date while it is empty. Left out when nothing can go there. */
+  onAdd?: (day: Day) => void
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: day })
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "grid min-h-24 min-w-0 content-start gap-1.5 border-r border-b p-1.5 @4xl:p-2 [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0",
+        "group/cell relative grid min-w-0 content-start gap-1.5 border-r border-b p-1.5 @4xl:p-2 [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0",
         !inMonth && "bg-muted/40",
         isOver && "bg-primary/10"
       )}
@@ -275,7 +322,17 @@ function CalendarCell({
       </div>
       {entry ? (
         <CalendarEntry entry={entry} today={today} inMonth={inMonth} picked={entry.id === pickedId} onPick={onPick} />
+      ) : onAdd ? (
+        <button
+          type="button"
+          aria-label={`${day < today ? "Log" : "Plan"} a workout on ${formatDay(day)}`}
+          className={cn("absolute inset-0 flex cursor-pointer items-center justify-center text-muted-foreground opacity-0 hover:opacity-100 focus-visible:opacity-100", focusRingInset)}
+          onClick={() => onAdd(day)}
+        >
+          <PlusIcon className="size-4" />
+        </button>
       ) : null}
+      {ends ? <span className="truncate px-1 text-xs text-muted-foreground">Program ends</span> : null}
     </div>
   )
 }
@@ -293,7 +350,7 @@ function CalendarEntry({
   picked: boolean
   onPick: (scheduledId: string) => void
 }) {
-  const movable = entry.status === "planned" || entry.status === "missed" || entry.status === "skipped"
+  const movable = canMove(entry)
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: entry.id,
     disabled: !movable,
@@ -306,6 +363,7 @@ function CalendarEntry({
       type="button"
       {...attributes}
       {...listeners}
+      {...holdMark(entry.id)}
       aria-pressed={picked}
       aria-current={picked ? "true" : undefined}
       aria-label={`${entry.dayName}, ${formatDay(entry.day)}, ${status.label}${entry.lightWeek ? ", light week" : ""}`}

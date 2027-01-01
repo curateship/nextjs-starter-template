@@ -1,28 +1,25 @@
 import * as React from "react"
-import { Loader2Icon, PlusIcon, TargetIcon, Trash2Icon } from "lucide-react"
-import { useRouter } from "@tanstack/react-router"
+import { ImageIcon, Trash2Icon, WeightIcon } from "lucide-react"
 import { CartesianGrid, ComposedChart, Line, ReferenceLine, Scatter, XAxis, YAxis } from "recharts"
 
+import { ActionButton } from "@/components/fitness/actions-menu"
 import { ChartLegend } from "@/components/fitness/progress/chart-legend"
-import { WeightInput } from "@/components/fitness/weight-input"
-import { PanelCard } from "@/components/fitness/panel-card"
-import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { Button } from "@/components/ui/button"
+import { WeightBox } from "@/components/fitness/number-box"
+import { useProgramAction } from "@/components/fitness/program/use-program-action"
+import { IconButton } from "@/components/fitness/icon-button"
+import { ActionQuestion } from "@/components/shared/action-question"
+import { PanelCard } from "@/components/shared/panel-card"
+import { BoxCell } from "@/components/shared/table-cells"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DatePicker } from "@/components/ui/date-picker"
-import { FieldLabel } from "@/components/ui/field-label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Label } from "@/components/ui/label"
 import { changeWeighIn, saveTarget } from "@/lib/api/fitness/progress"
 import { bodyweightPace, type BodyweightPace } from "@/lib/fitness/bodyweight-target"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
-import { formatDay, todayIn } from "@/lib/fitness/dates"
-import { reportFitnessError } from "@/lib/fitness/report-error"
+import { formatDay, type Day } from "@/lib/fitness/dates"
+import { getFitnessErrorMessage } from "@/lib/fitness/errors"
 import { formatWeight, formatWeightNumber, fromKg, type WeightUnit } from "@/lib/fitness/weights"
-import { showErrorToast } from "@/lib/toast/error-toast"
 
-type WeighInPoint = { day: string; weightKg: number; averageKg: number }
+type WeighIn = { day: Day; weightKg: number; averageKg: number; photoDayId: string | null }
 
 const config: ChartConfig = {
   weight: { label: "Weigh-in", color: seriesColour(3) },
@@ -53,274 +50,154 @@ function paceWords(pace: BodyweightPace, unit: WeightUnit) {
 }
 
 /**
- * The Bodyweight card's own button: the person's target bodyweight, set,
- * changed or removed in a small dropdown, the card's own small option (UI
- * standard, "Settings"). It is the person's, so every
- * program shows the same one.
- */
-function TargetButton({ targetKg, unit }: { targetKg: number | null; unit: WeightUnit }) {
-  const router = useRouter()
-  const id = React.useId()
-  const [open, setOpen] = React.useState(false)
-  const [value, setValue] = React.useState<number | null>(targetKg)
-  const [busy, setBusy] = React.useState(false)
-
-  async function save(next: number | null) {
-    setBusy(true)
-    try {
-      await saveTarget(next)
-      await router.invalidate()
-      setOpen(false)
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const label = targetKg === null ? "Set a target" : "Change the target"
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setValue(targetKg)
-        setOpen(next)
-      }}
-    >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={label}>
-              <TargetIcon />
-            </Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="end" className="w-72 p-3">
-        <form
-          className="grid gap-4"
-          aria-label="Target bodyweight"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (value === null) {
-              showErrorToast("Type the weight you're aiming for.")
-              return
-            }
-            void save(value)
-          }}
-        >
-          <div className="grid gap-2">
-            <FieldLabel htmlFor={id}>Target weight</FieldLabel>
-            <WeightInput id={id} valueKg={value} unit={unit} showUnit placeholder={"\u2013"} onCommit={setValue} />
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            {targetKg !== null ? (
-              <Button type="button" variant="ghost" className="mr-auto" disabled={busy} onClick={() => void save(null)}>
-                Remove target
-              </Button>
-            ) : null}
-            <Button type="submit" disabled={busy}>
-              {busy ? <Loader2Icon className="animate-spin" /> : null}
-              {targetKg === null ? "Create target" : "Save target"}
-            </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-/** "2026-10-19" from a picked calendar date, read as the day it shows. */
-function dayOf(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
-/**
- * Progress's "New …" in the middle header: one weigh-in, the day first, then
- * the weight, with Create weigh-in at the bottom. One weigh-in per day: a
- * second one on the same day replaces the first. Clicking away keeps what was
- * typed for the next opening.
- */
-export function NewWeighIn({ unit, timeZone }: { unit: WeightUnit; timeZone: string }) {
-  const router = useRouter()
-  const today = todayIn(timeZone)
-  const dayId = React.useId()
-  const weightId = React.useId()
-  const [open, setOpen] = React.useState(false)
-  const [day, setDay] = React.useState(today)
-  const [weightKg, setWeightKg] = React.useState<number | null>(null)
-  const [saving, setSaving] = React.useState(false)
-  const [year, month, date] = day.split("-").map(Number)
-
-  async function save() {
-    if (weightKg === null) {
-      showErrorToast("Type your weight first.")
-      return
-    }
-    setSaving(true)
-    try {
-      await changeWeighIn({ action: "save", day, weightKg })
-      await router.invalidate()
-      setWeightKg(null)
-      setDay(today)
-      setOpen(false)
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <NewRecordDropdown
-      label="New weigh-in"
-      open={open}
-      onOpenChange={setOpen}
-      submitLabel="Create weigh-in"
-      busy={saving}
-      onSubmit={() => void save()}
-      trigger={
-        <Button type="button" variant="outline" className="@max-3xl:size-8 @max-3xl:px-0" aria-label="New weigh-in">
-          <PlusIcon />
-          <span className="@max-3xl:hidden">New weigh-in</span>
-        </Button>
-      }
-    >
-      <div className="grid gap-2">
-        <FieldLabel htmlFor={dayId}>Day</FieldLabel>
-        <DatePicker
-          id={dayId}
-          value={new Date(year, month - 1, date)}
-          onChange={(picked) => setDay(picked ? dayOf(picked) : today)}
-        />
-      </div>
-      <div className="grid gap-2">
-        <FieldLabel htmlFor={weightId}>Weight</FieldLabel>
-        <WeightInput id={weightId} valueKg={weightKg} unit={unit} showUnit placeholder={"\u2013"} onCommit={setWeightKg} />
-      </div>
-    </NewRecordDropdown>
-  )
-}
-
-/**
  * Daily bodyweight. Weight moves a kilogram or more from one morning to the
  * next with water and food, so each weigh-in is a dot and the line is the
  * average of the seven days ending on it, which shows the real direction.
- * Weigh-ins are added from New weigh-in in the middle header.
+ * Weigh-ins are added from New weigh-in in the middle header, and a photo day's
+ * bodyweight is a dot too, unless that day has a weigh-in.
  *
- * A card on the right of the Progress view. A save or a delete reloads the
- * page's data, so the Bodyweight tile in the middle moves with it.
+ * A card on the right of the Progress view. The weigh-ins and the target are
+ * changed by a click on them.
  */
 export function BodyweightCard({
   weighIns,
+  since,
   targetKg,
   unit,
   canEdit,
+  onPhotoDay,
 }: {
-  weighIns: readonly WeighInPoint[]
+  weighIns: readonly WeighIn[]
+  /** The first day the chart draws, or null for all of them. */
+  since: Day | null
   /** The person's target bodyweight, drawn as a dashed line with the pace under the chart. */
   targetKg: number | null
   unit: WeightUnit
   /** False when a coach is looking: they read the line but don't weigh in for the client. */
   canEdit: boolean
+  /** Opens the photo day a weight was written on. */
+  onPhotoDay: (id: string) => void
 }) {
-  const router = useRouter()
-  const [deleting, setDeleting] = React.useState<string | null>(null)
-  const [confirming, setConfirming] = React.useState<string | null>(null)
-
-  async function remove(target: string) {
-    setDeleting(target)
-    try {
-      await changeWeighIn({ action: "delete", day: target })
-      await router.invalidate()
-      setConfirming(null)
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setDeleting(null)
-    }
-  }
-
+  const [act] = useProgramAction()
+  const id = React.useId()
   const recent = [...weighIns].reverse().slice(0, 10)
   const latest = weighIns[weighIns.length - 1]
   const pace = targetKg === null ? null : bodyweightPace(weighIns, targetKg)
+  const drawn = since ? weighIns.filter((entry) => entry.day >= since) : weighIns
+  const target = targetKg === null ? null : `Target ${formatWeight(targetKg, unit)}`
 
   return (
-    <PanelCard
-      storageId="fitness-right-bodyweight"
-      title="Bodyweight"
-      meta={latest ? formatWeight(latest.weightKg, unit) : undefined}
-      action={canEdit ? <TargetButton targetKg={targetKg} unit={unit} /> : undefined}
-    >
-        {weighIns.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {canEdit
-              ? "Press New weigh-in on a few mornings and the line shows which way you're going."
-              : "No weigh-ins yet."}
-          </p>
-        ) : (
-          <WeightChart weighIns={weighIns} unit={unit} targetKg={targetKg} />
-        )}
-        {targetKg !== null ? (
-          <p className="text-[13px]">
-            <span className="text-muted-foreground">Target {formatWeight(targetKg, unit)}. </span>
-            {pace ? paceWords(pace, unit) : "Weigh in to see how far there is to go."}
-          </p>
-        ) : canEdit && weighIns.length > 0 ? (
-          <p className="text-[13px] text-muted-foreground">
-            Set a target weight from the target button in this card&apos;s heading to see the pace to it.
-          </p>
-        ) : null}
-
-        {recent.length > 0 ? (
-          <ul className="divide-y rounded-lg border bg-background">
-            {recent.map((entry) => (
-              <li key={entry.day} className="flex items-center gap-2 py-1.5 pr-1 pl-3">
-                <span className="grid min-w-0 flex-1">
-                  <span className="truncate text-[13px]">{formatDay(entry.day)}</span>
-                  <span className="truncate text-xs text-muted-foreground tabular-nums">
-                    Average {formatWeight(entry.averageKg, unit)}
-                  </span>
-                </span>
-                <span className="text-[13px] whitespace-nowrap tabular-nums">{formatWeight(entry.weightKg, unit)}</span>
-                {canEdit ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Delete the weigh-in for ${formatDay(entry.day)}`}
-                        onClick={() => setConfirming(entry.day)}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Delete</TooltipContent>
-                  </Tooltip>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      <ConfirmDialog
-        open={confirming !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirming(null)
-        }}
-        title="Delete this weigh-in?"
-        description={confirming ? `The weigh-in for ${formatDay(confirming)} goes, and the average line is worked out without it.` : ""}
-        confirmLabel="Delete weigh-in"
-        destructive
-        loading={deleting !== null}
-        onConfirm={() => {
-          if (confirming) void remove(confirming)
-        }}
-      />
+    <PanelCard icon={<WeightIcon />} storageId="fitness-right-bodyweight" title="Bodyweight" meta={latest ? formatWeight(latest.weightKg, unit) : undefined}>
+      {weighIns.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{canEdit ? "Click New weigh-in on a few mornings to see a line." : "No weigh-ins yet."}</p>
+      ) : drawn.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No weigh-ins in this time.</p>
+      ) : (
+        <WeightChart weighIns={drawn} unit={unit} targetKg={targetKg} onPhotoDay={onPhotoDay} />
+      )}
+      {canEdit || target ? (
+        <div className="flex flex-wrap items-center gap-x-2 text-[13px]">
+          {canEdit ? (
+            <BoxCell
+              label={target ? `${target}. Click to change it.` : "Set a target"}
+              box={
+                <div className="grid gap-2">
+                  <Label htmlFor={id}>Target weight</Label>
+                  <WeightBox id={id} label="Target weight" labelled body valueKg={targetKg} unit={unit} onCommit={(next) => void act(() => saveTarget(next))} />
+                  <p className="text-xs text-muted-foreground">Empty it to have no target.</p>
+                </div>
+              }
+            >
+              {target ?? "Set a target"}
+            </BoxCell>
+          ) : (
+            target
+          )}
+          {target ? <span className="text-muted-foreground">{pace ? paceWords(pace, unit) : "Weigh in to see how far there is to go."}</span> : null}
+        </div>
+      ) : null}
+      {recent.length > 0 ? (
+        <ul className="divide-y rounded-lg border bg-background">
+          {recent.map((entry) => (
+            <WeighInLine key={entry.day} entry={entry} unit={unit} canEdit={canEdit} onPhotoDay={onPhotoDay} />
+          ))}
+        </ul>
+      ) : null}
     </PanelCard>
+  )
+}
+
+/** One bodyweight. Its number is changed by a click, and one from a photo day opens that day, where it is changed. */
+function WeighInLine({ entry, unit, canEdit, onPhotoDay }: { entry: WeighIn; unit: WeightUnit; canEdit: boolean; onPhotoDay: (id: string) => void }) {
+  const [act] = useProgramAction()
+  const id = React.useId()
+  const day = formatDay(entry.day)
+  const { photoDayId } = entry
+  const words = formatWeight(entry.weightKg, unit)
+  return (
+    <li className="flex min-h-11 items-center gap-2 py-1 pr-1 pl-3">
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate text-[13px]">{day}</span>
+        <span className="truncate text-xs text-muted-foreground tabular-nums">Average {formatWeight(entry.averageKg, unit)}</span>
+      </span>
+      <span className="text-[13px] whitespace-nowrap tabular-nums">
+        {canEdit && !photoDayId ? (
+          <BoxCell
+            label={`Weigh-in of ${day}: ${words}. Click to change it.`}
+            box={
+              <div className="grid gap-2">
+                <Label htmlFor={id}>Weight</Label>
+                <WeightBox
+                  id={id}
+                  label="Weight"
+                  labelled
+                  body
+                  optional={false}
+                  valueKg={entry.weightKg}
+                  unit={unit}
+                  onCommit={(weightKg) => {
+                    if (weightKg !== null) void act(() => changeWeighIn({ action: "save", day: entry.day, weightKg }))
+                  }}
+                />
+              </div>
+            }
+          >
+            {words}
+          </BoxCell>
+        ) : (
+          words
+        )}
+      </span>
+      {photoDayId ? (
+        <IconButton size="icon-sm" label={`Open the photo day of ${day}`} onClick={() => onPhotoDay(photoDayId)}>
+          <ImageIcon />
+        </IconButton>
+      ) : canEdit ? (
+        <ActionButton
+          variant="ghost"
+          size="icon-sm"
+          action={{
+            tick: "delete",
+            label: `Delete the weigh-in of ${day}`,
+            icon: Trash2Icon,
+            destructive: true,
+            view: (dropdown) => (
+              <ActionQuestion
+                {...dropdown}
+                title="Delete this weigh-in?"
+                description={`The weigh-in of ${day} goes, and the average line is worked out without it.`}
+                confirmLabel="Delete weigh-in"
+                destructive
+                describeError={getFitnessErrorMessage}
+                work={() => act(() => changeWeighIn({ action: "delete", day: entry.day }))}
+              />
+            ),
+          }}
+        >
+          <Trash2Icon />
+        </ActionButton>
+      ) : null}
+    </li>
   )
 }
 
@@ -328,10 +205,12 @@ function WeightChart({
   weighIns,
   unit,
   targetKg,
+  onPhotoDay,
 }: {
-  weighIns: readonly WeighInPoint[]
+  weighIns: readonly WeighIn[]
   unit: WeightUnit
   targetKg: number | null
+  onPhotoDay: (id: string) => void
 }) {
   const round = (kg: number) => Math.round(fromKg(kg, unit) * 10) / 10
   const target = targetKg === null ? null : round(targetKg)
@@ -339,6 +218,7 @@ function WeightChart({
     label: formatDay(entry.day),
     weight: round(entry.weightKg),
     average: round(entry.averageKg),
+    photoDayId: entry.photoDayId,
   }))
   return (
     <div className="grid gap-3">
@@ -383,7 +263,12 @@ function WeightChart({
                 />
               }
             />
-            <Scatter dataKey="weight" fill="var(--color-weight)" isAnimationActive={false} />
+            <Scatter
+              dataKey="weight"
+              fill="var(--color-weight)"
+              isAnimationActive={false}
+              onClick={(dot: { payload?: { photoDayId?: string | null } }) => dot.payload?.photoDayId && onPhotoDay(dot.payload.photoDayId)}
+            />
             <Line
               dataKey="average"
               type="monotone"

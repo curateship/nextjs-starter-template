@@ -6,6 +6,7 @@ import { accountOnSite, now } from "@/server/auth/security"
 import { db } from "@/server/db"
 import type { FitnessDb } from "@/server/fitness/access"
 import { loadAppSettings } from "@/server/fitness/app-settings"
+import { keptProgram, keptWorkout } from "@/server/fitness/kept"
 import { sendFitnessNotice } from "@/server/fitness/notices"
 import {
   fitnessCheckIns,
@@ -109,14 +110,15 @@ async function clientOverviews(
   const result = new Map<string, ClientOverview>()
   if (clients.length === 0) return result
   const ids = clients.map((client) => client.userId)
-  const [settings, zones] = await Promise.all([
+  const [settings, profiles] = await Promise.all([
     loadAppSettings(database),
     database
-      .select({ userId: fitnessProfiles.userId, timeZone: fitnessProfiles.timeZone })
+      .select({ userId: fitnessProfiles.userId, timeZone: fitnessProfiles.timeZone, goal: fitnessProfiles.weeklyGoal })
       .from(fitnessProfiles)
       .where(inArray(fitnessProfiles.userId, ids)),
   ])
-  const todayOf = new Map(ids.map((id) => [id, todayIn(zones.find((zone) => zone.userId === id)?.timeZone)]))
+  const profileOf = new Map(profiles.map((profile) => [profile.userId, profile]))
+  const todayOf = new Map(ids.map((id) => [id, todayIn(profileOf.get(id)?.timeZone)]))
   // Eight days back covers this week's Monday on any clock.
   const earliest = addDays(todayIn(), -8)
   const [lastWorkouts, recentWorkouts, recentDates, checkIns] = await Promise.all([
@@ -127,7 +129,7 @@ async function clientOverviews(
         day: fitnessWorkouts.day,
       })
       .from(fitnessWorkouts)
-      .where(and(inArray(fitnessWorkouts.userId, ids), isNotNull(fitnessWorkouts.finishedAt)))
+      .where(and(inArray(fitnessWorkouts.userId, ids), isNotNull(fitnessWorkouts.finishedAt), keptWorkout))
       .orderBy(fitnessWorkouts.userId, desc(fitnessWorkouts.day), desc(fitnessWorkouts.finishedAt)),
     database
       .select({ userId: fitnessWorkouts.userId, day: fitnessWorkouts.day })
@@ -136,6 +138,7 @@ async function clientOverviews(
         and(
           inArray(fitnessWorkouts.userId, ids),
           isNotNull(fitnessWorkouts.finishedAt),
+          keptWorkout,
           gte(fitnessWorkouts.day, earliest)
         )
       ),
@@ -153,6 +156,7 @@ async function clientOverviews(
         and(
           inArray(fitnessPrograms.userId, ids),
           isNull(fitnessPrograms.archivedAt),
+          keptProgram,
           gte(fitnessScheduledWorkouts.day, earliest)
         )
       ),
@@ -176,7 +180,7 @@ async function clientOverviews(
     result.set(client.userId, {
       lastWorkout: last ? { name: last.name, day: last.day } : null,
       thisWeek: recentWorkouts.filter((row) => row.userId === client.userId && inWeek(row.day)).length,
-      goal: Math.max(0, settings.workouts.weeklyGoal - dates.filter((row) => row.skippedAt).length),
+      goal: Math.max(0, (profileOf.get(client.userId)?.goal ?? settings.workouts.weeklyGoal) - dates.filter((row) => row.skippedAt).length),
       missed: dates.filter(
         (row) => row.isActive && row.status === "planned" && !row.skippedAt && row.day < today
       ).length,
@@ -217,27 +221,41 @@ export async function inviteClient(coachId: string, email: string, database: Fit
     .values({ coachUserId: coachId, clientUserId: client.id, photosAllowed: false, acceptedAt: null, createdAt: now() })
     .onConflictDoNothing()
     .returning({ clientUserId: fitnessCoachClients.clientUserId })
-  if (inserted.length > 0) {
-    const [coach] = await database
-      .select({ name: customShellUsers.name })
-      .from(customShellUsers)
-      .where(eq(customShellUsers.id, coachId))
-      .limit(1)
-    await sendFitnessNotice(
-      {
-        recipientUserId: client.id,
-        actorUserId: coachId,
-        kind: "coach",
-        message: `${coach?.name ?? "A coach"} wants to coach you`,
-        detail: "Say yes or no on your Programs dashboard.",
-        href: "/programs",
-      },
-      database
-    )
-  }
+  if (inserted.length > 0) await tellOfInvite(coachId, client.id, database)
 }
 
-/** Ends a link from the coach's side. */
+/** Sends the notice again to a client who hasn't answered (Tyler, 1 Jan 2027, pick 77). */
+export async function inviteAgain(coachId: string, clientId: string, database: FitnessDb = db) {
+  await requireCoach(coachId, database)
+  const [waiting] = await database
+    .select({ acceptedAt: fitnessCoachClients.acceptedAt })
+    .from(fitnessCoachClients)
+    .where(and(eq(fitnessCoachClients.coachUserId, coachId), eq(fitnessCoachClients.clientUserId, clientId)))
+    .limit(1)
+  if (!waiting) throw new Error(FITNESS_ERRORS.notYourClient)
+  if (waiting.acceptedAt) throw new Error(FITNESS_ERRORS.clientAnswered)
+  await tellOfInvite(coachId, clientId, database)
+}
+
+async function tellOfInvite(coachId: string, clientId: string, database: FitnessDb) {
+  const [coach] = await database
+    .select({ name: customShellUsers.name })
+    .from(customShellUsers)
+    .where(eq(customShellUsers.id, coachId))
+    .limit(1)
+  await sendFitnessNotice(
+    {
+      recipientUserId: clientId,
+      actorUserId: coachId,
+      kind: "coach",
+      message: `${coach?.name ?? "A coach"} wants to coach you`,
+      detail: "Say yes or no on your Programs dashboard.",
+      href: "/programs?show=needs",
+    },
+    database
+  )
+}
+
 /** Ends the coach's links to these clients in one go; an id the coach isn't linked to is kept and counted. */
 export async function removeClients(coachId: string, clientIds: string[], database: FitnessDb = db) {
   await requireCoach(coachId, database)

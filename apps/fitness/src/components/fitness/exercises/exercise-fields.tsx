@@ -62,7 +62,7 @@ export function ExerciseFields({
       <div className="grid gap-2">
         <FieldLabel
           htmlFor={ids.routineType}
-          hint="A program only offers lifts of its own routine type, so a strength program lists strength lifts."
+          hint="A program only offers exercises of its own routine type, so a strength program lists strength exercises."
         >
           Routine type
         </FieldLabel>
@@ -80,7 +80,7 @@ export function ExerciseFields({
         </Select>
       </div>
       <div className="grid gap-2">
-        <FieldLabel htmlFor={ids.muscles} hint="The main muscle first. Swaps match lifts on their main muscle.">
+        <FieldLabel htmlFor={ids.muscles} hint="The main muscle first. Swaps match exercises on their main muscle.">
           Muscles
         </FieldLabel>
         <MultiCombobox
@@ -99,7 +99,7 @@ export function ExerciseFields({
         />
       </div>
       <div className="grid gap-2">
-        <FieldLabel htmlFor={ids.equipment} hint="What it needs. Swaps only offer lifts whose equipment you have.">
+        <FieldLabel htmlFor={ids.equipment} hint="What it needs. Swaps only offer exercises whose equipment you have.">
           Equipment
         </FieldLabel>
         <MultiCombobox
@@ -152,7 +152,7 @@ export function ExerciseFields({
             htmlFor={ids.bodyweight}
             hint="Your own body is the weight, like a pull-up. A set logs your bodyweight plus anything added on a belt."
           >
-            Bodyweight lift
+            Bodyweight exercise
           </FieldLabel>
           <Switch
             id={ids.bodyweight}
@@ -163,7 +163,7 @@ export function ExerciseFields({
       )}
       <ImageUpload
         label="Picture"
-        hint="A photo or drawing of the lift, to remember how it's done."
+        hint="A photo or drawing of the exercise, to remember how it's done."
         value={draft.pictureUrl}
         aspect="square"
         onChange={(pictureUrl) => onChange({ ...draft, pictureUrl })}

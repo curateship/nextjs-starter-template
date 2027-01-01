@@ -5,17 +5,17 @@ Progress is a view inside each program's dashboard
 shows how someone's training is going, for the lifts of that program's routine
 type only: a Strength training program lists strength lifts and nothing else.
 Everything in it is read from finished workouts: an unfinished workout counts
-for nothing until Finish is pressed.
+for nothing until it is finished.
 
 ## The middle panel
 
 Laid out as Tyler drew it on 18 Oct 2026. The day's menu and Start workout sit
 in the row with the tabs, as on every view. Under them, four cards:
 
-- **Four figures in one strip.** This week's finished workouts out of the
-  weekly goal ("1 of 3"), how many weeks in a row the goal was hit, how many
-  lifts have been logged, and the latest bodyweight with its seven-day average
-  ("None yet" until there is one). On a phone the four sit two by two.
+- **Four figures in one strip.** Workouts this month, records this month, how
+  many exercises have been logged, and the newest bodyweight with its seven-day
+  average. This week and the streak are on the left, so they aren't said twice
+  (pick 102). On a phone the four sit two by two.
 - **A chart of one lift.** Its heading names the lift and what the line shows.
   One-rep max and Heaviest switch the line between the lift's best estimated
   one-rep max and the heaviest weight actually lifted, for each day it was
@@ -25,7 +25,7 @@ in the row with the tabs, as on every view. Under them, four cards:
   chart shows the lift trained most recently. A lift logged only once shows a
   dashed box: "Log this lift twice to see a line."
 - **Records.** One row per lift: last trained, sessions, heaviest and best
-  one-rep max, in small capital headings that sort when pressed. Columns step
+  one-rep max, with headings that sort when clicked. Columns step
   back as the panel narrows. Clicking a lift puts it on the chart, outlines
   its row, opens it on the right, and sets `?open=<lift>` in the address. A
   record notice in the bell opens the same address. Tyler's drawing headed the
@@ -45,8 +45,12 @@ in the row with the tabs, as on every view. Under them, four cards:
   a table rather than a chart because there are fourteen muscles and no set
   of colours tells fourteen apart.
 
-There is no search box: Tyler's drawing has none, and a person tracks a
-handful of lifts.
+## Search and how far back
+
+Both are in the middle header (1 Jan 2027). Search finds records by exercise.
+3 months, 6 months or All goes for every chart, and for the typical week in Sets
+per muscle. A click on a chart's dot opens its workout, and a click on a muscle
+lists the exercises behind its number. A card with nothing to show is one line.
 
 ## The missing muscle warning
 
@@ -66,19 +70,10 @@ of the week won't cover it".
 
 ## The right panel
 
-- **The header** holds the lift's name, "1 session · last trained Sun, Oct 18"
-  after it, and an × that closes it. Arriving on Progress with nothing open
-  opens the first lift in Records. With none open, the header says Lift, then
-  an icon and one line saying what to click, and Bodyweight stays under it.
-- **Records:** heaviest lifted, best one-rep max, most reps and at what
-  weight, and last trained, as four figures two by two, with a line under
-  them saying what the one-rep max means.
-- **Bodyweight:** the dots and the seven-day line, the target line and the
-  pace to it, and the last ten weigh-ins. A weigh-in is added from New
-  weigh-in in the middle header. See `weigh-ins.md` and
-  `measurements-and-target.md`.
-- **Measurements:** the photo days' tape measurements as a line, one at a
-  time (`measurements-and-target.md`).
+- **The exercise** picked in Records: its best numbers as lines in Details, and
+  Open last workout in the footer. Arriving with nothing open opens the first one.
+- **Bodyweight** (`weigh-ins.md`) and **Measurements**
+  (`measurements-and-target.md`) under it.
 
 ## Comparing lifts
 

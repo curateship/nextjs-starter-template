@@ -1,48 +1,50 @@
 import * as React from "react"
 
+import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { HoldRows, holdMark } from "@/components/fitness/hold-rows"
+import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
-import { TableSortButton } from "@/components/ui/table"
+import { TableCell } from "@/components/ui/table"
 import type { LiftRecord } from "@/lib/api/fitness/progress"
 import { countWords, hardestReached } from "@/lib/fitness/calisthenics"
 import { formatDay } from "@/lib/fitness/dates"
 import { formatWeight, type WeightUnit } from "@/lib/fitness/weights"
 import type { useSelection } from "@/lib/hooks/use-selection"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
-import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
+import { sortRows, useTableSort } from "@/lib/hooks/use-table-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 type Column = "name" | "lastDay" | "sessions" | "heaviestKg" | "oneRepMaxKg" | "mostReps"
 
-const NUMBER_COLUMNS = new Set<Column>(["sessions", "heaviestKg", "oneRepMaxKg", "lastDay", "mostReps"])
-
 /** The most lifts one chart compares, so each still has a colour of its own. */
 const MOST_COMPARED = 4
 
-const TOO_MANY = `Compare at most ${MOST_COMPARED} lifts at once, so each keeps a colour of its own.`
+const TOO_MANY = `Compare at most ${MOST_COMPARED} exercises at once, so each keeps a colour of its own.`
 
 /** Explains the one-rep max wherever it is shown. */
 export const ONE_REP_MAX_HINT = "The heaviest you could likely lift once, worked out from your sets."
 
-/** Small capitals over a column, as Tyler drew the Progress tables on 18 Oct 2026. */
-const HEAD = "text-xs font-medium tracking-wide text-muted-foreground uppercase"
+const AT = { lastDay: "hidden md:hidden @xl:table-cell", sessions: "hidden md:hidden @3xl:table-cell", heaviest: "hidden md:hidden @lg:table-cell" }
 
-/**
- * The picked lift's row wears a dark outline with round ends. A table row
- * can't hold a border of its own, so each cell draws its part of it.
- */
-const PICKED =
-  "shadow-[inset_0_1.5px_0_0_var(--foreground),inset_0_-1.5px_0_0_var(--foreground)] first:rounded-l-lg first:shadow-[inset_1.5px_1.5px_0_0_var(--foreground),inset_0_-1.5px_0_0_var(--foreground)] last:rounded-r-lg last:shadow-[inset_-1.5px_1.5px_0_0_var(--foreground),inset_0_-1.5px_0_0_var(--foreground)]"
+/** A Calisthenics program counts no weight, so its rows have the most in a set in place of the weights. */
+const columnsFor = (counted: boolean): TableHeaderColumn<Column>[] => [
+  { key: "name", label: "Exercise", column: "main", className: "min-w-40" },
+  { key: "lastDay", label: "Last trained", column: "meta", className: AT.lastDay },
+  { key: "sessions", label: "Sessions", column: "meta", className: AT.sessions },
+  ...(counted
+    ? [{ key: "mostReps" as const, label: "Most in a set", column: "preview" as const, className: "table-cell" }]
+    : [
+        { key: "heaviestKg" as const, label: "Heaviest", column: "preview" as const, className: AT.heaviest },
+        { key: "oneRepMaxKg" as const, label: "Best one-rep max", column: "preview" as const, className: "table-cell" },
+      ]),
+]
 
 /**
  * One row per lift the person has logged, with their best numbers, in the
  * Progress view's Records card. Clicking a lift puts it on the chart and
  * opens it on the right. While comparing, each row has a tick box; ticking
  * two to four draws them together. Columns give way as the panel narrows.
- *
- * A Calisthenics program counts no weight, so its rows show the most reps
- * (or seconds) instead, and mark the hardest version reached in each ladder
+ * A Calisthenics program marks the hardest version reached in each ladder
  * (Tyler, 21 Oct 2026).
  */
 export function RecordsList({
@@ -52,6 +54,7 @@ export function RecordsList({
   selection,
   counted = false,
   onShow,
+  onHold,
 }: {
   records: readonly LiftRecord[]
   unit: WeightUnit
@@ -62,148 +65,77 @@ export function RecordsList({
   /** Set while comparing, and the tick boxes show. */
   selection: ReturnType<typeof useSelection> | null
   onShow: (exerciseId: string) => void
+  /** A right-click or a hold on a lift. */
+  onHold: (at: { id: string; x: number; y: number }) => void
 }) {
-  const { sort, direction, toggleSort } = useTableSort<Column>("lastDay", "desc", (column) =>
-    NUMBER_COLUMNS.has(column) ? "desc" : "asc"
-  )
-
-  const rows = React.useMemo(() => {
-    const flip = direction === "asc" ? 1 : -1
-    return [...records].sort((a, b) => {
-      const left = a[sort]
-      const right = b[sort]
-      const order =
-        typeof left === "number" && typeof right === "number" ? left - right : String(left).localeCompare(String(right))
-      return order * flip || a.name.localeCompare(b.name)
-    })
-  }, [direction, records, sort])
+  const sorting = useTableSort<Column>("lastDay", "desc", (column) => (column === "name" ? "asc" : "desc"))
+  const columns = React.useMemo(() => columnsFor(counted), [counted])
+  const rows = sortRows(records, sorting, {
+    name: (record) => record.name,
+    lastDay: (record) => record.lastDay,
+    sessions: (record) => record.sessions,
+    heaviestKg: (record) => record.heaviestKg,
+    oneRepMaxKg: (record) => record.oneRepMaxKg,
+    mostReps: (record) => record.mostReps,
+  })
   const visibleIds = rows.map((row) => row.exerciseId)
-  const hardest = React.useMemo(() => (counted ? hardestReached(records) : new Set<string>()), [counted, records])
+  const hardest = counted ? hardestReached(records) : new Set<string>()
+  const ticked = selection ? visibleIds.filter((id) => selection.selected.has(id)).length : 0
 
-  function head(column: Column, label: string, className?: string) {
-    return (
-      <th
-        scope="col"
-        className={cn("px-3 py-2.5 text-left font-normal whitespace-nowrap", className)}
-        aria-sort={sort === column ? (direction === "asc" ? "ascending" : "descending") : "none"}
-      >
-        <TableSortButton
-          aria-label={label}
-          active={sort === column}
-          direction={direction}
-          className={HEAD}
-          onClick={() => toggleSort(column)}
-        >
-          {label}
-        </TableSortButton>
-      </th>
-    )
-  }
-
-  if (rows.length === 0) {
-    return <p className="p-4 text-sm text-muted-foreground">Finish a workout and each lift&apos;s best numbers show here.</p>
+  function toggle(id: string) {
+    if (!selection) return
+    if (!selection.selected.has(id) && selection.selected.size >= MOST_COMPARED) return showErrorToast(TOO_MANY)
+    selection.toggle(id)
   }
 
   return (
-    <div className="@container p-2 pt-0">
-      <table className="w-full border-separate border-spacing-0 text-sm">
-        <caption className="sr-only">Each lift&apos;s best numbers</caption>
-        <thead>
-          <tr>
-            {selection ? (
-              <th scope="col" className="w-10 px-3 py-2.5">
-                <Checkbox
-                  aria-label="Select every lift"
-                  checked={selection.selectAllState(visibleIds)}
-                  onCheckedChange={() => {
-                    const ticking = visibleIds.some((id) => !selection.selected.has(id))
-                    if (ticking && visibleIds.length > MOST_COMPARED) {
-                      showErrorToast(TOO_MANY)
-                      return
-                    }
+    <div className="@container">
+      <HoldRows onHold={onHold}>
+        <CrmTable
+          name="fitness-records"
+          columns={columns}
+          sort={sorting.sort}
+          direction={sorting.direction}
+          onSort={sorting.toggleSort}
+          usualSort={sorting.usualSort}
+          onSortReset={sorting.resetSort}
+          actions={false}
+          select={
+            selection
+              ? {
+                  noun: "exercises",
+                  checked: ticked === 0 ? false : ticked === visibleIds.length ? true : "indeterminate",
+                  onToggle: () => {
+                    if (ticked < visibleIds.length && visibleIds.length > MOST_COMPARED) return showErrorToast(TOO_MANY)
                     selection.toggleVisible(visibleIds)
-                  }}
-                />
-              </th>
-            ) : null}
-            {head("name", "Lift", "w-full")}
-            {head("lastDay", "Last trained", "hidden @md:table-cell")}
-            {head("sessions", "Sessions", "hidden @2xl:table-cell")}
-            {counted ? (
-              head("mostReps", "Most in a set")
-            ) : (
-              <>
-                {head("heaviestKg", "Heaviest", "hidden @lg:table-cell")}
-                {head("oneRepMaxKg", "Best one-rep max")}
-              </>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((record) => {
-            const picked = record.exerciseId === shownId
-            const cell = cn("px-3 py-3", picked ? cn("bg-background", PICKED) : "group-hover/row:bg-background/60")
-            return (
-              <tr
-                key={record.exerciseId}
-                className="group/row cursor-pointer"
-                aria-current={picked ? "true" : undefined}
-                onClick={() => onShow(record.exerciseId)}
-                {...SHOWS_RECORD}
-              >
-                {selection ? (
-                  <td className={cell}>
-                    <Checkbox
-                      aria-label={`Select ${record.name}`}
-                      checked={selection.selected.has(record.exerciseId)}
-                      onCheckedChange={() => {
-                        if (!selection.selected.has(record.exerciseId) && selection.selected.size >= MOST_COMPARED) {
-                          showErrorToast(TOO_MANY)
-                          return
-                        }
-                        selection.toggle(record.exerciseId)
-                      }}
-                      onClick={(event) => event.stopPropagation()}
-                    />
-                  </td>
-                ) : null}
-                <td className={cn(cell, "w-full max-w-0")}>
-                  <button
-                    type="button"
-                    className="block max-w-full truncate text-left font-medium hover:underline focus-visible:underline focus-visible:outline-none"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      onShow(record.exerciseId)
-                    }}
-                    {...SHOWS_RECORD}
-                  >
-                    {record.name}
-                  </button>
-                  {hardest.has(record.exerciseId) ? (
-                    <Badge variant="secondary" className="mt-1">
-                      Hardest so far
-                    </Badge>
-                  ) : null}
-                </td>
-                <td className={cn(cell, "hidden whitespace-nowrap text-muted-foreground @md:table-cell")}>{formatDay(record.lastDay)}</td>
-                <td className={cn(cell, "hidden text-muted-foreground tabular-nums @2xl:table-cell")}>{record.sessions}</td>
-                {counted ? (
-                  <td className={cn(cell, "font-medium whitespace-nowrap tabular-nums")}>
-                    {countWords(record.mostReps, record.measure)}
-                  </td>
-                ) : (
-                  <>
-                    <td className={cn(cell, "hidden font-medium whitespace-nowrap tabular-nums @lg:table-cell")}>
-                      {formatWeight(record.heaviestKg, unit)}
-                    </td>
-                    <td className={cn(cell, "font-medium whitespace-nowrap tabular-nums")}>{formatWeight(record.oneRepMaxKg, unit)}</td>
-                  </>
-                )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                  },
+                }
+              : null
+          }
+        >
+          {rows.map((record) => (
+            <CrmTableRow
+              key={record.exerciseId}
+              open={record.exerciseId === shownId}
+              label={record.name}
+              tick={selection ? { shown: true, ticked: selection.selected.has(record.exerciseId), onToggle: () => toggle(record.exerciseId) } : null}
+              onOpen={() => onShow(record.exerciseId)}
+              onRightClick={(x, y) => onHold({ id: record.exerciseId, x, y })}
+            >
+              <MainCell name={record.name}>
+                <span {...holdMark(record.exerciseId)}>{hardest.has(record.exerciseId) ? <Badge variant="secondary">Hardest so far</Badge> : null}</span>
+              </MainCell>
+              <TableCell column="mutedMeta" className={AT.lastDay}>{formatDay(record.lastDay)}</TableCell>
+              <TableCell column="mutedMeta" className={cn(AT.sessions, "tabular-nums")}>{record.sessions}</TableCell>
+              {/* One cell for every column, so the table can hide and move them. */}
+              {counted ? null : <TableCell column="preview" className={cn(AT.heaviest, "tabular-nums")}>{formatWeight(record.heaviestKg, unit)}</TableCell>}
+              <TableCell column="preview" className="table-cell tabular-nums">
+                {counted ? countWords(record.mostReps, record.measure) : formatWeight(record.oneRepMaxKg, unit)}
+              </TableCell>
+            </CrmTableRow>
+          ))}
+        </CrmTable>
+      </HoldRows>
     </div>
   )
 }

@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { ProgramDashboard } from "@/components/fitness/dashboard/program-dashboard"
-import { routeErrorComponent } from "@/components/shell/route-error"
-import { getFitnessErrorMessage } from "@/lib/fitness/errors"
+import { ProgramRouteError } from "@/components/fitness/dashboard/program-route-error"
 import { pageTitleHead } from "@/lib/fitness/page-title"
 import { loadProgramPage } from "@/lib/fitness/program-page"
-import { readProgramSearch } from "@/lib/fitness/program-search"
+import { PROGRAM_VIEW_LABELS, programView, readProgramSearch } from "@/lib/fitness/program-search"
 
 /**
  * One program's three-panel dashboard. Picking a weekday or an item doesn't
@@ -13,11 +12,18 @@ import { readProgramSearch } from "@/lib/fitness/program-search"
  */
 export const Route = createFileRoute("/_authenticated/programs_/$programId")({
   validateSearch: readProgramSearch,
-  loaderDeps: ({ search }) => ({ view: search.view ?? "day", workout: search.workout }),
+  loaderDeps: ({ search }) => ({ view: programView(search), workout: search.workout }),
   loader: ({ params, deps }) => loadProgramPage({ programId: params.programId, ...deps }),
-  head: ({ loaderData, matches }) => pageTitleHead(loaderData?.program.name ?? "Program", matches),
+  // "Photos · Summer strength", so two browser tabs on one program read apart.
+  head: ({ loaderData, matches }) =>
+    pageTitleHead(
+      loaderData
+        ? `${loaderData.workout ? loaderData.workout.workout.name : PROGRAM_VIEW_LABELS[loaderData.viewData.view]} · ${loaderData.program.name}`
+        : "Program",
+      matches
+    ),
   component: ProgramRoute,
-  errorComponent: routeErrorComponent(getFitnessErrorMessage),
+  errorComponent: ProgramRouteError,
 })
 
 function ProgramRoute() {

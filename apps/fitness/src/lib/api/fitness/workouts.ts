@@ -3,22 +3,26 @@ import { z } from "zod"
 
 import { userGet, userPost } from "@/server/guards"
 import { liftNotesFor, loadCoachNotes } from "@/server/fitness/coach-notes"
-import { preferencesFor } from "@/server/fitness/profile"
+import { loadRecordTimeline } from "@/server/fitness/progress"
+import { screenPreferencesFor } from "@/server/fitness/profile"
 import {
   addExerciseToWorkout,
   addSet,
-  deleteWorkout,
+  discardWorkout as discard,
   finishWorkout,
   loadHistory,
   loadWorkout,
+  logPastWorkout,
+  markDayDone,
   removeExerciseFromWorkout,
   removeSet,
   saveSet,
   saveWorkoutNotes,
   startWorkout,
   swapExercise,
+  type FinishSummary,
 } from "@/server/fitness/workouts"
-import { listExercises, swapsFor } from "@/server/fitness/exercises"
+import { listExercises } from "@/server/fitness/exercises"
 import { loadBaseline } from "@/server/fitness/week"
 import { programFor } from "@/server/fitness/access"
 
@@ -32,6 +36,31 @@ export type {
 } from "@/server/fitness/workouts"
 
 const id = z.string().min(1).max(36)
+
+/** Workouts logged after the fact: a forgotten one on a past date, or a planned day done as written. */
+const logFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(
+    z.discriminatedUnion("action", [
+      z.object({
+        action: z.literal("past"),
+        programId: id,
+        day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        dayId: id.nullable().optional(),
+        name: z.string().max(80).optional(),
+      }),
+      z.object({ action: z.literal("dayDone"), dayId: id }),
+    ])
+  )
+  .handler(async ({ data, context }): Promise<{ id: string; summary: FinishSummary | null }> => {
+    if (data.action === "past") return { ...(await logPastWorkout(context.user.id, data.programId, data)), summary: null }
+    const summary = await markDayDone(context.user.id, data.dayId)
+    return { id: summary.workoutId, summary }
+  })
+
+export function logWorkout(data: Parameters<typeof logFn>[0]["data"]) {
+  return logFn({ data })
+}
 
 const startFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -59,7 +88,7 @@ const loadFn = createServerFn({ method: "GET" })
   .inputValidator(z.object({ workoutId: id }))
   .handler(async ({ data, context }) => {
     const workout = await loadWorkout(context.user.id, data.workoutId)
-    const program = workout.programId ? await programFor(context.user.id, workout.programId) : null
+    const program = workout.programId ? await programFor(context.user.id, workout.programId, undefined, { evenInBin: true }) : null
     return {
       workout,
       /** False for a coach reading a client's workout: only the person logs or changes it. */
@@ -73,7 +102,7 @@ const loadFn = createServerFn({ method: "GET" })
         workout.exercises.map((exercise) => exercise.exerciseId),
         workout.id
       ),
-      preferences: await preferencesFor(workout.userId),
+      preferences: await screenPreferencesFor(context.user.id, workout.userId),
       exercises: await listExercises(workout.userId, undefined, program?.routineType),
       equipment: program ? (await loadBaseline(program.id)).equipment : [],
     }
@@ -142,15 +171,6 @@ export function changeWorkoutExercise(data: Parameters<typeof exerciseFn>[0]["da
   return exerciseFn({ data })
 }
 
-const swapsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
-  .inputValidator(z.object({ exerciseId: id, equipment: z.array(z.string().max(40)).max(20) }))
-  .handler(async ({ data, context }) => swapsFor(context.user.id, data.exerciseId, data.equipment))
-
-export function loadSwaps(exerciseId: string, equipment: string[]) {
-  return swapsFn({ data: { exerciseId, equipment } })
-}
-
 const finishFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(
@@ -178,13 +198,14 @@ export function saveWorkoutDetails(data: Parameters<typeof notesFn>[0]["data"]) 
   return notesFn({ data })
 }
 
-const deleteFn = createServerFn({ method: "POST" })
+const discardFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ workoutId: id }))
-  .handler(async ({ data, context }) => deleteWorkout(context.user.id, data.workoutId))
+  .handler(async ({ data, context }) => discard(context.user.id, data.workoutId))
 
-export function removeWorkout(workoutId: string) {
-  return deleteFn({ data: { workoutId } })
+/** Throws away a started workout with nothing ticked. Any other goes through the Bin. */
+export function discardWorkout(workoutId: string) {
+  return discardFn({ data: { workoutId } })
 }
 
 const historyFn = createServerFn({ method: "GET" })
@@ -195,7 +216,9 @@ const historyFn = createServerFn({ method: "GET" })
     return {
       personId,
       rows: await loadHistory(context.user.id, personId),
-      preferences: await preferencesFor(personId),
+      /** Every record broken, each with the workout it was broken in. */
+      records: await loadRecordTimeline(context.user.id, personId, undefined, { limit: Infinity }),
+      preferences: await screenPreferencesFor(context.user.id, personId),
       exercises: await listExercises(personId),
     }
   })

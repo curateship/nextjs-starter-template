@@ -13,3 +13,6 @@ export const PROGRAM_PANEL_LAYOUT_KEY = "fitness-program-horizontal-2"
 export function programPlaceKey(programId: string) {
   return `fitness-program-place:${programId}`
 }
+
+/** The Programs dashboard's place and its panels' widths. */
+export const PROGRAMS_PLACE_KEY = "fitness-programs-place"

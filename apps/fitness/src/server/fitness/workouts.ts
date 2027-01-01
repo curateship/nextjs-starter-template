@@ -1,22 +1,25 @@
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, lt, max, ne, not } from "drizzle-orm"
+import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, max, ne, not, sql } from "drizzle-orm"
 
-import type { Day } from "@/lib/fitness/dates"
+import { addDays, weekOrder, weekStart, type Day } from "@/lib/fitness/dates"
 import { FITNESS_ERRORS } from "@/lib/fitness/errors"
 import { warmUpSets } from "@/lib/fitness/plates"
 import { defaultRange, measureOf, nextCalisthenics, type SetMeasure } from "@/lib/fitness/calisthenics"
 import { harderVersionOf } from "@/lib/fitness/exercise-catalog"
 import { DEFAULT_PROGRESSION, nextWeight } from "@/lib/fitness/progress"
 import { isLightWeek } from "@/lib/fitness/schedule"
-import { estimateOneRepMax, formatWeight, roundToStep } from "@/lib/fitness/weights"
+import { lightWeight } from "@/lib/fitness/light-week"
+import { estimateOneRepMax, formatWeight } from "@/lib/fitness/weights"
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
 import { canReachPerson, programFor, type FitnessDb } from "@/server/fitness/access"
-import { todayFor } from "@/server/fitness/calendar"
+import { extraName, insertDate, todayFor } from "@/server/fitness/calendar"
 import { builtInBySlug, exerciseFor, exerciseForRoutine, exercisesById } from "@/server/fitness/exercises"
+import { keptPhotoDay, keptProgram, keptWorkout } from "@/server/fitness/kept"
 import { sendFitnessNotice } from "@/server/fitness/notices"
 import { preferencesFor } from "@/server/fitness/profile"
 import { loadCalisthenicsSettings, settleDayOrder } from "@/server/fitness/week"
 import {
+  fitnessCoachNotes,
   fitnessBaselines,
   fitnessPhotoSessions,
   fitnessWeekDays,
@@ -86,7 +89,7 @@ async function latestBodyweight(userId: string, database: FitnessDb = db): Promi
   const [photo] = await database
     .select({ weightKg: fitnessPhotoSessions.bodyweightKg, day: fitnessPhotoSessions.day })
     .from(fitnessPhotoSessions)
-    .where(and(eq(fitnessPhotoSessions.userId, userId), isNotNull(fitnessPhotoSessions.bodyweightKg)))
+    .where(and(eq(fitnessPhotoSessions.userId, userId), keptPhotoDay, isNotNull(fitnessPhotoSessions.bodyweightKg)))
     .orderBy(desc(fitnessPhotoSessions.day))
     .limit(1)
   const dated = [weighIn, photo].filter((entry): entry is { weightKg: number; day: string } =>
@@ -98,7 +101,7 @@ async function latestBodyweight(userId: string, database: FitnessDb = db): Promi
     .select({ weightKg: fitnessBaselines.bodyweightKg })
     .from(fitnessBaselines)
     .innerJoin(fitnessPrograms, eq(fitnessPrograms.id, fitnessBaselines.programId))
-    .where(and(eq(fitnessPrograms.userId, userId), isNotNull(fitnessBaselines.bodyweightKg)))
+    .where(and(eq(fitnessPrograms.userId, userId), keptProgram, isNotNull(fitnessBaselines.bodyweightKg)))
     .orderBy(desc(fitnessPrograms.isActive), desc(fitnessBaselines.updatedAt))
     .limit(1)
   return baseline?.weightKg ?? null
@@ -115,7 +118,7 @@ async function workoutFor(
   database: FitnessDb,
   { forChange = false }: { forChange?: boolean } = {}
 ) {
-  const [workout] = await database.select().from(fitnessWorkouts).where(eq(fitnessWorkouts.id, workoutId)).limit(1)
+  const [workout] = await database.select().from(fitnessWorkouts).where(and(eq(fitnessWorkouts.id, workoutId), keptWorkout)).limit(1)
   if (!workout || !(await canReachPerson(actorId, workout.userId, database))) {
     throw new Error(FITNESS_ERRORS.workoutNotFound)
   }
@@ -153,7 +156,8 @@ function setsForDayExercise(
     barKg: number
     platesKg: number[]
     stepKg: number
-    lightShare: number | null
+    /** A light week's share of the usual weight, or null in any other week. */
+    lightPercent: number | null
     bodyweightKg: number | null
   }
 ): NewSet[] {
@@ -161,8 +165,8 @@ function setsForDayExercise(
   const calisthenics = exercise.routineType === "calisthenics"
   const weight = calisthenics
     ? 0
-    : options.lightShare !== null && !exercise.isBodyweight
-      ? roundToStep(plan.weightKg * options.lightShare, options.stepKg)
+    : options.lightPercent !== null && !exercise.isBodyweight
+      ? lightWeight(plan.weightKg, options.lightPercent, options.stepKg)
       : plan.weightKg
   const sets: NewSet[] = []
   const base = {
@@ -259,8 +263,11 @@ export async function startWorkout(
       requireOwnProgram(actorId, await programFor(actorId, row.programId, database))
       return { id: row.workoutId }
     }
-    // Its weekday became a rest day after the date was laid out.
-    if (!row.dayId) throw new Error(FITNESS_ERRORS.scheduledNotFound)
+    if (!row.dayId) {
+      if (row.extra) return startEmptyExtra(actorId, row, database)
+      // Its weekday became a rest day after the date was laid out.
+      throw new Error(FITNESS_ERRORS.scheduledNotFound)
+    }
     dayId = row.dayId
   } else {
     dayId = input.dayId
@@ -314,7 +321,7 @@ export async function startWorkout(
       barKg: profile.barKg,
       platesKg: profile.platesKg,
       stepKg: profile.stepKg,
-        lightShare: lightWeek && strength ? strength.lightWeekPercent / 100 : null,
+        lightPercent: lightWeek && strength ? strength.lightWeekPercent : null,
         bodyweightKg,
       }
     )
@@ -330,9 +337,39 @@ export async function startWorkout(
   return { id }
 }
 
+/** An extra with a name and no weekday behind it starts empty, on its own date. */
+async function startEmptyExtra(actorId: string, row: typeof fitnessScheduledWorkouts.$inferSelect, database: FitnessDb) {
+  const program = await programFor(actorId, row.programId, database, { forChange: true })
+  requireOwnProgram(actorId, program)
+  const today = await todayFor(program.userId, database)
+  const id = uuid()
+  await database.insert(fitnessWorkouts).values({
+    id,
+    userId: program.userId,
+    programId: program.id,
+    dayId: null,
+    scheduledId: row.id,
+    name: row.name ?? "Workout",
+    day: row.day <= today ? row.day : today,
+    source: "empty",
+    lightWeek: false,
+    startedAt: now(),
+    finishedAt: null,
+    effort: null,
+    note: "",
+    importKey: null,
+  })
+  await database
+    .update(fitnessScheduledWorkouts)
+    .set({ workoutId: id, skippedAt: null })
+    .where(eq(fitnessScheduledWorkouts.id, row.id))
+  return { id }
+}
+
 /** A new workout with an old one's lifts, and last time's weights and reps as the targets. */
 async function repeatWorkout(actorId: string, workoutId: string, database: FitnessDb) {
   const old = await workoutFor(actorId, workoutId, database, { forChange: true })
+  if (old.programId) await programFor(actorId, old.programId, database)
   const today = await todayFor(old.userId, database)
   const bodyweightKg = await latestBodyweight(old.userId, database)
   const oldSets = await database
@@ -400,6 +437,31 @@ export async function lastTimesFor(userId: string, exerciseIds: string[], databa
   return result
 }
 
+/**
+ * The working sets ticked this week, Monday to Sunday, for each exercise of
+ * the program's week, for "0/4 sets" on Board, List and Day.
+ */
+export async function setsDoneThisWeek(programId: string, today: Day, database: FitnessDb = db) {
+  const monday = weekStart(today)
+  const rows = await database
+    .select({ id: fitnessWorkoutSets.dayExerciseId, done: count() })
+    .from(fitnessWorkoutSets)
+    .innerJoin(fitnessWorkouts, eq(fitnessWorkouts.id, fitnessWorkoutSets.workoutId))
+    .where(
+      and(
+        eq(fitnessWorkouts.programId, programId),
+        keptWorkout,
+        gte(fitnessWorkouts.day, monday),
+        lte(fitnessWorkouts.day, addDays(monday, 6)),
+        isNotNull(fitnessWorkoutSets.dayExerciseId),
+        eq(fitnessWorkoutSets.kind, "working"),
+        eq(fitnessWorkoutSets.done, true)
+      )
+    )
+    .groupBy(fitnessWorkoutSets.dayExerciseId)
+  return Object.fromEntries(rows.map((row) => [row.id!, row.done])) as Record<string, number>
+}
+
 /** Last finished session's working sets for each of these lifts, leaving out one workout. */
 async function lastSessions(
   userId: string,
@@ -416,6 +478,7 @@ async function lastSessions(
       .where(
         and(
           eq(fitnessWorkouts.userId, userId),
+          keptWorkout,
           isNotNull(fitnessWorkouts.finishedAt),
           ne(fitnessWorkouts.id, excludeWorkoutId),
           eq(fitnessWorkoutSets.exerciseId, exerciseId),
@@ -735,6 +798,7 @@ async function recordsIn(workout: WorkoutRow, database: FitnessDb): Promise<Pers
       .where(
         and(
           eq(fitnessWorkouts.userId, workout.userId),
+          keptWorkout,
           isNotNull(fitnessWorkouts.finishedAt),
           ne(fitnessWorkouts.id, workout.id),
           eq(fitnessWorkoutSets.exerciseId, exerciseId),
@@ -1028,6 +1092,80 @@ export async function finishWorkout(
   }
 }
 
+/**
+ * Logs a workout the person forgot, on a past date with nothing on it: one of
+ * the program's workouts with its exercises filled in, or an empty one. Its
+ * source is "empty", so it counts for records, charts and the streak and never
+ * moves next time's weights (Tyler, 1 Jan 2027, pick 72).
+ */
+export async function logPastWorkout(
+  actorId: string,
+  programId: string,
+  input: { day: Day; dayId?: string | null; name?: string },
+  database: FitnessDb = db
+): Promise<{ id: string }> {
+  const program = await programFor(actorId, programId, database, { forChange: true })
+  requireOwnProgram(actorId, program)
+  if (input.day >= (await todayFor(program.userId, database))) throw new Error(FITNESS_ERRORS.dateNotPast)
+  return database.transaction(async (tx) => {
+    const name = await extraName(programId, input, tx)
+    const date = await insertDate({ programId, day: input.day, dayId: input.dayId ?? null, name, logged: true }, tx)
+    const started = await startWorkout(actorId, { from: "scheduled", scheduledId: date.id }, tx)
+    await tx.update(fitnessWorkouts).set({ source: "empty" }).where(eq(fitnessWorkouts.id, started.id))
+    return started
+  })
+}
+
+/**
+ * Logs today's workout, or an earlier one this week, exactly as it was
+ * planned: every set done at its target. The weight rules run as after any
+ * workout. Refused when the day has no exercises, is done already, or has a
+ * workout open, whose own sets are never ticked for the person.
+ */
+export async function markDayDone(actorId: string, dayId: string, database: FitnessDb = db): Promise<FinishSummary> {
+  const [weekDay] = await database.select().from(fitnessWeekDays).where(eq(fitnessWeekDays.id, dayId)).limit(1)
+  if (!weekDay) throw new Error(FITNESS_ERRORS.weekDayNotFound)
+  const program = await programFor(actorId, weekDay.programId, database, { forChange: true })
+  requireOwnProgram(actorId, program)
+  const today = await todayFor(program.userId, database)
+  const monday = weekStart(today)
+  return database.transaction(async (tx) => {
+    // Held until the workout is in, so a second click finds the day done.
+    const thisWeek = await tx
+      .select()
+      .from(fitnessScheduledWorkouts)
+      .where(
+        and(
+          eq(fitnessScheduledWorkouts.programId, program.id),
+          eq(fitnessScheduledWorkouts.dayId, dayId),
+          eq(fitnessScheduledWorkouts.extra, false),
+          gte(fitnessScheduledWorkouts.day, monday),
+          lte(fitnessScheduledWorkouts.day, addDays(monday, 6))
+        )
+      )
+      .orderBy(asc(fitnessScheduledWorkouts.day))
+      .for("update")
+    // A workout moved here from another week can put two of its dates in this
+    // one, so the first still to do is meant, not the first there is.
+    const date = thisWeek.find((row) => row.day <= today && row.status !== "done" && !row.workoutId) ?? thisWeek[0]
+    const ownDay = addDays(monday, weekOrder(weekDay.weekday))
+    if ((date?.day ?? ownDay) > today) throw new Error(FITNESS_ERRORS.dayNotYet)
+    if (date?.status === "done") throw new Error(FITNESS_ERRORS.dayAlreadyDone)
+    if (date?.workoutId) throw new Error(FITNESS_ERRORS.finishOpenFirst)
+    // A day added to the week after its weekday went by has no date yet.
+    const scheduledId =
+      date?.id ?? (await insertDate({ programId: program.id, day: ownDay, dayId, name: weekDay.name, logged: true }, tx)).id
+    const { id } = await startWorkout(actorId, { from: "scheduled", scheduledId }, tx)
+    const ticked = await tx
+      .update(fitnessWorkoutSets)
+      .set({ done: true, reps: sql`${fitnessWorkoutSets.targetReps}`, updatedAt: now() })
+      .where(eq(fitnessWorkoutSets.workoutId, id))
+      .returning({ id: fitnessWorkoutSets.id })
+    if (ticked.length === 0) throw new Error(FITNESS_ERRORS.dayEmpty)
+    return finishWorkout(actorId, id, { effort: null, note: "" }, tx)
+  })
+}
+
 /** Notes and the effort score can change after a workout is finished. */
 export async function saveWorkoutNotes(
   actorId: string,
@@ -1046,16 +1184,36 @@ export async function saveWorkoutNotes(
     .where(eq(fitnessWorkouts.id, workoutId))
 }
 
-/** Deletes a workout. Its calendar day goes back to planned. */
-export async function deleteWorkout(actorId: string, workoutId: string, database: FitnessDb = db) {
-  const workout = await workoutFor(actorId, workoutId, database, { forChange: true })
-  if (workout.scheduledId) {
-    await database
-      .update(fitnessScheduledWorkouts)
-      .set({ status: "planned", workoutId: null })
-      .where(eq(fitnessScheduledWorkouts.id, workout.scheduledId))
-  }
-  await database.delete(fitnessWorkouts).where(eq(fitnessWorkouts.id, workoutId))
+/**
+ * Takes these workouts off their calendar dates, which go back to planned. A
+ * date that logging a forgotten workout made goes with it, or it would read
+ * as missed. Only a date that holds one of these workouts changes.
+ */
+export async function freeDate(workoutIds: string[], database: FitnessDb) {
+  if (workoutIds.length === 0) return
+  const held = inArray(fitnessScheduledWorkouts.workoutId, workoutIds)
+  await database.delete(fitnessScheduledWorkouts).where(and(held, eq(fitnessScheduledWorkouts.logged, true)))
+  await database.update(fitnessScheduledWorkouts).set({ status: "planned", workoutId: null }).where(held)
+}
+
+/**
+ * Throws away a workout that was started and left with nothing done. Its
+ * calendar day goes back to planned. One with a set ticked here is kept and
+ * answers `discarded: false`: that is something to lose, and only the Bin takes it.
+ */
+export async function discardWorkout(actorId: string, workoutId: string, database: FitnessDb = db): Promise<{ discarded: boolean }> {
+  return database.transaction(async (tx) => {
+    const workout = await workoutFor(actorId, workoutId, tx, { forChange: true })
+    const [ticked] = await tx
+      .select({ id: fitnessWorkoutSets.id })
+      .from(fitnessWorkoutSets)
+      .where(and(eq(fitnessWorkoutSets.workoutId, workout.id), eq(fitnessWorkoutSets.done, true)))
+      .limit(1)
+    if (ticked || workout.finishedAt) return { discarded: false }
+    await freeDate([workout.id], tx)
+    await tx.delete(fitnessWorkouts).where(eq(fitnessWorkouts.id, workoutId))
+    return { discarded: true }
+  })
 }
 
 export type HistoryRow = {
@@ -1072,6 +1230,8 @@ export type HistoryRow = {
   effort: number | null
   note: string
   exerciseNames: string[]
+  /** A coach's note is on it or one of its lifts. A coach reading knows only of their own. */
+  coachNote: boolean
 }
 
 /** Every workout with at least one ticked set, newest first, unfinished ones included. */
@@ -1085,7 +1245,7 @@ export async function loadHistory(
   const workouts = await database
     .select()
     .from(fitnessWorkouts)
-    .where(eq(fitnessWorkouts.userId, personId))
+    .where(and(eq(fitnessWorkouts.userId, personId), keptWorkout))
     .orderBy(desc(fitnessWorkouts.day), desc(fitnessWorkouts.startedAt))
     .limit(limit)
   if (workouts.length === 0) return []
@@ -1095,6 +1255,16 @@ export async function loadHistory(
     .where(inArray(fitnessWorkoutSets.workoutId, workouts.map((workout) => workout.id)))
     .orderBy(asc(fitnessWorkoutSets.exercisePosition))
   const names = await exercisesById(sets.map((set) => set.exerciseId), database)
+  const noted = await database
+    .selectDistinct({ id: fitnessCoachNotes.workoutId })
+    .from(fitnessCoachNotes)
+    .where(
+      and(
+        inArray(fitnessCoachNotes.workoutId, workouts.map((workout) => workout.id)),
+        actorId === personId ? undefined : eq(fitnessCoachNotes.coachUserId, actorId)
+      )
+    )
+  const withNote = new Set(noted.map((row) => row.id))
   // History is what was done: a workout with no set ticked is left out. One
   // still open is offered as "Pick up" instead.
   const ticked = new Set(sets.filter((set) => set.done).map((set) => set.workoutId))
@@ -1116,6 +1286,7 @@ export async function loadHistory(
       effort: workout.effort,
       note: workout.note,
       exerciseNames: [...new Set(mine.map((set) => names.get(set.exerciseId)?.name ?? "Exercise"))],
+      coachNote: withNote.has(workout.id),
     }
   })
 }
@@ -1139,7 +1310,9 @@ export async function openWorkout(userId: string, database: FitnessDb = db) {
   const [row] = await database
     .select({ id: fitnessWorkouts.id, name: fitnessWorkouts.name, day: fitnessWorkouts.day, programId: fitnessWorkouts.programId })
     .from(fitnessWorkouts)
-    .where(and(eq(fitnessWorkouts.userId, userId), isNull(fitnessWorkouts.finishedAt), hasTickedSet(database)))
+    .leftJoin(fitnessPrograms, eq(fitnessPrograms.id, fitnessWorkouts.programId))
+    // One in a binned program has no page to open on until the program is put back.
+    .where(and(eq(fitnessWorkouts.userId, userId), isNull(fitnessWorkouts.finishedAt), keptWorkout, keptProgram, hasTickedSet(database)))
     .orderBy(desc(fitnessWorkouts.startedAt))
     .limit(1)
   return row ?? null
@@ -1162,15 +1335,15 @@ export async function discardUntouchedWorkouts(userId: string, database: Fitness
       and(
         eq(fitnessWorkouts.userId, userId),
         isNull(fitnessWorkouts.finishedAt),
+        keptWorkout,
         lt(fitnessWorkouts.startedAt, before),
         not(hasTickedSet(database))
       )
     )
     .returning({ id: fitnessWorkouts.id })
-  if (gone.length === 0) return 0
-  await database
-    .update(fitnessScheduledWorkouts)
-    .set({ workoutId: null })
-    .where(inArray(fitnessScheduledWorkouts.workoutId, gone.map((row) => row.id)))
+  await freeDate(
+    gone.map((row) => row.id),
+    database
+  )
   return gone.length
 }

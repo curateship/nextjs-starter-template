@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { ROUTINE_TYPE_IDS, type RoutineTypeId } from "@/lib/fitness/routine-types"
 import { userGet, userPost } from "@/server/guards"
-import { preferencesFor } from "@/server/fitness/profile"
+import { screenPreferencesFor } from "@/server/fitness/profile"
 import {
   deleteWeighIn,
   loadLiftHistory,
@@ -36,13 +36,13 @@ const pageFn = createServerFn({ method: "GET" })
     return {
       personId,
       records: await loadRecords(context.user.id, personId),
-      weeklySets: await loadWeeklySets(context.user.id, personId, 8),
+      weeklySets: await loadWeeklySets(context.user.id, personId, "all"),
       weighIns: await loadWeighIns(context.user.id, personId),
       targetWeightKg: await loadTargetWeight(context.user.id, personId),
       measurements: await loadMeasurements(context.user.id, personId),
       timeline: await loadRecordTimeline(context.user.id, personId, undefined, { routineType: data.routineType }),
       weeklyGoal: await loadWeeklyGoal(personId),
-      preferences: await preferencesFor(personId),
+      preferences: await screenPreferencesFor(context.user.id, personId),
     }
   })
 

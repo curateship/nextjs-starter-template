@@ -11,7 +11,7 @@ import { createProgram } from "@/server/fitness/programs"
 import {
   addExerciseToWorkout,
   addSet,
-  deleteWorkout,
+  discardWorkout,
   finishWorkout,
   loadHistory,
   loadWorkout,
@@ -22,6 +22,7 @@ import {
   swapExercise,
 } from "@/server/fitness/workouts"
 import type { CustomShellUser } from "@/server/schema"
+import { moveToBin } from "@/server/fitness/bin"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 
 /*
@@ -78,7 +79,7 @@ describe("a coach reading a client's workouts", () => {
     ).rejects.toThrow(refused)
     await expect(saveWorkoutNotes(coach.id, workoutId, { note: "Coach was here" }, database)).rejects.toThrow(refused)
     await expect(finishWorkout(coach.id, workoutId, { effort: 7, note: "" }, database)).rejects.toThrow(refused)
-    await expect(deleteWorkout(coach.id, workoutId, database)).rejects.toThrow(refused)
+    await expect(discardWorkout(coach.id, workoutId, database)).rejects.toThrow(refused)
 
     const after = await loadWorkout(anna.id, workoutId, database)
     expect(after.exercises[0].sets[0].done).toBe(false)
@@ -103,7 +104,10 @@ describe("a coach reading a client's workouts", () => {
     await saveSet(anna.id, workout.exercises[0].sets[0].id, { done: true, reps: 5 }, database)
     const summary = await finishWorkout(anna.id, workoutId, { effort: 7, note: "" }, database)
     expect(summary.workoutId).toBe(workoutId)
-    await deleteWorkout(anna.id, workoutId, database)
+    // Trained, so it is kept: only the Bin takes it.
+    expect(await discardWorkout(anna.id, workoutId, database)).toEqual({ discarded: false })
+    expect(await loadHistory(anna.id, anna.id, database)).toHaveLength(1)
+    await moveToBin(anna.id, "workout", [workoutId], database)
     expect(await loadHistory(anna.id, anna.id, database)).toHaveLength(0)
   })
 })

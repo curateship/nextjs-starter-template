@@ -1,7 +1,7 @@
 import type { ProgramViewProps } from "@/components/fitness/dashboard/view-props"
 import type { Exercise } from "@/lib/api/fitness/exercises"
 import type { DayExercise, WeekDay } from "@/lib/api/fitness/programs"
-import { addDays, formatDay, weekOrder, weekStart, type Day } from "@/lib/fitness/dates"
+import { addDays, formatWeekDate, weekOrder, weekStart, type Day } from "@/lib/fitness/dates"
 import { orderByBodyPart, type BodyPartGroup } from "@/lib/fitness/day-order"
 
 export { groupedIds } from "@/lib/fitness/day-order"
@@ -19,7 +19,7 @@ export function dateThisWeek(today: Day, weekday: number): Day {
 
 /** The quiet line under the day's name: "Tue, Oct 20 · 7 exercises · 24 sets", the date being this week's. */
 export function dayLine(page: ProgramViewProps["page"], weekday: number, day: WeekDay | null) {
-  const parts: string[] = [formatDay(dateThisWeek(page.today, weekday))]
+  const parts: string[] = [formatWeekDate(dateThisWeek(page.today, weekday))]
   if (day) {
     const sets = day.exercises.reduce((sum, row) => sum + row.sets, 0)
     parts.push(`${day.exercises.length} ${day.exercises.length === 1 ? "exercise" : "exercises"}`)

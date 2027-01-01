@@ -1,10 +1,11 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
+import { TrendingUpIcon } from "lucide-react"
 
+import { NumberLine } from "@/components/fitness/number-box"
 import { useAutoSave, type ProgramPageData } from "@/components/fitness/program/program-data"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { FieldLabel } from "@/components/ui/field-label"
-import { NumberField } from "@/components/ui/number-field"
 import { Switch } from "@/components/ui/switch"
 import { saveStepUpRules, type CalisthenicsSettings } from "@/lib/api/fitness/programs"
 
@@ -15,7 +16,7 @@ import { saveStepUpRules, type CalisthenicsSettings } from "@/lib/api/fitness/pr
  * itself, and after how many good sessions in a row. Everything saves as it
  * changes.
  */
-export function StepUpRules({ data }: { data: ProgramPageData }) {
+export function StepUpRules({ data, openWhen }: { data: ProgramPageData; openWhen?: boolean }) {
   const router = useRouter()
   const autoSave = useAutoSave()
   const [rules, setRules] = React.useState<CalisthenicsSettings>(data.calisthenics)
@@ -35,7 +36,7 @@ export function StepUpRules({ data }: { data: ProgramPageData }) {
   }
 
   return (
-    <CollapsibleSettingsCard storageId="fitness-program-step-up" title="Step-up rules" size="sm" contentClassName="grid gap-4">
+    <MenuBand form storageId="fitness-program-step-up" icon={<TrendingUpIcon />} title="Step-up rules" openWhen={openWhen}>
       <fieldset disabled={data.program.archived} className="contents">
         <div className="flex items-center gap-3">
           <Switch
@@ -51,18 +52,17 @@ export function StepUpRules({ data }: { data: ProgramPageData }) {
           </FieldLabel>
         </div>
         {rules.autoStepUp ? (
-          <NumberField
+          <NumberLine
             id={`${base}-sessions`}
             label="Good sessions in a row before stepping up"
             hint="1 steps up after the first session with every set at the top of the range."
             value={rules.sessionsToStep}
             min={1}
             max={5}
-            onChange={(sessionsToStep) => save({ sessionsToStep }, "soon")}
-            onCommit={() => save({ sessionsToStep: rules.sessionsToStep }, "now")}
+            onCommit={(sessionsToStep) => save({ sessionsToStep }, "soon")}
           />
         ) : null}
       </fieldset>
-    </CollapsibleSettingsCard>
+    </MenuBand>
   )
 }

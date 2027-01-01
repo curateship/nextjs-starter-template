@@ -1,4 +1,6 @@
 import type { AppServerOptions } from "@/server/app-options"
+import { emptyOldBinsHourly } from "@/server/fitness/bin"
+import { fitnessSavedViewScreens } from "@/server/fitness/board-views"
 import { addFitnessNavigation } from "@/server/fitness/navigation"
 import { runReminderJobs } from "@/server/fitness/reminders"
 
@@ -29,6 +31,9 @@ export const appServerOptions: AppServerOptions = {
       { name: "fitness-navigation", tick: () => addFitnessNavigation() },
       // Workout-day reminders and the nudge the day after a missed workout.
       { name: "fitness-reminders", tick: () => runReminderJobs() },
+      // What has waited 30 days in the Bin goes for good.
+      { name: "fitness-bin", tick: () => emptyOldBinsHourly() },
     ],
   },
+  savedViews: { screens: fitnessSavedViewScreens },
 }

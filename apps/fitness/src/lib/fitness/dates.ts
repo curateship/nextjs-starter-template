@@ -32,6 +32,17 @@ export function weekStart(day: Day): Day {
   return addDays(day, -((weekdayOf(day) + 6) % 7))
 }
 
+/** The day a calendar's picked date shows. */
+export function dayOfDate(date: Date): Day {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+
+/** A day as the date a calendar or a date box shows it with. */
+export function localDate(day: Day): Date {
+  const [year, month, date] = day.split("-").map(Number)
+  return new Date(year, month - 1, date)
+}
+
 /** Today on the lifter's own clock, or the server's when no zone is known. */
 export function todayIn(timeZone?: string | null, now: Date = new Date()): Day {
   try {
@@ -53,10 +64,31 @@ const DAY_LABEL = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 })
 
-/** "Mon, Oct 19". */
-export function formatDay(day: Day): string {
-  return DAY_LABEL.format(toUtc(day))
+const SHORT_LABEL = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" })
+
+/** ", 2026" on a day that isn't in this year (Tyler, 1 Jan 2027, pick 13). */
+function yearTail(day: Day) {
+  const year = day.slice(0, 4)
+  return year === todayIn().slice(0, 4) ? "" : `, ${year}`
 }
+
+/** "Mon, Oct 19", and "Mon, Oct 19, 2026" from any other year. */
+export function formatDay(day: Day): string {
+  return DAY_LABEL.format(toUtc(day)) + yearTail(day)
+}
+
+/** "Mon, Oct 19", for a date in the week on screen, whose year is never in doubt. */
+export const formatWeekDate = (day: Day) => DAY_LABEL.format(toUtc(day))
+
+/** "Oct 19", and "Oct 19, 2026" from any other year. */
+export function formatShortDay(day: Day): string {
+  return SHORT_LABEL.format(toUtc(day)) + yearTail(day)
+}
+
+const MONTH_LABEL = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" })
+
+/** "October 2026", the month a day is in. */
+export const formatMonth = (day: Day) => MONTH_LABEL.format(toUtc(day))
 
 export const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const
 

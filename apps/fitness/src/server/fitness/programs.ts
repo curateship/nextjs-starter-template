@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm"
 
 import { addDays, weekStart } from "@/lib/fitness/dates"
 import { FITNESS_ERRORS } from "@/lib/fitness/errors"
@@ -8,6 +8,7 @@ import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
 import { canReachPerson, programFor, type FitnessDb } from "@/server/fitness/access"
 import { exerciseFor } from "@/server/fitness/exercises"
+import { keptProgram, keptWorkout } from "@/server/fitness/kept"
 import { hasTickedSet } from "@/server/fitness/workouts"
 import { DEFAULT_CALISTHENICS, type BaselineChange } from "@/server/fitness/week"
 import { currentPause, ensureScheduled, rescheduleFromToday, todayFor } from "@/server/fitness/calendar"
@@ -19,6 +20,7 @@ import {
   fitnessPrograms,
   fitnessScheduledWorkouts,
   fitnessStrengthSettings,
+  fitnessWorkoutSets,
   fitnessWorkouts,
 } from "@/server/fitness/schema"
 import { isOwnedImageUrl } from "@/server/media/library"
@@ -35,6 +37,13 @@ export type ProgramSummary = {
   paused: boolean
   builtBy: string | null
   createdAt: string
+  avatarUrl: string | null
+  /** Open to anyone with the link. */
+  shared: boolean
+  /** The public page's address ending, for its owner alone. */
+  shareCode: string | null
+  /** The sample program, which is never the active one. */
+  sample: boolean
 }
 
 /** A person's programs, active one first, archived ones last. */
@@ -47,10 +56,12 @@ export async function listPrograms(
     .select({
       program: fitnessPrograms,
       builtBy: customShellUsers.name,
+      shareSlug: fitnessStrengthSettings.shareSlug,
     })
     .from(fitnessPrograms)
+    .leftJoin(fitnessStrengthSettings, eq(fitnessStrengthSettings.programId, fitnessPrograms.id))
     .leftJoin(customShellUsers, eq(customShellUsers.id, fitnessPrograms.builtByUserId))
-    .where(eq(fitnessPrograms.userId, personId))
+    .where(and(eq(fitnessPrograms.userId, personId), keptProgram))
     .orderBy(desc(fitnessPrograms.isActive), asc(sql`${fitnessPrograms.archivedAt} is not null`), desc(fitnessPrograms.createdAt))
   if (!(await canReachPerson(actorId, personId, database))) throw new Error(FITNESS_ERRORS.notYourClient)
   if (programs.length === 0) return []
@@ -71,20 +82,23 @@ export async function listPrograms(
       scheduledId: fitnessScheduledWorkouts.id,
       programId: fitnessScheduledWorkouts.programId,
       day: fitnessScheduledWorkouts.day,
-      dayName: fitnessWeekDays.name,
+      weekDayName: fitnessWeekDays.name,
+      extraName: fitnessScheduledWorkouts.name,
     })
     .from(fitnessScheduledWorkouts)
-    .innerJoin(fitnessWeekDays, eq(fitnessWeekDays.id, fitnessScheduledWorkouts.dayId))
+    // An extra with a name of its own has no weekday behind it.
+    .leftJoin(fitnessWeekDays, eq(fitnessWeekDays.id, fitnessScheduledWorkouts.dayId))
     .where(
       and(
         inArray(fitnessScheduledWorkouts.programId, ids),
         eq(fitnessScheduledWorkouts.status, "planned"),
+        isNull(fitnessScheduledWorkouts.skippedAt),
         gte(fitnessScheduledWorkouts.day, today)
       )
     )
     .orderBy(asc(fitnessScheduledWorkouts.day))
   const result: ProgramSummary[] = []
-  for (const { program, builtBy } of programs) {
+  for (const { program, builtBy, shareSlug } of programs) {
     const next = upcoming.find((row) => row.programId === program.id)
     result.push({
       id: program.id,
@@ -93,10 +107,14 @@ export async function listPrograms(
       isActive: program.isActive,
       archived: Boolean(program.archivedAt),
       workoutDays: counts.find((row) => row.programId === program.id)?.count ?? 0,
-      nextWorkout: next ? { scheduledId: next.scheduledId, day: next.day, dayName: next.dayName } : null,
+      nextWorkout: next ? { scheduledId: next.scheduledId, day: next.day, dayName: next.weekDayName ?? next.extraName ?? "Workout" } : null,
       paused: Boolean(await currentPause(program.id, today, database)),
       builtBy: program.builtByUserId && program.builtByUserId !== personId ? builtBy : null,
       createdAt: program.createdAt.toISOString(),
+      avatarUrl: program.avatarUrl,
+      shared: Boolean(shareSlug),
+      shareCode: actorId === personId ? shareSlug : null,
+      sample: program.sample,
     })
   }
   return result
@@ -204,6 +222,8 @@ export async function setProgramWeeks(
         and(
           eq(fitnessScheduledWorkouts.programId, programId),
           eq(fitnessScheduledWorkouts.status, "planned"),
+          // An extra was put on its date by hand, so it stays.
+          eq(fitnessScheduledWorkouts.extra, false),
           isNull(fitnessScheduledWorkouts.workoutId),
           gt(fitnessScheduledWorkouts.day, end)
         )
@@ -246,23 +266,21 @@ export async function renameProgram(actorId: string, programId: string, name: st
 }
 
 /**
- * Sets or clears the program's banner and its square picture. A picture must
- * be one the person changing it uploaded, the same rule as a profile photo,
- * so a program never shows an outside address. A field left out is kept.
+ * Sets or clears the program's round picture. It must be one the person
+ * changing it uploaded, the same rule as a profile photo, so a program never
+ * shows an outside address. Its cover is the left page's (`pages.ts`).
  */
-export async function setProgramPictures(
+export async function setProgramPicture(
   actorId: string,
   programId: string,
-  pictures: { bannerUrl?: string | null; avatarUrl?: string | null },
+  avatarUrl: string | null,
   database: FitnessDb = db
 ) {
   await programFor(actorId, programId, database, { forChange: true })
-  for (const url of [pictures.bannerUrl, pictures.avatarUrl]) {
-    if (url && !(await isOwnedImageUrl(actorId, url, database))) throw new Error(FITNESS_ERRORS.pictureNotYours)
-  }
+  if (avatarUrl && !(await isOwnedImageUrl(actorId, avatarUrl, database))) throw new Error(FITNESS_ERRORS.pictureNotYours)
   await database
     .update(fitnessPrograms)
-    .set({ ...pictures, updatedAt: now() })
+    .set({ avatarUrl, updatedAt: now() })
     .where(eq(fitnessPrograms.id, programId))
 }
 
@@ -272,6 +290,7 @@ export async function setProgramPictures(
  */
 export async function setActiveProgram(actorId: string, programId: string, database: FitnessDb = db) {
   const program = await programFor(actorId, programId, database, { forChange: true })
+  if (program.sample) throw new Error(FITNESS_ERRORS.sampleNotActive)
   await database.transaction(async (tx) => {
     await tx
       .update(fitnessPrograms)
@@ -299,30 +318,6 @@ export async function setProgramArchived(
 }
 
 /**
- * Deletes the program, its plan and its calendar. Logged workouts stay in
- * History and keep counting toward records and charts.
- */
-export async function deleteProgram(actorId: string, programId: string, database: FitnessDb = db) {
-  await programFor(actorId, programId, database)
-  await database.delete(fitnessPrograms).where(eq(fitnessPrograms.id, programId))
-}
-
-/** Deletes several programs in one go; one the actor can't reach is kept and counted. */
-export async function deletePrograms(actorId: string, programIds: string[], database: FitnessDb = db) {
-  const done: string[] = []
-  const kept: string[] = []
-  for (const programId of programIds) {
-    try {
-      await deleteProgram(actorId, programId, database)
-      done.push(programId)
-    } catch {
-      kept.push(programId)
-    }
-  }
-  return { done, kept }
-}
-
-/**
  * The program's own unfinished workout, newest first, so its dashboard
  * offers to pick it up. A workout left open in another program stays in that
  * program's dashboard.
@@ -331,8 +326,13 @@ export async function openProgramWorkout(programId: string, database: FitnessDb 
   const [row] = await database
     .select({ id: fitnessWorkouts.id, name: fitnessWorkouts.name, day: fitnessWorkouts.day })
     .from(fitnessWorkouts)
-    .where(and(eq(fitnessWorkouts.programId, programId), isNull(fitnessWorkouts.finishedAt), hasTickedSet(database)))
+    .where(and(eq(fitnessWorkouts.programId, programId), isNull(fitnessWorkouts.finishedAt), keptWorkout, hasTickedSet(database)))
     .orderBy(desc(fitnessWorkouts.startedAt))
     .limit(1)
-  return row ?? null
+  if (!row) return null
+  const [sets] = await database
+    .select({ all: count(), done: sql<number>`count(*) filter (where ${fitnessWorkoutSets.done})::int` })
+    .from(fitnessWorkoutSets)
+    .where(eq(fitnessWorkoutSets.workoutId, row.id))
+  return { ...row, sets }
 }

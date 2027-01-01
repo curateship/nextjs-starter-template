@@ -103,6 +103,7 @@ export const EQUIPMENT = [
   "bench",
   "rings",
   "parallettes",
+  "ab_wheel",
   "bodyweight",
 ] as const
 export type Equipment = (typeof EQUIPMENT)[number]
@@ -122,7 +123,8 @@ export const EQUIPMENT_LABELS: Record<Equipment, string> = {
   bench: "Bench",
   rings: "Rings",
   parallettes: "Parallettes",
-  bodyweight: "Nothing",
+  ab_wheel: "Ab wheel",
+  bodyweight: "No equipment",
 }
 
 export const MOVEMENTS = [
@@ -320,7 +322,7 @@ export const EXERCISE_CATALOG: readonly CatalogExercise[] = [
   lift("plank", "Plank", ["abs"], ["bodyweight"], "core", true),
   lift("hanging-leg-raise", "Hanging leg raise", ["abs"], ["pull_up_bar"], "core", true),
   lift("cable-crunch", "Cable crunch", ["abs"], ["cable"], "core"),
-  lift("ab-wheel-rollout", "Ab wheel rollout", ["abs"], ["bodyweight"], "core", true),
+  lift("ab-wheel-rollout", "Ab wheel rollout", ["abs"], ["ab_wheel"], "core", true),
   lift("pallof-press", "Pallof press", ["abs"], ["cable"], "core"),
   lift("russian-twist", "Russian twist", ["abs"], ["bodyweight"], "core", true),
   lift("farmers-carry", "Farmer's carry", ["forearms", "traps", "abs"], ["dumbbell"], "carry"),

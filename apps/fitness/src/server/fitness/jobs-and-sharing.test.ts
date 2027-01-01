@@ -115,6 +115,32 @@ describe("left menu", () => {
     const markers = await database.select().from(fitnessNavigationAdded)
     expect(markers.map((marker) => marker.scope)).toContain("members")
   })
+
+  it("takes the old Exercises row out of every saved menu once, and never one that points somewhere else", async () => {
+    const row = (href: string) => ({ type: "item", id: "item-fitness-exercises", label: "Exercises", href, icon: "list", visible: true })
+    const programs = { ...row("/programs"), id: "item-fitness-programs", label: "Programs" }
+    const section = (href: string) => ({ id: "section-fitness", title: "Training", entries: [programs, row(href)] })
+    const at = new Date()
+    await database.insert(fitnessNavigationAdded).values({ scope: "members", addedAt: at })
+    const save = (settings: object) =>
+      database
+        .insert(customShellSettings)
+        .values({ key: "default", settings, createdAt: at, updatedAt: at })
+        .onConflictDoUpdate({ target: customShellSettings.key, set: { settings } })
+    await save({ memberSections: [section("/exercises")], roleSections: { coach: [section("/exercises")], editor: [section("/my-lifts")] }, kept: 1 })
+    await addFitnessNavigation(database)
+    const read = async () => {
+      const [saved] = await database.select({ settings: customShellSettings.settings }).from(customShellSettings).where(eq(customShellSettings.key, "default"))
+      const menus = saved.settings as unknown as { memberSections: { entries: unknown[] }[]; roleSections: Record<string, { entries: unknown[] }[]>; kept: number }
+      return [menus.memberSections, menus.roleSections.coach, menus.roleSections.editor].map(([only]) => only.entries.length).concat(menus.kept)
+    }
+    expect(await read()).toEqual([1, 1, 2, 1])
+    // An admin who puts it back keeps it.
+    await save({ memberSections: [section("/exercises")], roleSections: { coach: [], editor: [] }, kept: 1 })
+    await addFitnessNavigation(database)
+    const [again] = await database.select({ settings: customShellSettings.settings }).from(customShellSettings).where(eq(customShellSettings.key, "default"))
+    expect((again.settings as unknown as { memberSections: { entries: unknown[] }[] }).memberSections[0].entries).toHaveLength(2)
+  })
 })
 
 describe("calendar feed", () => {
@@ -137,6 +163,8 @@ describe("sharing", () => {
     const { shareCode } = await setProgramShared(anna.id, programId, true, database)
     const shared = await loadSharedProgram(shareCode!, database)
     expect(shared?.days.map((day) => [day.weekday, day.name])).toEqual([[1, "Day A"], [3, "Day B"], [5, "Day A"]])
+    // The body part is the one thing added since, for the headings (Tyler, 1 Jan 2027, pick 46).
+    expect(Object.keys(shared!.days[0].exercises[0]).sort()).toEqual(["name", "part", "reps", "restSeconds", "sets", "superset"])
     expect(JSON.stringify(shared)).not.toContain("weightKg")
     expect(JSON.stringify(shared)).not.toContain("Anna")
 

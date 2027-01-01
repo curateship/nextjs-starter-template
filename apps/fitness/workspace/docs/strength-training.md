@@ -8,7 +8,7 @@ Fitness is built around programs. Tyler, 18 Oct 2026: "There is a program dashbo
 - **A program is one fixed week.** Each weekday, Monday to Sunday, is either a workout or Rest. Tyler picked this over the earlier version, where training days rotated across whatever weekdays were ticked, which he called "confusing as hell". The calendar simply repeats the week.
 - **The workout is logged inside the program's dashboard.** Start turns the middle panel into the live workout; the right panel shows the current exercise.
 - **Exercises have their own dashboard** (`/exercises`), filtered by routine type. "The program only list excercises that are related to it": a program only ever offers lifts of its own routine type.
-- **Every setting is app-wide.** "All these settings live in settings page in the app settings reserved for the app": units and plates, warm-ups, weekly goal, sex, reminders and the calendar feed are tabs under Settings, App settings, one answer for the whole app, changed by the site admin. A person keeps only their own clock and their own calendar feed address.
+- **Every setting is app-wide.** "All these settings live in settings page in the app settings reserved for the app": units and plates, warm-ups, weekly goal, sex, reminders and the calendar feed are tabs under Settings, App settings, one answer for the whole app, changed by the site admin. A person keeps only their own clock and their own calendar feed address. **Changed on 1 Jan 2027:** units, plates and the weekly goal are each person's own, and all of it is in the left ⋮ of Programs (`app-settings.md`).
 
 ## The tables
 

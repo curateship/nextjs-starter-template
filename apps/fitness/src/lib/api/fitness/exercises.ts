@@ -8,13 +8,15 @@ import { userGet, userPost } from "@/server/guards"
 import { isOwnedImageUrl } from "@/server/media/library"
 import {
   avoidExercise,
+  changeExerciseValue,
   createExercise,
   deleteExercise,
   deleteExercises,
   listExercises,
   stopAvoidingExercise,
-  updateExercise,
 } from "@/server/fitness/exercises"
+
+import { loadExerciseUse } from "@/server/fitness/programs-dashboard"
 
 export type { Exercise } from "@/server/fitness/exercises"
 
@@ -48,12 +50,26 @@ export function loadExercises() {
   return listFn()
 }
 
+const usesFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(z.object({ exerciseId: id }))
+  .handler(async ({ data, context }) => loadExerciseUse(context.user.id, data.exerciseId))
+
+/** Their best set of it, and the days of their active program it is on. */
+export function loadExerciseUseFor(exerciseId: string) {
+  return usesFn({ data: { exerciseId } })
+}
+
 const changeFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(
     z.discriminatedUnion("action", [
       z.object({ action: z.literal("create"), input: exerciseInput }),
-      z.object({ action: z.literal("update"), exerciseId: id, input: exerciseInput }),
+      z.object({
+        action: z.literal("set"),
+        exerciseId: id,
+        change: exerciseInput.omit({ routineType: true }).partial(),
+      }),
       z.object({ action: z.literal("delete"), exerciseId: id }),
       z.object({ action: z.literal("deleteMany"), exerciseIds: z.array(id).min(1).max(200) }),
       z.object({ action: z.literal("avoid"), exerciseId: id, note: z.string().max(300) }),
@@ -66,9 +82,9 @@ const changeFn = createServerFn({ method: "POST" })
       case "create":
         await requireOwnPicture(user, data.input.pictureUrl)
         return { id: (await createExercise(user, data.input)).id }
-      case "update":
-        await requireOwnPicture(user, data.input.pictureUrl)
-        await updateExercise(user, data.exerciseId, data.input)
+      case "set":
+        await requireOwnPicture(user, data.change.pictureUrl ?? null)
+        await changeExerciseValue(user, data.exerciseId, data.change)
         return {}
       case "delete":
         await deleteExercise(user, data.exerciseId)

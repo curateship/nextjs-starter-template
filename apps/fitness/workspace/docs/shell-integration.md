@@ -103,3 +103,21 @@ Every shell change since the merge earlier the same day (shell `fe43f3b5e`) is i
 **Changed in Fitness for it.** Nothing.
 
 **Checked.** The type check is clean, and the 1,438 tests in the merged areas pass. Not opened in a browser: nothing runs on Fitness's port 3022. Travel, Content, Trade and Project were opened as built apps in its place.
+
+## Shell merge, 1 January 2027
+
+Every shell change since `d627d029f` is in Fitness: 36 files replaced and 13 added. Each replaced file was an unedited copy of the shell's file at `d627d029f`.
+
+**What arrived.**
+
+- **A list can show cards, open a record's own page on a double click, and carry a line under its header** (`list-cards.tsx`, `enter-on-double-click.tsx`, `records-list.tsx`).
+- **A large window with one shape**, `big-window.tsx`, for the few things that stay windows.
+- **Every sorted table names the order it starts in** (`usualSort`), and its column ⋮ can go back to it.
+- **The list and column menus, the record footer and the left panel** take their newer look.
+- **Dropdowns keep 8px from a phone's edge**, and Filter shows Clear only while a filter is on.
+
+**Migration.** None.
+
+**Kept as Fitness's own.** `src/app/`, `scripts/setup-database.mjs` and `routeTree.gen.ts`.
+
+**Checked.** The type check passes, and so do the 1,275 component, library and Fitness tests. Programs, Exercises, Day, Calendar, History, Progress and Photos were opened at 1440px with no console errors and no sideways scroll.

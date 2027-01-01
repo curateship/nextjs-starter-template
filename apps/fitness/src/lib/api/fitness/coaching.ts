@@ -6,6 +6,7 @@ import { userGet, userPost } from "@/server/guards"
 import {
   answerCoach,
   clientName,
+  inviteAgain,
   inviteClient,
   linkedClients,
   removeClients,
@@ -58,13 +59,15 @@ const coachFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.discriminatedUnion("action", [
       z.object({ action: z.literal("invite"), email: z.string().email().max(255) }),
+      z.object({ action: z.literal("inviteAgain"), clientId: id }),
       z.object({ action: z.literal("removeClients"), clientIds: z.array(id).min(1).max(100) }),
     ])
   )
   .handler(async ({ data, context }): Promise<{ done: string[]; kept: string[] }> => {
     if (data.action === "removeClients") return removeClients(context.user.id, data.clientIds)
     await enforceRateLimit(`fitness-invite:${context.user.id}`, { maxAttempts: 20, windowSeconds: 60 * 60 })
-    await inviteClient(context.user.id, data.email)
+    if (data.action === "invite") await inviteClient(context.user.id, data.email)
+    else await inviteAgain(context.user.id, data.clientId)
     return { done: [], kept: [] }
   })
 

@@ -1,407 +1,371 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
-import { ImageIcon, LockIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
+import { CalendarIcon, ImageIcon, ImagesIcon, LockIcon, RulerIcon, StickyNoteIcon, WeightIcon } from "lucide-react"
 
-import { PanelCard } from "@/components/fitness/panel-card"
-import { CompareView } from "@/components/fitness/photos/compare-view"
-import { PHOTO_MEASUREMENTS } from "@/components/fitness/photos/measurements"
-import { PhotoDayDialog } from "@/components/fitness/photos/photo-day-dialog"
-import { PhotoSlot } from "@/components/fitness/photos/photo-slot"
-import { PanelBody, RightEmpty, RightHeader } from "@/components/fitness/dashboard/panel-parts"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { useActionsAt } from "@/components/fitness/actions-menu"
+import { OPEN_CARD_CLASS } from "@/components/fitness/board/board-card"
+import { CARD_CLASS } from "@/components/fitness/board/part-cards"
+import { PanelBody } from "@/components/fitness/dashboard/panel-parts"
 import type { ProgramViewProps } from "@/components/fitness/dashboard/view-props"
-import { newestFirst } from "@/components/fitness/dashboard/view-rows"
+import { newestFirst, shownPhotoDays } from "@/components/fitness/dashboard/view-rows"
+import { HoldRows, holdMark } from "@/components/fitness/hold-rows"
+import { LengthBox, WeightBox } from "@/components/fitness/number-box"
+import { rowMark, stepRows } from "@/components/fitness/open-rows"
+import { CompareView } from "@/components/fitness/photos/compare-view"
+import { changeMark, figuresOf, PHOTO_MEASUREMENTS, SLOTS } from "@/components/fitness/photos/measurements"
+import { PhotoBoxes } from "@/components/fitness/photos/photo-boxes"
+import { usePhotoDayActions } from "@/components/fitness/photos/photo-day-actions"
+import { PhotoViewer } from "@/components/fitness/photos/photo-viewer"
+import { usePhotoDrop, usePhotoFiles, type PhotoFiles } from "@/components/fitness/photos/use-photo-files"
+import { useProgramAction } from "@/components/fitness/program/use-program-action"
+import { useRowPicks } from "@/components/fitness/row-picks"
+import { SlideBar } from "@/components/shared/notes/side-rows"
+import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyBoxRow, PropertyDayRow, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
+import { RecordFooter } from "@/components/shared/record-footer"
+import { NoMatches } from "@/components/shared/three-panel/list-parts"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { changePhotoSession, type PhotoSession, type PhotoSlot as Slot } from "@/lib/api/fitness/photos"
-import { formatDay, todayIn } from "@/lib/fitness/dates"
-import { reportFitnessError } from "@/lib/fitness/report-error"
-import { formatWeight, formatWeightNumber, fromKg, type WeightUnit } from "@/lib/fitness/weights"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
+import { changePhotoSession, type PhotoSession, type PhotoSlot } from "@/lib/api/fitness/photos"
+import { dayOfDate, formatDay, formatShortDay, localDate, todayIn } from "@/lib/fitness/dates"
+import { groupHistory } from "@/lib/fitness/history-filters"
+import { formatLength, girthNumber } from "@/lib/fitness/lengths"
+import { formatWeight, fromKg, type WeightUnit } from "@/lib/fitness/weights"
+import { NONE } from "@/lib/fitness/words"
 import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-const SLOTS: Slot[] = ["front", "side", "back"]
+const photosIn = (session: PhotoSession) => SLOTS.filter((slot) => session.photos[slot]).length
 
-const SHORT_DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" })
-
-/** A day's figures that were filled in, as label and value: Waist, "84 cm". */
-function figuresOf(session: PhotoSession, unit: WeightUnit) {
-  return [
-    session.bodyweightKg !== null ? { label: "Bodyweight", value: formatWeight(session.bodyweightKg, unit) } : null,
-    ...PHOTO_MEASUREMENTS.map(({ key, label }) =>
-      session[key] !== null ? { label, value: `${roundCm(session[key])} cm` } : null
-    ),
-  ].filter((entry): entry is { label: string; value: string } => entry !== null)
-}
-
-function roundCm(value: number) {
-  return String(Math.round(value * 10) / 10)
+/** The photo looked at large, and the window it is in. */
+function useViewer(sessions: readonly PhotoSession[]) {
+  const [at, setAt] = React.useState<{ id: string; slot: PhotoSlot } | null>(null)
+  return {
+    view: (id: string, slot: PhotoSlot) => setAt({ id, slot }),
+    viewer: at ? <PhotoViewer sessions={sessions} at={at} onMove={(id) => setAt({ ...at, id })} onClose={() => setAt(null)} /> : null,
+  }
 }
 
 /**
- * Before and after in the middle panel, as Tyler drew it on 18 Oct 2026: the
- * privacy line, then every photo day newest first as a card with its three
- * photo boxes (click to browse, or drop a file on one) and its figures as
- * tags, or two days compared while `?compare=` is set. Timeline, Compare and
- * New photo day sit in the middle header (`PhotosTools`). Clicking a day opens
- * it on the right. Only the owner sees any of it, and a coach they switched
- * photos on for.
+ * Before and after in the middle panel: the privacy line, then every photo day
+ * newest first under its month, as a card like the Board's with its three
+ * photo boxes and its figures as tags (Tyler, 18 Oct 2026 and 1 Jan 2027). A
+ * day with no photos is one line. Photos dropped on a day fill its empty
+ * places, and two days are compared while `?compare=` is set. Clicking a day
+ * opens it on the right. Only the owner sees any of it, and a coach they
+ * switched photos on for.
  */
-export function PhotosMiddle({ page, search, go }: ProgramViewProps) {
-  const router = useRouter()
+export function PhotosMiddle(props: ProgramViewProps) {
+  const { page, search, go } = props
+  const files = usePhotoFiles()
+  const picks = useRowPicks("photo days")
+  const actionsOf = usePhotoDayActions(props, files)
+  const sessions = page.viewData.view === "photos" ? page.viewData.photos.sessions : []
+  const { view, viewer } = useViewer(sessions)
+  const { openAt, menu } = useActionsAt((id) => {
+    const session = sessions.find((entry) => entry.id === id)
+    return session ? actionsOf(session) : []
+  })
   if (page.viewData.view !== "photos") return null
-  const { sessions, preferences } = page.viewData.photos
-  const unit = preferences.unit
+  const { unit } = page.viewData.photos.preferences
   const canEdit = page.program.mine
-  const sorted = newestFirst(sessions)
-  const pair = search.compare?.split(",") as [string, string] | undefined
+  const shown = shownPhotoDays(props)
 
   return (
-    <>
-      <PanelBody>
-        <p className="flex items-center gap-2 px-1 text-[13px] text-muted-foreground">
-          <LockIcon className="size-3.5 shrink-0" aria-hidden />
-          {canEdit
-            ? "Only you can see these photos. A coach sees them only if you switch that on for them."
-            : "Your client switched photos on for you. Nobody else can see them."}
+    <PanelBody>
+      <p className="flex items-center gap-2 px-1 text-[13px] text-muted-foreground">
+        <LockIcon className="size-3.5 shrink-0" aria-hidden />
+        {canEdit
+          ? "Only you can see these photos. A coach sees them only if you switch that on for them."
+          : "Your client switched photos on for you. Nobody else can see them."}
+      </p>
+      {search.compare ? (
+        <CompareView sessions={sessions} ids={search.compare.split(",")} unit={unit} />
+      ) : sessions.length === 0 ? (
+        <p className="px-1 text-sm text-muted-foreground">
+          {canEdit ? "No photo days yet. Front, side and back every few weeks show what the mirror doesn't." : "No photo days yet."}
         </p>
-        {pair ? (
-          <CompareView
-            sessions={sorted}
-            firstId={pair[0]}
-            secondId={pair[1]}
-            unit={unit}
-            onPick={(first, second) => go({ compare: `${first},${second}` }, { replace: true })}
-          />
-        ) : sorted.length === 0 ? (
-          <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-            {canEdit
-              ? "Take front, side and back photos every few weeks. Side by side, a month apart, they show what the mirror doesn't."
-              : "No photo days yet."}
-          </p>
-        ) : (
-          <ul className="grid gap-3">
-            {sorted.map((session) => {
-              const figures = figuresOf(session, unit)
-              const picked = session.id === search.open
-              return (
-                <li
-                  key={session.id}
-                  className={cn(
-                    "cursor-pointer rounded-xl border bg-muted/40 transition-colors hover:border-foreground/30",
-                    picked && "border-foreground hover:border-foreground"
-                  )}
-                  aria-current={picked ? "true" : undefined}
-                  onClick={() => go({ open: session.id })}
-                  {...SHOWS_RECORD}
-                >
-                  <div className="flex items-baseline justify-between gap-2 px-4 pt-3 pb-3">
-                    <h3 className="text-[15px] font-semibold">
-                      <button
-                        type="button"
-                        className="rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          go({ open: session.id })
-                        }}
-                        {...SHOWS_RECORD}
-                      >
-                        {formatDay(session.day)}
-                      </button>
-                    </h3>
-                    <span className="text-[13px] text-muted-foreground">
-                      {SLOTS.filter((slot) => session.photos[slot]).length} of 3 photos
-                    </span>
-                  </div>
-                  <div className="grid max-w-lg grid-cols-3 gap-2 px-3 pb-3">
-                    {SLOTS.map((slot) => (
-                      <PhotoSlot
-                        key={slot}
-                        session={session}
-                        slot={slot}
-                        size="large"
-                        canEdit={canEdit}
-                        onChange={() => void router.invalidate()}
-                      />
-                    ))}
-                  </div>
-                  {figures.length > 0 ? (
-                    <ul className="flex flex-wrap gap-2 border-t px-4 py-3" aria-label="Measurements">
-                      {figures.map((figure) => (
-                        <li
-                          key={figure.label}
-                          className="rounded-md border bg-background px-2 py-0.5 text-[13px] text-muted-foreground"
-                        >
-                          {figure.label} <span className="font-semibold text-foreground">{figure.value}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              )
-            })}
+      ) : shown.length === 0 ? (
+        <div className="p-3 text-center text-sm text-muted-foreground">
+          <NoMatches words={search.find ?? ""} noun="photo days" onClear={() => go({ find: undefined }, { replace: true })} />
+        </div>
+      ) : (
+        <HoldRows rightClick onHold={openAt}>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4" onKeyDown={stepRows}>
+            {groupHistory(shown, page.today, "month").map((month) => (
+              <section key={month.name} className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-label={month.name}>
+                <h3 className="px-1 text-xs font-medium text-muted-foreground">
+                  {month.name} · {month.rows.length}
+                </h3>
+                <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                  {month.rows.map((session) => (
+                    <PhotoDayCard
+                      key={session.id}
+                      session={session}
+                      unit={unit}
+                      canEdit={canEdit}
+                      files={files}
+                      open={session.id === search.open}
+                      ticked={picks.on ? picks.ids.has(session.id) : undefined}
+                      onTick={() => picks.toggle(session.id)}
+                      onOpen={() => go({ open: session.id })}
+                      onView={(slot) => view(session.id, slot)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </HoldRows>
+      )}
+      {files.input}
+      {menu}
+      {viewer}
+    </PanelBody>
+  )
+}
+
+function PhotoDayCard({
+  session,
+  unit,
+  canEdit,
+  files,
+  open,
+  ticked,
+  onTick,
+  onOpen,
+  onView,
+}: {
+  session: PhotoSession
+  unit: WeightUnit
+  canEdit: boolean
+  files: PhotoFiles
+  open: boolean
+  /** Undefined while Select is off. */
+  ticked: boolean | undefined
+  onTick: () => void
+  onOpen: () => void
+  onView: (slot: PhotoSlot) => void
+}) {
+  const { over, drop } = usePhotoDrop(canEdit ? (dropped) => void files.put(session, dropped) : null)
+  const figures = figuresOf(session, unit)
+  const count = photosIn(session)
+  const name = formatDay(session.day)
+  const sending = SLOTS.some((slot) => files.isBusy(session, slot))
+  const tags = figures.map((figure) => (
+    <li key={figure.label} className="text-xs text-muted-foreground">
+      {figure.label} <span className="font-medium text-foreground">{figure.value}</span>
+    </li>
+  ))
+  return (
+    <li
+      {...holdMark(session.id)}
+      {...SHOWS_RECORD}
+      aria-current={open ? "true" : undefined}
+      className={cn(CARD_CLASS, "cursor-pointer gap-2.5", open && OPEN_CARD_CLASS, ticked && "bg-accent", over && "border-foreground")}
+      onClick={onOpen}
+      {...drop}
+    >
+      <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex min-w-0 items-center">
+          {ticked === undefined ? null : (
+            <Checkbox
+              checked={ticked}
+              aria-label={`Select ${name}`}
+              className="mr-2.5"
+              onClick={(event) => event.stopPropagation()}
+              onCheckedChange={onTick}
+            />
+          )}
+          <SlideBar on={open} />
+          <h4 className="truncate font-medium">
+            <button
+              type="button"
+              {...rowMark}
+              {...SHOWS_RECORD}
+              className="cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={(event) => {
+                event.stopPropagation()
+                onOpen()
+              }}
+            >
+              {name}
+            </button>
+          </h4>
+        </span>
+        {count === 0 && figures.length ? (
+          <ul className="flex min-w-0 flex-wrap gap-x-3" aria-label="Measurements">
+            {tags}
           </ul>
-        )}
-      </PanelBody>
-    </>
-  )
-}
-
-/**
- * Photos' tools in the middle header: Timeline or Compare as the shell's two
- * pills (two tabs are pills, UI standard), then New photo day. A photo day
- * asks for its date and measurements when it is made, so New photo day opens
- * its window, as the standard allows for a kind that asks for fields.
- */
-export function PhotosTools({ page, search, go }: ProgramViewProps) {
-  const [creating, setCreating] = React.useState(false)
-  if (page.viewData.view !== "photos") return null
-  const { sessions, preferences } = page.viewData.photos
-  const canEdit = page.program.mine
-  const sorted = newestFirst(sessions)
-
-  function startCompare() {
-    if (sorted.length < 2) {
-      showErrorToast("Add a second photo day to compare two of them.")
-      return
-    }
-    const later = search.open && sorted.some((session) => session.id === search.open) ? search.open : sorted[0].id
-    const earlier = sorted[sorted.length - 1].id === later ? sorted[sorted.length - 2].id : sorted[sorted.length - 1].id
-    go({ compare: `${earlier},${later}` })
-  }
-
-  return (
-    <>
-      <Tabs
-        value={search.compare ? "compare" : "timeline"}
-        onValueChange={(next) => (next === "compare" ? startCompare() : go({ compare: undefined }))}
-      >
-        <TabsList aria-label="Show">
-          <TabsTrigger value="timeline">Timeline</TabsTrigger>
-          <TabsTrigger value="compare">Compare</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {canEdit ? (
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            className="@max-3xl:size-8 @max-3xl:px-0"
-            aria-label="New photo day"
-            onClick={() => setCreating(true)}
-          >
-            <PlusIcon />
-            <span className="@max-3xl:hidden">New photo day</span>
-          </Button>
-          <PhotoDayDialogFor
-            // The photo day reminder's link opens it with `new=photo-day`.
-            open={creating || search.new === "photo-day"}
-            session={null}
-            today={todayIn(preferences.timeZone)}
-            unit={preferences.unit}
-            onClose={() => {
-              setCreating(false)
-              if (search.new) go({ new: undefined }, { replace: true })
-            }}
-            onSaved={(saved) => {
-              setCreating(false)
-              go({ open: saved.id, compare: undefined, new: undefined })
-            }}
-          />
-        </>
+        ) : null}
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+          {count ? (
+            `${count} of 3 photos`
+          ) : canEdit ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={sending}
+              onClick={(event) => {
+                event.stopPropagation()
+                files.pick(session)
+              }}
+            >
+              Add photos
+            </Button>
+          ) : (
+            "No photos"
+          )}
+        </span>
+      </div>
+      {count ? <PhotoBoxes session={session} canEdit={canEdit} files={files} size="large" onView={onView} /> : null}
+      {count && figures.length ? (
+        <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Measurements">
+          {tags}
+        </ul>
       ) : null}
-    </>
+    </li>
   )
-}
-
-/** The shared window, reloading the page's data once a day is saved. */
-function PhotoDayDialogFor(props: React.ComponentProps<typeof PhotoDayDialog>) {
-  const router = useRouter()
-  return (
-    <PhotoDayDialog
-      {...props}
-      onSaved={(saved) => {
-        void router.invalidate()
-        props.onSaved(saved)
-      }}
-    />
-  )
-}
-
-/** "up 2 cm", "down 0.5 kg", "no change". */
-function changeWords(change: number, unit: string) {
-  if (Math.abs(change) < 0.05) return "No change"
-  return `${change > 0 ? "Up" : "Down"} ${roundCm(Math.abs(change))} ${unit}`
 }
 
 /**
- * The picked photo day on the right, as Tyler drew it on 18 Oct 2026: the date
- * large with "Photo day" under it, its three photos added one at a time, and
- * its measurements as figures two by two, each with what changed since the
- * day before, then its note.
+ * The open photo day on the right, in the one shape every open record has: its
+ * date, figures and note as lines to click, each figure with what changed since
+ * the photo day before it, then its three photos.
  */
-export function PhotosRight({ page, search, go }: ProgramViewProps) {
-  const router = useRouter()
-  const [editing, setEditing] = React.useState(false)
-  const [deleting, setDeleting] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
+export function PhotosRight(props: ProgramViewProps) {
+  const { page, search } = props
+  const files = usePhotoFiles()
+  const actionsOf = usePhotoDayActions(props, files)
+  const [act, busy] = useProgramAction()
+  const id = React.useId()
+  const sessions = page.viewData.view === "photos" ? page.viewData.photos.sessions : []
+  const { view, viewer } = useViewer(sessions)
   if (page.viewData.view !== "photos") return null
-  const { sessions, preferences } = page.viewData.photos
-  const unit = preferences.unit
+  const { unit, timeZone } = page.viewData.photos.preferences
   const canEdit = page.program.mine
   const sorted = newestFirst(sessions)
-  const index = sorted.findIndex((session) => session.id === search.open)
-  const session = index >= 0 ? sorted[index] : null
-
+  const index = sorted.findIndex((entry) => entry.id === search.open)
+  const session = sorted[index]
   if (!session) {
-    return (
-      <RightEmpty
-        title="Photo day"
-        icon={ImageIcon}
-        line={sorted.length ? "Click a photo day to see it here." : "Press New photo day, then add its photos here."}
-      />
-    )
+    return <EmptyRecord title="Photo day" icon={<ImageIcon />} line="A photo day opens here." hideLabel="Hide the photo day" />
   }
+  const previous = sorted[index + 1]
+  const actions = actionsOf(session)
+  const save = (input: Partial<Omit<PhotoSession, "id" | "photos">>) =>
+    void act(() => changePhotoSession({ action: "update", sessionId: session.id, input }))
 
-  const previous = sorted[index + 1] ?? null
-
-  async function remove() {
-    if (!session) return
-    setBusy(true)
-    try {
-      await changePhotoSession({ action: "delete", sessionId: session.id })
-      setDeleting(false)
-      go({ open: undefined, compare: undefined })
-      await router.invalidate()
-    } catch (error) {
-      reportFitnessError(error)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const filled = SLOTS.filter((slot) => session.photos[slot]).length
-  const cells: { label: string; value: number | null; unit: string; change: string | null }[] = [
+  const figures = [
     {
+      key: "bodyweightKg" as const,
       label: "Bodyweight",
-      value: session.bodyweightKg === null ? null : Number(formatWeightNumber(session.bodyweightKg, unit)),
-      unit,
+      icon: <WeightIcon />,
+      value: session.bodyweightKg === null ? null : formatWeight(session.bodyweightKg, unit),
       change:
         previous && previous.bodyweightKg !== null && session.bodyweightKg !== null
-          ? changeWords(fromKg(session.bodyweightKg - previous.bodyweightKg, unit), unit)
+          ? changeMark(fromKg(session.bodyweightKg - previous.bodyweightKg, unit))
           : null,
     },
     ...PHOTO_MEASUREMENTS.map(({ key, label }) => {
       const before = previous?.[key] ?? null
       const after = session[key]
       return {
+        key,
         label,
-        value: after,
-        unit: "cm",
-        change: before !== null && after !== null ? changeWords(after - before, "cm") : null,
+        icon: <RulerIcon />,
+        value: after === null ? null : formatLength(after, unit),
+        change: before !== null && after !== null ? changeMark(girthNumber(after, unit) - girthNumber(before, unit)) : null,
       }
     }),
   ]
+  const day = { icon: <CalendarIcon />, label: "Date", value: formatDay(session.day) }
 
   return (
     <>
-      <RightHeader
+      <RecordFrame
+        avatar={<ImageIcon className="size-5 text-muted-foreground" />}
         title={formatDay(session.day)}
-        meta="Photo day"
-        closeLabel="Close this photo day"
-        onClose={() => go({ open: undefined })}
-        actions={
-          canEdit ? (
-            <>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Delete this photo day" onClick={() => setDeleting(true)}>
-                    <Trash2Icon />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Delete this photo day</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Edit date and measurements" onClick={() => setEditing(true)}>
-                    <SettingsIcon />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Edit date and measurements</TooltipContent>
-              </Tooltip>
-            </>
-          ) : null
+        line={`${photosIn(session)} of 3 photos`}
+        hideLabel="Hide the photo day"
+        body={
+          <>
+            <RecordDetails storageId="fitness-right-photo-numbers">
+              <PropertyRows>
+                {canEdit ? (
+                  <PropertyDayRow
+                    {...day}
+                    busy={busy}
+                    day={localDate(session.day)}
+                    onPick={(picked) => {
+                      if (!picked) return
+                      const next = dayOfDate(picked)
+                      if (next > todayIn(timeZone)) return showErrorToast("A photo day can't be in the future.")
+                      save({ day: next })
+                    }}
+                  />
+                ) : (
+                  <PropertyFact {...day} />
+                )}
+                {figures.map(({ key, label, icon, value, change }) => {
+                  const look = {
+                    icon,
+                    label,
+                    value: change ? (
+                      <span>
+                        {value} <span className="text-muted-foreground">{change}</span>
+                      </span>
+                    ) : (
+                      (value ?? NONE)
+                    ),
+                    tone: value ? ("plain" as const) : ("empty" as const),
+                  }
+                  if (!canEdit) return <PropertyFact key={key} {...look} />
+                  const box = { id: `${id}-${key}`, label, labelled: true }
+                  return (
+                    <PropertyBoxRow key={key} {...look}>
+                      <div className="grid gap-2">
+                        <Label htmlFor={box.id}>{label}</Label>
+                        {key === "bodyweightKg" ? (
+                          <WeightBox {...box} body valueKg={session.bodyweightKg} unit={unit} onCommit={(next) => save({ bodyweightKg: next })} />
+                        ) : (
+                          <LengthBox {...box} unit={unit} valueCm={session[key]} onCommit={(next) => save({ [key]: next })} />
+                        )}
+                      </div>
+                    </PropertyBoxRow>
+                  )
+                })}
+                {canEdit ? (
+                  <PropertyTextRow
+                    icon={<StickyNoteIcon />}
+                    label="Note"
+                    value={session.note}
+                    multiline
+                    maxLength={1000}
+                    placeholder="Morning, before breakfast"
+                    onCommit={(note) => save({ note })}
+                  />
+                ) : (
+                  <PropertyFact icon={<StickyNoteIcon />} label="Note" value={session.note || NONE} tone={session.note ? "plain" : "empty"} />
+                )}
+              </PropertyRows>
+              {previous && figures.some((figure) => figure.change) ? (
+                <p className="pt-2 text-xs text-muted-foreground">+ and − are since {formatShortDay(previous.day)}.</p>
+              ) : null}
+            </RecordDetails>
+            <PanelCard icon={<ImagesIcon />} storageId="fitness-right-photos" title="Photos" meta={`${photosIn(session)} of 3`}>
+              <PhotoBoxes session={session} canEdit={canEdit} files={files} size="small" onView={(slot) => view(session.id, slot)} />
+            </PanelCard>
+          </>
         }
+        footer={actions.length ? <RecordFooter kind="fitness-photo-day" defaults={["add"]} label={`More for ${formatDay(session.day)}`} actions={actions} /> : undefined}
       />
-      <PanelBody>
-        <PanelCard storageId="fitness-right-photos" title="Photos" meta={`${filled} of 3`}>
-          <div className="grid grid-cols-3 gap-2">
-            {SLOTS.map((slot) => (
-              <PhotoSlot
-                key={slot}
-                session={session}
-                slot={slot}
-                canEdit={canEdit}
-                onChange={() => void router.invalidate()}
-              />
-            ))}
-          </div>
-        </PanelCard>
-        <PanelCard storageId="fitness-right-photo-numbers" title="Measurements" flush>
-          <dl className="grid grid-cols-2 [&>div]:grid [&>div]:content-start [&>div]:gap-0.5 [&>div]:border-b [&>div]:p-4 [&>div:nth-child(odd)]:border-r">
-            {cells.map((cell) => (
-              <div key={cell.label}>
-                <dt className="text-[13px] text-muted-foreground">{cell.label}</dt>
-                <dd className={cn("text-2xl font-semibold tabular-nums", cell.value === null && "text-muted-foreground")}>
-                  {cell.value === null ? (
-                    "\u2013"
-                  ) : (
-                    <>
-                      {cell.value}
-                      <span className="text-base font-normal text-muted-foreground"> {cell.unit}</span>
-                    </>
-                  )}
-                </dd>
-                {cell.change ? (
-                  <dd className="text-xs text-muted-foreground">
-                    {cell.change} since {SHORT_DAY.format(new Date(`${previous!.day}T00:00:00Z`))}
-                  </dd>
-                ) : null}
-              </div>
-            ))}
-          </dl>
-          <div className="grid gap-1 p-4">
-            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Note</p>
-            <p className={cn("text-sm whitespace-pre-line", !session.note && "text-muted-foreground")}>
-              {session.note || "No note."}
-            </p>
-          </div>
-        </PanelCard>
-      </PanelBody>
-      {canEdit ? (
-        <PhotoDayDialogFor
-          open={editing}
-          session={session}
-          today={todayIn(preferences.timeZone)}
-          unit={unit}
-          onClose={() => setEditing(false)}
-          onSaved={() => {
-            setEditing(false)
-          }}
-        />
-      ) : null}
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title="Delete this photo day?"
-        description={`${formatDay(session.day)}, its measurements and its photos are deleted for good.`}
-        confirmLabel="Delete photo day"
-        destructive
-        loading={busy}
-        onConfirm={() => void remove()}
-      />
+      {files.input}
+      {viewer}
     </>
   )
 }

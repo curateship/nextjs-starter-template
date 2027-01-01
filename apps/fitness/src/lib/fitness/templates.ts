@@ -106,7 +106,7 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     id: "five-by-five",
     routineType: "strength",
     label: "5x5",
-    description: "Five sets of five on the big lifts. Monday A, Wednesday B, Friday A.",
+    description: "Five sets of five on the big exercises. Monday A, Wednesday B, Friday A.",
     days: [
       { weekday: 1, name: "Day A", exercises: dayA },
       { weekday: 3, name: "Day B", exercises: dayB },
