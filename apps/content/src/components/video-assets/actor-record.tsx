@@ -1,5 +1,16 @@
 import * as React from "react"
-import { ActivityIcon, AudioLinesIcon, ClockIcon, CpuIcon, FileTextIcon, PaletteIcon, SparklesIcon, TagsIcon, TypeIcon, UserRoundIcon } from "lucide-react"
+import {
+  AudioLinesIcon,
+  CalendarIcon,
+  CircleDotIcon,
+  CpuIcon,
+  FileTextIcon,
+  PaletteIcon,
+  SparklesIcon,
+  TagsIcon,
+  TypeIcon,
+  UserRoundIcon,
+} from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -12,7 +23,6 @@ import { ActorSheetCard } from "@/components/video-assets/actor-sheet-card"
 import { ActorVoiceRow } from "@/components/video-assets/actor-voice-row"
 import { TagInput } from "@/components/video-assets/tag-input"
 import { Label } from "@/components/ui/label"
-import { CoverImage } from "@/components/viral/cover-image"
 import { aiUnitCostCents } from "@/lib/ai/ai-models"
 import { getActorErrorMessage, IMAGE_MODELS, updateActor, type ActorItem, type ActorPayload } from "@/lib/api/video/actors"
 import type { ProjectItem } from "@/lib/api/video/projects"
@@ -56,9 +66,9 @@ function payloadOf(fields: Fields, lookProjectId: string): ActorPayload {
 }
 
 /**
- * One actor on Assets' right panel (`workspace/docs/assets.md`): its main
- * image, its Details, its character sheet and what its next image is made
- * with. Every line saves itself 700ms after the last change, as a voice does,
+ * One actor on Assets' right panel (`workspace/docs/assets.md`): its
+ * Details, its character sheet with the main image first, and what its
+ * next image is made with. Every line saves itself 700ms after the last change, as a voice does,
  * so picking another card never drops what was typed. Re-pose, in the footer,
  * makes a new main image from the description and costs one image. The look is
  * used only for that image, so it is never saved.
@@ -124,14 +134,11 @@ export function ActorRecord({
       hideLabel="Hide the actor"
       body={
         <>
-          <span className="flex aspect-[3/4] w-full max-w-48 items-center justify-center justify-self-center overflow-hidden rounded-lg bg-muted">
-            <CoverImage src={actor.image_url} className="size-full object-cover" fallback={<UserRoundIcon className="size-8 text-muted-foreground" />} />
-          </span>
           <RecordDetails storageId="actor-character">
             <PropertyRows>
               <PropertyTextRow icon={<TypeIcon />} label="Name" value={form.name} tone={form.name.trim() ? "plain" : "missing"} maxLength={200} onType={(next) => set("name", next)} />
               <PropertyMenuRow
-                icon={<ActivityIcon />}
+                icon={<CircleDotIcon />}
                 label="Status"
                 value={ACTOR_STATUS_LABELS[form.status]}
                 selected={form.status}
@@ -157,7 +164,7 @@ export function ActorRecord({
                   <TagInput id="actor-tags" value={tags} onChange={(next) => set("tags", next.join(", "))} placeholder="Type a tag and press Enter" />
                 </div>
               </PropertyBoxRow>
-              <PropertyFact icon={<ClockIcon />} label="Added" value={<PropertyDate value={actor.created_at} />} />
+              <PropertyFact icon={<CalendarIcon />} label="Added" value={<PropertyDate value={actor.created_at} />} />
             </PropertyRows>
           </RecordDetails>
           <ActorSheetCard actor={actor} onChange={onChanged} />

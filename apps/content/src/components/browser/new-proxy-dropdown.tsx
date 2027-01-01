@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getProxyErrorMessage, saveProxy, testPasted } from "@/lib/api/browser/proxies"
-import { PROXY_KIND_LABELS } from "@/lib/browser/wording"
+import { PROXY_KIND_LABELS, PROXY_PROTOCOL_LABELS } from "@/lib/browser/wording"
 import { PROXY_KINDS, PROXY_PROTOCOLS, type ProxyKind, type ProxyProtocol } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { asSentence } from "@/lib/video/as-sentence"
@@ -166,7 +166,7 @@ export function NewProxyDropdown({
             <SelectContent>
               {PROXY_PROTOCOLS.map((protocol) => (
                 <SelectItem key={protocol} value={protocol}>
-                  {protocol}
+                  {PROXY_PROTOCOL_LABELS[protocol]}
                 </SelectItem>
               ))}
             </SelectContent>

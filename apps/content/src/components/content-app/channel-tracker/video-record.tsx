@@ -2,9 +2,8 @@ import * as React from "react"
 import {
   ArrowLeftIcon,
   BookmarkPlusIcon,
+  CalendarIcon,
   CheckIcon,
-  CalendarDaysIcon,
-  ChartNoAxesCombinedIcon,
   DollarSignIcon,
   ExternalLinkIcon,
   EyeIcon,
@@ -25,7 +24,7 @@ import { PickProject } from "@/components/content-app/pick-project"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { Hint } from "@/components/social/hint"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -44,7 +43,7 @@ import { formatCount } from "@/lib/viral/creators"
 
 /**
  * One video on the right: the player, Save to Vault (Part 27) and Open on
- * YouTube straight under it (Misc 16), then its Details, numbers and money. A
+ * YouTube straight under it (Misc 16), then its Details, with its numbers and money as tabs. A
  * tally's Videos and a project's New videos both show this one panel (Tyler,
  * 28 Dec 2026, of New videos: "It should be using the same panel as the
  * channel video right panel"). Back to the channel and Open tally are in the
@@ -118,6 +117,7 @@ export function VideoRecord({
   )
   // While the money and the usual are worked out the lines wait, rather than say None. A failed read says why under them.
   const waiting = figuresError ? null : "Working it out…"
+  const failed = figuresError ? <ErrorRow message={figuresError.message} onRetry={figuresError.onRetry} /> : null
 
   return (
     <>
@@ -142,27 +142,49 @@ export function VideoRecord({
               <VideoPlayer video={video} sample={tally.isSample} />
             </RecordMedia>
             <MediaActions actions={underPlayer} />
-            <RecordDetails storageId="tally-video-details">
-              <PropertyRows>
-                {from ? fact("Channel", <TvIcon />, from.title) : null}
-                {fact("Kind", <FilmIcon />, VIDEO_KIND_LABELS[video.kind])}
-                {fact("Posted", <CalendarDaysIcon />, postedWords(video))}
-                {fact("Length", <TimerIcon />, video.durationSeconds > 0 ? lengthWords(video.durationSeconds) : null)}
-              </PropertyRows>
-            </RecordDetails>
-            <RecordGroup storageId="tally-video-numbers" icon={<ChartNoAxesCombinedIcon />} title="Numbers">
-              {fact("Views", <EyeIcon />, formatCount(video.views))}
-              {fact("Likes", <ThumbsUpIcon />, video.likes === null ? null : formatCount(video.likes))}
-              {fact("Comments", <MessageSquareIcon />, video.comments === null ? null : formatCount(video.comments))}
-              {fact("Against the usual", <UsersIcon />, outlier === null ? waiting : outlier === undefined ? "Too few videos to say" : timesText(outlier))}
-            </RecordGroup>
-            <RecordGroup storageId="tally-video-money" icon={<DollarSignIcon />} title="Money">
-              {fact("Earned", <DollarSignIcon />, money ? (earned?.text ?? null) : waiting)}
-              {fact("Paid views", <MegaphoneIcon />, money ? formatCount(video.views - money.unpaidViews) : waiting)}
-              {fact("Unpaid views", <EyeIcon />, money ? formatCount(money.unpaidViews) : waiting)}
-              {money && money.dollars === null ? <DetailNote>{from ? NO_CPM_LINE_OUTSIDE : NO_CPM_LINE}</DetailNote> : null}
-              {figuresError ? <ErrorRow message={figuresError.message} onRetry={figuresError.onRetry} /> : null}
-            </RecordGroup>
+            <RecordDetails
+              storageId="tally-video-details"
+              tabs={[
+                {
+                  key: "general",
+                  name: "General",
+                  lines: (
+                    <PropertyRows>
+                      {from ? fact("Channel", <TvIcon />, from.title) : null}
+                      {fact("Kind", <FilmIcon />, VIDEO_KIND_LABELS[video.kind])}
+                      {fact("Posted", <CalendarIcon />, postedWords(video))}
+                      {fact("Length", <TimerIcon />, video.durationSeconds > 0 ? lengthWords(video.durationSeconds) : null)}
+                    </PropertyRows>
+                  ),
+                },
+                {
+                  key: "numbers",
+                  name: "Numbers",
+                  lines: (
+                    <PropertyRows>
+                      {fact("Views", <EyeIcon />, formatCount(video.views))}
+                      {fact("Likes", <ThumbsUpIcon />, video.likes === null ? null : formatCount(video.likes))}
+                      {fact("Comments", <MessageSquareIcon />, video.comments === null ? null : formatCount(video.comments))}
+                      {fact("Against the usual", <UsersIcon />, outlier === null ? waiting : outlier === undefined ? "Too few videos to say" : timesText(outlier))}
+                      {failed}
+                    </PropertyRows>
+                  ),
+                },
+                {
+                  key: "money",
+                  name: "Money",
+                  lines: (
+                    <PropertyRows>
+                      {fact("Earned", <DollarSignIcon />, money ? (earned?.text ?? null) : waiting)}
+                      {fact("Paid views", <MegaphoneIcon />, money ? formatCount(video.views - money.unpaidViews) : waiting)}
+                      {fact("Unpaid views", <EyeIcon />, money ? formatCount(money.unpaidViews) : waiting)}
+                      {money && money.dollars === null ? <DetailNote>{from ? NO_CPM_LINE_OUTSIDE : NO_CPM_LINE}</DetailNote> : null}
+                      {failed}
+                    </PropertyRows>
+                  ),
+                },
+              ]}
+            />
           </>
         }
         footer={<RecordFooter kind="content-tracked-video" defaults={[]} label="More for this video" actions={actions} />}

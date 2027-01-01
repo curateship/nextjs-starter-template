@@ -46,7 +46,7 @@ account, so the two can never disagree.
 - **One profile per cookie volume**, `ux_promo_profiles_volume`.
 - **Deleting a profile keeps the account.** The account is left with no profile,
   and every job for it is refused with "This Reddit account has no browser
-  profile. Pick one in Settings."
+  profile." Pick one under Runs on, in its right panel.
 
 ## How a job finds its browser
 
@@ -69,7 +69,7 @@ so the sign-in inside it was not lost.
 A profile made from now on gets a volume named after itself,
 `promo-profile-<profile id>`.
 
-A Reddit account picks its profile on the Reddit account tab in Settings. A
+An account picks its profile under Runs on, in its right panel. A
 profile that already holds a Reddit account is not offered there, and saving
 one anyway is refused with the profile's name. New profiles are made on the
 [Anti Detect dashboard's Profiles](profiles-dashboard.md).

@@ -139,7 +139,7 @@ export function actOnTickedNumbers(ids: string[], action: "stop" | "cancel") {
   return bulkFn({ data: { ids, action } })
 }
 
-// --- Settings → Numbers ------------------------------------------------------
+// --- the ⋮ of Anti Detect, under Numbers ------------------------------------------------------
 
 const settingsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])

@@ -254,7 +254,7 @@ const COMPANY_TITLE: Record<KeyedCompany, string> = { wan: "Wan", seedance: "See
 export function companyMessage(company: KeyedCompany, status: number, code: string) {
   const name = COMPANY_TITLE[company]
   if (status === 401 || /InvalidApiKey|Authentication|Unauthorized/i.test(code)) {
-    return `${name} refused the key in Settings → AI video. Check the key, and that its region is the site it was made on.`
+    return `${name} refused the key in the ⋮ of Projects, under AI video. Check the key, and that its region is the site it was made on.`
   }
   if (/Unpurchased|ModelNotOpen|AccessDenied/i.test(code)) {
     return `${name}'s model is not switched on for this account. Switch it on at the company's site, then click Try again.`

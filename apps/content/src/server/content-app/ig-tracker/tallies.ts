@@ -360,7 +360,7 @@ export async function setIgDailyCheck(ownerId: string, id: string, on: boolean, 
     if (!room) throw viralSays(NO_POSTS_A_DAY)
     if (!fits) {
       throw viralSays(
-        `The tracker reads ${perDay} posts a day, which holds ${room} daily ${room === 1 ? "check" : "checks"} of 12 posts. Switch one off, or raise "Posts a day read with no account" under Instagram in Settings → Behaviour.`
+        `The tracker reads ${perDay} posts a day, which holds ${room} daily ${room === 1 ? "check" : "checks"} of 12 posts. Switch one off, or raise "Posts a day read with no account" in the ⋮ of Projects, under Behaviour, then Instagram.`
       )
     }
   }

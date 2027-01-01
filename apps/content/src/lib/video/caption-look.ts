@@ -30,7 +30,7 @@ import {
 
 /**
  * How new captions look when they land. The look is saved once for the whole
- * app on Settings → Captions, and every window that writes captions starts
+ * app in the ⋮ of Projects, under Captions, and every window that writes captions starts
  * from it; the Captions window lets it be changed for that one run.
  *
  * It only ever shapes captions as they are written. A caption already on a
@@ -115,7 +115,7 @@ export function readCaptionLook(value: unknown): CaptionLook {
   return look
 }
 
-/** Everything a caption window needs from Settings → Captions. */
+/** Everything a caption window needs from the ⋮ of Projects, under Captions. */
 export type CaptionSettings = {
   look: CaptionLook
   safeBoxes: SafeBoxes

@@ -78,7 +78,7 @@ export const MAX_ARTICLE_ABOUT_CHARS = 2_000
 
 /**
  * Days a new Medium account waits before it responds or publishes. Tyler,
- * 21 Oct 2026: "7 days". Reddit's is the Settings → Behaviour number (3 to
+ * 21 Oct 2026: "7 days". Reddit's is the number in the ⋮ of Projects, under Behaviour (3 to
  * begin with); Medium has no karma to build, so time is the only signal.
  * Counted from the day Medium says the account joined.
  */

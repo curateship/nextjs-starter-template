@@ -16,7 +16,7 @@ import { createErrorMessage } from "../error-message"
 export type { BehaviourAccount, BehaviourSettings, BehaviourView }
 
 /**
- * Settings → Behaviour: the reader browser, waking hours, warm-up and pace,
+ * The ⋮ of Projects, under Behaviour: the reader browser, waking hours, warm-up and pace,
  * for every account. Admin-only, like every Promo setting.
  */
 

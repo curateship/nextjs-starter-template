@@ -1,5 +1,5 @@
 import * as React from "react"
-import { AudioLinesIcon, BanIcon, ClockIcon, Loader2Icon, MessageSquareQuoteIcon, SparklesIcon, TypeIcon, UsersIcon } from "lucide-react"
+import { AudioLinesIcon, BanIcon, HistoryIcon, Loader2Icon, MessageSquareQuoteIcon, SparklesIcon, TypeIcon, UsersIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -88,13 +88,13 @@ export function VoiceRecord({
                 tone={voice.usedBy.length ? "plain" : "empty"}
                 tip="A change here changes how every one of them drafts."
               />
-              <PropertyFact icon={<ClockIcon />} label="Last edited" value={<PropertyDate value={voice.updatedAt} time />} />
+              <PropertyFact icon={<HistoryIcon />} label="Last edited" value={<PropertyDate value={voice.updatedAt} time />} />
             </PropertyRows>
           </RecordDetails>
           <TryVoice voice={voice} words={draft.value} />
         </>
       }
-      footer={<RecordFooter kind="content-voice" defaults={["delete"]} label="More for this voice" actions={actions} />}
+      footer={<RecordFooter kind="content-voice" defaults={[]} label="More for this voice" actions={actions} />}
     />
   )
 }

@@ -6,8 +6,8 @@ under the TikTok caption or the Reels like button.
 
 ## How it works
 
-- **Pick a platform** in the caption look's "Keep clear of", on Settings,
-  Captions or in Tools → Captions ([caption-look.md](caption-look.md)).
+- **Pick a platform** in the caption look's "Keep clear of", in the ⋮ of Projects,
+  under Captions, or in Tools → Captions ([caption-look.md](caption-look.md)).
 - **New captions land inside that platform's box** when the Captions, Voice or
   Languages tool writes them, or a voiceover or Brief to video scene
   lays them. Tyler chose on 21 Oct 2026 that captions move when they are
@@ -20,7 +20,7 @@ under the TikTok caption or the Reels like button.
   on 21 Oct 2026. On any other shape the pick changes nothing, and the
   Tools → Captions says so under the pick.
 - **The stage draws the box** as a faint dashed line on a tall project while a
-  platform is picked in Settings. It is drawn over the picture and is never
+  platform is picked in the ⋮ of Projects. It is drawn over the picture and is never
   part of the export. The Guides button beside CC under the player hides it,
   with the end screen guide ([youtube/end-screen.md](youtube/end-screen.md)).
 
@@ -48,8 +48,8 @@ is 4.6 out of 100 of the frame. Asked for 78 down, its bottom edge would be at
 ## The numbers
 
 Each platform has four numbers: how far in from the top, bottom, left and
-right its own things reach, in pixels on a 1080 by 1920 frame. They are on
-Settings, Captions, "Platform safe boxes", and save themselves as they are
+right its own things reach, in pixels on a 1080 by 1920 frame. They are in
+the ⋮ of Projects, under Captions, "Platform safe boxes", and save themselves as they are
 typed. "Starting numbers" puts one platform back.
 
 None of the platforms publishes these as a spec of its own, which is why they

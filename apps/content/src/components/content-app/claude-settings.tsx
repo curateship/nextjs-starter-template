@@ -3,10 +3,8 @@ import { Loader2Icon } from "lucide-react"
 
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -22,9 +20,9 @@ import { editedWhen } from "@/lib/content-app/edited-when"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * Settings → Claude (`workspace/docs/claude-key.md`): the key Claude Code
+ * Claude in the ⋮ of Projects (`workspace/docs/claude-key.md`): the key Claude Code
  * edits drafts with. It is shown once, in the box under the buttons, and is
- * gone for good when the tab is left, because only its hash is kept.
+ * gone for good when it is left, because only its hash is kept.
  */
 export default function ClaudeSettings() {
   // `undefined` until the first read answers; null is no key.
@@ -76,50 +74,44 @@ export default function ClaudeSettings() {
     })
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
-        storageId="content-claude-key"
-        title="Claude's key"
-        description="Claude Code reads your video drafts with this key, and saves their cuts, subtitles, text, description and name. It can't export, post, archive or delete anything, and it waits while a draft is open in the editor."
-      >
-        {loadError ? (
-          <ErrorRow
-            message={loadError}
-            onRetry={() => {
-              setLoadError(null)
-              setReads((count) => count + 1)
-            }}
-          />
-        ) : status === undefined ? (
-          <LoadingRow label="Checking for a key" />
-        ) : (
-          <div className="grid gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="min-w-0 text-sm text-muted-foreground">
-                {status
-                  ? `Made ${editedWhen(status.made_at)}. ${status.last_used_at ? `Last used ${editedWhen(status.last_used_at)}.` : "Not used yet."}`
-                  : "No key yet, so Claude can't reach your drafts."}
-              </p>
-              {status ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" disabled={working} onClick={() => setAsking("new")}>
-                    Make a new key
-                  </Button>
-                  <Button type="button" variant="outline" disabled={working} onClick={() => setAsking("off")}>
-                    Switch off
-                  </Button>
-                </div>
-              ) : (
-                <Button type="button" disabled={working} onClick={() => void make()}>
-                  {working ? <Loader2Icon className="animate-spin" /> : null}
-                  Make a key
+    <>
+      {loadError ? (
+        <ErrorRow
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null)
+            setReads((count) => count + 1)
+          }}
+        />
+      ) : status === undefined ? (
+        <LoadingRow label="Checking for a key" />
+      ) : (
+        <div className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 text-sm text-muted-foreground">
+              {status
+                ? `Made ${editedWhen(status.made_at)}. ${status.last_used_at ? `Last used ${editedWhen(status.last_used_at)}.` : "Not used yet."}`
+                : "No key yet, so Claude can't reach your drafts."}
+            </p>
+            {status ? (
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" disabled={working} onClick={() => setAsking("new")}>
+                  Make a new key
                 </Button>
-              )}
-            </div>
-            {fresh ? <FreshKey value={fresh} /> : null}
+                <Button type="button" variant="outline" disabled={working} onClick={() => setAsking("off")}>
+                  Switch off
+                </Button>
+              </div>
+            ) : (
+              <Button type="button" disabled={working} onClick={() => void make()}>
+                {working ? <Loader2Icon className="animate-spin" /> : null}
+                Make a key
+              </Button>
+            )}
           </div>
-        )}
-      </CollapsibleSettingsCard>
+          {fresh ? <FreshKey value={fresh} /> : null}
+        </div>
+      )}
 
       <QuestionDropdown
         open={asking === "new"}
@@ -143,7 +135,7 @@ export default function ClaudeSettings() {
         loading={working}
         onConfirm={() => void switchOff()}
       />
-    </CardGroup>
+    </>
   )
 }
 

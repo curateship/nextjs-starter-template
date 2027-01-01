@@ -216,7 +216,7 @@ is never empty.
   tags; "Write title and description" was cut to "descr…" there.
 - **X's missing search account** shows as a notice with an amber sign, like
   the paused-network notice above it, not in red as an error, and keeps its
-  Settings → Behaviour link. X's, LinkedIn's and Medium's empty lists say
+  the ⋮ of Projects, under Behaviour, link. X's, LinkedIn's and Medium's empty lists say
   "Press Add keyword for…", pointing at the button on the right, not "above".
 
 ## The tables inside the middle column

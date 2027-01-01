@@ -32,8 +32,8 @@ lands, so closing the page loses nothing.
 
 On a found video's right panel every card sits flush against the next, with
 no space between them, as every side panel's cards do (`panel-gutter.ts`).
-That holds inside the analysis too: Why it works, Script, More ideas, Title
-and hashtags, Notes, How it is built and Shots each sit straight on the one
+That holds inside the analysis too: the Analysis block
+with Why it works, Script and Title, then More ideas, Notes, How it is built and Shots each sit straight on the one
 above. The last card sits straight on the footer's line, with no space under
 it (Tyler, 13 Dec 2026: "fix gap"). A saved idea in the vault draws the same
 analysis cards the same way.
@@ -66,7 +66,7 @@ carousel editor and is a draft in the project's Content.
 ## Who writes
 
 Tyler, 6 Nov 2026: "Once in Settings", used by every project, the way Video
-picks its writer. The choice is on Settings → AI writer
+picks its writer. The choice is in the ⋮ of Projects, under AI writer
 (`src/components/viral/settings/writer-settings.tsx`) and saves the moment it
 is picked. There is no Save button.
 
@@ -122,12 +122,12 @@ is picked. There is no Save button.
 `writerRefusalMessage` in `src/lib/video/ai-providers.ts` reads the reason in
 the reply and says it in words. The reply itself never reaches the screen.
 The editor's and Flow's writer gets the same sentences, naming Settings → AI
-where Research's names Settings → AI writer.
+where Research's names the ⋮ of Projects, under AI writer.
 
 - **No credit left.** OpenAI answers 429 and Anthropic 400 when the account has
   no money on it. The screen says "Your OpenAI account has no credit left. Add
-  some at platform.openai.com → Billing, or pick another writer in Settings →
-  AI writer." Waiting does not help, so it never says to wait.
+  some at platform.openai.com → Billing, or pick another writer in the ⋮ of Projects,
+  under AI writer." Waiting does not help, so it never says to wait.
 - **Busy.** A 429, 503 or 529 for any other reason says "OpenAI is turning
   requests away right now. Wait a minute and try again." (or Anthropic).
 - **Anything else.** The piece and the number, such as "The script failed (HTTP
@@ -154,7 +154,7 @@ where Research's names Settings → AI writer.
     post's cost reads apart from a video's
   - `viral_own_idea_script`, Write a script on your own idea
   - `viral_hook_ideas`, Write hooks like this on the Library
-  - `viral_hook_type`, the Label button on Settings → Hook types
+  - `viral_hook_type`, the Label button in the ⋮ of Projects, under Hook types
 - **The spend limit.** Every call carries the project's id, so the
   project's spend limit counts it. The one call that doesn't is the hook-type
   labelling pass: a hook can be analysed in several projects, so its cost

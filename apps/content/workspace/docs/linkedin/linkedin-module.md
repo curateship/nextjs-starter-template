@@ -16,7 +16,7 @@ picked on 22 Oct 2026.
   spare account that never comments or posts
   ([Search accounts](search-accounts.md)).
 - **Comments a day: "You set it, start at 20"** for a young account, in
-  Settings → Behaviour.
+  the ⋮ of Projects, under Behaviour.
 - **Warm-up: 7 days**, counted from when Promo first saw the account signed
   in, because LinkedIn shows nobody when an account joined.
 - **A comment names the product "Only when it solves the post".**
@@ -125,8 +125,8 @@ listed above every searched one whatever its score.
 - Anything by a hidden person or page. Hide is on each post; the hidden list
   with Unhide is in the ⋮ menu.
 
-Posts nobody answered are deleted after the tidy-up days in Settings →
-Reddit, the same number every network uses.
+Posts nobody answered are deleted after the tidy-up days in the
+⋮ of Projects, under Tidying up old posts, the same number every network uses.
 
 ## An account's own feed
 

@@ -852,7 +852,7 @@ const behaviourFn = createServerFn({ method: "GET" })
     settings: await readLinkedinSettings(context.user.id),
   }))
 
-/** LinkedIn's part of Settings → Behaviour: the search accounts and LinkedIn's own numbers. */
+/** LinkedIn's part of the ⋮ of Projects, under Behaviour: the search accounts and LinkedIn's own numbers. */
 export function loadLinkedinBehaviour() {
   return behaviourFn()
 }
@@ -875,7 +875,7 @@ const settingsFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ commentsPerDay: z.number().int(), viewsPerDay: z.number().int(), connectsPerWeek: z.number().int() }))
   .handler(async ({ context, data }): Promise<LinkedinSettings> => saveLinkedinSettings(context.user.id, data))
 
-/** Saves LinkedIn's numbers in Settings → Behaviour. */
+/** Saves LinkedIn's numbers in the ⋮ of Projects, under Behaviour. */
 export function saveLinkedinBehaviour(input: LinkedinSettings) {
   return settingsFn({ data: input })
 }

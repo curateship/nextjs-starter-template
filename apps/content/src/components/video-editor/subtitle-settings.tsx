@@ -1,8 +1,6 @@
 import * as React from "react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -68,7 +66,7 @@ const FIELDS: { key: keyof SubtitleCheck; label: string; hint: string }[] = [
 ]
 
 /**
- * Settings → App settings → Subtitles (`workspace/docs/subtitles.md`, Part 10):
+ * The ⋮ of Projects, under Subtitles (`workspace/docs/subtitles.md`, Part 10):
  * the numbers the subtitle check marks lines against. One set for the
  * whole install. Saves itself as you type.
  */
@@ -125,49 +123,43 @@ export default function SubtitleSettings() {
   }
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
-        storageId="video-subtitle-check"
-        title="Subtitle check"
-        description="When a subtitle line is marked as too long, too fast to read or too soon after the opening. The check only warns; a download never waits for it."
-      >
-        {loadError ? (
-          <ErrorRow
-            message={loadError}
-            onRetry={() => {
-              setLoadError(null)
-              setReloads((reload) => reload + 1)
-            }}
-          />
-        ) : !draft ? (
-          <LoadingRow label="Reading the subtitle check" />
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {FIELDS.map((field) => (
-              <div key={field.key} className="grid gap-2">
-                <FieldLabel htmlFor={`subtitle-check-${field.key}`} hint={field.hint}>
-                  {field.label}
-                </FieldLabel>
-                <Input
-                  id={`subtitle-check-${field.key}`}
-                  inputMode="decimal"
-                  value={draft[field.key]}
-                  aria-invalid={invalid || undefined}
-                  onChange={(event) => {
-                    const next = { ...draft, [field.key]: event.target.value }
-                    setDraft(next)
-                    typing.later(() => void save(next, false))
-                  }}
-                  onBlur={() => {
-                    typing.cancel()
-                    void save(draft, true)
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </CollapsibleSettingsCard>
-    </CardGroup>
+    <>
+      {loadError ? (
+        <ErrorRow
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null)
+            setReloads((reload) => reload + 1)
+          }}
+        />
+      ) : !draft ? (
+        <LoadingRow label="Reading the subtitle check" />
+      ) : (
+        <div className="grid gap-3">
+          {FIELDS.map((field) => (
+            <div key={field.key} className="grid gap-2">
+              <FieldLabel htmlFor={`subtitle-check-${field.key}`} hint={field.hint}>
+                {field.label}
+              </FieldLabel>
+              <Input
+                id={`subtitle-check-${field.key}`}
+                inputMode="decimal"
+                value={draft[field.key]}
+                aria-invalid={invalid || undefined}
+                onChange={(event) => {
+                  const next = { ...draft, [field.key]: event.target.value }
+                  setDraft(next)
+                  typing.later(() => void save(next, false))
+                }}
+                onBlur={() => {
+                  typing.cancel()
+                  void save(draft, true)
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   )
 }

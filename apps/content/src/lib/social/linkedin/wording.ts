@@ -75,7 +75,7 @@ export function linkedinPaceLine(state: Pick<LinkedinPostingState, "lastHour" | 
   return `${state.lastHour} in the last hour, ${state.lastDay} today.`
 }
 
-/** The warning past the per-hour number in Settings → Behaviour. It warns and never refuses. */
+/** The warning past the per-hour number in the ⋮ of Projects, under Behaviour. It warns and never refuses. */
 export function linkedinPaceWarning(state: Pick<LinkedinPostingState, "lastHour" | "warnPerHour">): string | null {
   if (state.lastHour < state.warnPerHour) return null
   return `That would make ${state.lastHour + 1} this hour. LinkedIn restricts new accounts for less.`

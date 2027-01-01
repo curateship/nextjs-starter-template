@@ -16,7 +16,7 @@ type ShelfPhone = Pick<PhoneRecord, "id" | "name" | "status" | "shelfSlot" | "ba
 /**
  * The shelf map, a card on the rack's left panel (part 60 of the phone farm;
  * Racks dashboard, parts 92 and 93): the shelf as a grid of the rows and
- * columns typed in Settings → Phones (Tyler, 18 Oct 2026), slots numbered left
+ * columns typed in the ⋮ of Anti Detect, under Phones (Tyler, 18 Oct 2026), slots numbered left
  * to right, top to bottom, each of this rack's phones in its slot with its
  * status dot and the status word for a screen reader. A phone with no slot,
  * or a slot outside the shelf, is listed under the grid. Clicking a phone

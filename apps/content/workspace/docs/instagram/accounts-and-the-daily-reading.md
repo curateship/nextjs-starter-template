@@ -102,8 +102,8 @@ that does not find its button stops with a picture of the screen.
   shadowbanned, hit a locked or "confirm it's you" screen in the last 7 days,
   or an account on its phone was banned in the last 2 days. There is no
   karma here.
-- **Warming up for 7 days** from when it was added to Promo (Settings →
-  Behaviour): Post is refused with the day it ends, and once a day the phone
+- **Warming up for 7 days** from when it was added to Promo (the ⋮ of Projects,
+  under Behaviour): Post is refused with the day it ends, and once a day the phone
   scrolls the feed and likes a few posts. A shadowbanned account posts at
   half pace. [Bans](../bans.md) has both.
 - **Karma or followers** is one column: karma for Reddit, followers for

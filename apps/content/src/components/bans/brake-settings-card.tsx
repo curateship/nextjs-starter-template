@@ -1,7 +1,7 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
+import { Loader2Icon, OctagonPauseIcon } from "lucide-react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { Button } from "@/components/ui/button"
 import { getBansErrorMessage, loadAppBrakes, releaseAppBrake } from "@/lib/api/bans"
 import { appName } from "@/lib/bans/options"
@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * Release on Settings → Phones (Bans task, part 11): two bans of one app in a
+ * Release in the ⋮ of Anti Detect, under Phones (Bans task, part 11): two bans of one app in a
  * day paused every account on it, and nothing restarts until a person
  * presses Release. Shown only while an app is paused; the Bans dashboard has
  * the same button.
@@ -25,11 +25,12 @@ export function BrakeSettingsCard() {
 
   if (!brakes.length) return null
   return (
-    <CollapsibleSettingsCard
+    <MenuBand
+      form
       storageId="promo-phones-brake"
-      title="Paused after two bans in a day"
-      description="Every account on these apps is paused, on phones and in browsers. Their jobs wait."
-      contentClassName="grid gap-3"
+      icon={<OctagonPauseIcon />}
+      title="Paused after bans"
+      tip="Every account on these apps is paused, on phones and in browsers. Their jobs wait."
     >
       {brakes.map((brake) => (
         <div key={brake.app} className="flex flex-wrap items-center justify-between gap-2">
@@ -57,6 +58,6 @@ export function BrakeSettingsCard() {
           </Button>
         </div>
       ))}
-    </CollapsibleSettingsCard>
+    </MenuBand>
   )
 }

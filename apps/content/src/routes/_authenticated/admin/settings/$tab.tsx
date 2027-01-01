@@ -8,12 +8,15 @@ import { useShellRuntime } from "@/components/shell/shell-layout"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { getShellSettingsErrorMessage } from "@/lib/api/shell-settings"
 import { movedSettingsTab } from "@/lib/admin-dashboard/moved-settings"
-import { appSettingsTabs } from "@/lib/app-options"
+import { appSettingsTabs, movedAppSettingsTab } from "@/lib/app-options"
 
 export const Route = createFileRoute("/_authenticated/admin/settings/$tab")({
   // Navigation and Styling moved into the Admin dashboard on 9 Nov 2026; their
   // old addresses land there, unless the app drew its own screen in the row.
+  // An app's own rows that left go where the app says (`settings.moved`).
   beforeLoad: ({ params }) => {
+    const elsewhere = movedAppSettingsTab(params.tab)
+    if (elsewhere) throw redirect({ href: elsewhere, replace: true })
     const moved = movedSettingsTab(params.tab)
     if (!moved || appSettingsTabs().some((tab) => tab.id === params.tab)) return
     throw redirect({ to: "/admin/dashboard", search: moved, replace: true })

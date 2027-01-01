@@ -6,7 +6,7 @@ import { getAiToolErrorMessage } from "@/lib/api/video/ai-tools"
 import { askOpenAiJson } from "./openai-json"
 
 const ask = () =>
-  askOpenAiJson({ apiKey: "test-key", model: "gpt-5-mini", prompt: "Hi", schema: z.object({ ok: z.boolean() }), label: "Prompt idea", settingsTab: "AI" })
+  askOpenAiJson({ apiKey: "test-key", model: "gpt-5-mini", prompt: "Hi", schema: z.object({ ok: z.boolean() }), label: "Prompt idea", picked: "Settings → AI" })
 
 afterEach(() => vi.unstubAllGlobals())
 

@@ -1,7 +1,6 @@
 import * as React from "react"
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
-import { Link } from "@tanstack/react-router"
 import {
   GripVerticalIcon,
   MinusIcon,
@@ -13,6 +12,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { SettingLink } from "@/components/content-app/app-settings/open-setting"
 import { SettingsWords } from "@/components/content-app/settings-words"
 import { useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
 import { Button } from "@/components/ui/button"
@@ -217,7 +217,7 @@ function useSecondsBox(recipe: ClipPreviewRecipe) {
   const [text, setText] = React.useState(String(recipe.seconds))
   const [valid, setValid] = React.useState(true)
   const typing = useSaveAfterTyping(SAVE_AFTER_MS)
-  // A change on the settings page shows here too.
+  // A change in the ⋮ of Projects shows here too.
   const [shown, setShown] = React.useState(recipe.seconds)
   if (shown !== recipe.seconds) {
     setShown(recipe.seconds)
@@ -340,7 +340,7 @@ function PreviewBar({ preview }: { preview: Preview }) {
   )
 }
 
-/** The recipe the preview is laid with, Change to open it in Settings, and Apply when the preview no longer matches it. */
+/** The recipe the preview is laid with, Change to open it in the ⋮ of Projects, and Apply when the preview no longer matches it. */
 function RecipeSection({
   recipe,
   tracks,
@@ -354,7 +354,7 @@ function RecipeSection({
 }) {
   const sound = previewSound(tracks, recipe)
   const rows: [string, string][] = [
-    // The Settings card's names (clip-preview-settings.tsx), so each row can be found there.
+    // The setting's names (clip-preview-settings.tsx), so each row can be found there.
     ["Crossfade", recipe.crossfadeMs ? `${recipe.crossfadeMs / 1000}s` : "None"],
     ["Sound", PREVIEW_SOUND_LABELS[sound]],
     ["Words over the preview", recipe.text ? `“${recipe.words}”` : "None"],
@@ -365,12 +365,12 @@ function RecipeSection({
     <OutlinedCard
       title="Recipe"
       description="The same for every video"
-      foot={<SettingsWords words="Lives in Settings → YouTube" />}
+      foot={<SettingsWords words="Lives in the ⋮ of Projects, under Clip preview" />}
       side={
         <Button asChild variant="secondary" size="sm">
-          <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} aria-label="Change the recipe">
+          <SettingLink setting="clip-preview" aria-label="Change the recipe">
             Change
-          </Link>
+          </SettingLink>
         </Button>
       }
     >

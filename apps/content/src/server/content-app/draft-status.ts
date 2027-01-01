@@ -28,10 +28,9 @@ import { videoCarousels, videoProjectVideos, videoRenderJobs } from "@/server/vi
 // have an "id".
 const POST_TABLES = ["promo_app_posts", "promo_youtube_posts", "promo_linkedin_posts", "promo_x_posts"]
 
-/** Whether Archive item `i` has a post that went out, on any network, as the Archive counts it. */
-const ITEM_POSTED = POST_TABLES.map(
-  (table) => `exists (select 1 from "${table}" p where p."archive_item_id" = i."id" and p."posted_at" is not null)`
-).join(" or ")
+/** Whether the Archive item whose id is `item` has a post that went out, on any network, as the Archive counts it. */
+export const itemPostedSql = (item: `${string}."id"`): SQL =>
+  sql.raw(POST_TABLES.map((table) => `exists (select 1 from "${table}" p where p."archive_item_id" = ${item} and p."posted_at" is not null)`).join(" or "))
 
 /** The status of the row whose id is `owner`, through the render jobs whose `ownerColumn` is that id. */
 function statusSql(ownerColumn: "video_id" | "carousel_id", owner: `"${string}"."id"`, archived?: SQL): SQL<VideoStatus> {
@@ -40,7 +39,7 @@ function statusSql(ownerColumn: "video_id" | "carousel_id", owner: `"${string}".
     when exists (
       select 1 from "video_render_jobs" j
       inner join "promo_archive_items" i on i."video_export_id" = j."id"
-      where j.${sql.raw(`"${ownerColumn}"`)} = ${sql.raw(owner)} and i."deleted_at" is null and (${sql.raw(ITEM_POSTED)})
+      where j.${sql.raw(`"${ownerColumn}"`)} = ${sql.raw(owner)} and i."deleted_at" is null and (${itemPostedSql('i."id"')})
     ) then 'posted'
     when exists (
       select 1 from "video_render_jobs" j where j.${sql.raw(`"${ownerColumn}"`)} = ${sql.raw(owner)} and j."status" = 'ready'

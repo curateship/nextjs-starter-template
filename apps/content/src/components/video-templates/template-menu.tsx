@@ -631,7 +631,7 @@ export function TemplateEditor({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={SAVED_LOOK}>The look in Settings → Captions</SelectItem>
+                    <SelectItem value={SAVED_LOOK}>The look in the ⋮ of Projects, under Captions</SelectItem>
                     <SelectItem value={OWN_LOOK}>This template&apos;s own look</SelectItem>
                   </SelectContent>
                 </Select>

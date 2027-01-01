@@ -1,11 +1,10 @@
 import * as React from "react"
 import {
   AtSignIcon,
-  ChartColumnIcon,
   CircleDotIcon,
   ClockIcon,
   EyeIcon,
-  FolderOpenIcon,
+  FolderIcon,
   GaugeIcon,
   GlobeIcon,
   HardDriveDownloadIcon,
@@ -25,9 +24,10 @@ import {
 
 import { TextLink } from "@/components/content-app/text-link"
 import { RecordFrame } from "@/components/crm/record-frame"
+import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyDate, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
 import { STATUS_DOT, type StatusTone } from "@/components/shared/status-label"
@@ -60,8 +60,8 @@ const FIGURE_ICONS = { views: EyeIcon, likes: ThumbsUpIcon, replies: MessageSqua
 
 /**
  * One idea in the vault (`workspace/docs/vault.md`): the kept copy of the
- * video, its Details, tags and notes, its numbers when it was saved, and the
- * analysis that was picked.
+ * video, its Details with its numbers when it was saved as a tab, tags and
+ * notes, and the analysis that was picked.
  *
  * The copy is the vault's own, so it still plays after the creator deletes the
  * original. Status, tags and notes each save as they change. An idea with no
@@ -113,7 +113,7 @@ export function VaultItemPanel({
   const failure = draftFailure(item)
   const figure = (label: string, icon: React.ReactNode, value: string) => (
     // An empty figure says None, as every other card's does (Polish/15 Part 16).
-    <PropertyFact icon={icon} label={label} value={value ?? "None"} tone={value && value !== "None" ? "plain" : "empty"} />
+    <PropertyFact icon={icon} label={label} value={value || "None"} tone={value && value !== "None" ? "plain" : "empty"} />
   )
 
   return (
@@ -135,22 +135,61 @@ export function VaultItemPanel({
               )}
             </RecordMedia>
           )}
-          <RecordDetails storageId="viral-vault-details">
-            <PropertyRows>
-              <PropertyMenuRow
-                icon={<CircleDotIcon />}
-                label="Status"
-                value={vaultStatusLabels[item.status]}
-                selected={item.status}
-                options={VAULT_STATUSES.map((status) => ({ value: status, label: vaultStatusLabels[status] }))}
-                onPick={(value) => void update({ status: value as VaultStatus })}
-              />
-              <PropertyFact icon={<FolderOpenIcon />} label="Project" value={item.projectName} />
-              <PropertyFact icon={<GlobeIcon />} label="From" value={platform} />
-              {item.kind === "own" ? null : figure("By", <AtSignIcon />, item.channelName)}
-              <PropertyFact icon={<ClockIcon />} label="Saved" value={<PropertyDate value={item.createdAt} />} />
-            </PropertyRows>
-          </RecordDetails>
+          <RecordDetails
+            storageId="viral-vault-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyMenuRow
+                      icon={<CircleDotIcon />}
+                      label="Status"
+                      value={vaultStatusLabels[item.status]}
+                      selected={item.status}
+                      options={VAULT_STATUSES.map((status) => ({ value: status, label: vaultStatusLabels[status] }))}
+                      onPick={(value) => void update({ status: value as VaultStatus })}
+                    />
+                    <PropertyFact icon={<FolderIcon />} label="Project" value={item.projectName} />
+                    <PropertyFact icon={<GlobeIcon />} label="From" value={platform} />
+                    {item.kind === "own" ? null : figure("By", <AtSignIcon />, item.channelName)}
+                    <PropertyFact icon={<ClockIcon />} label="Saved" value={<PropertyDate value={item.createdAt} />} />
+                  </PropertyRows>
+                ),
+              },
+              {
+                key: "numbers",
+                name: "Numbers",
+                lines: (
+                  <PropertyRows>
+                    {item.kind === "own" ? <DetailNote>Your posts of this idea show here once they go out.</DetailNote> : null}
+                    {item.kind === "video" ? (
+                      <>
+                        {figure("Views", <EyeIcon />, formatCount(item.stats.views))}
+                        {figure("Likes", <ThumbsUpIcon />, formatCount(item.stats.likes))}
+                        {figure("Comments", <MessageSquareIcon />, formatCount(item.stats.comments))}
+                        {figure("Outlier", <TrendingUpIcon />, outlierBadge({ times: item.stats.outlier, typicalViews: null }) ?? "")}
+                        {figure("Score", <GaugeIcon />, item.stats.score === null ? "" : String(item.stats.score))}
+                        {figure("Length", <TimerIcon />, formatDuration(item.stats.durationSeconds))}
+                      </>
+                    ) : item.kind === "post" ? (
+                      <>
+                        {/* In the post's own words: Reddit's upvotes and comments, LinkedIn's reactions. */}
+                        {postFigures.map((one) => {
+                          const Icon = FIGURE_ICONS[one.figure]
+                          return <React.Fragment key={one.figure}>{figure(one.label, <Icon />, formatCount(one.value))}</React.Fragment>
+                        })}
+                        {figure("Followers", <UsersIcon />, formatCount(item.stats.subscribers))}
+                      </>
+                    ) : null}
+                    {/* Your own posts of it, as Promote reported them (features task part 21). */}
+                    <YourPostRows itemId={item.id} refreshKey={item.status} />
+                  </PropertyRows>
+                ),
+              },
+            ]}
+          />
 
           <TagsCard id={`vault-tags-${item.id}`} storageId="viral-vault-tags" value={item.tags} known={tags} onSave={(next) => update({ tags: next })} />
 
@@ -181,31 +220,6 @@ export function VaultItemPanel({
               </div>
             </PanelCard>
           ) : null}
-
-          <RecordGroup icon={<ChartColumnIcon />} storageId="viral-vault-numbers" title="Numbers">
-            {item.kind === "own" ? <p className="text-sm text-muted-foreground">Your posts of this idea show here once they go out.</p> : null}
-            {item.kind === "video" ? (
-              <>
-                {figure("Views", <EyeIcon />, formatCount(item.stats.views))}
-                {figure("Likes", <ThumbsUpIcon />, formatCount(item.stats.likes))}
-                {figure("Comments", <MessageSquareIcon />, formatCount(item.stats.comments))}
-                {figure("Outlier", <TrendingUpIcon />, outlierBadge({ times: item.stats.outlier, typicalViews: null }) ?? "")}
-                {figure("Score", <GaugeIcon />, item.stats.score === null ? "" : String(item.stats.score))}
-                {figure("Length", <TimerIcon />, formatDuration(item.stats.durationSeconds))}
-              </>
-            ) : item.kind === "post" ? (
-              <>
-                {/* In the post's own words: Reddit's upvotes and comments, LinkedIn's reactions. */}
-                {postFigures.map((one) => {
-                  const Icon = FIGURE_ICONS[one.figure]
-                  return <React.Fragment key={one.figure}>{figure(one.label, <Icon />, formatCount(one.value))}</React.Fragment>
-                })}
-                {figure("Followers", <UsersIcon />, formatCount(item.stats.subscribers))}
-              </>
-            ) : null}
-            {/* Your own posts of it, as Promote reported them (features task part 21). */}
-            <YourPostRows itemId={item.id} refreshKey={item.status} />
-          </RecordGroup>
 
           {item.analysis ? (
             <AnalysisCards

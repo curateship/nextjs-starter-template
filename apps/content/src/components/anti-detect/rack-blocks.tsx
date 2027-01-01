@@ -3,6 +3,7 @@ import { ServerIcon, SmartphoneIcon } from "lucide-react"
 
 import { editedWhen } from "@/lib/content-app/edited-when"
 import { RackSettingsDialog } from "@/components/anti-detect/rack-settings-dialog"
+import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { NewRackDialog } from "@/components/phones/new-rack-dialog"
 import { RackPairing } from "@/components/phones/rack-pairing"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
@@ -23,7 +24,6 @@ import { formatDateTime } from "@/lib/format/format-time"
 import { PHONE_STATUS_WORDS, type PhoneStatus } from "@/lib/phones/options"
 import { STATUS_DOT } from "@/lib/phones/status-dot"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 
 /**
  * The rack blocks on the Anti Detect dashboard's left page (Tyler, 12 Nov
@@ -85,6 +85,15 @@ function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="px-3 py-2.5 text-sm text-muted-foreground">{children}</p>
 }
 
+/** No racks yet, with the button that makes one. */
+export function NoRacks({ onNewRack }: { onNewRack: () => void }) {
+  return (
+    <div className="p-3 text-center text-sm text-muted-foreground">
+      <EmptyLine line="No racks yet." action={<EmptyLineButton label="New rack" onClick={onNewRack} />} />
+    </div>
+  )
+}
+
 const pickedRack = (blocks: RackBlocks): RackView | null =>
   blocks.rack && blocks.rack !== NO_GROUP ? (blocks.page.racks.find((rack) => rack.id === blocks.rack) ?? null) : null
 
@@ -132,7 +141,7 @@ export function RacksBlock() {
       onPress: () => blocks.onPickRack(blocks.rack === NO_GROUP ? "" : NO_GROUP),
     })
   }
-  return <SideRows empty="No racks yet. New rack in this block's ⋮ makes one." rows={rows} />
+  return rows.length ? <SideRows empty="" rows={rows} /> : <NoRacks onNewRack={blocks.windows.newRack} />
 }
 
 /**
@@ -149,63 +158,32 @@ export function PhoneCountsBlock() {
   // A rack's own queue, or every phone's; the phones on no rack have no count of their own, so No rack shows none.
   const jobs = rack ? (blocks.page.jobsWaiting.byRack[rack.id] ?? 0) : blocks.rack === NO_GROUP ? null : blocks.page.jobsWaiting.all
   return (
-    <div className="grid gap-0.5 p-1.5">
-      {STATUSES.map((status) => (
-        <CountRow
-          key={status}
-          label={PHONE_STATUS_WORDS[status]}
-          dot={STATUS_DOT[status]}
-          count={blocks.phones.filter((phone) => phone.status === status).length}
-          picked={blocks.status === status && !blocks.jobsOpen}
-          onClick={() => blocks.onPhonesFilter({ status: blocks.status === status && !blocks.jobsOpen ? undefined : status })}
-        />
-      ))}
-      {jobs === null ? null : (
-      <CountRow
-        label="Jobs waiting"
-        count={jobs}
-        picked={blocks.jobsOpen}
-        // The Jobs tab is a rack's own queue, so it opens for a picked rack.
-        onClick={rack ? () => blocks.onPhonesFilter(blocks.jobsOpen ? {} : { list: "jobs" }) : undefined}
-      />
-      )}
-    </div>
-  )
-}
-
-function CountRow({
-  label,
-  dot,
-  count,
-  picked,
-  onClick,
-}: {
-  label: string
-  dot?: string
-  count: number
-  picked: boolean
-  onClick?: () => void
-}) {
-  const inside = (
-    <>
-      {dot ? <span aria-hidden className={`size-2 shrink-0 rounded-full ${dot}`} /> : <span aria-hidden className="size-2 shrink-0" />}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="text-muted-foreground tabular-nums">{count}</span>
-    </>
-  )
-  if (!onClick) return <div className="flex h-8 items-center gap-2 px-2 text-sm">{inside}</div>
-  return (
-    <button
-      type="button"
-      aria-pressed={picked}
-      onClick={onClick}
-      className={cn(
-        "flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none",
-        picked && "bg-accent font-medium"
-      )}
-    >
-      {inside}
-    </button>
+    <SideRows
+      showAll
+      empty=""
+      rows={[
+        ...STATUSES.map((status) => ({
+          key: status,
+          name: PHONE_STATUS_WORDS[status],
+          dot: STATUS_DOT[status],
+          value: String(blocks.phones.filter((phone) => phone.status === status).length),
+          picked: blocks.status === status && !blocks.jobsOpen,
+          onPress: () => blocks.onPhonesFilter({ status: blocks.status === status && !blocks.jobsOpen ? undefined : status }),
+        })),
+        ...(jobs === null
+          ? []
+          : [
+              {
+                key: "jobs",
+                name: "Jobs waiting",
+                value: String(jobs),
+                picked: blocks.jobsOpen,
+                // The Jobs tab is a rack's own queue, so it opens for a picked rack.
+                onPress: rack ? () => blocks.onPhonesFilter(blocks.jobsOpen ? {} : { list: "jobs" }) : undefined,
+              },
+            ]),
+      ]}
+    />
   )
 }
 

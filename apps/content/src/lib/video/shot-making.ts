@@ -13,7 +13,7 @@ export type ShotMakingPick = {
 }
 
 /**
- * What a new shot starts on: the company from Settings → AI video, at that
+ * What a new shot starts on: the company from the ⋮ of Projects, under AI video, at that
  * company's starting size and sound. Google's size is the last one used.
  */
 export function startingPick(choices: VideoChoices): ShotMakingPick {

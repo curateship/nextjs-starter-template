@@ -1,11 +1,9 @@
 import * as React from "react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -49,12 +47,12 @@ function problemMessage(error: unknown) {
 }
 
 /**
- * The Walk editing card on Settings → App settings → YouTube: Smooth every
+ * Walk editing in the ⋮ of Projects, under Editors: Smooth every
  * cut (`workspace/docs/smooth-cuts.md`) and what each finder in the editor's
  * Review list looks for (`workspace/docs/review-list.md`). One for every
  * video. Saves itself as you change it.
  */
-export function WalkEditSettingsCard() {
+export default function WalkEditSettings() {
   const [settings, setSettings] = React.useState<WalkEditSettings | null>(() => heldWalkEditSettings())
   const [seconds, setSeconds] = React.useState(() => String(heldWalkEditSettings()?.stillSeconds ?? ""))
   const [musicSeconds, setMusicSeconds] = React.useState(() => String(heldWalkEditSettings()?.musicSeconds ?? ""))
@@ -126,11 +124,7 @@ export function WalkEditSettingsCard() {
   }
 
   return (
-    <CollapsibleSettingsCard
-      storageId="video-walk-edit"
-      title="Walk editing"
-      description="How the editor smooths the cuts in your footage, and what Trim clips in the editor's Tools looks for."
-    >
+    <>
       {loadError ? (
         <ErrorRow
           message={loadError}
@@ -144,23 +138,28 @@ export function WalkEditSettingsCard() {
       ) : (
         <div className="grid gap-5">
           <div className="flex items-center justify-between gap-4">
-            <span className="grid gap-0.5">
-              <Label htmlFor="walk-edit-smooth">Smooth every cut</Label>
-              <span className="text-sm text-muted-foreground">
-                A short sound fade and a short crossfade where two pieces of footage meet, in the editor and the export. A fade
-                or a blend set on a clip by hand stays as it is.
-              </span>
-            </span>
+            <FieldLabel
+              htmlFor="walk-edit-smooth"
+              hint="A short sound fade and a short crossfade where two pieces of footage meet, in the editor and the export. A fade or a blend set on a clip by hand stays as it is."
+            >
+              Smooth every cut
+            </FieldLabel>
             <Switch id="walk-edit-smooth" checked={settings.smoothCuts} onCheckedChange={(on) => pick({ ...settings, smoothCuts: on })} />
           </div>
 
           <div className="grid gap-3">
             <h3 className="text-sm font-medium">What Trim clips finds</h3>
             {FINDER_IDS.map((id) => (
-              <div key={id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-center">
+              <div key={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                 <FieldLabel htmlFor={`walk-edit-${id}`} hint={FINDERS[id].hint}>
                   {FINDERS[id].label}
                 </FieldLabel>
+                <Switch
+                  aria-label={`Find ${FINDERS[id].label.toLowerCase()}`}
+                  checked={settings.finders[id].on}
+                  onCheckedChange={(on) => finder(id, { on })}
+                />
+                <div className="col-span-2">
                 {id === "still" ? (
                   <Input
                     id={`walk-edit-${id}`}
@@ -197,14 +196,10 @@ export function WalkEditSettingsCard() {
                     </SelectContent>
                   </Select>
                 )}
-                <Switch
-                  aria-label={`Find ${FINDERS[id].label.toLowerCase()}`}
-                  checked={settings.finders[id].on}
-                  onCheckedChange={(on) => finder(id, { on })}
-                />
+                </div>
               </div>
             ))}
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-center">
+            <div className="grid gap-2">
               <FieldLabel htmlFor="walk-edit-music-seconds" hint="A stretch of music shorter than this is not listed, such as a car passing with its radio on.">
                 Shortest music listed
               </FieldLabel>
@@ -232,6 +227,6 @@ export function WalkEditSettingsCard() {
           </div>
         </div>
       )}
-    </CollapsibleSettingsCard>
+    </>
   )
 }

@@ -39,7 +39,14 @@ function smallChannelPicture(url: string) {
 export function ChannelAvatar({ url, className }: { url: string | null; className?: string }) {
   // Remembered by address, so another channel's picture gets its own try.
   const [broken, setBroken] = React.useState<string | null>(null)
-  if (!url || broken === url) return <UserRoundIcon aria-hidden className={cn("text-muted-foreground", className)} />
+  // The person is smaller than its circle, whose edge would cut it.
+  if (!url || broken === url) {
+    return (
+      <span aria-hidden className={cn("grid place-items-center rounded-full bg-muted text-muted-foreground", className)}>
+        <UserRoundIcon className="size-4 max-h-3/4 max-w-3/4" />
+      </span>
+    )
+  }
   return (
     <img
       src={smallChannelPicture(url)}
@@ -107,6 +114,24 @@ export function RatingBadge({ rating }: { rating: { rating: number } | undefined
 export function Fact({ value, ...look }: { icon: React.ReactNode; label: string; value: React.ReactNode; tip?: string }) {
   const none = value === null || value === undefined || value === "-" || value === "None"
   return <PropertyFact {...look} value={none ? "None" : value} tone={none ? "empty" : "plain"} />
+}
+
+/**
+ * One group of lines inside a tab of a record's Details, for a tab that holds more than one: its name, its figure on
+ * grey right after it (Tyler, 1 Jan 2027, of Earned: "move the amount here with a bg"), then its lines. A line that
+ * reaches the card's edges parts it from the group above.
+ */
+export function TabGroup({ title, value, children }: { title: string; value?: string | number; children: React.ReactNode }) {
+  return (
+    <section className="-mx-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-t px-4 pt-4 first:border-t-0 first:pt-0">
+      {/* In a panel too narrow for both, the figure goes under the name, as a row's does. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+        <h3 className="text-sm">{title}</h3>
+        {value === undefined ? null : <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums">{value}</span>}
+      </div>
+      {children}
+    </section>
+  )
 }
 
 /** A count in a table's cell: "None" where there is none, or where a platform hides it. */

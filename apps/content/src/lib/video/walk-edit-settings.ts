@@ -1,8 +1,8 @@
 import { z } from "zod"
 
 /**
- * The walk editing settings, one for the whole install, saved on Settings →
- * YouTube (`workspace/docs/smooth-cuts.md`, `workspace/docs/review-list.md`).
+ * The walk editing settings, one for the whole install, saved in the ⋮ of Projects,
+ * under Walk editing (`workspace/docs/smooth-cuts.md`, `workspace/docs/review-list.md`).
  *
  * - **Smooth every cut:** Tyler, 8 Dec 2026, "On their own": every cut on the
  *   footage gets a short sound fade and a short crossfade, with this switch

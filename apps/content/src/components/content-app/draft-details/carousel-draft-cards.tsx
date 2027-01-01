@@ -3,10 +3,10 @@ import { GalleryHorizontalIcon } from "lucide-react"
 
 import { listTimeText } from "@/lib/content-app/list-time"
 import { DraftCard, DraftPlaceProvider, FactRows } from "@/components/content-app/draft-details/draft-card"
-import { useReadAgainWhile, WAITING_RECHECK_MS } from "@/components/content-app/draft-details/draft-place"
+import { useDraftPlace, useReadAgainWhile, WAITING_RECHECK_MS } from "@/components/content-app/draft-details/draft-place"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { ExportsCard } from "@/components/content-app/draft-details/draft-export-cards"
-import { DraftStandingLines, OtherCopiesWentOut } from "@/components/content-app/draft-details/video-draft-cards"
+import { DraftStandingLines, WentOutCard } from "@/components/content-app/draft-details/video-draft-cards"
 import { ErrorRow } from "@/components/ui/error-row"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails } from "@/lib/api/content-app/draft-details"
 import type { CarouselDraftDetails } from "@/lib/content-app/draft-details"
@@ -14,25 +14,23 @@ import { useLoad } from "@/lib/hooks/use-load"
 
 /**
  * A carousel's cards (`workspace/docs/draft-panel.md`): its newest exports and
- * where they went out, the same on a project's Content tab and under the
- * carousel editor's Slide card. What it is comes before them, as Details on a
+ * where they went out, on a project's Content and under the carousel editor's
+ * Slide card. On Content where they went out is a tab of Details. What it is comes before them, as Details on a
  * dashboard and as This carousel in the editor. A carousel's exports go into
  * its project's Content by themselves, so there is no All exports here.
  */
 export function CarouselDraftCards({
   details,
   onChanged,
-  postedCopyId,
 }: {
   details: CarouselDraftDetails
   onChanged: () => void
-  /** The posting copy whose Status card sits above, left out of Where it went out (Polish/15 Part 13). */
-  postedCopyId?: string
 }) {
+  const { where } = useDraftPlace()
   return (
     <>
       <ExportsCard exports={details.exports} onChanged={onChanged} />
-      <OtherCopiesWentOut wentOut={details.wentOut} postedCopyId={postedCopyId} />
+      {where === "editor" ? <WentOutCard wentOut={details.wentOut} /> : null}
     </>
   )
 }
@@ -64,7 +62,7 @@ export function EditorCarouselCards({ carouselId, saveStatus }: { carouselId: st
               rows={[
                 ["Format", shown.format],
                 ["Slides", String(shown.slides)],
-                ["Edited", listTimeText(shown.updatedAt)],
+                ["Last edited", listTimeText(shown.updatedAt)],
                 ...(shown.isTemplate ? ([["Template", "New carousels can start from it"]] as [string, React.ReactNode][]) : []),
               ]}
             />

@@ -97,7 +97,7 @@ export async function saveAiDefaults(
 
 /**
  * The words the script check flags. The starter words until a list is saved
- * on Settings → Scripts; after that, exactly the saved list, even an empty one.
+ * in the ⋮ of Projects, under Scripts; after that, exactly the saved list, even an empty one.
  */
 export async function getScriptBannedWords(
   database: CustomShellDb = db
@@ -133,8 +133,8 @@ export async function saveScriptBannedWords(
 }
 
 /**
- * The look new captions take and the platform safe boxes, from Settings →
- * Captions. The standard look and the starting numbers until either is saved.
+ * The look new captions take and the platform safe boxes, from the ⋮ of Projects,
+ * under Captions. The standard look and the starting numbers until either is saved.
  */
 export async function getCaptionSettings(
   database: CustomShellDb = db
@@ -460,8 +460,8 @@ export async function saveVideoModelDefaults(
 }
 
 /**
- * The IPQualityScore key the proxy blacklist check asks with, on Settings →
- * Proxies (browser/proxy-quality.md). SERVER ONLY.
+ * The IPQualityScore key the proxy blacklist check asks with, in the ⋮ of Anti Detect,
+ * under Proxies (browser/proxy-quality.md). SERVER ONLY.
  */
 export function getIpqsKey(database: CustomShellDb = db) {
   return getSavedKey("ipqsKey", database)

@@ -34,7 +34,7 @@ His answers of 1 Dec 2026, in his words:
   for it to track". He picked "No account needed, but used if there is one",
   "THere is only one working proxy on live so use that", and "500 a day".
 - **Daily posts:** "Tracker gets its own number". The tracker has its own
-  daily number in Settings, so it and IG Research can't use up each other's
+  daily number under Behaviour, so it and IG Research can't use up each other's
   posts.
 
 **Shown and not picked**, never to be suggested again for this tool: Hashtags
@@ -260,19 +260,16 @@ differs. Tyler ticked "New posts tab for IG and TikTok" on 25 Dec 2026
   with a grey sentence under the group on what Daily check reads. Then come
   Find formats, Save the top 5 to Vault, Open on Instagram and Delete. The
   sample has no Daily check and no Open on Instagram.
-- **The right panel with no post open:** the Account card (followers,
-  following, posts on Instagram, category, link, bio, last run, project,
-  saved), then one card each:
-  - Reels, Carousels, Photos
-  - Engagement, with the Bought followers warning
-  - Followers, with the forecast
-  - Posting
-  - Top 5 reels, Top 5 carousels
-  - Outliers
-  - Paid and collabs
-  - Best time to post, with "Days and hours in UTC" as its first line
-  - Best length, "Reels, by their average views"
-  - Caption length, "Reels' average views by how long their caption is"
+- **The right panel with no post open:** Notes, Details, Posts, then Formats it repeats.
+  - **Details, General:** followers, following, posts on Instagram, category, link, bio, last
+    run, project, saved
+  - **Details, Numbers:** Reels, Carousels, Photos
+  - **Details, Growth:** Followers with the forecast, and Engagement with the Bought followers
+    warning
+  - **Posts, Posting:** Gaps, Best time to post with "Days and hours in UTC" as its first line,
+    Best length, "Reels, by their average views", and Caption length, "Reels' average views by
+    how long their caption is"
+  - **Posts, Top:** Top 5 reels, Top 5 carousels, Outliers, Paid and collabs
   - Formats it repeats, whose Find formats button says its price on the line
     under it, so the button fits the narrowest panel, or that the price could
     not be read ([price-before-you-press.md](price-before-you-press.md))
@@ -380,7 +377,7 @@ after 10 minutes or 160 pages and keeps what is in.
 
 ### The proxy and the posts a day
 
-Settings → Behaviour, under Instagram, "Read with no account":
+The ⋮ of Projects, under Behaviour, under Instagram, "Read with no account":
 
 - **Read Instagram through:** one of the saved proxies, or No proxy. Bad and
   expired ones are left out. The live server's own address is refused by
@@ -468,7 +465,7 @@ saved account ahead of it.
 
 ### The tracker's own number (Part 4)
 
-- **Where it is set:** Settings → Behaviour, under Instagram, "Of those, IG
+- **Where it is set:** the ⋮ of Projects, under Behaviour, under Instagram, "Of those, IG
   Account Tracker's posts a day". It starts at 100 and runs from 0 to the
   whole day (`saveIgTrackerPostsPerDay` in
   `src/server/content-app/ig-research/readers.ts`).

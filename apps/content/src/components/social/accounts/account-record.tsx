@@ -1,20 +1,19 @@
 import * as React from "react"
 import {
-  ActivityIcon,
   AudioLinesIcon,
   CakeIcon,
+  CircleDotIcon,
   ClockIcon,
   CrownIcon,
   EyeIcon,
-  FolderOpenIcon,
+  FolderIcon,
   GaugeIcon,
   GlobeIcon,
-  HistoryIcon,
   KeyRoundIcon,
   MailIcon,
   PauseIcon,
+  ScanEyeIcon,
   SmartphoneIcon,
-  StoreIcon,
   UsersIcon,
 } from "lucide-react"
 
@@ -23,10 +22,11 @@ import { ProxyTestBadge } from "@/components/browser/proxy-test-badge"
 import { ProjectChoice } from "@/components/content-app/record-picture"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { NumberCard } from "@/components/phone-numbers/number-card"
-import { PanelCard } from "@/components/shared/panel-card"
+import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PropertyDate, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { PanelCard } from "@/components/shared/panel-card"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
 import { STATUS_DOT } from "@/components/shared/status-label"
@@ -39,9 +39,9 @@ import { AppProfileCard } from "@/components/social/accounts/app-profile-card"
 import { BanCard } from "@/components/social/accounts/ban-card"
 import { EmailedCodeCard } from "@/components/social/accounts/emailed-code-card"
 import { LinkedinAccountCard } from "@/components/social/accounts/linkedin-account-card"
+import { RedditHealthCard } from "@/components/social/accounts/reddit-health-card"
 import { RedditResultsCard } from "@/components/social/accounts/reddit-results-card"
 import { XAccountCard } from "@/components/social/accounts/x-account-card"
-import { YoutubeAccountCard } from "@/components/social/accounts/youtube-account-card"
 import { NetworkIcon } from "@/components/social/network-icon"
 import { X_REACH_HINT, xReachWords } from "@/components/social/x/x-words"
 import { getEmailsErrorMessage, setEmailOfAccount } from "@/lib/api/account-emails"
@@ -59,7 +59,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { showsNumberCard } from "@/lib/phone-numbers/shows-number"
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_STATUSES, accountStatusText, missingLine, samePasswordNote, type AccountStatus } from "@/lib/social/account-status"
 import { LINKEDIN_SEEN_WORDS } from "@/lib/social/linkedin/options"
-import { accountNameWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES } from "@/lib/social/networks"
+import { accountNameWords, handleWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES } from "@/lib/social/networks"
 import { countWords } from "@/lib/social/phone-apps"
 import { readRunsOn, runsOnValue } from "@/lib/social/runs-on"
 import { accountAgeText } from "@/lib/social/wording"
@@ -80,6 +80,14 @@ export function accountName(row: RedditAccountRow) {
 /** Why it stands still, or null while it runs. */
 export const pausedWords = (paused: RedditAccountRow["paused"]) =>
   paused && { account: "Paused", brake: "Paused by two bans", network: "Network paused", project: "Project paused" }[paused]
+
+/**
+ * How it stands in one line, the same in the list and on its record: what
+ * paused it, then its status. A paused account whose status was never read
+ * says only what paused it (Polish/23 Part 14).
+ */
+export const standingWords = (row: Pick<RedditAccountRow, "paused" | "status">) =>
+  [pausedWords(row.paused), row.paused && !row.status.status ? null : accountStatusText(row.status)].filter(Boolean).join(" · ")
 
 /** How old it is, or how many posts it has where age is not read. Null until it is read. */
 function ageLine(row: RedditAccountRow): string | null {
@@ -120,10 +128,10 @@ function noticesOf(row: RedditAccountRow): string[] {
  *
  * - **The dot** after its name has its status's colour, and turns orange with
  *   each thing that needs a look.
- * - **Details, Sign-in, Last read** and, for one that was bought, **Where it
- *   came from** are its lines, each saving itself.
- * - **Cards:** a ban, a code the network emailed, the number bought for it,
- *   its app profile, its network's own, and its history last.
+ * - **Details** holds its lines, each saving itself, in tabs: General,
+ *   Sign-in and History.
+ * - **Cards:** what the last check read, a ban, a code the network emailed, the number bought for it,
+ *   its app profile and its network's own.
  * - **Footer:** what its row offers, Check now first.
  */
 export function AccountRecord({
@@ -167,8 +175,6 @@ export function AccountRecord({
   const byHand = row.status.byHand && row.status.status
   const age = ageLine(row)
   const followers = reddit ? row.karma : row.followers
-  const source = <SourceRows accountId={row.id} source={row.source} onSaved={onChanged} />
-  const paused = pausedWords(row.paused)
 
   return (
     <RecordFrame
@@ -179,9 +185,7 @@ export function AccountRecord({
       status={
         retired
           ? { label: "Retired", dot: STATUS_DOT.quiet }
-          : paused
-            ? { label: `${paused} · ${accountStatusText(row.status)}`, dot: STATUS_DOT.quiet }
-            : { label: accountStatusText(row.status), dot: STATUS_DOT[accountTone(row.status.status)] }
+          : { label: standingWords(row), dot: row.paused ? STATUS_DOT.quiet : STATUS_DOT[accountTone(row.status.status)] }
       }
       hideLabel="Hide the account"
       body={
@@ -189,61 +193,142 @@ export function AccountRecord({
           {[...new Set([...noticesOf(row), ...emailWarnings])].map((words) => (
             <RecordNotice key={words}>{words}</RecordNotice>
           ))}
-          <RecordDetails storageId="content-account-details">
-            <PropertyRows>
-              <PropertyMenuRow
-                icon={<ActivityIcon />}
-                label="Status"
-                value={`${accountStatusText(row.status)}${byHand ? ", set by hand" : ""}`}
-                busy={locked}
-                selected={byHand || APP_DECIDES}
-                options={[
-                  { value: APP_DECIDES, label: "Let the app decide" },
-                  // At risk is worked out on each read from its signs, so it is never set by hand.
-                  ...ACCOUNT_STATUSES.filter((status) => status !== "at_risk").map((status) => ({ value: status, label: ACCOUNT_STATUS_LABELS[status] })),
-                ]}
-                onPick={(value) => save(() => setRedditAccountsStatus([row.id], value === APP_DECIDES ? null : (value as AccountStatus)))}
+          <RecordDetails
+            storageId="content-account-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyMenuRow
+                      icon={<CircleDotIcon />}
+                      label="Status"
+                      value={`${standingWords(row)}${byHand ? ", set by hand" : ""}`}
+                      busy={locked}
+                      selected={byHand || APP_DECIDES}
+                      options={[
+                        { value: APP_DECIDES, label: "Let the app decide" },
+                        // At risk is worked out on each read from its signs, so it is never set by hand.
+                        ...ACCOUNT_STATUSES.filter((status) => status !== "at_risk").map((status) => ({ value: status, label: ACCOUNT_STATUS_LABELS[status] })),
+                      ]}
+                      onPick={(value) => save(() => setRedditAccountsStatus([row.id], value === APP_DECIDES ? null : (value as AccountStatus)))}
+                    />
+                    {row.paused ? <PropertyFact icon={<PauseIcon />} label="Why paused" value={{ account: "You paused it", brake: "Two bans of its app in a day", network: "Its network is paused", project: "Its project is paused" }[row.paused]} /> : null}
+                    <PropertyMenuRow
+                      icon={<FolderIcon />}
+                      label="Project"
+                      value={row.project?.name ?? "None"}
+                      tone={row.project ? "plain" : "empty"}
+                      busy={locked}
+                      selected={row.project?.id ?? NO_PROJECT}
+                      options={[{ value: NO_PROJECT, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: <ProjectChoice projectId={project.id} name={project.name} /> }))]}
+                      onPick={(value) => save(() => (value === NO_PROJECT ? takeAccountOutOfProject(row.id) : putAccountInProject(value, row.id)))}
+                    />
+                    <PropertyMenuRow
+                      icon={<AudioLinesIcon />}
+                      label="Voice"
+                      value={row.voice?.name ?? "None"}
+                      tone={row.voice ? "plain" : "empty"}
+                      busy={locked}
+                      selected={row.voice?.id ?? NO_VOICE}
+                      options={[{ value: NO_VOICE, label: "No voice" }, ...page.voices.map((voice) => ({ value: voice.id, label: voice.name }))]}
+                      onPick={(value) => save(() => setRedditAccountVoice(row.id, value === NO_VOICE ? null : value))}
+                    />
+                    <PropertyMenuRow
+                      icon={<SmartphoneIcon />}
+                      label="Runs on"
+                      value={row.profile?.name ?? row.phone?.name ?? "Nowhere"}
+                      tone={row.profile || row.phone ? "plain" : "wrong"}
+                      busy={locked}
+                      selected={runsOn}
+                      empty="Every profile and phone already holds an account of this network."
+                      options={[
+                        ...allProfiles.map((profile) => ({ value: `profile:${profile.id}`, label: profile.name })),
+                        ...allPhones.map((phone) => ({ value: `phone:${phone.id}`, label: `Phone: ${phone.name}${phone.note ? ` (${phone.note})` : ""}` })),
+                      ]}
+                      onPick={(value) => save(() => setRedditAccountRunsOn(row.id, readRunsOn(value)))}
+                      tip={`Sign-ins don't move with it, so after a move sign in to ${platform} again in the new place. A phone it leaves needs wiping before another account goes on.`}
+                    />
+                    <KindRows account={row} phones={phones} onChanged={onChanged} />
+                    <SourceRows accountId={row.id} source={row.source} onSaved={onChanged} />
+                  </PropertyRows>
+                ),
+              },
+              {
+                key: "sign-in",
+                name: "Sign-in",
+                lines: (
+                  <PropertyRows>
+                    <PropertyTextRow
+                      icon={<MailIcon />}
+                      label="Email"
+                      value={row.email?.address ?? ""}
+                      placeholder="name@example.com"
+                      onCommit={(text) =>
+                        void setEmailOfAccount(row.id, text)
+                          .then(({ warnings }) => {
+                            setEmailWarnings(warnings)
+                            return onChanged()
+                          })
+                          .catch((error: unknown) => showErrorToast(getEmailsErrorMessage(error)))
+                      }
+                    />
+                    <SignInRows account={row} onChanged={onChanged} />
+                  </PropertyRows>
+                ),
+              },
+              { key: "history", name: "History", lines: <AccountHistoryPanel accountId={row.id} /> },
+            ]}
+          />
+          <PanelCard icon={<ScanEyeIcon />} storageId="content-account-last-read" title="Last read">
+            <>
+              <PropertyRows>
+                {row.platform === "youtube" ? (
+                  <PropertyFact icon={<KeyRoundIcon />} label="Signed in" value={row.handle ? handleWords("youtube", row.handle) : "Not yet"} tone={row.handle ? "plain" : "empty"} />
+                ) : null}
+              <PropertyFact
+                icon={<CakeIcon />}
+                label={row.platform === "linkedin" ? "Signed in" : ["reddit", "medium", "x"].includes(row.platform) ? "Age" : "On the network"}
+                value={age ?? "Not read yet"}
+                tone={age ? "plain" : "empty"}
               />
-              {paused ? <PropertyFact icon={<PauseIcon />} label="Paused" value={{ account: "By hand", brake: "Two bans in a day", network: "With its network", project: "With its project" }[row.paused!]} /> : null}
-              <PropertyMenuRow
-                icon={<FolderOpenIcon />}
-                label="Project"
-                value={row.project?.name ?? "None"}
-                tone={row.project ? "plain" : "empty"}
-                busy={locked}
-                selected={row.project?.id ?? NO_PROJECT}
-                options={[{ value: NO_PROJECT, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: <ProjectChoice projectId={project.id} name={project.name} /> }))]}
-                onPick={(value) => save(() => (value === NO_PROJECT ? takeAccountOutOfProject(row.id) : putAccountInProject(value, row.id)))}
+              <PropertyFact
+                icon={<UsersIcon />}
+                label={reddit ? "Karma" : row.platform === "youtube" ? "Subscribers" : "Followers"}
+                value={followers === null ? "Not read yet" : reddit ? followers.toLocaleString() : countWords(followers)}
+                tone={followers === null ? "empty" : "plain"}
               />
-              <PropertyMenuRow
-                icon={<AudioLinesIcon />}
-                label="Voice"
-                value={row.voice?.name ?? "None"}
-                tone={row.voice ? "plain" : "empty"}
-                busy={locked}
-                selected={row.voice?.id ?? NO_VOICE}
-                options={[{ value: NO_VOICE, label: "No voice" }, ...page.voices.map((voice) => ({ value: voice.id, label: voice.name }))]}
-                onPick={(value) => save(() => setRedditAccountVoice(row.id, value === NO_VOICE ? null : value))}
+              <PropertyFact
+                icon={<ClockIcon />}
+                label={reddit ? "Last comment" : row.platform === "medium" ? "Last writing" : row.platform === "youtube" ? "Last upload" : "Last post"}
+                value={row.lastPostedAt ? <PropertyDate value={row.lastPostedAt} /> : "Never"}
+                tone={row.lastPostedAt ? "plain" : "empty"}
               />
-              <PropertyMenuRow
-                icon={<SmartphoneIcon />}
-                label="Runs on"
-                value={row.profile?.name ?? row.phone?.name ?? "Nowhere"}
-                tone={row.profile || row.phone ? "plain" : "wrong"}
-                busy={locked}
-                selected={runsOn}
-                empty="Every profile and phone already holds an account of this network."
-                options={[
-                  ...allProfiles.map((profile) => ({ value: `profile:${profile.id}`, label: profile.name })),
-                  ...allPhones.map((phone) => ({ value: `phone:${phone.id}`, label: `Phone: ${phone.name}${phone.note ? ` (${phone.note})` : ""}` })),
-                ]}
-                onPick={(value) => save(() => setRedditAccountRunsOn(row.id, readRunsOn(value)))}
-                tip={`Sign-ins don't move with it, so after a move sign in to ${platform} again in the new place. A phone it leaves needs wiping before another account goes on.`}
-              />
-              <KindRows account={row} phones={phones} onChanged={onChanged} />
-              {row.source.kind === "bought" ? null : source}
-            </PropertyRows>
-          </RecordDetails>
+              {row.shadowbanned === null ? null : (
+                <PropertyFact icon={<EyeIcon />} label="Shadowbanned" value={row.shadowbanned ? "Yes" : "No"} tone={row.shadowbanned ? "wrong" : "plain"} />
+              )}
+              {row.platform === "x" && row.x.reach ? <PropertyFact icon={<GaugeIcon />} label="Reach" value={xReachWords(row.x.reach)} tip={X_REACH_HINT} /> : null}
+              {row.platform === "linkedin" && row.linkedin.seen ? (
+                <PropertyFact
+                  icon={<GaugeIcon />}
+                  label="Comments"
+                  value={LINKEDIN_SEEN_WORDS[row.linkedin.seen]}
+                  tip="Content's best guess from its weekly look for the account's latest comments, as a stranger sees them. LinkedIn never says."
+                />
+              ) : null}
+              {row.platform === "linkedin" && row.linkedin.premium ? <PropertyFact icon={<CrownIcon />} label="Premium" value="Yes" /> : null}
+              <PropertyFact icon={<GlobeIcon />} label="Goes out through" {...wayOut(row)} />
+              </PropertyRows>
+              {row.platform === "youtube" && !row.handle ? (
+                <DetailNote>
+                  {row.profile
+                    ? `Sign in to YouTube in its browser profile, ${row.profile.name}, then click Check now.`
+                    : "Pick a browser profile under Runs on, sign in to YouTube there, then click Check now."}
+                </DetailNote>
+              ) : null}
+            </>
+          </PanelCard>
           {row.banScreen ? (
             <BanCard
               ban={
@@ -269,71 +354,12 @@ export function AccountRecord({
           ) : null}
           {/* A code the network emailed, while it can still be typed (Emails task 02, part 17). */}
           <EmailedCodeCard key={`code-${row.id}`} accountId={row.id} />
-          <RecordGroup storageId="content-account-sign-in" icon={<KeyRoundIcon />} title="Sign-in">
-            <PropertyTextRow
-              icon={<MailIcon />}
-              label="Email"
-              value={row.email?.address ?? ""}
-              placeholder="name@example.com"
-              onCommit={(text) =>
-                void setEmailOfAccount(row.id, text)
-                  .then(({ warnings }) => {
-                    setEmailWarnings(warnings)
-                    return onChanged()
-                  })
-                  .catch((error: unknown) => showErrorToast(getEmailsErrorMessage(error)))
-              }
-            />
-            <SignInRows account={row} onChanged={onChanged} />
-          </RecordGroup>
-          {row.source.kind === "bought" ? (
-            <RecordGroup storageId="content-account-source" icon={<StoreIcon />} title="Where it came from">
-              {source}
-            </RecordGroup>
-          ) : null}
           {showsNumberCard(row) ? <NumberCard key={row.id} row={row} /> : null}
           {appNetwork ? <AppProfileCard accountId={row.id} network={appNetwork} /> : null}
           {row.platform === "x" ? <XAccountCard account={row} onChanged={onChanged} /> : null}
           {row.platform === "linkedin" ? <LinkedinAccountCard account={row} onChanged={onChanged} /> : null}
-          {row.platform === "youtube" ? <YoutubeAccountCard account={row} /> : null}
+          {reddit ? <RedditHealthCard account={row} /> : null}
           {reddit ? <RedditResultsCard account={row} /> : null}
-          <RecordGroup storageId="content-account-last-read" icon={<EyeIcon />} title="Last read">
-            <PropertyFact
-              icon={<CakeIcon />}
-              label={row.platform === "linkedin" ? "Signed in" : ["reddit", "medium", "x"].includes(row.platform) ? "Age" : "On the network"}
-              value={age ?? "Not read yet"}
-              tone={age ? "plain" : "empty"}
-            />
-            <PropertyFact
-              icon={<UsersIcon />}
-              label={reddit ? "Karma" : row.platform === "youtube" ? "Subscribers" : "Followers"}
-              value={followers === null ? "Not read yet" : reddit ? followers.toLocaleString() : countWords(followers)}
-              tone={followers === null ? "empty" : "plain"}
-            />
-            <PropertyFact
-              icon={<ClockIcon />}
-              label={reddit ? "Last comment" : row.platform === "medium" ? "Last writing" : row.platform === "youtube" ? "Last upload" : "Last post"}
-              value={row.lastPostedAt ? <PropertyDate value={row.lastPostedAt} /> : "Never"}
-              tone={row.lastPostedAt ? "plain" : "empty"}
-            />
-            {row.shadowbanned === null ? null : (
-              <PropertyFact icon={<EyeIcon />} label="Shadowbanned" value={row.shadowbanned ? "Yes" : "No"} tone={row.shadowbanned ? "wrong" : "plain"} />
-            )}
-            {row.platform === "x" && row.x.reach ? <PropertyFact icon={<GaugeIcon />} label="Reach" value={xReachWords(row.x.reach)} tip={X_REACH_HINT} /> : null}
-            {row.platform === "linkedin" && row.linkedin.seen ? (
-              <PropertyFact
-                icon={<GaugeIcon />}
-                label="Comments"
-                value={LINKEDIN_SEEN_WORDS[row.linkedin.seen]}
-                tip="Content's best guess from its weekly look for the account's latest comments, as a stranger sees them. LinkedIn never says."
-              />
-            ) : null}
-            {row.platform === "linkedin" && row.linkedin.premium ? <PropertyFact icon={<CrownIcon />} label="Premium" value="Yes" /> : null}
-            <PropertyFact icon={<GlobeIcon />} label="Goes out through" {...wayOut(row)} />
-          </RecordGroup>
-          <PanelCard icon={<HistoryIcon />} storageId="content-account-history" title="History">
-            <AccountHistoryPanel accountId={row.id} />
-          </PanelCard>
         </>
       }
       footer={<RecordFooter kind="content-account" defaults={["check", "back"]} label="More for this account" actions={actions} />}

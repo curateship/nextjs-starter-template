@@ -19,7 +19,7 @@ import {
 } from "@/server/video/settings"
 
 /**
- * Everything Settings → AI video shows (`workspace/docs/wan-and-seedance.md`):
+ * Everything the ⋮ of Projects, under AI video shows (`workspace/docs/wan-and-seedance.md`):
  * the two keys as their last four characters, which company new shots start
  * on, Wan's and Seedance's starting size, length and sound, and this month's
  * AI shots by company.

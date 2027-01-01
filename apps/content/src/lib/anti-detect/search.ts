@@ -1,4 +1,5 @@
 import { EMAIL_STATES, type EmailState } from "@/lib/account-emails/words"
+import { readAppSetting, type AppSetting } from "@/lib/content-app/app-settings"
 import { isBanKind, type BanKind } from "@/lib/bans/options"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readPageSize } from "@/lib/content-app/page-size"
@@ -148,6 +149,8 @@ export type AntiDetectSearch = {
   numberBans?: NumberBanFilter
   numberKind?: NumberKind
   numberService?: NumberService
+  /** The setting the left ⋮ opens on, once: it leaves the address as it opens (`where-settings-live.md`). */
+  settings?: AppSetting
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
@@ -194,6 +197,8 @@ export function readAntiDetectSearch(search: Record<string, unknown>): AntiDetec
   const out: AntiDetectSearch = {}
   const section = readOneOf(search.section, ANTI_DETECT_SECTIONS)
   if (section) out.section = section
+  const settings = readAppSetting(search.settings, "anti-detect")
+  if (settings) out.settings = settings
   const project = id(search.project)
   if (project) out.project = project
   const { open } = readOpenSearch(search)

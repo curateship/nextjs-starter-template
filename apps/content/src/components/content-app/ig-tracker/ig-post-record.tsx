@@ -2,9 +2,7 @@ import * as React from "react"
 import {
   ActivityIcon,
   ArrowLeftIcon,
-  CalendarDaysIcon,
-  ChartLineIcon,
-  ChartNoAxesCombinedIcon,
+  CalendarIcon,
   ClockIcon,
   EyeIcon,
   FolderInputIcon,
@@ -30,7 +28,7 @@ import { RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
@@ -181,43 +179,58 @@ function PostRecord({
             <PostMedia post={post} sample={tally.isSample} network={tally.network} />
           </RecordMedia>
           {underPost.length ? <MediaActions actions={underPost} /> : null}
-          <RecordDetails storageId="ig-tally-post-details">
-            <PropertyRows>
-              {fact("Kind", <ImageIcon />, words.kinds[post.kind].slice(0, -1))}
-              <PropertyFact icon={<CalendarDaysIcon />} label="Posted" value={<PropertyDate value={post.postedAt} time />} />
-              {post.kind === "reel" ? fact("Length", <TimerIcon />, formatDuration(post.durationSeconds)) : null}
-              {post.kind === "carousel" ? fact("Slides", <GalleryHorizontalIcon />, post.slides.length ? String(post.slides.length) : null) : null}
-              {post.pinned ? fact("Pinned", <PinIcon />, "On top of the profile") : null}
-              {fact("Paid partnership", <HandshakeIcon />, post.paid ? (post.sponsors.length ? post.sponsors.map((name) => `@${name}`).join(", ") : "Yes") : "No")}
-              {post.coauthors.length ? fact("Posted with", <UsersIcon />, post.coauthors.map((name) => `@${name}`).join(", ")) : null}
-              {post.sound
-                ? fact(
-                    "Sound",
-                    <Music2Icon />,
-                    post.sound.original ? `Original audio · @${tally.handle}` : [post.sound.name, post.sound.artist].filter(Boolean).join(" · ") || "Untitled sound"
-                  )
-                : null}
-            </PropertyRows>
-          </RecordDetails>
-          <RecordGroup icon={<ChartNoAxesCombinedIcon />} storageId="ig-tally-post-numbers" title="Numbers">
-            {post.kind === "reel" ? fact("Views", <EyeIcon />, count(post.plays)) : null}
-            {fact("Likes", <ThumbsUpIcon />, count(post.likes))}
-            {fact("Comments", <MessageSquareIcon />, count(post.comments))}
-            {fact("Engagement", <ActivityIcon />, engagementPer100(engagement, { followers: true, network: tally.network }))}
-            <PropertyFact
-              icon={<TrendingUpIcon />}
-              label="Against the usual"
-              tip={`An outlier got ${OUTLIER_TIMES} times its kind's usual ${MEASURE_WORD[post.kind]} or more.`}
-              value={outlier === null ? "Working it out…" : outlier === undefined ? "Too few posts to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
-            />
-            <PropertyFact
-              icon={<ClockIcon />}
-              label="Numbers read"
-              tip="Older posts keep the numbers of their last read."
-              value={<PropertyDate value={post.readAt} time />}
-            />
-          </RecordGroup>
-          <PostReadsCard tallyId={tally.id} post={post} sample={tally.isSample} />
+          <RecordDetails
+            storageId="ig-tally-post-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    {fact("Kind", <ImageIcon />, words.kinds[post.kind].slice(0, -1))}
+                    <PropertyFact icon={<CalendarIcon />} label="Posted" value={<PropertyDate value={post.postedAt} time />} />
+                    {post.kind === "reel" ? fact("Length", <TimerIcon />, formatDuration(post.durationSeconds)) : null}
+                    {post.kind === "carousel" ? fact("Slides", <GalleryHorizontalIcon />, post.slides.length ? String(post.slides.length) : null) : null}
+                    {post.pinned ? fact("Pinned", <PinIcon />, "On top of the profile") : null}
+                    {fact("Paid partnership", <HandshakeIcon />, post.paid ? (post.sponsors.length ? post.sponsors.map((name) => `@${name}`).join(", ") : "Yes") : "No")}
+                    {post.coauthors.length ? fact("Posted with", <UsersIcon />, post.coauthors.map((name) => `@${name}`).join(", ")) : null}
+                    {post.sound
+                      ? fact(
+                          "Sound",
+                          <Music2Icon />,
+                          post.sound.original ? `Original audio · @${tally.handle}` : [post.sound.name, post.sound.artist].filter(Boolean).join(" · ") || "Untitled sound"
+                        )
+                      : null}
+                  </PropertyRows>
+                ),
+              },
+              {
+                key: "numbers",
+                name: "Numbers",
+                lines: (
+                  <PropertyRows>
+                    {post.kind === "reel" ? fact("Views", <EyeIcon />, count(post.plays)) : null}
+                    {fact("Likes", <ThumbsUpIcon />, count(post.likes))}
+                    {fact("Comments", <MessageSquareIcon />, count(post.comments))}
+                    {fact("Engagement", <ActivityIcon />, engagementPer100(engagement, { followers: true, network: tally.network }))}
+                    <PropertyFact
+                      icon={<TrendingUpIcon />}
+                      label="Against the usual"
+                      tip={`An outlier got ${OUTLIER_TIMES} times its kind's usual ${MEASURE_WORD[post.kind]} or more.`}
+                      value={outlier === null ? "Working it out…" : outlier === undefined ? "Too few posts to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
+                    />
+                    <PropertyFact
+                      icon={<ClockIcon />}
+                      label="Numbers read"
+                      tip="Older posts keep the numbers of their last read."
+                      value={<PropertyDate value={post.readAt} time />}
+                    />
+                  </PropertyRows>
+                ),
+              },
+              { key: "runs", name: "Runs", lines: <PostReads key={post.code} tallyId={tally.id} post={post} sample={tally.isSample} /> },
+            ]}
+          />
           <TopCommentsCard postKey={`${tally.id}:${post.code}`} load={() => loadIgPostCommentsFn(tally.id, post.code)} read={() => readIgPostCommentsFn(tally.id, post.code)} />
           {cards}
         </>
@@ -256,7 +269,7 @@ function PostMedia({ post, sample, network }: { post: IgPost; sample: boolean; n
 }
 
 /** Part 22: the post's numbers at each run that read it, so a slow climber shows apart from a post that peaked on day one. */
-function PostReadsCard({ tallyId, post, sample }: { tallyId: string; post: IgPost; sample: boolean }) {
+function PostReads({ tallyId, post, sample }: { tallyId: string; post: IgPost; sample: boolean }) {
   const [reads, setReads] = React.useState<IgPostRead[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [attempt, setAttempt] = React.useState(0)
@@ -275,41 +288,38 @@ function PostReadsCard({ tallyId, post, sample }: { tallyId: string; post: IgPos
   }, [tallyId, post.code, attempt])
   const measure = (read: IgPostRead) => (post.kind === "reel" ? read.plays : read.likes)
   const word = MEASURE_WORD[post.kind]
+  if (error) {
+    return (
+      <ErrorRow
+        message={error}
+        onRetry={() => {
+          setError(null)
+          setAttempt((count) => count + 1)
+        }}
+      />
+    )
+  }
+  if (!reads) return <LoadingRow label="Reading its runs" />
+  if (!reads.length) return <p className="text-sm text-muted-foreground">No run has read it yet: it was read while older posts were filled in.</p>
   return (
-    <PanelCard icon={<ChartLineIcon />} storageId="ig-tally-post-reads" title={post.kind === "reel" ? "Views run by run" : "Likes run by run"} meta={reads?.length || undefined}>
-      {error ? (
-        <ErrorRow
-          message={error}
-          onRetry={() => {
-            setError(null)
-            setAttempt((count) => count + 1)
-          }}
-        />
-      ) : !reads ? (
-        <LoadingRow label="Reading its runs" />
-      ) : !reads.length ? (
-        <p className="text-sm text-muted-foreground">No run has read it yet: it was read while older posts were filled in.</p>
-      ) : (
-        <div className="grid gap-2">
-          <DetailRows>
-            {reads.map((read, index) => {
-              const value = measure(read)
-              const before = index ? measure(reads[index - 1]) : null
-              return (
-                <DetailRow
-                  key={read.runId}
-                  label={formatDateTime(read.readAt)}
-                  value={`${formatCount(value)} ${word}${value !== null && before !== null ? ` (${signedCount(value - before)})` : ""}`}
-                />
-              )
-            })}
-          </DetailRows>
-          {reads.length === 1 ? (
-            <p className="text-xs text-muted-foreground">{sample ? "Made-up numbers." : "One run so far. Each weekly run that reads it adds a line."}</p>
-          ) : null}
-        </div>
-      )}
-    </PanelCard>
+    <div className="grid gap-2">
+      <DetailRows>
+        {reads.map((read, index) => {
+          const value = measure(read)
+          const before = index ? measure(reads[index - 1]) : null
+          return (
+            <DetailRow
+              key={read.runId}
+              label={formatDateTime(read.readAt)}
+              value={`${formatCount(value)} ${word}${value !== null && before !== null ? ` (${signedCount(value - before)})` : ""}`}
+            />
+          )
+        })}
+      </DetailRows>
+      {reads.length === 1 ? (
+        <p className="text-xs text-muted-foreground">{sample ? "Made-up numbers." : "One run so far. Each weekly run that reads it adds a line."}</p>
+      ) : null}
+    </div>
   )
 }
 

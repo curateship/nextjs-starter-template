@@ -52,7 +52,7 @@ export function FlowsTab({ flows, search, heading, frame }: { flows: FlowListIte
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<FlowSort>("content-flows", SORTS, { sort: "updated", direction: "desc" }, startsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<FlowSort>("content-flows", SORTS, { sort: "updated", direction: "desc" }, startsOn)
   // List the first time; this browser remembers the pick (Tyler, 3 Dec 2026: "List").
   const [layout, setLayout] = useListLayout(FLOWS_LAYOUT_KEY, "list")
   const [creating, setCreating] = useStartNew("flow")
@@ -167,7 +167,8 @@ export function FlowsTab({ flows, search, heading, frame }: { flows: FlowListIte
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("updated", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`)] }}
         onEnter={edit}

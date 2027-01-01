@@ -1,11 +1,11 @@
 import * as React from "react"
 
 /**
- * A save that waits for typing to pause, for the Settings tabs that save
+ * A save that waits for typing to pause, for the settings that save
  * themselves with no button.
  *
  * Leaving the tab sends a save still waiting on its timer, so the last thing
- * typed is never dropped. Settings → Captions works the same way.
+ * typed is never dropped. the ⋮ of Projects, under Captions works the same way.
  */
 export function useSaveAfterTyping(delayMs: number) {
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined)

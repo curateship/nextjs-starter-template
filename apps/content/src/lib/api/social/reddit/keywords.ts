@@ -59,7 +59,7 @@ export const getRedditErrorMessage = passReaderWritten(createErrorMessage(
     "project does not exist": "That project is not there any more. Reload the page.",
     "There is no reader browser": NO_READER_MESSAGE,
     "can't be marked": "A watch names a subreddit, so it can't be marked as your name.",
-    "now holds an account": "The reader browser now holds an account, so nothing is read in it. Pick another reader in Settings → Behaviour.",
+    "now holds an account": "The reader browser now holds an account, so nothing is read in it. Pick another reader in the ⋮ of Projects, under Behaviour.",
     "description first": "Write what the project makes in its description first. The ideas come from it.",
     "key saved": "Add an AI provider key in Settings before asking for ideas.",
     AI_LIMIT_REACHED: "This month's AI allowance is used up.",

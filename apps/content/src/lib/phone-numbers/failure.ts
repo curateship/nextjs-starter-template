@@ -10,7 +10,7 @@ import { passReaderWritten } from "@/lib/social/refusal-words"
 
 /** The words of a refusal written for the reader, passed through as they are. */
 const READER_WRITTEN = [
-  "Settings, Numbers",
+  "the ⋮ of Anti Detect, under Numbers",
   "TextVerified said:",
   "SMSPool said:",
   "TextVerified did not",
@@ -71,7 +71,7 @@ const explain = passReaderWritten(
 
 /**
  * A failure in words, and what it is. `refused` is a no with its reason, such
- * as no key in Settings: asking again changes nothing. `failed` is a read
+ * as no key saved: asking again changes nothing. `failed` is a read
  * that did not come back, or a service that faltered: asking again may work.
  */
 export type NumbersFailure = { kind: "refused" | "failed"; message: string }

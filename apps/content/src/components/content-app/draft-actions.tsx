@@ -244,6 +244,8 @@ export function useDraftActions({
   return {
     actionsFor,
     deleteThese,
+    /** The longest name its kind takes. */
+    nameMax: (draft: ContentDraft) => KINDS[draft.kind].nameMax,
     /** Saves a new name typed in the open one's header. Says what went wrong, then throws, so the box stays open. */
     rename: async (draft: ContentDraft, name: string) => {
       try {

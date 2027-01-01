@@ -3,7 +3,6 @@ import {
   ActivityIcon,
   AtSignIcon,
   CalendarDaysIcon,
-  ChartColumnIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
@@ -308,31 +307,45 @@ function PlayerBody({
                 {saved?.breakdown ? (
                   <BreakdownPanel only="words" breakdown={saved.breakdown} onSeek={canSeek ? seek : undefined} atMs={atMs} />
                 ) : null}
-                <RecordDetails storageId="viral-video-details">
-                  <PropertyRows>
-                    {figure("By", <AtSignIcon />, video.channelName)}
-                    {video.kind === "carousel"
-                      ? figure("Slides", <GalleryHorizontalIcon />, video.slides.length ? String(video.slides.length) : null)
-                      : figure("Length", <TimerIcon />, formatDuration(video.durationSeconds))}
-                    {video.sound ? figure("Sound", <Music2Icon />, soundWords(video.sound)) : null}
-                    {figure("Fits the topic", <TargetIcon />, video.topicMatch === null ? null : `${video.topicMatch} of 100`)}
-                    {video.keywords.length ? figure("Found by", <SearchIcon />, video.keywords.map((keyword) => `“${keyword}”`).join(", ")) : null}
-                  </PropertyRows>
-                </RecordDetails>
-
-                <PanelCard icon={<ChartColumnIcon />} storageId="viral-video-numbers" title="Numbers">
-                  <PropertyRows>
-                    {figure("Views", <EyeIcon />, count(video.views))}
-                    <PropertyFact icon={<TrendingUpIcon />} label="Since yesterday" value={<RisingBadge growth={video.growth} />} />
-                    {figure("Views a day", <CalendarDaysIcon />, count(video.score.viewsPerDay))}
-                    {figure("Likes", <ThumbsUpIcon />, count(video.likes))}
-                    {figure("Comments", <MessageSquareIcon />, count(video.comments))}
-                    <PropertyFact icon={<GaugeIcon />} label="Outlier" value={<OutlierBadge outlier={video.outlier} />} />
-                    {figure("Engagement", <ActivityIcon />, engagement === null ? null : `${engagement.toFixed(1)} per 100`)}
-                    {figure("Per follower", <UsersIcon />, perFollower === null ? null : `${perFollower >= 10 ? Math.round(perFollower) : perFollower.toFixed(1)}x`)}
-                  </PropertyRows>
-                  <ViralScoreBlock score={video.score} postedAt={video.postedAt} />
-                </PanelCard>
+                <RecordDetails
+                  storageId="viral-video-details"
+                  tabs={[
+                    {
+                      key: "general",
+                      name: "General",
+                      lines: (
+                        <PropertyRows>
+                          {figure("By", <AtSignIcon />, video.channelName)}
+                          {video.kind === "carousel"
+                            ? figure("Slides", <GalleryHorizontalIcon />, video.slides.length ? String(video.slides.length) : null)
+                            : figure("Length", <TimerIcon />, formatDuration(video.durationSeconds))}
+                          {video.sound ? figure("Sound", <Music2Icon />, soundWords(video.sound)) : null}
+                          {figure("Fits the topic", <TargetIcon />, video.topicMatch === null ? null : `${video.topicMatch} of 100`)}
+                          {video.keywords.length ? figure("Found by", <SearchIcon />, video.keywords.map((keyword) => `“${keyword}”`).join(", ")) : null}
+                        </PropertyRows>
+                      ),
+                    },
+                    {
+                      key: "numbers",
+                      name: "Numbers",
+                      lines: (
+                        <>
+                          <PropertyRows>
+                            {figure("Views", <EyeIcon />, count(video.views))}
+                            <PropertyFact icon={<TrendingUpIcon />} label="Since yesterday" value={<RisingBadge growth={video.growth} />} />
+                            {figure("Views a day", <CalendarDaysIcon />, count(video.score.viewsPerDay))}
+                            {figure("Likes", <ThumbsUpIcon />, count(video.likes))}
+                            {figure("Comments", <MessageSquareIcon />, count(video.comments))}
+                            <PropertyFact icon={<GaugeIcon />} label="Outlier" value={<OutlierBadge outlier={video.outlier} />} />
+                            {figure("Engagement", <ActivityIcon />, engagement === null ? null : `${engagement.toFixed(1)} per 100`)}
+                            {figure("Per follower", <UsersIcon />, perFollower === null ? null : `${perFollower >= 10 ? Math.round(perFollower) : perFollower.toFixed(1)}x`)}
+                          </PropertyRows>
+                          <ViralScoreBlock score={video.score} postedAt={video.postedAt} />
+                        </>
+                      ),
+                    },
+                  ]}
+                />
 
                 <CommentsCard video={video} projectId={projectId} />
 

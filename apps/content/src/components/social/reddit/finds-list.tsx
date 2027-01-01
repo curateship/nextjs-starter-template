@@ -139,7 +139,7 @@ export function FindsList({
 }) {
   const everyProject = useEveryProject()
   const setListSearch = useListSearchNavigate()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-reddit-finds", COLUMNS, { sort: "post", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, pickSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-reddit-finds", COLUMNS, { sort: "post", direction: "desc" }, directionFor)
   const q = search.q ?? ""
   const matched = React.useMemo(() => finds.filter((find) => matchesFindSearch(find, q)), [finds, q])
   const counts = React.useMemo(() => findsTabCounts(matched), [matched])
@@ -228,7 +228,8 @@ export function FindsList({
         direction={direction}
         // Post is the best-fit order, which has no other way round.
         onSort={(column) => (column === "post" ? pickSort("post", "desc") : toggleSort(column))}
-        onSortReset={() => pickSort("post", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         // Only posts still to look at can be ticked: a skipped one is skipped already, and one replied to never is.
         bulk={tab === "new" ? { actions: [skipFindsAction({ ids: list.ticked, leave: true, list, work, skip: onSkip })] } : null}
@@ -251,7 +252,7 @@ export function FindsList({
     ),
     right: {
       label: "Post",
-      showLabel: "Show the post and your comment",
+      showLabel: "Show the post",
       content: openId && (loading || known) ? (
         record(actionsOf)
       ) : (

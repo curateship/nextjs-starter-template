@@ -1,4 +1,4 @@
-import { ClockIcon, FolderOpenIcon, HistoryIcon, ListChecksIcon, SaveIcon, WalletIcon } from "lucide-react"
+import { ClockIcon, FolderIcon, HistoryIcon, ListChecksIcon, SaveIcon, WalletIcon } from "lucide-react"
 
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
@@ -63,7 +63,7 @@ export function RunPanel({
           <RecordDetails storageId="video-flow-run-facts">
             <PropertyRows>
               <PropertyFact icon={<ListChecksIcon />} label="Steps" value={`${run.stepsDone} of ${run.stepCount} done`} />
-              <PropertyFact icon={<FolderOpenIcon />} label="Project" value={project ?? "None"} tone={project ? "plain" : "empty"} />
+              <PropertyFact icon={<FolderIcon />} label="Project" value={project ?? "None"} tone={project ? "plain" : "empty"} />
               <PropertyFact icon={<SaveIcon />} label="Saved to it" value={run.saved ? "Yes" : "Not yet"} />
               <PropertyFact icon={<WalletIcon />} label="Spent" value={run.spentCents ? formatCents(run.spentCents) : ended(run) ? "$0" : "Nothing yet"} />
               <PropertyFact icon={<ClockIcon />} label="Started" value={<PropertyDate value={run.createdAt} time />} />

@@ -2,7 +2,7 @@
  * Hook types on the Library (`workspace/docs/library.md`, more-features task
  * part 7). Tyler, 6 Nov 2026: "Fixed + my own", and "Label old ones too".
  * Seven fixed types every person has, plus the person's own, added on
- * Settings → Hook types. Client-safe: the Library and the settings tab draw
+ * The ⋮ of Projects, under Hook types. Client-safe: the Library and the settings tab draw
  * these lists.
  */
 
@@ -20,7 +20,7 @@ export type FixedHookTypeId = (typeof FIXED_HOOK_TYPES)[number]["id"]
 
 export const FIXED_HOOK_TYPE_IDS = FIXED_HOOK_TYPES.map((one) => one.id) as [FixedHookTypeId, ...FixedHookTypeId[]]
 
-/** One of the person's own types, as Settings → Hook types lists it. */
+/** One of the person's own types, as the ⋮ of Projects, under Hook types lists it. */
 export type OwnHookType = { id: string; name: string }
 
 /** A type as a list or a picker draws it. A fixed type's id is its key; an own type's is its row id. */

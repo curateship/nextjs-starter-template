@@ -58,9 +58,9 @@ export const getRedditAccountsErrorMessage = passReaderWritten(createErrorMessag
     "Pick the browser profile or the phone": "Pick the browser profile or the phone the account runs on.",
     "browser profile does not exist": "That browser profile is not there any more. Pick another.",
     "voice does not exist": "That voice is not there any more. Pick another.",
-    "is the reader browser": "That profile is the reader browser, which stays signed in to nobody. Pick another, or change the reader in Settings → Behaviour.",
+    "is the reader browser": "That profile is the reader browser, which stays signed in to nobody. Pick another, or change the reader in the ⋮ of Projects, under Behaviour.",
     "account is not there any more": "That account is not there any more. Reload the page.",
-    "There is no reader browser": "Pick a reader browser in Settings → Behaviour first. A health reading needs one.",
+    "There is no reader browser": "Pick a reader browser first, in the ⋮ of Projects, under Behaviour. A health reading needs one.",
     "not an authenticator secret": "That is not an authenticator secret. Paste the letters the site showed, or the otpauth:// link from its QR code.",
     "kind of code Content does not make": "That link asks for a kind of code Content does not make. Paste the secret letters instead.",
     ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a secret can't be kept.",
@@ -70,7 +70,7 @@ export const getRedditAccountsErrorMessage = passReaderWritten(createErrorMessag
     "has no password to keep": "A Medium account signs in with an emailed link, so it has no password to keep.",
     "Save the password on that email": "A YouTube channel signs in with its Google email. Save the password on that email.",
     "not stopped by a ban screen": "That account is not stopped any more. Reload the page.",
-    "is the self-test phone": "That phone is the self-test phone, which carries only its test account. Pick another phone, or change the self-test phone in Settings → Phones.",
+    "is the self-test phone": "That phone is the self-test phone, which carries only its test account. Pick another phone, or change the self-test phone in the ⋮ of Anti Detect, under Phones.",
     "is held": "That phone is held. Release it on the Anti Detect dashboard's Phones first.",
     "phone is offline": "That phone is offline. Plug it in and answer the question on its screen: Allow USB debugging on an Android, Trust this computer on an iPhone.",
     "has not checked in": "The rack has not checked in for a minute. Check the computer the phones are plugged into.",
@@ -90,8 +90,8 @@ export type RedditAccountsPage = {
    */
   freeProfiles: Record<Network, Array<{ id: string; name: string; note?: string; proxy: { id: string; name: string } | null }>>
   /**
-   * What each network's list leaves out under its proxy rule (Settings →
-   * Proxies), said under Runs on, or null when it leaves nothing out.
+   * What each network's list leaves out under its proxy rule (the ⋮ of Anti Detect,
+   * under Proxies), said under Runs on, or null when it leaves nothing out.
    */
   ruleNotes: Record<Network, string | null>
   /** Phones that could hold a new account on each network: none of that network on them yet. */
@@ -106,7 +106,7 @@ function gradeOrder(grade: ProxyGrade | null | undefined): number {
 function ruleNote(network: Network, rule: NetworkRule): string | null {
   const kinds = rule.kinds.length < PROXY_KINDS.length ? ` on ${kindList(rule.kinds)}` : ""
   const grade = rule.lowest === "good" ? " graded Good" : ""
-  return `Only browser profiles${kinds}${grade ? ` with a proxy${grade}` : ""} are listed, and none on a Bad proxy: ${NETWORK_NAMES[network]}'s rule on Settings → Proxies. A phone can use any connection.`
+  return `Only browser profiles${kinds}${grade ? ` with a proxy${grade}` : ""} are listed, and none on a Bad proxy: ${NETWORK_NAMES[network]}'s rule in the ⋮ of Anti Detect, under Proxies. A phone can use any connection.`
 }
 
 const loadFn = createServerFn({ method: "GET" })

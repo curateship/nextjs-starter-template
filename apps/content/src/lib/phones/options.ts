@@ -377,10 +377,10 @@ export function slotWords(shelfSlot: string): string {
   return slot ? `slot ${slot}` : ""
 }
 
-/** The bounds Settings → Phones allows. Here because the tab draws them too. */
+/** The bounds the ⋮ of Anti Detect, under Phones allows. Here because the tab draws them too. */
 export const MAX_WORKING_RANGE = { min: 1, max: 50 } as const
 export const SCREENSHOT_DAYS_RANGE = { min: 1, max: 90 } as const
-/** The shelf's rows and columns for the rack map (Tyler, 18 Oct 2026: typed in Settings → Phones). */
+/** The shelf's rows and columns for the rack map (Tyler, 18 Oct 2026: typed in the ⋮ of Anti Detect, under Phones). */
 export const SHELF_RANGE = { min: 1, max: 20 } as const
 
 /** A forgotten screen window with control on lets the phone go after this long without a tap. */

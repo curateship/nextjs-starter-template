@@ -25,7 +25,7 @@ plays, so a viewer can see how much is left.
 ## Where it sits
 
 A new bar sits on the inner edge of the safe box: the strip the platform picked
-on Settings → Captions covers at the bottom of a tall video (see
+in the ⋮ of Projects, under Captions, covers at the bottom of a tall video (see
 [safe-box.md](safe-box.md)). With no platform picked, or a project that is not
 tall, it sits on the very edge.
 

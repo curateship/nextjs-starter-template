@@ -1,11 +1,10 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
+import { FlameIcon, GaugeIcon, GlassesIcon, SunriseIcon } from "lucide-react"
 
-import { textLinkClassName } from "@/components/content-app/text-link"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
@@ -36,7 +35,7 @@ import { XBehaviourCard } from "./x/x-behaviour-card"
 import { YoutubeBehaviourCard } from "./youtube/youtube-behaviour-card"
 
 /**
- * Settings → Behaviour: how every account acts, wherever it runs.
+ * Behaviour in the ⋮ of Projects, under Accounts: how every account acts, wherever it runs.
  *
  * Tyler, 9 Oct 2026: the fingerprint is probably not what gets an account
  * caught, the behaviour is. So the account never searches (a reader browser
@@ -45,7 +44,7 @@ import { YoutubeBehaviourCard } from "./youtube/youtube-behaviour-card"
  *
  * Saves itself: a pick at once, a number 700ms after the last keystroke or
  * when the field is left, with the outcome in the sticky header. The settings
- * are read once per page and held here, so opening the tab again draws at
+ * are read once per page and held here, so opening it again draws at
  * once (`docs/shell/settings-saving.md`).
  */
 
@@ -142,20 +141,26 @@ function BehaviourSettingsPanel() {
   const reader = readers.find((profile) => profile.id === settings.readerProfileId) ?? null
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
+    <>
+      <MenuBand
+        form
         storageId="promo-behaviour-reader"
+        icon={<GlassesIcon />}
         title="The reader browser"
-        description="A browser signed in to nobody, which searches so your accounts never do."
-        contentClassName="grid gap-4"
+        tip="A browser signed in to nobody, which searches so your accounts never do."
       >
         <div className="grid gap-2">
-          <Label htmlFor="promo-reader">Reader</Label>
+          <FieldLabel
+            htmlFor="promo-reader"
+            hint="Keyword searches, reading a post's replies, a subreddit's rules, checks on sent comments and the stranger's look at your profile all run in it. Your account's own browser only opens a post when it is about to comment on it. Profiles that hold an account are not offered."
+          >
+            Reader
+          </FieldLabel>
           <Select
             value={settings.readerProfileId ?? NONE}
             onValueChange={(value) => change({ readerProfileId: value === NONE ? null : value })}
           >
-            <SelectTrigger id="promo-reader" className="w-full sm:w-fit sm:min-w-64">
+            <SelectTrigger id="promo-reader" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -168,46 +173,33 @@ function BehaviourSettingsPanel() {
             </SelectContent>
           </Select>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {reader
-            ? `Keyword searches, reading a post's replies, a subreddit's rules, checks on sent comments and the stranger's look at your profile all run in ${reader.name}. Your account's own browser only opens a post when it is about to comment on it.`
-            : "With no reader, searches and reply reads are refused rather than run in your account's own browser."}{" "}
-          Profiles that hold an account are not offered. Make a new one, with a proxy of its
-          own, on the{" "}
-          <Link
-            to="/admin/anti-detect"
-            search={{ section: "profiles" }}
-            className={textLinkClassName}
-          >
-            Anti Detect dashboard&apos;s Profiles
-          </Link>
-          , and leave it signed out.
-        </p>
+        {reader ? null : (
+          <p className="text-sm text-muted-foreground">
+            With no reader, searches and reply reads are refused rather than run in your account&apos;s own browser. Make a profile
+            with a proxy of its own in Anti Detect, and leave it signed out.
+          </p>
+        )}
         <NumberField
           id="promo-search-every-hours"
           label="Search every keyword every this many hours"
-          hint="In the reader, while it is awake. 0 means keywords only search when you click their button."
+          hint="In the reader, while it is awake. 0 means keywords only search when you click their button. A keyword's own switch turns this off for that keyword alone. Nothing is ever posted by itself."
           value={settings.searchEveryHours}
           min={BEHAVIOUR_RANGES.searchEveryHours.min}
           max={BEHAVIOUR_RANGES.searchEveryHours.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ searchEveryHours: value }, true)}
           onCommit={() => void save(settings)}
         />
-        <p className="text-sm text-muted-foreground">
-          {settings.searchEveryHours === 0
-            ? "Off. A keyword searches only when you click its button."
-            : `Every switched-on keyword searches Reddit again ${settings.searchEveryHours === 1 ? "an hour" : `${settings.searchEveryHours} hours`} after its last search, in the reader, while the reader is awake. A keyword's switch on its card turns this off for that keyword alone. Nothing is ever posted by itself.`}
-        </p>
-      </CollapsibleSettingsCard>
+      </MenuBand>
 
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="promo-behaviour-hours"
+        icon={<SunriseIcon />}
         title="Waking hours"
-        description="When accounts comment and warm up, on each account's own clock."
-        contentClassName="grid gap-4"
+        tip="When accounts comment and warm up, on each account's own clock. A comment you post outside these hours waits for the account's morning, and the Projects dashboard says when it goes. A health check may run at any hour, because it only reads."
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <HourPicker
             id="promo-wake-from"
             label="Wakes at"
@@ -221,60 +213,47 @@ function BehaviourSettingsPanel() {
             onChange={(minute) => change({ wakeUntilMinute: minute })}
           />
         </div>
-        <p className="text-sm text-muted-foreground">
-          A comment you post outside these hours waits for the account&apos;s morning, and the
-          Projects dashboard says when it goes. A health check may run at any hour, because it
-          only reads.
-        </p>
         <AccountLines accounts={accounts} render={(account) => clockLine(account, settings)} />
-      </CollapsibleSettingsCard>
+      </MenuBand>
 
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="promo-behaviour-warm-up"
+        icon={<FlameIcon />}
         title="Warm-up"
-        description="A new account builds a normal history before its first comment."
-        contentClassName="grid gap-4"
+        tip="A new account builds a normal history before its first comment."
       >
         <NumberField
           id="promo-warm-up-days"
           label="Days of warm-up"
-          hint="Counted from the day Reddit made the account. 0 switches the warm-up off."
+          hint="Counted from the day Reddit made the account. 0 switches it off. While it warms up, Post is refused and once a day, inside its waking hours, the account scrolls its feed, opens a few posts and joins a subreddit or two that Content has found posts in. It never comments or votes."
           value={settings.warmUpDays}
           min={BEHAVIOUR_RANGES.warmUpDays.min}
           max={BEHAVIOUR_RANGES.warmUpDays.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ warmUpDays: value }, true)}
           onCommit={() => void save(settings)}
         />
-        <p className="text-sm text-muted-foreground">
-          {settings.warmUpDays === 0
-            ? "Off. Accounts may comment from their first day."
-            : "While it warms up, Post is refused and once a day, inside its waking hours, the account scrolls its feed, opens a few posts and joins a subreddit or two that Content has found posts in. It never comments or votes. A profile with no label shows Warming, and moves to Ready when the warm-up ends."}
-        </p>
         <AccountLines accounts={accounts} render={warmUpLine} />
         <NumberField
           id="promo-app-warm-up-days"
           label="Instagram and TikTok days of warm-up"
-          hint="Counted from the day the account was added to Content. 0 switches it off."
+          hint="Counted from the day the account was added to Content. 0 switches it off. While it warms up, Post is refused with the day it ends. Once a day, inside its waking hours, the phone opens the app, scrolls the feed for a few minutes and likes a few posts. It never posts, comments or follows."
           value={settings.appWarmUpDays}
           min={BEHAVIOUR_RANGES.appWarmUpDays.min}
           max={BEHAVIOUR_RANGES.appWarmUpDays.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ appWarmUpDays: value }, true)}
           onCommit={() => void save(settings)}
         />
-        <p className="text-sm text-muted-foreground">
-          {settings.appWarmUpDays === 0
-            ? "Off. A new Instagram or TikTok account may post from its first day."
-            : "While it warms up, Post is refused with the day it ends. Once a day, inside its waking hours, the phone opens the app, scrolls the feed for a few minutes and likes a few posts. It never posts, comments or follows."}
-        </p>
-      </CollapsibleSettingsCard>
+      </MenuBand>
 
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="promo-behaviour-pace"
+        icon={<GaugeIcon />}
         title="Pace"
-        description="How many comments go out, and how fast a young account may send them."
-        contentClassName="grid gap-4"
+        tip="How many comments go out, and how fast a young account may send them."
       >
         <NumberField
           id="promo-warn-per-hour"
@@ -283,29 +262,29 @@ function BehaviourSettingsPanel() {
           value={settings.warnPerHour}
           min={BEHAVIOUR_RANGES.warnPerHour.min}
           max={BEHAVIOUR_RANGES.warnPerHour.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ warnPerHour: value }, true)}
           onCommit={() => void save(settings)}
         />
         <NumberField
           id="promo-young-days"
           label="Young until this many days old"
-          hint="Counted from the day Reddit made the account. 0 means no account is young."
+          hint="Counted from the day Reddit made the account. 0 means no account is young. Past a young account's numbers, Post is refused and says when the next one is allowed. Comments waiting for the account's morning count too."
           value={settings.youngDays}
           min={BEHAVIOUR_RANGES.youngDays.min}
           max={BEHAVIOUR_RANGES.youngDays.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ youngDays: value }, true)}
           onCommit={() => void save(settings)}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3">
           <NumberField
             id="promo-young-per-hour"
             label="A young account's comments an hour"
             value={settings.youngPerHour}
             min={BEHAVIOUR_RANGES.youngPerHour.min}
             max={BEHAVIOUR_RANGES.youngPerHour.max}
-            inputClassName="w-full sm:w-32"
+            inputClassName="w-full"
             onChange={(value) => change({ youngPerHour: value }, true)}
             onCommit={() => void save(settings)}
           />
@@ -315,17 +294,12 @@ function BehaviourSettingsPanel() {
             value={settings.youngPerDay}
             min={BEHAVIOUR_RANGES.youngPerDay.min}
             max={BEHAVIOUR_RANGES.youngPerDay.max}
-            inputClassName="w-full sm:w-32"
+            inputClassName="w-full"
             onChange={(value) => change({ youngPerDay: value }, true)}
             onCommit={() => void save(settings)}
           />
         </div>
-        <p className="text-sm text-muted-foreground">
-          {settings.youngDays === 0
-            ? `No account counts as young, so Post is never refused for pace. Past ${settings.warnPerHour} comments in an hour the line beside Post warns.`
-            : `An account under ${settings.youngDays} days old may send ${settings.youngPerHour} comments an hour and ${settings.youngPerDay} a day. Past either, Post is refused and says when the next one is allowed. Comments waiting for the account's morning count too. Older accounts only get the warning past ${settings.warnPerHour} in an hour.`}
-        </p>
-      </CollapsibleSettingsCard>
+      </MenuBand>
 
       <XBehaviourCard profiles={readers.filter((profile) => profile.id !== settings.readerProfileId)} />
 
@@ -333,7 +307,7 @@ function BehaviourSettingsPanel() {
       <IgBehaviourCard profiles={readers.filter((profile) => profile.id !== settings.readerProfileId)} />
 
       <YoutubeBehaviourCard />
-    </CardGroup>
+    </>
   )
 }
 
@@ -356,7 +330,7 @@ function HourPicker({
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
       <Select value={String(value)} onValueChange={(next) => onChange(Number(next))}>
-        <SelectTrigger id={id} className="w-full sm:w-fit sm:min-w-32">
+        <SelectTrigger id={id} className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

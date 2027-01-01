@@ -45,7 +45,7 @@ dropped when another analysis, or none, replaces it.
 
 Ideas saved from an X, Reddit or LinkedIn post before 30 Nov 2026 stay, with
 the post's words and its numbers in the network's own words, so a Reddit
-idea's Numbers card says Upvotes and Comments. Saving a post went with
+idea's Numbers tab says Upvotes and Comments. Saving a post went with
 Research's X, Reddit and LinkedIn reads, when Research moved to IG Research
 and read Instagram alone ([ig-research.md](ig-research.md)).
 

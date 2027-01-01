@@ -3,10 +3,11 @@ import { CalendarDaysIcon, ChartNoAxesColumnIcon, EyeIcon, FilmIcon, RadioIcon, 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import { SettingsWords } from "@/components/content-app/settings-words"
-import { CountCell, dollarsText, Fact, NO_CPM_LINE, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { CountCell, dollarsText, Fact, NO_CPM_LINE, SideMoney, TabGroup, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PropertyRows } from "@/components/shared/property-rows"
+import type { RecordTab } from "@/components/shared/record-tabs"
 import { SortableTableHeader } from "@/components/shared/sortable-table-header"
 import { NoneCell } from "@/components/shared/table-cells"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
@@ -61,87 +62,87 @@ export function notReadLine(tally: Pick<TallyView, "runs" | "reading" | "readErr
 }
 
 /**
- * The channel's figures, under its facts in the Details card while no video is open (Tyler, 28 Dec 2026: "Combine
- * the rest of the cards (except notes) into the channel card"): what it earned and each side's videos. A tally's
- * time dropdown narrows all of it but the pace, which counts the last 90 days.
+ * The tabs of a channel's Details after General: Numbers with each side's videos, then Money with what it earned and the CPMs
+ * its dollars are worked out with (`cpms`). A tally's time dropdown narrows all of it but the pace, which counts the
+ * last 90 days. A channel no run has read has Money alone.
  */
-export function ChannelSummary({
+export function channelTabs({
   tally,
   videos,
   moneyMap,
   money,
+  cpms,
 }: {
   tally: TallyView
   /** The videos in the time window. */
   videos: TallyVideo[]
   moneyMap: Map<string, VideoMoney>
   money: TallyMoneySettings
-}) {
-  const unread = notReadLine(tally)
-  if (unread) return <DetailNote>{unread}</DetailNote>
+  cpms: React.ReactNode
+}): { numbers: RecordTab | null; money: RecordTab } {
+  if (notReadLine(tally)) return { numbers: null, money: { key: "money", name: "Money", lines: cpms } }
   const totals = kindTotals(videos)
   const pace = postingPace(tally.videos)
   const dollars = moneyTotals(videos, moneyMap, money)
   const earning = monetizedSides(videos, moneyMap)
   const total = totalDollars(dollars)
   const shown = VIDEO_KINDS.filter((kind) => kind !== "stream" || totals.stream.videos > 0)
-
-  return (
-    <>
-      {videos.length ? null : (
-        <DetailNote>{tally.videos.length ? "The channel posted nothing in this time. Pick a longer one in the time dropdown." : "The channel has no videos."}</DetailNote>
-      )}
-      <ChannelGroup title="Earned" value={total === null ? "None" : dollarsText(total)}>
-        {total === null ? (
-          <DetailNote>{NO_CPM_LINE}</DetailNote>
-        ) : (
-          <PropertyRows>
-            {shown.map((kind) => (
-              <Fact
-                key={kind}
-                icon={KIND_ICONS[kind]}
-                label={VIDEO_KIND_LABELS[kind]}
-                value={<SideMoney videos={totals[kind].videos} dollars={dollars[kind]} monetized={earning[kind]} />}
-              />
-            ))}
-          </PropertyRows>
-        )}
-      </ChannelGroup>
-      {shown.map((kind) => {
-        const length = usualLength(videos, kind)
-        return (
-          <ChannelGroup key={kind} title={VIDEO_KIND_LABELS[kind]} value={totals[kind].videos.toLocaleString("en-US")}>
-            <PropertyRows>
-              <Fact icon={<EyeIcon />} label="Views" value={formatCount(totals[kind].views)} />
-              <Fact icon={<ChartNoAxesColumnIcon />} label="Average views" value={formatCount(averageViews(totals[kind]))} />
-              <Fact icon={<TimerIcon />} label="Usually runs" value={length === null ? null : lengthWords(length)} />
-              <Fact icon={<CalendarDaysIcon />} label="Videos a week" value={String(pace[kind])} />
-            </PropertyRows>
-          </ChannelGroup>
-        )
-      })}
-    </>
+  const nothing = videos.length ? null : (
+    <DetailNote>{tally.videos.length ? "The channel posted nothing in this time. Pick a longer one in the time dropdown." : "The channel has no videos."}</DetailNote>
   )
+
+  return {
+    numbers: {
+      key: "numbers",
+      name: "Numbers",
+      lines: (
+        <>
+          {nothing}
+          {shown.map((kind) => {
+            const length = usualLength(videos, kind)
+            return (
+              <TabGroup key={kind} title={VIDEO_KIND_LABELS[kind]} value={totals[kind].videos.toLocaleString("en-US")}>
+                <PropertyRows>
+                  <Fact icon={<EyeIcon />} label="Views" value={formatCount(totals[kind].views)} />
+                  <Fact icon={<ChartNoAxesColumnIcon />} label="Average views" value={formatCount(averageViews(totals[kind]))} />
+                  <Fact icon={<TimerIcon />} label="Usually runs" value={length === null ? null : lengthWords(length)} />
+                  <Fact icon={<CalendarDaysIcon />} label="Videos a week" value={String(pace[kind])} />
+                </PropertyRows>
+              </TabGroup>
+            )
+          })}
+        </>
+      ),
+    },
+    money: {
+      key: "money",
+      name: "Money",
+      lines: (
+        <>
+          <TabGroup title="Earned" value={total === null ? "None" : dollarsText(total)}>
+            {total === null ? (
+              <DetailNote>{NO_CPM_LINE}</DetailNote>
+            ) : (
+              <PropertyRows>
+                {shown.map((kind) => (
+                  <Fact
+                    key={kind}
+                    icon={KIND_ICONS[kind]}
+                    label={VIDEO_KIND_LABELS[kind]}
+                    value={<SideMoney videos={totals[kind].videos} dollars={dollars[kind]} monetized={earning[kind]} />}
+                  />
+                ))}
+              </PropertyRows>
+            )}
+          </TabGroup>
+          <TabGroup title="CPM">{cpms}</TabGroup>
+        </>
+      ),
+    },
+  }
 }
 
 const KIND_ICONS: Record<VideoKind, React.ReactNode> = { long: <FilmIcon />, short: <SmartphoneIcon />, stream: <RadioIcon /> }
-
-/**
- * One group of the Channel card, under a line that reaches the card's edges: its name, its figure on grey right
- * after it (Tyler, 1 Jan 2027, of Earned: "move the amount here with a bg"), then its rows.
- */
-function ChannelGroup({ title, value, children }: { title: string; value: string; children: React.ReactNode }) {
-  return (
-    <section className="-mx-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-t px-4 pt-4">
-      {/* In a panel too narrow for both, the figure goes under the name, as a row's does. */}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-        <h3 className="text-sm">{title}</h3>
-        <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums">{value}</span>
-      </div>
-      {children}
-    </section>
-  )
-}
 
 /** What the Months chart counts, picked in the header. */
 export const MONTH_MEASURES = ["videos", "views", "money"] as const
@@ -234,7 +235,7 @@ export function MonthsPane({
                   words={
                     exact && exact.stopped
                       ? "Finding their months stopped; Run again starts it."
-                      : "Content opens a few to find where each month starts, about 240 an hour shared by every channel, so a month says Counting until all its videos are found. A YouTube key in Settings → YouTube finds every month at once."
+                      : "Content opens a few to find where each month starts, about 240 an hour shared by every channel, so a month says Counting until all its videos are found. A YouTube key in the ⋮ of Projects, under YouTube, finds every month at once."
                   }
                 />
               </p>
@@ -324,7 +325,7 @@ function MonthTable({
 }) {
   // Every heading sorts (Tyler, 29 Nov 2026: "make table header sortable"); newest month first to begin with.
   // Kept as it was left, like every tally sort (Tyler, 29 Nov 2026: "the sorting does not save").
-  const { sort, direction, toggleSort } = useRememberedTableSort<MonthColumn>("content-tally-months", MONTH_COLUMNS, { sort: "month", direction: "desc" }, startsDown)
+  const { sort, direction, toggleSort, clearSort } = useRememberedTableSort<MonthColumn>("content-tally-months", MONTH_COLUMNS, { sort: "month", direction: "desc" }, startsDown)
   // Views are the long videos' and live streams' alone, and the Shorts' have a column of their own (Tyler, 29 Nov
   // 2026: "this should only count long form ... Add another col for short from views").
   const longViews = (month: ReturnType<typeof monthsOf>[number]) => month.views.long + month.views.stream
@@ -367,6 +368,7 @@ function MonthTable({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
+        onClearSort={clearSort}
       />
       <TableBody>
         {entries.map(({ key, month }) => (
@@ -464,7 +466,7 @@ const RUN_COLUMNS: readonly RunColumn[] = ["run", "read", "long", "short", "long
  * runs compared above read in full weight.
  */
 function RunTable({ runs, marked }: { runs: TallyRun[]; marked: Set<string> }) {
-  const { sort, direction, toggleSort } = useRememberedTableSort<RunColumn>("content-yt-tally-runs", RUN_COLUMNS, { sort: "run", direction: "desc" }, startsDown)
+  const { sort, direction, toggleSort, clearSort } = useRememberedTableSort<RunColumn>("content-yt-tally-runs", RUN_COLUMNS, { sort: "run", direction: "desc" }, startsDown)
   const rows = sortRows(runs, { sort, direction }, {
     run: (run) => run.ranAt,
     read: (run) => run.readBy,
@@ -489,6 +491,7 @@ function RunTable({ runs, marked }: { runs: TallyRun[]; marked: Set<string> }) {
         sort={sort}
         direction={direction}
         onSort={toggleSort}
+        onClearSort={clearSort}
       />
       <TableBody>
         {rows.map((run) => (

@@ -15,7 +15,7 @@ The code:
   read, and stores the grade.
 - `src/server/browser/proxy-hold.ts` keeps a Bad proxy's accounts waiting and
   holds Replace it.
-- `src/server/browser/proxy-settings.ts` holds Settings → Proxies.
+- `src/server/browser/proxy-settings.ts` holds the ⋮ of Anti Detect, under Proxies.
 - `src/lib/browser/proxy-rules.ts` holds each network's rule.
 
 ## What Tyler decided
@@ -55,8 +55,8 @@ The code:
 
 Each check stores what it read on the proxy, in `promo_proxies.quality`, with
 the time it ran. Nothing is judged when it is stored. The lines and the grade
-are worked out from the readings, the proxy's own facts and the limits on
-Settings → Proxies. That way a changed limit grades every proxy again without
+are worked out from the readings, the proxy's own facts and the limits in
+the ⋮ of Anti Detect, under Proxies. That way a changed limit grades every proxy again without
 running a check.
 
 | Check | What it reads | When |
@@ -212,7 +212,7 @@ then the three lines read "Not read".
   profile, phone and New profile proxy lists leave out Bad proxies. Every list
   puts Good first, then Watch, then not checked, and names the grade and
   country.
-- **Each network's rule.** Settings → Proxies has, for each network, the kinds
+- **Each network's rule.** The ⋮ of Anti Detect, under Proxies, has, for each network, the kinds
   of proxy it takes on a browser profile and the lowest grade it takes, Good
   or Watch. These rules are kept at every place the fixed YouTube rule used to
   be kept: placing an account, changing a profile's proxy, changing a proxy's
@@ -231,7 +231,7 @@ then the three lines read "Not read".
   proxy, so two never take the same spare. An open browser picks up its new
   proxy the next time it starts.
 
-## Settings → Proxies
+## The ⋮ of Anti Detect, under Proxies
 
 Every change saves itself; there is no Save button.
 
@@ -328,7 +328,7 @@ Every change saves itself; there is no Save button.
   ("8 Good, 1 Bad") in place of the count.
 - **A ban** keeps the proxy as it was then: grade, kind, fraud score, network
   and failing checks, worked out from the same facts as the grade, leaks and
-  captchas included. They show on the ban as "The proxy then", and a later
+  captchas included. They show in the ban's Details, and a later
   check never changes them. The fraud score reads "82 out of 100".
 - **A banned fixed address stays banned.** A ban through a proxy ticked
   "Stays the same" keeps the address. A new proxy row on that same address,

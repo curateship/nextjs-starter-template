@@ -1,14 +1,14 @@
 import * as React from "react"
-import { ClockIcon, LayoutTemplateIcon, ListOrderedIcon, Loader2Icon, PenLineIcon, ScrollTextIcon, TimerIcon, TypeIcon, VideoIcon } from "lucide-react"
+import { ClockIcon, LayoutTemplateIcon, Loader2Icon, PenLineIcon, ScrollTextIcon, TimerIcon, TypeIcon, VideoIcon } from "lucide-react"
 
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
 import { RecordDetails } from "@/components/shared/record-details"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
+import { RecordTabs } from "@/components/shared/record-tabs"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
@@ -28,9 +28,9 @@ import type { WriterPrice } from "@/lib/viral/writers"
 
 /**
  * One saved format on Library → Formats (`workspace/docs/library.md`, task
- * part 18): its parts in order, Write a script for an idea line in one of the
- * person's projects, and the scripts already written from it. It is renamed in
- * Details, and Delete is in the footer.
+ * part 18): its Details with its parts in order as a tab, then Scripts, where
+ * one is written for an idea line in one of the person's projects beside those
+ * already written from it. It is renamed in Details, and Delete is in the ⋮.
  */
 export function LibraryFormatPanel({
   format,
@@ -45,7 +45,7 @@ export function LibraryFormatPanel({
   projects: { id: string; name: string }[]
   /** The project a saved view holds, or the first one. */
   writeForId: string | null
-  /** What one script costs, and who writes it (Settings → AI writer). */
+  /** What one script costs, and who writes it (the ⋮ of Projects, under AI writer). */
   price: WriterPrice
   /** What the list does to a format too: Delete. */
   actions: RecordAction[]
@@ -56,6 +56,7 @@ export function LibraryFormatPanel({
   const read = useLoad(() => loadFormatScripts(format.id), getViralErrorMessage, { keys: [format.id] })
   // Written just now, above the ones read.
   const [written, setWritten] = React.useState<FormatScript[]>([])
+  const [landed, setLanded] = React.useState(false)
   const scripts = read.data ? [...written, ...read.data.filter((old) => !written.some((one) => one.id === old.id))] : null
   const [run, busy] = useAsyncAction(getViralErrorMessage)
 
@@ -70,10 +71,12 @@ export function LibraryFormatPanel({
   function write() {
     if (!project) return showErrorToast("Make a project of your own first, so the script has a topic to be written for.")
     if (!idea.trim()) return showErrorToast("Say what this video is about first.")
+    setLanded(false)
     void run(async () => {
       const script = await writeFromFormatFn({ formatId: format.id, projectId: project.id, idea })
       setWritten((was) => [script, ...was])
       setIdea("")
+      setLanded(true)
     })
   }
 
@@ -84,83 +87,109 @@ export function LibraryFormatPanel({
       hideLabel="Hide the format"
       body={
         <>
-          <RecordDetails storageId="viral-format-details">
-            <PropertyRows>
-              <PropertyTextRow
-                icon={<TypeIcon />}
-                label="Name"
-                value={format.name}
-                maxLength={FORMAT_NAME_MAX}
-                onCommit={(name) => {
-                  if (!name) {
-                    showErrorToast("A format needs a name.")
-                    return false
-                  }
-                  void rename(name)
-                }}
-              />
-              <PropertyFact icon={<TimerIcon />} label="Length" value={`About ${secondsWords(formatSeconds(format))}`} />
-              <PropertyFact icon={<VideoIcon />} label="Saved from" value={format.sourceTitle || "None"} tone={format.sourceTitle ? "plain" : "empty"} />
-              <PropertyFact icon={<ClockIcon />} label="Saved" value={<PropertyDate value={format.createdAt} />} />
-            </PropertyRows>
-          </RecordDetails>
+          <RecordDetails
+            storageId="viral-format-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyTextRow
+                      icon={<TypeIcon />}
+                      label="Name"
+                      value={format.name}
+                      maxLength={FORMAT_NAME_MAX}
+                      onCommit={(name) => {
+                        if (!name) {
+                          showErrorToast("A format needs a name.")
+                          return false
+                        }
+                        void rename(name)
+                      }}
+                    />
+                    <PropertyFact icon={<TimerIcon />} label="Length" value={`About ${secondsWords(formatSeconds(format))}`} />
+                    <PropertyFact icon={<VideoIcon />} label="Saved from" value={format.sourceTitle || "None"} tone={format.sourceTitle ? "plain" : "empty"} />
+                    <PropertyFact icon={<ClockIcon />} label="Saved" value={<PropertyDate value={format.createdAt} />} />
+                  </PropertyRows>
+                ),
+              },
+              {
+                key: "parts",
+                name: "Parts",
+                lines: (
+                  <ol className="grid gap-2 text-sm break-words">
+                    {format.parts.map((part, index) => (
+                      <li key={index} className="grid gap-0.5">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {segmentRoleLabels[part.role]} · about {secondsWords(part.seconds)}
+                        </span>
+                        {part.summary ? <span>{part.summary}</span> : null}
+                      </li>
+                    ))}
+                  </ol>
+                ),
+              },
+            ]}
+          />
 
-          <PanelCard icon={<ListOrderedIcon />} storageId="viral-format-parts" title="Parts">
-            <ol className="grid gap-2 text-sm break-words">
-              {format.parts.map((part, index) => (
-                <li key={index} className="grid gap-0.5">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {segmentRoleLabels[part.role]} · about {secondsWords(part.seconds)}
-                  </span>
-                  {part.summary ? <span>{part.summary}</span> : null}
-                </li>
-              ))}
-            </ol>
-          </PanelCard>
-
-          <PanelCard icon={<PenLineIcon />} storageId="viral-format-write" title="Write a script">
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-              <p className="text-xs text-muted-foreground">Written by {price.writer}.</p>
-              <WrittenFor id={`format-project-${format.id}`} projects={projects} project={project} onPick={pick} what="the script is" />
-              <div className="grid gap-2">
-                <Label htmlFor={`format-idea-${format.id}`}>The idea</Label>
-                <Textarea
-                  id={`format-idea-${format.id}`}
-                  rows={1}
-                  value={idea}
-                  maxLength={FORMAT_IDEA_MAX}
-                  placeholder="Three lunches dads can prep in ten minutes"
-                  onChange={(event) => setIdea(event.target.value)}
-                />
-              </div>
-              <div>
-                <Button type="button" className="h-auto min-h-8 max-w-full py-1.5 whitespace-normal" onClick={write} disabled={busy}>
-                  {busy ? <Loader2Icon className="animate-spin" /> : <PenLineIcon />}
-                  {/* The price on the button, where it is never cut short (`price-before-you-press.md`). */}
-                  Write · about {price.cents}¢
-                </Button>
-              </div>
-            </div>
-          </PanelCard>
-
-          <PanelCard icon={<ScrollTextIcon />} storageId="viral-format-scripts" title="Scripts">
-            {read.error ? (
-              <ErrorRow message={read.error} onRetry={read.retry} />
-            ) : !scripts ? (
-              <LoadingRow label="Reading the scripts" />
-            ) : scripts.length ? (
-              <ul className="grid gap-4 text-sm break-words">
-                {scripts.map((script) => (
-                  <ScriptRow key={script.id} script={script} />
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">Nothing written from this format yet.</p>
-            )}
-          </PanelCard>
+          <RecordTabs
+            icon={<ScrollTextIcon />}
+            storageId="viral-format-scripts"
+            title="Scripts"
+            tabs={[
+              {
+                key: "write",
+                name: "Write",
+                lines: (
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+                    <p className="text-xs text-muted-foreground">Written by {price.writer}.</p>
+                    <WrittenFor id={`format-project-${format.id}`} projects={projects} project={project} onPick={pick} what="the script is" />
+                    <div className="grid gap-2">
+                      <Label htmlFor={`format-idea-${format.id}`}>The idea</Label>
+                      <Textarea
+                        id={`format-idea-${format.id}`}
+                        rows={1}
+                        value={idea}
+                        maxLength={FORMAT_IDEA_MAX}
+                        placeholder="Three lunches dads can prep in ten minutes"
+                        onChange={(event) => setIdea(event.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <Button type="button" className="h-auto min-h-8 max-w-full py-1.5 whitespace-normal" onClick={write} disabled={busy}>
+                        {busy ? <Loader2Icon className="animate-spin" /> : <PenLineIcon />}
+                        {/* The price on the button, where it is never cut short (`price-before-you-press.md`). */}
+                        Write · about {price.cents}¢
+                      </Button>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: "saved",
+                name: "Saved",
+                // A script just written shows.
+                openWhen: landed,
+                lines: read.error ? (
+                  <ErrorRow message={read.error} onRetry={read.retry} />
+                ) : !scripts ? (
+                  <LoadingRow label="Reading the scripts" />
+                ) : scripts.length ? (
+                  <ul className="grid gap-4 text-sm break-words">
+                    {scripts.map((script) => (
+                      <ScriptRow key={script.id} script={script} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Nothing written from this format yet.</p>
+                ),
+              },
+            ]}
+          />
         </>
       }
-      footer={<RecordFooter kind="content-format" defaults={["delete"]} label="More for this format" actions={actions} />}
+      footer={<RecordFooter kind="content-format" defaults={[]} label="More for this format" actions={actions} />}
     />
   )
 }

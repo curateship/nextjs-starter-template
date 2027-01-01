@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react"
 
 import { listTimeText } from "@/lib/content-app/list-time"
 import type { AntiDetectData } from "@/components/anti-detect/anti-detect-dashboard"
+import { NoRacks } from "@/components/anti-detect/rack-blocks"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
@@ -71,12 +72,14 @@ export function AntiDetectOverview({
   projectId,
   layout,
   onChange,
+  onNewRack,
 }: {
   data: AntiDetectData
   reach: ProjectReach | null
   projectId: string
   layout: WidgetLayout
   onChange: (layout: WidgetLayout) => void
+  onNewRack: () => void
 }) {
   const navigate = useNavigate({ from: "/admin/anti-detect" })
   const router = useRouter()
@@ -92,7 +95,7 @@ export function AntiDetectOverview({
       case "browsers-proxies":
         return <BrowsersWidget data={data} reach={reach} go={go} />
       case "racks":
-        return <RacksWidget data={data} reach={reach} go={go} />
+        return <RacksWidget data={data} reach={reach} go={go} onNewRack={onNewRack} />
       case "bans-30-days":
         return <BansWidget page={data.bans} proxies={data.proxies} projectId={projectId} go={go} />
       case "waiting-on-you":
@@ -297,11 +300,11 @@ function BrowsersWidget({ data, reach, go }: { data: AntiDetectData; reach: Proj
 }
 
 /** Racks: each rack with its phones online and the ones needing a look, a press showing its phones in Phones; one not checking in says so. */
-function RacksWidget({ data, reach, go }: { data: AntiDetectData; reach: ProjectReach | null; go: Go }) {
+function RacksWidget({ data, reach, go, onNewRack }: { data: AntiDetectData; reach: ProjectReach | null; go: Go; onNewRack: () => void }) {
   const counts = rackCounts(data.phones)
   const racks = data.phones.racks.filter((rack) => !reach || reach.racks.has(rack.id))
   const loose = data.phones.phones.filter((phone) => !phone.rackId && (!reach || reach.phones.has(phone.id)))
-  if (!racks.length && !loose.length) return <Scroll><Quiet>No racks yet. New rack in the ⋮ of Phones makes one.</Quiet></Scroll>
+  if (!racks.length && !loose.length) return <NoRacks onNewRack={onNewRack} />
   return (
     <Scroll>
       {data.phones.pausedAt ? <Quiet>Every rack is paused.</Quiet> : null}
@@ -473,7 +476,7 @@ function WaitingWidget({
               </Button>
             ) : null}
             {proxy.usedBy.length ? (
-              <Button type="button" size="sm" disabled={busy !== null} onClick={() => void replace(proxy.id)}>
+              <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => void replace(proxy.id)}>
                 {busy === `replace-${proxy.id}` ? <Loader2Icon className="animate-spin" /> : null}
                 Replace it
               </Button>

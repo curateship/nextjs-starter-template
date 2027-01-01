@@ -368,7 +368,7 @@ const TIDY_BATCH = 500
 /**
  * Deletes LinkedIn posts nobody answered that were found longer ago than the
  * person's tidy-up days, the same number the other networks' tidy-ups use
- * (Settings → Reddit, 30 to begin with, 0 for never). Leaving To look at
+ * (Tidying up old posts, 30 to begin with, 0 for never). Leaving To look at
  * after 2 days needs no deleting: the list reads the post's time. A post
  * with a comment against it, a draft, or the Commented tab's status is never
  * touched.

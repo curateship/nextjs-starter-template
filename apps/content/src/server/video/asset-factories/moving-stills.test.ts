@@ -728,6 +728,6 @@ describe("making an image move on Seedance", () => {
         quality: "720p",
         company: "seedance",
       })
-    ).rejects.toThrow("Add a Seedance key in Settings → AI video first")
+    ).rejects.toThrow("Add a Seedance key first, in the ⋮ of Projects, under AI video")
   })
 })

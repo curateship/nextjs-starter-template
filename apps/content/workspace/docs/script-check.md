@@ -35,7 +35,7 @@ to say" box:
 | Banned words | Any word on the list below | "Uses a banned word: crucial" |
 | Numbers as words | A figure written with digits or symbols, such as 3, 2026, 10% or $5 | "Numbers written as digits: 3, 2026" |
 
-- **The banned words:** set on Settings → Scripts (`/admin/settings/scripts`),
+- **The banned words:** set in the ⋮ of Projects, under Scripts,
   one list for the whole install. See "Changing the banned words" below.
 - **Why numbers as words:** a voice reads "2026" and "10%" however it likes.
   "Twenty twenty-six" and "ten percent" come out the way they are written.
@@ -54,7 +54,7 @@ This list is only for scripts an AI voice reads. The words marked in a video's
 subtitles, description, name and text are another list
 ([words-to-avoid.md](words-to-avoid.md)).
 
-Settings → Scripts holds the list, in a box with one word or short phrase per
+The ⋮ of Projects, under Scripts, holds the list, in a box with one word or short phrase per
 line. It saves itself 700ms after you stop typing, and at once when you leave
 the box or the tab, so a word typed just before switching tabs is kept. The
 Pexels and AI video key boxes save on leaving the tab the same way. There is no Save button, and the page header says Saving… then Saved.

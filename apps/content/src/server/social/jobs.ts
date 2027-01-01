@@ -134,7 +134,7 @@ export type QueuedJob = {
 /**
  * Which jobs a lane of the program takes. Browser lanes take profile jobs, up
  * to the browser limit; phone lanes take phone jobs, up to the limit in
- * Settings → Phones. A phone job waiting on its phone never holds a browser's
+ * The ⋮ of Anti Detect, under Phones. A phone job waiting on its phone never holds a browser's
  * place, and the other way round.
  */
 export type JobPool = "browser" | "phone"

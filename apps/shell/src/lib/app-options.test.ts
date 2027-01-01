@@ -27,6 +27,7 @@ import {
   catchAllOverride,
   landingPageOverride,
   mayHaveWorkspace,
+  movedAppSettingsTab,
   signInFrameLoader,
   whoMayHaveWorkspaces,
   capitalise,
@@ -470,6 +471,15 @@ describe("the app's own Settings tabs", () => {
         },
       })
     ).toThrow(/both call themselves/)
+  })
+
+  it("sends a row that left Settings to its new place, and refuses one that is still there", () => {
+    const moved = { engine: "/admin/trade?settings=engine" } as const
+    expect(movedAppSettingsTab("engine", { settings: { moved } })).toBe(moved.engine)
+    expect(movedAppSettingsTab("toString", { settings: { moved } })).toBeNull()
+    expect(movedAppSettingsTab("engine", {})).toBeNull()
+    expect(() => appSettingsTabs({ settings: { moved, tabs: [{ id: "engine", label: "Engine", panel }] } })).toThrow(/still there/)
+    expect(() => appSettingsTabs({ settings: { moved } }, ["engine"])).toThrow(/still there/)
   })
 
   it("lets an app take over a public settings row", () => {

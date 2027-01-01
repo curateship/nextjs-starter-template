@@ -668,7 +668,8 @@ export function RecordsList<Row extends { id: string }, Sort extends string>({
               }
             : null
         }
-        massSelect={bulk && !instead ? { on: massSelect, onToggle: () => list.toggleSelecting() } : null}
+        // Nothing to tick in a list with no records. A search that finds none keeps it, so the header holds still.
+        massSelect={bulk && !instead && (rows.length > 0 || massSelect || search?.value.trim()) ? { on: massSelect, onToggle: () => list.toggleSelecting() } : null}
         filter={filter}
         view={
           grid ? (

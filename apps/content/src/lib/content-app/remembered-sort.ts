@@ -40,5 +40,9 @@ export function useRememberedTableSort<Column extends string>(
     },
     [setDirection, setSort]
   )
-  return { sort, direction, toggleSort, pickSort }
+  const { sort: usual, direction: usualDirection } = start
+  /** Back to the list's usual order, for the × on a sorted heading. `clearSort` is the same for a plain table, and nothing while it is in that order. */
+  const resetSort = React.useCallback(() => pickSort(usual, usualDirection), [pickSort, usual, usualDirection])
+  const clearSort = sort === usual && direction === usualDirection ? undefined : resetSort
+  return { sort, direction, toggleSort, pickSort, usualSort: start, resetSort, clearSort }
 }

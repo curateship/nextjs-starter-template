@@ -26,7 +26,7 @@ export function getHelpErrorMessage(error: unknown): string {
 const fallback = createErrorMessage(
   {
     "There is no reader browser": NO_READER_MESSAGE,
-    "now holds an account": "The reader browser now holds an account, so nothing is read in it. Pick another reader in Settings → Behaviour.",
+    "now holds an account": "The reader browser now holds an account, so nothing is read in it. Pick another reader in the ⋮ of Projects, under Behaviour.",
   },
   "Something went wrong with the posts to help with. Check your connection and try again."
 )

@@ -141,7 +141,7 @@ export function EmailsSection({
   const [page, setPage] = useSyncedDraft(initial)
   const [error, setError] = React.useState<string | null>(null)
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>(
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>(
     "content-emails",
     COLUMNS,
     { sort: "address", direction: "asc" },
@@ -315,7 +315,7 @@ export function EmailsSection({
         : []),
       {
         tick: "bans",
-        label: "Its bans",
+        label: "Open bans",
         short: "Bans",
         icon: BanIcon,
         act: () => void navigate({ to: "/admin/anti-detect", search: { section: "bans", email: email.id } }),
@@ -504,7 +504,8 @@ export function EmailsSection({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("address", "asc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={["inbox"]}
         bulk={{

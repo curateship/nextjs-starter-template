@@ -1,6 +1,5 @@
 import * as React from "react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -92,12 +91,12 @@ const NUMBER_FIELDS: { key: "seconds" | "crossfade" | "fadeIn"; label: string; h
 ]
 
 /**
- * The Clip preview card on Settings → App settings → YouTube
+ * Clip preview in the ⋮ of Projects, under Editors
  * (`workspace/docs/clip-preview.md`): the recipe every preview made with the
  * Clip preview tool is laid with. One for every video (Tyler, 8 Dec 2026:
  * "One for every video"). Saves itself as you type.
  */
-export function ClipPreviewSettings() {
+export default function ClipPreviewSettings() {
   const [draft, setDraft] = React.useState<Draft | null>(() => {
     const held = heldClipPreviewRecipe()
     return held ? draftOf(held) : null
@@ -166,11 +165,7 @@ export function ClipPreviewSettings() {
   }
 
   return (
-    <CollapsibleSettingsCard
-      storageId="video-clip-preview-recipe"
-      title="Clip preview"
-      description="How the Clip preview tool in the editor's Tools lays a preview at the start of a video. A change shows on the next clip added, or with Apply the recipe in the tool."
-    >
+    <>
       {loadError ? (
         <ErrorRow
           message={loadError}
@@ -183,7 +178,7 @@ export function ClipPreviewSettings() {
         <LoadingRow label="Reading the Clip preview recipe" />
       ) : (
         <div className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4">
             {NUMBER_FIELDS.map((field) => (
               <div key={field.key} className="grid gap-2">
                 <FieldLabel htmlFor={`clip-preview-${field.key}`} hint={field.hint}>
@@ -205,7 +200,7 @@ export function ClipPreviewSettings() {
               Sound
             </FieldLabel>
             <Select value={draft.sound} onValueChange={(next) => pick({ ...draft, sound: next as PreviewSound })}>
-              <SelectTrigger id="clip-preview-sound" className="sm:w-72">
+              <SelectTrigger id="clip-preview-sound" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -241,6 +236,6 @@ export function ClipPreviewSettings() {
           </div>
         </div>
       )}
-    </CollapsibleSettingsCard>
+    </>
   )
 }

@@ -5,7 +5,7 @@ import type { ClaudeKeyStatus } from "@/lib/content-app/claude-key"
 import { adminGet, adminPost } from "@/server/guards"
 
 /**
- * Settings → Claude (`workspace/docs/claude-key.md`): the signed-in admin's
+ * The ⋮ of Projects, under Claude (`workspace/docs/claude-key.md`): the signed-in admin's
  * own key. The key comes back once, from the click that made it.
  */
 

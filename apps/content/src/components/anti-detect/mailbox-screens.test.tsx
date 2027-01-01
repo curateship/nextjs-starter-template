@@ -484,14 +484,14 @@ describe("the mailbox screens", () => {
   describe("the email's record", () => {
     it("says where it was made, and nothing for an email typed in", async () => {
       await draw(emails(page(email()), { open: "e1" }))
-      expect(words()).toContain("Where it was made")
+      expect(words()).toContain("Made on proxy")
       const readIn = Array.from(container.querySelectorAll("[data-search]")).map((one) => one.getAttribute("data-search"))
       expect(readIn).toContain(JSON.stringify({ section: "profiles", open: "f1" }))
       expect(words()).toContain("Reads Gmail")
       expect(words()).toContain("DE-1, 91.2.3.4")
       expect(words()).not.toContain("DE-1 (Germany)")
       await draw(emails(page(email({ id: "e2", made: null })), { open: "e2" }))
-      expect(words()).not.toContain("Where it was made")
+      expect(words()).not.toContain("Made on proxy")
     })
 
     it("warns about another proxy and the provider's own warning", async () => {
@@ -612,7 +612,7 @@ describe("the mailbox screens", () => {
         { id: "e1", address: "sam@gmail.com", kind: "ban", network: "reddit", words: "Your account has been suspended", at: new Date() },
       ])
       const data = { emails: page(email()), profiles: PROFILES } as unknown as AntiDetectData
-      await draw(<AntiDetectOverview data={data} reach={null} projectId="" layout={{ top: { columns: 1, spots: ["mail-waiting"] }, bottom: { columns: 0, spots: [] } }} onChange={() => {}} />)
+      await draw(<AntiDetectOverview data={data} reach={null} projectId="" layout={{ top: { columns: 1, spots: ["mail-waiting"] }, bottom: { columns: 0, spots: [] } }} onChange={() => {}} onNewRack={() => {}} />)
       expect(words()).toContain("Reddit: Your account has been suspended")
       await act(async () => Array.from(document.querySelectorAll("button")).find((one) => one.textContent?.includes("sam@gmail.com"))?.click())
       expect(lastSearch()).toMatchObject({ section: "emails", open: "e1", inbox: "e1" })
@@ -624,7 +624,7 @@ describe("the mailbox screens", () => {
         const waiting = (words: string) => [{ id: "e1", address: "sam@gmail.com", kind: "code", network: "reddit", words, at: new Date() }]
         api.loadMailWaiting.mockResolvedValue([])
         const data = { emails: page(email()), profiles: PROFILES } as unknown as AntiDetectData
-        await draw(<AntiDetectOverview data={data} reach={null} projectId="" layout={{ top: { columns: 1, spots: ["mail-waiting"] }, bottom: { columns: 0, spots: [] } }} onChange={() => {}} />)
+        await draw(<AntiDetectOverview data={data} reach={null} projectId="" layout={{ top: { columns: 1, spots: ["mail-waiting"] }, bottom: { columns: 0, spots: [] } }} onChange={() => {}} onNewRack={() => {}} />)
         api.loadMailWaiting.mockResolvedValue(waiting("482913"))
         await act(async () => vi.advanceTimersByTimeAsync(30_000))
         expect(words()).toContain("Reddit: 482913")
@@ -678,7 +678,7 @@ describe("the mailbox screens", () => {
       const middle = container.querySelector("[data-panel=middle]")!
       expect(middle.textContent).toContain("Verify your email")
       expect(middle.textContent).toContain("Today")
-      expect(container.querySelector("[data-panel=right]")?.textContent).toContain("Where it was made")
+      expect(container.querySelector("[data-panel=right]")?.textContent).toContain("Made on proxy")
       // Read a moment ago, so opening it does not read it again.
       expect(api.readMailNow).not.toHaveBeenCalled()
       await click("Back to the emails")

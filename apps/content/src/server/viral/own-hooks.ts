@@ -14,8 +14,8 @@ import { viralOwnHooks, type ViralOwnHookRow } from "@/server/viral/schema"
  * belongs to the person, not one project, so it shows under All projects.
  *
  * Its type is picked by the person when they add it, from the same list the
- * AI picks from, or left empty for the labelling pass on Settings → Hook
- * types to name. Saving never waits on an AI and never fails for want of a key.
+ * AI picks from, or left empty for the labelling pass in the ⋮ of
+ * Projects, under Hook types, to name. Saving never waits on an AI and never fails for want of a key.
  */
 
 function cleanWords(value: string): string {

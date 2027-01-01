@@ -56,7 +56,7 @@ them is not proved.
 ## The two services
 
 - **TextVerified** sells United States numbers. It signs in with an API key
-  and the email the TextVerified account uses, both in Settings → Numbers.
+  and the email the TextVerified account uses, both in the ⋮ of Anti Detect, under Numbers.
 - **SMSPool** sells every other country's numbers. It needs only its API key.
 
 The country is the proxy's: the browser profile's proxy, or the Wi-Fi phone's.
@@ -79,12 +79,12 @@ Pressing again never buys twice:
 - **A live number is the answer.** An account whose number is still live gets
   that number back, and nothing is bought.
 
-Keys are kept scrambled with the server's key. Settings → Numbers shows a
+Keys are kept scrambled with the server's key. The ⋮ of Anti Detect, under Numbers, shows a
 saved key's last four characters, and the whole key only while its eye is
 pressed (Part 2: "shown after pressing the eye").
 
-Settings → Numbers has three cards: TextVerified, SMSPool and Balances.
-TextVerified's card holds its key and, under it, the Email its account uses,
+The ⋮ of Anti Detect, under Numbers, has three groups: TextVerified, SMSPool and Balances.
+TextVerified's holds its key and, under it, the Email its account uses,
 which TextVerified signs in with beside the key. The Email had a card of its
 own, "TextVerified username", until 18 Dec 2026 (Polish/15 Part 22); it is
 still stored as the service's username. Testing the key with no Email says
@@ -101,7 +101,7 @@ Before buying, the box shows:
 - the button with the price: "Get a number · $0.65", or "Rent · $X a month".
 
 When Content cannot buy, the box says why in place of the button: no key yet
-(with a link to Settings → Numbers), no proxy, a SIM phone, an important account.
+(with a link to the ⋮ of Anti Detect, under Numbers), no proxy, a SIM phone, an important account.
 When no pick of app or kind would change that answer, the box shows the
 sentence alone, without the two dropdowns. Until the first price or refusal
 comes, the box shows only "Reading the price", so nothing appears that the
@@ -204,7 +204,7 @@ alone.
 
 Every ten minutes the upkeep reads each service's balance. A balance under $5
 rings the bell once, "Low balance: TextVerified balance is $4.20. Top up.", and rings again
-only after the balance has been back above $5. Settings → Numbers shows each
+only after the balance has been back above $5. The ⋮ of Anti Detect, under Numbers, shows each
 balance with when it was read, Read now, and Top up. Saving or removing a
 key reads the balances again.
 
@@ -246,7 +246,7 @@ because the ban a number carries is the point of keeping it.
 - `src/server/phone-numbers/typing.ts`: the `texted_code` job.
 - `src/lib/api/phone-numbers.ts`: the endpoints, all admin only.
 - `src/components/phone-numbers/`: the box, its card on the account panel, the
-  Stop renewing question, and Settings → Numbers.
+  Stop renewing question, and the ⋮ of Anti Detect, under Numbers.
 - `src/components/anti-detect/numbers-section.tsx` and `number-record.tsx`.
 - `drizzle/0311_promo_phone_numbers.sql`: the two tables, and the number
   columns on accounts and bans.

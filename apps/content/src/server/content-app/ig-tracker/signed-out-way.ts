@@ -79,12 +79,12 @@ function chooseProxy(pick: string, proxies: ProxyRow[], at: Date): { proxy: Prox
     const working = proxies.filter((proxy) => proxy.lastTestResult?.ok === true && !proxyTrouble(proxy, at))
     if (working.length === 1) return { proxy: working[0] }
     if (process.env.NODE_ENV !== "production") return { proxy: null }
-    return { words: "No proxy is picked for reading Instagram with no account. Pick one under Instagram in Settings → Behaviour." }
+    return { words: "No proxy is picked for reading Instagram with no account. Pick one in the ⋮ of Projects, under Behaviour, then Instagram." }
   }
   const picked = proxies.find((proxy) => proxy.id === pick)
-  if (!picked) return { words: "The proxy for reading Instagram with no account was deleted. Pick another under Instagram in Settings → Behaviour." }
+  if (!picked) return { words: "The proxy for reading Instagram with no account was deleted. Pick another in the ⋮ of Projects, under Behaviour, then Instagram." }
   const trouble = proxyTrouble(picked, at)
-  return trouble ? { words: `The proxy ${nameOf(picked)} ${trouble}, so Instagram isn't read through it. Pick another under Instagram in Settings → Behaviour.` } : { proxy: picked }
+  return trouble ? { words: `The proxy ${nameOf(picked)} ${trouble}, so Instagram isn't read through it. Pick another in the ⋮ of Projects, under Behaviour, then Instagram.` } : { proxy: picked }
 }
 
 function ownProxies(userId: string, db: CustomShellDb) {
@@ -122,7 +122,7 @@ export async function trackerDay(userId: string, db: CustomShellDb = defaultDb, 
 
 /** What a tally says when it can't be read with no account and there is no reading account either. */
 export function noReaderWords(why: string): string {
-  return `${why} There is no Instagram reading account to read it instead. Click Run again later, or add one under Instagram in Settings → Behaviour.`
+  return `${why} There is no Instagram reading account to read it instead. Click Run again later, or add one in the ⋮ of Projects, under Behaviour, then Instagram.`
 }
 
 /** Counts pages asked of Instagram against the day, as they are asked, so a read cut off still counts. */
@@ -159,7 +159,7 @@ export async function keepPickedProxy(userId: string, proxyId: string, db: Custo
     .onConflictDoUpdate({ target: contentIgSettings.userId, set: values, setWhere: eq(contentIgSettings.signedOutProxy, PROXY_AUTO) })
 }
 
-// ---- Settings → Behaviour, under Instagram ------------------------------------------------------------------
+// ---- the ⋮ of Projects, under Behaviour, under Instagram ------------------------------------------------------------------
 
 export type SignedOutSettings = {
   /** A proxy's id, "none", or null while none is picked and none can be chosen by itself. */

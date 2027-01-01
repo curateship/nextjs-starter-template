@@ -114,9 +114,9 @@ server", has the details.
 ## A profile on the right
 
 Clicking a profile opens it in the right panel, with `?open=<id>` in the
-address, drawn as the shell's records are. Every field is a line on its cards and saves
-itself: Details, Connection, Accounts, Email, Its machine, Site check, Backups and
-History. The footer opens or shows the browser
+address, drawn as the shell's records are. Every field is a line that saves itself. Details has
+the tabs General, Connection and History, and Newest mail, Accounts, Email and Backups are
+blocks below it ([record-menu.md](../record-menu.md)). The footer opens or shows the browser
 ([the Anti Detect dashboard](../anti-detect-dashboard.md)).
 What each part holds:
 
@@ -153,7 +153,7 @@ backup, and a restore.
 
 The question says what goes: the cookie volume and the backups, and so every
 sign-in inside, naming the accounts that are signed out. Those accounts are kept with no
-profile until one is picked in Settings.
+profile until one is picked under Runs on, in their right panels.
 
 A profile whose browser is open or opening is kept, and says so: removing a
 volume a browser is writing to would corrupt it. The volume is removed before
@@ -182,13 +182,7 @@ not added twice, and a profile stops at twenty tags.
 tags, a cookie volume of its own and none of the original's identity, so two
 profiles never share either. Making a new identity is file 04's job.
 
-## The Reddit account tab
-
-The Reddit account tab in Settings no longer holds the proxy, the browser
-buttons, or the AI's words. It has two pickers: which browser profile the
-account uses, with a link to it here, and which voice it drafts with, with a
-link to the [Projects dashboard's Voices](../voices-dashboard.md). A profile that already
-holds a Reddit account is not offered.
+## When an account's browser needs a person
 
 Every message on the Projects dashboard about the browser names the profile and
 the dashboard to find it on: "The browser is not signed in to Reddit. Open the

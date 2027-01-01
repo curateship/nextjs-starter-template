@@ -38,7 +38,7 @@ to Video. It opens a window.
   and notes. The script is your edited one when there is one (`vault.md`).
   X may come back as a thread of up to 8 posts. Reddit comes back as a title
   and a body.
-- **The cost.** One call to the writer picked on Settings → AI writer
+- **The cost.** One call to the writer picked in the ⋮ of Projects, under AI writer
   (`ai-analysis.md`): about 1 cent with Gemini Flash or GPT-5 mini, 3 cents
   with Claude Opus 5. The window shows it before Write, with the writer's
   name. It

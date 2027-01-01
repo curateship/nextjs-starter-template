@@ -4,8 +4,8 @@ import { loadWalkEditSettings, saveWalkEditSettingsNow } from "@/lib/api/video/w
 import { DEFAULT_WALK_EDIT_SETTINGS, type FinderId, type FinderLevel, type WalkEditSettings } from "@/lib/video/walk-edit-settings"
 
 /**
- * The walk editing settings (their cards on Settings → YouTube), read from
- * the server once per page and held, so the editor and the settings page
+ * The walk editing settings (their cards in the ⋮ of Projects, under Walk editing), read from
+ * the server once per page and held, so the editor and the setting in the ⋮
  * agree and a change on either shows on the other at once. The starting
  * settings stand in until the read lands, or when it fails.
  */

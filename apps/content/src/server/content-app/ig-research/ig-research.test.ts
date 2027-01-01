@@ -125,7 +125,7 @@ describe("IG Research", () => {
 
   it("refuses to read with no reading account, saying where to add one", async () => {
     const made = await createResearchProject(userId, { name: "Stretches", keywords: "desk stretches", contentProjectId: null }, db)
-    await expect(queueViralSearch(userId, made.id, undefined, db)).rejects.toThrow("Settings → Behaviour")
+    await expect(queueViralSearch(userId, made.id, undefined, db)).rejects.toThrow("the ⋮ of Projects, under Behaviour")
   })
 
   it("keeps a profile that posts, or searches X, out of the reading accounts, and the other way round", async () => {

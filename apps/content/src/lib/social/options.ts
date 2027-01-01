@@ -363,7 +363,7 @@ export const PICK_AN_ACCOUNT = "Pick an account under Comment as."
  * browser, because the account Reddit sees commenting never searches.
  */
 export const NO_READER_MESSAGE =
-  "There is no reader browser, so this is refused rather than run in your account's own browser. Pick a reader in Settings → Behaviour."
+  "There is no reader browser, so this is refused rather than run in your account's own browser. Pick a reader in the ⋮ of Projects, under Behaviour."
 
 /**
  * The visit around one comment, as the browser reported it. Seconds are whole
@@ -412,7 +412,7 @@ export type ProxyProtocol = (typeof PROXY_PROTOCOLS)[number]
 /**
  * What kind of line a proxy is. Residential is the default. ISP is a home
  * address sold from a data centre. Which kinds each network's accounts take
- * on a browser profile is set on Settings → Proxies
+ * on a browser profile is set in the ⋮ of Anti Detect, under Proxies
  * (`src/lib/browser/proxy-rules.ts`); it starts with YouTube on ISP only
  * (Tyler, 29 Nov 2026: "Youtube accounts can only use ISP but ISP proxy can
  * be use whereevr").

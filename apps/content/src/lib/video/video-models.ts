@@ -13,7 +13,7 @@ import { formatCents } from "@/lib/video/project-spend"
 export const VIDEO_COMPANIES = ["gemini", "wan", "seedance"] as const
 export type VideoCompany = (typeof VIDEO_COMPANIES)[number]
 
-/** The two companies whose keys live on Settings → AI video. */
+/** The two companies whose keys live in the ⋮ of Projects, under AI video. */
 export const KEYED_COMPANIES = ["wan", "seedance"] as const
 export type KeyedCompany = (typeof KEYED_COMPANIES)[number]
 

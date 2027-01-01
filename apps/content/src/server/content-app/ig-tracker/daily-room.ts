@@ -13,7 +13,7 @@ import type { CustomShellDb } from "@/server/db"
 
 /** Said when the day has no posts for even one account. */
 export const NO_POSTS_A_DAY =
-  'The tracker has no posts a day to check with. Raise "Posts a day read with no account", or add a reading account, under Instagram in Settings → Behaviour.'
+  'The tracker has no posts a day to check with. Raise "Posts a day read with no account", or add a reading account, in the ⋮ of Projects, under Behaviour, then Instagram.'
 
 /** The condition an Instagram account read every day meets, one read both ways meeting it once. */
 export async function whereReadDaily(ownerId: string, database: CustomShellDb): Promise<SQL | undefined> {

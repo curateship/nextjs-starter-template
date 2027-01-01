@@ -1,7 +1,7 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { SettingLink } from "@/components/content-app/app-settings/open-setting"
 import { editedWhen } from "@/lib/content-app/edited-when"
 import { textLinkClassName } from "@/components/content-app/text-link"
 import { CopyIconButton } from "@/components/content-app/copy-icon-button"
@@ -27,6 +27,7 @@ import {
 } from "@/lib/api/phone-numbers"
 import { numbersFailure, type NumbersFailure } from "@/lib/phone-numbers/failure"
 import { countryName } from "@/lib/account-emails/mailbox"
+import { settingWords } from "@/lib/content-app/app-settings"
 import { formatDate } from "@/lib/format/format-time"
 import {
   dollars,
@@ -61,7 +62,7 @@ const REFUSED_WHATEVER_IS_PICKED = [
   "Important accounts run on a phone",
   "This account is retired",
   "Numbers are bought for",
-  "Settings, Numbers",
+  "the ⋮ of Anti Detect, under Numbers",
 ]
 
 /** A new choice of app or kind waits this long before the price is asked again. */
@@ -445,12 +446,12 @@ function BuyForm({
       {refusal ? (
         <DetailNote>
           {refusal}
-          {refusal.includes("Settings, Numbers") ? (
+          {refusal.includes(settingWords("numbers")) ? (
             <>
               {" "}
-              <Link to="/admin/settings/$tab" params={{ tab: "numbers" }} className={textLinkClassName}>
-                Open Settings, Numbers
-              </Link>
+              <SettingLink setting="numbers">
+                Open Numbers' settings
+              </SettingLink>
             </>
           ) : null}
         </DetailNote>

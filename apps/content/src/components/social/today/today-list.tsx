@@ -142,7 +142,7 @@ function TodayPosts({
 }) {
   const everyProject = useEveryProject()
   const setListSearch = useListSearchNavigate()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<PostColumn>("content-today-posts", POST_COLUMNS, { sort: "post", direction: "desc" }, postDirection)
+  const { sort, direction, toggleSort, pickSort, usualSort, resetSort } = useRememberedTableSort<PostColumn>("content-today-posts", POST_COLUMNS, { sort: "post", direction: "desc" }, postDirection)
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
   const order = new Map(rows.map((row, index) => [row.id, rows.length - index]))
@@ -210,7 +210,8 @@ function TodayPosts({
         direction={direction}
         // Best first has no other way round, as on To look at.
         onSort={(column) => (column === "post" ? pickSort("post", "desc") : toggleSort(column))}
-        onSortReset={() => pickSort("post", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{ actions: [skipFindsAction({ ids: list.ticked, leave: true, list, work, skip: onSkip })] }}
         empty={
@@ -225,7 +226,7 @@ function TodayPosts({
     ),
     right: {
       label: "Post",
-      showLabel: "Show the post and your comment",
+      showLabel: "Show the post",
       content: list.openId ? (
         record(openRow ? actionsOf(openRow) : [], openRow)
       ) : loading ? null : (
@@ -274,7 +275,7 @@ function checkAgain(ids: readonly string[], work: RecordWork, changeMany: Return
 function TodayReplies({ rows: read, loading, refresh, search, frame, windows, ...header }: PartProps & { rows: TodayView["replies"] }) {
   const everyProject = useEveryProject()
   const setListSearch = useListSearchNavigate()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<ReplyColumn>("content-today-replies", REPLY_COLUMNS, { sort: "toAnswer", direction: "desc" }, replyDirection)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<ReplyColumn>("content-today-replies", REPLY_COLUMNS, { sort: "toAnswer", direction: "desc" }, replyDirection)
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
   const rows: Reply[] = read.map((row) => ({ ...row, id: row.commentId }))
@@ -329,7 +330,8 @@ function TodayReplies({ rows: read, loading, refresh, search, frame, windows, ..
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("toAnswer", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={(row) => [checkAgain([row.id], work, list.changeMany)]}
         bulk={{ actions: [checkAgain(list.ticked, work, list.changeMany)] }}
         empty={

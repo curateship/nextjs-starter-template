@@ -1,9 +1,7 @@
 import * as React from "react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { SettingBoxRow, type RowValue } from "@/components/content-app/app-settings/setting-rows"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
-import { ErrorRow } from "@/components/ui/error-row"
-import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import { TIDY_DAYS_RANGE } from "@/lib/social/options"
@@ -25,7 +23,7 @@ const SAVE_DELAY_MS = 700
  * offers to read again. A post with a comment against it is never touched.
  * Saves itself, with the outcome in the sticky header.
  */
-export function TidyOldPostsCard() {
+export function TidyPostsRow({ icon, open, onOpenChange }: { icon: React.ReactNode; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [days, setDays] = React.useState<number | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const setSaveStatus = useReportedSaveStatus()
@@ -63,35 +61,24 @@ export function TidyOldPostsCard() {
     }
   }
 
+  function tryAgain() {
+    dismissErrorToast()
+    setError(null)
+    void load()
+  }
+  const row: RowValue = error ? { failed: tryAgain } : days === null ? { reading: true } : days === 0 ? { value: "Off", empty: true } : { value: `${days} ${days === 1 ? "day" : "days"}` }
   return (
-    <CollapsibleSettingsCard
-      storageId="promo-reddit-tidy"
-      title="Tidying up old posts"
-      description="Skipped posts nobody will look at again, and the replies stored with old ones."
-      contentClassName="grid gap-4"
-    >
-      {error ? (
-        <ErrorRow
-          message={`The setting could not be read. ${error}`}
-          onRetry={() => {
-            dismissErrorToast()
-            setError(null)
-            void load()
-          }}
-          className="justify-items-start px-0 py-0 text-left"
-        />
-      ) : days === null ? (
-        <LoadingRow label="Reading the setting" />
-      ) : (
+    <SettingBoxRow setting="tidy-posts" icon={icon} row={row} open={open} onOpenChange={onOpenChange}>
+      {days === null ? null : (
         <>
           <NumberField
             id="promo-tidy-days"
             label="Days unseen before a skipped post goes"
-            hint="Counted from the last time any search returned the post, not from when it went up."
+            hint="Counted from the last time any search returned the post, not from when it went up. A post still waiting to be looked at keeps its place but loses its stored replies, which are read again when you open it. A post you commented on is never touched."
             value={days}
             min={TIDY_DAYS_RANGE.min}
             max={TIDY_DAYS_RANGE.max}
-            inputClassName="w-full sm:w-32"
+            inputClassName="w-full"
             onChange={(value) => {
               setDays(value)
               cancelWaiting()
@@ -102,10 +89,10 @@ export function TidyOldPostsCard() {
           <p className="text-sm text-muted-foreground">
             {days === 0
               ? "Off. Nothing is deleted and every stored reply is kept."
-              : `A skipped post no search has seen for ${days} ${days === 1 ? "day" : "days"} is deleted. A post still waiting to be looked at keeps its place but loses its stored replies, which are read again when you open it. A post you commented on is never touched.`}
+              : `A skipped post no search has seen for ${days} ${days === 1 ? "day" : "days"} is deleted.`}
           </p>
         </>
       )}
-    </CollapsibleSettingsCard>
+    </SettingBoxRow>
   )
 }

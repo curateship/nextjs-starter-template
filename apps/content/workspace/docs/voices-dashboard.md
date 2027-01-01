@@ -69,7 +69,7 @@ the call is `tryVoice` in `src/server/social/ai-tasks.ts`.
 
 It drafts plainly: neither box is sent. What you make still comes from its
 project's description. On a project's own page, Write with AI's tooltip says
-"No voice picked for this account, so drafts are plain", and the Reddit account tab links here. A voice
+"No voice picked for this account, so drafts are plain". A voice
 is picked on the Voice line of an account's Details, in the Accounts section of the Projects dashboard.
 
 ## The first account's words

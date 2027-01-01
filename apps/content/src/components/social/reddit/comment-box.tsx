@@ -6,6 +6,7 @@ import {
   ClockIcon,
   HistoryIcon,
   Loader2Icon,
+  MessageSquareTextIcon,
   ShieldCheckIcon,
   SparklesIcon,
   Undo2Icon,
@@ -13,6 +14,7 @@ import {
 
 import { LoadingRow } from "@/components/ui/loading-row"
 import { textLinkClassName } from "@/components/content-app/text-link"
+import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Textarea } from "@/components/ui/textarea"
@@ -693,21 +695,31 @@ export function PostsAs({ handle, postingState }: { handle: string | null; posti
   )
 }
 
-/** The post and the replies under it: its whole title, its words or the page it links to, and what people said. */
+/**
+ * The post's words or the page it links to, and what people said under it.
+ * The title is the panel's own, so only a window named after something else
+ * asks for it here.
+ */
 export function FindWords({
   find,
+  title,
   redditPaused,
   onRead,
 }: {
   find: FindDetail
+  title?: string
   /** The ban brake holds Reddit's accounts (`bans.md`), so their jobs wait. */
   redditPaused: boolean
   onRead: (findId: string) => Promise<void>
 }) {
   return (
     <>
-      <h3 className="text-xl leading-snug font-semibold">{find.title}</h3>
-      {find.body ? <PostBody body={find.body} /> : find.linkPage ? <LinkedPage page={find.linkPage} /> : <p className="text-sm text-muted-foreground">{noWordsText(find)}</p>}
+      <PanelCard icon={<MessageSquareTextIcon />} storageId="content-reddit-post" title="Post">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+          {title ? <p className="text-sm font-medium">{title}</p> : null}
+          {find.body ? <PostBody body={find.body} /> : find.linkPage ? <LinkedPage page={find.linkPage} /> : <p className="text-sm text-muted-foreground">{noWordsText(find)}</p>}
+        </div>
+      </PanelCard>
       <Replies find={find} redditPaused={redditPaused} onRead={onRead} />
     </>
   )

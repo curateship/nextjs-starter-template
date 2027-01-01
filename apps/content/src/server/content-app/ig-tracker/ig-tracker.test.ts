@@ -114,7 +114,7 @@ describe("IG Account Tracker", () => {
 
   it("makes the tally and still says why when there is no reading account", async () => {
     const made = await tallies.startIgTallies(userId, { text: "instagram.com/deskfit", projectId: null }, db)
-    expect(made.refused).toContain("Settings → Behaviour")
+    expect(made.refused).toContain("the ⋮ of Projects, under Behaviour")
     const view = await tallies.loadIgTally(userId, made.id as string, db)
     expect(view).toMatchObject({ handle: "deskfit", saved: false, reading: false })
     expect(view.readError).toContain("no Instagram reading account")

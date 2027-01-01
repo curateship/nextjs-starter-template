@@ -30,7 +30,7 @@ import { videoSettings } from "@/server/video/schema"
  * (`workspace/docs/retention-curve.md`).
  *
  * The Google sign-in client (an id and a secret Tyler makes in Google Cloud)
- * is pasted on Settings → YouTube and kept beside the YouTube key, the secret
+ * is pasted in the ⋮ of Projects, under YouTube and kept beside the YouTube key, the secret
  * scrambled. It is its own client, not the members' "Continue with Google"
  * one, so the YouTube permissions never touch the members' sign-in.
  *
@@ -54,9 +54,6 @@ export const YOUTUBE_SCOPES = [
 
 /** Registered in Google Cloud as the client's authorised redirect URI. */
 export const YOUTUBE_CALLBACK_PATH = "/api/v1/video/youtube/callback"
-
-/** Where the browser lands afterwards, carrying how it went. */
-export const YOUTUBE_SETTINGS_PATH = "/admin/settings/youtube"
 
 const TIMEOUT_MS = 15_000
 const SETTINGS_ROW_ID = "default"
@@ -272,7 +269,7 @@ export function takeYoutubeHandshake(): { state: string; verifier: string } | nu
 
 /**
  * Why a connect did not finish, as the short code the callback puts in the
- * address. Settings → YouTube turns it into a sentence.
+ * address. YouTube, in the ⋮ of Projects, turns it into a sentence.
  */
 export type YoutubeConnectFailure =
   | "failed"

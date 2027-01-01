@@ -35,7 +35,7 @@ import { writerForPrices } from "@/server/viral/writer-choice"
  *
  * New analyses get their type for free: "Why it works" names it
  * (`ai-analysis.ts`). Hooks from before, and your own hooks saved with no
- * type, are labelled by the pass on Settings → Hook types, which the person
+ * type, are labelled by the pass in the ⋮ of Projects, under Hook types, which the person
  * presses after seeing its price.
  */
 
@@ -182,7 +182,7 @@ export function labelPrice(writer: Writer, hooks: number): WriterPrice {
   return { cents: roundedCents(calls * writerDollars(writer, 1_500, 400)), writer: writer.label }
 }
 
-/** Settings → Hook types: the person's own types, and what the pass would do now. */
+/** The ⋮ of Projects, under Hook types: the person's own types, and what the pass would do now. */
 export type HookTypeSettings = {
   own: OwnHookType[]
   /** Hooks with no type yet. */
@@ -225,7 +225,7 @@ export type LabelResult = {
 }
 
 /**
- * The one-off pass on Settings → Hook types: labels up to 200 hooks with no
+ * The one-off pass in the ⋮ of Projects, under Hook types: labels up to 200 hooks with no
  * type, 25 to a call, four calls at a time, on the meter as
  * `viral_hook_type`. Each call's labels are kept as it answers, so a failed
  * call loses only its own 25. A hook the AI answers with a name off the

@@ -72,7 +72,7 @@ function hoursAround(now: Date, awake: boolean) {
     : { wakeFromMinute: shift(120), wakeUntilMinute: shift(240) }
 }
 
-/** A reader profile, picked in Settings → Behaviour, with waking hours around now. */
+/** A reader profile, picked in the ⋮ of Projects, under Behaviour, with waking hours around now. */
 async function pickReader(db: TestDatabase, userId: string, awake = true): Promise<string> {
   const readerId = await createProfile(userId, { name: "Reader" }, db)
   await saveBehaviour(

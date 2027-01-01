@@ -346,6 +346,7 @@ function OpenTally({
         sort={ORDER_COLUMN[order] ?? "views"}
         direction={order === "title" ? "asc" : "desc"}
         onSort={(column) => pickOrder(COLUMN_ORDER[column])}
+        usualSort={{ sort: "views", direction: "desc" }}
         onSortReset={() => pickOrder("views")}
         actions={table.actions}
         rowIcons={["watch", "pin"]}

@@ -1,13 +1,15 @@
 # How Reddit sees the account
 
-Settings → Reddit account has a card called "How Reddit sees the account", for
-the oldest account in use. Every account's readings also feed its status and
-its age and karma on the [Projects dashboard's Accounts](accounts-dashboard.md). It
-shows four readings: who the browser is signed in as, the karma, how old the
-account is, and whether the profile loads for somebody who is not signed in.
-Each one says when it was read. A reading nobody has taken says "Not read yet"
-or "Not checked yet", never a blank or a 0, because no karma and unknown karma
-are different answers.
+Every Reddit account's right panel, on the
+[Projects dashboard's Accounts](accounts-dashboard.md), has a block called "How
+Reddit sees it". It says who the browser was last signed in as, when the karma and
+age were read, and whether the profile loads for somebody who is not signed in.
+The karma and the age themselves are in the Last read block. A reading nobody
+has taken says "Not read yet" or "Not yet", never a blank or a 0, because no karma
+and unknown karma are different answers.
+
+It was a card at Settings → Reddit account until 1 Jan 2027, and showed only the
+oldest account.
 
 ## Why the stranger's view matters
 
@@ -40,7 +42,7 @@ Until 12 Oct 2026 the stranger's half was asked from inside the account's own
 browser with the cookies left off. That sent no cookies, but it still came from
 the account's browser and proxy, so it moved to the reader. With no reader
 picked, the karma and age are still read and the check says to pick one in
-Settings → Behaviour.
+the ⋮ of Projects, under Behaviour.
 
 ## What the words say
 
@@ -66,12 +68,10 @@ one it was.
 
 ## When it runs
 
-- **Check now** on the card asks the browser program for a reading at once. The
-  card shows "Checking" and asks again every three seconds until it is done.
-  One check waits at a time, so a second press adds nothing.
-- **Check now on the Projects dashboard's Accounts** asks the same for each ticked
-  account, or one row's, in one request, and says how many were queued. One
-  already being checked, or retired, is skipped and counted.
+- **Check now,** in the account's footer, its row's ⋮ or for the ticked accounts,
+  asks the browser program for a reading at once. The block says "Checking" and
+  asks again every three seconds until it is done. One check waits at a time, so
+  one already being checked, or a retired one, is skipped.
 - **Once a day on its own.** The ticker job `promo-account-health` asks for a
   reading of each Reddit account that runs on a browser profile or, since 14
   Oct 2026, a phone, was signed in when last seen, and is not retired. It counts a day from when the last check was asked for, so a

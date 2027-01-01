@@ -1,5 +1,6 @@
 import type { z } from "zod"
 
+import { settingWords } from "@/lib/content-app/app-settings"
 import { ANTHROPIC_KEY_MISSING_MESSAGE, OPENAI_KEY_MISSING_MESSAGE } from "@/lib/video/ai-providers"
 import { DEFAULT_WRITER, writerById, type Writer, type WriterId } from "@/lib/viral/writers"
 import { getAiKey } from "@/server/ai/keys"
@@ -16,7 +17,7 @@ import { chosenWriter } from "@/server/viral/writer-choice"
  *
  * Every feature that writes words hands its question here: the four analysis
  * pieces, Same idea's search line, keyword ideas, format scripts and Write a
- * post for Promo. The writer is the one picked on Settings → AI writer, read
+ * post for Promo. The writer is the one picked in the ⋮ of Projects, under AI writer, read
  * fresh each call. A picked writer whose key has gone is passed over for the
  * first one with a key, so removing a key never breaks a button. With no key
  * at all, the Gemini message says which key to add.
@@ -78,7 +79,7 @@ export async function askWriter<T>({
   const apiKey = await requireKey(writer.provider)
   const ask = writer.provider === "openai" ? askOpenAiJson : askAnthropicJson
   return runAiCall(call, async () => {
-    const answer = await ask({ apiKey, model: writer.model, prompt, schema, label, settingsTab: "AI writer", timeoutMs: timeoutMs ?? WRITER_TIMEOUT_MS })
+    const answer = await ask({ apiKey, model: writer.model, prompt, schema, label, picked: settingWords("writer"), timeoutMs: timeoutMs ?? WRITER_TIMEOUT_MS })
     return { result: answer.value, usage: { inputTokens: answer.inputTokens, outputTokens: answer.outputTokens } }
   })
 }

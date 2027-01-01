@@ -1,33 +1,32 @@
 import * as React from "react"
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import {
-  CopyPlusIcon,
-  ImageIcon,
-  Loader2Icon,
-  SparklesIcon,
-  CalendarIcon,
-  ClockIcon,
-  HandshakeIcon,
-  HeartIcon,
   AtSignIcon,
+  CalendarIcon,
   CalendarOffIcon,
   ChartLineIcon,
   ChartNoAxesColumnIcon,
+  ClockIcon,
+  CopyPlusIcon,
   EyeIcon,
+  HandshakeIcon,
+  HeartIcon,
+  Loader2Icon,
   PercentIcon,
   RepeatIcon,
+  SparklesIcon,
   TextIcon,
   TimerIcon,
   TrendingUpIcon,
-  TrophyIcon,
   UsersIcon,
 } from "lucide-react"
 
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
-import { CountCell, Fact, FigureCell } from "@/components/content-app/channel-tracker/tally-parts"
+import { CountCell, Fact, FigureCell, TabGroup } from "@/components/content-app/channel-tracker/tally-parts"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PropertyRows } from "@/components/shared/property-rows"
+import type { RecordTab } from "@/components/shared/record-tabs"
 import { SortableTableHeader } from "@/components/shared/sortable-table-header"
 import { Button } from "@/components/ui/button"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
@@ -101,33 +100,31 @@ import { formatShortDay } from "@/lib/viral/viral-view"
 // ---- The summary --------------------------------------------------------------------------------------------
 
 /**
- * The account's summary on the right panel while no post is open: each kind's
- * figures, engagement and the warning beside it, followers and the forecast,
- * posting gaps, the top five, outliers, partnerships, the best time, reel
- * lengths, captions, and the formats the AI found. One card each, so the
- * narrow panel reads top to bottom. The time dropdown narrows every card but
- * the pace and the followers.
+ * What an account's numbers say. In its Details after General: Numbers with each kind's figures, and Growth with
+ * followers, the forecast and engagement with the warning beside it. In its Posts block: Posting with the gaps, the
+ * best time, lengths and captions, and Top with the top five, outliers and partnerships. The time dropdown narrows all of it but the pace and the
+ * followers. None while no run has read the account.
  */
-export function AccountSummary({
+export function accountTabs({
   tally,
   posts,
   outliers,
   onOpenPost,
-  onFormats,
 }: {
   tally: IgTallyView
   /** The posts in the time window. */
   posts: IgPost[]
   outliers: Map<string, number>
   onOpenPost: (code: string) => void
-  onFormats: (formats: IgFormats) => void
-}) {
-  const unread = notReadLine(tally)
-  if (unread) return <DetailNote>{unread}</DetailNote>
+}): Record<"numbers" | "growth" | "posting" | "top", RecordTab> | null {
+  if (notReadLine(tally)) return null
   const words = TRACKER_WORDS[tally.network]
   const base: EngagementBase = { network: tally.network, followers: tally.followers }
   const totals = igKindTotals(posts)
   const shown = kindsOf(tally.network).filter((kind) => kind === "reel" || totals[kind].posts > 0)
+  const nothing = posts.length ? null : (
+    <DetailNote>{tally.posts.length ? "The account posted nothing in this time. Pick a longer one in the time dropdown." : "The account has no posts."}</DetailNote>
+  )
   const engagement = accountEngagement(posts, base)
   const warning = followerWarning({ id: tally.id, followers: tally.followers, engagement: accountEngagement(tally.posts, base) }, tally.peers)
   const change = followerChange(tally.runs)
@@ -138,190 +135,205 @@ export function AccountSummary({
   const captions = captionBands(posts)
   const outlying = posts.filter((post) => isOutlier(outliers.get(post.code))).sort((a, b) => (outliers.get(b.code) ?? 0) - (outliers.get(a.code) ?? 0))
 
-  return (
-    <>
-      {posts.length ? null : (
-        <p className="py-3 text-sm text-muted-foreground">{tally.posts.length ? "The account posted nothing in this time. Pick a longer one in the time dropdown." : "The account has no posts."}</p>
-      )}
-      {shown.map((kind) => {
-        const side = totals[kind]
-        const reels = kind === "reel"
-        const lengths = posts.filter((post) => post.kind === kind && post.durationSeconds > 0).map((post) => post.durationSeconds).sort((a, b) => a - b)
-        return (
-          <PanelCard icon={<ImageIcon />} key={kind} storageId={`ig-tally-side-${kind}`} title={words.kinds[kind]} meta={side.posts.toLocaleString("en-US")}>
-            <div className="grid gap-2">
-              <PropertyRows>
-                {reels ? <Fact icon={<EyeIcon />} label="Views" value={formatCount(side.plays)} /> : null}
-                {reels ? <Fact icon={<ChartNoAxesColumnIcon />} label="Average views" value={formatCount(side.posts ? Math.round(side.plays / side.posts) : null)} /> : null}
-                <Fact icon={<HeartIcon />} label="Average likes" value={formatCount(side.counted ? Math.round(side.likes / side.counted) : null)} />
-                <Fact icon={<PercentIcon />} label="Engagement" value={engagementPer100(accountEngagement(posts.filter((post) => post.kind === kind), base))} />
-                {reels ? <Fact icon={<TimerIcon />} label="Usually runs" value={lengths.length ? formatDuration(lengths[Math.floor(lengths.length / 2)]) : "-"} /> : null}
-                <Fact icon={<CalendarIcon />} label="Posts a week" value={String(postsAWeek(tally.posts, kind))} />
-              </PropertyRows>
-              <p className="text-xs text-muted-foreground">Posts a week is over the last {PACE_DAYS} days.</p>
-            </div>
-          </PanelCard>
-        )
-      })}
-      {/* The bare figure in the heading, which "8.3 per 100" ran past the narrowest panel; its first row says per 100 followers. */}
-      <PanelCard icon={<HeartIcon />} storageId="ig-tally-engagement" title="Engagement" meta={engagement === null ? undefined : engagementText(engagement)}>
-        <div className="grid gap-2">
-          <PropertyRows>
-            <Fact icon={<PercentIcon />} label="Likes and comments per 100 followers" value={engagementText(engagement)} />
-            <Fact icon={<UsersIcon />} label="Followers" value={formatCount(tally.followers)} />
-          </PropertyRows>
-          {/* Part 25: compared with the other accounts tracked of its size. */}
-          {warning.state === "warn" ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
-              Possibly bought followers: its engagement, {engagementPer100(warning.engagement, { followers: true })}, is under a quarter of the usual {engagementPer100(warning.usual)} of the{" "}
-              {warning.peers} other accounts you track with {warning.band}. It is a guess, and a real but quiet audience can look the same.
-            </p>
-          ) : warning.state === "fine" ? (
-            <p className="text-xs text-muted-foreground">
-              About as engaged as the {warning.peers} other accounts you track with {warning.band}, whose usual is {engagementPer100(warning.usual, { followers: true })}.
-            </p>
-          ) : warning.state === "too-few" ? (
-            <p className="text-xs text-muted-foreground">
-              Track {3 - warning.peers} more {3 - warning.peers === 1 ? "account" : "accounts"} with {warning.band} to see whether its followers look bought.
-            </p>
-          ) : null}
-        </div>
-      </PanelCard>
-      <PanelCard icon={<UsersIcon />} storageId="ig-tally-followers" title="Followers" meta={change ? signedCount(change.change) : undefined}>
-        <PropertyRows>
-          <Fact icon={<UsersIcon />} label="Followers" value={formatCount(tally.followers)} />
-          <Fact icon={<TrendingUpIcon />} label="Follower growth" value={followerGrowthText(change?.change ?? null, change?.since ?? null, tally.runs.length)} />
-          {/* Part 19. */}
-          <Fact
-            icon={<ChartLineIcon />}
-            label="Forecast"
-            value={
-              forecast.state === "growing"
-                ? `${milestoneText(forecast.target)} by ${new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(forecast.on))}`
-                : forecast.state === "not-growing"
-                  ? "Not growing"
-                  : forecast.state === "barely"
-                    ? "Barely growing"
-                  : "Needs two runs a day apart"
-            }
-          />
-        </PropertyRows>
-        {forecast.state === "growing" ? (
-          <DetailNote>At this pace, {followerPaceText(forecast.perDay)} over the last runs. One viral week throws it off.</DetailNote>
-        ) : forecast.state === "barely" ? (
-          <DetailNote>It gains {followerPaceText(forecast.perDay)} over the last runs, so the next round number is more than five years off.</DetailNote>
-        ) : null}
-      </PanelCard>
-      {/* No note in the heading: it said Last posted again, and was cut by 2px at 1280 (polish batch 10). */}
-      <PanelCard icon={<CalendarIcon />} storageId="ig-tally-gaps" title="Posting">
-        <PropertyRows>
-          <Fact icon={<CalendarIcon />} label="Last posted" value={daysAgoText(gaps.sinceLast)} />
-          <Fact
-            icon={<CalendarOffIcon />}
-            label="Longest gap"
-            value={gaps.longest ? `${gaps.longest.days.toLocaleString("en-US")} ${gaps.longest.days === 1 ? "day" : "days"}, to ${formatDateTime(gaps.longest.to)}` : "-"}
-          />
-        </PropertyRows>
-      </PanelCard>
-      {(tally.network === "tiktok" ? (["reel"] as const) : (["reel", "carousel"] as const)).map((kind) => (
-        <PanelCard icon={<TrophyIcon />} key={kind} storageId={`ig-tally-top-${kind}`} title={`Top 5 ${words.kinds[kind].toLowerCase()}`}>
-          <TopList
-            posts={posts.filter((post) => post.kind === kind).sort((a, b) => (measureOf(b) ?? -1) - (measureOf(a) ?? -1)).slice(0, 5)}
-            onOpen={onOpenPost}
-            empty={`No ${words.kinds[kind].toLowerCase()} in this time.`}
-          />
-        </PanelCard>
-      ))}
-      {/* Part 14. */}
-      <PanelCard icon={<TrendingUpIcon />} storageId="ig-tally-outliers" title="Outliers" meta={outlying.length || undefined}>
-        {outlying.length ? (
-          <TopList posts={outlying.slice(0, 5)} onOpen={onOpenPost} empty="" times={outliers} />
-        ) : (
-          <p className="text-sm text-muted-foreground">No post in this time got {OUTLIER_TIMES} times its kind&apos;s usual or more.</p>
-        )}
-      </PanelCard>
-      {/* Part 13. TikTok's read has no partnership marks, so the card is Instagram's alone. */}
-      {tally.network === "instagram" ? (
-      <PanelCard icon={<HandshakeIcon />} storageId="ig-tally-partnerships" title="Paid and collabs" meta={found.paid + found.collabs || undefined}>
-        <div className="grid gap-2">
-          <PropertyRows>
-            <Fact icon={<HandshakeIcon />} label="Paid partnerships" value={found.paid.toLocaleString("en-US")} />
-            <Fact icon={<UsersIcon />} label="Collabs" value={found.collabs.toLocaleString("en-US")} />
-            {found.brands.slice(0, 5).map((brand) => (
-              <Fact icon={<AtSignIcon />} key={`b${brand.name}`} label={`@${brand.name}`} value={`${brand.posts} paid`} />
-            ))}
-            {found.partners.slice(0, 5).map((partner) => (
-              <Fact icon={<AtSignIcon />} key={`p${partner.name}`} label={`@${partner.name}`} value={`${partner.posts} together`} />
-            ))}
-          </PropertyRows>
-          <p className="text-xs text-muted-foreground">From the &quot;Paid partnership&quot; mark and the accounts a post was made with, as Instagram names them.</p>
-        </div>
-      </PanelCard>
-      ) : null}
-      {/* Part 23. */}
-      {/* Each heading fits the narrowest panel, its "· UTC" or "· Reels" a line of the card's own (polish batch 10). */}
-      <PanelCard icon={<ClockIcon />} storageId="ig-tally-best-time" title="Best time to post">
-        <div className="grid gap-2">
-        <PropertyRows>
+  return {
+    numbers: {
+      key: "numbers",
+      name: "Numbers",
+      lines: (
+        <>
+          {nothing}
           {shown.map((kind) => {
-            const best = bestTime(posts, kind)
+            const side = totals[kind]
+            const reels = kind === "reel"
+            const lengths = posts.filter((post) => post.kind === kind && post.durationSeconds > 0).map((post) => post.durationSeconds).sort((a, b) => a - b)
             return (
-              <Fact
-                icon={<ClockIcon />}
-                key={kind}
-                label={words.kinds[kind]}
-                value={best ? `${best.day}${best.hour === null ? "" : `, ${hourText(best.hour)}`}, ${formatCount(best.average)} ${MEASURE_WORD[kind]}` : `Needs ${BEST_TIME_MIN_POSTS}+`}
-              />
+              <TabGroup key={kind} title={words.kinds[kind]} value={side.posts.toLocaleString("en-US")}>
+                <PropertyRows>
+                  {reels ? <Fact icon={<EyeIcon />} label="Views" value={formatCount(side.plays)} /> : null}
+                  {reels ? <Fact icon={<ChartNoAxesColumnIcon />} label="Average views" value={formatCount(side.posts ? Math.round(side.plays / side.posts) : null)} /> : null}
+                  <Fact icon={<HeartIcon />} label="Average likes" value={formatCount(side.counted ? Math.round(side.likes / side.counted) : null)} />
+                  <Fact icon={<PercentIcon />} label="Engagement" value={engagementPer100(accountEngagement(posts.filter((post) => post.kind === kind), base))} />
+                  {reels ? <Fact icon={<TimerIcon />} label="Usually runs" value={lengths.length ? formatDuration(lengths[Math.floor(lengths.length / 2)]) : "-"} /> : null}
+                  <Fact icon={<CalendarIcon />} label="Posts a week" value={String(postsAWeek(tally.posts, kind))} tip={`Over the last ${PACE_DAYS} days.`} />
+                </PropertyRows>
+              </TabGroup>
             )
           })}
-        </PropertyRows>
-          <p className="text-xs text-muted-foreground">Days and hours in UTC.</p>
-        </div>
-      </PanelCard>
-      <PanelCard icon={<TimerIcon />} storageId="ig-tally-lengths" title="Best length">
-        {bands.length ? (
-          <div className="grid gap-2">
-            <p className="text-xs text-muted-foreground">{words.kinds.reel}, by their average views.</p>
+        </>
+      ),
+    },
+    growth: {
+      key: "growth",
+      name: "Growth",
+      lines: (
+        <>
+          <TabGroup title="Followers" value={change ? signedCount(change.change) : undefined}>
             <PropertyRows>
-              {bands.map((band) => (
-                <Fact icon={<TimerIcon />} key={band.key} label={band.label} value={`${formatCount(band.averagePlays)} views · ${band.reels}`} />
-              ))}
+              <Fact icon={<UsersIcon />} label="Followers" value={formatCount(tally.followers)} />
+              <Fact icon={<TrendingUpIcon />} label="Follower growth" value={followerGrowthText(change?.change ?? null, change?.since ?? null, tally.runs.length)} />
+              {/* Part 19. */}
+              <Fact
+                icon={<ChartLineIcon />}
+                label="Forecast"
+                value={
+                  forecast.state === "growing"
+                    ? `${milestoneText(forecast.target)} by ${new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(forecast.on))}`
+                    : forecast.state === "not-growing"
+                      ? "Not growing"
+                      : forecast.state === "barely"
+                        ? "Barely growing"
+                        : "Needs two runs a day apart"
+                }
+              />
             </PropertyRows>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">No {words.kinds.reel.toLowerCase()} with their views shown in this time.</p>
-        )}
-      </PanelCard>
-      {/* Part 24. */}
-      <PanelCard icon={<TextIcon />} storageId="ig-tally-captions" title="Caption length">
-        {captions.enough ? (
-          <div className="grid gap-2">
-            <p className="text-xs text-muted-foreground">{words.kinds.reel}&apos; average views by how long their caption is.</p>
+            {forecast.state === "growing" ? (
+              <DetailNote>At this pace, {followerPaceText(forecast.perDay)} over the last runs. One viral week throws it off.</DetailNote>
+            ) : forecast.state === "barely" ? (
+              <DetailNote>It gains {followerPaceText(forecast.perDay)} over the last runs, so the next round number is more than five years off.</DetailNote>
+            ) : null}
+          </TabGroup>
+          {/* The bare figure in the heading, which "8.3 per 100" ran past the narrowest panel; its first row says per 100 followers. */}
+          <TabGroup title="Engagement" value={engagement === null ? undefined : engagementText(engagement)}>
             <PropertyRows>
-              {captions.bands.map((band) => (
-                <Fact
-                  icon={<TextIcon />}
-                  key={band.key}
-                  label={band.label}
-                  value={band.averagePlays === null ? "-" : `${formatCount(band.averagePlays)} views · ${band.reels}`}
-                />
-              ))}
+              <Fact icon={<PercentIcon />} label="Likes and comments per 100 followers" value={engagementText(engagement)} />
             </PropertyRows>
-            <p className="text-xs text-muted-foreground">
-              {captions.winner
-                ? `${captions.bands.find((band) => band.key === captions.winner)?.label.split(",")[0]} captions do best here, by a quarter or more.`
-                : "No clear winner: no length leads the next by a quarter."}
-            </p>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            It needs at least {CAPTION_MIN_REELS} {words.kinds.reel.toLowerCase()} with their views shown in this time.
-          </p>
-        )}
-      </PanelCard>
-      <FormatsCard tally={tally} onFormats={onFormats} onOpenPost={onOpenPost} />
-    </>
-  )
+            {/* Part 25: compared with the other accounts tracked of its size. */}
+            {warning.state === "warn" ? (
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                Possibly bought followers: its engagement, {engagementPer100(warning.engagement, { followers: true })}, is under a quarter of the usual {engagementPer100(warning.usual)} of the{" "}
+                {warning.peers} other accounts you track with {warning.band}. It is a guess, and a real but quiet audience can look the same.
+              </p>
+            ) : warning.state === "fine" ? (
+              <p className="text-xs text-muted-foreground">
+                About as engaged as the {warning.peers} other accounts you track with {warning.band}, whose usual is {engagementPer100(warning.usual, { followers: true })}.
+              </p>
+            ) : warning.state === "too-few" ? (
+              <p className="text-xs text-muted-foreground">
+                Track {3 - warning.peers} more {3 - warning.peers === 1 ? "account" : "accounts"} with {warning.band} to see whether its followers look bought.
+              </p>
+            ) : null}
+          </TabGroup>
+        </>
+      ),
+    },
+    posting: {
+      key: "posting",
+      name: "Posting",
+      lines: (
+        <>
+          <TabGroup title="Gaps">
+            <PropertyRows>
+              <Fact icon={<CalendarIcon />} label="Last posted" value={daysAgoText(gaps.sinceLast)} />
+              <Fact
+                icon={<CalendarOffIcon />}
+                label="Longest gap"
+                value={gaps.longest ? `${gaps.longest.days.toLocaleString("en-US")} ${gaps.longest.days === 1 ? "day" : "days"}, to ${formatDateTime(gaps.longest.to)}` : "-"}
+              />
+            </PropertyRows>
+          </TabGroup>
+          {/* Part 23. */}
+          <TabGroup title="Best time to post">
+            <p className="text-xs text-muted-foreground">Days and hours in UTC.</p>
+            <PropertyRows>
+              {shown.map((kind) => {
+                const best = bestTime(posts, kind)
+                return (
+                  <Fact
+                    icon={<ClockIcon />}
+                    key={kind}
+                    label={words.kinds[kind]}
+                    value={best ? `${best.day}${best.hour === null ? "" : `, ${hourText(best.hour)}`}, ${formatCount(best.average)} ${MEASURE_WORD[kind]}` : `Needs ${BEST_TIME_MIN_POSTS}+`}
+                  />
+                )
+              })}
+            </PropertyRows>
+          </TabGroup>
+          <TabGroup title="Best length">
+            {bands.length ? (
+              <>
+                <p className="text-xs text-muted-foreground">{words.kinds.reel}, by their average views.</p>
+                <PropertyRows>
+                  {bands.map((band) => (
+                    <Fact icon={<TimerIcon />} key={band.key} label={band.label} value={`${formatCount(band.averagePlays)} views · ${band.reels}`} />
+                  ))}
+                </PropertyRows>
+              </>
+            ) : (
+              <DetailNote>No {words.kinds.reel.toLowerCase()} with their views shown in this time.</DetailNote>
+            )}
+          </TabGroup>
+          {/* Part 24. */}
+          <TabGroup title="Caption length">
+            {captions.enough ? (
+              <>
+                <p className="text-xs text-muted-foreground">{words.kinds.reel}&apos; average views by how long their caption is.</p>
+                <PropertyRows>
+                  {captions.bands.map((band) => (
+                    <Fact
+                      icon={<TextIcon />}
+                      key={band.key}
+                      label={band.label}
+                      value={band.averagePlays === null ? "-" : `${formatCount(band.averagePlays)} views · ${band.reels}`}
+                    />
+                  ))}
+                </PropertyRows>
+                <p className="text-xs text-muted-foreground">
+                  {captions.winner
+                    ? `${captions.bands.find((band) => band.key === captions.winner)?.label.split(",")[0]} captions do best here, by a quarter or more.`
+                    : "No clear winner: no length leads the next by a quarter."}
+                </p>
+              </>
+            ) : (
+              <DetailNote>
+                It needs at least {CAPTION_MIN_REELS} {words.kinds.reel.toLowerCase()} with their views shown in this time.
+              </DetailNote>
+            )}
+          </TabGroup>
+        </>
+      ),
+    },
+    top: {
+      key: "top",
+      name: "Top",
+      lines: (
+        <>
+          {(tally.network === "tiktok" ? (["reel"] as const) : (["reel", "carousel"] as const)).map((kind) => (
+            <TabGroup key={kind} title={`Top 5 ${words.kinds[kind].toLowerCase()}`}>
+              <TopList
+                posts={posts.filter((post) => post.kind === kind).sort((a, b) => (measureOf(b) ?? -1) - (measureOf(a) ?? -1)).slice(0, 5)}
+                onOpen={onOpenPost}
+                empty={`No ${words.kinds[kind].toLowerCase()} in this time.`}
+              />
+            </TabGroup>
+          ))}
+          {/* Part 14. */}
+          <TabGroup title="Outliers" value={outlying.length || undefined}>
+            {outlying.length ? (
+              <TopList posts={outlying.slice(0, 5)} onOpen={onOpenPost} empty="" times={outliers} />
+            ) : (
+              <DetailNote>No post in this time got {OUTLIER_TIMES} times its kind&apos;s usual or more.</DetailNote>
+            )}
+          </TabGroup>
+          {/* Part 13. TikTok's read has no partnership marks, so the group is Instagram's alone. */}
+          {tally.network === "instagram" ? (
+            <TabGroup title="Paid and collabs" value={found.paid + found.collabs || undefined}>
+              <PropertyRows>
+                <Fact icon={<HandshakeIcon />} label="Paid partnerships" value={found.paid.toLocaleString("en-US")} />
+                <Fact icon={<UsersIcon />} label="Collabs" value={found.collabs.toLocaleString("en-US")} />
+                {found.brands.slice(0, 5).map((brand) => (
+                  <Fact icon={<AtSignIcon />} key={`b${brand.name}`} label={`@${brand.name}`} value={`${brand.posts} paid`} />
+                ))}
+                {found.partners.slice(0, 5).map((partner) => (
+                  <Fact icon={<AtSignIcon />} key={`p${partner.name}`} label={`@${partner.name}`} value={`${partner.posts} together`} />
+                ))}
+              </PropertyRows>
+              <p className="text-xs text-muted-foreground">From the &quot;Paid partnership&quot; mark and the accounts a post was made with, as Instagram names them.</p>
+            </TabGroup>
+          ) : null}
+        </>
+      ),
+    },
+  }
 }
 
 function TopList({ posts, onOpen, empty, times }: { posts: IgPost[]; onOpen: (code: string) => void; empty: string; times?: Map<string, number> }) {
@@ -353,7 +365,7 @@ function TopList({ posts, onOpen, empty, times }: { posts: IgPost[]; onOpen: (co
  * account's best posts and names the formats it reuses, with its price on the
  * button. Each format can go to the Viral row's Formats.
  */
-function FormatsCard({ tally, onFormats, onOpenPost }: { tally: IgTallyView; onFormats: (formats: IgFormats) => void; onOpenPost: (code: string) => void }) {
+export function FormatsCard({ tally, onFormats, onOpenPost }: { tally: IgTallyView; onFormats: (formats: IgFormats) => void; onOpenPost: (code: string) => void }) {
   const { data: price, error: priceError, retry: readPriceAgain } = useLoad(loadIgFormatsPriceFn, getIgTrackerErrorMessage)
   const [busy, setBusy] = React.useState(false)
   const [saved, setSaved] = React.useState<Set<number>>(new Set())
@@ -534,7 +546,7 @@ const MONTH_LIKES = cn(TIGHT_COLUMN, "hidden @lg:table-cell")
 
 function IgMonthTable({ months, network, onPick }: { months: ReturnType<typeof igMonthsOf>; network: TrackerNetwork; onPick: (month: string) => void }) {
   const kinds = kindsOf(network)
-  const { sort, direction, toggleSort } = useRememberedTableSort<MonthColumn>("content-ig-tally-months", MONTH_COLUMNS, { sort: "month", direction: "desc" }, startsDown)
+  const { sort, direction, toggleSort, clearSort } = useRememberedTableSort<MonthColumn>("content-ig-tally-months", MONTH_COLUMNS, { sort: "month", direction: "desc" }, startsDown)
   const kept = months.filter((month) => POST_KINDS.some((kind) => month.posts[kind] > 0))
   const total = (record: Record<PostKind, number>) => POST_KINDS.reduce((sum, kind) => sum + record[kind], 0)
   const rows = sortRows(kept, { sort, direction }, {
@@ -559,6 +571,7 @@ function IgMonthTable({ months, network, onPick }: { months: ReturnType<typeof i
         sort={sort}
         direction={direction}
         onSort={toggleSort}
+        onClearSort={clearSort}
       />
       <TableBody>
         {rows.map((month) => (
@@ -663,7 +676,7 @@ const RUN_COLUMNS: readonly RunColumn[] = ["run", "kind", "followers", ...POST_K
  */
 function IgRunTable({ runs, network, marked }: { runs: IgRun[]; network: TrackerNetwork; marked: Set<string> }) {
   const tiktok = network === "tiktok"
-  const { sort, direction, toggleSort } = useRememberedTableSort<RunColumn>("content-ig-tally-runs", RUN_COLUMNS, { sort: "run", direction: "desc" }, startsDown)
+  const { sort, direction, toggleSort, clearSort } = useRememberedTableSort<RunColumn>("content-ig-tally-runs", RUN_COLUMNS, { sort: "run", direction: "desc" }, startsDown)
   const rows = sortRows(runs, { sort, direction }, {
     run: (run) => run.ranAt,
     kind: (run) => RUN_KIND_WORDS[run.kind],
@@ -693,6 +706,7 @@ function IgRunTable({ runs, network, marked }: { runs: IgRun[]; network: Tracker
         sort={sort}
         direction={direction}
         onSort={toggleSort}
+        onClearSort={clearSort}
       />
       <TableBody>
         {rows.map((run) => (

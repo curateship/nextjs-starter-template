@@ -12,7 +12,7 @@ adds odd activity to an account that matters. Since 18 Oct 2026 there is one
 per kind of phone: a spare Android and a spare iPhone
 ([iPhones on the rack](iphones.md)).
 
-- **Picked in Settings → Phones,** under Self-test phones: one slot lists
+- **Picked in the ⋮ of Anti Detect, under Phones,** under Self-test phones: one slot lists
   only Androids, the other only iPhones. A pick saves the moment it changes,
   and a phone of the other kind is refused for a slot.
 - **A phone that runs an account is refused** as a test phone, and both test

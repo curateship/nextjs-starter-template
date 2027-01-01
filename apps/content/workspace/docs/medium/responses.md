@@ -83,7 +83,7 @@ refusal saying what to do:
   joined (Tyler: "7 days"). With no joined date read, it is refused until Check
   now reads one.
 - **The young pace:** under the young days, 2 responses or articles an hour and
-  6 a day, the Settings → Behaviour numbers Reddit uses (Tyler: "Same as
+  6 a day, the ⋮ of Projects, under Behaviour, numbers Reddit uses (Tyler: "Same as
   Reddit"). Past the warning number any account gets an amber line that never
   refuses.
 - **One account per story** (part 21): a second of your accounts is refused on

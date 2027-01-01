@@ -396,7 +396,8 @@ function OpenIgTally({
         sort={soundSort.sort}
         direction={soundSort.direction}
         onSort={soundSort.toggleSort}
-        onSortReset={() => soundSort.pickSort("reels", "desc")}
+        usualSort={soundSort.usualSort}
+        onSortReset={soundSort.resetSort}
         instead={waiting}
         empty={<InView>{notRead ?? `No ${words.one} in this time uses a sound ${words.app} named.`}</InView>}
         pager={soundList.pager}
@@ -413,6 +414,7 @@ function OpenIgTally({
         sort={postSortColumn(order, kind)}
         direction={order === "title" ? "asc" : "desc"}
         onSort={(column) => pickOrder(POST_COLUMN_ORDER[column])}
+        usualSort={{ sort: postSortColumn("plays", kind), direction: "desc" }}
         onSortReset={() => pickOrder("plays")}
         actions={table.actions}
         rowIcons={["pin"]}

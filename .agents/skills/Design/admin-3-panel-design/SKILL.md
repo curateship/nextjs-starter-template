@@ -64,7 +64,7 @@ Files are in `src/components/shared/three-panel/`, unless the line says otherwis
 | The open record | `RecordFrame`, `EmptyRecord` | `src/components/crm/record-frame.tsx` |
 | The dot after its name, and what needs a look | `status` on `RecordFrame`, `RecordNotice` | `shared/record-status.tsx` |
 | Its first card | `RecordDetails` | `shared/record-details.tsx` |
-| A card of related lines | `RecordGroup` | `shared/record-details.tsx` |
+| Related lines, one tab each in the Details block | `tabs` on `RecordDetails`; `RecordTabs` for a second block with tabs | `shared/record-tabs.tsx` |
 | Its other cards | `PanelCard` | `shared/panel-card.tsx` |
 | Its lines | `PropertyRows` and its rows, `PropertyTextRow` | `shared/property-rows.tsx`, `property-text-row.tsx` |
 | Saving, and the line that says so | `useFormAutoSave`, `PropertySaveRow` | `src/lib/hooks/use-auto-save.ts`, `shared/property-rows.tsx` |
@@ -181,13 +181,34 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
 - **Details is the first card** (Tyler, 30 Dec 2026: "every panels must have a "Details"
   toggle"). Every field is a line, changed right there, shown once. Name is first,
   Status is near the top, Changes is last, and photos go under it.
-- **Three or more related lines are a card of their own** after Details (`RecordGroup`):
-  Visit, Contact, Page.
+- **Related blocks are one big block with tabs, never a stack** (Tyler, 1 Jan 2027:
+  "Combine relevant blocks into one big block with horizontal tabs", with an arrow under
+  the Details heading of an account).
+  - **The tabs are one row right under the Details heading,** underlined. The first is
+    General, with Name, Status and the lines that belong to no other tab. The heading
+    still folds the whole block.
+  - **Three or more related lines are a tab,** named for what they are: Visit, Contact,
+    Page. One or two stay in General. A record with nothing to combine has no tabs.
+  - **Blocks that hold facts go in Details** (his answer: "Related ones"). One where
+    somebody does something, such as a mailbox, a phone number or comments, stays a
+    `PanelCard` of its own below.
+  - **Two or more blocks below about the same thing** are one block with tabs as well,
+    such as an idea's Script and Title.
+  - **Three tabs at most,** with short names (Tyler, 1 Jan 2027: "max 3 tabs, the extras
+    should find a new location"). A fourth fails the type check. What is left over joins
+    the tab it belongs with, under a small heading, or is a block of its own below.
+  - **20px between tabs,** as a list's tabs have (the same day, of 12px: "Tabs too close
+    together"). The piece sets it.
+  - **In a narrower panel, tabs that don't fit** go into a ⋮ after them. None is cut in
+    half.
+  - **A line that stops the save opens its tab,** so the words in Changes still lead to it.
+  - **Never draw these tabs by hand.** An app without `shared/record-tabs.tsx` gets it with
+    its next shell merge. Until then its `RecordGroup` cards stay, and the task says so.
 - **The dot after the name is its status** (`status` on `RecordFrame`), orange when
   something needs a look. A click on it says why. Say it with `RecordNotice` anywhere in
   the record's body. No strip of words goes over Details.
-- **The other cards come in one order:** what the record holds or is linked to, then
-  the site's own fields, then Views.
+- **The blocks below Details come in one order:** what the record holds or is linked to,
+  then the site's own fields, then Views.
 - **It saves while you type.** There is no Save button. A line that can't be saved
   turns red, Changes says why, and a click on those words opens it.
 - **The footer** has the page, the record's main button and the ⋮ last. `RecordFooter`
@@ -303,7 +324,9 @@ numbers. Block writes unless the check is about a save, and undo a save after.
 - **The keyboard:** Tab stops once in the list, up and down move, Enter opens, Escape
   closes a dropdown and lands where it was opened from.
 - **The record:** each line opens, saves and says "Saved". A wrong value turns red and
-  says why. The ⋮'s eyes change the footer and stay after a reload.
+  says why, and opens its tab. The ⋮'s eyes change the footer and stay after a reload.
+- **The tabs in Details:** each shows its lines at the panel's narrowest, and no two
+  blocks that hold facts about the same thing are stacked.
 - **Delete** opens the next row, and the deleted one is gone without a reload.
 - **An old link and an old saved page** still open: the ones from before the change.
 - **Overview:** each number's list shows the same number.

@@ -24,8 +24,8 @@ dragged and resized afterwards. The clip's current layout is outlined.
 
 - **Corner box:** the clip at 30% of the frame, filled so its edge is exactly
   where the numbers say, in the bottom-right corner. It keeps 3% of the frame
-  clear of the edge. On a tall project with a platform picked on Settings →
-  Captions it also keeps clear of the strip that platform covers (see
+  clear of the edge. On a tall project with a platform picked in the ⋮ of Projects,
+  under Captions, it also keeps clear of the strip that platform covers (see
   [safe-box.md](safe-box.md)), so TikTok's buttons do not sit on a face.
 - **Top and bottom:** the picked clip fills the top half. The clip on the lane
   directly below it, the one sharing the most time with it, fills the bottom

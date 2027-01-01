@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
+import { settingHref } from "@/lib/content-app/app-settings"
 import { uuid } from "@/server/auth/security"
 import { Refusal } from "@/server/browser/refusal"
 import { promoProfiles } from "@/server/browser/schema"
@@ -27,7 +28,7 @@ import { profileReadsInstagram } from "@/server/content-app/ig-research/readers"
  * job never runs in it.
  *
  * X caps how many posts one account may see in a day, so each search account
- * counts its views and stops at the number in Settings → Behaviour (500 to
+ * counts its views and stops at the number in the ⋮ of Projects, under Behaviour (500 to
  * begin with). Several can take turns: each read goes to the one with the
  * most views left, and one X locked or rate-limited is skipped until the
  * next day.
@@ -53,7 +54,7 @@ export async function readXSettings(userId: string, db: CustomShellDb = defaultD
   }
 }
 
-/** Saves X's numbers in Settings → Behaviour, each checked against its bounds. */
+/** Saves X's numbers in the ⋮ of Projects, under Behaviour, each checked against its bounds. */
 export async function saveXSettings(
   userId: string,
   input: XSettings,
@@ -212,7 +213,7 @@ const VIEWS_PER_WAITING_READ = 20
 
 /** What any X read says when there is no search account at all. */
 const NO_SEARCHER_MESSAGE =
-  "There is no X search account, so X can't be read. X shows nothing to a visitor who is not signed in. Add a browser profile signed in to a throwaway X account under X in Settings → Behaviour."
+  "There is no X search account, so X can't be read. X shows nothing to a visitor who is not signed in. Add a browser profile signed in to a throwaway X account in the ⋮ of Projects, under Behaviour, then X."
 
 export type PickedSearcher = { id: string; profileId: string; profileName: string; viewsLeft: number }
 
@@ -251,7 +252,7 @@ export async function pickSearcher(
     throw new Refusal(
       searchers.length === 1 && first
         ? `The X search account in ${first.profileName} can't read any more today. ${first.stoppedReason}`
-        : `Every X search account is resting until midnight UTC. Each has used its ${first?.viewsPerDay ?? 0} views or was stopped by X. Add another under X in Settings → Behaviour, or raise the number there.`
+        : `Every X search account is resting until midnight UTC. Each has used its ${first?.viewsPerDay ?? 0} views or was stopped by X. Add another in the ⋮ of Projects, under Behaviour, then X, or raise the number there.`
     )
   }
   return { id: best.id, profileId: best.profileId, profileName: best.profileName, viewsLeft: best.viewsPerDay - best.viewsToday }
@@ -337,7 +338,7 @@ export async function spendViews(
         targetId: `${searcherId}:${utcDay(now)}`,
         message: `${NOTICE_HEADINGS.x_searcher} ${searcher.name}`,
         detail: "X showed its rate limit, which caps how many posts an account may see in a day. It reads nothing more today; the other search accounts carry on.",
-        href: "/admin/settings/behaviour",
+        href: settingHref("behaviour"),
       },
       db,
       now

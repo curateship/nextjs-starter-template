@@ -2,7 +2,7 @@ import * as React from "react"
 import { PlusIcon } from "lucide-react"
 
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
-import { LockedPageContext } from "@/components/shared/notes/block-card"
+import { HiddenBlocksContext, LockedPageContext } from "@/components/shared/notes/block-card"
 import { MenuPanelRow } from "@/components/shared/notes/menu-views"
 import type { AppBlock } from "@/components/shared/notes/note-block-nodes"
 import { PageCover } from "@/components/shared/notes/page-cover"
@@ -51,6 +51,8 @@ export type HeldWords = {
 /** The header's side space, its collapse button, the + and the ⋮, with the gaps between them. */
 const HEADER_BUTTONS_PX = 116
 
+const NO_BLOCKS: readonly string[] = []
+
 /**
  * The left panel of every three-panel dashboard: Admin, CRM, Automations and
  * each app's own (Tyler, 31 Dec 2026: "We need all 3 panels dashboard to share
@@ -87,6 +89,7 @@ export function DashboardPagePanel({
   blocks = (children) => children,
   readOnly = false,
   held,
+  hiddenBlocks = NO_BLOCKS,
 }: {
   title: string
   menuLabel?: string
@@ -119,6 +122,8 @@ export function DashboardPagePanel({
   /** Nothing here can be changed for now, such as with no signal. */
   readOnly?: boolean
   held?: HeldWords
+  /** Blocks that stay on the page and are not drawn now, by their node's name (`HiddenBlocksContext`). */
+  hiddenBlocks?: readonly string[]
 }) {
   const [busy, setBusy] = React.useState(false)
   const ownMenu = useTabbedMenuState()
@@ -159,7 +164,7 @@ export function DashboardPagePanel({
         // Unlocked just long enough to save the new order, then locked again
         // (Tyler, 15 Nov 2026: "Every block should have this function").
         moveBlock: async (nodeName: string, direction: -1 | 1) => {
-          const body = pageWithBlockMoved(written, nodeName, direction)
+          const body = pageWithBlockMoved(written, nodeName, direction, hiddenBlocks)
           if (body === written) return
           await change({ body }, async () => {
             await api.lock(false)
@@ -278,6 +283,7 @@ export function DashboardPagePanel({
             {page ? (
               blocks(
                 <LockedPageContext.Provider value={lockedPage}>
+                <HiddenBlocksContext.Provider value={hiddenBlocks}>
                   <SavingDocument
                     // A lock reads again from the start, so the editor and the
                     // lock always agree on what the page holds.
@@ -298,6 +304,7 @@ export function DashboardPagePanel({
                       }
                     }}
                   />
+                </HiddenBlocksContext.Provider>
                 </LockedPageContext.Provider>
               )
             ) : (

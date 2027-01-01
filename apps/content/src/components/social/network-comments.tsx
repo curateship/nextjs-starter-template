@@ -60,7 +60,7 @@ export function NetworkComments({
   const owner = useKeptOwner()
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<CommentColumn>(
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<CommentColumn>(
     `content-app-comments-${network}`,
     SORTS,
     { sort: "when", direction: "desc" },
@@ -133,7 +133,8 @@ export function NetworkComments({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("when", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{ actions: [skipThese(list.ticked)] }}
         empty={reading ?? (q.trim() ? <NoMatches words={q} noun="comments" onClear={() => setListSearch({ q: undefined, page: undefined })} /> : emptyText)}

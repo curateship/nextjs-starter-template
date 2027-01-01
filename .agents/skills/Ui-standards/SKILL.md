@@ -495,11 +495,16 @@ dashboard from those pieces, never by hand.
 - **Every record's first section is "Details"** (Tyler, 30 Dec 2026: "every panels must
   have a "Details" toggle"). Use `RecordDetails`
   (`src/components/shared/record-details.tsx`). Every field shows once.
-- **Three or more related fields get a card of their own** after Details, named for
-  what they are: Visit, Contact, Page (Tyler, 31 Dec 2026, of a listing with nineteen
-  lines in Details: "it must be in a toggle like this"). Use `RecordGroup`. One or two
-  stay in Details. When a line in it can stop the save, give the card `openWhen`, so
-  the words in Changes open it.
+- **Three or more related fields get a tab of their own** in the Details block, named
+  for what they are: Visit, Contact, Page (Tyler, 1 Jan 2027: "Combine relevant blocks
+  into one big block with horizontal tabs"). One or two stay in the first tab, General.
+  Three tabs at most, 20px apart.
+  Use `tabs` on `RecordDetails` (`src/components/shared/record-tabs.tsx`). The whole rule
+  is in `.agents/skills/Design/admin-3-panel-design/SKILL.md`, "The open record". When a
+  line in a tab can stop the save, give the tab `openWhen`, so the words in Changes open it.
+- **Every line of a right panel is 32px tall** (Tyler, 1 Jan 2027: "Every right poanel and
+  make it 32px"). The rows in `property-rows.tsx` are, and a value that wraps grows past it.
+  The rows of a left panel keep their own height.
 - **Photos are the last line of Details** (Tyler, 31 Dec 2026: "Photos should always be
   in the bottom of the block so it doesnt break the rows").
 - **Long words sit beside their name** like every other value, and wrap

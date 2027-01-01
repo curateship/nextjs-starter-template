@@ -106,7 +106,7 @@ it drafts with. "Runs on" is one list of browser profiles and phones from the
 [Anti Detect dashboard's Phones](../phones/racks-dashboard.md); for Instagram and TikTok it
 lists phones only, since they never run on a browser profile. One account of a
 network per profile and per phone, so one already holding one, and the reader
-browser from Settings → Behaviour, are not offered. A phone may hold a Reddit,
+browser from the ⋮ of Projects, under Behaviour, are not offered. A phone may hold a Reddit,
 an Instagram and a TikTok account at once. The account is then signed in
 there, and starts in no project.
 
@@ -123,7 +123,6 @@ A phone that is not ready for an account is listed with why, such as "needs
 wiping", and picking it is refused with what to do
 ([making each phone look like one person's](../phones/looking-like-a-real-person.md)).
 
-Settings → Reddit account still edits one account: the oldest one in use.
 Which account a comment goes out from is picked per comment on the
 [Projects dashboard](../projects-dashboard.md).
 
@@ -132,7 +131,7 @@ Which account a comment goes out from is picked per comment on the
 Tyler's answers, 12 Oct 2026, replacing the 30-day warm-up and the Aged status
 of 11 Oct:
 
-- **Warming up** lasts as long as the warm-up setting in Settings → Behaviour,
+- **Warming up** lasts as long as the warm-up setting in the ⋮ of Projects, under Behaviour,
   3 days, counted from the day Reddit made the account.
 - **Working:** past the warm-up, and Promo sent a comment from it in the last 7
   days.
@@ -212,7 +211,7 @@ the middle narrows, the last first.
   headings. Nothing new is stored for either.
 - **Select, tick many, then act** from the "N selected" menu. Each is one
   request.
-  - Check now: the same health reading as Settings → Reddit account, for each
+  - Check now: a reading of [how Reddit sees it](account-health.md), for each
     one. One already being checked, or retired, is skipped.
   - Set status, or Let the app decide.
   - Pause, and Resume.
@@ -226,13 +225,14 @@ Clicking a row opens the account on the right with `?open=<id>`, which is
 where a phone's Accounts card, a phone's History tab and the Anti Detect dashboard's Bans
 lead. A link to a retired account opens Show: Retired on it. Since 1 Jan 2027 it has the
 shared record's shape, and everything that was on the ⋮'s General, Setup and History
-tabs is a line or a card on the panel ([record-menu.md](../record-menu.md)).
+tabs is a line, a tab or a card on the panel ([record-menu.md](../record-menu.md)).
 
 - **The dot after its name** has its status's colour, "Working", "Paused · Ready". It turns
   orange when something needs a look, and a click says what: paused and why, half pace,
   shadowbanned, X's reach, a missing password, an email's warning. Nothing is said twice.
-- **Details:** Status (with Let the app decide), Project, Voice, Runs on, its kind and, for
-  one that was made, where it came from. Each line saves itself on a pick. Runs on
+- **Details** has the tabs General, Sign-in and History. **General:**
+  Status (with Let the app decide), Project, Voice, Runs on, its kind, and
+  Made or bought, with Seller and Price in dollars on a bought one. Each line saves itself on a pick. Runs on
   moves the account to another profile or phone, where sign-ins do not move with it; an
   important account, and an Instagram or TikTok one, is offered phones only, and the
   test phone of the daily self-test never.
@@ -245,14 +245,12 @@ tabs is a line or a card on the panel ([record-menu.md](../record-menu.md)).
 - **Sign-in:** its Email, which saves itself (an empty box takes the account off its email),
   its password and its authenticator with the code it shows now
   ([Account passwords](../accounts/passwords.md)).
-- **Where it came from** is a card for a bought account: Made or bought, Seller, and Price in
-  dollars.
-- **Its network's own cards:** the app's Profile, X's, LinkedIn's, YouTube's (signed in or
-  how to, subscribers, last upload) and Reddit's results.
-- **Last read:** its age or joined date, karma or followers, last comment or post,
-  shadowbanned or not, X's reach, LinkedIn's comments look and Premium, and what it goes online
-  through.
-- **History** is last: added, moved, banned, appealed, let run again, retired and cleaned
+- **Its network's own cards** are below Details: the app's Profile, On X, On LinkedIn and How
+  Reddit sees it.
+- **Last read** is the block under Details: its age or joined date, karma or followers, last comment or post,
+  shadowbanned or not, X's reach, LinkedIn's comments look and Premium, what it goes online through, and for YouTube
+  whether it is signed in, its subscribers and its last upload.
+- **History** is the last tab: added, moved, banned, appealed, let run again, retired and cleaned
   up, and a password saved or removed (never the password), newest first.
 - **The footer** has Check now, or Bring back on a retired one, and a ⋮ with Send X's
   sign-in code, Paste a sign-in link (Medium), Help-only posts (Reddit), Pause or
@@ -294,8 +292,8 @@ person](../accounts/behaving-like-a-person.md) has why and how.
 
 ## Retiring
 
-A retired account leaves the list, the Projects dashboard, every picker and
-Settings → Reddit account. It never posts and never warms up, and the daily
+A retired account leaves the list, the Projects dashboard, and every picker.
+It never posts and never warms up, and the daily
 health reading skips it. Its comments stay, on the Comments dashboard and
 counted against it. A comment already waiting when it was retired is refused
 when its time comes. **Show retired** brings retired accounts back into the

@@ -39,7 +39,7 @@ export function EmailMailCards({
   const [link, setLink] = React.useState("")
   const [asking, setAsking] = React.useState(false)
   // `opened` once its window shows; until then the button that was clicked spins.
-  const [adding, setAdding] = React.useState<(AddAccountRequest & { opened: boolean }) | null>(null)
+  const [adding, setAdding] = React.useState<(AddAccountRequest & { state: "opening" | "open" | "shut" }) | null>(null)
   const { mail, mailboxProfiles: profiles } = email
 
   async function openIn(profileId?: string) {
@@ -180,10 +180,10 @@ export function EmailMailCards({
                     size="sm"
                     className="bg-background"
                     aria-label={`New account on ${appName(network)}`}
-                    disabled={adding !== null}
-                    onClick={() => setAdding({ network, profileId: profiles[0]?.id ?? null, email: email.address, opened: false })}
+                    disabled={adding !== null && adding.state !== "shut"}
+                    onClick={() => setAdding(adding?.network === network ? { ...adding, state: "open" } : { network, profileId: profiles[0]?.id ?? null, email: email.address, state: "opening" })}
                   >
-                    {adding?.network === network && !adding.opened ? <Loader2Icon className="animate-spin" /> : null}
+                    {adding?.network === network && adding.state === "opening" ? <Loader2Icon className="animate-spin" /> : null}
                     New account
                   </Button>
                 ) : null}
@@ -195,9 +195,13 @@ export function EmailMailCards({
       ) : null}
       {adding ? (
         <AddAccountFor
+          key={adding.network}
           request={adding}
-          onOpened={() => setAdding((current) => (current ? { ...current, opened: true } : current))}
-          onClose={() => setAdding(null)}
+          // Shut, it stays with what was typed.
+          open={adding.state !== "shut"}
+          onOpened={() => setAdding((current) => (current ? { ...current, state: "open" } : current))}
+          onFailed={() => setAdding(null)}
+          onClose={() => setAdding((current) => (current ? { ...current, state: "shut" } : current))}
           onAdded={async () => {
             setAdding(null)
             await onChanged()

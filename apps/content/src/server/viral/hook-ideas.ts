@@ -20,7 +20,7 @@ import { writerForPrices } from "@/server/viral/writer-choice"
  * Write hooks like this (`workspace/docs/library.md`, more-features task part
  * 6). Tyler, 6 Nov 2026: "Kept under the hook". Five new hooks in the style
  * of one hook in the Library, an analysed video's or your own, written for a
- * project's topic by the writer picked on Settings → AI writer. One call, on
+ * project's topic by the writer picked in the ⋮ of Projects, under AI writer. One call, on
  * the meter as `viral_hook_ideas`, counted against that project's spend
  * limit. Every press is kept under the hook, newest first.
  */

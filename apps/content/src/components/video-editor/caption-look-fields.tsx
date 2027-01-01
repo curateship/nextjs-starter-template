@@ -89,8 +89,8 @@ type LookPartProps = {
 }
 
 /**
- * The caption look's controls with a sample beside them, as Settings →
- * Captions and a template's own look show them. Tools → Captions lays the
+ * The caption look's controls with a sample beside them, as the ⋮ of Projects,
+ * under Captions and a template's own look show them. Tools → Captions lays the
  * same parts out in cards of its own.
  */
 export function CaptionLookFields({
@@ -467,7 +467,7 @@ export function CaptionTimingFields({
             hint={
               inTool
                 ? undefined
-                : "New captions stay inside the part of a tall frame this platform leaves clear of its own buttons and text. The numbers are on Settings, Captions."
+                : "New captions stay inside the part of a tall frame this platform leaves clear of its own buttons and text. The numbers are in the ⋮ of Projects, under Captions."
             }
           >
             Keep clear of

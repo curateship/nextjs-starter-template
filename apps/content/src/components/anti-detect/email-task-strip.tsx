@@ -42,7 +42,7 @@ const POLL_MS = 2_000
 export function EmailTaskStrip({ profileId, onChanged }: { profileId: string; onChanged: () => Promise<void> }) {
   const [task, setTask] = React.useState<EmailTaskView | null>(null)
   const [busy, setBusy] = React.useState("")
-  const [adding, setAdding] = React.useState<"" | "opening" | "open">("")
+  const [adding, setAdding] = React.useState<"" | "opening" | "open" | "shut">("")
   // The one whose Stop was clicked, while the question about its password shows.
   const [stopping, setStopping] = React.useState<string | null>(null)
   // The server forgets a new password or recovery once it is saved, so the line saying so lives here until Done.
@@ -153,7 +153,7 @@ export function EmailTaskStrip({ profileId, onChanged }: { profileId: string; on
           ) : task.kind === "sign_up" ? (
             <>
               {task.state === "joining" ? (
-                <Button type="button" size="sm" disabled={busy !== "" || adding !== ""} onClick={() => setAdding("opening")}>
+                <Button type="button" size="sm" disabled={busy !== "" || adding === "opening" || adding === "open"} onClick={() => setAdding(adding === "shut" ? "open" : "opening")}>
                   {adding === "opening" ? <Loader2Icon className="animate-spin" /> : null}
                   New account
                 </Button>
@@ -200,7 +200,10 @@ export function EmailTaskStrip({ profileId, onChanged }: { profileId: string; on
         <AddAccountFor
           request={{ network: task.network, profileId, email: task.email.address }}
           onOpened={() => setAdding("open")}
-          onClose={() => setAdding("")}
+          // Shut, it stays with what was typed.
+          open={adding !== "shut"}
+          onFailed={() => setAdding("")}
+          onClose={() => setAdding("shut")}
           onAdded={async () => {
             setAdding("")
             await end()

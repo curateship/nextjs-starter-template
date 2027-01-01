@@ -32,7 +32,7 @@ export type StoredYoutubeConnection = {
   connectedAt: string
 }
 
-/** What Settings → YouTube may know about the sign-in. Never a secret. */
+/** What the ⋮ of Projects, under YouTube may know about the sign-in. Never a secret. */
 export type YoutubeConnectionStatus = {
   /** The address to register in Google Cloud as the client's redirect URI. */
   redirectUri: string
@@ -84,15 +84,15 @@ export const YOUTUBE_LINK_MAX = 300
 export const YOUTUBE_LINK_INVALID_MESSAGE =
   "That is not a YouTube video link. Paste the video's address, or its 11-letter id."
 export const YOUTUBE_CLIENT_MISSING_MESSAGE =
-  "Paste the Google client ID and secret in Settings → YouTube first."
+  "Paste the Google client ID and secret first, in the ⋮ of Projects, under YouTube."
 export const YOUTUBE_CLIENT_UNREADABLE_MESSAGE =
-  "The saved Google client secret can no longer be read. Paste it again in Settings → YouTube."
+  "The saved Google client secret can no longer be read. Paste it again in the ⋮ of Projects, under YouTube."
 export const YOUTUBE_CLIENT_REFUSED_MESSAGE =
-  "Google refused the client ID and secret saved in Settings → YouTube. Check both, then connect again."
+  "Google refused the client ID and secret saved in the ⋮ of Projects, under YouTube. Check both, then connect again."
 export const YOUTUBE_NOT_CONNECTED_MESSAGE =
-  "Connect your YouTube channel in Settings → YouTube first."
+  "Connect your YouTube channel first, in the ⋮ of Projects, under YouTube."
 export const YOUTUBE_SIGNED_OUT_MESSAGE =
-  "YouTube no longer lets this app read the channel. Connect it again in Settings → YouTube."
+  "YouTube no longer lets this app read the channel. Connect it again in the ⋮ of Projects, under YouTube."
 export const YOUTUBE_VIDEO_NOT_FOUND_MESSAGE =
   "YouTube has no video at that link that the connected channel can see. Check the link."
 export const YOUTUBE_UNREACHABLE_MESSAGE =

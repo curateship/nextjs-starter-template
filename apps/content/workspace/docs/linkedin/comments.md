@@ -46,7 +46,7 @@ Post refuses, with one sentence each, when:
 - the account is paused, or its project, or LinkedIn on the project;
 - the account is in its first 7 days, or Promo never saw it signed in;
 - a young account already sent 20 comments and posts in the last day, the
-  number in Settings → Behaviour;
+  number in the ⋮ of Projects, under Behaviour;
 - another of the person's accounts already commented on the post;
 - a throwaway account would comment on an important account's post;
 - a company page is picked on a throwaway account.

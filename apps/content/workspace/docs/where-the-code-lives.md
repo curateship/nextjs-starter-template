@@ -25,13 +25,13 @@ an app wide feature, not just a reddit feature."
 | `src/server/social/` | The accounts, saved keywords, the job queue with one lane per profile, the runner that takes a job to its account, its profile and its browser, AI drafting, and the regular upkeep. |
 | `src/lib/social/` | What both halves of the app need at runtime: statuses, job kinds, proxy kinds, the comment length cap, and the wordings. |
 | `src/lib/browser/` | The browser profiles' and proxies' wordings, the bounds of the browser settings, and how the bell draws a dead-proxy notice. |
-| `src/lib/api/browser/` | The two dashboards' endpoints and the Browsers tab's. Open, close, restart, check, backup and restore never touch a browser; each writes a job. |
-| `src/components/browser/` | The profile and proxy forms, the New profile and New proxy popovers, the browser window inside the app, and the Browsers tab in Settings. |
+| `src/lib/api/browser/` | The two dashboards' endpoints and the browser settings'. Open, close, restart, check, backup and restore never touch a browser; each writes a job. |
+| `src/components/browser/` | The profile and proxy forms, the New profile and New proxy popovers, the browser window inside the app, and the browser and proxy settings in the ⋮ of Anti Detect. |
 | `src/components/anti-detect/` | The Anti Detect dashboard: its frame, left page, Overview, the Profiles, Proxies, Racks and Bans sections, and the profile and proxy records on the right ([the Anti Detect dashboard](anti-detect-dashboard.md)). |
 | `src/components/dashboard-page/` | What the Projects and Anti Detect dashboards share: the Dashboards and Projects blocks, the left page panel, Filter's rows and a summary's fact rows. |
 | `src/lib/anti-detect/` | The Anti Detect dashboard's address, page blocks and widgets, what a project reaches, and its rows' wordings. |
 | `src/server/social/voices.ts` | Voices: the words the AI is told, shared by any number of accounts on any network. |
-| `src/lib/api/social/account.ts` | Settings → Reddit account's endpoints, for the oldest account in use. |
+| `src/lib/api/social/account.ts` | How Reddit sees one account, read for its right panel. |
 | `src/server/social/account-list.ts`, `src/lib/api/social/reddit-accounts.ts` | Every account on every platform as a list, with its status and platform, and the actions on ticked rows: the Projects dashboard's Accounts section. |
 | `src/lib/social/account-status.ts` | Warming up, Ready, Working and Banned, and the order the Projects dashboard lists accounts in. |
 | `src/server/social/projects.ts`, `src/lib/api/social/projects.ts` | Projects: a description, the networks it uses, accounts and keywords, the check that an account comments only on its own project's posts, and which project an old screen's address now opens. |
@@ -40,7 +40,7 @@ an app wide feature, not just a reddit feature."
 | `src/components/social/projects/` | A project's own dashboard: the page that picks the network (`workspace.tsx`), the three columns any network fills (`project-columns.tsx`) and its project column. |
 | `src/components/social/accounts/` | An account on the Projects dashboard's right panel (`account-record.tsx`) with its cards, and the New account form. |
 | `src/lib/api/social/voices.ts` | Voices' endpoints, for Voices in the Assets tab of a project's page. |
-| `src/components/social/account-settings.tsx` | The Reddit account tab in Settings: which profile and which voice the account uses. |
+| `src/lib/content-app/app-settings.ts`, `src/components/content-app/app-settings/` | Content's own settings in the left ⋮ of Projects and Anti Detect ([where settings live](where-settings-live.md)). |
 | `src/components/social/voices/` | A voice on the Projects dashboard's right panel, with Try it (`voice-record.tsx`). |
 | `src/server/social/pause.ts` | Pausing an account, a whole project, one network of it, or only its commenting on one network. |
 | `src/lib/social/sides.ts`, `src/lib/social/project-address.ts` | The two rows of each network's card, Posts and Commenting: which networks comment, the project's address, which row it opens, and where an old address goes. |
@@ -111,7 +111,7 @@ Reddit's and Medium's, for the reason Medium does.
 | --- | --- |
 | `src/server/social/x/` | The tables (`schema.ts`), the calls to the browser and the phone (`calls.ts`), the search accounts and their views (`searchers.ts`), keywords, search, the ranking (`rank.ts`), the posts (`finds.ts`), the checks on Post and the queue (`posting.ts`), the too-similar warning (`similar.ts`), the prompts (`drafts.ts`), replies, posts of your own, communities, lists, follows, the daily look (`reach.ts`), the spend, the warm-up, the upkeep, the module's one read (`module.ts`), the job handlers and who is signed in (`run.ts`) and a failed job's row (`settle.ts`). |
 | `src/lib/social/x/` | The limits, kinds and words both halves read (`options.ts`) and the posting words (`wording.ts`). |
-| `src/lib/api/social/x.ts` | Every X endpoint, admin only, X's part of Settings → Behaviour included. |
+| `src/lib/api/social/x.ts` | Every X endpoint, admin only, X's part of the ⋮ of Projects, under Behaviour, included. |
 | `src/components/social/x/` | The module (`x-module.tsx`) and its keyword row, post list, post panel, Today, Sent, Posts, Replies (mentions) and Communities, and the Comment as dropdown. The module takes a `side`: your posts or Commenting. |
 | `docker/browser/routines/x.py` | The only file that knows how an X page is put together. Its phone twin is the X part of `rack/promo_rack.py`. |
 
@@ -134,10 +134,10 @@ other networks', for the reason Medium does.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/server/social/linkedin/` | The tables (`schema.ts`), the calls to the browser and the phone (`calls.ts`), the search accounts and LinkedIn's numbers in Settings → Behaviour (`searchers.ts`), keywords and the project's buyer titles (`keywords.ts`), search, read and an account's own feed (`search.ts`), the ranking (`rank.ts`), the posts (`finds.ts`), the checks on Post and the queue (`posting.ts`), the too-similar warning (`similar.ts`), the prompts (`drafts.ts`), comments and what happened to them (`comments.ts`), posts, reposts and newsletter issues (`posts.ts`), groups and their rules (`groups.ts`), connection requests, requests waiting and viewers (`people.ts`), the weekly numbers and comments look (`reach.ts`), the spend, the warm-up, the upkeep, the module's one read (`module.ts`), the job handlers, the emailed code and who is signed in (`run.ts`) and a failed job's row (`settle.ts`). |
+| `src/server/social/linkedin/` | The tables (`schema.ts`), the calls to the browser and the phone (`calls.ts`), the search accounts and LinkedIn's numbers in the ⋮ of Projects, under Behaviour (`searchers.ts`), keywords and the project's buyer titles (`keywords.ts`), search, read and an account's own feed (`search.ts`), the ranking (`rank.ts`), the posts (`finds.ts`), the checks on Post and the queue (`posting.ts`), the too-similar warning (`similar.ts`), the prompts (`drafts.ts`), comments and what happened to them (`comments.ts`), posts, reposts and newsletter issues (`posts.ts`), groups and their rules (`groups.ts`), connection requests, requests waiting and viewers (`people.ts`), the weekly numbers and comments look (`reach.ts`), the spend, the warm-up, the upkeep, the module's one read (`module.ts`), the job handlers, the emailed code and who is signed in (`run.ts`) and a failed job's row (`settle.ts`). |
 | `src/lib/social/linkedin/` | The limits, kinds and words both halves read (`options.ts`), the posting words (`wording.ts`) and the workday hours (`workday.ts`). |
-| `src/lib/api/social/linkedin.ts` | Every LinkedIn endpoint, admin only, LinkedIn's part of Settings → Behaviour included. |
-| `src/components/social/linkedin/` | The module (`linkedin-module.tsx`) and its keyword row, post list, post panel, Today, Sent, Posts and People, the Comment as dropdown, a `side` for your posts or Commenting, and LinkedIn's card in Settings → Behaviour. The account's card is `src/components/social/accounts/linkedin-account-card.tsx`. The right column frame and a few words are X's, imported from `src/components/social/x/`. |
+| `src/lib/api/social/linkedin.ts` | Every LinkedIn endpoint, admin only, LinkedIn's part of the ⋮ of Projects, under Behaviour, included. |
+| `src/components/social/linkedin/` | The module (`linkedin-module.tsx`) and its keyword row, post list, post panel, Today, Sent, Posts and People, the Comment as dropdown, a `side` for your posts or Commenting, and LinkedIn's card in the ⋮ of Projects, under Behaviour. The account's card is `src/components/social/accounts/linkedin-account-card.tsx`. The right column frame and a few words are X's, imported from `src/components/social/x/`. |
 | `docker/browser/routines/linkedin.py` | The only file that knows how a LinkedIn page is put together, its page details in one `SELECTORS` block. Its phone twin is the LinkedIn part of `rack/promo_rack.py` (`linkedin_screens`). |
 
 The runner hands LinkedIn's reads to `runLinkedinRead` (a search account's
@@ -160,7 +160,7 @@ does.
 | `src/server/social/youtube/` | The tables (`schema.ts`), the calls to the browser and the phone (`calls.ts`), Post's checks, the upload and the list (`uploads.ts`), the titles, descriptions and filled templates (`drafts.ts`), the templates (`templates.ts`), the uploads a day (`settings.ts`), the daily reading, who is signed in and the job handlers (`run.ts`), the once-a-day upkeep (`upkeep.ts`) and the module's one read (`module.ts`). |
 | `src/lib/social/youtube/options.ts` | The limits, the Short, the tags, the link checks and the words both halves read. |
 | `src/lib/api/social/youtube.ts` | Every YouTube endpoint, admin only apart from the module's read. |
-| `src/components/social/youtube/` | The module (`youtube-module.tsx`), the Posts table, New post, the channel dropdown, the Templates window, and YouTube's card in Settings → Behaviour. The Comments tab and the answer box are Instagram's (`src/components/social/phone-apps/`). |
+| `src/components/social/youtube/` | The module (`youtube-module.tsx`), the Posts table, New post, the channel dropdown, the Templates window, and YouTube's card in the ⋮ of Projects, under Behaviour. The Comments tab and the answer box are Instagram's (`src/components/social/phone-apps/`). |
 | `docker/browser/routines/youtube.py` | The only file that knows how a YouTube page is put together, its page details in one `SELECTORS` block. Its phone twin is the YouTube part of `rack/promo_rack.py`. |
 
 The runner hands YouTube's jobs to `youtube/run.ts` and learns nothing else

@@ -123,7 +123,7 @@ export function NetworkPosts({
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<PostColumn>(name, SORTS, { sort: "posted", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<PostColumn>(name, SORTS, { sort: "posted", direction: "desc" }, directionFor)
   const rows = React.useMemo(() => {
     const sign = direction === "asc" ? 1 : -1
     const needle = q.trim().toLowerCase()
@@ -217,7 +217,8 @@ export function NetworkPosts({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("posted", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={callOff ? { actions: [callOffThese(list.ticked)] } : null}
         onEnter={(id) => {
