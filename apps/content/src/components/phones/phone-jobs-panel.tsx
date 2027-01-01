@@ -1,6 +1,7 @@
 import * as React from "react"
-import { Loader2Icon, RotateCcwIcon, XIcon } from "lucide-react"
+import { Loader2Icon, RefreshCwIcon, XIcon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -16,7 +17,6 @@ import {
   type JobRow,
 } from "@/lib/api/social/jobs"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import { sortRows } from "@/lib/hooks/use-table-sort"
 import { jobStatusText } from "@/lib/social/job-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -29,7 +29,7 @@ const PHONE_JOBS_REFRESH_MS = 10_000
 type JobColumn = "job" | "account" | "status" | "when"
 const JOB_COLUMNS: readonly JobColumn[] = ["job", "account", "status", "when"]
 /**
- * The Jobs section in a phone's ⋮ (part 58 of the phone farm), or the Jobs
+ * The Jobs tab of an open phone (part 58 of the phone farm), or the Jobs
  * tab of a rack's middle panel for every phone on it (Racks dashboard, part 104): the jobs
  * waiting for, running on and finished on them, newest first, each naming
  * the account and the project, in the shell's table (Tyler, 6 Nov 2026:
@@ -133,7 +133,7 @@ export function PhoneJobsPanel({
   const table = (
     <div className="@container min-w-0">
       <Table>
-        {/* The shell's main column keeps 320px, more than the phone's ⋮ has; the columns fold instead. */}
+        {/* The shell's main column keeps 320px, more than the phone's panel has; the columns fold instead. */}
         <SortableTableHeader<JobColumn>
           columns={[
             { key: "job", label: "Job", column: "main", className: "min-w-0 @lg:min-w-48" },
@@ -161,7 +161,7 @@ export function PhoneJobsPanel({
               },
               program.running
             )
-            const when = formatTimeAgo(date(job.finishedAt) ?? new Date(job.addedAt))
+            const when = listTimeText(date(job.finishedAt) ?? new Date(job.addedAt))
             const where = [job.where, job.project ? `for ${job.project}` : ""].filter(Boolean).join(" · ") || "No account named"
             const failedLook = job.status === "failed" || (job.status === "queued" && !program.running)
             const statusLine = (
@@ -212,7 +212,7 @@ export function PhoneJobsPanel({
                         onClick={() => void act(job)}
                         aria-label={`Try again: ${job.what}`}
                       >
-                        <RotateCcwIcon className="size-4" />
+                        <RefreshCwIcon className="size-4" />
                       </Button>
                     </Hint>
                   ) : null}

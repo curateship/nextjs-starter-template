@@ -98,7 +98,7 @@ describe("Tools → End screen", () => {
     await press("Add the backdrop")
     expect(backdrop()).toEqual(server.words)
     expect(clock.getTime()).toBe(40_500)
-    await press("Take it off")
+    await press("Remove")
     expect(backdrop()).toBeNull()
     await act(async () => store.dispatch({ type: "UNDO" }))
     expect(backdrop()).toEqual(server.words)

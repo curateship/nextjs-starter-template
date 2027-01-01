@@ -38,12 +38,12 @@ describe("what an empty list says", () => {
 
   it("tells a search that matched nothing apart from a list with nothing in it", () => {
     expect(emptyFindsWords({ ...base, searchHidAll: true })).toBe("No post matches those words.")
-    expect(emptyFindsWords(base)).toBe("Nothing found for this keyword yet. Click the search button beside it.")
+    expect(emptyFindsWords(base)).toBe("Nothing found for this keyword yet. Search again is on Keywords.")
   })
 
   it("speaks for every keyword on Everything", () => {
     expect(emptyFindsWords({ ...base, everything: true })).toBe(
-      "Nothing is waiting under any keyword. Click the search button beside one to look again."
+      "Nothing is waiting under any keyword. Search again is on Keywords."
     )
     expect(emptyFindsWords({ ...base, everything: true, tab: "commented" })).toBe(
       "You have not replied to any post yet."
@@ -52,7 +52,7 @@ describe("what an empty list says", () => {
 
   it("says to add a keyword when none is saved", () => {
     expect(emptyFindsWords({ ...base, everything: true, hasKeywords: false })).toBe(
-      "No keywords yet. Add one above and it searches straight away."
+      "No keywords yet. A new one is searched straight away."
     )
   })
 })

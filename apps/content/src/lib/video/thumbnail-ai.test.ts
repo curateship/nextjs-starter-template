@@ -33,7 +33,7 @@ describe("a YouTube link", () => {
 })
 
 describe("titles that match", () => {
-  it("counts a title as repeating when it says a word the picture shows", () => {
+  it("counts a title as repeating when it says a word the image shows", () => {
     expect(repeatsThumbnailWords("I quit my job for this", "I QUIT")).toBe(true)
     expect(repeatsThumbnailWords("The day everything changed", "I QUIT")).toBe(false)
     // Little words don't count.
@@ -70,7 +70,7 @@ describe("text looks", () => {
 describe("templates", () => {
   const picture = { id: "p", type: "image" as const, mediaId: "m", url: "u", fit: "cover" as const, x: 0.5, y: 0, width: 0.5, height: 1, zIndex: 0 }
 
-  it("leave a spot where each picture was, and keep the words", () => {
+  it("leave a spot where each image was, and keep the words", () => {
     const layers = templateLayers([picture, { ...newTextLayer("wide", []), text: "HI" }])
     expect(layers.map((layer) => layer.type)).toEqual(["spot", "text"])
     expect(thumbnailWords(layers)).toBe("HI")

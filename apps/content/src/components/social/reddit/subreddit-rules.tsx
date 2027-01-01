@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ChevronDownIcon, ScrollTextIcon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import {
   Collapsible,
   CollapsibleContent,
@@ -70,7 +71,7 @@ export function SubredditRules({
           type="button"
           disabled={asking}
           onClick={() => void read()}
-          className="shrink-0 rounded-sm text-xs font-medium text-foreground underline underline-offset-2 hover:no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+          className={cn(textLinkClassName, "shrink-0 text-xs")}
         >
           {rules.state === "unread" ? "Read them" : "Try again"}
         </button>

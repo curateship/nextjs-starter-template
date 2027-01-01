@@ -178,7 +178,7 @@ export async function steadyCopiesForRender(
 }
 
 export const STEADY_NO_TOOL_MESSAGE =
-  "the ffmpeg on this computer cannot steady video. On a Mac, install ffmpeg-full with Homebrew"
+  "the ffmpeg on this computer can't steady video. On a Mac, install ffmpeg-full with Homebrew"
 
 /**
  * The ffmpeg that can steady, or null when none can. Homebrew's plain ffmpeg

@@ -83,6 +83,7 @@ export const appOptions: AppOptions = {
   },
   settings: {
     tabs: [
+      // In order: the keys and services, the editors, the accounts and phones, then the rest. The shell draws no headings here.
       /**
        * Research's YouTube key and today's units, then the channel the
        * retention curves are read from. One tab, because Video and Viral each
@@ -114,6 +115,18 @@ export const appOptions: AppOptions = {
         id: "ai-video",
         label: "AI video",
         panel: () => import("@/components/video-editor/ai-video-settings"),
+      }),
+      // Which AI writes Research's words, picked once.
+      defineSettingsTab({
+        id: "writer",
+        label: "AI writer",
+        panel: () => import("@/components/viral/settings/writer-settings"),
+      }),
+      // The key Claude Code edits drafts with (`workspace/docs/claude-key.md`).
+      defineSettingsTab({
+        id: "claude",
+        label: "Claude",
+        panel: () => import("@/components/content-app/claude-settings"),
       }),
       /**
        * The look every caption window starts from (presets, font, outline,
@@ -201,12 +214,6 @@ export const appOptions: AppOptions = {
          */
         panel: () => import("@/components/social/behaviour-settings"),
       },
-      // Which AI writes Research's words, picked once.
-      defineSettingsTab({
-        id: "writer",
-        label: "AI writer",
-        panel: () => import("@/components/viral/settings/writer-settings"),
-      }),
       // Your own hook types beside the fixed ones, and labelling old hooks.
       defineSettingsTab({
         id: "hook-types",
@@ -218,12 +225,6 @@ export const appOptions: AppOptions = {
         id: "storage",
         label: "Storage",
         panel: () => import("@/components/viral/settings/storage-settings"),
-      }),
-      // The key Claude Code edits drafts with (`workspace/docs/claude-key.md`).
-      defineSettingsTab({
-        id: "claude",
-        label: "Claude",
-        panel: () => import("@/components/content-app/claude-settings"),
       }),
       // How to share videos to Research from a phone.
       defineSettingsTab({

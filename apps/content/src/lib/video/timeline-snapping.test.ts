@@ -50,7 +50,7 @@ describe("buildSnapIndex", () => {
     expect(index.perTrack[0]).toEqual([0, 3000, 5000, 8000, 9000])
   })
 
-  it("excludes the dragged clip so it cannot snap to itself", () => {
+  it("excludes the dragged clip so it can't snap to itself", () => {
     const index = buildSnapIndex({ tracks: TRACKS, excludeClipId: "b" })
     expect(index.perTrack[0]).toEqual([0, 3000, 8000, 9000])
   })

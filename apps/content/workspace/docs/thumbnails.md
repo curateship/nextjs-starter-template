@@ -36,7 +36,7 @@ a thumbnail for something off project". The first task and his answers are in
   ([saved-frames.md](saved-frames.md)).
 - **A project's Content tab:** Add → Create thumbnail makes a blank wide one
   for no video and opens it. A thumbnail for no video is a card among the
-  drafts, on All content and Pictures, opening here. A thumbnail for a video
+  drafts, on All content and Images, opening here. A thumbnail for a video
   is not a card since 5 Dec 2026 (Tyler: "We dont need to show the thumbnail
   in the content dashboard"): it shows in that video's right panel, and on
   the video's own card, in place of the first clip's picture (the starred
@@ -662,7 +662,7 @@ as their video editor is.
 
 ## Spend
 
-Picture changes count under "Pictures". The rest have lines of their own:
+Picture changes count under "Images". The rest have lines of their own:
 "Thumbnail ideas", "Thumbnail titles", "Thumbnail check", "Copy a style" and
 "Thumbnail translation". With a video, the video's spend limit can refuse a
 press before anything is sent. With None there is no video limit, and the

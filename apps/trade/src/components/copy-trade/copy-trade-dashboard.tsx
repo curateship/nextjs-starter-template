@@ -1,16 +1,19 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CopyIcon, UsersIcon, type LucideIcon } from "lucide-react"
 
-import type { CopyTradeBlocks } from "@/components/copy-trade/copy-trade-blocks"
+import { AddWalletDropdown } from "@/components/copy-trade/add-wallet-dropdown"
+import { COPY_TRADE_PAGE_BLOCKS, CopyTradeBlocksProvider, type CopyTradeBlocks } from "@/components/copy-trade/copy-trade-blocks"
 import { CopyingSection } from "@/components/copy-trade/copying-section"
 import { CopyTradeOverview } from "@/components/copy-trade/copy-trade-overview"
-import { CopyTradePagePanel } from "@/components/copy-trade/copy-trade-page-panel"
+import { CopyTradeListening } from "@/components/copy-trade/copy-trade-listening"
+import { CopyTradeSettingsRows } from "@/components/copy-trade/copy-trade-settings"
 import { TraderRecord } from "@/components/copy-trade/trader-record"
 import { TradersSection } from "@/components/copy-trade/traders-section"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
-import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
+import type { DashboardsBlockRows } from "@/components/shared/three-panel/dashboards-block"
+import { DashboardPagePanel, type DashboardPageApi } from "@/components/shared/three-panel/page-panel"
+import { middleGutterClassName, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
 import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
 import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
 import { useSectionFrame, type SectionFrame } from "@/components/trade/sections/section-panels"
@@ -22,14 +25,20 @@ import {
   loadCopyTradePage,
   loadCopyTradeSectionList,
   loadScans,
+  lockCopyTradePage,
   openScan,
   saveCopyTradeLayout,
+  saveCopyTradePage,
   saveCopyTradeSectionList,
+  setCopyTradeCover,
 } from "@/lib/api/trade/copy-trade"
+import { COVER_EVERYWHERE } from "@/lib/api/trade/dashboard-covers"
 import type { CopyListRow } from "@/lib/copy-trade/copies"
 import {
   COPY_TRADE_VIEW_LABELS,
+  COPY_TRADE_VIEWS,
   copyTradeViewOf,
+  readCopyTradeSections,
   traderFiltersOf,
   type CopyTradeSearch,
   type CopyTradeSections,
@@ -40,7 +49,6 @@ import { keptTraderFilters, readTraderFilters } from "@/lib/copy-trade/filters"
 import type { Hearing } from "@/lib/copy-trade/listen-state"
 import type { TraderScan } from "@/lib/copy-trade/scans"
 import type { TraderList } from "@/lib/copy-trade/trader"
-import type { HidableTraderColumn } from "@/lib/copy-trade/trader-columns"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { StoredPage } from "@/lib/notes/page-body"
 import type { SavedView } from "@/lib/saved-views"
@@ -52,22 +60,14 @@ import { cn } from "@/lib/utils"
 export type CopyTradeLoaded = { ranked: number; copying: number } & (
   | { view: "overview"; layout: WidgetLayout }
   | { view: "copying"; copies: CopyListRow[]; hearing: Hearing }
-  | { view: "traders"; list: TraderList; hiddenColumns: HidableTraderColumn[] }
+  | { view: "traders"; list: TraderList }
 )
-
-/** Each section's icon, at the start of the middle's header. Overview has no header. */
-const SECTION_ICONS: Record<Exclude<CopyTradeView, "overview">, LucideIcon> = {
-  traders: UsersIcon,
-  copying: CopyIcon,
-}
 
 export type CopyTradeGo = (search: CopyTradeSearch, how?: { push?: boolean; onRight?: boolean }) => void
 
-/** What every section is handed: the ends of the middle's header, the frame, and how the address moves. */
+/** What every section is handed: the end of the middle's header, the frame, and how the address moves. */
 export type CopyTradeSectionProps = {
   search: CopyTradeSearch
-  /** The start of the middle's header: the reopen button, the icon and the name. */
-  heading: React.ReactNode
   /** The end of the middle's header: the button that reopens a shut right panel. */
   headingEnd: React.ReactNode
   frame: SectionFrame
@@ -77,6 +77,13 @@ export type CopyTradeSectionProps = {
    * switches to it. A line opened in the middle does neither.
    */
   go: CopyTradeGo
+}
+
+const PAGE_API: DashboardPageApi = {
+  save: saveCopyTradePage,
+  lock: lockCopyTradePage,
+  setCover: setCopyTradeCover,
+  message: getCopyTradeErrorMessage,
 }
 
 const WIDGET_STORE: WidgetStore = {
@@ -103,7 +110,7 @@ const sameFilters = (one: Record<string, unknown>, other: Record<string, unknown
  * - **Left:** each admin's own page. Its fixed Dashboards block picks
  *   Overview, Traders or Copying, and the Trader scanner block lists scans.
  * - **Middle:** the section's table. A line opened fills the middle: a
- *   trader's trades and chart, or what a copy copied and skipped. Overview's
+ *   trader's trades, or what a copy copied and skipped. Overview's
  *   widgets sit straight on the dashboard.
  * - **Right:** the record picked. The first line's while none is.
  */
@@ -113,7 +120,8 @@ export function CopyTradeDashboard({ loaded, search }: { loaded: CopyTradeLoaded
   const overview = loaded.view === "overview"
 
   const pageRead = useLoad(loadCopyTradePage, getCopyTradeErrorMessage)
-  const setPage = (page: StoredPage) => pageRead.setData(() => page)
+  const setPage = (change: Partial<StoredPage>) =>
+    pageRead.setData((current) => (current ? { ...current, ...change } : current))
   // `loaded` is new after every read of the section, so a mark that moves a
   // trader in or out of a scan counts there too.
   const scansRead = useLoad(loadScans, getCopyTradeErrorMessage, { keys: [loaded] })
@@ -159,20 +167,30 @@ export function CopyTradeDashboard({ loaded, search }: { loaded: CopyTradeLoaded
       ? (scans?.find((scan) => sameFilters(scan.filters, filters)) ?? null)
       : null
 
-  const blocks: CopyTradeBlocks = {
-    view,
-    onPickView: pickView,
-    counts: {
-      overview: widgets.layout ? widgetsShown(widgets.layout) : undefined,
-      traders: loaded.ranked,
-      copying: loaded.copying,
-    },
+  const counts: Partial<Record<CopyTradeView, number>> = {
+    overview: widgets.layout ? widgetsShown(widgets.layout) : undefined,
+    traders: loaded.ranked,
+    copying: loaded.copying,
+  }
+  const dashboards: DashboardsBlockRows = {
+    current: view,
+    rows: COPY_TRADE_VIEWS.map((key) => ({
+      key,
+      label: COPY_TRADE_VIEW_LABELS[key],
+      count: counts[key],
+      fixed: key === "overview",
+    })),
+    hidden: sections?.hidden ?? [],
+    order: sections?.order,
+    onPick: (key) => pickView(key as CopyTradeView),
     // From an open record, its own row goes back to the table, that line still picked.
-    onReturn: search.full
-      ? () => void navigate({ search: { ...search, full: undefined, tab: undefined, trade: undefined } })
-      : undefined,
-    sections,
-    onSectionsChange: changeSections,
+    onRepick: () => {
+      if (search.full) void navigate({ search: { ...search, full: undefined, tab: undefined, trade: undefined } })
+    },
+    onHide: sections ? (hidden) => changeSections({ hidden: hidden as CopyTradeSections["hidden"] }) : undefined,
+    onReorder: sections ? (order) => changeSections({ order: readCopyTradeSections([], order).order }) : undefined,
+  }
+  const blocks: CopyTradeBlocks = {
     scans: { list: scans, error: scansRead.error, retry: scansRead.retry },
     openScanId: showingScan?.id ?? null,
     onOpenScan: openView,
@@ -184,10 +202,8 @@ export function CopyTradeDashboard({ loaded, search }: { loaded: CopyTradeLoaded
 
   const { frame, place, rightContent } = useSectionFrame<CopyTradeView>(loaded.view, overview)
   const recordLabel = place.rightLabel ?? "Record"
-  const SectionIcon = view === "overview" ? null : SECTION_ICONS[view]
   const section: CopyTradeSectionProps = {
     search,
-    heading: SectionIcon ? <MiddleHeading icon={SectionIcon} label={COPY_TRADE_VIEW_LABELS[view]} /> : null,
     headingEnd: <PanelReopenButton side="right" label={`Show the ${recordLabel.toLowerCase()}`} />,
     frame,
     go,
@@ -201,8 +217,8 @@ export function CopyTradeDashboard({ loaded, search }: { loaded: CopyTradeLoaded
       ) : (
         <TradersSection
           list={loaded.list}
-          hiddenColumns={loaded.hiddenColumns}
           scans={scans ?? []}
+          openScanId={showingScan?.id ?? null}
           fresh={opened && opened.id === showingScan?.id ? opened.fresh : null}
           onOpenView={openView}
           makingScan={makingScan}
@@ -220,6 +236,7 @@ export function CopyTradeDashboard({ loaded, search }: { loaded: CopyTradeLoaded
         onOpenTrader={(address) => go({ view: "traders", open: address, full: true }, { push: true })}
         onOpenCopy={(id) => go({ view: "copying", open: id, full: true }, { push: true })}
         onShowTraders={() => go({ view: "traders" }, { push: true })}
+        onShowNeeds={() => go({ view: "copying", needs: true }, { push: true })}
       />
     )
   } else if (widgets.error) {
@@ -240,19 +257,34 @@ export function CopyTradeDashboard({ loaded, search }: { loaded: CopyTradeLoaded
             label: "Page",
             showLabel: "Show the page",
             content: (
-              <CopyTradePagePanel
+              <DashboardPagePanel
+                title="Copy trade"
+                menuState={leftMenu}
+                add={
+                  <AddWalletDropdown
+                    left
+                    onAdded={(address) => go({ view: "traders", show: "added", open: address, full: true }, { push: true })}
+                  />
+                }
+                addLabel="Add wallet"
+                coverEverywhere={COVER_EVERYWHERE}
                 page={pageRead.data}
                 error={pageRead.error}
                 onRetry={pageRead.retry}
-                blocks={blocks}
+                api={PAGE_API}
                 onPageChange={setPage}
-                menuState={leftMenu}
-                menuTabs={[
+                dashboards={dashboards}
+                appBlocks={COPY_TRADE_PAGE_BLOCKS}
+                blocks={(children) => <CopyTradeBlocksProvider value={blocks}>{children}</CopyTradeBlocksProvider>}
+                settings={<CopyTradeSettingsRows />}
+                tabs={[
+                  { value: "listening", label: "Listening", content: <CopyTradeListening /> },
                   {
                     value: "widgets",
                     label: "Widgets",
                     content: (
                       <WidgetSettings
+                        flat
                         offer={COPY_TRADE_WIDGET_OFFER}
                         layout={widgets.layout}
                         error={widgets.error}

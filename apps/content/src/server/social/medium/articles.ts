@@ -251,7 +251,7 @@ export async function saveMediumArticle(
   const tags = input.tags === undefined ? undefined : [...new Set(input.tags.map(mediumTagSlug).filter(Boolean))]
   if (tags && tags.length > MAX_ARTICLE_TAGS) throw new Refusal(`Medium takes ${MAX_ARTICLE_TAGS} tags at most.`)
   if (input.coverUrl && !(await isOwnedImageUrl(userId, input.coverUrl, db))) {
-    throw new Refusal("That picture is not one of your uploaded images.")
+    throw new Refusal("That image is not one of your uploaded images.")
   }
   if (input.publicationSlug && article.projectId) {
     const [publication] = await db
@@ -555,7 +555,7 @@ export async function cancelMediumPublish(userId: string, articleId: string, db:
     .delete(promoJobs)
     .where(and(eq(promoJobs.id, article.jobId), eq(promoJobs.userId, userId), eq(promoJobs.status, "queued")))
     .returning({ id: promoJobs.id })
-  if (!removed.length) throw new Error("That article has started going to Medium, so it cannot be taken back.")
+  if (!removed.length) throw new Error("That article has started going to Medium, so it can't be taken back.")
   await db.update(promoMediumArticles).set({ status: "draft", jobId: null, updatedAt: new Date() }).where(eq(promoMediumArticles.id, article.id))
 }
 

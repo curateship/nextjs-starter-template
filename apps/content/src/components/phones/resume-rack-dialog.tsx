@@ -1,18 +1,8 @@
 import * as React from "react"
-import { Loader2Icon, PlayIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { editedWhen } from "@/lib/content-app/edited-when"
+import { FormButtons, FormDropdown } from "@/components/shared/clicked-dropdown"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -22,14 +12,13 @@ import {
   resumeRack,
   type WaitingPhoneJob,
 } from "@/lib/api/phones/phones"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import { JOB_KIND_WORDS } from "@/lib/social/job-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * The question asked before the racks start again: the phone jobs that piled
  * up while they were paused, oldest first, each with a tick to drop it. A
- * comment pressed a day ago may no longer be wanted, so nothing is dropped
+ * comment sent a day ago may no longer be wanted, so nothing is dropped
  * unless it is ticked.
  */
 export function ResumeRackDialog({
@@ -94,60 +83,45 @@ export function ResumeRackDialog({
     })
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Resume every rack?</DialogTitle>
-          <DialogDescription>
-            These phone jobs waited while the racks were paused. Tick any that are no longer
-            wanted to drop them. The rest start in order.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Waiting jobs</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {error ? (
-                <ErrorRow message={error} onRetry={() => setAttempt((count) => count + 1)} />
-              ) : !jobs ? (
-                <LoadingRow label="Reading the waiting jobs" className="min-h-24" />
-              ) : !jobs.length ? (
-                <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing is waiting.</p>
-              ) : (
-                <div className="grid divide-y">
-                  {jobs.map((job) => (
-                    <div key={job.id} className="flex items-center gap-3 px-4 py-3">
-                      <Checkbox
-                        id={`drop-${job.id}`}
-                        checked={drop.has(job.id)}
-                        onCheckedChange={() => toggle(job.id)}
-                      />
-                      <Label htmlFor={`drop-${job.id}`} className="grid flex-1 gap-0.5 font-normal">
-                        <span className="text-sm">
-                          Drop: {JOB_KIND_WORDS[job.kind] ?? job.kind}
-                          {job.phoneName ? ` on ${job.phoneName}` : ""}
-                        </span>
-                        <span className="text-xs text-muted-foreground">Waiting since {formatTimeAgo(job.createdAt).toLowerCase()}</span>
-                      </Label>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="outline" disabled={busy} onClick={close}>
-            Cancel
-          </Button>
-          <Button type="button" disabled={busy} onClick={() => void resume()}>
-            {busy ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
-            {drop.size ? `Drop ${drop.size} and resume` : "Resume every rack"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDropdown
+      open={open}
+      title="Resume every rack?"
+      width="24rem"
+      busy={busy}
+      dirty={drop.size > 0}
+      onClose={close}
+      onSubmit={() => void resume()}
+      footer={<FormButtons submitLabel={drop.size ? `Drop ${drop.size} and resume` : "Resume every rack"} busy={busy} onCancel={close} />}
+    >
+      <p className="text-sm text-muted-foreground">
+        These phone jobs waited while the racks were paused. Tick any that are no longer wanted to drop them. The rest start in order.
+      </p>
+      {error ? (
+        <ErrorRow message={error} onRetry={() => setAttempt((count) => count + 1)} />
+      ) : !jobs ? (
+        <LoadingRow label="Reading the waiting jobs" className="min-h-24" />
+      ) : !jobs.length ? (
+        <p className="py-3 text-sm text-muted-foreground">Nothing is waiting.</p>
+      ) : (
+        <div className="grid divide-y">
+          {jobs.map((job) => (
+            <div key={job.id} className="flex items-center gap-3 py-2.5">
+              <Checkbox
+                id={`drop-${job.id}`}
+                checked={drop.has(job.id)}
+                onCheckedChange={() => toggle(job.id)}
+              />
+              <Label htmlFor={`drop-${job.id}`} className="grid flex-1 gap-0.5 font-normal">
+                <span className="text-sm">
+                  Drop: {JOB_KIND_WORDS[job.kind] ?? job.kind}
+                  {job.phoneName ? ` on ${job.phoneName}` : ""}
+                </span>
+                <span className="text-xs text-muted-foreground">Waiting since {editedWhen(job.createdAt)}</span>
+              </Label>
+            </div>
+          ))}
+        </div>
+      )}
+    </FormDropdown>
   )
 }

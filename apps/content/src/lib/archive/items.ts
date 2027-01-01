@@ -110,5 +110,5 @@ export function storageLine(bytes: number): string {
 export const ARCHIVE_KIND_LABELS: Record<ArchiveItemKind, string> = {
   video: "Video",
   carousel: "Carousel",
-  picture: "Picture",
+  picture: "Image",
 }

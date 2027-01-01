@@ -21,7 +21,7 @@ const video = (id: string, startMs: number, durationMs: number, extra: Partial<C
 const lane = (clips: Clip[], extra = {}) => [{ id: "footage", muted: false, clips, ...extra }]
 
 describe("smoothing every cut", () => {
-  it("fades the sound out and in and crossfades the picture where two pieces of footage meet", () => {
+  it("fades the sound out and in and crossfades the image where two pieces of footage meet", () => {
     const [track] = withSmoothCuts(lane([video("a", 0, 10_000), video("b", 10_000, 10_000)]))
     expect(track.clips[0]).toMatchObject({ fadeOutMs: SMOOTH_SOUND_MS })
     expect(track.clips[0].fadeInMs).toBeUndefined()
@@ -48,7 +48,7 @@ describe("smoothing every cut", () => {
     expect(track.clips[3].fadeInMs).toBe(SMOOTH_SOUND_MS)
   })
 
-  it("puts no crossfade over a picture fade set at the cut, so the fade shows", () => {
+  it("puts no crossfade over an image fade set at the cut, so the fade shows", () => {
     const [track] = withSmoothCuts(
       lane([
         video("preview", 0, 3_000),

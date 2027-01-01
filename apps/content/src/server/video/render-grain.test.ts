@@ -144,7 +144,7 @@ afterAll(async () => {
 })
 
 describe.skipIf(!hasFfmpeg)("an export with Clean up grain on", () => {
-  it("takes more speckle out at each strength, from the first frame, and moves neither picture nor sound", async () => {
+  it("takes more speckle out at each strength, from the first frame, and moves neither image nor sound", async () => {
     const [plain, light, medium, strong] = await Promise.all([
       render("plain", [shot()]),
       ...GRAIN_STRENGTHS.map((grain) => render(grain, [shot({ grain })])),

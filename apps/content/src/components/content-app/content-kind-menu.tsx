@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils"
  *
  * - **What kind** (`ContentKindMenu`): All content, Videos, Shorts (the
  *   tall videos, Tyler, 5 Dec 2026: "create a new filter for shorts"),
- *   Carousels, Pictures.
+ *   Carousels, Images.
  * - **Status** (`StatusMenu`): All statuses, Draft, Exported,
  *   Posted and Archived, the status every row says, worked out from exports
  *   and posts but for Archived, set by hand (content-status.md; Tyler, 9 Dec 2026: "one unified status in the video
@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils"
 export function ContentKindMenu({ value, onPick }: { value: "all" | ContentKind; onPick: (next: "all" | ContentKind) => void }) {
   return (
     <IconChoiceMenu
+      wide
       label="Which content"
       value={value}
       onPick={onPick}
@@ -53,7 +54,7 @@ export function ContentKindMenu({ value, onPick }: { value: "all" | ContentKind;
         { value: "video", label: "Videos", icon: FilmIcon },
         { value: "short", label: "Shorts", icon: SmartphoneIcon },
         { value: "carousel", label: "Carousels", icon: GalleryHorizontalIcon },
-        { value: "picture", label: "Pictures", icon: ImageIcon },
+        { value: "picture", label: "Images", icon: ImageIcon },
       ]}
     />
   )
@@ -63,6 +64,7 @@ export function ContentKindMenu({ value, onPick }: { value: "all" | ContentKind;
 export function VideoKindMenu({ value, onPick }: { value: "all" | VideoListKind; onPick: (next: "all" | VideoListKind) => void }) {
   return (
     <IconChoiceMenu
+      wide
       label="Which videos"
       value={value}
       onPick={onPick}
@@ -95,6 +97,7 @@ export function StatusMenu<Status extends ContentStatus>({
 }) {
   return (
     <IconChoiceMenu
+      wide
       label="Which status"
       value={value}
       onPick={onPick}

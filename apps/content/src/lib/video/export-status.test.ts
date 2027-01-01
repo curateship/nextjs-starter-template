@@ -35,7 +35,7 @@ describe("a waiting or running export's card", () => {
     expect(text(exportProgressView({ ...running, started_at: null }, Date.now()))).toBe("Getting the clips ready")
   })
 
-  it("says the sound is being mixed before a picture made in parts", () => {
+  it("says the sound is being mixed before an image made in parts", () => {
     const running = { ...waiting, status: "running" as const, started_at: "2026-12-07T04:00:00.000Z" }
     const mixing = { stage: "mixing" as const, done_ms: 0, of_ms: 1_857_000 }
     expect(text(exportProgressView({ ...running, progress: mixing }, Date.parse("2026-12-07T04:06:30.000Z")))).toBe(
@@ -56,7 +56,7 @@ describe("a waiting or running export's card", () => {
     expect(over.fraction).toBe(1)
   })
 
-  it("says the time left once the page has watched the picture long enough", () => {
+  it("says the time left once the page has watched the image long enough", () => {
     const running = { ...waiting, status: "running" as const, started_at: "2026-12-07T03:39:00.000Z" }
     const now = Date.parse("2026-12-07T04:10:00.000Z")
     const picture = { stage: "picture" as const, done_ms: 493_000, of_ms: 1_857_000 }
@@ -69,7 +69,7 @@ describe("a waiting or running export's card", () => {
     expect(exportProgressView({ ...running, progress: picture }, now, brief).side).toBe("31:00 so far")
   })
 
-  it("names the steps after the picture, with the bar full", () => {
+  it("names the steps after the image, with the bar full", () => {
     const running = { ...waiting, status: "running" as const, started_at: "2026-12-06T20:00:00.000Z" }
     const now = Date.parse("2026-12-06T20:41:02.000Z")
     const done = { done_ms: 1_857_000, of_ms: 1_857_000 }

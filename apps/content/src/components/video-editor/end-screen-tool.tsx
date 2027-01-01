@@ -148,7 +148,7 @@ function BackdropWords({ backdrop }: { backdrop: EndScreenBackdrop }) {
         onClick={() => dispatch({ type: "SET_END_SCREEN_BACKDROP", backdrop: null })}
       >
         <Trash2Icon />
-        Take it off
+        Remove
       </Button>
     </>
   )

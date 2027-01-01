@@ -97,6 +97,8 @@ function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  // Never against the edge of a phone's screen (Tyler's polish pick, 31 Dec 2026).
+  collisionPadding = 8,
   onWheel,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
@@ -106,6 +108,7 @@ function PopoverContent({
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         onWheel={(event) => {
           onWheel?.(event)
           if (event.defaultPrevented) return

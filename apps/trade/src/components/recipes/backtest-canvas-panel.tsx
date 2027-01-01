@@ -489,7 +489,7 @@ export default function BacktestCanvasPanel({
             <>
               <div className="grid gap-1.5">
                 <Line
-                  label="Made or lost"
+                  label="Made / lost"
                   // The percent rides along because it is the half that can be
                   // held against another run — the dollars only mean anything
                   // next to the pot they came out of.

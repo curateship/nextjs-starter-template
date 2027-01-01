@@ -1,20 +1,11 @@
 import * as React from "react"
+import { BadgeCheckIcon, BellRingIcon, Volume2Icon } from "lucide-react"
 import { toast } from "sonner"
 
-import { LoadingRow } from "@/components/ui/loading-row"
-import { useTradePageTitle } from "@/app/page-title"
-import { LineAlertSettings } from "@/components/trade/line-alert-settings"
+import { MenuBand } from "@/components/shared/notes/menu-views"
+import { LineAlertRow } from "@/components/trade/line-alert-settings"
+import { OnOffRow } from "@/components/trade/setting-rows"
 import { useRememberedTradeSoundSetting } from "@/components/trade/trade-sounds"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardGroup,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Switch } from "@/components/ui/switch"
 import {
   getTradeSoundSettingsLoadErrorMessage,
   getTradeSoundSettingsSaveErrorMessage,
@@ -33,21 +24,19 @@ import {
 } from "@/lib/trade/trade-sounds"
 
 /**
- * The Sounds tab: the two sound switches, and under them the master switch
- * for alerts on drawn lines, which sits beside them because a sound and an
- * alert are the two things this app can do to interrupt somebody.
+ * Sounds and alerts, a toggle in Trade's left ⋮: the two sounds and the line
+ * alerts, each on or off on its own row.
  */
-export default function TradeSoundSettings() {
-  useTradePageTitle("Settings")
+export function SoundsToggle() {
   return (
-    <CardGroup>
-      <TradeSoundSettingsCard />
-      <LineAlertSettings />
-    </CardGroup>
+    <MenuBand storageId="trade-sounds-and-alerts" icon={<Volume2Icon />} title="Sounds and alerts">
+      <SoundRows />
+      <LineAlertRow />
+    </MenuBand>
   )
 }
 
-function TradeSoundSettingsCard() {
+function SoundRows() {
   const mounted = React.useRef(false)
   const rememberedSetting = useRememberedTradeSoundSetting()
   const settings = rememberedSetting ?? TRADE_SOUNDS_OFF
@@ -111,91 +100,31 @@ function TradeSoundSettingsCard() {
     }
   }
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Trade sounds</CardTitle>
-        <CardDescription>
-          Choose which events an open trading screen plays out loud.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!loaded ? (
-          <div className="flex items-center justify-between gap-3">
-            {loadFailed ? (
-              <p className="text-sm text-muted-foreground">
-                The sound setting could not be loaded.
-              </p>
-            ) : (
-              <LoadingRow label="Reading sound settings" />
-            )}
-            {loadFailed ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setLoadFailed(false)
-                  load()
-                }}
-              >
-                Try again
-              </Button>
-            ) : null}
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            <SoundSettingRow
-              id="trade-sounds"
-              label="Fills and stops"
-              description="Fills use a short high sound. Stops and targets use a lower warning sound. Turning this on plays the fill sound once."
-              checked={settings.fillsAndStops}
-              disabled={!loaded || busy !== null && busy !== "fillsAndStops"}
-              onChange={(checked) => void change("fillsAndStops", checked)}
-            />
-            <SoundSettingRow
-              id="price-alert-sounds"
-              label="Price alerts"
-              description="A crossed price line uses its own alert sound. Turning this on plays that sound once."
-              checked={settings.alerts}
-              disabled={!loaded || busy !== null && busy !== "alerts"}
-              onChange={(checked) => void change("alerts", checked)}
-            />
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
+  const retry = () => {
+    setLoadFailed(false)
+    load()
+  }
 
-function SoundSettingRow({
-  id,
-  label,
-  description,
-  checked,
-  disabled,
-  onChange,
-}: {
-  id: string
-  label: string
-  description: string
-  checked: boolean
-  disabled: boolean
-  onChange: (checked: boolean) => void
-}) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <label htmlFor={id} className="min-w-0">
-        <span className="block text-sm font-medium">{label}</span>
-        <span className="mt-1 block text-sm text-muted-foreground">
-          {description}
-        </span>
-      </label>
-      <Switch
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
+    <>
+      <OnOffRow
+        icon={<BadgeCheckIcon />}
+        label="Fills and stops"
+        tip="Plays on an open trading page. Fills use a short high sound. Stops and targets use a lower warning sound. Turning this on plays the fill sound once."
+        on={loaded ? settings.fillsAndStops : null}
+        busy={busy !== null}
+        onRetry={loadFailed ? retry : undefined}
+        onChange={(next) => void change("fillsAndStops", next)}
       />
-    </div>
+      <OnOffRow
+        icon={<BellRingIcon />}
+        label="Price alerts"
+        tip="Plays on an open trading page when a price line is crossed. Turning this on plays that sound once."
+        on={loaded ? settings.alerts : null}
+        busy={busy !== null}
+        onRetry={loadFailed ? retry : undefined}
+        onChange={(next) => void change("alerts", next)}
+      />
+    </>
   )
 }

@@ -209,9 +209,9 @@ export function BacktestTradesPanel({
                 {shown("entry") ? head("Entry", "entry") : null}
                 {shown("exit") ? head("Exit", "exit") : null}
                 {shown("amount") ? head("Amount", "amount") : null}
-                {shown("pnl") ? head("P&L", "pnl", true) : null}
+                {shown("pnl") ? head("Made / lost", "pnl", true) : null}
                 {shown("returnPct") ? head("Return", "returnPct", true) : null}
-                {shown("cumPnl") ? head("Cum. P&L", "cumPnl", true) : null}
+                {shown("cumPnl") ? head("Running total", "cumPnl", true) : null}
               </TableRow>
             </TableHeader>
             <TableBody>

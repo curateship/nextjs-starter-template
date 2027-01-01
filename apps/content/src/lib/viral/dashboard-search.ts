@@ -27,6 +27,9 @@ export type ViralDashboardSearch = {
   type?: string
   /** Vault: Board in place of the list. */
   show?: "board"
+  /** The page of the list, and how many rows it has when not the rows per page setting. */
+  page?: number
+  size?: number
 }
 
 const ID = /^[\w-]{1,36}$/

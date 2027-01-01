@@ -21,7 +21,7 @@ const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 60 * 60_000
 
 describe("what a proxy's address record says on its row", () => {
   it("has nothing to say before a test has worked", () => {
-    expect(addressWords({ total: 0, changesToday: 0, currentSince: null }, NOW)).toBe("Not seen yet")
+    expect(addressWords({ total: 0, changesToday: 0, currentSince: null }, NOW)).toBe("Not checked yet")
   })
 
   it("counts the days one address has held", () => {
@@ -51,7 +51,7 @@ describe("what a proxy's address record says on its row", () => {
 
 describe("a proxy's last test in a few words", () => {
   it("reads untested, failed, or the country and speed", () => {
-    expect(proxyTestWords(null)).toBe("Untested")
+    expect(proxyTestWords(null)).toBe("Not checked yet")
     expect(proxyTestWords({ ok: false, error: "refused" })).toBe("Failed")
     expect(proxyTestWords({ ok: true, country: "US", latencyMs: 412 })).toBe("US · 412ms")
   })

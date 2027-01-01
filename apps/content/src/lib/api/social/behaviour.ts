@@ -22,7 +22,7 @@ export type { BehaviourAccount, BehaviourSettings, BehaviourView }
 
 export const getBehaviourErrorMessage = createErrorMessage(
   {
-    "holds an account": "That profile holds an account, so it cannot be the reader. A reader is signed in to nobody.",
+    "holds an account": "That profile holds an account, so it can't be the reader. A reader is signed in to nobody.",
     "different times": "Waking hours have to start and end at different times.",
     "does not exist": "That browser profile has been deleted. Reload the page.",
   },

@@ -1,13 +1,11 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
+import { TriangleAlertIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { BoxRow } from "@/components/trade/setting-rows"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
-  getLiquidationWarningLoadErrorMessage,
   getLiquidationWarningSaveErrorMessage,
-  loadLiquidationWarningSettings,
   saveLiquidationWarningSettings,
 } from "@/lib/api/trade/liquidation-warning-settings"
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
@@ -32,70 +30,43 @@ function readBox(
     : undefined
 }
 
-export function LiquidationWarningSettings({
-  initialValue,
+/** What the row says: "$50 or 5 of 100", or Off with both boxes blank. */
+function warningWords({ usd, pct }: LiquidationWarning) {
+  const words = [
+    usd === null ? null : `$${usd.toLocaleString("en-US")}`,
+    pct === null ? null : `${pct.toLocaleString("en-US")} of 100`,
+  ].filter((part) => part !== null)
+  return words.length ? words.join(" or ") : "Off"
+}
+
+/** The account's own liquidation warning, two distances in the small box its row drops. */
+export function LiquidationWarningRow({
+  saved,
+  onSaved,
 }: {
-  initialValue?: LiquidationWarning
+  saved: LiquidationWarning
+  onSaved: (warning: LiquidationWarning) => void
 }) {
-  const [read, setRead] = React.useState<LiquidationWarning>()
-  const saved = initialValue ?? read
-  const [loadFailed, setLoadFailed] = React.useState(false)
-
-  const load = React.useCallback(() => {
-    void loadLiquidationWarningSettings()
-      .then(setRead)
-      .catch((error) => {
-        setLoadFailed(true)
-        showErrorToast(getLiquidationWarningLoadErrorMessage(error))
-      })
-  }, [])
-
-  const missing = saved === undefined
-  React.useEffect(() => {
-    if (missing) load()
-  }, [missing, load])
-
-  if (saved === undefined) {
-    return (
-      <div className="flex items-center justify-between gap-3 border-t p-4">
-        <p className="text-sm text-muted-foreground">
-          {loadFailed
-            ? "The liquidation warning could not be loaded."
-            : "Reading the liquidation warning"}
-        </p>
-        {loadFailed ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setLoadFailed(false)
-              load()
-            }}
-          >
-            Try again
-          </Button>
-        ) : null}
-      </div>
-    )
-  }
-
   return (
-    <div className="grid gap-4 border-t p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-      <div>
-        <h3 className="font-medium">Warn before liquidation</h3>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          These are the fallback distances for wallets with blank warning
-          fields. Send one notice when a worked position crosses either
-          distance. Leave both blank to switch off the account default.
-        </p>
-      </div>
-      <WarningDistances saved={saved} />
-    </div>
+    <BoxRow
+      icon={<TriangleAlertIcon />}
+      label="Liquidation warning"
+      value={warningWords(saved)}
+      empty={saved.usd === null && saved.pct === null}
+      tip="Sends one notice when a worked position crosses either distance. Used for every wallet whose own warning fields are blank. Leave both blank to switch it off."
+    >
+      <WarningDistances saved={saved} onSaved={onSaved} />
+    </BoxRow>
   )
 }
 
-function WarningDistances({ saved }: { saved: LiquidationWarning }) {
-  const router = useRouter()
+function WarningDistances({
+  saved,
+  onSaved,
+}: {
+  saved: LiquidationWarning
+  onSaved: (warning: LiquidationWarning) => void
+}) {
   // What has been typed in each box. One that is missing shows what the
   // account holds.
   const [typed, setTyped] = React.useState<Partial<Record<Box, string>>>({})
@@ -124,9 +95,7 @@ function WarningDistances({ saved }: { saved: LiquidationWarning }) {
           return false
         await saveLiquidationWarningSettings(warning)
         account.current = warning
-        // Settings keeps what this page last read, so coming back must not show
-        // the old distance.
-        void router.invalidate()
+        onSaved(warning)
       },
       describeError: getLiquidationWarningSaveErrorMessage,
     }
@@ -168,7 +137,7 @@ function WarningDistances({ saved }: { saved: LiquidationWarning }) {
   }
 
   return (
-    <fieldset className="flex flex-wrap items-end gap-2">
+    <fieldset className="grid grid-cols-2 items-end gap-2">
       <legend className="sr-only">Liquidation warning distances</legend>
       <div className="grid gap-1">
         <Label htmlFor="liquidation-warning-usd">Dollars away</Label>
@@ -176,13 +145,13 @@ function WarningDistances({ saved }: { saved: LiquidationWarning }) {
           <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
             $
           </span>
-          <Input className="w-32 pl-7" {...boxProps("usd")} />
+          <Input className="pl-7" {...boxProps("usd")} />
         </div>
       </div>
       <div className="grid gap-1">
         <Label htmlFor="liquidation-warning-pct">Out of 100 away</Label>
         <div className="relative">
-          <Input className="w-36 pr-12" {...boxProps("pct")} />
+          <Input className="pr-12" {...boxProps("pct")} />
           <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
             /100
           </span>

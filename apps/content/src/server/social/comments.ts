@@ -246,7 +246,7 @@ export async function queueCommentChange(
         : paused === "brake"
           ? brakeWords(account.platform)
           : paused === "network"
-          ? `${handle}'s network is paused on its project. Resume it in the project's left column first.`
+          ? `${handle}'s network is paused on its project. Resume it in the project's ⋮, under Networks, first.`
           : `${handle}'s project is paused. Resume the project first.`
     )
   }

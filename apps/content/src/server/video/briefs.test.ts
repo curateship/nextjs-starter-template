@@ -136,7 +136,7 @@ function script(seconds: number[]): BriefScript {
     hook: "Your bread is not drying out.",
     scenes: seconds.map((each, index) => ({
       words: `Scene ${index + 1} words.`,
-      picture: `Scene ${index + 1} picture`,
+      picture: `Scene ${index + 1} image`,
       seconds: each,
     })),
   }
@@ -395,7 +395,7 @@ describe("making it", () => {
     expect((await savedTimeline(video.id)).version).toBe(before.version)
   })
 
-  it("makes a scene's picture again from its direction, with no actor", async () => {
+  it("makes a scene's image again from its direction, with no actor", async () => {
     const { video, brief } = await writtenBrief([45])
     await startBrief(user.id, { briefId: brief.id, scenes: brief.scenes, playheadMs: 0 })
     await briefTick()

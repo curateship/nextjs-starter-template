@@ -103,7 +103,8 @@ All of them are in `src/components/shared/`.
   - The panel opening narrows the middle, so the second click of a double
     click can land on another row or card. A list that takes a double click
     remembers what the first click landed on (`TaskRenameArea` in Project,
-    `EnterOnDoubleClick` and `EnterCardsOnDoubleClick` in Content).
+    `EnterOnDoubleClick` in `shared/three-panel/`, which `RecordsList` uses for
+    `onEnter`).
 - **One frame for a dashboard of sections.** The Admin dashboard and the CRM
   each keep one `ThreePanels` while their section changes; a section draws
   its middle in place, its record into a spot in the right panel through a

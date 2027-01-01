@@ -1,4 +1,5 @@
 import * as React from "react"
+import { CharsOf } from "@/components/content-app/chars-of"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { CheckIcon, ClockIcon, CopyIcon, LayoutTemplateIcon, SparklesIcon } from "lucide-react"
 
@@ -281,9 +282,7 @@ function DescriptionLayout({
             onBlur={onLeave}
           />
           <p className={cn("px-4 pb-2.5 text-right text-xs tabular-nums", count.over ? "font-medium text-destructive" : "text-muted-foreground")}>
-            {count.over
-              ? descriptionCountWords(count)
-              : `${count.characters.toLocaleString("en-US")} / ${count.max.toLocaleString("en-US")}`}
+            {count.over ? descriptionCountWords(count) : <CharsOf used={count.characters} max={count.max} />}
           </p>
         </div>
         {problems.length ? <TimestampProblems problems={problems} onSeek={(ms) => clock.seek(ms)} /> : null}

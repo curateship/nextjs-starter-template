@@ -21,10 +21,12 @@ vi.mock("@/lib/api/trade/market-settings", () => ({
 vi.mock("@/lib/toast/error-toast", () => ({
   dismissErrorToast: vi.fn(),
   showErrorToast: vi.fn(),
+  useErrorToast: vi.fn(),
 }))
 
-import MarketSettings from "@/components/trade/market-settings"
-import { TradeSettingsProvider } from "@/components/trade/trade-settings-bootstrap"
+import { MinimumVolumeRow } from "@/components/trade/market-settings"
+import { settingRow } from "@/components/trade/setting-rows-for-tests"
+import { MinimumVolume } from "@/components/trade/minimum-volume"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   loadMarketSettings,
@@ -52,22 +54,32 @@ afterEach(async () => {
 })
 
 describe("market settings", () => {
-  it("draws the route value without a loading request", async () => {
-    await act(async () => {
+  it("reads the number on its row, offers another go when it can't, and says the new one once saved", async () => {
+    vi.mocked(loadMarketSettings)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ minimumVolumeUsd: 1_000_000 })
+    await act(async () =>
       root.render(
         <TooltipProvider>
-          <TradeSettingsProvider value={{ minimumMarketVolumeUsd: 1_000_000 }}>
-            <MarketSettings />
-          </TradeSettingsProvider>
+          <MinimumVolumeRow />
         </TooltipProvider>
       )
+    )
+    const row = () => settingRow("Minimum volume")
+    expect(row().getAttribute("aria-label")).toBe("Minimum volume, Try again")
+    await act(async () => row().click())
+    expect(row().getAttribute("aria-label")).toBe("Minimum volume, $1.00m")
+    await act(async () => row().click())
+    const typed = document.querySelector<HTMLInputElement>("#minimum-market-volume")!
+    expect(typed.value).toBe("1000000")
+    vi.mocked(saveMarketSettings).mockResolvedValue({ minimumVolumeUsd: 0 })
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(typed, "0")
+      typed.dispatchEvent(new InputEvent("input", { bubbles: true }))
     })
-
-    expect(
-      host.querySelector<HTMLInputElement>("#minimum-market-volume")?.value
-    ).toBe("1000000")
-    expect(host.textContent).not.toContain("Loading market settings")
-    expect(loadMarketSettings).not.toHaveBeenCalled()
+    await act(async () => typed.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    expect(saveMarketSettings).toHaveBeenCalledExactlyOnceWith(0)
+    expect(row().getAttribute("aria-label")).toBe("Minimum volume, None")
   })
 
   const box = () =>
@@ -76,9 +88,7 @@ describe("market settings", () => {
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <TradeSettingsProvider value={{ minimumMarketVolumeUsd }}>
-            <MarketSettings />
-          </TradeSettingsProvider>
+          <MinimumVolume saved={minimumMarketVolumeUsd} />
         </TooltipProvider>
       )
     )

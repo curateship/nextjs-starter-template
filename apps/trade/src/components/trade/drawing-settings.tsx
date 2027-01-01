@@ -1,18 +1,9 @@
 import * as React from "react"
 import { Trash2Icon } from "lucide-react"
 
-import { useTradePageTitle } from "@/app/page-title"
+import { DropdownView, QuestionView } from "@/components/shared/dropdown-view"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardGroup,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import {
@@ -23,6 +14,7 @@ import {
 } from "@/lib/api/trade/drawings"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import type { ClearableCounts, ClearableKind } from "@/lib/trade/drawings"
+import { drawingsCleared } from "@/lib/trade/drawings-cleared"
 
 const KINDS: ClearableKind[] = ["trendlines", "fibs", "alerts"]
 
@@ -61,21 +53,12 @@ function clearable(counts: ClearableCounts, kind: ClearableKind) {
 }
 
 /**
- * The Drawings tab: tick trendlines, fibs and price alerts, and clear the
- * ticked ones from every market at once. The chart's own bin clears one
- * market; this is for starting the whole account over. Levels always stay,
+ * Drawings, in Trade's left ⋮: tick trendlines, fibs and price alerts, and
+ * clear the ticked ones from every market at once. The chart's own bin clears
+ * one market; this is for starting the whole account over. Levels always stay,
  * and so does any trendline a running grid uses as its stop.
  */
-export default function DrawingSettings() {
-  useTradePageTitle("Settings")
-  return (
-    <CardGroup>
-      <ClearDrawingsCard />
-    </CardGroup>
-  )
-}
-
-function ClearDrawingsCard() {
+export function DrawingsView({ onLeave }: { onLeave: () => void }) {
   const mounted = React.useRef(false)
   const [counts, setCounts] = React.useState<ClearableCounts | null>(null)
   const [loadFailed, setLoadFailed] = React.useState(false)
@@ -134,6 +117,7 @@ function ClearDrawingsCard() {
     setBusy(true)
     try {
       const answer = await clearChosenDrawings(ticked)
+      drawingsCleared()
       // Only what was kept back is said; what went is gone from the chart.
       if (answer.kept > 0) {
         showErrorToast(`Kept ${amount("trendlines", answer.kept)} that running grids use as their stop.`)
@@ -153,87 +137,9 @@ function ClearDrawingsCard() {
         .map((kind) => amount(kind, clearable(counts, kind)))
     : []
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Clear drawings</CardTitle>
-        <CardDescription>
-          Tick what to delete from every market at once. Levels always stay,
-          and so does any trendline a running grid uses as its stop.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {counts === null ? (
-          <div className="flex items-center justify-between gap-3">
-            {loadFailed ? (
-              <p className="text-sm text-muted-foreground">
-                Your drawings could not be counted.
-              </p>
-            ) : (
-              <LoadingRow label="Counting your drawings" />
-            )}
-            {loadFailed ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setLoadFailed(false)
-                  load()
-                }}
-              >
-                Try again
-              </Button>
-            ) : null}
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            {KINDS.map((kind) => {
-              const id = `clear-${kind}`
-              const { total, markets: on } = counts[kind]
-              return (
-                <div key={kind} className="flex items-start gap-2">
-                  <Checkbox
-                    id={id}
-                    checked={ticked[kind]}
-                    disabled={busy}
-                    className="mt-0.5"
-                    onCheckedChange={(checked) =>
-                      setTicked((now) => ({ ...now, [kind]: checked === true }))
-                    }
-                  />
-                  <div className="grid min-w-0 gap-1">
-                    <Label htmlFor={id}>{LABELS[kind]}</Label>
-                    <span className="text-sm text-muted-foreground">
-                      {total === 0
-                        ? "None on any market."
-                        : `${total} on ${markets(on)}.`}
-                      {kind === "trendlines" && counts.held > 0
-                        ? ` ${counts.held} of them ${counts.held === 1 ? "is a grid's stop and stays" : "are grids' stops and stay"}.`
-                        : ""}
-                      {kind === "trendlines"
-                        ? " Their line alerts go with them."
-                        : kind === "alerts"
-                          ? " Only alerts still waiting go. Fired history stays."
-                          : ""}
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-            <div>
-              <Button type="button" variant="destructive" onClick={ask}>
-                <Trash2Icon aria-hidden="true" />
-                Clear selected
-              </Button>
-            </div>
-          </div>
-        )}
-      </CardContent>
-
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        loading={busy}
+  if (confirming) {
+    return (
+      <QuestionView
         title="Clear these from every market?"
         description={[
           `${joined(goes)} go from every market.`,
@@ -245,8 +151,88 @@ function ClearDrawingsCard() {
           .filter(Boolean)
           .join(" ")}
         confirmLabel="Clear from every market"
+        busy={busy}
+        onLeave={() => setConfirming(false)}
         onConfirm={() => void clear()}
       />
-    </Card>
+    )
+  }
+
+  return (
+    <DropdownView
+      title="Drawings"
+      onLeave={onLeave}
+      footer={
+        counts ? (
+          <Button type="button" variant="destructive" size="sm" onClick={ask}>
+            <Trash2Icon aria-hidden="true" />
+            Clear selected
+          </Button>
+        ) : undefined
+      }
+    >
+      <p className="text-sm text-muted-foreground">
+        Tick what to delete from every market at once. Levels always stay, and
+        so does any trendline a running grid uses as its stop.
+      </p>
+      {counts === null ? (
+        <div className="flex items-center justify-between gap-3">
+          {loadFailed ? (
+            <p className="text-sm text-muted-foreground">
+              Your drawings could not be counted.
+            </p>
+          ) : (
+            <LoadingRow label="Counting your drawings" />
+          )}
+          {loadFailed ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setLoadFailed(false)
+                load()
+              }}
+            >
+              Try again
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {KINDS.map((kind) => {
+            const id = `clear-${kind}`
+            const { total, markets: on } = counts[kind]
+            return (
+              <div key={kind} className="flex items-start gap-2">
+                <Checkbox
+                  id={id}
+                  checked={ticked[kind]}
+                  className="mt-0.5"
+                  onCheckedChange={(checked) =>
+                    setTicked((now) => ({ ...now, [kind]: checked === true }))
+                  }
+                />
+                <div className="grid min-w-0 gap-1">
+                  <Label htmlFor={id}>{LABELS[kind]}</Label>
+                  <span className="text-sm text-muted-foreground">
+                    {total === 0
+                      ? "None on any market."
+                      : `${total} on ${markets(on)}.`}
+                    {kind === "trendlines" && counts.held > 0
+                      ? ` ${counts.held} of them ${counts.held === 1 ? "is a grid's stop and stays" : "are grids' stops and stay"}.`
+                      : ""}
+                    {kind === "trendlines"
+                      ? " Their line alerts go with them."
+                      : kind === "alerts"
+                        ? " Only alerts still waiting go. Fired history stays."
+                        : ""}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </DropdownView>
   )
 }

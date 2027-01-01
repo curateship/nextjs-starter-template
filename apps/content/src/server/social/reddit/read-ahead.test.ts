@@ -182,7 +182,7 @@ describe("reading the best posts' replies after a search", () => {
     expect(await threadJobs()).toHaveLength(2)
   })
 
-  it("keeps a search that worked when the reads cannot be queued", async () => {
+  it("keeps a search that worked when the reads can't be queued", async () => {
     // No reader picked, so a reader job is refused when it is queued.
     await saveBehaviour(userId, { ...(await readBehaviour(userId, db)), readerProfileId: null }, db)
     searchReddit.mockResolvedValue({ source: "json", url: "", posts: [post("t3_a", 0, true)] })

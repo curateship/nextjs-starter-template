@@ -266,7 +266,7 @@ describe("a video's own settings are checked like a template's", () => {
 })
 
 describe("Brief to video from a template", () => {
-  it("keeps every word of a pasted script, uses its own breaks and notes, and asks only for pictures", async () => {
+  it("keeps every word of a pasted script, uses its own breaks and notes, and asks only for images", async () => {
     const video = await newVideo()
     await templateOnVideo(video.id, { actorId: null })
     writer.answers.push({
@@ -408,7 +408,7 @@ describe("Brief to video from a template", () => {
     expect(writer.prompts).toHaveLength(1)
   })
 
-  it("writes the person's own picture notes into what the AI reads", () => {
+  it("writes the person's own image notes into what the AI reads", () => {
     const prompt = templatePicturesPrompt(
       { name: "Tips", fields: { ...DEFAULT_TEMPLATE_FIELDS, instructions: "Number every tip." } },
       [{ words: "Tip one.", picture: "a ruler" }],

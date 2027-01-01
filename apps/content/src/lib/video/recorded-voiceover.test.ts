@@ -47,7 +47,7 @@ describe("recordingRefusal", () => {
     expect(recordingRefusal(1_000, 5 * 60_000)).toBeNull()
   })
 
-  it("says why one cannot be kept", () => {
+  it("says why one can't be kept", () => {
     expect(recordingRefusal(0, null)).toBe(RECORDING_MISSING_MESSAGE)
     expect(recordingRefusal(1_000, null)).toBe(RECORDING_UNREADABLE_MESSAGE)
     expect(recordingRefusal(44, 0)).toBe(RECORDING_EMPTY_MESSAGE)

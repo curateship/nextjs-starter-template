@@ -2,8 +2,8 @@ import * as React from "react"
 import {
   AudioLinesIcon,
   BookmarkIcon,
-  FunnelIcon,
   ImageIcon,
+  ListFilterIcon,
   Loader2Icon,
   VideoIcon,
 } from "lucide-react"
@@ -241,7 +241,7 @@ export function MediaFilterMenu({
             aria-label={filterSet ? "Filter media, filters set" : "Filter media"}
             className={cn("relative", open && "bg-accent")}
           >
-            <FunnelIcon />
+            <ListFilterIcon />
             {filterSet ? (
               <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-(--acc) ring-2 ring-background" />
             ) : null}

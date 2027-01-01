@@ -5,7 +5,6 @@ import {
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
-  ListChecksIcon,
   ListTodoIcon,
   Loader2Icon,
   LockIcon,
@@ -154,7 +153,6 @@ export function ProjectMenu({
   menuState,
   extraTabs = [],
   actions,
-  select = null,
   jobs = null,
   onSaved,
   onDeleteProject,
@@ -173,9 +171,7 @@ export function ProjectMenu({
   extraTabs?: MySettingsTab[]
   /** The list's own actions, a last tab named for them, such as YouTube's description templates. */
   actions?: ProjectMenuMore["actions"]
-  /** The list's Select, first of General's actions (Tyler, 27 Nov 2026: "Move all the mass select button to here"). */
-  select?: ProjectMenuMore["select"]
-  /** The network's Jobs window, after Select (Tyler, 27 Nov 2026: "Move jobs button here"). */
+  /** The network's Jobs window, first of General's actions (Tyler, 27 Nov 2026: "Move jobs button here"). */
   jobs?: ProjectMenuMore["jobs"]
   onSaved: () => void
   onDeleteProject: () => void
@@ -211,22 +207,12 @@ export function ProjectMenu({
     action()
   }
   const addable = NETWORKS.filter((network) => !project.networks.includes(network))
-  // The list's Select: ticks its rows for the "N selected" menu in its header, and hides them again.
-  // Then the network's Jobs window, with how many run or wait.
-  const selectRow = (
-    <>
-      {select ? (
-        <MenuAction icon={<ListChecksIcon className="size-4" />} onClick={then(select.onToggle)}>
-          {select.on ? "Hide select" : "Select"}
-        </MenuAction>
-      ) : null}
-      {jobs ? (
-        <MenuAction icon={<ListTodoIcon className="size-4" />} onClick={then(jobs.onOpen)}>
-          {jobs.waiting ? `Jobs · ${jobs.waiting}` : "Jobs"}
-        </MenuAction>
-      ) : null}
-    </>
-  )
+  // The network's Jobs window, with how many run or wait.
+  const jobsRow = jobs ? (
+    <MenuAction icon={<ListTodoIcon className="size-4" />} onClick={then(jobs.onOpen)}>
+      {jobs.waiting ? `Jobs · ${jobs.waiting}` : "Jobs"}
+    </MenuAction>
+  ) : null
 
   return (
     <NewProjectPopover
@@ -281,7 +267,6 @@ export function ProjectMenu({
                   </div>
                 </PickRow>
               </PickGroup>
-              {select ? <RecordMenuActions>{selectRow}</RecordMenuActions> : null}
             </RecordMenuBody>
           ) : (
             <RecordMenuBody>
@@ -320,7 +305,7 @@ export function ProjectMenu({
                 </PickRow>
               </PickGroup>
               <RecordMenuActions>
-                {selectRow}
+                {jobsRow}
                 <MenuAction
                   icon={project.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
                   disabled={busy !== null}

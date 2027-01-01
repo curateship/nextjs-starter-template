@@ -44,7 +44,7 @@ column fills the middle and right columns with X's panels. It came from
   people answer your posts) and Communities. The block's lists have in the middle one
   header, as Reddit's, holding five tabs (To look at, Replied,
   Skipped, Today and Sent (`replies`, the replies the accounts sent)), the
-  search box, the keywords dropdown, the amber jobs warning and More with Jobs,
+  search box, Filter's keywords, the amber jobs warning and More with Jobs,
   then the notices. The tab
   is in the address as `?tab=` (none is To look at on Commenting, Posts on
   Posts), Sent's Failed list as `?list=failed`, and whatever is open in

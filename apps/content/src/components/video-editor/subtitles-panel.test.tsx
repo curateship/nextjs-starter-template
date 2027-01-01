@@ -305,7 +305,7 @@ describe("following playback", () => {
 })
 
 describe("the CC button on the player", () => {
-  it("shows the line under the playhead over the picture, and is remembered for the person", async () => {
+  it("shows the line under the playhead over the image, and is remembered for the person", async () => {
     const { clock } = await mount([{ id: "a", startMs: 1_000, endMs: 3_000, text: "Hello there" }])
     const overlay = () => document.querySelector("[data-subtitle-overlay]")
     await act(async () => clock.seek(1_500))

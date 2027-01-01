@@ -47,7 +47,7 @@ describe("a carousel's slideshow", () => {
       const slides = []
       for (const [index, color] of ["red", "blue"].entries()) {
         const file = path.join(dir, `s${index}.png`)
-        await runFfmpeg(["-f", "lavfi", "-i", `color=c=${color}:s=1080x1350`, "-frames:v", "1", file], "no picture")
+        await runFfmpeg(["-f", "lavfi", "-i", `color=c=${color}:s=1080x1350`, "-frames:v", "1", file], "no image")
         slides.push({ file, video: false })
       }
       const out = path.join(dir, "out.mp4")

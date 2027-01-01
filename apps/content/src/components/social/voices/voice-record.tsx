@@ -1,47 +1,39 @@
 import * as React from "react"
-import { Loader2Icon, MessageSquareQuoteIcon, SparklesIcon, Trash2Icon } from "lucide-react"
+import { AudioLinesIcon, BanIcon, ClockIcon, Loader2Icon, MessageSquareQuoteIcon, SparklesIcon, TypeIcon, UsersIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import {
-  getVoiceErrorMessage,
-  loadTryPosts,
-  saveVoice,
-  tryVoiceOn,
-  type VoiceView,
-} from "@/lib/api/social/voices"
+import { getVoiceErrorMessage, loadTryPosts, saveVoice, tryVoiceOn, type VoiceView } from "@/lib/api/social/voices"
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
-import { voiceUsersWords } from "@/lib/social/wording"
+import { voiceUsersList } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { MenuAction } from "@/components/shared/folding-menu"
-import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 type Words = { name: string; voice: string; commentRules: string }
 
 /**
- * One voice on the Projects dashboard's right panel (Tyler, 12 Nov 2026):
- * who uses it, its name, how it sounds and the lines it must not cross,
- * each saving itself 700ms after the last letter, then Try it. What you make
- * is the project's description. Saving changes every account using it,
- * which is why who uses it is said first. Delete is in the ⋮.
+ * One voice on the right panel (Tyler, 12 Nov 2026): its name, how it sounds,
+ * the lines it must not cross and who uses it, each line saving itself 700ms
+ * after the last letter, then Try it. What you make is the project's
+ * description. Saving changes every account using it. Delete is in the footer.
  */
 export function VoiceRecord({
   voice,
+  actions,
   onSaved,
-  onDelete,
 }: {
   voice: VoiceView
+  actions: RecordAction[]
   /** The list behind reads again, so its name and first line follow. */
   onSaved: () => void
-  onDelete: () => void
 }) {
-  const [menuOpen, setMenuOpen] = React.useState(false)
   const draft = useAutoSave<Words>(
     { name: voice.name, voice: voice.voice, commentRules: voice.commentRules },
     {
@@ -53,97 +45,63 @@ export function VoiceRecord({
       blockedReason: (words) => (words.name.trim() ? null : "Give the voice a name first."),
     }
   )
-  const set = (key: keyof Words) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const next = event.target.value
-    draft.change((current) => ({ ...current, [key]: next }))
-  }
-  const flush = () => void draft.saveNow()
+  const set = (key: keyof Words) => (next: string) => draft.change((current) => ({ ...current, [key]: next }))
 
   return (
     <RecordFrame
       avatar={<MessageSquareQuoteIcon aria-hidden />}
       title={draft.value.name.trim() || "Untitled voice"}
-      line={voiceUsersWords(voice.usedBy)}
       hideLabel="Hide the voice"
-      actions={
-        <TabbedMenu
-          label="Voice menu"
-          align="end"
-          width="20.4rem"
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          tabs={[
-            {
-              value: "general",
-              label: "General",
-              content: (
-                <RecordMenuBody>
-                  <RecordMenuActions>
-                    <MenuAction
-                      destructive
-                      icon={<Trash2Icon className="size-4" />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onDelete()
-                      }}
-                    >
-                      Delete
-                    </MenuAction>
-                  </RecordMenuActions>
-                </RecordMenuBody>
-              ),
-            },
-          ]}
-        />
-      }
       body={
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-3.75">
-          <div className="grid gap-2">
-            <Label htmlFor="voice-name">Name</Label>
-            <Input
-              id="voice-name"
-              value={draft.value.name}
-              placeholder="Main voice"
-              aria-invalid={!draft.value.name.trim() || undefined}
-              onChange={set("name")}
-              onBlur={flush}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") flush()
-              }}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="voice-words">How it sounds</Label>
-            <Textarea
-              id="voice-words"
-              rows={1}
-              value={draft.value.voice}
-              placeholder="Plain and direct. I have run a small agency for six years, so I answer from experience rather than theory."
-              onChange={set("voice")}
-              onBlur={flush}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="voice-rules">Lines the AI must not cross</Label>
-            <Textarea
-              id="voice-rules"
-              rows={1}
-              value={draft.value.commentRules}
-              placeholder="Never pretend to be a customer. Never claim a number I have not given you."
-              onChange={set("commentRules")}
-              onBlur={flush}
-            />
-          </div>
+        <>
+          <RecordDetails storageId="content-voice-details">
+            <PropertyRows>
+              <PropertyTextRow
+                icon={<TypeIcon />}
+                label="Name"
+                value={draft.value.name}
+                tone={draft.value.name.trim() ? "plain" : "missing"}
+                placeholder="Main voice"
+                onType={set("name")}
+              />
+              <PropertyTextRow
+                icon={<AudioLinesIcon />}
+                label="How it sounds"
+                value={draft.value.voice}
+                multiline
+                placeholder="Plain and direct. I have run a small agency for six years, so I answer from experience rather than theory."
+                onType={set("voice")}
+              />
+              <PropertyTextRow
+                icon={<BanIcon />}
+                label="Never say"
+                name="Lines the AI must not cross"
+                value={draft.value.commentRules}
+                multiline
+                placeholder="Never pretend to be a customer. Never claim a number I have not given you."
+                onType={set("commentRules")}
+              />
+              <PropertyFact
+                icon={<UsersIcon />}
+                label="Used by"
+                value={voice.usedBy.length ? voiceUsersList(voice.usedBy) : "None"}
+                tone={voice.usedBy.length ? "plain" : "empty"}
+                tip="A change here changes how every one of them drafts."
+              />
+              <PropertyFact icon={<ClockIcon />} label="Last edited" value={<PropertyDate value={voice.updatedAt} time />} />
+            </PropertyRows>
+          </RecordDetails>
           <TryVoice voice={voice} words={draft.value} />
-        </div>
+        </>
       }
+      footer={<RecordFooter kind="content-voice" defaults={["delete"]} label="More for this voice" actions={actions} />}
     />
   )
 }
 
 /**
  * Two drafts in this voice for a real post already found, so a voice is
- * tuned in a minute: change its words above, try again, compare. Uses the
+ * tuned in a minute: change its words in Details, try again, compare. Uses the
  * words on screen even before they are saved. Nothing is stored or sent.
  */
 function TryVoice({ voice, words }: { voice: VoiceView; words: Words }) {
@@ -170,8 +128,8 @@ function TryVoice({ voice, words }: { voice: VoiceView; words: Words }) {
   }, [])
 
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t pt-4" aria-label="Try it">
-      <h3 className="text-sm font-medium">Try it</h3>
+    <PanelCard icon={<SparklesIcon />} storageId="content-voice-try" title="Try it">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {posts === null ? (
         <LoadingRow label="Reading the newest posts" />
       ) : !posts.length ? (
@@ -228,6 +186,7 @@ function TryVoice({ voice, words }: { voice: VoiceView; words: Words }) {
           ))}
         </>
       )}
-    </section>
+      </div>
+    </PanelCard>
   )
 }

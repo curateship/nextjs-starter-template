@@ -14,7 +14,7 @@ import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import { now, uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
-import { viralProjectKeywords, viralProjectResults, viralProjects } from "@/server/viral/schema"
+import { viralProjectHiddenChannels, viralProjectKeywords, viralProjectResults, viralProjects } from "@/server/viral/schema"
 
 /**
  * IG Research's own projects (`workspace/docs/ig-research.md`; Tyler, 30 Nov
@@ -54,7 +54,7 @@ export async function requireResearchProject(userId: string, projectId: string, 
   return row
 }
 
-/** Every research project, last changed first, with its keywords, finds and last search. */
+/** Every research project, last changed first, with its keywords, finds, last search, settings and hidden creators. */
 export async function listResearchProjects(userId: string, db: CustomShellDb = defaultDb): Promise<ResearchRow[]> {
   const rows = await db
     .select({ project: viralProjects, contentName: promoProjects.name })
@@ -64,7 +64,7 @@ export async function listResearchProjects(userId: string, db: CustomShellDb = d
     .orderBy(desc(viralProjects.updatedAt))
   if (!rows.length) return []
   const ids = rows.map((row) => row.project.id)
-  const [keywords, finds] = await Promise.all([
+  const [keywords, finds, hidden] = await Promise.all([
     db
       .select({
         projectId: viralProjectKeywords.projectId,
@@ -84,6 +84,14 @@ export async function listResearchProjects(userId: string, db: CustomShellDb = d
       .from(viralProjectResults)
       .where(inArray(viralProjectResults.projectId, ids))
       .groupBy(viralProjectResults.projectId),
+    db
+      .select({
+        projectId: viralProjectHiddenChannels.projectId,
+        channelId: viralProjectHiddenChannels.channelId,
+        channelName: viralProjectHiddenChannels.channelName,
+      })
+      .from(viralProjectHiddenChannels)
+      .where(and(inArray(viralProjectHiddenChannels.projectId, ids), eq(viralProjectHiddenChannels.platform, "instagram"))),
   ])
   const keywordsOf = new Map(keywords.map((row) => [row.projectId, row]))
   const findsOf = new Map(finds.map((row) => [row.projectId, row]))
@@ -105,6 +113,14 @@ export async function listResearchProjects(userId: string, db: CustomShellDb = d
       coverUrl: project.coverUrl,
       updatedAt: project.updatedAt.toISOString(),
       pinned: project.pinnedAt !== null,
+      topic: project.topic,
+      days: project.days as ViralDays,
+      minViews: project.minViews,
+      minScore: project.minScore,
+      spendLimitCents: project.spendLimitCents,
+      hidden: hidden
+        .filter((channel) => channel.projectId === project.id)
+        .map(({ channelId, channelName }) => ({ platform: "instagram" as const, channelId, channelName })),
     }
   })
 }

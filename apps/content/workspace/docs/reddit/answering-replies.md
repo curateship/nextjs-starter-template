@@ -7,11 +7,11 @@ the top of a thread instead of folded away.
 
 ## Where it is
 
-The reply arrow on each row of the [Sent tab](sent-comments.md) opens
-the comment's Replies window. Under the row's reply count, "2 to answer" says
+Clicking a comment on the [Sent tab](sent-comments.md) opens it on the right, with its
+replies. Under the row's reply count, "2 to answer" says
 how many replies directly under it have no answer from the app yet.
 
-The window shows your comment, then each reply directly under it: who wrote it,
+The panel shows your comment, then each reply directly under it: who wrote it,
 its upvotes, when, what it says, and a link to open it on Reddit. Under each
 reply is one of four things:
 
@@ -110,7 +110,7 @@ showing as Working on the
 [the Projects dashboard's Accounts](accounts-dashboard.md).
 
 Answers are not rows of their own on the Sent tab. They show under the
-reply they answer, in the Replies window. For the same reason they are never
+reply they answer, on the comment's right panel. For the same reason they are never
 used as voice examples: there would be no switch to turn one off.
 
 Migration `drizzle/0207_promo_reply_to_a_reply.sql` adds the columns.
@@ -126,9 +126,9 @@ Migration `drizzle/0207_promo_reply_to_a_reply.sql` adds the columns.
 ## Where the code is
 
 - `src/server/social/replies.ts`: which replies can be answered, queueing and
-  cancelling, and what the window shows.
+  cancelling, and what the panel shows.
 - `src/server/social/reddit/post-reply.ts`: sending one, run by the browser
   program for a `reply` job.
 - `src/server/social/drafts.ts`: `draftReplies`, and the prompt's
   `answering` block.
-- `src/components/social/comments/comment-replies-dialog.tsx`: the window.
+- `src/components/social/comments/comment-replies.tsx`: the replies on the panel.

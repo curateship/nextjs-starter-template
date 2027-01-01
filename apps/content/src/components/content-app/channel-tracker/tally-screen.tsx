@@ -1,118 +1,71 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
-  ArrowLeftIcon,
   ArrowDownAZIcon,
   CalendarIcon,
-  ChartColumnIcon,
   CircleDollarSignIcon,
   ClockIcon,
-  ExternalLinkIcon,
   EyeIcon,
   FilmIcon,
-  FolderOpenIcon,
   HistoryIcon,
   ListVideoIcon,
   Loader2Icon,
+  type LucideIcon,
   RadioIcon,
   SaveIcon,
   SmartphoneIcon,
   ThumbsUpIcon,
-  Trash2Icon,
   TrendingUpIcon,
-  type LucideIcon,
-  TvIcon,
 } from "lucide-react"
 
-import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
-import { pinnedFirst } from "@/lib/content-app/pinned-first"
-import type { CrmFrame } from "@/components/crm/crm-frame"
-import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
-import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
-import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
-import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
-import { ProjectTabs } from "@/components/content-app/project-tabs"
-import { ChannelAvatar } from "@/components/content-app/channel-tracker/tally-parts"
-import {
-  MONTH_MEASURE_LABELS,
-  MONTH_MEASURES,
-  ChannelSummary,
-  notReadLine,
-  MonthsPane,
-  RunsPane,
-  VideosPane,
-  type MonthMeasure,
-} from "@/components/content-app/channel-tracker/tally-panes"
-import { VideoRecord } from "@/components/content-app/channel-tracker/video-record"
-import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { MenuAction } from "@/components/shared/folding-menu"
-import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
-import { PanelCard } from "@/components/shared/panel-card"
-import { PanelReopenButton } from "@/components/shared/three-panels"
+import { ChannelRecord, channelLink, firstRead } from "@/components/content-app/channel-tracker/channel-record"
+import { BackToList } from "@/components/content-app/channel-tracker/project-heading"
 import { RunAgainMenu } from "@/components/content-app/channel-tracker/run-again-menu"
+import { MONTH_MEASURE_LABELS, MONTH_MEASURES, type MonthMeasure, MonthsPane, notReadLine, RunsPane } from "@/components/content-app/channel-tracker/tally-panes"
 import { TallyTimeMenu } from "@/components/content-app/channel-tracker/tally-time-menu"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ErrorRow } from "@/components/ui/error-row"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { InlineError } from "@/components/ui/inline-error"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
-import {
-  fileTally,
-  getTrackerErrorMessage,
-  keepTally,
-  loadTallyView,
-  pinVideo,
-  removeTallies,
-  runAgain,
-  saveTallyMoney,
-  saveTallyNotes,
-  type TallyView,
-} from "@/lib/api/content-app/channel-tracker"
+import { COLUMN_ORDER, ORDER_COLUMN, type VideoColumn, videosTable } from "@/components/content-app/channel-tracker/tally-videos"
+import { TrackerWaiting } from "@/components/content-app/channel-tracker/tracker-waiting"
+import { useWatchVideo } from "@/components/content-app/channel-tracker/video-player"
+import { VideoRecord } from "@/components/content-app/channel-tracker/video-record"
+import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
+import { InView } from "@/components/content-app/empty-line"
+import { useLocalList } from "@/components/content-app/local-list"
+import { SectionTabs } from "@/components/content-app/project-tabs"
+import type { CrmFrame } from "@/components/crm/crm-frame"
+import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { useListLayout } from "@/components/shared/three-panel/list-cards"
+import { NoMatches } from "@/components/shared/three-panel/list-parts"
+import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { RecordsList } from "@/components/shared/three-panel/records-list"
+import { getTrackerErrorMessage, keepTally, loadTallyView, pinVideo, removeTallies, runAgain, type TallyView } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
+import { askedName } from "@/lib/content-app/asked-name"
+import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
+import { useRememberedTallyTime } from "@/lib/content-app/channel-tracker/remembered-time"
 import {
-  DEFAULT_WATCHED_OUT_OF_100,
   kindTotals,
-  MONETIZED_WORDS,
   moneyByVideo,
-  monetizedGuess,
-  readCpm,
+  monthRange,
   searchVideos,
   sortVideos,
-  monthRange,
+  type TallyVideo,
   VIDEO_KIND_LABELS,
   VIDEO_KINDS,
   VIDEO_ORDER_LABELS,
   VIDEO_ORDERS,
-  videoOutlierTimes,
-  videosInWindow,
-  type TallyMoneySettings,
   type VideoKind,
   type VideoOrder,
+  videoOutlierTimes,
+  videosInWindow,
 } from "@/lib/content-app/channel-tracker/tally"
-import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
-import {
-  customRange,
-  TALLY_PANE_LABELS,
-  TALLY_PANES,
-  type TallyPane,
-  type ToolSearch,
-} from "@/lib/content-app/channel-tracker/tools-search"
+import { customRange, TALLY_PANE_LABELS, TALLY_PANES, type TallyPane, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import { formatDateTime } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
-import { useRememberedTallyTime } from "@/lib/content-app/channel-tracker/remembered-time"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { formatCount } from "@/lib/viral/creators"
-import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /** Each choice's icon, for the dropdowns that show the icon alone on a phone. */
 const KIND_ICONS: Record<VideoKind, LucideIcon> = { long: FilmIcon, short: SmartphoneIcon, stream: RadioIcon }
@@ -125,11 +78,7 @@ const ORDER_ICONS: Record<VideoOrder, LucideIcon> = {
   outlier: TrendingUpIcon,
   title: ArrowDownAZIcon,
 }
-const PANE_ICONS: Record<TallyPane, LucideIcon> = { videos: ListVideoIcon, months: ChartColumnIcon, runs: HistoryIcon }
 const MEASURE_ICONS: Record<MonthMeasure, LucideIcon> = { videos: ListVideoIcon, views: EyeIcon, money: CircleDollarSignIcon }
-
-/** How long after the last letter a money box saves. */
-const SAVE_DELAY_MS = 700
 
 /** How often an open tally asks again while the worker reads it without a key: the quick read, then its newest videos one by one. */
 const READING_CHECK_MS = 3_000
@@ -139,72 +88,21 @@ const EXACT_CHECK_MS = 15_000
  * One tally open in the middle (`workspace/docs/tools.md`): the channel's
  * long videos, Shorts and live streams, read from YouTube.
  *
- * - **The header:** the arrow back to the saved list, the channel's name,
- *   Videos, Months and Runs as tabs, then the time dropdown (Part 7, All time
- *   first), each tab's own dropdowns, then one primary button, Save while the
- *   tally is not kept yet and Run again once it is (Tyler, 29 Nov 2026: "the
- *   run again button should be a primary button outside of dropdown"), which
- *   opens its two choices, Get new videos and Refresh everything
- *   (`RunAgainMenu`), and
- *   the ⋮ last: Money (the two CPMs and the share watched), Project, Open on
- *   YouTube and Delete.
- * - **The right panel:** the channel and its summary, or the video picked,
- *   with an arrow back to the channel. No video opens on its own, so a tally
- *   opens on its summary.
+ * - **The header:** the arrow back to the saved list, Videos, Months and Runs
+ *   as tabs, the time dropdown (Part 7, All time first), each tab's own
+ *   dropdowns, then one primary button, Save while the tally is not kept yet
+ *   and Run again once it is (Tyler, 29 Nov 2026: "the run again button should
+ *   be a primary button outside of dropdown").
+ * - **The right panel:** the channel, whose project and CPMs change there and
+ *   whose footer holds Open on YouTube and Delete, or the video picked, with an
+ *   arrow back to the channel. No video opens on its own, so a tally opens on
+ *   its channel.
  */
 export function TallyScreen({ id, search, projects, frame }: { id: string; search: ToolSearch; projects: ProjectRow[]; frame: CrmFrame }) {
   const read = useLoad(() => loadTallyView(id), getTrackerErrorMessage, { keys: [id] })
   const tally = read.data?.id === id ? read.data : null
-  if (!tally) {
-    return frame({
-      ids: [],
-      middle: (
-        <>
-          <ListHeader tabs={<BackToList search={search} />} search={null} massSelect={null} menuLabel="More for this tally" />
-          {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Opening the tally" />}
-        </>
-      ),
-      right: { label: "Channel", showLabel: "Show the channel", content: <EmptyRecord title="Channel" icon={null} line="" loading hideLabel="Hide the channel" /> },
-    })
-  }
+  if (!tally) return <TrackerWaiting frame={frame} noun="channel" tabs={<BackToList search={search} />} error={read.error} onRetry={read.retry} words="Opening the tally" />
   return <OpenTally tally={tally} setTally={(next) => read.setData((now) => (typeof next === "function" ? now && next(now) : next))} search={search} projects={projects} frame={frame} />
-}
-
-/**
- * The way back, then a title when there is one. A tally has none: the right panel names the channel (Misc 3,
- * 29 Nov 2026: "Remove the title"). The way back is the tracker's Projects table, or with `project` the project's
- * tallies (Tyler, 2 Dec 2026: "a project table instead of all the channels", then of IG Account Tracker, "do the
- * same feature"). `open` is the row picked on arrival: the tally just left, or the project.
- */
-export function BackToList({
-  search,
-  title,
-  open,
-  project,
-}: {
-  search: ToolSearch
-  title?: string
-  open?: string
-  /** The project whose channels Back opens: its id, or `NO_PROJECT`, and its name. */
-  project?: { id: string; name: string }
-}) {
-  const navigate = useNavigate()
-  const label = project ? `Back to ${project.name}` : "Back to projects"
-  const back = { tool: search.tool, ...(project ? { project: project.id } : {}), ...(open ? { open } : {}) }
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      <PanelReopenButton side="left" label="Show the Projects page" />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button type="button" variant="ghost" size="icon" aria-label={label} onClick={() => void navigate({ to: "/admin/projects", search: back })}>
-            <ArrowLeftIcon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-      {title ? <h2 className="min-w-0 truncate text-[0.891rem] font-medium">{title}</h2> : null}
-    </span>
-  )
 }
 
 function OpenTally({
@@ -226,13 +124,13 @@ function OpenTally({
   const pane: TallyPane = search.pane ?? "videos"
   // The time dropdown's and the kind dropdown's last picks, on any tally, hold until others are (Tyler, 29 Nov 2026:
   // "remember the time dropdown and long/shorts too"); a time or kind in the address, as a pasted link or a month
-  // pressed on Months has, wins. A month pressed is a jump to that month, not a pick, so it is not kept.
+  // clicked on Months has, wins. A month clicked is a jump to that month, not a pick, so it is not kept.
   const [lastTime, setLastTime] = useRememberedTallyTime()
   const [lastKind, setLastKind] = useRememberedChoice<VideoKind>("content-tally-kind", "long", VIDEO_KINDS)
   const addressRange = React.useMemo(() => customRange({ from: search.from, to: search.to }), [search.from, search.to])
   const addressTime = Boolean(addressRange || search.since)
   const since = search.since ?? (!addressTime && "since" in lastTime ? lastTime.since : null)
-  // Custom dates, or a month pressed on Months, in place of the presets.
+  // Custom dates, or a month clicked on Months, in place of the presets.
   const range = addressRange ?? (!addressTime && "range" in lastTime ? lastTime.range : null)
   const timeframe = range ?? since
   const kind: VideoKind = search.kind ?? lastKind
@@ -242,15 +140,15 @@ function OpenTally({
   const order: VideoOrder = search.order ?? lastOrder
   const pickOrder = (next: VideoOrder) => {
     setLastOrder(next)
-    setListSearch({ order: next === "views" ? undefined : next })
+    setListSearch({ order: next === "views" ? undefined : next, page: undefined })
   }
   const q = search.q ?? ""
   // A tally starts on the table, as Research's lists do; the switch still offers the grid.
-  const [layout, setLayout] = useContentLayout("content-tally-layout", "list")
+  const [layout, setLayout] = useListLayout("content-tally-layout", "list")
   const [measure, setMeasure] = useRememberedChoice<MonthMeasure>("content-tally-months-measure", "videos", MONTH_MEASURES)
   const [run, busy] = useAsyncAction(getTrackerErrorMessage)
   const [read, running] = useAsyncAction(getTrackerErrorMessage)
-  const [deleting, setDeleting] = React.useState(false)
+  const watch = useWatchVideo(tally.isSample)
   // A read without a key happens on the worker, so the tally asks again until it is done (Parts 39 and 40).
   const exactGoing = tally.exact !== null && !tally.exact.stopped && tally.exact.done < tally.exact.target
   const checkEvery = tally.reading ? READING_CHECK_MS : exactGoing ? EXACT_CHECK_MS : null
@@ -296,12 +194,21 @@ function OpenTally({
   const listed = React.useMemo(() => pinnedFirst(sorted, (video) => pins.has(video.id)), [sorted, pins])
   const windowTotals = kindTotals(inWindow)
   const openVideo = tally.videos.find((video) => video.id === search.open) ?? null
-  const ids = pane === "videos" ? listed.map((video) => video.id) : []
-  const [pressedId, setPressedId] = React.useState<string>()
-  const openOne = (videoId: string) => {
-    setPressedId(videoId)
-    setListSearch({ open: videoId })
-  }
+
+  const work = useRecordWork({ describeError: getTrackerErrorMessage, refresh: async () => undefined })
+  const { list, shown, pager } = useLocalList({
+    // `one` is what the right panel shows, which the button that brings it back names.
+    noun: { one: openVideo ? "video" : "channel", many: "videos" },
+    rows: pane === "videos" ? listed : [],
+    nameOf: (video) => video.title,
+    search,
+    known: openVideo !== null,
+    filterKey: `${pane}|${kind}|${since ?? ""}|${range ? `${range.from}:${range.to}` : ""}|${q}`,
+    sortKey: order,
+    openFirst: false,
+    work,
+    describeError: getTrackerErrorMessage,
+  })
 
   const save = () =>
     void run(async () => {
@@ -326,121 +233,93 @@ function OpenTally({
       await runAgain(tally.id, { newOnly })
       setTally(await loadTallyView(tally.id))
     })
-  const remove = async () => {
-    const ok = await run(async () => {
-      await removeTallies([tally.id])
-      void navigate({ to: "/admin/projects", search: { tool: search.tool } })
-    })
-    if (ok) setDeleting(false)
-  }
 
-  const paneChoices = (["videos", ...TALLY_PANES] as const).map((each) => ({ value: each, label: TALLY_PANE_LABELS[each] }))
-  const pickPane = (next: TallyPane) =>
-    setListSearch({ pane: next === "months" || next === "runs" ? next : undefined, open: undefined, q: undefined, run: undefined })
+  const table = videosTable({ kind, order, moneyMap, outliers, pins, onPin: pin, onWatch: watch })
+  const notRead = notReadLine(tally)
 
-  const choices = (
-    <HeaderChoice>
-      {/* Each dropdown cuts its words short before anything is pushed past the header's edge, and is its icon
-          alone in a narrow header (`IconChoiceMenu`). */}
-      <span className="flex min-w-0 shrink items-center gap-1">
-        <TallyTimeMenu
-          since={since}
-          range={range}
-          onPick={(choice) => {
-            setLastTime(choice)
-            setListSearch(
-              "range" in choice
-                ? { since: undefined, from: choice.range.from, to: choice.range.to, open: undefined }
-                : { since: choice.since ?? undefined, from: undefined, to: undefined, open: undefined }
-            )
-          }}
-        />
-        {pane === "videos" ? (
-          <>
-            {/* The icon alone in a header under 768px wide, as Content's kind dropdowns are (`list-header.md`). */}
-            <IconChoiceMenu
-              wide
-              label="Which videos"
-              value={kind}
-              choices={VIDEO_KINDS.map((each) => ({ value: each, label: VIDEO_KIND_LABELS[each], icon: KIND_ICONS[each], count: windowTotals[each].videos }))}
-              onPick={(next) => {
-                setLastKind(next as VideoKind)
-                setListSearch({ kind: next === "long" ? undefined : next, open: undefined })
-              }}
-            />
-            {/* Left out under 768px wide: a phone's header has no room for it beside Run again, and the
-                table's Views heading still sorts there. */}
-            <span className="hidden min-w-0 @3xl:flex">
-              <IconChoiceMenu
-                wide
-                label="Sort"
-                value={order}
-                choices={VIDEO_ORDERS.map((each) => ({ value: each, label: VIDEO_ORDER_LABELS[each], icon: ORDER_ICONS[each] }))}
-                onPick={(next) => pickOrder(next as VideoOrder)}
-              />
-            </span>
-          </>
-        ) : null}
-        {/* Months' and Runs' own dropdowns are the icon alone on a phone too, where their words were cut short
-            ("Videos p..."). */}
-        {pane === "months" ? (
-          <IconChoiceMenu
-            label="What the bars count"
-            value={measure}
-            choices={MONTH_MEASURES.map((each) => ({ value: each, label: MONTH_MEASURE_LABELS[each], icon: MEASURE_ICONS[each] }))}
-            onPick={setMeasure}
-          />
-        ) : null}
-        {pane === "runs" && tally.runs.length > 2 ? (
-          <IconChoiceMenu
-            label="Compared with"
-            value={search.run ?? tally.runs[tally.runs.length - 2].id}
-            choices={tally.runs.slice(0, -1).reverse().map((each) => ({ value: each.id, label: formatDateTime(each.ranAt), icon: HistoryIcon }))}
-            onPick={(next) => setListSearch({ run: next })}
-          />
-        ) : null}
-      </span>
-    </HeaderChoice>
-  )
-
-  const middle = (
-    <>
-      <ListHeader
+  return frame({
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
+    middle: (
+      <RecordsList<TallyVideo, VideoColumn>
+        name="content-tally-videos"
+        list={list}
+        rows={shown}
         tabs={
-          // Never narrower than the back arrow and the tabs, so neither is drawn over: the dropdowns after them cut
-          // their words short instead.
-          <span className="flex shrink-0 items-center gap-1 self-stretch">
+          <span className="flex min-w-0 flex-1 items-center gap-1 self-stretch">
             <BackToList search={search} open={tally.saved ? tally.id : undefined} project={tallyProject(tally)} />
-            {/* Tabs from a 1,024px header, the narrowest that holds the arrow, the three tabs and every button
-                with its words whole. Below that the same tabs are a dropdown in their place, as the Commenting
-                block's lists are (`network-panes.tsx`): at 768px the tabs ran under the search icon and over the
-                arrow (polish batch 7, 30 Nov 2026). */}
-            <span className="hidden shrink-0 self-stretch @5xl:flex">
-              <ProjectTabs value={pane} onValueChange={(next) => pickPane(next as TallyPane)} choices={paneChoices} />
-            </span>
-            <span className="flex min-w-0 shrink-0 @5xl:hidden">
-              <IconChoiceMenu wordsAlone label="Which tab" value={pane} onPick={pickPane} choices={paneChoices.map((each) => ({ ...each, icon: PANE_ICONS[each.value] }))} />
-            </span>
+            <SectionTabs
+              label="Which tab"
+              value={pane}
+              onValueChange={(next) =>
+                setListSearch({ pane: next === "months" || next === "runs" ? next : undefined, open: undefined, q: undefined, run: undefined, page: undefined })
+              }
+              choices={(["videos", ...TALLY_PANES] as const).map((each) => ({ value: each, label: TALLY_PANE_LABELS[each] }))}
+            />
           </span>
         }
-        choices={choices}
-        end={<PanelReopenButton side="right" label={openVideo ? "Show the video" : "Show the channel"} />}
-        menuLabel="More for this tally"
-        search={
-          pane === "videos"
-            ? {
-                name: "tally-video-search",
-                label: "Search these videos by title",
-                placeholder: "Search titles",
-                value: q,
-                onChange: (text) => setListSearch({ q: text.trim() ? text : undefined, open: undefined }),
-              }
-            : null
+        notice={tally.saved ? null : "Not saved yet. Save keeps it in the list, and it then runs again every week."}
+        search={pane === "videos" ? { value: q, label: "Search these videos by title" } : null}
+        view={
+          <>
+            <TallyTimeMenu
+              since={since}
+              range={range}
+              onPick={(choice) => {
+                setLastTime(choice)
+                setListSearch(
+                  "range" in choice
+                    ? { since: undefined, from: choice.range.from, to: choice.range.to, open: undefined, page: undefined }
+                    : { since: choice.since ?? undefined, from: undefined, to: undefined, open: undefined, page: undefined }
+                )
+              }}
+            />
+            {pane === "videos" ? (
+              <>
+                <IconChoiceMenu
+                  wide
+                  label="Which videos"
+                  value={kind}
+                  choices={VIDEO_KINDS.map((each) => ({ value: each, label: VIDEO_KIND_LABELS[each], icon: KIND_ICONS[each], count: windowTotals[each].videos }))}
+                  onPick={(next) => {
+                    setLastKind(next)
+                    setListSearch({ kind: next === "long" ? undefined : next, open: undefined, page: undefined })
+                  }}
+                />
+                {/* Left out under 768px wide: a phone's header has no room for it beside Run again, and the
+                    table's headings still sort there. */}
+                <span className="hidden min-w-0 @3xl:flex">
+                  <IconChoiceMenu
+                    wide
+                    label="Sort"
+                    value={order}
+                    choices={VIDEO_ORDERS.map((each) => ({ value: each, label: VIDEO_ORDER_LABELS[each], icon: ORDER_ICONS[each] }))}
+                    onPick={pickOrder}
+                  />
+                </span>
+              </>
+            ) : null}
+            {pane === "months" ? (
+              <IconChoiceMenu
+                label="What the bars count"
+                value={measure}
+                choices={MONTH_MEASURES.map((each) => ({ value: each, label: MONTH_MEASURE_LABELS[each], icon: MEASURE_ICONS[each] }))}
+                onPick={setMeasure}
+              />
+            ) : null}
+            {pane === "runs" && tally.runs.length > 2 ? (
+              <IconChoiceMenu
+                label="Compared with"
+                value={search.run ?? tally.runs[tally.runs.length - 2].id}
+                choices={tally.runs.slice(0, -1).reverse().map((each) => ({ value: each.id, label: formatDateTime(each.ranAt), icon: HistoryIcon }))}
+                onPick={(next) => setListSearch({ run: next })}
+              />
+            ) : null}
+          </>
         }
-        massSelect={null}
         primary={
           <>
-            {pane === "videos" ? <ContentLayoutSwitch layout={layout} onChange={setLayout} /> : null}
             {!tally.saved ? (
               <DashboardToolbarButton type="button" onClick={save} disabled={busy} aria-label="Save this tally">
                 {busy ? <Loader2Icon className="size-4 animate-spin" /> : <SaveIcon className="size-4" />}
@@ -450,86 +329,59 @@ function OpenTally({
               // The sample never runs again, so it has no Run again.
               <RunAgainMenu running={running || tally.reading} onRun={again} />
             )}
-            <TallyMenu tally={tally} projects={projects} busy={busy || running} onTally={setTally} onDelete={() => setDeleting(true)} />
+            {/* Said to a screen reader alone and taking no room: the button already reads "Running…", and the blank
+                strip a loading row leaves pushed the list down while it ran (Misc 4, Tyler, 5 Dec 2026: "When I press
+                run again, there is a gap here"). */}
+            {running || (tally.reading && tally.runs.length) ? (
+              <span role="status" className="sr-only">
+                Reading the channel again
+              </span>
+            ) : null}
           </>
         }
+        main={table.main}
+        columns={table.columns}
+        // Every sort is biggest or newest first, as the header's sort dropdown has them. Outliers first has no
+        // heading of its own, so the column marked is the views it is read against.
+        sort={ORDER_COLUMN[order] ?? "views"}
+        direction={order === "title" ? "asc" : "desc"}
+        onSort={(column) => pickOrder(COLUMN_ORDER[column])}
+        onSortReset={() => pickOrder("views")}
+        actions={table.actions}
+        rowIcons={["watch", "pin"]}
+        grid={pane === "videos" ? { layout, onLayout: setLayout, ...table.grid } : undefined}
+        instead={
+          firstRead(tally) ? (
+            <FirstRead progress={tally.readProgress} />
+          ) : pane === "months" ? (
+            <MonthsPane
+              videos={inWindow}
+              moneyMap={moneyMap}
+              money={money}
+              measure={measure}
+              notRead={notRead}
+              exact={tally.exact}
+              countingMonths={tally.countingMonths}
+              // A month clicked opens Videos with that month's days alone (Tyler, 29 Nov 2026).
+              onPickMonth={(month) => {
+                const days = monthRange(month)
+                setListSearch({ pane: undefined, since: undefined, from: days.from, to: days.to, open: undefined, q: undefined, run: undefined, page: undefined })
+              }}
+            />
+          ) : pane === "runs" ? (
+            <RunsPane tally={tally} olderId={search.run} />
+          ) : undefined
+        }
+        empty={
+          notRead || !q ? (
+            <InView>{notRead ?? `No ${VIDEO_KIND_LABELS[kind].toLowerCase()} in this time.`}</InView>
+          ) : (
+            <NoMatches words={q} noun="videos" onClear={() => setListSearch({ q: undefined, page: undefined })} />
+          )
+        }
+        pager={pager}
       />
-      {!tally.saved ? (
-        <p className="border-b px-6 py-2 text-xs text-muted-foreground">Not saved yet. Save keeps it in the list, and it then runs again every week.</p>
-      ) : null}
-      {/* Said to a screen reader alone and taking no room: the button already reads "Running…", and the blank
-          strip a loading row leaves pushed the list down while it ran (Misc 4, Tyler, 5 Dec 2026: "When I press
-          run again, there is a gap here"). */}
-      {running || (tally.reading && tally.runs.length) ? (
-        <span role="status" className="sr-only">
-          Reading the channel again
-        </span>
-      ) : null}
-      {/* The first read of a new channel: the middle holds a bar that fills as the worker finishes each step,
-          with "Tallying videos" under it, and the right panel the channel's name alone (Tyler, 29 Nov 2026: "The
-          middle and right panel should be empty", then "instead of the circle loading, can you add a bar that
-          fills up so we can know the progression"). */}
-      {firstRead(tally) ? (
-        <div className="grid min-h-0 flex-1 place-items-center p-6">
-          <div className="grid w-full max-w-72 justify-items-center gap-3 text-sm text-muted-foreground">
-            <div
-              role="progressbar"
-              aria-label="Tallying videos"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={tally.readProgress}
-              className="h-2 w-full overflow-hidden rounded-full bg-muted"
-            >
-              <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${tally.readProgress}%` }} />
-            </div>
-            Tallying videos
-          </div>
-        </div>
-      ) : pane === "videos" ? (
-        <>
-        <VideosPane
-          videos={listed}
-          sample={tally.isSample}
-          kind={kind}
-          layout={layout}
-          moneyMap={moneyMap}
-          outliers={outliers}
-          openId={search.open}
-          searching={Boolean(q)}
-          notRead={notReadLine(tally)}
-          order={order}
-          onOrder={pickOrder}
-          onOpen={openOne}
-          pins={pins}
-          onPin={pin}
-        />
-        </>
-      ) : pane === "months" ? (
-        <MonthsPane
-          videos={inWindow}
-          moneyMap={moneyMap}
-          money={money}
-          measure={measure}
-          notRead={notReadLine(tally)}
-          exact={tally.exact}
-          countingMonths={tally.countingMonths}
-          // A month pressed opens Videos with that month's days alone (Tyler, 29 Nov 2026).
-          onPickMonth={(month) => {
-            const days = monthRange(month)
-            setListSearch({ pane: undefined, since: undefined, from: days.from, to: days.to, open: undefined, q: undefined, run: undefined })
-          }}
-        />
-      ) : (
-        <RunsPane tally={tally} olderId={search.run} />
-      )}
-    </>
-  )
-
-  return frame({
-    ids,
-    showMiddleFor: `${pane}|${kind}|${since ?? ""}|${range ? `${range.from}:${range.to}` : ""}|${q}`,
-    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
-    middle,
+    ),
     right: openVideo
       ? {
           label: "Video",
@@ -549,281 +401,52 @@ function OpenTally({
       : {
           label: "Channel",
           showLabel: "Show the channel",
-          content: <ChannelRecord tally={tally} summary={<ChannelSummary tally={tally} videos={inWindow} moneyMap={moneyMap} money={money} />} />,
+          content: (
+            <ChannelRecord
+              tally={tally}
+              videos={inWindow}
+              projects={projects}
+              onTally={setTally}
+              actions={[
+                ...channelLink(tally),
+                deleteAction({
+                  confirmLabel: "Delete tally",
+                  title: `Delete ${askedName(tally.title, "this channel")}?`,
+                  description: "Every run goes too. The channel on YouTube is not touched, and it can be tallied again any time.",
+                  describeError: getTrackerErrorMessage,
+                  work: async () => {
+                    await removeTallies([tally.id])
+                    void navigate({ to: "/admin/projects", search: { tool: search.tool } })
+                  },
+                }),
+              ]}
+            />
+          ),
         },
-    windows: (
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={`Delete ${tally.title}?`}
-        description="Every run of it goes too. The channel on YouTube is not touched, and it can be tallied again any time."
-        confirmLabel="Delete"
-        destructive
-        loading={busy}
-        onConfirm={() => void remove()}
-      />
-    ),
   })
 }
 
-/** The project row's "no project" choice. */
-const NO_PROJECT_PICK = "none"
-
 /**
- * The tally's ⋮, the record ⋮ every ⋮ in Content shares (`record-menu.md`):
- * the Channel group's Money, which opens a small box with the CPMs and saves
- * them itself, and Project, picked at one press; then Open on YouTube and
- * Delete in red. Run again is the header's own button.
+ * The first read of a new channel: a bar that fills as the worker finishes each step, with "Tallying videos" under
+ * it, and the right panel the channel's name alone (Tyler, 29 Nov 2026: "The middle and right panel should be
+ * empty", then "instead of the circle loading, can you add a bar that fills up so we can know the progression").
  */
-function TallyMenu({
-  tally,
-  projects,
-  busy,
-  onTally,
-  onDelete,
-}: {
-  tally: TallyView
-  projects: ProjectRow[]
-  busy: boolean
-  onTally: (next: TallyView) => void
-  onDelete: () => void
-}) {
-  const [open, setOpen] = React.useState(false)
-  const money = tally.money
-  // A project deleted since reads as none, as the tally's own row does.
-  const projectId = tally.projectId && projects.some((project) => project.id === tally.projectId) ? tally.projectId : null
-  const projectName = projectId ? (projects.find((project) => project.id === projectId)?.name ?? tally.projectName) : null
-  const moneyValue = [money.longCpm === null ? null : `$${money.longCpm}`, money.shortsCpm === null ? null : `$${money.shortsCpm}`].filter(Boolean).join(" · ") || "No CPM"
-
-  const changeProject = (next: string | null) => {
-    const was = tally
-    onTally({ ...tally, projectId: next, projectName: projects.find((project) => project.id === next)?.name ?? null })
-    fileTally(tally.id, next).catch((error: unknown) => {
-      onTally(was)
-      showErrorToast(getTrackerErrorMessage(error))
-    })
-  }
-  const act = (action: () => void) => () => {
-    setOpen(false)
-    action()
-  }
-
+function FirstRead({ progress }: { progress: number }) {
   return (
-    <>
-      {/* No spinner beside this ⋮: nothing in it runs long, and Save and Run again turn their own (Tyler, 13 Dec
-          2026: "remove this extra loading animation"). */}
-      <TabbedMenu
-        label="More for this tally"
-        align="end"
-        width="20.4rem"
-        open={open}
-        onOpenChange={setOpen}
-        tabs={[
-          {
-            value: "general",
-            label: "General",
-            content: (
-              <RecordMenuBody>
-                <PickGroup title="Channel">
-                  <PickRow label="Money" value={moneyValue} empty={moneyValue === "No CPM"}>
-                    <MoneyFields tally={tally} onTally={onTally} />
-                  </PickRow>
-                  <PickMenuRow
-                    label="Project"
-                    value={projectName ?? "None"}
-                    empty={!projectName}
-                    options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: <ProjectChoice projectId={project.id} name={project.name} /> }))]}
-                    selected={projectId ?? NO_PROJECT_PICK}
-                    onPick={(next) => changeProject(next === NO_PROJECT_PICK ? null : next)}
-                  />
-                </PickGroup>
-                <RecordMenuActions>
-                  {/* The sample's channel is made up, and a pasted @handle has no channel until the worker reads it. */}
-                  {tally.isSample || !tally.channelId ? null : (
-                    <MenuAction
-                      icon={<ExternalLinkIcon className="size-4" />}
-                      onClick={act(() => window.open(`https://www.youtube.com/channel/${tally.channelId}`, "_blank", "noopener,noreferrer"))}
-                    >
-                      Open on YouTube
-                    </MenuAction>
-                  )}
-                  <MenuAction destructive icon={<Trash2Icon className="size-4" />} disabled={busy} onClick={act(onDelete)}>
-                    Delete
-                  </MenuAction>
-                </RecordMenuActions>
-              </RecordMenuBody>
-            ),
-          },
-        ]}
-      />
-    </>
-  )
-}
-
-/**
- * The two CPMs and the share watched (Part 13), saving 700ms after the last
- * letter and at once when a box is left. A box that fails its check keeps
- * what was typed, is marked, and is not sent.
- */
-function MoneyFields({ tally, onTally }: { tally: TallyView; onTally: (next: TallyView) => void }) {
-  const cpmText = (value: number | null) => (value === null ? "" : String(value))
-  const [longText, setLongText] = React.useState(cpmText(tally.money.longCpm))
-  const [shortsText, setShortsText] = React.useState(cpmText(tally.money.shortsCpm))
-  const [watchedText, setWatchedText] = React.useState(String(tally.money.watchedOutOf100))
-  const [bad, setBad] = React.useState<Set<string>>(new Set())
-  const { later } = useSaveAfterTyping(SAVE_DELAY_MS)
-  // The latest tally, so a save that waited sends the newest boxes onto the newest tally.
-  const latest = React.useRef(tally)
-  React.useLayoutEffect(() => {
-    latest.current = tally
-  })
-
-  function read(texts: { long: string; shorts: string; watched: string }): TallyMoneySettings | null {
-    const longCpm = readCpm(texts.long)
-    const shortsCpm = readCpm(texts.shorts)
-    const watched = Number(texts.watched)
-    const wrong = new Set<string>()
-    if (longCpm === "bad") wrong.add("long")
-    if (shortsCpm === "bad") wrong.add("shorts")
-    if (!Number.isInteger(watched) || watched < 1 || watched > 100) wrong.add("watched")
-    setBad(wrong)
-    if (wrong.size || longCpm === "bad" || shortsCpm === "bad") return null
-    return { longCpm, shortsCpm, watchedOutOf100: watched }
-  }
-
-  function send(texts: { long: string; shorts: string; watched: string }) {
-    const money = read(texts)
-    if (!money) return
-    const was = latest.current
-    if (JSON.stringify(money) === JSON.stringify(was.money)) return
-    onTally({ ...was, money })
-    saveTallyMoney(was.id, money).catch((error: unknown) => {
-      onTally(was)
-      showErrorToast(getTrackerErrorMessage(error))
-    })
-  }
-
-  const change = (patch: Partial<{ long: string; shorts: string; watched: string }>) => {
-    const texts = { long: longText, shorts: shortsText, watched: watchedText, ...patch }
-    if (patch.long !== undefined) setLongText(patch.long)
-    if (patch.shorts !== undefined) setShortsText(patch.shorts)
-    if (patch.watched !== undefined) setWatchedText(patch.watched)
-    later(() => send(texts))
-  }
-  const leave = () => {
-    const texts = { long: longText, shorts: shortsText, watched: watchedText }
-    if (read(texts)) send(texts)
-    else showErrorToast("A CPM is dollars per 1,000 views, from 0 to 1,000, and watched out of 100 is a whole number from 1 to 100.")
-  }
-
-  return (
-    <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="grid gap-2">
-          <Label htmlFor="tally-long-cpm">Long CPM, $</Label>
-          <Input id="tally-long-cpm" inputMode="decimal" value={longText} aria-invalid={bad.has("long") || undefined} onChange={(event) => change({ long: event.target.value })} onBlur={leave} />
+    <div className="grid min-h-0 flex-1 place-items-center p-6">
+      <div className="grid w-full max-w-72 justify-items-center gap-3 text-sm text-muted-foreground">
+        <div
+          role="progressbar"
+          aria-label="Tallying videos"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+          className="h-2 w-full overflow-hidden rounded-full bg-muted"
+        >
+          <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${progress}%` }} />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="tally-shorts-cpm">Shorts CPM, $</Label>
-          <Input id="tally-shorts-cpm" inputMode="decimal" value={shortsText} aria-invalid={bad.has("shorts") || undefined} onChange={(event) => change({ shorts: event.target.value })} onBlur={leave} />
-        </div>
+        Tallying videos
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="tally-watched">Watched out of 100</Label>
-        <Input
-          id="tally-watched"
-          inputMode="numeric"
-          placeholder={String(DEFAULT_WATCHED_OUT_OF_100)}
-          value={watchedText}
-          aria-invalid={bad.has("watched") || undefined}
-          onChange={(event) => change({ watched: event.target.value })}
-          onBlur={leave}
-        />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Dollars per 1,000 views. Watched out of 100 is how much of a long video a viewer sits through; your own 50-minute video was about 5.
-      </p>
     </div>
-  )
-}
-
-/** A new channel's first read, before it has any videos: both panels wait, empty. */
-function firstRead(tally: Pick<TallyView, "reading" | "runs">): boolean {
-  return tally.reading && tally.runs.length === 0
-}
-
-/**
- * The channel on the right while no video is picked: its notes, then one card with its facts, and its summary
- * under them when one is given. Its name alone during the first read. The saved list shows the same panel (Tyler,
- * 28 Dec 2026: "This right panel ... should be replaced by this panel"), with `onOpen` as its way into the tally.
- */
-export function ChannelRecord({ tally, summary, onOpen }: { tally: TallyView; summary?: React.ReactNode; onOpen?: () => void }) {
-  const last = tally.runs[tally.runs.length - 1]
-  return (
-    <RecordFrame
-      avatar={<ChannelAvatar url={tally.avatarUrl} className="size-6" />}
-      title={tally.title}
-      line={tally.isSample ? "Sample" : tally.handle ? `@${tally.handle}` : null}
-      hideLabel="Hide the channel"
-      body={
-        firstRead(tally) ? (
-          onOpen ? <p className="p-4 text-sm text-muted-foreground">{notReadLine(tally)}</p> : null
-        ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)]">
-            {tally.notes === null ? null : <TallyNotesCard id={tally.id} notes={tally.notes} save={saveTallyNotes} />}
-            <PanelCard icon={<TvIcon />} storageId="channel-tally-channel-runs" title="Channel" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
-              <DetailRows>
-                <DetailRow label="Subscribers" value={formatCount(tally.subscribers)} />
-                {/* Part 45: YouTube does not say, so a Join button, else YouTube's bar over the counted videos. */}
-                {last ? <DetailRow label="Monetized" value={MONETIZED_WORDS[monetizedGuess(tally, tally.money.watchedOutOf100)]} /> : null}
-                <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : tally.reading ? "Reading now" : "Not read yet"} />
-              {last ? <DetailRow label="Read" value={last.readBy === "key" ? "With the YouTube key" : "Without a key"} /> : null}
-              {tally.exact ? (
-                <DetailRow
-                  label="Exact numbers"
-                  value={`${tally.exact.stopped ? "Stopped at " : ""}${tally.exact.done.toLocaleString("en-US")} of the newest ${tally.exact.target.toLocaleString("en-US")}`}
-                />
-              ) : null}
-                <DetailRow label="Project" value={tally.projectName ?? "None"} />
-                <DetailRow label="Saved" value={tally.isSample ? "Yes, never runs again" : tally.saved ? "Yes, runs again every week" : "Not yet"} />
-              </DetailRows>
-              {/* Why the last read without a key failed (Part 42). With no run yet, the middle says it instead. */}
-              {tally.readError && tally.runs.length ? <InlineError>{tally.readError}</InlineError> : null}
-              {summary}
-            </PanelCard>
-          </div>
-        )
-      }
-      footer={
-        // Nothing to say or open: a pasted @handle whose read failed has no channel yet.
-        !onOpen && (firstRead(tally) || (!tally.isSample && !tally.channelId)) ? undefined : (
-        <>
-          {tally.isSample ? (
-            <FooterState>
-              <span className="text-muted-foreground">Made-up numbers</span>
-            </FooterState>
-          ) : null}
-          {tally.isSample || !tally.channelId ? null : (
-            <Button type="button" variant="outline" asChild>
-              <a href={`https://www.youtube.com/channel/${tally.channelId}`} target="_blank" rel="noreferrer noopener">
-                Open on YouTube
-              </a>
-            </Button>
-          )}
-          {onOpen ? <OpenTallyButton onOpen={onOpen} /> : null}
-        </>
-        )
-      }
-    />
-  )
-}
-
-/** The saved list's way into a tally, for a phone and a keyboard, which have no double click. */
-export function OpenTallyButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <Button type="button" onClick={onOpen}>
-      <FolderOpenIcon />
-      Open tally
-    </Button>
   )
 }

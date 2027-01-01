@@ -2,12 +2,8 @@ import * as React from "react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import type { MarketRow } from "@/lib/protocols/contracts"
+import { onSingleClick } from "@/lib/on-single-click"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { formatUsd } from "@/lib/trade/format"
 import { useLiveMarks } from "@/lib/trade/live-market"
@@ -52,7 +48,7 @@ function countedWords(ladders: number, grids: number): string {
  * tick a second would redraw every row of every table behind a menu nobody has
  * opened.
  */
-export function CloseAllMenu({
+export function CloseAllBox({
   positions,
   watched,
   smart,
@@ -60,10 +56,7 @@ export function CloseAllMenu({
   markets,
   realWallets,
   onConfirm,
-  trigger,
 }: {
-  /** Its row in the middle panel's ⋮, which opens it. */
-  trigger: React.ReactElement
   positions: readonly TradePosition[]
   /** Watched prices wearing an order's clothes — see `watchOrders`. */
   watched: readonly TradeOrder[]
@@ -84,38 +77,24 @@ export function CloseAllMenu({
   realWallets: ReadonlySet<string>
   onConfirm: (picked: CloseAllPick) => void
 }) {
-  const [open, setOpen] = React.useState(false)
+  // Every opening starts with all three ticked. Last time's answer was about
+  // last time's market, and this button is clicked in a hurry.
   const [picked, setPicked] = React.useState<CloseAllPick>(ALL_TICKED)
 
-  // Every opening starts with all three ticked. Last time's answer was about
-  // last time's market, and this button is pressed in a hurry.
-  function openMenu(next: boolean) {
-    if (next) setPicked(ALL_TICKED)
-    setOpen(next)
-  }
-
   return (
-    <Popover open={open} onOpenChange={openMenu}>
-      <PopoverTrigger asChild>
-        {trigger}
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 gap-0 p-2">
-        <CloseAllChoices
-          positions={positions}
-          watched={watched}
-          smart={smart}
-          restingOrders={restingOrders}
-          markets={markets}
-          realWallets={realWallets}
-          picked={picked}
-          onPick={setPicked}
-          onConfirm={() => {
-            onConfirm(picked)
-            setOpen(false)
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <div className="p-2">
+      <CloseAllChoices
+        positions={positions}
+        watched={watched}
+        smart={smart}
+        restingOrders={restingOrders}
+        markets={markets}
+        realWallets={realWallets}
+        picked={picked}
+        onPick={setPicked}
+        onConfirm={() => onConfirm(picked)}
+      />
+    </div>
   )
 }
 
@@ -304,7 +283,7 @@ export function CloseAllChoices({
         type="button"
         variant="destructive"
         className="mt-2 w-full"
-        onClick={() => {
+        onClick={onSingleClick(() => {
           if (nothing) {
             showErrorToast(
               "Nothing is ticked. Tick Positions, Watched or Smart first."
@@ -312,7 +291,7 @@ export function CloseAllChoices({
             return
           }
           onConfirm(doing)
-        }}
+        })}
       >
         Confirm close all
       </Button>

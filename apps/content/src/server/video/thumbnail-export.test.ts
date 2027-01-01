@@ -106,7 +106,7 @@ describe("drawing a thumbnail", () => {
     expect(pixel(outlined, 640, 360).g).toBeGreaterThan(240)
   })
 
-  it("darkens a picture by its brightness slider", async () => {
+  it("darkens an image by its brightness slider", async () => {
     const grey = new Uint8Array(await sharp({ create: { width: 64, height: 36, channels: 3, background: { r: 128, g: 128, b: 128 } } }).png().toBuffer())
     const darker = await draw(
       { shape: "wide", backgroundColor: "#000000", layers: [pictureLayer({ mediaId: "g", fit: "cover", x: 0, width: 1, brightness: -0.3 })] },
@@ -270,7 +270,7 @@ describe("drawing a thumbnail", () => {
     expect(svg).toContain('transform="rotate(8 640 360)"')
   })
 
-  it("mirrors a flipped picture, outline and all (Flip a picture)", async () => {
+  it("mirrors a flipped image, outline and all (Flip an image)", async () => {
     // A white disc on the left half of its picture: flipped, it lands on the right.
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="50" cy="100" r="40" fill="#ffffff"/></svg>`
     const picture = new Uint8Array(await sharp(Buffer.from(svg)).png().toBuffer())
@@ -311,7 +311,7 @@ describe("drawing a thumbnail", () => {
 })
 
 describe("the download", () => {
-  it("is 1280 × 720 and under 2MB even for a picture full of noise", async () => {
+  it("is 1280 × 720 and under 2MB even for an image full of noise", async () => {
     const noise = Buffer.alloc(1280 * 720 * 3)
     for (let at = 0; at < noise.length; at++) noise[at] = Math.floor(Math.random() * 256)
     const png = new Uint8Array(await sharp(noise, { raw: { width: 1280, height: 720, channels: 3 } }).png().toBuffer())

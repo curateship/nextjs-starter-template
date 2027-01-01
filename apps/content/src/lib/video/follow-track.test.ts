@@ -38,7 +38,7 @@ const label = (extra: Partial<EditorClip> = {}): EditorClip => ({
 })
 
 describe("stick to a moving thing", () => {
-  it("is for text, shapes and small pictures, never a blur or a full-frame clip", () => {
+  it("is for text, shapes and small images, never a blur or a full-frame clip", () => {
     expect(canFollow(label())).toBe(true)
     expect(canFollow({ kind: "shape", shape: "arrow", durationMs: 1 })).toBe(true)
     expect(canFollow({ kind: "shape", shape: "blur", durationMs: 1 })).toBe(false)

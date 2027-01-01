@@ -1,245 +1,170 @@
 import * as React from "react"
 import {
-  ArchiveIcon,
-  CopyPlusIcon,
-  HardDriveDownloadIcon,
-  ExternalLinkIcon,
-  LightbulbIcon,
-  LinkIcon,
-  Loader2Icon,
-  PlusIcon,
-  SparklesIcon,
-  Trash2Icon,
-  XIcon,
+  AtSignIcon,
   ChartColumnIcon,
+  CircleDotIcon,
+  ClockIcon,
+  EyeIcon,
+  FolderOpenIcon,
+  GaugeIcon,
+  GlobeIcon,
+  HardDriveDownloadIcon,
   ImageIcon,
+  LightbulbIcon,
+  Loader2Icon,
+  MessageSquareIcon,
+  NotebookPenIcon,
+  Repeat2Icon,
   ScrollTextIcon,
+  SparklesIcon,
+  ThumbsUpIcon,
+  TimerIcon,
+  TrendingUpIcon,
+  UsersIcon,
 } from "lucide-react"
 
-import { PanelCard } from "@/components/shared/panel-card"
+import { TextLink } from "@/components/content-app/text-link"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
-import { RecordMenu, type MenuAction } from "@/components/viral/dashboard/section-parts"
+import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyDate, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { STATUS_DOT, type StatusTone } from "@/components/shared/status-label"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { AnalysisCards } from "@/components/viral/analysis-cards"
-import { CopyToProjectDialog, type CopyTarget } from "@/components/viral/copy-to-project-dialog"
 import { CoverImage } from "@/components/viral/cover-image"
+import { copyToProjectAction, draftFailure, useCarouselAction, useDraftActions, useLinkActions } from "@/components/viral/idea-actions"
+import { postAction, YourPostRows } from "@/components/viral/promo-posts"
+import { RecordMedia } from "@/components/viral/record-media"
 import { SavingDocument } from "@/components/viral/saving-document"
-import { WritePostForPromoButton, YourPostRows } from "@/components/viral/promo-posts"
-import { FOOT_BUTTON, FOOT_BUTTONS, SendToVideoButton } from "@/components/viral/send-to-video"
-import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
-import { vaultIdeaWords } from "@/lib/content-app/carousel-words"
 import { SocialIcon } from "@/components/viral/social-icon"
+import { TagsCard } from "@/components/viral/vault-tags"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
-import {
-  changeVaultItemsFn,
-  loadVaultWritingPrices,
-  saveEditedScriptFn,
-  updateVaultItemFn,
-  writeOwnIdeaScriptFn,
-  type VaultItem,
-} from "@/lib/api/viral/viral-vault"
-import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { loadVaultWritingPrices, saveEditedScriptFn, updateVaultItemFn, writeOwnIdeaScriptFn, type VaultItem } from "@/lib/api/viral/viral-vault"
+import { vaultIdeaWords } from "@/lib/content-app/carousel-words"
+import { useLoad } from "@/lib/hooks/use-load"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 import { formatCount, formatDuration } from "@/lib/viral/creators"
+import { downloadToComputer } from "@/lib/viral/download"
 import { isTextSocial } from "@/lib/viral/socials"
 import { figureName } from "@/lib/viral/text-posts"
-import { downloadToComputer } from "@/lib/viral/download"
+import { VAULT_STATUSES, vaultSourceLabel, vaultStatusLabels, type VaultStatus } from "@/lib/viral/vault"
 import { outlierBadge } from "@/lib/viral/viral"
-import {
-  cleanTag,
-  VAULT_STATUSES,
-  VAULT_TAG_MAX,
-  VAULT_TAGS_PER_ITEM_MAX,
-  vaultDeleteWords, vaultSourceLabel,
-  vaultStatusLabels,
-  type VaultStatus,
-} from "@/lib/viral/vault"
-import { writerPriceWords, type WriterPrice } from "@/lib/viral/writers"
+import { writerPriceWords } from "@/lib/viral/writers"
+
+/** How an idea's status looks, in its row and its dot. */
+export const VAULT_TONES: Record<VaultStatus, StatusTone> = { idea: "quiet", scripted: "coming", sent: "coming", posted: "live" }
+
+const FIGURE_ICONS = { views: EyeIcon, likes: ThumbsUpIcon, replies: MessageSquareIcon, reposts: Repeat2Icon }
 
 /**
- * One idea in the vault, as the right panel shows it (task parts 17 to 20
- * and 22): the kept copy of the video, its numbers when it was saved, the
- * status and tags, the notes, the analysis that was picked, and Send to
- * Video. The project page's vault and the Vault page both draw it, so a saved
- * idea looks the same wherever it is opened.
+ * One idea in the vault (`workspace/docs/vault.md`): the kept copy of the
+ * video, its Details, tags and notes, its numbers when it was saved, and the
+ * analysis that was picked.
  *
- * The copy is Viral's own, so it still plays after the creator deletes the
- * original. Status, tags and notes each save as they change.
- *
- * An idea with no video (more-features task part 1), a saved post or one you
- * typed, has no player, and its cards start with Idea. A post adds The post,
+ * The copy is the vault's own, so it still plays after the creator deletes the
+ * original. Status, tags and notes each save as they change. An idea with no
+ * video, a saved post or one you typed, has no player. A post adds The post,
  * with its words and link, and its numbers in its network's own words. Your
- * own idea's notes are written in the shell's editor, and its script comes
- * from Write a script.
+ * own idea's script comes from Write a script.
  */
 export function VaultItemPanel({
   item,
   tags,
+  actions,
   onChanged,
-  onDeleted,
 }: {
   item: VaultItem
   /** Every tag this person has used, offered as they type. */
   tags: string[]
+  /** What the list does to an idea too: Delete. */
+  actions: RecordAction[]
   onChanged: (item: VaultItem) => void
-  onDeleted: (item: VaultItem) => void | Promise<void>
 }) {
-  const [deleting, setDeleting] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
-  const [copying, setCopying] = React.useState<CopyTarget | null>(null)
   const platform = vaultSourceLabel(item)
-  const sourceUrl = item.sourceUrl
+  const draft = useDraftActions({ item, projectId: item.projectId, onChanged })
+  // The idea as a carousel in its project (Tyler, 27 Nov 2026: "Vault idea → Make a carousel").
+  const carousel = useCarouselAction({ projectId: item.projectId, words: vaultIdeaWords(item) })
 
-  async function update(change: { notes?: string; status?: VaultStatus; tags?: string[] }) {
+  const links = useLinkActions(item.sourceUrl, platform)
+
+  /** False when the save was refused, which is said. */
+  async function saves(job: () => Promise<VaultItem>) {
     try {
-      onChanged(await updateVaultItemFn(item.id, change))
+      onChanged(await job())
       return true
     } catch (error) {
       showErrorToast(getViralErrorMessage(error))
       return false
     }
   }
+  const update = (change: { notes?: string; status?: VaultStatus; tags?: string[] }) => saves(() => updateVaultItemFn(item.id, change))
 
-  async function remove() {
-    setBusy(true)
-    try {
-      const result = await changeVaultItemsFn([item.id], { kind: "delete" })
-      if (result.skipped.length) {
-        showErrorToast(result.skipped[0].reason)
-        return
-      }
-      setDeleting(false)
-      await onDeleted(item)
-    } catch (error) {
-      showErrorToast(getViralErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function saveScript(words: string[] | null) {
-    try {
-      onChanged(await saveEditedScriptFn(item.id, words))
-      return true
-    } catch (error) {
-      showErrorToast(getViralErrorMessage(error))
-      return false
-    }
-  }
-
-  async function copyLink() {
-    if (!sourceUrl) return
-    try {
-      await navigator.clipboard.writeText(sourceUrl)
-    } catch {
-      showErrorToast("The link could not be copied.")
-    }
-  }
-
-  const badge = outlierBadge({ times: item.stats.outlier, typicalViews: null })
   const postFigures =
     item.kind === "post" && isTextSocial(item.platform)
       ? (["views", "likes", "replies", "reposts"] as const).flatMap((figure) => {
           const label = figureName(item.platform as "x" | "reddit" | "linkedin", figure)
           const value = figure === "replies" ? item.stats.comments : figure === "reposts" ? (item.stats.reposts ?? null) : item.stats[figure]
-          return label ? [{ label, value }] : []
+          return label ? [{ figure, label, value }] : []
         })
       : []
-  const deleteWords = vaultDeleteWords(item)
-
-  const actions: MenuAction[] = [
-    ...(sourceUrl
-      ? [
-          {
-            label: `Open on ${platform}`,
-            icon: <ExternalLinkIcon className="size-4" />,
-            onSelect: () => window.open(sourceUrl, "_blank", "noopener,noreferrer"),
-          },
-          { label: "Copy link", icon: <LinkIcon className="size-4" />, onSelect: () => void copyLink() },
-        ]
-      : []),
-    // Shown only while Viral keeps a copy (Tyler, 6 Nov 2026: "Both ⋮ menus").
-    ...(item.hasFile
-      ? [{ label: "Download to computer", icon: <HardDriveDownloadIcon className="size-4" />, onSelect: () => downloadToComputer("idea", item.id) }]
-      : []),
-    {
-      label: "Copy to another project",
-      icon: <CopyPlusIcon className="size-4" />,
-      onSelect: () => setCopying({ kind: "idea", itemId: item.id, title: item.title, post: item.kind === "post" }),
-    },
-    { label: "Delete from the vault", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting(true) },
-  ]
+  const notIn = item.kind === "video" && !item.playbackUrl
+  const failure = draftFailure(item)
+  const figure = (label: string, icon: React.ReactNode, value: string) => (
+    // An empty figure says None, as every other card's does (Polish/15 Part 16).
+    <PropertyFact icon={icon} label={label} value={value ?? "None"} tone={value && value !== "None" ? "plain" : "empty"} />
+  )
 
   return (
-    <>
-      <RecordFrame
-        avatar={item.platform ? <SocialIcon social={item.platform} /> : <LightbulbIcon />}
-        title={item.title}
-        line={item.channelName ? `${platform} · ${item.channelName}` : platform}
-        hideLabel="Hide the idea"
-        actions={
-          <RecordMenu
-            label="Idea menu"
-            groups={
-              <PickGroup title="Idea">
-                <PickMenuRow
-                  label="Status"
-                  value={vaultStatusLabels[item.status]}
-                  selected={item.status}
-                  options={VAULT_STATUSES.map((status) => ({ value: status, label: vaultStatusLabels[status] }))}
-                  onPick={(value) => void update({ status: value as VaultStatus })}
-                />
-              </PickGroup>
-            }
-            actions={actions}
-          />
-        }
-        bare
-        body={
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid grid-cols-[minmax(0,1fr)]">
-          {item.kind !== "video" ? null : item.playbackUrl ? (
-            <video
-              src={item.playbackUrl}
-              controls
-              playsInline
-              preload="metadata"
-              className="aspect-[9/16] max-h-[60vh] w-full bg-black object-contain"
-            />
-          ) : (
-            <div className="flex flex-col items-center gap-3 border-b p-3">
-              <CoverImage src={item.thumbnailUrl} className="max-h-[40vh] rounded-md object-contain" fallback={null} />
-              <p className="text-center text-xs text-muted-foreground">
-                The kept copy isn't in yet, so it plays on {platform} for now.
-              </p>
-            </div>
+    <RecordFrame
+      avatar={item.platform ? <SocialIcon social={item.platform} /> : <LightbulbIcon />}
+      title={item.title}
+      status={{ label: vaultStatusLabels[item.status], dot: STATUS_DOT[VAULT_TONES[item.status]] }}
+      hideLabel="Hide the idea"
+      body={
+        <>
+          {failure ? <RecordNotice>{failure}</RecordNotice> : null}
+          {notIn ? <RecordNotice>The kept copy isn't in yet, so it plays on {platform} for now.</RecordNotice> : null}
+          {item.kind !== "video" ? null : (
+            <RecordMedia>
+              {item.playbackUrl ? (
+                <video src={item.playbackUrl} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[60vh] w-full bg-black object-contain" />
+              ) : (
+                <CoverImage src={item.thumbnailUrl} className="mx-auto max-h-[40vh] object-contain" fallback={null} />
+              )}
+            </RecordMedia>
           )}
+          <RecordDetails storageId="viral-vault-details">
+            <PropertyRows>
+              <PropertyMenuRow
+                icon={<CircleDotIcon />}
+                label="Status"
+                value={vaultStatusLabels[item.status]}
+                selected={item.status}
+                options={VAULT_STATUSES.map((status) => ({ value: status, label: vaultStatusLabels[status] }))}
+                onPick={(value) => void update({ status: value as VaultStatus })}
+              />
+              <PropertyFact icon={<FolderOpenIcon />} label="Project" value={item.projectName} />
+              <PropertyFact icon={<GlobeIcon />} label="From" value={platform} />
+              {item.kind === "own" ? null : figure("By", <AtSignIcon />, item.channelName)}
+              <PropertyFact icon={<ClockIcon />} label="Saved" value={<PropertyDate value={item.createdAt} />} />
+            </PropertyRows>
+          </RecordDetails>
 
-          {/* Everything under the player is a card, as on the project page (Tyler, 4 Nov 2026: "all these should be in cards"). */}
-          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER, item.kind !== "video" && "pt-3.75")}>
-          <PanelCard icon={<LightbulbIcon />} storageId="viral-vault-idea" title="Idea">
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-            <TagField id={`vault-tags-${item.id}`} value={item.tags} known={tags} onChange={(next) => update({ tags: next })} />
-            {/* Every idea's notes are written in the shell's editor, as a project's notes are (Tyler, 13 Dec 2026:
-                "The note block should be the tiptap editor"). */}
-            <div className="grid gap-2">
-              <Label>Notes</Label>
-              <div className="rounded-md border bg-background">
-                <SavingDocument
-                  key={item.id}
-                  value={item.notes}
-                  placeholder={item.kind === "own" ? "What it's about, how you'd film it" : "What to keep, what to change, how you'd film it"}
-                  onSave={(notes) => update({ notes })}
-                />
-              </div>
+          <TagsCard id={`vault-tags-${item.id}`} storageId="viral-vault-tags" value={item.tags} known={tags} onSave={(next) => update({ tags: next })} />
+
+          {/* Every idea's notes are written in the shell's editor, as a project's notes are (Tyler, 13 Dec 2026:
+              "The note block should be the tiptap editor"). */}
+          <PanelCard icon={<NotebookPenIcon />} storageId="viral-vault-idea" title="Notes">
+            <div className="rounded-md border bg-background">
+              <SavingDocument
+                key={item.id}
+                value={item.notes}
+                placeholder={item.kind === "own" ? "What it's about, how you'd film it" : "What to keep, what to change, how you'd film it"}
+                onSave={(notes) => update({ notes })}
+              />
             </div>
-          </div>
           </PanelCard>
 
           {item.post ? (
@@ -247,89 +172,78 @@ export function VaultItemPanel({
               <div className="grid gap-2 text-sm break-words">
                 {item.post.community ? <p className="text-xs text-muted-foreground">r/{item.post.community}</p> : null}
                 {item.post.title ? <p className="font-medium">{item.post.title}</p> : null}
-                <p className="whitespace-pre-wrap">{item.post.text || "This post has no words, only a picture or video."}</p>
+                <p className="whitespace-pre-wrap">{item.post.text || "This post has no words, only an image or a video."}</p>
                 {item.post.link ? (
-                  <a href={item.post.link} target="_blank" rel="noopener noreferrer" className="truncate text-muted-foreground underline">
+                  <TextLink href={item.post.link} className="truncate">
                     {item.post.link}
-                  </a>
+                  </TextLink>
                 ) : null}
               </div>
             </PanelCard>
           ) : null}
 
-          <PanelCard icon={<ChartColumnIcon />} storageId="viral-vault-numbers" title="Numbers">
-            {item.kind === "own" ? (
-              <p className="text-sm text-muted-foreground">Your posts of this idea show here once they go out.</p>
+          <RecordGroup icon={<ChartColumnIcon />} storageId="viral-vault-numbers" title="Numbers">
+            {item.kind === "own" ? <p className="text-sm text-muted-foreground">Your posts of this idea show here once they go out.</p> : null}
+            {item.kind === "video" ? (
+              <>
+                {figure("Views", <EyeIcon />, formatCount(item.stats.views))}
+                {figure("Likes", <ThumbsUpIcon />, formatCount(item.stats.likes))}
+                {figure("Comments", <MessageSquareIcon />, formatCount(item.stats.comments))}
+                {figure("Outlier", <TrendingUpIcon />, outlierBadge({ times: item.stats.outlier, typicalViews: null }) ?? "")}
+                {figure("Score", <GaugeIcon />, item.stats.score === null ? "" : String(item.stats.score))}
+                {figure("Length", <TimerIcon />, formatDuration(item.stats.durationSeconds))}
+              </>
+            ) : item.kind === "post" ? (
+              <>
+                {/* In the post's own words: Reddit's upvotes and comments, LinkedIn's reactions. */}
+                {postFigures.map((one) => {
+                  const Icon = FIGURE_ICONS[one.figure]
+                  return <React.Fragment key={one.figure}>{figure(one.label, <Icon />, formatCount(one.value))}</React.Fragment>
+                })}
+                {figure("Followers", <UsersIcon />, formatCount(item.stats.subscribers))}
+              </>
             ) : null}
-            <dl className="grid gap-2 text-sm empty:hidden">
-              {item.kind === "video" ? (
-                <>
-                  <Detail label="Views" value={formatCount(item.stats.views)} />
-                  <Detail label="Likes" value={formatCount(item.stats.likes)} />
-                  <Detail label="Comments" value={formatCount(item.stats.comments)} />
-                  {/* An empty figure says None, as every other card's does (Polish/15 Part 16). */}
-                  <Detail label="Outlier" value={badge ?? "None"} />
-                  <Detail label="Score" value={item.stats.score === null ? "None" : String(item.stats.score)} />
-                  <Detail label="Length" value={formatDuration(item.stats.durationSeconds) || "None"} />
-                </>
-              ) : item.kind === "post" ? (
-                <>
-                  {/* In the post's own words: Reddit's upvotes and comments, LinkedIn's reactions. */}
-                  {postFigures.map((figure) => (
-                    <Detail key={figure.label} label={figure.label} value={formatCount(figure.value)} />
-                  ))}
-                  <Detail label="Followers" value={formatCount(item.stats.subscribers)} />
-                </>
-              ) : null}
-              {/* Your own posts of it, as Promo reported them (features task part 21). */}
-              <YourPostRows itemId={item.id} refreshKey={item.status} />
-            </dl>
-          </PanelCard>
+            {/* Your own posts of it, as Promote reported them (features task part 21). */}
+            <YourPostRows itemId={item.id} refreshKey={item.status} />
+          </RecordGroup>
 
           {item.analysis ? (
             <AnalysisCards
               pieces={item.analysis}
               topic={item.analysisTopic ?? ""}
               sourceTitle={item.title}
-              scriptEdit={{ edited: item.editedScript, onSave: saveScript }}
+              scriptEdit={{ edited: item.editedScript, onSave: (words) => saves(() => saveEditedScriptFn(item.id, words)) }}
             />
           ) : item.kind === "own" ? (
             <WriteScriptCard item={item} onChanged={onChanged} />
           ) : (
             // A card like the rest of the panel (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too").
-            <PanelCard icon={<ChartColumnIcon />} storageId="viral-vault-no-analysis" title="Analysis">
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <ArchiveIcon className="size-4 shrink-0" />
-                Saved before any analysis. Open it in its project and click Analyse with AI, then save it again.
-              </p>
+            <PanelCard icon={<SparklesIcon />} storageId="viral-vault-no-analysis" title="Analysis">
+              <p className="text-sm text-muted-foreground">Saved before any analysis. Open it in its project and click Analyse with AI, then save it again.</p>
             </PanelCard>
           )}
-          </div>
-        </div>
-      </ScrollArea>
-        }
-        footer={
-          // The sticky footer, as on the project page (Tyler, 4 Nov 2026: "this should be in the sticky footer").
-          // Each button shows its whole word, one a line where two do not fit side by side (`FOOT_BUTTONS`).
-          <div className={FOOT_BUTTONS}>
-            <SendToVideoButton item={item} projectId={item.projectId} onChanged={onChanged} className="w-full min-w-0" compact />
-            <WritePostForPromoButton itemId={item.id} className={FOOT_BUTTON} />
-            {/* The idea as a carousel in its project (Tyler, 27 Nov 2026: "Vault idea → Make a carousel"). */}
-            <MakeCarouselButton projectId={item.projectId} words={vaultIdeaWords(item)} className={FOOT_BUTTON} />
-          </div>
-        }
-      />
-      <CopyToProjectDialog target={copying} currentProjectId={item.projectId} onClose={() => setCopying(null)} />
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title="Delete this idea from the vault?"
-        description={deleteWords}
-        confirmLabel="Delete idea"
-        loading={busy}
-        onConfirm={() => void remove()}
-      />
-    </>
+        </>
+      }
+      footer={
+        <RecordFooter
+          kind="content-idea"
+          defaults={["open-draft", "draft", "post", "carousel"]}
+          label="More for this idea"
+          actions={[
+            ...draft,
+            postAction(item.id),
+            carousel,
+            ...links,
+            // Shown only while a copy is kept (Tyler, 6 Nov 2026: "Both ⋮ menus").
+            ...(item.hasFile
+              ? [{ tick: "download", label: "Download to computer", short: "Download", icon: HardDriveDownloadIcon, act: () => downloadToComputer("idea", item.id) }]
+              : []),
+            copyToProjectAction({ kind: "idea", itemId: item.id, title: item.title }, item.projectId),
+            ...actions,
+          ]}
+        />
+      }
+    />
   )
 }
 
@@ -339,20 +253,8 @@ export function VaultItemPanel({
  * project and a project with no topic before the AI is asked.
  */
 function WriteScriptCard({ item, onChanged }: { item: VaultItem; onChanged: (item: VaultItem) => void }) {
-  const [price, setPrice] = React.useState<WriterPrice | null>(null)
+  const price = useLoad(loadVaultWritingPrices, getViralErrorMessage).data?.ownScript
   const [busy, setBusy] = React.useState(false)
-  React.useEffect(() => {
-    let live = true
-    loadVaultWritingPrices().then(
-      (prices) => {
-        if (live) setPrice(prices.ownScript)
-      },
-      () => undefined
-    )
-    return () => {
-      live = false
-    }
-  }, [])
 
   async function write() {
     setBusy(true)
@@ -380,104 +282,5 @@ function WriteScriptCard({ item, onChanged }: { item: VaultItem; onChanged: (ite
         </div>
       </div>
     </PanelCard>
-  )
-}
-
-/**
- * Free tags typed on an idea, kept per account (Tyler, 4 Nov 2026: "Status
- * and tags"). Tags already used anywhere are offered as you type; each
- * change saves at once.
- */
-export function TagField({
-  id,
-  value,
-  known,
-  onChange,
-  inTagsCard = false,
-}: {
-  id: string
-  value: string[]
-  known: string[]
-  onChange: (next: string[]) => Promise<boolean>
-  /** In a card already titled Tags: its label is only read out, so "Tags" shows once. */
-  inTagsCard?: boolean
-}) {
-  const [text, setText] = React.useState("")
-  const listId = `${id}-known`
-
-  async function add(raw: string) {
-    const tag = cleanTag(raw)
-    if (!tag) return
-    if (value.some((one) => one.toLowerCase() === tag.toLowerCase())) {
-      setText("")
-      return
-    }
-    if (value.length >= VAULT_TAGS_PER_ITEM_MAX) {
-      showErrorToast(`An idea can have at most ${VAULT_TAGS_PER_ITEM_MAX} tags.`)
-      return
-    }
-    if (await onChange([...value, tag])) setText("")
-  }
-
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id} className={cn(inTagsCard && "sr-only")}>
-        Tags
-      </Label>
-      {value.length ? (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
-          {value.map((tag) => (
-            <li key={tag} className="flex h-7 items-center gap-1 rounded-md border bg-muted/40 pl-2 text-sm">
-              {tag}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Remove ${tag}`}
-                onClick={() => void onChange(value.filter((one) => one !== tag))}
-              >
-                <XIcon />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <div className="flex gap-2">
-        <Input
-          id={id}
-          list={listId}
-          value={text}
-          maxLength={VAULT_TAG_MAX}
-          placeholder="hooks, Q1"
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === ",") {
-              event.preventDefault()
-              void add(text)
-            }
-          }}
-        />
-        <Button type="button" variant="outline" onClick={() => void add(text)}>
-          <PlusIcon />
-          Add
-        </Button>
-      </div>
-      <datalist id={listId}>
-        {known
-          .filter((tag) => !value.includes(tag))
-          .map((tag) => (
-            <option key={tag} value={tag} />
-          ))}
-      </datalist>
-    </div>
-  )
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right font-medium">{value}</dd>
-    </div>
   )
 }

@@ -44,7 +44,7 @@ with Medium's panels. It came from
   the rest below.
 - **The header** of Commenting's middle column, Reddit's since 14 Nov 2026:
   the arrow back and the tabs on the left, and on the right the search box on
-  the story tabs, the keywords dropdown, the amber jobs warning while the
+  the story tabs, Filter's keywords, the amber jobs warning while the
   browser program is not running, and More. More holds Jobs,
   Search every keyword now, Tag and publication ideas, Medium's AI this
   month, and the writers and publications you hid.

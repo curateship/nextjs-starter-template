@@ -74,6 +74,6 @@ proxy picked, where an account runs), before anything is queued.
 - The rules: `src/server/social/apart.ts`. The words: `src/lib/social/importance.ts`.
 - The column: `promo_accounts.importance`, and `promo_phones.held_important_at`
   for the phone, both from `drizzle/0215_promo_phone_identity.sql`.
-- The settings card: `src/components/social/accounts/importance-card.tsx`.
+- The lines on the account's Details: `src/components/social/accounts/account-kind.tsx`.
 - The dashboards show these refusals word for word through
   `src/lib/social/refusal-words.ts`.

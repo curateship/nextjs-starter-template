@@ -106,7 +106,7 @@ describe("the voiceover shelf", () => {
     })
   })
 
-  it("writes neither row when the shelf row cannot be written", async () => {
+  it("writes neither row when the shelf row can't be written", async () => {
     const media = soundRow(user.id)
     await expect(
       storeVoiceover(

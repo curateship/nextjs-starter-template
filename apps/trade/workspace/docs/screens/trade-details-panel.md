@@ -28,7 +28,9 @@ His 8 Nov "I dont want a right panel" still holds for Overview
 
 - **Positions:** the position you clicked. A click on a row also charts its
   coin, as it always did.
-- **Journal:** the trade you clicked. The tab stays on the Journal, and the
+- **Journal:** the trade you clicked. The click also opens the big window with
+  the list and the trade's chart (`trade-window.md`). When it shuts, this panel
+  has the last trade you looked at in it. The tab stays on the Journal, and the
   trade is drawn on the chart underneath. Show on chart, in the panel's
   footer, is the press that goes to the chart tab. An "Open, history
   incomplete" row opens too: it is where a grid that has never sold down to
@@ -55,24 +57,41 @@ middle panel"). It opens at the Side
 panels right width, the narrowest it drags to. On a screen under 1280px wide
 it is the bottom bar's Right panel, and opening a row slides it up
 (`dashboard-on-a-phone.md`). Its first card follows Settings → Styling →
-Panel cards → Opacity, as every side panel's does, through the frame it shares
-with the Bots dashboard's right panels (`OpenRunPanel`). Before 13 Nov 2026
-that frame's body was not marked as a side panel, so the setting missed it.
+Panel cards → Opacity, as every side panel's does.
+
+The panel is the site's one record frame (`RecordFrame` in
+`src/components/shared/three-panel/`), the same one Directory, the CRM, Bots
+and Copy trade use, since 1 Jan 2027 ("We need all 3 panels dashboard to share
+the Ui so one change for one changes for all").
+
+## The dot after the name
+
+- **Green, Open:** you hold it.
+- **Grey:** a finished trade, or a coin with nothing held. A coin with nothing
+  held says so on its Status line. Until 1 Jan 2027 that was a sentence in the
+  footer.
+- **Orange, Open:** the trade has no stop, so nothing closes it if the price
+  goes the wrong way. Clicking the dot says so. Three things never turn it
+  orange: a coin you own outright, a grid or a DCA ladder with its own stop,
+  and a wallet still being read.
+- **The rule is the Positions table's own** (`positionStopPx` in
+  `src/lib/trade/position-stop.ts`), so the dot and the row's "No position
+  stop" always agree.
 
 ## What the panel shows
 
 Each part is a folding card, flush against the next with no gap (11 Nov
 2026), remembered open or shut in this browser, in
-this order: Summary, Sales (or Grid sales), Earlier trades on the coin, then
+this order: Details, Summary, Sales (or Grid sales), Earlier trades on the coin, then
 for a DCA ladder its steps, Rules you skipped on a finished trade, and Buys and
 sells last (Tyler, 11 Nov 2026: "Move sales card under summary. Move earlier
 trades under sales card").
 
-- **Summary.** For a position: made or lost now, its value, side and
-  leverage, fees, slippage, wallet and who placed it. For a finished trade:
-  made or lost, return, how it ended, when it opened and closed, how long it
-  was held, entry, exit, size, what was put in, fees, slippage, wallet and who
-  placed it. A grid's settings are a Grid group at the foot of the Summary:
+- **Details.** What the trade is: its status, side and leverage, wallet, who
+  placed it, and for a finished trade when it opened and closed.
+- **Summary.** For a position: what it is making or losing now, its value,
+  fees and slippage. For a finished trade: made or lost, return, how it ended,
+  how long it was held, entry, exit, size, what was put in, fees and slippage. A grid's settings are a Grid group at the foot of the Summary:
   which way it starts, how many levels, the spacing, the share of the wallet,
   leverage and when it started (Tyler, 11 Nov 2026: "Combine grid settings
   into summary"). An open position shows no Price now, Size or Entry, and the
@@ -135,49 +154,62 @@ to the trader's page.
 
 ## The buttons
 
-- **A position's footer:** two buttons and nothing else, Close trade (the
-  same close dropdown as the row's X; Sell all for a coin owned outright) and Close all
-  trades (the same Close all list as the middle header's ⋮), side by side with
-  room and one under the other without (Tyler, 11 Nov 2026: "The footer should
-  only have 2 buttons with icon [Close trade] [Close all trades]"). Add to
-  position, Stop and exit and Share as a picture are in the ⋮. Stop and exit
-  opens as a dropdown under the ⋮.
-- **A greyed button says why.** One order at a time goes to the exchange, so
-  while one is on its way the footer buttons, the header's icon buttons and
-  the ⋮ rows are greyed. Hovering one, or reaching it with Tab, says "Waiting
-  on the exchange.", the same words the Positions row uses.
-- **A coin with nothing held:** the footer says "Nothing is held on BTC right
-  now." ("this goes into the footer").
-- **A Journal trade's footer:** the bin, which asks first, then Show on chart.
-  The ⋮ has Show on chart, Share as a picture and Remove.
+- **Every action is in the footer,** in the order and shape the rest of the
+  site uses. The footer's ⋮ lists them all, and an eye beside each one shows or
+  hides its button. What you pick is kept for that kind of trade.
+- **A position starts with** Close trade (Sell all for a coin owned outright)
+  and Close all trades. Add to position, Stop and exit, and Share as a picture
+  are in the ⋮ until you show them. Close trade is the filled button. Close
+  trade, Close all trades, and Stop and exit each open as a dropdown at the
+  button you clicked.
+- **A Journal trade starts with** Show on chart and Delete, which asks first.
+  Share as a picture is in the ⋮.
+- **A greyed action says why.** One order at a time goes to the exchange, so
+  while one is on its way every action that sends one is greyed and says
+  "Waiting on the exchange.", the same words the Positions row uses.
+- **A coin with nothing held has no footer.**
+- **Before your first trade** the panel says "No trade open yet."
 - **Share as a picture** downloads a 1200 by 630 picture of the coin, its
   side, the money and the dates. With the hide-profit switch on, the money is
   left off the picture.
 
 ## Right-click, Mass select and the Journal filter
 
-- **Right-click a Positions row:** Mass select, Add to position, Stop and
-  target, then Close position in red.
-- **Right-click a Journal row:** Mass select, then Delete in red, which asks
-  first. A still-open row offers only Mass select.
-- **Mass select** is also an icon in the middle header on Positions and the
-  Journal (Tyler, 15 Nov 2026: "add mass select here"). One press shows the
+- **Right-click a Positions row:** Mass select, then the same actions as the
+  footer. Both lists come from one place
+  (`src/components/trade/trade-actions.tsx`).
+- **Right-click an Open orders row:** Mass select, Resume when the order is
+  paused, then Cancel order in red.
+- **Right-click a Journal row:** Mass select, Show on chart, Share as a
+  picture, then Delete in red, which asks first. A still-open row offers only
+  Mass select.
+- **Mass select** is also an icon in the middle header on Positions, Open
+  orders and the Journal (Tyler, 15 Nov 2026: "add mass select here"). One press shows the
   tick boxes, which are hidden otherwise, and the icon stays pressed. The
   same press hides them again and clears the ticks. While Mass select is on,
   a press on a row, or its coin's name, ticks it. With something ticked, the
-  header shows Close (n) on Positions or Remove (n) on the Journal, left of
-  Browse market. Close (n) asks first and closes only the ticked positions,
-  the real ones in one request.
+  header shows Close (n) on Positions, Cancel (n) on Open orders or Delete (n)
+  on the Journal, left of Browse market. Each asks first. Close (n) closes only
+  the ticked positions, the real ones in one request. Cancel (n) calls off the
+  ticked orders one after another and leaves what you hold alone.
 - **Filter** is an icon in the Journal's middle header, with a dot counting
   the filters set, as Indicators counts its own (Tyler, 15 Nov 2026: "for
   journal, move the filter button here"). It opens Placed by, with a count
   beside each choice, and a Hide practice trades switch. Both are kept on the
   account.
-- **The header's icons**, left to right after the timeframe: Filter (Journal
-  only), Mass select (Positions and Journal), Indicators, View options, then
-  the ⋮. Open orders shows neither of the first two. These are icons rather
-  than the shell's worded `MassSelectButton` because they sit in a row of
-  icons.
+- **The header's icons** on the three tables: Mass select, Filter (Journal
+  only), View options, then the ⋮. The timeframe and Indicators show only on
+  the chart, because neither one changes a table. These are icons rather than
+  the shell's worded `MassSelectButton` because they sit in a row of icons.
+- **The keyboard, the columns' ⋮ and which columns drop out** are in
+  `bottom-panel-tables.md`.
+
+## One name for each action
+
+Ending an open trade is **Close trade** everywhere, and taking a finished trade
+out of the Journal is **Delete** everywhere (Tyler, 1 Jan 2027). Before that the
+table said Close position and the panel said Remove. Sell all stays for a coin
+owned outright.
 
 ## Where the code is
 

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 
 import {
@@ -161,7 +162,7 @@ export function CaptionsTool({
           <div className={body}>
             {available && !available.transcriber ? (
               <p className="text-sm text-muted-foreground">
-                Writing captions needs an OpenAI or a Gemini key. Add one in Settings → AI.
+                <SettingsWords words="Writing captions needs an OpenAI or a Gemini key. Add one in Settings → AI." />
               </p>
             ) : available ? (
               <AiChoiceField
@@ -176,7 +177,7 @@ export function CaptionsTool({
           </div>
         </OutlinedCard>
 
-        <OutlinedCard title="Look" foot="Starts from Settings → Captions. Changes here are for these captions only.">
+        <OutlinedCard title="Look" foot={<SettingsWords words="Starts from Settings → Captions. Changes here are for these captions only." />}>
           <div className={body}>
             <CaptionStyleFields idPrefix="captions" look={look} onChange={setLook} inTool />
           </div>

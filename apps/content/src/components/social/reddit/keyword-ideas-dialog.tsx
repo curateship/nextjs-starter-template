@@ -1,17 +1,9 @@
 import * as React from "react"
 import { CheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
 
+import { FormDropdown, FormSection } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { LoadingRow } from "@/components/ui/loading-row"
 import {
   getRedditErrorMessage,
   suggestKeywords,
@@ -28,7 +20,7 @@ import { Hint } from "../hint"
  * straight away, the same as typing it into the box. Ideas already saved in
  * the project, and blocked subreddits, never show.
  */
-export function KeywordIdeasDialog({
+export function KeywordIdeasDropdown({
   projectId,
   open,
   onClose,
@@ -41,19 +33,17 @@ export function KeywordIdeasDialog({
   onAdd: (idea: { term: string } | { subreddit: string }) => Promise<void>
 }) {
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
-      {open ? <IdeasBody projectId={projectId} onClose={onClose} onAdd={onAdd} /> : null}
-    </Dialog>
+    <FormDropdown open={open} title="Keyword ideas" tip="Suggested from what this project makes. Add saves one and searches it straight away." onClose={onClose}>
+      <IdeasBody projectId={projectId} onAdd={onAdd} />
+    </FormDropdown>
   )
 }
 
 function IdeasBody({
   projectId,
-  onClose,
   onAdd,
 }: {
   projectId: string
-  onClose: () => void
   onAdd: (idea: { term: string } | { subreddit: string }) => Promise<void>
 }) {
   const [ideas, setIdeas] = React.useState<KeywordIdeas | null>(null)
@@ -110,65 +100,33 @@ function IdeasBody({
     )
   }
 
-  return (
-    <DialogContent variant="admin">
-      <DialogHeader>
-        <DialogTitle>Keyword ideas</DialogTitle>
-        <DialogDescription>
-          Suggested from what this project makes. Add saves one and searches it straight away.
-        </DialogDescription>
-      </DialogHeader>
-      <DialogBody>
-        {error ? (
-          <div className="grid gap-3">
-            <p className="text-sm text-muted-foreground">{error}</p>
-            <Button type="button" variant="outline" className="justify-self-start" onClick={() => void ask()}>
-              Try again
-            </Button>
-          </div>
-        ) : !ideas ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" />
-            Asking the AI for ideas. This takes a few seconds.
-          </p>
-        ) : (
-          <div className="grid gap-6">
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Keywords</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                {ideas.keywords.length ? (
-                  <ul className="grid gap-2">
-                    {ideas.keywords.map((term) => row(`k:${term}`, term, { term }))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No new keywords. Every idea is saved already.</p>
-                )}
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Subreddits to watch</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                {ideas.subreddits.length ? (
-                  <ul className="grid gap-2">
-                    {ideas.subreddits.map((name) => row(`s:${name}`, `r/${name}`, { subreddit: name }))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No new subreddits. Every one is watched or blocked already.</p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        )}
-      </DialogBody>
-      <DialogFooter>
-        <Button type="button" onClick={onClose}>
-          Done
+  if (error) {
+    return (
+      <div className="grid gap-3">
+        <p className="text-sm text-muted-foreground">{error}</p>
+        <Button type="button" variant="outline" className="justify-self-start" onClick={() => void ask()}>
+          Try again
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </div>
+    )
+  }
+  if (!ideas) return <LoadingRow label="Asking the AI for ideas, which takes a few seconds" />
+  return (
+    <>
+      <FormSection title="Keywords">
+        {ideas.keywords.length ? (
+          <ul className="grid gap-2">{ideas.keywords.map((term) => row(`k:${term}`, term, { term }))}</ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No new keywords. Every idea is saved already.</p>
+        )}
+      </FormSection>
+      <FormSection title="Subreddits to watch">
+        {ideas.subreddits.length ? (
+          <ul className="grid gap-2">{ideas.subreddits.map((name) => row(`s:${name}`, `r/${name}`, { subreddit: name }))}</ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No new subreddits. Every one is watched or blocked already.</p>
+        )}
+      </FormSection>
+    </>
   )
 }

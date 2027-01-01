@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MarketRowLine } from "@/components/trade/market-list-panel"
@@ -13,6 +13,7 @@ import type {
 } from "@/lib/trade/market-folders"
 import fixture from "@/server/protocols/solana/jupiter.fixture.json"
 import { toSolanaMarketCatalog } from "@/server/protocols/solana/markets"
+import { createRoot } from "@/components/trade/render-with-tooltips"
 
 /**
  * The Solana list drawn from Jupiter's real answers: the warning badge on a

@@ -1,3 +1,4 @@
+import { TextLink } from "@/components/content-app/text-link"
 import { ApiKeyCard } from "@/components/video-editor/api-key-card"
 import {
   getSyncKeyErrorMessage,
@@ -13,7 +14,12 @@ export default function SyncSettings() {
     <ApiKeyCard
       storageId="video-sync-key"
       title="Sync Labs"
-      description="Match the lips, on a video clip's right-click menu, sends the clip and its new voice to Sync Labs with this key. Get one at sync.so. It costs about $0.05 a second of video."
+      description={
+          <>
+            Match the lips, on a video clip's right-click menu, sends the clip and its new voice to Sync Labs with this key. Get one at{" "}
+            <TextLink href="https://sync.so">sync.so</TextLink>. It costs about $0.05 a second of video.
+          </>
+        }
       company="Sync Labs"
       notSet="Match the lips needs one."
       removeWarning="Match the lips stops until a key is pasted again. Clips already matched stay in the library and on the timeline."

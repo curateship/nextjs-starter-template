@@ -283,7 +283,7 @@ const KEPT_TOOLS: ReadonlySet<ToolId> = LOCKED_OUT
  */
 const TOOLS: Record<ToolId, { label: string; description: string; Icon: LucideIcon }> = {
   subtitles: { label: "Subtitles", description: "Lines for YouTube's CC button.", Icon: SubtitlesIcon },
-  captions: { label: "Captions", description: "Write the talking over the picture.", Icon: CaptionsIcon },
+  captions: { label: "Captions", description: "Write the talking over the video.", Icon: CaptionsIcon },
   transcript: { label: "Transcript", description: "Cut by crossing out words.", Icon: TypeIcon },
   translate: { label: "Languages", description: "Translate speech and subtitles.", Icon: LanguagesIcon },
   // One clip, not the whole video: the picked clip, or the longest with sound (Polish/08 Part 12).

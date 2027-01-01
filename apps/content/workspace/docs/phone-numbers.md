@@ -12,7 +12,7 @@ there like this?", then "whats best?". The task is
 
 ## Tyler's answers, 14 Dec 2026
 
-- **Where the box shows:** "Both": in the add-account window and on the
+- **Where the box shows:** "Both": in the New account form and on the
   account's right panel.
 - **Paying:** "TextVerified balance". Content holds no money. It shows each
   service's balance with a Top up link.
@@ -137,9 +137,9 @@ with +1 415 555 0123, so it keeps that number." That way a later ban copies the
 number the network saw. A number that was cancelled or ran out with no code
 offers Get a new number below it.
 
-A number bought in the add-account window waits until Add account, then goes
-onto the new account. Closing the window without adding leaves the number in
-Numbers, never cancelled. The window counts a bought number as unsaved work,
+A number bought in the New account form waits until Add account, then goes
+onto the new account. Closing the form without adding leaves the number in
+Numbers, never cancelled. The form counts a bought number as unsaved work,
 so closing it asks first.
 
 ## When a code comes

@@ -1,17 +1,11 @@
-import { formatRelativeTime } from "@/lib/format/format-time"
+import { listTimeText } from "@/lib/content-app/list-time"
 
 /**
- * When a draft was last edited, in the words its card, its right panel and
- * Overview's Drafts in progress all use: "just now" or "9 hours ago" inside a
- * day, then the date with its month capitalised ("Nov 27, 2026"). Lowercase
- * so it reads after "Edited"; `upperFirst` starts a line with it.
+ * When something happened, in the middle of a sentence: `listTimeText` with a
+ * small letter at the front of its words, "just now", "yesterday", so it reads
+ * after "Edited" or "Read". A month keeps its capital, "Dec 10".
  */
 export function editedWhen(value: string | Date): string {
-  const when = formatRelativeTime(value)
-  return when === "Just now" ? "just now" : when
-}
-
-/** The same words starting a line, as Overview's chip shows them. */
-export function upperFirst(words: string): string {
-  return words.charAt(0).toUpperCase() + words.slice(1)
+  const when = listTimeText(value)
+  return /^(Just now|Yesterday|None)$/.test(when) ? when.toLowerCase() : when
 }

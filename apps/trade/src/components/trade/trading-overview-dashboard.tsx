@@ -23,6 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { EngineDowntimeWidget, EngineErrorsWidget } from "@/components/workers/engine-log-widgets"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import {
   getTradingOverviewErrorMessage,
@@ -41,31 +42,35 @@ import {
 } from "@/lib/trade/dashboard/overview"
 import {
   findTradingDashboardWidget,
-  TRADING_WIDGET_OFFER,
+  tradingWidgetOffer,
   type TradingDashboardWidgetId,
 } from "@/lib/trade/dashboard/widgets"
 import { PnlAmount } from "@/components/trade/pnl-amount"
 import { formatPrice, formatSignedUsd, formatUsd } from "@/lib/trade/format"
 import { moneyTone } from "@/lib/trade/money-tone"
 import { cn } from "@/lib/utils"
+import { WithTip } from "@/components/trade/tip"
 
 /** Matches the wallet panel without adding another fast account reader. */
 const REFRESH_MS = 15_000
 
 /**
  * The Trade dashboard's Overview (Tyler, 8 Nov 2026: "The widgets gets moved
- * to the middle like how shell does it"): Trade's six widgets in the shell's
+ * to the middle like how shell does it"): Trade's widgets in the shell's
  * rows, straight on the dashboard beside the left page, each in the shell's
  * widget card with its ⋮. The layout is held by the dashboard, because the
  * left page's ⋮ sets it too; this draws it.
  */
 export function TradingOverviewGrid({
+  admin,
   overview,
   layout,
   onChange,
   onOpenBot,
   onOpenRecipes,
 }: {
+  /** The engine's two logs are only an admin's to see. */
+  admin: boolean
   overview: TradingOverview
   layout: WidgetLayout
   onChange: (layout: WidgetLayout) => void
@@ -74,14 +79,18 @@ export function TradingOverviewGrid({
   /** Running bots' empty card opens the recipes; left out for a member too. */
   onOpenRecipes?: () => void
 }) {
+  const offer = tradingWidgetOffer(admin)
   return (
     <WidgetGrid
-      offer={TRADING_WIDGET_OFFER}
+      offer={offer}
       layout={layout}
       onChange={onChange}
       drawWidget={(id) => {
         const widget = findTradingDashboardWidget(id)
-        if (!widget) return null
+        if (!widget || !offer.choices.some((choice) => choice.id === id)) return null
+        // These two read for themselves, so each draws its card with its own count.
+        if (widget.id === "engine-downtime") return <EngineDowntimeWidget />
+        if (widget.id === "engine-errors") return <EngineErrorsWidget />
         const Icon = widget.icon
         return (
           <WidgetCard
@@ -186,7 +195,7 @@ export function useTradingOverview(active: boolean) {
 }
 
 function renderWidget(
-  id: TradingDashboardWidgetId,
+  id: Exclude<TradingDashboardWidgetId, "engine-downtime" | "engine-errors">,
   overview: TradingOverview,
   className: string,
   onOpenBot?: (runId: string) => void,
@@ -216,13 +225,15 @@ function renderWidget(
   }
 }
 
+const PAGE_SIZES = [25, 50, 100]
+
 type TradeColumn = "at" | "venue" | "wallet" | "money"
 
 const TRADE_COLUMNS = [
   { key: "at", label: "Market" },
-  { key: "venue", label: "Exchange" },
+  { key: "venue", label: "Protocol" },
   { key: "wallet", label: "Wallet" },
-  { key: "money", label: "Money", align: "right" },
+  { key: "money", label: "Made / lost", align: "right" },
 ] as const satisfies readonly ColumnSpec<TradeColumn>[]
 
 function defaultTradeDirection(column: TradeColumn) {
@@ -345,7 +356,7 @@ function TradesTable({
             <TooltipTrigger asChild>
               <button
                 type="button"
-                aria-label="About Money"
+                aria-label="About money"
                 className="text-muted-foreground transition-colors hover:text-foreground"
               >
                 <InfoIcon className="size-3.5" />
@@ -369,18 +380,21 @@ function TradesTable({
         )
       }}
       afterTable={
-        <DashboardTablePagination
-          page={currentPage}
-          pageSize={pageSize}
-          total={sorted.length}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          onPageSizeChange={(next) => {
-            setPageSize(next)
-            setPage(1)
-          }}
-          pageSizeOptions={[25, 50, 100]}
-        />
+        // Judged at the smallest size, so picking 100 never takes away the way back to 25.
+        sorted.length > PAGE_SIZES[0] ? (
+          <DashboardTablePagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={sorted.length}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next)
+              setPage(1)
+            }}
+            pageSizeOptions={PAGE_SIZES}
+          />
+        ) : null
       }
     />
   )
@@ -396,12 +410,13 @@ function TradeRow({ fill }: { fill: TradingOverviewFill }) {
             {fill.side === "buy" ? "Buy" : "Sell"}
           </TradeBadge>
         </div>
-        <p
-          className="mt-0.5 text-xs text-muted-foreground"
-          title={formatDateTime(new Date(fill.at))}
-        >
-          {formatClockTime(new Date(fill.at))} · {formatPrice(fill.px)}
-        </p>
+        <WithTip tip={formatDateTime(new Date(fill.at))}>
+          <p
+            className="mt-0.5 text-xs text-muted-foreground"
+          >
+            {formatClockTime(new Date(fill.at))} · {formatPrice(fill.px)}
+          </p>
+        </WithTip>
       </TableCell>
       <TableCell column="meta">{fill.venue}</TableCell>
       <TableCell column="meta" className="text-muted-foreground">
@@ -441,7 +456,7 @@ function TradeDayRow({ at }: { at: number }) {
     <TableRow>
       <TableCell
         colSpan={4}
-        className="bg-muted/40 py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+        className="bg-muted/40 py-2 text-xs font-medium text-muted-foreground"
       >
         {name} · {formatDate(date)}
       </TableCell>
@@ -469,7 +484,7 @@ function TradeFilters({
       items={fills}
       groups={[
         {
-          label: "Exchange",
+          label: "Protocol",
           value: venues,
           valueOf: (fill) => fill.venue,
           onChange: onVenuesChange,

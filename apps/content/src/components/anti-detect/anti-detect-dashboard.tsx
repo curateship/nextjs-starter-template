@@ -1,35 +1,37 @@
 import * as React from "react"
-import { useNavigate, useRouter } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
+import { HardDriveIcon } from "lucide-react"
 
 import { AntiDetectOverview } from "@/components/anti-detect/anti-detect-overview"
-import { AntiDetectPagePanel, type AntiDetectBlocks } from "@/components/anti-detect/anti-detect-page"
+import { NewOnAntiDetect, type NewOnAntiDetectSection } from "@/components/anti-detect/new-on-anti-detect"
 import { BansSection } from "@/components/anti-detect/bans-section"
 import { EmailsSection } from "@/components/anti-detect/emails-section"
 import { NumbersSection } from "@/components/anti-detect/numbers-section"
 import { ProfilesSection } from "@/components/anti-detect/profiles-section"
+import { PROJECTS_APP_BLOCK, ProjectPicksProvider } from "@/components/anti-detect/projects-block"
 import { ProxiesSection } from "@/components/anti-detect/proxies-section"
 import { PhonesSection, phonesInView } from "@/components/anti-detect/phones-section"
-import { useRackWindows, type RackBlocks } from "@/components/anti-detect/rack-blocks"
-import { useCrmFrame } from "@/components/crm/crm-frame"
-import { RightCoverProvider } from "@/components/shared/notes/page-cover"
-import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
-import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
-import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
-import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
-import { ErrorRow } from "@/components/ui/error-row"
-import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
+import { RACK_APP_BLOCKS, RackBlocksProvider, RackProgramPanel, useRackWindows, type RackBlocks } from "@/components/anti-detect/rack-blocks"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import { MenuViewRow } from "@/components/shared/notes/menu-views"
+import { ThreePanelDashboard, useDashboard, type DashboardApi } from "@/components/shared/three-panel/dashboard"
+import { dashboardsBlock } from "@/components/shared/three-panel/dashboards-block"
 import {
   ANTI_DETECT_LAYOUT_KEY,
   ANTI_DETECT_OVERVIEW_LAYOUT_KEY,
   ANTI_DETECT_PLACE_KEY,
+  ANTI_DETECT_SECTIONS_NODE,
   ANTI_DETECT_WIDGET_OFFER,
 } from "@/lib/anti-detect/page"
 import { projectReach, type ProjectReach } from "@/lib/anti-detect/project-reach"
 import {
+  ANTI_DETECT_FILTERS,
+  ANTI_DETECT_LIST_SECTIONS,
   ANTI_DETECT_SECTION_LABELS,
   antiDetectSectionOf,
   antiDetectSectionSearch,
   BACK_TO_LIST,
+  type AntiDetectListSection,
   type AntiDetectSearch,
   type AntiDetectSection,
 } from "@/lib/anti-detect/search"
@@ -37,8 +39,11 @@ import {
   getAntiDetectErrorMessage,
   loadAntiDetectPage,
   loadAntiDetectWidgets,
+  lockAntiDetectPage,
+  saveAntiDetectPage,
   saveAntiDetectPageSections,
   saveAntiDetectWidgetLayout,
+  setAntiDetectPageCoverPhoto,
   type AntiDetectSections,
 } from "@/lib/api/anti-detect"
 import type { EmailsPage } from "@/lib/api/account-emails"
@@ -50,20 +55,26 @@ import type { PhonesPage } from "@/lib/api/phones/phones"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { gradeCountWords } from "@/lib/anti-detect/proxy-overview"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
-import { useLoad } from "@/lib/hooks/use-load"
-import type { StoredPage } from "@/lib/notes/page-body"
-import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
+import { carryPanelWidths } from "@/lib/content-app/carry-panel-widths"
+import { WRAP_ROW_NAMES } from "@/lib/content-app/wrap-row-names"
 
-/** Overview's layout is each person's own, kept with their Anti Detect page. */
-const WIDGETS: WidgetStore = {
-  load: loadAntiDetectWidgets,
-  save: saveAntiDetectWidgetLayout,
-  message: getAntiDetectErrorMessage,
+/** The left page and Overview's layout are each person's own. */
+const API: DashboardApi<Awaited<ReturnType<typeof loadAntiDetectPage>>> = {
+  remember: "promo-anti-detect-page",
+  load: loadAntiDetectPage,
+  // Every count comes from the rows the route reads, so there are none to ask for.
+  counts: async () => ({}),
+  saveSections: (sections) => saveAntiDetectPageSections(sections as AntiDetectSections),
+  page: { save: saveAntiDetectPage, lock: lockAntiDetectPage, setCover: setAntiDetectPageCoverPhoto, message: getAntiDetectErrorMessage },
+  widgets: { load: loadAntiDetectWidgets, save: saveAntiDetectWidgetLayout, message: getAntiDetectErrorMessage },
 }
 
-/** The name the left page's read is kept under between visits, so coming back draws it at once. */
-const PAGE_READ = "promo-anti-detect-page"
+/** Every block the page knows: Dashboards and Projects, then Racks and Phones. */
+const BLOCKS = [
+  dashboardsBlock({ key: "promoSections", node: ANTI_DETECT_SECTIONS_NODE, kind: "promo-anti-detect-sections" }),
+  PROJECTS_APP_BLOCK,
+  ...RACK_APP_BLOCKS,
+]
 
 /** What the route reads for every section at once, so each Dashboards row has its count from the start. */
 export type AntiDetectData = {
@@ -82,48 +93,23 @@ export type AntiDetectData = {
 }
 
 /**
- * The Anti Detect dashboard (Tyler, 12 Nov 2026: "now comebine the 4
- * antidect dashboard into one 3 panel dashboard like we did here"), laid
- * out as the Projects dashboard is.
+ * The Anti Detect dashboard, in the shell's three-panel frame
+ * (`shared/three-panel/dashboard.tsx`).
  *
- * - **Left:** the person's page of blocks. Its fixed Dashboards block picks
- *   the section: Overview, Profiles, Proxies, Racks, Bans, Emails or Numbers. Its Projects
- *   block narrows every section to what one project's accounts use. Its ⋮
- *   holds General (cover, Lock blocks) and Widgets.
- * - **Middle:** Overview's widgets straight on the dashboard, taking the
- *   right panel's room too; or a section's list, each in one header and
- *   table shape.
- * - **Right:** the row picked (`?open=`). The first row opens on arrival,
- *   and the dashboard goes back to where it was. A rack's own page is still
- *   gone: Phones lists every phone, and the Racks block on the left page
- *   picks one rack's (Tyler, 12 Nov 2026: "I dont think a rack needs its own
- *   dashboard").
+ * - **Left:** each person's own page of blocks: Dashboards, which picks the
+ *   section, Projects, which narrows every section to what one project's
+ *   accounts use, then Racks and Phones. Its ⋮ also holds the rack program.
+ * - **Right:** the row picked. A rack has no page of its own: Phones lists
+ *   every phone, and the Racks block picks one rack's (Tyler, 12 Nov 2026: "I
+ *   dont think a rack needs its own dashboard").
  */
 export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; search: AntiDetectSearch }) {
   const navigate = useNavigate({ from: "/admin/anti-detect" })
-  const router = useRouter()
   const section = antiDetectSectionOf(search)
-  const overview = section === "overview"
-
-  const pageRead = useLoad(loadAntiDetectPage, getAntiDetectErrorMessage, { remember: PAGE_READ })
-  const leftPage = pageRead.data?.page ?? null
-  const setLeftPage = (next: StoredPage) => pageRead.setData((current) => (current ? { ...current, page: next } : current))
-
-  // Hidden and dragged sections show at once and save behind; a refused save puts them back.
-  const sections: AntiDetectSections = pageRead.data?.sections ?? { hidden: [], order: [] }
-  const changeSections = (next: AntiDetectSections) => {
-    const was = sections
-    pageRead.setData((current) => (current ? { ...current, sections: next } : current))
-    saveAntiDetectPageSections(next).catch((failure: unknown) => {
-      pageRead.setData((current) => (current ? { ...current, sections: was } : current))
-      showErrorToast(getAntiDetectErrorMessage(failure))
-    })
-  }
-
-  const widgets = useWidgetLayout(WIDGETS, null)
-  const leftMenu = useTabbedMenuState()
-  const { openAt: openLeftMenuAt } = leftMenu
-  const manageWidgets = React.useCallback(() => openLeftMenuAt("widgets"), [openLeftMenuAt])
+  React.useState(() => carryPanelWidths({ three: ANTI_DETECT_LAYOUT_KEY, overview: ANTI_DETECT_OVERVIEW_LAYOUT_KEY }))
+  // The route reads every section at once, so the one showing is always read.
+  const loaded = React.useMemo(() => ({ section, data }), [section, data])
+  const dash = useDashboard(API, { section, loaded, search, filters: ANTI_DETECT_FILTERS, filterName: "content-anti-detect-filter" })
 
   // A project that has since gone narrows nothing.
   const projectId = data.projects.some((project) => project.id === search.project) ? (search.project ?? "") : ""
@@ -160,44 +146,39 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
     return words || undefined
   }
 
-  // Make an email with no browser profile yet sends you to Profiles with New profile open, once.
-  const [newProfile, setNewProfile] = React.useState(false)
+  // The list whose New form is open. The left panel's + opens one, and Make an email with no browser profile yet
+  // opens New profile.
+  const [creating, setCreating] = React.useState<NewOnAntiDetectSection | null>(null)
+  const creatingOn = (list: NewOnAntiDetectSection) => ({ creating: creating === list, onCreating: (open: boolean) => setCreating(open ? list : null) })
+  const startNew = (list: NewOnAntiDetectSection) => {
+    setCreating(list)
+    if (section !== list || search.browser || search.inbox) goTo(antiDetectSectionSearch(list, keep))
+  }
 
   const goTo = (next: AntiDetectSearch) => void navigate({ search: next })
   const keep = projectId ? { project: projectId } : {}
 
-  const blocks: AntiDetectBlocks = {
-    section,
-    onPickSection: (next) => goTo(antiDetectSectionSearch(next, keep)),
-    // Profiles clicked while a profile's browser shows: back to the list, its filters kept.
-    // Emails clicked while an inbox shows does the same.
-    onRepickSection: search.browser || search.inbox ? () => goTo({ ...search, ...BACK_TO_LIST }) : undefined,
-    hiddenSections: sections.hidden,
-    sectionOrder: sections.order,
-    onSectionsChange: changeSections,
-    counts: {
-      overview: widgets.layout ? widgetsShown(widgets.layout) : null,
-      profiles: data.profiles.profiles.filter((profile) => !reach || reach.profiles.has(profile.id)).length,
-      proxies: data.proxies.filter((proxy) => !reach || reach.proxies.has(proxy.id)).length,
-      phones: phonesInView(data.phones, search.rack, reach?.phones ?? null).length,
-      bans: data.bans.bans.filter((ban) => !projectId || ban.project?.id === projectId).length,
-      emails: data.emails.emails.filter((email) => !projectId || email.accounts.some((account) => account.project?.id === projectId)).length,
-      numbers: data.numbers.numbers.filter((number) => !projectId || number.accounts.some((account) => account.project?.id === projectId)).length,
-    },
+  const counts: Record<AntiDetectListSection, number> = {
+    profiles: data.profiles.profiles.filter((profile) => !reach || reach.profiles.has(profile.id)).length,
+    proxies: data.proxies.filter((proxy) => !reach || reach.proxies.has(proxy.id)).length,
+    phones: phonesInView(data.phones, search.rack, reach?.phones ?? null).length,
+    bans: data.bans.bans.filter((ban) => !projectId || ban.project?.id === projectId).length,
+    emails: data.emails.emails.filter((email) => !projectId || email.accounts.some((account) => account.project?.id === projectId)).length,
+    numbers: data.numbers.numbers.filter((number) => !projectId || number.accounts.some((account) => account.project?.id === projectId)).length,
+  }
+  const projectPicks = {
     projects: [...data.projects]
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name))
       .map((project) => ({ id: project.id, name: project.name, count: countFor(section, project.id), words: gradesFor(project.id) })),
-    activeProject: projectId,
+    picked: projectId,
     // A new project picked starts the section afresh, with nothing open.
-    onProject: (id) => goTo(antiDetectSectionSearch(section, id ? { project: id } : {})),
+    onPick: (id: string) => goTo(antiDetectSectionSearch(section, id ? { project: id } : {})),
   }
-
-  const { place, frame, setRightSpot } = useCrmFrame<AntiDetectSection>(section)
 
   // The rack blocks: a rack picked shows its phones in Phones, whatever section is showing.
   const pickRack = (rack: string) =>
     goTo(rack ? { ...antiDetectSectionSearch("phones", keep), rack } : antiDetectSectionSearch("phones", keep))
-  const rackWindows = useRackWindows({ page: data.phones, onPickRack: pickRack, onChanged: () => router.invalidate() })
+  const rackWindows = useRackWindows({ page: data.phones, onPickRack: pickRack, onChanged: dash.onChanged })
   const rackBlocks: RackBlocks = {
     page: data.phones,
     rack: search.rack ?? "",
@@ -210,11 +191,11 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
     openPhoneId: section === "phones" ? search.open : undefined,
     onOpenPhone: (phoneId) =>
       goTo({ ...antiDetectSectionSearch("phones", keep), ...(search.rack ? { rack: search.rack } : {}), open: phoneId }),
-    onChanged: () => router.invalidate(),
+    onChanged: dash.onChanged,
     windows: rackWindows.windows,
   }
 
-  let middle: React.ReactNode
+  let middle: React.ReactNode = null
   if (section === "profiles") {
     middle = (
       <ProfilesSection
@@ -224,13 +205,12 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
         unfinished={data.emails.unfinished}
         search={search}
         reach={reach}
-        startNew={newProfile}
-        onStartedNew={() => setNewProfile(false)}
-        frame={frame}
+        {...creatingOn("profiles")}
+        frame={dash.frame}
       />
     )
   } else if (section === "proxies") {
-    middle = <ProxiesSection key="proxies" initial={data.proxies} search={search} reach={reach} frame={frame} />
+    middle = <ProxiesSection key="proxies" initial={data.proxies} search={search} reach={reach} {...creatingOn("proxies")} frame={dash.frame} />
   } else if (section === "phones") {
     middle = (
       <PhonesSection
@@ -239,11 +219,12 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
         search={search}
         projectPhones={reach?.phones ?? null}
         rackWindows={rackWindows.windows}
-        frame={frame}
+        {...creatingOn("phones")}
+        frame={dash.frame}
       />
     )
   } else if (section === "bans") {
-    middle = <BansSection key="bans" page={data.bans} search={search} projectId={projectId} frame={frame} />
+    middle = <BansSection key="bans" page={data.bans} search={search} projectId={projectId} frame={dash.frame} />
   } else if (section === "emails") {
     middle = (
       <EmailsSection
@@ -252,101 +233,61 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
         search={search}
         projectId={projectId}
         profiles={data.profiles.profiles}
-        onNewProfile={() => {
-          setNewProfile(true)
-          goTo(antiDetectSectionSearch("profiles", keep))
-        }}
-        frame={frame}
+        {...creatingOn("emails")}
+        onNewProfile={() => startNew("profiles")}
+        frame={dash.frame}
       />
     )
   } else if (section === "numbers") {
-    middle = <NumbersSection key="numbers" initial={data.numbers} search={search} projectId={projectId} frame={frame} />
-  } else {
-    middle = widgets.layout ? (
-      <AntiDetectOverview data={data} reach={reach} projectId={projectId} layout={widgets.layout} onChange={widgets.change} />
-    ) : widgets.error ? (
-      <ErrorRow message={widgets.error} onRetry={widgets.retry} />
-    ) : null
+    middle = <NumbersSection key="numbers" initial={data.numbers} search={search} projectId={projectId} frame={dash.frame} />
   }
 
-  const recordLabel = place?.rightLabel ?? "Record"
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {/* The left page's cover carries on behind the record on the right. */}
-      <RightCoverProvider value={leftPage?.coverUrl ?? null}>
-        <ManageWidgetsProvider value={manageWidgets}>
-          <ThreePanels
-            // Overview is two panels, with a layout of its own.
-            layoutKey={overview ? ANTI_DETECT_OVERVIEW_LAYOUT_KEY : ANTI_DETECT_LAYOUT_KEY}
-            place={{
-              key: ANTI_DETECT_PLACE_KEY,
-              search,
-              ids: place?.ids ?? [],
-              // Until the section showing has said which rows it shows.
-              ready: overview || place !== null,
-              section,
-            }}
-            showMiddleFor={`${section}|${place?.showMiddleFor ?? ""}`}
-            showRightFor={place?.showRightFor}
-            reopenInHeader={!overview}
-            // "Anti Detect", the dashboard's own name, where a phone's tab read "Page" (polish batch 8, 30 Nov 2026).
-            left={{
-              label: "Anti Detect",
-              showLabel: "Show the page",
-              content: (
-                <AntiDetectPagePanel
-                  page={leftPage}
-                  error={pageRead.error}
-                  onRetry={pageRead.retry}
-                  blocks={blocks}
-                  rackBlocks={rackBlocks}
-                  menuState={leftMenu}
-                  onPageChange={setLeftPage}
-                  widgets={
-                    <WidgetSettings
-                      offer={ANTI_DETECT_WIDGET_OFFER}
-                      layout={widgets.layout}
-                      error={widgets.error}
-                      onRetry={widgets.retry}
-                      onChange={widgets.change}
-                    />
-                  }
-                />
-              ),
-            }}
-            middle={{
-              label: ANTI_DETECT_SECTION_LABELS[section],
-              bare: overview,
-              content: (
-                // The container its tables measure, so their columns drop out as the middle narrows.
-                // A list's empty line wraps, so a phone never scrolls sideways to read it. The name
-                // column takes the room the others leave and cuts a long name and its chips short,
-                // so a proxy's "Banned on" never widens the table.
-                <div
-                  className={cn(
-                    "@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal",
-                    "[&_td[data-column=main]]:w-full [&_td[data-column=main]]:max-w-0",
-                    !overview && ["bg-card", middleGutterClassName]
-                  )}
-                >
-                  {middle}
-                </div>
-              ),
-            }}
-            right={
-              overview
-                ? undefined
-                : {
-                    label: recordLabel,
-                    showLabel: place?.rightShowLabel ?? `Show the ${recordLabel.toLowerCase()}`,
-                    content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
-                  }
-            }
+    <>
+      <ThreePanelDashboard
+        dash={dash}
+        title="Anti Detect"
+        placeKey={ANTI_DETECT_PLACE_KEY}
+        sectionLabel={ANTI_DETECT_SECTION_LABELS[section]}
+        rows={ANTI_DETECT_LIST_SECTIONS.map((key) => ({ key, label: ANTI_DETECT_SECTION_LABELS[key], count: counts[key] }))}
+        onPick={(row, filters) => {
+          setCreating(null)
+          goTo({ ...antiDetectSectionSearch(row as AntiDetectSection, keep), ...filters })
+        }}
+        // Profiles clicked while a profile's browser shows: back to the list, its filters kept. Emails does the same
+        // while an inbox shows.
+        onRepick={search.browser || search.inbox ? () => goTo({ ...search, ...BACK_TO_LIST }) : undefined}
+        add={<NewOnAntiDetect onPick={startNew} onNewRack={rackWindows.windows.newRack} />}
+        addLabel="New"
+        settings={
+          // The picked rack's program, or each rack's check-in (Tyler, 12 Nov 2026: "Move the rack program into the settings tab").
+          <MenuViewRow
+            id="rack-program"
+            icon={<HardDriveIcon />}
+            label="Rack program"
+            value={data.phones.racks.find((rack) => rack.id === search.rack)?.name}
+            view={(leave) => (
+              <DropdownView title="Rack program" flush onLeave={leave}>
+                <RackProgramPanel blocks={rackBlocks} />
+              </DropdownView>
+            )}
           />
-        </ManageWidgetsProvider>
-      </RightCoverProvider>
+        }
+        offer={ANTI_DETECT_WIDGET_OFFER}
+        appBlocks={BLOCKS}
+        blocks={(page) => (
+          <ProjectPicksProvider value={projectPicks}>
+            <RackBlocksProvider value={rackBlocks}>
+              <div className={WRAP_ROW_NAMES}>{page}</div>
+            </RackBlocksProvider>
+          </ProjectPicksProvider>
+        )}
+        overview={(layout, onChange) => <AntiDetectOverview data={data} reach={reach} projectId={projectId} layout={layout} onChange={onChange} />}
+        recordLabel="Record"
+      >
+        {middle}
+      </ThreePanelDashboard>
       {rackWindows.node}
-    </div>
+    </>
   )
 }

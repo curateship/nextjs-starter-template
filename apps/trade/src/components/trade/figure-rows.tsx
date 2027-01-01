@@ -28,7 +28,7 @@ export function FigureGroup({
     // Tied to the card's width, so a long label shortens itself instead of
     // pushing the figure past the panel's edge.
     <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
-      <h3 className="text-xs font-semibold tracking-[0.08em] text-muted-foreground/80 uppercase">
+      <h3 className="text-xs font-semibold text-muted-foreground/80">
         {title}
       </h3>
       <dl className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)]", small ? "gap-1 text-[13px]" : "gap-1.5 text-sm")}>

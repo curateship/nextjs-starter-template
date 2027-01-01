@@ -108,7 +108,7 @@ describe("drawing one", () => {
     expect(markup).toContain("A&amp;B")
   })
 
-  it("uses the picture when there is one, and the first letter when not", () => {
+  it("uses the image when there is one, and the first letter when not", () => {
     const withPicture = socialStickerMarkup(sticker({ socialName: "Sam" }), TALL, 1000, "data:image/png;base64,AAAA")
     expect(withPicture).toContain('href="data:image/png;base64,AAAA"')
     const without = socialStickerMarkup(sticker({ socialName: "Sam" }), TALL, 1000, null)
@@ -116,7 +116,7 @@ describe("drawing one", () => {
     expect(without).toContain(">S</text>")
   })
 
-  it("gives each sticker's picture and shadow ids of its own", () => {
+  it("gives each sticker's image and shadow ids of its own", () => {
     const one = socialStickerMarkup(sticker({ id: "a1" }), TALL, 1000, "x")
     const two = socialStickerMarkup(sticker({ id: "b2" }), TALL, 1000, "x")
     expect(one).toContain('id="social-a1-avatar"')
@@ -136,7 +136,7 @@ describe("drawing one", () => {
 describe("emoji in a sticker's words", () => {
   const drawn = (fields: Partial<SocialClip>) => socialStickerMarkup(sticker(fields), TALL, 1000, null)
 
-  it("draws one as a picture in its square, with the letters either side placed round it", () => {
+  it("draws one as an image in its square, with the letters either side placed round it", () => {
     // 34 pixel letters from 112: "Hi " is 51 wide and the square 40.8, then a space of 17.
     const markup = drawn({ text: "Hi 🔥 there" })
     expect(markup).toContain('<image x="163.00"')
@@ -149,12 +149,12 @@ describe("emoji in a sticker's words", () => {
     expect(drawn({ shape: "link-in-bio", text: "🔥 me" })).toContain('<image x="238.70"')
   })
 
-  it("shows the browser's own while the picture is read, and a gap when there is none", () => {
+  it("shows the browser's own while the image is read, and a gap when there is none", () => {
     expect(drawn({ text: "Hi 🇨🇦" })).toContain(">🇨🇦</text>")
     expect(drawn({ text: "Hi 👻" })).not.toContain("👻")
   })
 
-  it("puts an emoji that starts the name on the round picture, whole", () => {
+  it("puts an emoji that starts the name on the round image, whole", () => {
     expect(drawn({ socialName: "👍🏽 Sam" }).match(/data:👍🏽/g)).toHaveLength(2)
   })
 
@@ -174,7 +174,7 @@ describe("the Subscribe button's film", () => {
     expect(socialStickerMarkup(subscribe, TALL, SUBSCRIBE_PRESS_MS, null)).toContain(">Subscribed<")
   })
 
-  it("is the button alone, even with a name and picture saved on it", () => {
+  it("is the button alone, even with a name and image saved on it", () => {
     const markup = socialStickerMarkup({ ...subscribe, socialName: "Sam" }, TALL, 1000, "data:me")
     expect(markup).not.toContain("Sam")
     expect(markup).not.toContain("<image")
@@ -224,7 +224,7 @@ describe("the Subscribe button's film", () => {
 })
 
 describe("entrances", () => {
-  it("draws a still sticker with no entrance as one picture", () => {
+  it("draws a still sticker with no entrance as one image", () => {
     expect(socialExportWindows(sticker({ animation: "none" }), 30)).toEqual([
       { fromMs: 0, toMs: 3500, atMs: 3500 },
     ])

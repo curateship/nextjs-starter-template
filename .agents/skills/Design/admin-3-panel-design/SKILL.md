@@ -225,7 +225,9 @@ the app hasn't had the merge, say so and stop. A shell file (`src/components/sha
 ## What stays a window
 
 A dashboard opens no windows. The exceptions are ones Tyler asked to keep, such as
-Directory's big window for writing a post. Ask before adding one.
+Directory's big window for writing a post and Trade's window with a trade list beside its
+chart. Ask before adding one. A big one is the shell's `BigWindow`
+(`shared/big-window.tsx`), never a frame of its own.
 
 ## An app that keeps a frame of its own
 

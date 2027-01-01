@@ -1,4 +1,6 @@
 import * as React from "react"
+import { CharsOf } from "@/components/content-app/chars-of"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { isString, isStringList, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { brakeWords } from "@/lib/bans/options"
 import { Loader2Icon, PlusIcon, SendIcon, SparklesIcon, Trash2Icon } from "lucide-react"
@@ -13,7 +15,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { ArchivePickButton, type ArchivePick } from "@/components/archive/archive-picker"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { getArchiveErrorMessage, loadArchiveItem } from "@/lib/api/archive/items"
 import { loadArchivePicks, sendAppPosts } from "@/lib/api/archive/posting"
 import { fitWarnings } from "@/lib/archive/fit"
@@ -186,7 +187,7 @@ export function PostComposer({
       return
     }
     if (story && carousel) {
-      showErrorToast("A Story is one picture or video. Pick one, not a carousel.")
+      showErrorToast("A Story is one image or video. Pick one, not a carousel.")
       return
     }
     if (stopped) {
@@ -238,7 +239,7 @@ export function PostComposer({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="media">A picture, video or carousel</SelectItem>
+              <SelectItem value="media">An image, video or carousel</SelectItem>
               <SelectItem value="text">Words only</SelectItem>
               <SelectItem value="thread">A thread of posts</SelectItem>
             </SelectContent>
@@ -248,7 +249,7 @@ export function PostComposer({
               Each post is a reply to the one before. {THREAD_POSTS.min} to {THREAD_POSTS.max} posts, Android phones only for now.
             </p>
           ) : words === "text" ? (
-            <p className="text-xs text-muted-foreground">No picture. Android phones only for now.</p>
+            <p className="text-xs text-muted-foreground">No image. Android phones only for now.</p>
           ) : null}
         </div>
       ) : null}
@@ -272,7 +273,7 @@ export function PostComposer({
             <div className="grid min-w-0 gap-0.5 text-sm">
               <span className="truncate font-medium">{pick.item.title || "Untitled"}</span>
               <span className="text-muted-foreground">
-                {carousel ? `${carousel.length} pictures in one post` : pick.item.kind === "video" ? "Video" : "Picture"}
+                {carousel ? `${carousel.length} images in one post` : pick.item.kind === "video" ? "Video" : "Image"}
               </span>
             </div>
             <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => { setPick(null); setMediaUrl("") }}>
@@ -313,7 +314,7 @@ export function PostComposer({
             </SelectContent>
           </Select>
           {story ? (
-            <p className="text-xs text-muted-foreground">One picture or video, with no caption. Android phones only for now.</p>
+            <p className="text-xs text-muted-foreground">One image or video, with no caption. Android phones only for now.</p>
           ) : null}
         </div>
       ) : null}
@@ -334,7 +335,7 @@ export function PostComposer({
       <div>
         <Button type="button" variant="outline" disabled={drafting} onClick={() => void draft()}>
           {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-          {words === "thread" ? "Draft the thread" : words === "text" ? "Draft the post" : "Draft caption"}
+          {(words === "thread" ? posts.join("") : caption).trim() ? "Write again" : "Write with AI"}
         </Button>
       </div>
       {words === "thread" ? (
@@ -346,15 +347,17 @@ export function PostComposer({
                   Post {index + 1}
                 </Label>
                 {posts.length > THREAD_POSTS.min ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Take out post ${index + 1}`}
-                    onClick={() => (post.trim() ? setTakingOut(index) : takeOut(index))}
-                  >
-                    <Trash2Icon />
-                  </Button>
+                  <Hint label="Take out this post">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Take out post ${index + 1}`}
+                      onClick={() => (post.trim() ? setTakingOut(index) : takeOut(index))}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </Hint>
                 ) : null}
               </div>
               <Textarea
@@ -364,7 +367,7 @@ export function PostComposer({
                 placeholder={index === 0 ? "The post people see first" : "Its reply"}
               />
               <p className={cn("text-xs", post.length > CAPTION_MAX[network] ? "text-destructive" : "text-muted-foreground")}>
-                {post.length.toLocaleString("en-US")} of {CAPTION_MAX[network].toLocaleString("en-US")} characters
+                <CharsOf used={post.length} max={CAPTION_MAX[network]} />
               </p>
             </div>
           ))}
@@ -378,7 +381,7 @@ export function PostComposer({
               <span />
             )}
             <p className={cn("text-xs", threadTotal > THREAD_TOTAL_MAX ? "text-destructive" : "text-muted-foreground")}>
-              {threadTotal.toLocaleString("en-US")} of {THREAD_TOTAL_MAX.toLocaleString("en-US")} characters in all
+              <CharsOf used={threadTotal} max={THREAD_TOTAL_MAX} /> in all
             </p>
           </div>
           {problem ? <p className="text-xs text-destructive">{problem}</p> : null}
@@ -391,11 +394,15 @@ export function PostComposer({
           value={caption}
           onChange={(event) => setCaption(event.target.value)}
           aria-invalid={problem ? true : undefined}
-          placeholder="Write it, or click Draft caption and edit what comes back"
+          placeholder="Write it, or click Write with AI and edit what comes back"
         />
         <p className={cn("text-xs", problem ? "text-destructive" : "text-muted-foreground")}>
-          {problem ??
-            `${caption.length.toLocaleString("en-US")} of ${CAPTION_MAX[network].toLocaleString("en-US")} characters · ${tags} ${tags === 1 ? "hashtag" : "hashtags"}${most === null ? "" : ` of ${most}`}`}
+          {problem ?? (
+            <>
+              <CharsOf used={caption.length} max={CAPTION_MAX[network]} />
+              {` · ${tags} ${tags === 1 ? "hashtag" : "hashtags"}${most === null ? "" : ` of ${most}`}`}
+            </>
+          )}
         </p>
       </div>
       )}
@@ -447,7 +454,7 @@ export function PostComposer({
           </Hint>
         </div>
       </NewPostFooter>
-      <ConfirmDialog
+      <QuestionDropdown
         open={takingOut !== null}
         onOpenChange={(open) => {
           if (!open) setTakingOut(null)

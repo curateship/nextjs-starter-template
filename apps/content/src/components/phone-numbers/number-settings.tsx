@@ -1,6 +1,9 @@
 import * as React from "react"
 import { Loader2Icon, RefreshCwIcon } from "lucide-react"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
+import { TextLink } from "@/components/content-app/text-link"
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { ApiKeyCard } from "@/components/video-editor/api-key-card"
@@ -23,7 +26,6 @@ import {
   testNumberKey,
   type NumberServiceSettings,
 } from "@/lib/api/phone-numbers"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import { dollars, LOW_BALANCE_CENTS, NUMBER_KEY_URLS, NUMBER_SERVICE_NAMES, NUMBER_TOP_UP_URLS } from "@/lib/phone-numbers/options"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
@@ -112,7 +114,11 @@ function NumberSettingsPanel() {
       <ApiKeyCard
         storageId="promo-numbers-textverified-key"
         title="TextVerified"
-        description={`Buys United States numbers. Copy the key from ${NUMBER_KEY_URLS.textverified.replace("https://", "")}.`}
+        description={
+          <>
+            Buys United States numbers. Copy the key from <TextLink href={NUMBER_KEY_URLS.textverified}>{NUMBER_KEY_URLS.textverified.replace("https://", "")}</TextLink>.
+          </>
+        }
         company="TextVerified"
         notSet="United States numbers need one."
         removeWarning="Content stops buying and reading United States numbers until a key is pasted again. Numbers already bought keep working on TextVerified."
@@ -144,7 +150,11 @@ function NumberSettingsPanel() {
       <ApiKeyCard
         storageId="promo-numbers-smspool-key"
         title="SMSPool"
-        description={`Buys numbers for every country but the United States. Copy the key from ${NUMBER_KEY_URLS.smspool.replace("https://", "")}.`}
+        description={
+          <>
+            Buys numbers for every country but the United States. Copy the key from <TextLink href={NUMBER_KEY_URLS.smspool}>{NUMBER_KEY_URLS.smspool.replace("https://", "")}</TextLink>.
+          </>
+        }
         company="SMSPool"
         notSet="Numbers outside the United States need one."
         removeWarning="Content stops buying and reading numbers outside the United States until a key is pasted again. Numbers already bought keep working on SMSPool."
@@ -189,10 +199,10 @@ function NumberSettingsPanel() {
                       ? "No key yet"
                       : one.balanceCents === null
                         ? "Not read yet"
-                        : `${dollars(one.balanceCents)}${one.balanceReadAt ? `, read ${formatTimeAgo(new Date(one.balanceReadAt)).toLowerCase()}` : ""}`}
+                        : `${dollars(one.balanceCents)}${one.balanceReadAt ? `, read ${editedWhen(one.balanceReadAt)}` : ""}`}
                   </span>
                 </span>
-                <a href={NUMBER_TOP_UP_URLS[one.service]} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">
+                <a href={NUMBER_TOP_UP_URLS[one.service]} target="_blank" rel="noreferrer" className={textLinkClassName}>
                   Top up
                 </a>
               </li>

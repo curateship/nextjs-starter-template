@@ -9,6 +9,12 @@ const TABS: ReadonlyArray<readonly [name: string, tab: string]> = [
   ["Settings → AI writer", "writer"],
   ["Settings → AI", "ai"],
   ["Settings → YouTube", "youtube"],
+  ["Settings → Behaviour", "behaviour"],
+  ["Settings → Captions", "captions"],
+  ["Settings → Phones", "phones"],
+  ["Settings → Proxies", "proxies"],
+  ["Settings → Pexels", "pexels"],
+  ["Settings → Lip sync", "lip-sync"],
 ]
 
 export type SettingsMention = {

@@ -227,7 +227,7 @@ export function AddLayerMenu() {
         ) : null}
         {guest ? null : (
         <MenuAction icon={<ImageUpIcon />} disabled={full} onClick={() => addAndClose(() => setPicking(true))}>
-          Picture
+          Image
         </MenuAction>
         )}
         {guest ? null : (
@@ -310,7 +310,7 @@ export function AddLayerMenu() {
         showVideos={false}
         onSelectMedia={(url) => {
           setPicking(false)
-          void run("Adding the picture…", async () => {
+          void run("Adding the image…", async () => {
             addPicture(await pictureFromLibrary(projectId, url))
           })
         }}

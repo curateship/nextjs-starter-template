@@ -18,34 +18,42 @@ and copies their trades into one of your own wallets. Only admins can open it.
 
 ## The three places on the left
 
+A first visit opens Traders. The + in the left header adds a wallet. The ⋮ beside
+it holds Copy trade's settings (`../screens/where-trades-settings-live.md`).
+
 The left page has a Dashboards block with Overview, Traders and Copying. The
 page is each admin's own, and "/" offers a Trader scanner block beside the
 shell's blocks.
 
-- **Overview** holds three widgets. Best today is the ranked traders who made
+- **Overview** holds four widgets. Needs you counts the copies that paused
+  themselves. Best today is the ranked traders who made
   the most percent today. Your copies is each running copy with today's result.
-  Latest trades is the newest opens and closes of traders you follow.
+  Latest trades is the newest opens and closes of your favorites.
 - **Traders** is the ranked list. `the-list-of-traders.md` says who is in it.
 - **Copying** is every copy, running or stopped. `copying.md` covers it.
 
 ## The Traders table
 
-- **The period** is in the header: Last 30 days, Last 90 days or All. It opens
-  on 90 days.
-- **The table is always the traders with the highest win rate for that period**,
-  500 of them unless Settings says otherwise. A click on another heading only
-  puts those same rows in another order.
-- **Win rate** reads "62 of 100". Made and Worst stretch are percentages.
-- **Columns** drop out as the middle narrows: Folder first, then Style, Account
-  size, Worst stretch and Made. Win rate, Trades, Average trade and Account age
-  always show, because the list is ranked on them. A column shows only when the
-  row's cog and star still fit after it.
-- **Filter** has Following, Added by you, Vaults, Not ranked, Hidden, each
-  folder, each style label, a lowest win rate and a lowest number of trades.
+- **Three tabs: Winners, All and Favorites** (Tyler, 1 Jan 2027: "Add 3 tabs
+  here", "all is to show all traders"). Winners are the traders who pass every
+  rule of The list. All is every trader Trade has read. Favorites are the ones
+  with a star.
+- **The period** is in Filter: Last 30 days, Last 90 days or All. It opens on 90
+  days.
+- **Winners is always the highest win rates for that period**, 500 of them unless
+  The list says otherwise. A click on another heading only puts those same rows in
+  another order.
+- **Win rate** reads "62 of 100". Made / lost and Worst stretch are percentages.
+- **Columns** drop out as the middle narrows, so nothing is ever cut: Folder first,
+  then Style, Account size, Worst stretch, Made / lost, Account age, Average trade
+  and Trades. Trader and Win rate always show. The ⋮ at the end of the headings
+  hides, shows and moves them.
+- **Filter** also has Added by you, Vaults, Hidden, each folder, each style label, a
+  lowest win rate and a lowest number of trades, and the saved views.
 - **A row that is not ranked says why**, such as "Account is 40 days old.
   Ranking needs 180."
 - **Hide this wallet** takes it out of the table for every admin. It is under
-  Filter, Hidden, with Show this wallet again. Following, folders and notes
+  Filter, Hidden, with Show this wallet again. Favorites, folders and notes
   belong to the account that made them.
 - **Add wallet** takes any Hyperliquid address, reads it at once and opens it.
 - **A scan is a saved view of this table** plus a note of who had passed when it
@@ -53,16 +61,20 @@ shell's blocks.
 
 ## One trader
 
-A click on a row opens the trader in the middle, with every finished trade and
-the coin's chart. The cog shows the trader on the right and leaves the table
+A click on a row opens the trader in the middle, with every finished trade. The header
+is a back arrow and "Trades" (Tyler, 1 Jan 2027: "remove wallet name, just back arrow is
+enough"). The name is on the right. The cog shows the trader on the right and leaves the table
 where it is.
 
-- **A trade's chart** picks its candle size from how long the trade lasted, so a
-  ten minute trade and a ten day one both fill the chart. Its clock is the
-  Timezone picked under View options on the Trade chart, which is UTC until
-  somebody picks another. The Trades table shows the browser's own time.
+- **A click on a trade** opens the big window, in `../screens/trade-window.md`.
 - **The right panel** has Details, Results, If you had copied, Warning signs,
-  Open positions, Linked wallets, Months and Notes.
+  Open positions, Other wallets, Months and Notes, and one footer.
+- **A figure is said shorter while the panel is at its narrowest**, in place of
+  being cut: "76%" for "76 of 100", "456d" for "456 days". Pointing at it says the
+  whole.
+- **The dot after the name** is green for a trader in Winners and grey for one who
+  isn't. It is orange when you copy a trader who no longer passes, and a click says
+  why.
 - **Open positions are asked for when the panel opens**, never on a clock. A
   market that another group hosts on Hyperliquid is asked for too, when the
   wallet was in one at its last read.

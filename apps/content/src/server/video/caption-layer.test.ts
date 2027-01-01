@@ -73,7 +73,7 @@ describe("flattening captions into one layer", () => {
     expect(segments[0]).toEqual({ fromFrame: 0, toFrame: 31, pictures: ["a"] })
   })
 
-  it("steps through a caption's own pictures on the frames they are due", () => {
+  it("steps through a caption's own images on the frames they are due", () => {
     expect(
       captionLayerSegments(
         [
@@ -114,7 +114,7 @@ describe("flattening captions into one layer", () => {
     expect(segment.pictures).toEqual(["low", "high"])
   })
 
-  it("leaves out a picture too short to reach a frame", () => {
+  it("leaves out an image too short to reach a frame", () => {
     expect(
       captionLayerSegments(
         [

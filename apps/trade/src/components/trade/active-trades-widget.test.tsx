@@ -51,7 +51,7 @@ function overview(activeTrades: TradingOverviewActiveTrade[]): TradingOverview {
   }
 }
 
-describe("the Active Trades widget", () => {
+describe("the Active trades widget", () => {
   it("shows the requested ticker, type, value, and P/L columns", () => {
     const html = renderToStaticMarkup(
       <ActiveTradesWidget
@@ -70,7 +70,7 @@ describe("the Active Trades widget", () => {
       (row) => row.textContent
     )
 
-    expect(headings).toEqual(["Ticker", "Type", "Order", "Value", "P/L"])
+    expect(headings).toEqual(["Market", "Type", "Order", "Value", "Making / losing"])
     expect(document.querySelectorAll("tbody tr:first-child td")).toHaveLength(5)
     expect(rows.some((row) => row?.includes("Long"))).toBe(true)
     expect(rows.some((row) => row?.includes("Short"))).toBe(true)

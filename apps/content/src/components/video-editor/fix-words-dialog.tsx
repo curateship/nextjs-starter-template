@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Loader2Icon, PauseIcon, PlayIcon, RotateCwIcon } from "lucide-react"
+import { Loader2Icon, PauseIcon, PlayIcon, RefreshCwIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -184,7 +184,7 @@ export function FixWordsDialog({
           {made ? (
             <>
               <Button type="button" variant="outline" disabled={busy} onClick={() => void sayIt()}>
-                {busy ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
+                {busy ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
                 {withEstimate("Say it again", fixWordCostCents(text))}
               </Button>
               <Button type="button" disabled={busy} onClick={apply}>

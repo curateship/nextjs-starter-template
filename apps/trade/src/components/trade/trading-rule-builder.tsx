@@ -122,7 +122,7 @@ export function TradingRuleBuilder({
               value={match}
               onValueChange={(value) => onMatchChange(value as RuleMatch)}
             >
-              <SelectTrigger id={`${idPrefix}-match`} className="w-full sm:w-fit">
+              <SelectTrigger id={`${idPrefix}-match`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -218,7 +218,7 @@ function ConditionCard({
           </Tooltip>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      <CardContent className="flex flex-wrap items-center gap-2">
         <ConditionFields id={id} index={index} card={card} onChange={onChange} />
       </CardContent>
     </Card>
@@ -499,7 +499,7 @@ function Choice<T extends string>({
 }) {
   return (
     <Select value={value} onValueChange={(next) => onChange(next as T)}>
-      <SelectTrigger id={id} aria-label={label} className="w-full sm:w-fit">
+      <SelectTrigger id={id} aria-label={label} className="w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -541,7 +541,7 @@ function LineNameInput({
       id={id}
       aria-label={`Line name for condition ${number}`}
       aria-invalid={invalid || undefined}
-      className="w-full sm:w-48"
+      className="w-full"
       value={text}
       maxLength={60}
       onChange={(event) => {

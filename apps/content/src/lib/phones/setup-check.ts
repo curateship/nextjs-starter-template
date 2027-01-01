@@ -218,7 +218,7 @@ function setupLines(facts: SetupFacts, context: SetupContext): SetupLine[] {
             key: "location",
             label: "Location off for the apps",
             verdict: "passes",
-            text: `${listWords(installed.map((app) => APP_WORDS[app]))} cannot read the location.`,
+            text: `${listWords(installed.map((app) => APP_WORDS[app]))} can't read the location.`,
           }
   )
 
@@ -302,7 +302,7 @@ function setupLines(facts: SetupFacts, context: SetupContext): SetupLine[] {
             text:
               kind === "iphone"
                 ? "The App Store updates apps by itself, so a new version can break the rack overnight. Turn it off in Settings, App Store, App Updates."
-                : `The Play Store updates apps by itself ${facts.autoUpdate === "wifi" ? "over Wi-Fi" : "over any network"}, so a new version can break the rack overnight. In the Play Store: your picture, Settings, Network preferences, Auto-update apps, Don't auto-update apps.`,
+                : `The Play Store updates apps by itself ${facts.autoUpdate === "wifi" ? "over Wi-Fi" : "over any network"}, so a new version can break the rack overnight. In the Play Store: your image, Settings, Network preferences, Auto-update apps, Don't auto-update apps.`,
           }
         : {
             key: "auto_update",

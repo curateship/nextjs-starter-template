@@ -167,7 +167,7 @@ describe("saved word styles", () => {
 })
 
 describe("the tall cover", () => {
-  it("fills the tall board with a full picture and stacks the words in the middle at their size", () => {
+  it("fills the tall board with a full image and stacks the words in the middle at their size", () => {
     const layers: ThumbnailLayer[] = [
       { id: "p", type: "image", mediaId: "m", url: "u", fit: "cover", x: 0, y: 0, width: 1, height: 1, zIndex: 0 },
       { ...newTextLayer("wide", []), id: "a", text: "TOP", y: 0.1, x: 0.05, width: 0.5, height: 0.2, fontSize: 120 },

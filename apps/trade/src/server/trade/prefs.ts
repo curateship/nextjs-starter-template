@@ -303,7 +303,7 @@ export async function loadTradeSoundPreferences(
 
 /**
  * Whether the account's line alerts are paused by the master switch in
- * Settings. Off until chosen, and a missing row means not paused.
+ * the left ⋮. Off until chosen, and a missing row means not paused.
  */
 export async function loadLineAlertsPaused(
   userId: string,

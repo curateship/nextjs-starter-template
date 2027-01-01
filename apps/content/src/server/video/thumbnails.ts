@@ -876,7 +876,7 @@ export async function pictureForBoard(owner: string, url: string, database: Cust
   return {
     mediaId: found.id,
     url: await getPublicMediaUrl(found.storagePath),
-    name: media?.originalName ?? "Picture",
+    name: media?.originalName ?? "Image",
   }
 }
 

@@ -1,12 +1,12 @@
 import * as React from "react"
 import { KeyRoundIcon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { PanelCard } from "@/components/shared/panel-card"
 import { useNow } from "@/components/video-assets/use-time-so-far"
 import { MAIL_CODE_FRESH_MS } from "@/lib/account-emails/mail"
 import { loadAccountCode } from "@/lib/api/mailboxes"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 
 const POLL_MS = 10_000
@@ -43,7 +43,7 @@ export function EmailedCodeCard({ accountId }: { accountId: string }) {
         <span className="min-w-0 flex-1">
           <span className="block font-mono text-2xl tracking-widest tabular-nums">{found.code}</span>
           <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
-            Emailed to {found.address} · {formatTimeAgo(found.at)}
+            Emailed to {found.address} · {listTimeText(found.at)}
           </span>
           {/* "Shows", as the network may end the code sooner. */}
           {minutes ? <span className="block text-xs text-muted-foreground">Shows for {minutes} more {plural(minutes, "minute")}</span> : null}

@@ -45,7 +45,7 @@ export function getGenerationErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
   if (/^(Google|Wan|Seedance) /.test(message)) return message
   if (/^Add a .* key in Settings → AI video first$/.test(message)) return message
-  if (/^(Google Omni Flash|Wan 2\.7|Seedance 1\.5 Pro) cannot /.test(message)) return message
+  if (/^(Google Omni Flash|Wan 2\.7|Seedance 1\.5 Pro) (?:cannot|can't) /.test(message)) return message
   if (isProjectSpendLimitMessage(message)) return message
   if (isShotAllowanceShortMessage(message)) return message
   if (
@@ -58,10 +58,10 @@ export function getGenerationErrorMessage(error: unknown) {
       PROJECT_SHOTS_FULL_MESSAGE,
       PERSON_SHOTS_FULL_MESSAGE,
       "Write one direction for each piece of the shot",
-      "A video that is still generating cannot be deleted",
+      "A video that is still generating can't be deleted",
       "Add a Google Gemini key in Settings first",
       "A voiceover can be said only in a shot of 8 seconds or less",
-      "The end picture is no longer in this project",
+      "The end image is no longer in this project",
       "That voiceover is no longer in your media",
       "Trying a shot on several models needs keys for at least two of them",
       MOVING_STILL_BUSY_MESSAGE,
@@ -75,7 +75,7 @@ export function getGenerationErrorMessage(error: unknown) {
       REMAKE_NOT_FOUND_MESSAGE,
       REMAKE_START_GONE_MESSAGE,
       REMAKE_ACTOR_GONE_MESSAGE,
-      "Pick a length at least as long as the picture",
+      "Pick a length at least as long as the image",
       "This shot is not ready to land",
     ].includes(message)
   ) return message

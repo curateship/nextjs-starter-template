@@ -206,7 +206,7 @@ function ForVideoCard() {
       description={
         open.video_id
           ? "This frame, ideas, languages and the star use this video."
-          : "Pick a video to take its frames and star it as its picture."
+          : "Pick a video to take its frames and star it as its image."
       }
     >
       <Label htmlFor="thumbnail-for-video" className="sr-only">
@@ -269,7 +269,7 @@ function Versions() {
       title="Versions"
       description={
         open?.video_id
-          ? "This video's thumbnails. A starred one is its picture and export cover."
+          ? "This video's thumbnails. A starred one is its image and export cover."
           : "This thumbnail and the versions made from it."
       }
     >
@@ -333,8 +333,8 @@ function Versions() {
         open={deleting !== null}
         onOpenChange={(next) => !next && setDeleting(null)}
         title="Delete this thumbnail?"
-        description="It goes for good. A starred one takes its picture out of the media library too."
-        confirmLabel="Delete"
+        description="It goes for good. A starred one takes its image out of the media library too."
+        confirmLabel="Delete thumbnail"
         destructive
         onConfirm={async () => {
           const id = deleting

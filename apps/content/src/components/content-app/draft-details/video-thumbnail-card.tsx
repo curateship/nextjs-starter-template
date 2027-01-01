@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CircleCheckIcon, DownloadIcon, ImageIcon, Loader2Icon, PencilIcon, PlayIcon, PlusIcon } from "lucide-react"
+import { CircleCheckIcon, DownloadIcon, ImageIcon, ImagePlusIcon, Loader2Icon, PlayIcon, SettingsIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { CoverImage } from "@/components/viral/cover-image"
@@ -62,7 +62,7 @@ export function ThumbnailCard({ details }: { details: VideoDraftDetails }) {
           {/* The card's title says what they act on, so they are just Edit and Download (Tyler, 7 Dec 2026). */}
           <CardButtons>
             <Button type="button" variant="outline" className={WIDE_CARD_BUTTON} onClick={() => openThumbnails(made.id)}>
-              <PencilIcon />
+              <SettingsIcon />
               Edit
             </Button>
             <DownloadThumbnailButton thumbnailId={made.id} />
@@ -72,7 +72,7 @@ export function ThumbnailCard({ details }: { details: VideoDraftDetails }) {
         <div className="grid justify-items-start gap-2">
           <p className="text-sm text-muted-foreground">No thumbnail yet.</p>
           <Button type="button" variant="outline" size="sm" onClick={() => openThumbnails()}>
-            <PlusIcon />
+            <ImagePlusIcon />
             Make a thumbnail
           </Button>
         </div>
@@ -82,29 +82,35 @@ export function ThumbnailCard({ details }: { details: VideoDraftDetails }) {
 }
 
 /**
- * The YouTube-ready JPEG of the video's thumbnail, the same file the
- * Thumbnail editor's Download gives (Tyler, 5 Dec 2026: "add another button
- * here that says "Download thumbnail"").
+ * The YouTube-ready JPEG of a thumbnail, the same file the Thumbnail editor's
+ * Download gives (Tyler, 5 Dec 2026: "add another button here that says
+ * "Download thumbnail""). Says itself what went wrong.
  */
-export function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
-  const [busy, setBusy] = React.useState(false)
-  async function download() {
-    setBusy(true)
-    try {
-      const file = await downloadThumbnailJpeg(thumbnailId)
-      const link = document.createElement("a")
-      link.href = file.data_url
-      link.download = file.file_name
-      link.click()
-      dismissErrorToast()
-    } catch (error) {
-      showErrorToast(getThumbnailErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
+export async function downloadThumbnail(thumbnailId: string) {
+  try {
+    const file = await downloadThumbnailJpeg(thumbnailId)
+    const link = document.createElement("a")
+    link.href = file.data_url
+    link.download = file.file_name
+    link.click()
+    dismissErrorToast()
+  } catch (error) {
+    showErrorToast(getThumbnailErrorMessage(error))
   }
+}
+
+function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
+  const [busy, setBusy] = React.useState(false)
   return (
-    <Button type="button" className={WIDE_CARD_BUTTON} disabled={busy} onClick={() => void download()}>
+    <Button
+      type="button"
+      className={WIDE_CARD_BUTTON}
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        void downloadThumbnail(thumbnailId).finally(() => setBusy(false))
+      }}
+    >
       {busy ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
       Download
     </Button>
@@ -181,7 +187,7 @@ export function EditVideoButton({ details }: { details: VideoDraftDetails }) {
         })
       }
     >
-      <PencilIcon />
+      <SettingsIcon />
       Edit
     </Button>
   )
@@ -191,7 +197,8 @@ export function EditVideoButton({ details }: { details: VideoDraftDetails }) {
  * Where the video stands at the left, after a green tick, and when it last
  * changed at the right. In a narrow panel the second goes under the first.
  */
-export function StandingLine({ standing, when }: { standing: string | null; when: string }) {
+export function StandingLine({ standing, when }: { standing: string | null; when: string | null }) {
+  if (!standing && !when) return null
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px]">
       {standing ? (
@@ -200,7 +207,7 @@ export function StandingLine({ standing, when }: { standing: string | null; when
           {standing}
         </span>
       ) : null}
-      <span className="text-muted-foreground">{when}</span>
+      {when ? <span className="text-muted-foreground">{when}</span> : null}
     </div>
   )
 }

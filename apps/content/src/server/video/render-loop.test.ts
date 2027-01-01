@@ -241,7 +241,7 @@ describe.skipIf(!hasFfmpeg)("an export with a timer", () => {
     if (dir) await rm(dir, { recursive: true, force: true })
   })
 
-  it("holds one picture through each second and moves on at the next", () => {
+  it("holds one image through each second and moves on at the next", () => {
     const means = frames(out)
     expect(means.length).toBe(3 * FPS)
     const second = (atS: number) => means[Math.round(atS * FPS)]

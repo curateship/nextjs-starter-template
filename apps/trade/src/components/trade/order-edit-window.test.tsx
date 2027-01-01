@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
 import { act } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { OrderEditWindow } from "@/components/trade/order-edit-window"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { TradeOrder } from "@/lib/trade/paper"
+import { createRoot } from "@/components/trade/render-with-tooltips"
 
 Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -197,9 +198,7 @@ describe("the order settings header", () => {
     const title = document.querySelector('[role="dialog"] .font-semibold')
     expect(title?.textContent).toBe("Order settings")
     expect(title?.className).toContain("text-emerald-600")
-    expect(document.querySelector('[title="Practice"]')?.textContent).toBe(
-      "Practice"
-    )
+    expect(title?.nextElementSibling?.textContent).toContain("Practice")
   })
 
   it("names the wallet and colours a short's title the short way", async () => {
@@ -207,8 +206,8 @@ describe("the order settings header", () => {
     const title = document.querySelector('[role="dialog"] .font-semibold')
     expect(title?.className).toContain("text-destructive")
     expect(title?.className).not.toContain("text-emerald-600")
-    const wallet = document.querySelector<HTMLElement>(
-      '[title="A very long wallet name here"]'
+    const wallet = [...document.querySelectorAll<HTMLElement>('[role="dialog"] span')].find(
+      (one) => one.children.length === 0 && one.textContent === "A very long wallet name here"
     )
     expect(wallet?.className).toContain("truncate")
   })

@@ -10,8 +10,9 @@ import { cn } from "@/lib/utils"
  * Tags as pills inside one box the height of an input. Enter or a comma
  * turns what was typed into a pill, the x on a pill removes it, and
  * Backspace in an empty box removes the last one. Leaving the box keeps
- * whatever was typed, so pressing Save never loses a half-typed tag. Tags are
- * lowercased and kept once each, the same as the server stores them.
+ * whatever was typed, so pressing Save never loses a half-typed tag. An
+ * asset's tags are lowercased, as the server stores them; the Vault and Hooks
+ * give their own `split`. Each tag is kept once.
  */
 export function TagInput({
   id,
@@ -19,20 +20,29 @@ export function TagInput({
   onChange,
   placeholder,
   disabled,
+  known = [],
+  split = normalizeAssetTags,
+  max = MAX_ASSET_TAGS,
 }: {
   id: string
   value: string[]
   onChange: (tags: string[]) => void
   placeholder?: string
   disabled?: boolean
+  /** Tags used before, offered while typing. */
+  known?: readonly string[]
+  /** What was typed as tags. An asset's are lowercased; the Vault's and Hooks' keep their capitals. */
+  split?: (text: string) => string[]
+  max?: number
 }) {
   const [draft, setDraft] = React.useState("")
 
   function commit(text: string) {
-    const added = normalizeAssetTags(text).filter((tag) => !value.includes(tag))
+    const has = new Set(value.map((tag) => tag.toLowerCase()))
+    const added = split(text).filter((tag) => !has.has(tag.toLowerCase()))
     // Over the limit the typed words stay in the box rather than vanish.
-    if (value.length + added.length > MAX_ASSET_TAGS) {
-      showErrorToast(`Up to ${MAX_ASSET_TAGS} tags.`)
+    if (value.length + added.length > max) {
+      showErrorToast(`Up to ${max} tags.`)
       return
     }
     setDraft("")
@@ -63,6 +73,7 @@ export function TagInput({
       {/* w-0: the input's own 20-character width would push the box past a narrow panel's edge. */}
       <input
         id={id}
+        list={known.length ? `${id}-known` : undefined}
         value={draft}
         disabled={disabled}
         placeholder={value.length ? undefined : placeholder}
@@ -82,6 +93,15 @@ export function TagInput({
         }}
         onBlur={() => commit(draft)}
       />
+      {known.length ? (
+        <datalist id={`${id}-known`}>
+          {known
+            .filter((tag) => !value.includes(tag))
+            .map((tag) => (
+              <option key={tag} value={tag} />
+            ))}
+        </datalist>
+      ) : null}
     </div>
   )
 }

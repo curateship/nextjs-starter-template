@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { TextLink } from "@/components/content-app/text-link"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -47,7 +48,12 @@ function YoutubeSettings() {
       <ApiKeyCard
         storageId="viral-youtube-key"
         title="YouTube key"
-        description="YT Channel Tracker reads channels with this key, and without one when none is saved. Get one free at console.cloud.google.com by switching on the YouTube Data API v3."
+        description={
+          <>
+            YT Channel Tracker reads channels with this key, and without one when none is saved. Get one free at{" "}
+            <TextLink href="https://console.cloud.google.com">console.cloud.google.com</TextLink> by switching on the YouTube Data API v3.
+          </>
+        }
         company="YouTube"
         notSet="YT Channel Tracker reads without a key until one is saved."
         removeWarning="YT Channel Tracker reads without a key unless the deployment's VIRAL_YOUTUBE_API_KEY is set. Every saved tally stays."

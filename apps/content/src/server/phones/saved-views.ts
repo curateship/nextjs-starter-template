@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm"
 
-import { keptRackFilters, NO_GROUP, RACK_VIEW_KIND } from "@/lib/phones/rack-search"
+import { EVERY_RACK, keptRackFilters, NO_GROUP, RACK_VIEW_KIND } from "@/lib/phones/rack-search"
 import type { SavedViewScreen } from "@/server/app-options"
 import { promoProfileFolders, promoProfileLabels } from "@/server/browser/schema"
 import { promoProjects } from "@/server/social/schema"
@@ -17,6 +17,8 @@ import { promoRacks } from "./schema"
 export const rackSavedViewScreens: Record<string, SavedViewScreen> = {
   [RACK_VIEW_KIND]: {
     authorize: async ({ userId, recordId, database }) => {
+      // With no rack picked, the views are on every phone this person has.
+      if (recordId === EVERY_RACK) return
       const [rack] = await database
         .select({ id: promoRacks.id })
         .from(promoRacks)

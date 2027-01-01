@@ -347,7 +347,7 @@ export async function recordSelfTest(
         detail: [
           `It stopped at "${line.step || "the first step"}"${line.error ? `: ${line.error.replace(/\.$/, "")}` : ""}.`,
           "Jobs that need it are refused until the self-test passes again.",
-          phone ? `The picture of where it stopped is on the Actions tab of ${phoneWords(phone)}.` : "",
+          phone ? `The image of where it stopped is on the History tab of ${phoneWords(phone)}.` : "",
         ]
           .filter(Boolean)
           .join(" "),

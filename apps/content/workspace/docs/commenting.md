@@ -57,7 +57,7 @@ below.
     block is Commenting, so the row names the network alone (Tyler, 28 Nov
     2026: "remove the word "Commenting" here").
   - Ideas and the threads belong to one project, so while every project's
-    posts show they ask "which project?" first (`pick-project-dialog.tsx`),
+    posts show they ask "which project?" first (`pick-project.tsx`),
     then put that project in Filter.
 - **Delete block hides it,** and commenting carries on.
 - **A row opens the lists** with that project in Filter (Part 25). Clear in
@@ -91,53 +91,42 @@ and only have the block appear on project that has it turned on"):
 
 - **A network's lists are tabs** first in the middle's one header: To look
   at, Replied, Skipped, Today, Sent and Keywords, LinkedIn's People before
-  Keywords. They are Content's own tab row (`project-tabs.tsx`), whose line
-  slides from tab to tab, the same as Viral's Vault, Hooks and Formats.
-- **There is no list dropdown** on these lists (`NetworkTabs` in
-  `src/components/content-app/network-panes.tsx` draws tabs whenever
-  `commenting-page.tsx` says the lists are the Commenting block's). A
-  project's Promote keeps its own dropdown.
-- **Reddit's Today and Sent in the header** (Tyler, 28 Nov 2026):
-  - Today's Posts and Replies sit left of Filter ("move these buttons left
-    of filter button"), with Skip (N) or Check again (N) once rows are
-    ticked.
-  - Sent's search is first, in the header's search spot ("search comment in
-    the wrong spot"), then Check (N) once rows are ticked.
-  - Sent has no Sent and Failed tabs: the header's ⋮, last, holds **Failed
-    comments · N**, and on Failed **Sent comments** back ("Add 3 dot dropdown
-    here and move failed comments there. Remove this 2 tabs"). Failed is
-    `?list=failed`.
-  - They are drawn into the header through `HeaderActions`, above a
-    `CrmTable` like every list ([list-header.md](list-header.md), "One table
-    for every list"). The header's post search shows on the post lists alone.
-  - X's, Medium's and LinkedIn's Sent keep their Sent and Failed buttons on a
-    row under the header: their header already has a ⋮ of its own (More)
-    while Filter names a project.
+  Keywords. Tabs that don't fit go into a ⋮ after them, and under 768px they are
+  one dropdown. A project's Promote keeps its own dropdown.
+- **The header is the same on every network** (1 Jan 2027, with the three-panel
+  design): tabs, search, Select, Filter, New keyword, and a ⋮. It is the shared
+  list's ([list-header.md](list-header.md)).
+- **The ⋮** is for what acts on the whole list:
+  - On X, Medium and LinkedIn: Search every keyword now, the ideas, AI spend, and who is
+    hidden. LinkedIn adds Who we sell to and Groups. It acts on every project
+    listed, so it is there with no project in Filter too.
+  - On Sent: **Failed**, with its count, and **Sent** back. Failed is `?list=failed`.
+- **Today's Posts and Replies** are a dropdown after Filter, kept in the address.
 - **No spinner while a list loads** (Tyler, 28 Nov 2026: "remove the loading
   spinning"): its place stays blank until the rows arrive. A spinner on a
-  button that is working, or beside a keyword being searched, stays.
-- **In a narrow header** the tabs give way first and scroll sideways inside
-  their row, so the header's buttons keep their place. Checked at 1600, 1280
-  and 390 wide.
+  button that is working stays.
+- **Why nothing new comes in** is one line under the header: a paused network, no search
+  account yet, or jobs that wait because the browser program isn't running.
 
 `src/components/content-app/commenting-blocks.tsx` draws the block and
-`commenting-page.tsx` the lists it opens.
+`commenting-page.tsx` the lists it opens. X, Medium and LinkedIn share
+`src/components/social/commenting/commenting-module.tsx`, and hand it what their network
+reads, says and does (`x-commenting.tsx`, `medium-commenting.tsx`,
+`linkedin-commenting.tsx`). Reddit's is `reddit-module.tsx`.
 
 ## Every project's posts in one list
 
 - **The address** is the Projects dashboard's: `/admin/projects?commenting=reddit`,
   with `view=` the list (none is To look at), `project=` and `keyword=` from
   Filter, `open=` the post, comment or keyword on the right, `list=failed`
-  Sent's Failed list, `replies=` and `comment=` a sent Reddit comment,
+  Sent's Failed list,
   `retry=` a failed comment's words back in its box, and `window=jobs`,
   `ideas` or `threads` (`src/lib/content-app/commenting-search.ts`).
-- **Each row names its project** first on its line ("Taskly · r/SaaS · 2 hours
-  ago"), on the posts, Today and Sent, while every project shows
-  (`project-names.ts`).
+- **A Project column** shows while every project is listed, and goes once Filter names
+  one (`project-names.ts`). On a phone the project is on the row's grey line.
 - **Filter** has Project and Keyword (Parts 18 and 31). Keywords belong to
   a project, so a project picked lets the keyword go, and each keyword names
-  its project while every project shows. The keywords dropdown in the header
-  picks the same keyword.
+  its project while every project shows.
 - **The right column is the open post's project's.** Comment as lists that
   project's accounts; the description, voice and AI spend cap the drafts use
   are that project's. An account picked is kept per project, so one picked
@@ -164,22 +153,29 @@ and only have the block appear on project that has it turned on"):
 
 ## Keywords
 
-The last tab of a network's lists (Part 24) lists every keyword on that network, each with
-its project, its kind and whether its timed searches are on. The keyword
-picked shows on the right with what the keywords dropdown does to it:
-Search again, its words' mark (Names you, Names a rival), a watched account's
-bell, Timed searches on or off, Show its posts, and Remove. Pause commenting
-for that keyword's project sits at the right panel's foot. New keyword asks
-which project first. One list serves every network
+The last tab of a network's lists (Part 24) lists every keyword on that network, with
+its project, where it looks, how many of its posts wait on To look at, its last search and
+its status: On, Off, Searching or Failed. One list serves every network
 (`commenting-keywords.tsx`); X, Medium and LinkedIn hand it their own reads,
 words and add forms (`commenting-keyword-networks.tsx`).
 
+- **A click opens it on the right.** Details holds its project, where it looks, its timed
+  searches (On or Off), its mark (Names you, Names a rival) and a watched
+  account's bell, each changed on its line. Its footer has Search again, or Read
+  again on a watched one, Show its posts, and a ⋮ with Pause and Remove.
+- **New keyword** is the header's button on every list, and its form's button says Create
+  keyword. It asks which project first while every project shows. With both boxes
+  empty it says what is missing and marks the box.
+- **Remove** is an × and asks first, because what it found goes too. On X, Medium and
+  LinkedIn only what no other keyword found goes. On Reddit every post found under
+  it goes. Until 1 Jan 2027 it went in one click.
+- **The keywords dropdown** in the header is gone since 1 Jan 2027. Filter's Keyword picks
+  one keyword's posts, in the address as `?keyword=<id>`, and this tab does the rest.
+
 ## Pause commenting
 
-- **On one project:** Pause commenting at the foot of the keywords dropdown,
-  while Filter shows one project, and at the foot of a keyword's right panel.
-  Tyler, 14 Nov 2026: "remove this pause thing. that belings in the keyword
-  dropdown". It holds back that network's commenting on that project alone;
+- **On one project:** Pause Reddit on Taskly, in the ⋮ of any of that project's
+  keywords. It holds back that network's commenting on that project alone;
   the project's own posts, warm-up and readings carry on
   (`promo_projects.paused_commenting`, `drizzle/0229_promo_commenting.sql`).
 - **Everywhere** (Part 26): Pause Reddit commenting everywhere in the block's
@@ -192,7 +188,7 @@ words and add forms (`commenting-keyword-networks.tsx`).
   an X reply, quote or answer, a LinkedIn comment and a LinkedIn connection
   request (`COMMENTING_JOB_KINDS` in `src/lib/social/options.ts`).
 - **Pressed while paused,** each is refused with "Commenting on Reddit is
-  paused on this project. Resume it at the foot of the keywords dropdown
+  paused on this project. Click Resume on one of its keywords, in Keywords,
   first." or "Commenting on Reddit is paused on every project. Resume it in
   the Commenting block's ⋮ on the Projects page first."
   (`refuseWhileCommentingPaused` in `src/server/social/pause.ts`).
@@ -234,104 +230,22 @@ network's Posts, and an old commenting address shows them too.
 
 ## Reddit's lists
 
-### The keywords
-
-Tyler, 21 Oct 2026, with a picture of the chips taking two lines at three
-keywords: "have to organize the keywords ui better". He picked one dropdown in
-the middle column's header, for every network. On 5 Nov 2026 the list moved
-to the project's left column, under the Commenting row. On 14 Nov 2026 it
-moved back into the header, beside Select, with a picture of the header:
-"the keywords for the reddit network should be moved here", "same as medium
-and any other commenting link from the left panel".
-
-- **Where it sits:** on Reddit, after Select and before the amber jobs
-  warning. On Medium, X and LinkedIn, after Search posts and before Jobs.
-- **The button** names the picked keyword with its count, or says All
-  keywords. Medium, X and LinkedIn give All keywords a count too; Reddit
-  does not. While the project has no keywords the button says Add keyword
-  with a +, and opens straight on the add form.
-- **In a header under 1,024px the button is a tags mark alone,** with no words
-  and no arrow, named on hover, and with a dot while one keyword is picked. At
-  1440 its words cut the Keywords tab to "Keywor" on Today, where Posts and
-  Replies stand beside the tabs (Tyler, 19 Dec 2026, picking "Commenting's tabs
-  fit on Today"). The button never shrinks under the search box. On a 390px phone
-  Reddit's header is 2px too wide and its search box has no room left,
-  measured 14 Nov 2026; at 430px everything fits.
-- **The dropdown** has "Keywords · 3" as a quiet line with a + beside it,
-  then All keywords, then a row per keyword with its post count. Picking a
-  row lists that keyword's posts alone and shuts the dropdown; All keywords
-  goes back to every keyword's posts in one ranked list, which is what shows
-  when the screen opens. The picked keyword is in the address as
-  `?keyword=<id>`, so a reload keeps it. A post row then names the keyword
-  that found it, once the project has more than one.
-- **In the Keywords tab's table** the keyword takes the room it needs, up to
-  18rem, and Where takes the rest and is cut first. The picked keyword's panel
-  puts a fact too long for its line under its label, so no subreddit breaks
-  mid-word, and "Remove it and what it found" wraps rather than being cut.
-- **A keyword's last search** shows on hover over its row ("2 hours ago ·
-  Past week · All of Reddit", or "Watching · Newest first" for a watch). In
-  the row it shows only while it searches (a spinner) or after it failed
-  ("failed" in red, the reason on hover).
-- **Three buttons on the row's right,** shown while the row is pointed at or
-  holds the keyboard's focus, so a keyword's name has the dropdown's width;
-  on a phone they always show. The timer switches its timed searches off and
-  on (a timer while it searches by itself, a crossed-out timer while it only
-  searches when pressed); the arrow searches again; the "⋮", in the shell's
-  one dropdown look, holds **Remove**, which removes the keyword and
-  everything it found, at once, with no question asked.
-- **The + beside Keywords** turns the dropdown into the network's add form:
-  for Reddit the words, subreddits, Reddit's order and how far back, with
-  **Add and search**. A "Keywords" link with a back arrow over the form goes
-  back to the list, and so does a save. Pressing Add and search with both
-  boxes empty says what is missing and marks the box.
-- **While a search waits or runs** its row spins. When the browser program is
-  not running, nothing spins and its hover says "waiting". On Reddit the
-  amber warning in the header says how many jobs are waiting and opens the
-  Jobs window when pressed, on every network since 14 Nov 2026
-  (`stalled-jobs.tsx`). It opens the same window as **Jobs** in the block's
-  ⋮ ([The Jobs window](browser/jobs-dashboard.md)).
-- **One dropdown draws every network's keywords.** It is
-  `src/components/social/keyword-picker.tsx`; each network passes its own
-  rows, its own "⋮" items and its own add form from its header.
-
 ### The posts
 
-Since 12 Nov 2026 Reddit's posts are the dashboard's table (Tyler, of the
-list before: "this is a crazy ui ... i dont even know what to look at"):
-
-- **Columns:** Post, Where (the subreddit, when it went up, where Reddit put
-  it such as "9th in Reddit's search", and the keyword when several are listed together),
-  Upvotes and Replies. A long title is cut short with "…", so the figures
-  always show; Where drops out first as the middle narrows, under 672px.
-  Where shows its whole line ("r/officeworkers · Yesterday · 1st in Reddit's search")
-  while the title still has room for about 30 letters; past that Where is
-  cut with "…" and the title keeps the room. Its cap is the middle's width
-  less 560px for the title, Upvotes and Replies, and never under 160px
-  (`WHERE_CAP` in `finds-panel.tsx`). Before, one long Where line set the
-  column's width for every row, so titles read "My lower ba..." beside
-  blank space (polish batch 7, 30 Nov 2026). At 1440 the three sample posts
-  now show 32, 38 and 36 letters.
+- **Columns:** Post, Project (while every project is listed), Where (the subreddit),
+  Posted, Upvotes and Replies. Columns drop out before a title is cut, and on a
+  phone the subreddit, upvotes and replies are a grey line under the title. Until
+  1 Jan 2027 one Where column held the project, the subreddit and the time.
 - **Groups:** Strong fit, Possible and Low fit, each folding from its
-  heading. The Upvotes and Replies headings sort by that figure, most first
-  or, pressed again, fewest first; sorted, the list is one list with no
-  groups, since sorting inside them would put the most-upvoted Low fit post
-  under every Strong fit one. The Where heading sorts by subreddit, A to Z
-  first (Tyler, 1 Dec 2026: "Every table header should be sortable"). The
-  Post heading brings the groups back. A Commenting block's keywords sort by
-  Keyword or Where the same way.
-- **The open post** is dark with the small bar before it. A small
-  speech-bubble mark after the title means the replies are already read.
-- **Select** in the header, on To look at only, shows tick boxes; the
-  ticked posts' "N selected" menu has Skip, one request, saying if any were
-  left alone because they were already commented on.
-- **A row's right-click menu** has Mass select, Skip (on To look at), Open
-  on Reddit, and Block the subreddit in red (never for a post already replied
-  to, nor for a guest). One post can also be skipped from the right panel.
-- **When the browser program is not running,** a small amber warning sits
-  in the header beside Select: the triangle and how many jobs wait (Tyler,
-  12 Nov 2026: "this belong somewhere else so that it doesnt take up a row of
-  space"). Pointing at it says the whole sentence; pressing it opens the Jobs
-  window. A guest sees the warning with nothing to press.
+  heading. Sorted by any column the list is one list with no groups, since
+  sorting inside them would put the most-upvoted Low fit post under every Strong
+  fit one. The Post heading brings the groups back.
+- **The first post opens by itself** on the right. The post is its panel's first card and the
+  comment box comes after its replies.
+- **Skip** is in the open post's footer, in a row's right-click menu and under
+  Select, which says if any were left alone because they were already commented on.
+- **The ⋮** has Open on Reddit, and Block the subreddit in red (never for a post already
+  replied to).
 
 ### The comment box
 
@@ -348,7 +262,7 @@ list before: "this is a crazy ui ... i dont even know what to look at"):
   tooltip when no voice is picked and drafts are plain.
 - **A narrow box shows the icons alone.** Below 20rem, Write with AI drops its
   words for its sparkle, and below 24rem Check drops its words for its shield,
-  each with its name on hover. At a 1440px window the box is 261px, and with
+  each with its name on hover. The Post button never passes the box's edge. At a 1440px window the box is 261px, and with
   both words Post sat 7px past the box's edge, measured 15 Oct 2026.
 
 ### Today
@@ -366,17 +280,17 @@ on 14 Oct 2026, and across every project again in the block since 28 Nov
   where Post sends from one of the project's accounts as always. Skip, on a
   row or for ticked rows, moves posts out of the way.
 - **Replies**: each sent comment with replies the app has not answered, how
-  many, and the newest one's words. Pressing a row opens its Replies window on
-  the Sent tab. Check again, for ticked rows, reads the comments again.
+  many, and the newest one's words. A click opens the comment on the right, with
+  its replies and the answer boxes. Check again, for ticked rows, reads the
+  comments again.
   Replies only show once a check has read them.
 - **Nothing here sends anything.**
-- **The list is read when the tab opens**, with a spinner in its place until
-  then. Narrower than 56rem, the subreddit and when it went up fold into the
+- **The list is read when the tab opens.** In a narrow list the subreddit folds into the
   line under the title, and a reply's account into the line under its words.
 
 The read is `readToday` in `src/server/social/today.ts`, which takes a
 project, or none for every project's; the list is
-`src/components/social/today/today-dashboard.tsx`.
+`src/components/social/today/today-list.tsx`.
 
 ### The accounts dropdown
 

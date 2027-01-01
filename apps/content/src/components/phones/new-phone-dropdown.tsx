@@ -14,31 +14,34 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 const SERIAL_CHECK_MS = 400
 
 /**
- * New phone, the middle header's one primary button (Racks dashboard, part
+ * New phone, the middle header's one primary button, which the left panel's
+ * + opens too (Racks dashboard, part
  * 102; Tyler, 5 Nov 2026: "middle phones (header create new phone)"). A
  * dropdown in the UI standard's New shape, not a window: the name first, then
  * the serial and kind, then the shelf slot and how it goes online, with
- * Create phone at the bottom right and Enter in any field pressing it. The
+ * Create phone at the bottom right, which Enter in any field does too. The
  * phone is made on the rack picked in the Rack filter, or, with none picked,
  * on the rack chosen in its Rack field (the first, until another is chosen),
- * and opens on the right; the rest of its fields
- * are on its Settings tab.
+ * and opens on the right, with the rest of its fields in Details.
  *
  * The serial is checked as it is typed, so one another phone has says so
- * under the box before Create is pressed (part 103). Create still refuses it.
+ * under the box before Create is clicked (part 103). Create still refuses it.
  * Clicking away keeps what was typed for the next opening.
  */
 export function NewPhoneDropdown({
   racks,
   rackId,
+  open,
+  onOpenChange: setOpen,
   onCreated,
 }: {
   racks: { id: string; name: string }[]
   /** The rack the Rack filter picked, or null to choose one here. */
   rackId: string | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onCreated: (phoneId: string) => Promise<void>
 }) {
-  const [open, setOpen] = React.useState(false)
   const [chosenRack, setChosenRack] = React.useState("")
   const onRack = rackId ?? (racks.some((rack) => rack.id === chosenRack) ? chosenRack : (racks[0]?.id ?? ""))
   const [name, setName] = React.useState("")
@@ -77,7 +80,7 @@ export function NewPhoneDropdown({
       return
     }
     if (!onRack) {
-      showErrorToast("Make a rack first, with New rack in the Racks block's ⋮. A phone is added on a rack.")
+      showErrorToast("Make a rack first, with New rack in the ⋮. A phone is added on a rack.")
       return
     }
     setBusy(true)

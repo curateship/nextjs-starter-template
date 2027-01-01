@@ -126,7 +126,7 @@ describe("starting a copy", () => {
     await copies.acceptCopyNotes(me)
     await wallet("real", { kind: "live", startingBalance: 0, address: `0x${"c".repeat(40)}` })
     const start = () => refusal(copies.startCopying(me, ANN, choices({ walletId: "real" })))
-    expect(await start()).toBe("Real-money copying is off. You switch it on in Settings, Copy trade.")
+    expect(await start()).toBe("Real-money copying is off. You switch it on in Copy trade's left ⋮.")
     await setRealMoneyCopying(true)
     expect(await start()).toBe("Save this wallet's trading key first.")
     expect(await database.select().from(tradeCopies)).toEqual([])

@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -123,9 +124,13 @@ export function AiChoiceField({
         </SelectContent>
       </Select>
       <p className="text-sm text-muted-foreground">
-        {lost && using
-          ? `${lost.label} was chosen, but no ${AI_PROVIDER_NAMES[lost.provider]} key is saved any more, so ${using.label} is doing it. Add the key in Settings → AI to switch back.`
-          : note}
+        {lost && using ? (
+          <SettingsWords
+            words={`${lost.label} was chosen, but no ${AI_PROVIDER_NAMES[lost.provider]} key is saved any more, so ${using.label} is doing it. Add the key in Settings → AI to switch back.`}
+          />
+        ) : (
+          note
+        )}
       </p>
     </div>
   )

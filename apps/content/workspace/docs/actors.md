@@ -17,9 +17,9 @@ more to hold the face steady.
   the card appears once the actor exists.
 - **Each picture's settings:** a cog shows in the picture's top right corner
   when the pointer is over it, and always on a phone. Its menu holds the
-  Label box, Make main (or a ticked "Main picture" on the main one) and
+  Label box, Make main (or a ticked "Main image" on the main one) and
   Remove from sheet. One picture's menu is open at a time.
-- **Adding a picture:** the dashed "Add a picture" box, the same size as the
+- **Adding an image:** the dashed "Add an image" box, the same size as the
   pictures beside it, opens the Media library. Pick a file
   already there or upload one. The same file goes on one actor's sheet once.
   A sheet holds up to 12 pictures (`MAX_SHEET_PICTURES` in
@@ -51,7 +51,7 @@ more to hold the face steady.
 - **By default, the main picture alone.** A one-picture actor sends exactly
   what it sent before sheets existed, with the same prompt.
 - **Picking more:** when the actor's sheet has more than one picture, step 2
-  of the AI clip panel shows "Pictures of <name> to send". Tap a picture to
+  of the AI clip panel shows "Images of <name> to send". Tap a picture to
   add it or take it off. At least one stays picked.
 - **One board:** more than one picture is stitched into one person board,
   with any clothing, hair or prop picked in Extras, so the actor takes one of

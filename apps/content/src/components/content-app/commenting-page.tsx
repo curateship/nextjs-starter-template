@@ -2,22 +2,18 @@ import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 
 import { ProjectColumnsPick } from "@/components/social/projects/project-columns-pick"
-import { RedditModule } from "@/components/social/reddit/reddit-module"
-import { XModule } from "@/components/social/x/x-module"
-import { MediumModule } from "@/components/social/medium/medium-module"
+import { type CommentingPatch, RedditModule } from "@/components/social/reddit/reddit-module"
+import { CommentingModule } from "@/components/social/commenting/commenting-module"
+import { LINKEDIN_COMMENTING } from "@/components/social/linkedin/linkedin-commenting"
+import { MEDIUM_COMMENTING } from "@/components/social/medium/medium-commenting"
+import { X_COMMENTING } from "@/components/social/x/x-commenting"
 import { ModuleKeywordsList } from "@/components/content-app/module-keywords-list"
 import { LINKEDIN_KEYWORDS, MEDIUM_KEYWORDS, X_KEYWORDS } from "@/components/content-app/commenting-keyword-networks"
-import { LinkedinModule } from "@/components/social/linkedin/linkedin-module"
-import { LINKEDIN_COMMENT_VIEWS, type LinkedinView } from "@/lib/social/linkedin/options"
-import { MEDIUM_COMMENT_VIEWS, type MediumView } from "@/lib/social/medium/options"
 import { CommentingFilter } from "@/components/content-app/commenting-filter"
+import { ProjectFrame } from "@/components/social/projects/project-frame"
+import { ProjectNamesProvider } from "@/components/social/project-names"
 import { CommentingTabsProvider, NetworkTabs } from "@/components/content-app/network-panes"
-import { X_COMMENT_VIEWS, type XView } from "@/lib/social/x/options"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
-import { CommentingPauseContext } from "@/components/social/commenting-pause"
-import { getNetworkErrorMessage, pauseProjectCommenting } from "@/lib/api/social/projects"
-import { NETWORK_NAMES } from "@/lib/social/networks"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { useLoad } from "@/lib/hooks/use-load"
 import { getCommentsErrorMessage, loadFailedWords } from "@/lib/api/social/comments"
 import type { ProjectRow } from "@/lib/api/social/projects"
@@ -53,15 +49,14 @@ export function CommentingPage({
   const list = commentingListOf(search)
   const words: Record<string, string> = COMMENTING_LIST_WORDS[network]
 
-  /** Changes the address, keeping the block and whatever the patch leaves out. Sent's own list is not written down. */
+  /** Changes the address, keeping the block and whatever the patch leaves out. */
   const onSearch = React.useCallback(
-    (patch: { [key in keyof CommentingSearch]?: string }) =>
+    (patch: CommentingPatch) =>
       void navigate({
         to: "/admin/projects",
         search: (previous: Record<string, unknown>) => {
           const next: Record<string, unknown> = { ...previous, ...patch, commenting: network }
           for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key]
-          if (next.list === "sent") delete next.list
           return next
         },
       }),
@@ -81,113 +76,87 @@ export function CommentingPage({
   const using = projects.filter((project) => project.commenting.includes(network))
   const pick = React.useMemo(() => ({ key: `${network}:${list}`, label: words[list] ?? "List" }), [network, list, words])
 
-  let body: React.ReactNode = null
-  if (network === "reddit") {
-    body =
-      waitingForRetry ? null : (
-        <RedditModule
-          // Afresh for each project in Filter and each Try again, so no pick or open post carries across.
-          key={`${search.project ?? ""}:${search.retry ?? ""}`}
-          projects={using}
-          onProjectsChanged={onProjectsChanged}
-          left={left}
-          search={{ ...search, view: search.view as React.ComponentProps<typeof RedditModule>["search"]["view"] }}
-          onSearch={onSearch}
-          retry={retry}
-        />
-      )
-  }
-
   // The block's lists as the header's list dropdown, on a Keywords row drawn outside the network's module.
   const listTabs = (
     <NetworkTabs
       tabs={{
         value: list,
-        onValueChange: (next) => onSearch({ view: next === COMMENTING_LISTS[network][0] ? undefined : next, open: undefined, list: undefined, keyword: undefined }),
+        onValueChange: (next) => onSearch({ view: next === COMMENTING_LISTS[network][0] ? undefined : next, open: undefined, page: undefined, q: undefined, list: undefined, keyword: undefined }),
         choices: COMMENTING_LISTS[network].map((each) => ({ value: each, label: words[each] })),
       }}
     />
   )
   const pausedFor = (projectId: string) => using.find((project) => project.id === projectId)?.pausedCommenting.includes(network) ?? false
-  const setProject = (projectId: string | null) => onSearch({ project: projectId ?? undefined, keyword: undefined, open: undefined })
+  const setProject = (projectId: string | null) => onSearch({ project: projectId ?? undefined, keyword: undefined, open: undefined, page: undefined })
+  const listSearch = { q: search.q, open: search.open, page: search.page, size: search.size }
+  let body: React.ReactNode = null
+
+  if (network === "reddit") {
+    body = (
+      <ProjectFrame section={`reddit:${list}`} recordLabel="Show the post and your comment" left={left} dialogs={null} linked={search.open}>
+        {(frame) =>
+          waitingForRetry ? null : (
+            <RedditModule
+              // Afresh for each project in Filter and each Try again, so no account picked or box filled in carries across.
+              key={`${search.project ?? ""}:${search.retry ?? ""}`}
+              projects={using}
+              onProjectsChanged={onProjectsChanged}
+              frame={frame}
+              search={search}
+              onSearch={onSearch}
+              retry={retry}
+            />
+          )
+        }
+      </ProjectFrame>
+    )
+  }
 
   if (network === "x" || network === "medium" || network === "linkedin") {
     const projectId = search.project && using.some((project) => project.id === search.project) ? search.project : null
-    const firstList = COMMENTING_LISTS[network][0]
-    // The module's own address: its `tab` is the block's list.
     // Afresh for each project in Filter, so no pick or open post carries across.
     const moduleKey = projectId ?? ""
-    const moduleProps = {
-      side: "commenting" as const,
-      projectId,
-      projects: using,
-      onProject: setProject,
-      onKeywords: () => onSearch({ view: "keywords", open: undefined, list: undefined, keyword: undefined }),
-      left,
-      dialogs: null,
-      onSearch: (patch: { tab?: string; open?: string; list?: "failed"; window?: "jobs" | "ideas"; keyword?: string }) => {
-        const { tab, ...rest } = patch
-        onSearch({ ...rest, ...("tab" in patch ? { view: tab && tab !== firstList ? tab : undefined } : {}) })
-      },
-      onProjectChanged: onProjectsChanged,
-    }
-    const moduleSearch = {
-      open: search.open,
-      list: search.list,
-      window: search.window === "jobs" || search.window === "ideas" ? search.window : undefined,
-      keyword: search.keyword,
-    }
+    const shared = { list, projects: using, projectId, search, onSearch, onProjectsChanged }
     // Each network's own keywords, read and changed through its own endpoints.
     const keywordsProps = {
       projects: using,
       projectId,
       pausedFor,
       onProjectsChanged,
-      left,
-      header: {
-        tabs: listTabs,
-        filter: <CommentingFilter network={network} projects={using} project={projectId ?? undefined} keywords={null} keyword={undefined} onChange={(patch) => setProject(patch.project ?? null)} />,
-      },
-      openId: search.open ?? null,
-      onOpen: (id: string | null) => onSearch({ open: id ?? undefined }),
-      onShowPosts: (keywordId: string, project: string) => onSearch({ view: undefined, open: undefined, keyword: keywordId, project }),
+      tabs: listTabs,
+      filter: <CommentingFilter network={network} projects={using} project={projectId ?? undefined} keywords={null} keyword={undefined} onChange={(patch) => setProject(patch.project ?? null)} />,
+      search: listSearch,
+      onShowPosts: (keywordId: string, project: string) => onSearch({ view: undefined, open: undefined, page: undefined, q: undefined, keyword: keywordId, project }),
       jobsOpen: search.window === "jobs",
       onCloseJobs: () => onSearch({ window: undefined }),
     }
-    // One project's commenting pause, at the foot of the keywords dropdown, while Filter shows one project.
-    const pause = projectId
-      ? {
-          networkName: NETWORK_NAMES[network],
-          paused: pausedFor(projectId),
-          onToggle: async (paused: boolean) => {
-            try {
-              await pauseProjectCommenting(projectId, network, paused)
-              await onProjectsChanged()
-            } catch (error) {
-              showErrorToast(getNetworkErrorMessage(error))
-            }
-          },
-        }
-      : null
     body =
       list === "keywords" ? (
-        network === "x" ? (
-          <ModuleKeywordsList keywords={X_KEYWORDS} {...keywordsProps} />
-        ) : network === "medium" ? (
-          <ModuleKeywordsList keywords={MEDIUM_KEYWORDS} {...keywordsProps} />
-        ) : (
-          <ModuleKeywordsList keywords={LINKEDIN_KEYWORDS} {...keywordsProps} />
-        )
+        <ProjectNamesProvider value={!projectId}>
+          <ProjectFrame section={`${network}:keywords`} recordLabel="Show the keyword" left={left} dialogs={null} linked={search.open}>
+            {(frame) =>
+              network === "x" ? (
+                <ModuleKeywordsList keywords={X_KEYWORDS} {...keywordsProps} frame={frame} />
+              ) : network === "medium" ? (
+                <ModuleKeywordsList keywords={MEDIUM_KEYWORDS} {...keywordsProps} frame={frame} />
+              ) : (
+                <ModuleKeywordsList keywords={LINKEDIN_KEYWORDS} {...keywordsProps} frame={frame} />
+              )
+            }
+          </ProjectFrame>
+        </ProjectNamesProvider>
       ) : (
-        <CommentingPauseContext.Provider value={pause}>
-          {network === "x" ? (
-            <XModule key={moduleKey} {...moduleProps} search={{ ...moduleSearch, tab: (X_COMMENT_VIEWS as readonly string[]).includes(list) ? (list as XView) : undefined }} />
-          ) : network === "medium" ? (
-            <MediumModule key={moduleKey} {...moduleProps} search={{ ...moduleSearch, tab: (MEDIUM_COMMENT_VIEWS as readonly string[]).includes(list) ? (list as MediumView) : undefined }} />
-          ) : (
-            <LinkedinModule key={moduleKey} {...moduleProps} search={{ ...moduleSearch, tab: (LINKEDIN_COMMENT_VIEWS as readonly string[]).includes(list) ? (list as LinkedinView) : undefined }} />
-          )}
-        </CommentingPauseContext.Provider>
+        <ProjectFrame section={`${network}:${list}`} recordLabel="Show the open record" left={left} dialogs={null} linked={search.open}>
+          {(frame) =>
+            network === "x" ? (
+              <CommentingModule key={moduleKey} def={X_COMMENTING} {...shared} frame={frame} />
+            ) : network === "medium" ? (
+              <CommentingModule key={moduleKey} def={MEDIUM_COMMENTING} {...shared} frame={frame} />
+            ) : (
+              <CommentingModule key={moduleKey} def={LINKEDIN_COMMENTING} {...shared} frame={frame} />
+            )
+          }
+        </ProjectFrame>
       )
   }
 

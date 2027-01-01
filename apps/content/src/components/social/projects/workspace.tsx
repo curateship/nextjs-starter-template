@@ -1,32 +1,28 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
-import { MediumModule } from "@/components/social/medium/medium-module"
+import { MediumPostsModule } from "@/components/social/medium/medium-module"
+import type { OwnPostsPatch } from "@/components/social/own-posts/own-posts-frame"
 import { AppModule } from "@/components/social/phone-apps/app-module"
 import { RedditPostsModule } from "@/components/social/reddit/reddit-posts-module"
-import { LinkedinModule } from "@/components/social/linkedin/linkedin-module"
-import { XModule } from "@/components/social/x/x-module"
+import { LinkedinPostsModule } from "@/components/social/linkedin/linkedin-module"
+import { XPostsModule } from "@/components/social/x/x-module"
 import { YoutubeModule } from "@/components/social/youtube/youtube-module"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { CONTENT_STATUSES } from "@/lib/video/project-videos"
 import type { ProjectView } from "@/lib/api/social/projects"
 import { MEDIUM_POST_VIEWS } from "@/lib/social/medium/options"
 import { NETWORK_ICONS } from "@/lib/social/network-icons"
 import { isPhoneAppNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
-import { LINKEDIN_POST_VIEWS } from "@/lib/social/linkedin/options"
 import { COMMENT_TABS, projectTabOf, type ProjectRouteSearch, type ProjectSearch } from "@/lib/social/project-address"
 import { commentingAddress } from "@/lib/content-app/commenting-search"
 import { X_POST_VIEWS } from "@/lib/social/x/options"
 
-import { ArchiveItemPanel } from "@/components/archive/archive-item-panel"
-import { ArchiveItemsPanel, type PanelDraft } from "@/components/archive/archive-items-panel"
+import { ArchiveItemsPanel } from "@/components/archive/archive-items-panel"
 import { projectDescriptionText } from "@/lib/social/project-description"
-import { DraftPanel, FinishedDraftPanel } from "@/components/content-app/draft-panel"
-import { useArchiveVideo } from "@/components/content-app/use-archive-video"
-import { PostingCopyPanel } from "@/components/archive/posting-copy-panel"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 
 import { ProjectColumns } from "./project-columns"
+import { ProjectFrame } from "./project-frame"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { ProjectHeaderLead } from "./project-header-lead"
 import { ProjectColumnsPick } from "./project-columns-pick"
@@ -34,11 +30,8 @@ import { ProjectMenuButton, ProjectTopProvider, type ProjectSubChoice } from "@/
 import { useProjectTop } from "@/components/content-app/project-top-state"
 import { useProjectsLeft } from "@/components/content-app/projects-left"
 import { rememberPickedProject, useSignedInUserId } from "@/lib/social/last-picked-project"
-import { CONTENT_KINDS, type ContentKind } from "@/lib/archive/items"
-import { useRememberedChoice } from "@/lib/remembered-choice"
 import { Button } from "@/components/ui/button"
 import { ProjectPaneColumns } from "@/components/content-app/network-panes"
-import { PanelReopenButton } from "@/components/shared/three-panels"
 
 export type { ProjectSearch }
 
@@ -66,6 +59,8 @@ const LEAVE_PANE: ProjectRouteSearch = {
   tag: undefined,
   reason: undefined,
   missing: undefined,
+  page: undefined,
+  size: undefined,
 }
 
 /** The middle's name on a phone for each of the project's own tabs. */
@@ -195,6 +190,14 @@ function ProjectPage({
     [navigate]
   )
 
+  // X's, Medium's and LinkedIn's own posts always name their tab: an address with an `open` and no tab is an
+  // old link to somebody else's post, which the route sends to Commenting (`sideOf`).
+  const ownTab = network === "x" || network === "linkedin" ? "posts" : network === "medium" ? "articles" : null
+  const unnamed = Boolean(search.network && ownTab && !search.tab)
+  React.useEffect(() => {
+    if (unnamed && ownTab) setSearch({ tab: ownTab }, { replace: true })
+  }, [ownTab, setSearch, unnamed])
+
   // The tab's own choice, a dropdown after the project's tabs: on Promote the network, named alone,
   // "Reddit" (Part 22; `networkChoices`). Content has none: its one dropdown, All content to Drafts,
   // is in its lists' own headers (`ContentKindMenu`).
@@ -246,19 +249,17 @@ function ProjectPage({
           importance: search.importance,
           tag: search.tag,
           reason: search.reason,
+          missing: search.missing,
+          page: search.page,
+          size: search.size,
           platform: search.platform,
           asset: search.asset,
           run: search.run,
           step: search.step,
         }}
-        onPlatform={(platform) => setSearch({ pane: "accounts", platform, open: undefined })}
-        onAsset={(asset) => setSearch({ pane: "assets", asset, open: undefined, q: undefined })}
-        lead={
-          <>
-            <PanelReopenButton side="left" label="Show the Projects page" />
-            <ProjectHeaderLead />
-          </>
-        }
+        onPlatform={(platform) => setSearch({ pane: "accounts", platform, open: undefined, page: undefined })}
+        onAsset={(asset) => setSearch({ pane: "assets", asset, open: undefined, q: undefined, page: undefined })}
+        lead={<ProjectHeaderLead />}
         left={left}
         dialogs={dialogs}
       />
@@ -267,21 +268,26 @@ function ProjectPage({
 
   if (tab === "content") {
     return framed(
-      <ProjectArchive
-        projectId={projectId}
-        projectName={view.project.name}
-        description={projectDescriptionText(view.project.descriptionPage)}
-        canManage={!guest}
-        left={left}
-        search={search}
-        onSearch={setSearch}
-        showDrafts={!guest}
-      >
-        {dialogs}
-      </ProjectArchive>
+      <ProjectFrame section="content" recordLabel="Show the item" left={left} dialogs={dialogs} linked={search.open}>
+        {(frame) => (
+          <ArchiveItemsPanel
+            key={projectId}
+            projectId={projectId}
+            projectName={view.project.name}
+            // A guest from Project sees and posts its items, with nothing to manage (part 33).
+            canManage={!guest}
+            showDrafts={!guest}
+            description={projectDescriptionText(view.project.descriptionPage)}
+            search={search}
+            frame={frame}
+          />
+        )}
+      </ProjectFrame>
     )
   }
 
+  // What a network's own lists keep: the search, the page and the open row, where an older link says `comment`.
+  const listKeys = { q: search.q, page: search.page, size: search.size, open: search.open ?? search.comment }
   // Only YouTube has a Templates window; every other module knows the Jobs window alone.
   const jobsWindow = search.window === "jobs" ? "jobs" : undefined
 
@@ -295,7 +301,7 @@ function ProjectPage({
         projectId={projectId}
         left={left}
         dialogs={dialogs}
-        search={{ view: search.view === "comments" ? "comments" : undefined, comment: search.comment, window: jobsWindow }}
+        search={{ view: search.view === "comments" ? "comments" : undefined, ...listKeys, window: jobsWindow }}
         onSearch={setSearch}
       />
     )
@@ -308,7 +314,7 @@ function ProjectPage({
         newPostItemId={newPostRetryId}
         left={left}
         dialogs={dialogs}
-        search={{ view: search.view === "comments" ? "comments" : undefined, comment: search.comment, window: search.window }}
+        search={{ view: search.view === "comments" ? "comments" : undefined, ...listKeys, window: search.window }}
         onSearch={setSearch}
       />
     )
@@ -320,7 +326,7 @@ function ProjectPage({
    * the Projects dashboard, with this project in Filter.
    */
   function moduleSearch(on: "medium" | "x" | "linkedin") {
-    return ({ window, ...patch }: { tab?: ProjectSearch["tab"]; open?: string; list?: "failed"; window?: "jobs" | "ideas"; keyword?: string }) => {
+    return (patch: OwnPostsPatch) => {
       if (patch.tab && COMMENT_TABS[on].includes(patch.tab)) {
         void navigate({
           to: "/admin/projects",
@@ -328,30 +334,28 @@ function ProjectPage({
         })
         return
       }
-      // A project's page has the Jobs window alone.
-      setSearch({ ...patch, window: window === "jobs" ? "jobs" : undefined })
+      setSearch(patch)
     }
   }
 
   let module: React.ReactNode = null
   if (network === "medium" || network === "x" || network === "linkedin") {
     const shared = {
-      side: "posts" as const,
       projectId,
-      projects: [{ id: projectId, name: view.project.name }],
+      projectName: view.project.name,
       left,
       dialogs,
+      search: { q: search.q, page: search.page, size: search.size, open: search.open, window: jobsWindow } as const,
       onSearch: moduleSearch(network),
       onProjectChanged: refreshView,
     }
-    const own = { open: search.open } as const
     module =
       network === "medium" ? (
-        <MediumModule {...shared} search={{ ...own, tab: tabOf(search.tab, MEDIUM_POST_VIEWS) }} />
+        <MediumPostsModule {...shared} tab={tabOf(search.tab, MEDIUM_POST_VIEWS)} />
       ) : network === "x" ? (
-        <XModule {...shared} search={{ ...own, tab: tabOf(search.tab, X_POST_VIEWS) }} />
+        <XPostsModule {...shared} tab={tabOf(search.tab, X_POST_VIEWS)} />
       ) : (
-        <LinkedinModule {...shared} search={{ ...own, tab: tabOf(search.tab, LINKEDIN_POST_VIEWS) }} />
+        <LinkedinPostsModule {...shared} />
       )
   } else if (network === "reddit") {
     // Reddit's commenting is Reddit's lists from the Commenting block on the Projects dashboard (`commenting.md`).
@@ -360,7 +364,7 @@ function ProjectPage({
           view={view}
           left={left}
           dialogs={dialogs}
-          search={{ list: search.list === "failed" ? "failed" : undefined }}
+          search={{ list: search.list === "failed" ? "failed" : undefined, q: search.q, page: search.page, size: search.size, open: search.open }}
           onSearch={(patch) => setSearch({ ...patch, view: undefined })}
           newPostRetryId={newPostRetryId}
           onProjectChanged={refreshView}
@@ -422,167 +426,4 @@ function networkChoices(view: ProjectView, showing: Network) {
       icon: NETWORK_ICONS[each],
       count: view.postCounts?.[each] || undefined,
     }))
-}
-
-const KIND_CHOICES = ["all", ...CONTENT_KINDS] as const
-const STAGE_CHOICES = ["all", ...CONTENT_STATUSES] as const
-
-/**
- * Content's All content: the project's own Archive in its middle and right
- * columns (part 21), the same panels as the Archive dashboard had, for this
- * project only. A guest from Project sees and posts its items, with nothing
- * to manage (part 33). The first item opens on arrival, as on every
- * three-column dashboard.
- *
- * The Archive's filters are read from the address only beside `?archive=1`
- * (`readProjectArchiveSearch`), so a filter or a search writes it too.
- */
-function ProjectArchive({
-  projectId,
-  projectName,
-  canManage,
-  description,
-  left,
-  search,
-  onSearch,
-  showDrafts,
-  children,
-}: {
-  projectId: string
-  projectName: string
-  /** The description's plain words, which Write it with AI's topic starts as. */
-  description: string
-  canManage: boolean
-  left: React.ReactNode | null
-  search: ProjectSearch
-  onSearch: (patch: ProjectSearch, options?: { replace?: boolean }) => void
-  /** The project's videos still in the editor, with Status to pick them; not for a guest. */
-  showDrafts: boolean
-  children: React.ReactNode
-}) {
-  const [listKey, setListKey] = React.useState(0)
-  // What kind and Status hold what was last picked, on every project, until another is picked (Tyler, 5 Dec
-  // 2026: "make app remember its last filter"), kept in this browser. One in the address, as a pasted link
-  // or the editor's way back to Status Draft has, wins. A guest has no Status, so only What kind is kept for one.
-  const [lastKind, setLastKind] = useRememberedChoice<(typeof KIND_CHOICES)[number]>("content-what-kind", "all", KIND_CHOICES)
-  const [lastStage, setLastStage] = useRememberedChoice<(typeof STAGE_CHOICES)[number]>("content-status", "all", STAGE_CHOICES)
-  const kind: ContentKind | undefined = search.kind ?? (lastKind === "all" ? undefined : lastKind)
-  const stage = search.stage ?? (showDrafts && lastStage !== "all" ? lastStage : undefined)
-  const shownSearch = { ...search, kind, stage }
-  // Another kind or status shows other cards, so a draft picked from these gives way.
-  const filtered = (patch: ProjectSearch) => {
-    if ("kind" in patch) setLastKind(patch.kind ?? "all")
-    if ("stage" in patch) setLastStage(patch.stage ?? "all")
-    onSearch({ archive: "1", ...("kind" in patch || "stage" in patch ? { draft: undefined } : {}), ...patch })
-  }
-  const openId = search.open
-  /** The item that opened by itself on arrival, which a phone leaves behind its name. */
-  const [quietId, setQuietId] = React.useState<string | null>(null)
-  const draftId = search.draft
-  /** An item pressed, which a phone shows even when it is the one already open. A picked draft gives way to it. */
-  const pickItem = (itemId: string | undefined) => {
-    setQuietId(null)
-    onSearch({ open: itemId, draft: undefined })
-  }
-  /**
-   * A draft pressed once shows on the right; a double click opens its editor
-   * (Tyler, 28 Nov 2026: "clicking on content once opens up the right panel
-   * and double click goes to the editor").
-   */
-  const pickDraft = (id: string) => {
-    setQuietId(null)
-    onSearch({ draft: id, open: undefined })
-  }
-  /** The draft on the right: the one picked, else the first while no Archive item is open (the right panel is never empty). */
-  const [panelDraft, setPanelDraft] = React.useState<PanelDraft | null>(null)
-  const onShown = React.useCallback(
-    (ids: string[]) => {
-      // Opened by itself, so it replaces the address: Back still leaves the page. Never over a picked draft.
-      if (!openId && !draftId && ids[0]) {
-        setQuietId(ids[0])
-        onSearch({ open: ids[0] }, { replace: true })
-      }
-    },
-    [onSearch, openId, draftId]
-  )
-  // The window a finished video's ⋮ opens, drawn here since that menu goes as it opens (archived-videos.md).
-  const archive = useArchiveVideo({ onChanged: () => setListKey((count) => count + 1) })
-  const showDraft = panelDraft && (panelDraft.picked || !openId) ? panelDraft : null
-  return (
-    <ProjectColumns
-      left={left}
-      middle={
-        <ArchiveItemsPanel
-          key={`${projectId}:${listKey}`}
-          projectId={projectId}
-          projectName={projectName}
-          description={description}
-          search={shownSearch}
-          onSearch={filtered}
-          openId={openId}
-          onOpen={pickItem}
-          onShown={onShown}
-          pickedDraftId={draftId}
-          onPickDraft={pickDraft}
-          onPanelDraft={setPanelDraft}
-          canManage={canManage}
-          showDrafts={showDrafts}
-        />
-      }
-      right={
-        // A finished video's or carousel's card shows its posting copy, played and posted from here (Tyler,
-        // 16 Dec 2026: "Right panel, like an Archive item"); a Draft's, the draft panel, and an Archived video's
-        // its own, which the draft panel draws.
-        showDraft && showDraft.draft.kind !== "thumbnail" && (showDraft.draft.status === "exported" || showDraft.draft.status === "posted") ? (
-          showDraft.postingItemId ? (
-            // Drafts are listed for the owner alone, so this panel is never a guest's.
-            <FinishedDraftPanel
-              key={showDraft.postingItemId}
-              projectId={projectId}
-              draft={showDraft.draft}
-              itemId={showDraft.postingItemId}
-              onChanged={() => setListKey((count) => count + 1)}
-              onOpen={pickItem}
-              onOpenEditor={showDraft.open}
-              onShowDraft={pickDraft}
-              onArchive={(close) => archive.ask([showDraft.draft.id], { onAsked: close })}
-            />
-          ) : (
-            <PostingCopyPanel key={`${showDraft.draft.kind}:${showDraft.draft.id}`} shown={showDraft} />
-          )
-        ) : showDraft ? (
-          <DraftPanel
-            projectId={projectId}
-            draft={showDraft.draft}
-            onOpen={showDraft.open}
-            onShowDraft={pickDraft}
-            onChanged={() => setListKey((count) => count + 1)}
-            onDeleted={() => {
-              onSearch({ draft: undefined }, { replace: true })
-              setListKey((count) => count + 1)
-            }}
-          />
-        ) : (
-          <ArchiveItemPanel
-            key={openId ?? "none"}
-            itemId={openId}
-            canManage={canManage}
-            onChanged={() => setListKey((count) => count + 1)}
-            onOpen={pickItem}
-          />
-        )
-      }
-      rightOpen={Boolean(draftId) || (Boolean(openId) && openId !== quietId)}
-      rightId={draftId ?? (openId === quietId ? undefined : openId)}
-      onCloseRight={() => {
-        setQuietId(openId ?? null)
-        // A picked draft lets go as its panel is left on a phone, so pressing it again shows it again.
-        if (draftId) onSearch({ draft: undefined }, { replace: true })
-      }}
-      rightLabel="Show the item"
-    >
-      {children}
-      {archive.dialog}
-    </ProjectColumns>
-  )
 }

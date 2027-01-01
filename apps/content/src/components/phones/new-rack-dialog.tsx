@@ -1,18 +1,8 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
 
 import { RackPairing } from "@/components/phones/rack-pairing"
+import { FormDropdown, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -34,9 +24,9 @@ function paragraphs(text: string): WrittenPageNode {
 /**
  * New rack (Racks dashboard, parts 76 and 78; Tyler, 5 Nov 2026: "create
  * rack > enter name, discription"). Create makes the rack with its name and
- * description, then the same window shows the one-time code and the command
+ * description, then the same dropdown shows the one-time code and the command
  * that installs the rack program on the computer the phones plug into, for
- * that rack. Once the program pairs, the window says so and opens the rack's
+ * that rack. Once the program pairs, it says so and opens the rack's
  * page. Open the rack goes there at once; the code keeps working there.
  */
 export function NewRackDialog({
@@ -84,109 +74,74 @@ export function NewRackDialog({
     onClose()
   }
 
+  function openMade() {
+    if (!made) return
+    const { id } = made
+    reset()
+    onOpenRack(id)
+  }
+
+  if (made) {
+    return (
+      <FormDropdown
+        open={open}
+        title={`Install ${made.name}`}
+        width={WIDE_DROPDOWN}
+        onClose={close}
+        footer={
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={close}>
+              Later
+            </Button>
+            <Button type="button" size="sm" onClick={openMade}>
+              Open the rack
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">The rack is made. Install the rack program on the computer its phones plug into, with the command below.</p>
+        <RackPairing rackId={made.id} makeAtOnce onPaired={openMade} />
+      </FormDropdown>
+    )
+  }
+
   return (
-    <FormDialog open={open} dirty={!made && Boolean(name.trim() || description.trim())} busy={saving} onClose={close}>
-      {(requestClose) => (
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>{made ? `Install ${made.name}` : "New rack"}</DialogTitle>
-            <DialogDescription>
-              {made
-                ? "The rack is made. Install the rack program on the computer its phones plug into, with the command below."
-                : "The computer the phones plug into. Name it now; the next step installs the rack program on that computer."}
-            </DialogDescription>
-          </DialogHeader>
-          {made ? (
-            <>
-              <DialogBody>
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>Install the rack program</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <RackPairing
-                      rackId={made.id}
-                      makeAtOnce
-                      onPaired={() => {
-                        const id = made.id
-                        reset()
-                        onOpenRack(id)
-                      }}
-                    />
-                  </CardContent>
-                </Card>
-              </DialogBody>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={close}>
-                  Later
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    const id = made.id
-                    reset()
-                    onOpenRack(id)
-                  }}
-                >
-                  Open the rack
-                </Button>
-              </DialogFooter>
-            </>
-          ) : (
-            <form
-              className="flex min-h-0 flex-1 flex-col"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void create()
-              }}
-            >
-              <DialogBody>
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>The rack</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="new-rack-name">Name</Label>
-                      <Input
-                        id="new-rack-name"
-                        value={name}
-                        maxLength={RACK_NAME_MAX}
-                        placeholder="Desk rack"
-                        aria-invalid={invalid || undefined}
-                        onChange={(event) => {
-                          setName(event.target.value)
-                          setInvalid(false)
-                        }}
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="new-rack-description">Description</Label>
-                      <Textarea
-                        id="new-rack-description"
-                        rows={1}
-                        value={description}
-                        maxLength={RACK_DESCRIPTION_MAX}
-                        placeholder="Where it is, whose internet it uses, what it is for"
-                        onChange={(event) => setDescription(event.target.value)}
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-              </DialogBody>
-              <DialogFooter>
-                <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={saving}>
-                  {saving ? <Loader2Icon className="animate-spin" /> : null}
-                  Create rack
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-        </DialogContent>
-      )}
-    </FormDialog>
+    <FormDropdown
+      open={open}
+      title="New rack"
+      tip="The computer the phones plug into. Name it now; the next step installs the rack program on that computer."
+      dirty={Boolean(name.trim() || description.trim())}
+      busy={saving}
+      submitLabel="Create rack"
+      onSubmit={() => void create()}
+      onClose={close}
+    >
+      <div className="grid gap-2">
+        <Label htmlFor="new-rack-name">Name</Label>
+        <Input
+          id="new-rack-name"
+          autoFocus
+          value={name}
+          maxLength={RACK_NAME_MAX}
+          placeholder="Desk rack"
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            setName(event.target.value)
+            setInvalid(false)
+          }}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="new-rack-description">Description</Label>
+        <Textarea
+          id="new-rack-description"
+          rows={2}
+          value={description}
+          maxLength={RACK_DESCRIPTION_MAX}
+          placeholder="Where it is, whose internet it uses, what it is for"
+          onChange={(event) => setDescription(event.target.value)}
+        />
+      </div>
+    </FormDropdown>
   )
 }

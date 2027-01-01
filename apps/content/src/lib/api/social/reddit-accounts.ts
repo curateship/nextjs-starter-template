@@ -63,7 +63,7 @@ export const getRedditAccountsErrorMessage = passReaderWritten(createErrorMessag
     "There is no reader browser": "Pick a reader browser in Settings → Behaviour first. A health reading needs one.",
     "not an authenticator secret": "That is not an authenticator secret. Paste the letters the site showed, or the otpauth:// link from its QR code.",
     "kind of code Content does not make": "That link asks for a kind of code Content does not make. Paste the secret letters instead.",
-    ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a secret cannot be kept.",
+    ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a secret can't be kept.",
     SECRET_UNREADABLE: "The saved password can no longer be read, because this server's key changed since it was saved. Type it in again.",
     "Type the password first": "Type the password first.",
     "500 characters at most": "A password can be 500 characters at most.",

@@ -71,7 +71,7 @@ export function cleanProfileEdit(platform: string, input: ProfileEditInput): Pro
     }
   }
   if (displayName === null && bio === null && link === null && pictureUrl === null) {
-    throw new Error("Change the name, the bio, the link or the picture first.")
+    throw new Error("Change the name, the bio, the link or the image first.")
   }
   return { displayName, bio, link, pictureUrl }
 }
@@ -101,7 +101,7 @@ export async function queueProfileEdit(
   const fields = cleanProfileEdit(network, input)
   if (!account.signedInAt) {
     throw new Error(
-      `${NETWORK_NAMES[network]} has not been read signed in on the phone yet, so the first day cannot be counted. Click Check now on the Accounts dashboard once it is signed in.`
+      `${NETWORK_NAMES[network]} has not been read signed in on the phone yet, so the first day can't be counted. Click Check now on the Accounts dashboard once it is signed in.`
     )
   }
   const opens = profileEditOpensAt(account.signedInAt, now)
@@ -111,7 +111,7 @@ export async function queueProfileEdit(
     )
   }
   if (fields.pictureUrl && !(await isOwnedImageUrl(userId, fields.pictureUrl, db))) {
-    throw new Error("That picture is not one of your uploaded images. Pick or upload it again.")
+    throw new Error("That image is not one of your uploaded images. Pick or upload it again.")
   }
   const id = uuid()
   const jobId = uuid()

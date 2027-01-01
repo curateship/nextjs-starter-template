@@ -2,19 +2,21 @@ import * as React from "react"
 import { ArrowLeftIcon, CopyIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
+import { HintTrigger } from "@/components/content-app/hint-trigger"
 import { AutomationFlowCanvas } from "@/components/automations/automation-flow-canvas"
 import { nextNodePosition, type CanvasPoint, type CanvasSize } from "@/components/automations/canvas-model"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { useShellConfigPatch } from "@/components/settings/use-shell-config-patch"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, WorkspacePanel } from "@/components/ui/resizable"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { AutomationGraph, AutomationNode } from "@/lib/automations/graph"
 import { deleteFlow, duplicateFlow, getFlowErrorMessage, saveFlowGraph, type FlowDetail } from "@/lib/api/video/flow"
+import { askedName } from "@/lib/content-app/asked-name"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBlankSpaceDoubleClick, usePanelCollapsed, usePanelFold, usePanelToggle } from "@/lib/layout/panel-collapse"
 import { clampStepListWidth, DEFAULT_STEP_LIST_WIDTH, MIN_STEP_LIST_WIDTH } from "@/lib/layout/styling-values"
@@ -23,7 +25,7 @@ import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import type { FlowSearch } from "@/lib/video/flow/flow-search"
-import { createFlowNode, FLOW_KIND_INFO, FLOW_KINDS, flowKindOf, readFlowNodeSettings, type FlowKind } from "@/lib/video/flow/node-kinds"
+import { createFlowNode, FLOW_KIND_INFO, FLOW_KINDS, flowKindOf, readFlowNodeSettings, type FlowKind, flowNodeName } from "@/lib/video/flow/node-kinds"
 import { readableOnOpen } from "@/lib/video/flow/open-view"
 import { validateFlow } from "@/lib/video/flow/validate"
 
@@ -171,6 +173,7 @@ export function FlowBuilder({
   }
   // The canvas has no Undo, so a node with a prompt or lines asks first; an empty one goes at once.
   const [deletingNode, setDeletingNode] = React.useState<string | null>(null)
+  const nodeBeingDeleted = graph.nodes.find((node) => node.id === deletingNode)
   const askToDeleteNode = (nodeId: string) => {
     const node = latest.current.nodes.find((one) => one.id === nodeId)
     const joined = latest.current.edges.some((edge) => edge.from === nodeId || edge.to === nodeId)
@@ -238,9 +241,9 @@ export function FlowBuilder({
             open={addOpen}
             onOpenChange={setAddOpen}
             trigger={
-              <Button type="button" variant="outline" size="icon" aria-label="Add a node">
+              <HintTrigger variant="outline" size="icon" label="Add a node">
                 <PlusIcon className="size-4" />
-              </Button>
+              </HintTrigger>
             }
           >
             {FLOW_KINDS.map((kind) => {
@@ -406,12 +409,12 @@ export function FlowBuilder({
         },
     windows: (
       <>
-      <ConfirmDialog
+      <QuestionDropdown
         open={deletingNode !== null}
         onOpenChange={(open) => {
           if (!open) setDeletingNode(null)
         }}
-        title="Delete this node?"
+        title={`Delete ${askedName(nodeBeingDeleted && flowNodeName(nodeBeingDeleted), "this node")}?`}
         description="Its prompt, its settings and every line to it go. The canvas has no Undo."
         confirmLabel="Delete node"
         onConfirm={() => {
@@ -419,10 +422,10 @@ export function FlowBuilder({
           setDeletingNode(null)
         }}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="Delete this flow?"
+        title={`Delete ${askedName(flow.name, "this flow")}?`}
         description="The flow and its canvas go for good. Its runs stay, and every video they made stays in its project."
         confirmLabel="Delete flow"
         loading={actionBusy}

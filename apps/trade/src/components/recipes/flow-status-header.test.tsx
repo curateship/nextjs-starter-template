@@ -155,16 +155,16 @@ describe("stopping a flow", () => {
       (button) => button.textContent === "Stop"
     )
     await act(async () => stop?.click())
-    expect(host.querySelector('[aria-label="Stop this flow?"]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="Stop this bot?"]')).not.toBeNull()
 
     loadFlowTrading.mockResolvedValue(flow(true))
     const confirm = [...host.querySelectorAll("button")].find(
-      (button) => button.textContent === "Stop flow"
+      (button) => button.textContent === "Stop bot"
     )
     await act(async () => confirm?.click())
 
     expect(stopFlow).toHaveBeenCalledWith("flow-1")
-    expect(host.querySelector('[aria-label="Stop this flow?"]')).toBeNull()
+    expect(host.querySelector('[aria-label="Stop this bot?"]')).toBeNull()
     expect(host.textContent).toContain("Stopping")
     expect(host.textContent).toContain("12 left")
 

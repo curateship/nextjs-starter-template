@@ -62,14 +62,14 @@ export function isSavedVideoWorking(status: SavedVideoStatus): boolean {
 }
 
 /**
- * A number a person can read at a glance: 12,400 becomes "12.4k". Counts a
- * platform hides are null and show as a dash, never a zero.
+ * A number a person can read at a glance: 12,400 becomes "12.4K". Counts a
+ * platform hides are null and say None, never a zero.
  */
 export function formatCount(value: number | null): string {
-  if (value === null) return "-"
+  if (value === null) return "None"
   if (value < 1_000) return String(value)
-  if (value < 1_000_000) return `${trimZero(value / 1_000)}k`
-  return `${trimZero(value / 1_000_000)}m`
+  if (value < 1_000_000) return `${trimZero(value / 1_000)}K`
+  return `${trimZero(value / 1_000_000)}M`
 }
 
 function trimZero(value: number): string {

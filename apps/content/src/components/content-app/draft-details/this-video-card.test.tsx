@@ -96,15 +96,16 @@ describe("the Video card's parts", () => {
   const parts = () => [...document.querySelectorAll("section[aria-label]")].map((each) => each.getAttribute("aria-label"))
   const text = () => document.body.textContent ?? ""
 
-  it("plays the export on Content, says where it stands and when it changed, and has Edit and Download", () => {
+  it("plays the export on Content, says where it stands, and has Edit and Download", () => {
     draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={spend} />, false, "content")
     // The export's own length, not the video's minute.
     expect(document.querySelector("button[aria-label=Play]")?.textContent).toBe("0:30")
     expect(text()).toContain("Exported, not posted")
-    expect(text()).toContain("Edited just now")
+    // When it changed, its format and its length are in Details under it (Polish/22 Part 25).
+    expect(text()).not.toContain("Edited just now")
     expect([...document.querySelectorAll("button")].some((each) => each.textContent === "Edit")).toBe(true)
     expect(document.querySelector("a[download]")?.textContent).toBe("Download")
-    expect(parts()).toEqual(["Facts", "Music and voices", "AI"])
+    expect(parts()).toEqual(["Music and voices", "AI"])
   })
 
   // Polish/18 Part 1: a draft opened only by a double click or its ⋮.
@@ -137,7 +138,7 @@ describe("the Video card's parts", () => {
     )
     expect(text()).toContain("Posted to YouTube")
     expect(text()).not.toContain("not posted")
-    expect(parts()).toEqual(["Status", "Facts", "Music and voices", "AI"])
+    expect(parts()).toEqual(["Status", "Music and voices", "AI"])
   })
 
   it("says there is none with no music, and lists each sound otherwise", () => {
@@ -161,7 +162,7 @@ describe("the Video card's parts", () => {
 
   it("shows a guest what AI made and no spend, and no AI part before the first export", () => {
     draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={null} />, true, "content")
-    expect(parts()).toEqual(["Facts", "Music and voices", "AI"])
+    expect(parts()).toEqual(["Music and voices", "AI"])
     expect(text()).not.toContain("spend")
     // A guest is never told where it went out.
     expect(text()).not.toContain("not posted")

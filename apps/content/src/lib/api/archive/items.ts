@@ -27,7 +27,7 @@ const PASS = [
   "Only an uploaded file can be duplicated here.",
   "That video is not there any more.",
   "The file could not be deleted from storage. Try again in a minute.",
-  "Pick a video or a picture. Sound files don't go in a project.",
+  "Pick a video or an image. Sound files don't go in a project.",
   "Give the item a name or a description first, so the AI knows what it is about.",
   "Add an Instagram or TikTok account to this project first, so the captions are in its voice.",
 ]

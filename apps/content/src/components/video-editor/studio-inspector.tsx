@@ -208,7 +208,7 @@ import { Hint } from "@/components/video-assets/hint"
 const CLIP_KIND_LABEL: Record<EditorClip["kind"], string> = {
   video: "Video",
   audio: "Audio",
-  image: "Picture",
+  image: "Image",
   text: "Text",
   shape: "Shape",
 }
@@ -371,7 +371,7 @@ function FrameRateCard() {
     <InspectorCard
       icon={<GaugeIcon />}
       title="Frame rate"
-      description="How many pictures a second the export shows."
+      description="How many frames a second the export shows."
     >
       {/* A dropdown, not tabs: three tabs could not shrink to the panel at
           its narrowest and pushed it past the edge of the screen. */}
@@ -696,7 +696,7 @@ function TextInspector({ clip }: { clip: EditorClip }) {
       <InspectorCard
         icon={<TypeIcon />}
         title="The words"
-        description="What this appears as on the picture."
+        description="What this appears as on the video."
       >
         <div className="grid gap-2.5">
           <FieldLabel htmlFor="clip-text">Words on it</FieldLabel>
@@ -1067,7 +1067,7 @@ function MotionSection({ clip }: { clip: EditorClip }) {
     <InspectorCard
       icon={<MoveIcon />}
       title="Movement"
-      description="A slow move across the picture while it is on screen."
+      description="A slow move across the image while it is on screen."
     >
       <div className="grid gap-2.5">
         <FieldLabel htmlFor="clip-motion">Move</FieldLabel>
@@ -1460,14 +1460,14 @@ function FadesSection({ clip }: { clip: EditorClip }) {
       ) : null}
       {picture ? (
         <>
-          {slider("pictureFadeInMs", "Picture fade in")}
+          {slider("pictureFadeInMs", "Image fade in")}
           {overruled.in && clip.transition ? (
             <FadeNote>
               The {TRANSITION_NAME[clip.transition.kind]} from the clip before
               is used at the start instead of this fade.
             </FadeNote>
           ) : null}
-          {slider("pictureFadeOutMs", "Picture fade out")}
+          {slider("pictureFadeOutMs", "Image fade out")}
           {overruled.out && next?.transition ? (
             <FadeNote>
               The {TRANSITION_NAME[next.transition.kind]} into the next clip is
@@ -1483,7 +1483,7 @@ function FadesSection({ clip }: { clip: EditorClip }) {
             )}
             inMs={overruled.in ? undefined : clip.pictureFadeInMs}
             outMs={overruled.out ? undefined : clip.pictureFadeOutMs}
-            what="picture fades"
+            what="image fades"
           />
         </>
       ) : null}

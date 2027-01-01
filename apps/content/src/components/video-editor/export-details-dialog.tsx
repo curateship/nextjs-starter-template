@@ -151,8 +151,8 @@ export function ExportDetailsDialog({
             <DialogTitle>Export details</DialogTitle>
             <DialogDescription>
               {carousel
-                ? "What this one is called, and the picture that stands in for it."
-                : "What this one is called, what AI made in it, and the picture that stands in for it."}
+                ? "What this one is called, and the image that stands in for it."
+                : "What this one is called, what AI made in it, and the image that stands in for it."}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -207,7 +207,7 @@ export function ExportDetailsDialog({
 
               <Card size="sm">
                 <CardHeader>
-                  <CardTitle>Cover picture</CardTitle>
+                  <CardTitle>Cover image</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-4">
                   <div className="grid place-items-center overflow-hidden rounded-lg bg-muted">
@@ -238,7 +238,7 @@ export function ExportDetailsDialog({
                         </div>
                         <Slider
                           id="export-cover-at"
-                          aria-label="Where to take the cover picture from"
+                          aria-label="Where to take the cover image from"
                           min={0}
                           max={Math.max(1000, lengthMs)}
                           step={100}
@@ -268,7 +268,7 @@ export function ExportDetailsDialog({
                           {frameBusy ? (
                             <Loader2Icon className="animate-spin" />
                           ) : null}
-                          Save as a picture
+                          Save as an image
                         </Button>
                       </div>
                       {frameName ? (

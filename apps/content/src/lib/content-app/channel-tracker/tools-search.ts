@@ -1,6 +1,7 @@
 import { readIgSearch, type IgSearch } from "@/lib/content-app/ig-research"
 import { POST_ORDERS, TRACKER_WORDS, type PostOrder, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
-import { readOneOf, readSearchText } from "@/lib/nav/list-search"
+import { readPageSize } from "@/lib/content-app/page-size"
+import { readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 import { readDay, TALLY_WINDOWS, VIDEO_KINDS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoKind, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 
 /**
@@ -85,6 +86,9 @@ export function followedWords(tool: ToolKey): FollowedWords {
 
 export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   tool: ToolKey
+  /** The page of the list showing, and how many rows it has. */
+  page?: number
+  size?: number
   /** The tally open in the middle. */
   tally?: string
   pane?: (typeof TALLY_PANES)[number]
@@ -137,6 +141,14 @@ export const COMPARE_MAX = 4
 
 /** The address read safely, or null when it names no tool. */
 export function readToolSearch(search: Record<string, unknown>): ToolSearch | null {
+  const own = readOwnKeys(search)
+  if (!own) return null
+  const page = readPage(search.page)
+  const size = readPageSize(search.size)
+  return { ...own, ...(page ? { page } : {}), ...(size ? { size } : {}) }
+}
+
+function readOwnKeys(search: Record<string, unknown>): ToolSearch | null {
   const tool = readOneOf(search.tool, TOOLS)
   if (!tool) return null
   // IG Research reads its own keys (`ig-research.ts`).

@@ -1,58 +1,57 @@
 import * as React from "react"
-import { CopyIcon, HistoryIcon, SettingsIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
+import { ClockIcon, FileTextIcon, HistoryIcon, SettingsIcon, WorkflowIcon } from "lucide-react"
 
+import { RecordPictureEditor } from "@/components/content-app/record-picture"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
-import { PanelCard } from "@/components/shared/panel-card"
-import { Button } from "@/components/ui/button"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { NO_MATCH_LINE } from "@/components/shared/three-panel/list-parts"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { getFlowErrorMessage, saveFlowPicture, updateFlowDetails, type FlowListItem } from "@/lib/api/video/flow"
-import { RecordPictureEditor } from "@/components/content-app/record-picture"
-import { formatInboxTime } from "@/lib/crm/inbox-time"
-import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
+import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
 
 import { useFlowPlace } from "./flow-place"
-import { MenuAction } from "@/components/shared/folding-menu"
-import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 const HIDE_LABEL = "Hide the flow"
 const SAVE_AFTER_MS = 700
 
 /**
- * The Flows tab's right panel: the flow picked in the table, as a page
- * is on Admin → Pages (`page-panel.tsx`).
- *
- * - **Header:** the flow's name and how many nodes it has, then its ⋮, the
- *   tabbed menu a page's is: General with the flow's nodes, runs and last
- *   run, then Duplicate and Delete flow.
- * - **Body:** the name and the description, each saved 700ms after the last
- *   letter, and what it has run.
- * - **Footer:** Run, which asks for the project, and Edit flow, which opens
- *   the builder in the middle.
+ * The Flows tab's right panel: the flow picked in the list. Its name is
+ * changed by a click on it, its description in Details beside what it has run,
+ * and a flow that can't run yet turns the dot after its name orange. Edit flow,
+ * Run, Duplicate and Delete are in the footer.
  */
 export function FlowPanel({
   flow,
-  runButton,
-  onEdit,
-  onDuplicate,
-  onDelete,
+  searching,
+  actions,
 }: {
-  /** Null when there are no flows at all. */
+  /** Null when the list has none. */
   flow: FlowListItem | null
-  runButton: React.ReactNode
-  onEdit: (flowId: string) => void
-  onDuplicate: (flowId: string) => void
-  onDelete: (flow: FlowListItem) => void
+  searching: boolean
+  actions: RecordAction[]
 }) {
-  const [menuOpen, setMenuOpen] = React.useState(false)
   const { refresh } = useFlowPlace()
   if (!flow) {
-    return <EmptyRecord title="Flow" icon={<WorkflowIcon />} line="No flows yet. New flow makes the first one." hideLabel={HIDE_LABEL} />
+    return <EmptyRecord title="Flow" icon={<WorkflowIcon />} line={searching ? NO_MATCH_LINE : "Make a flow with New flow to see it here."} hideLabel={HIDE_LABEL} />
+  }
+  /** Saves one change, and says why when it is refused. */
+  const save = async (change: { name?: string; description?: string }) => {
+    try {
+      await updateFlowDetails(flow.id, change)
+    } catch (error) {
+      showErrorToast(getFlowErrorMessage(error))
+      throw error
+    }
+    await refresh()
   }
   return (
     <RecordFrame
@@ -60,102 +59,36 @@ export function FlowPanel({
       title={flow.name}
       // A click on the name renames the flow (Tyler, 3 Dec 2026: "i should be able to cliuck on the name on the
       // right panel and rename the project or flow").
-      onRename={async (name) => {
-        try {
-          await updateFlowDetails(flow.id, { name })
-        } catch (error) {
-          showErrorToast(getFlowErrorMessage(error))
-          throw error
-        }
-        await refresh()
-      }}
-      // No node count under the name (Tyler, 3 Dec 2026: "Remove this nodes count"); the Flows table keeps its Nodes column.
+      onRename={(name) => save({ name })}
+      status={flow.problemCount ? { label: "Can't run yet", dot: STATUS_DOT.waiting } : { label: "Ready to run", dot: STATUS_DOT.live }}
       hideLabel={HIDE_LABEL}
-      actions={
-        <TabbedMenu
-          label="Flow menu"
-          align="end"
-          width="20.4rem"
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          tabs={[
-            {
-              value: "general",
-              label: "General",
-              content: (
-                <RecordMenuBody>
-                  <PickGroup title="Flow">
-                    <PickRow label="Nodes" value={String(flow.nodeCount)} disabled>
-                      {null}
-                    </PickRow>
-                    <PickRow label="Runs" value={String(flow.runCount)} disabled>
-                      {null}
-                    </PickRow>
-                    <PickRow label="Last run" value={flow.lastRunAt ? formatInboxTime(flow.lastRunAt) : "Never run"} disabled>
-                      {null}
-                    </PickRow>
-                  </PickGroup>
-                  <RecordMenuActions>
-                    <MenuAction
-                      icon={<CopyIcon />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onDuplicate(flow.id)
-                      }}
-                    >
-                      Duplicate
-                    </MenuAction>
-                    <MenuAction
-                      icon={<Trash2Icon />}
-                      destructive
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onDelete(flow)
-                      }}
-                    >
-                      Delete flow
-                    </MenuAction>
-                  </RecordMenuActions>
-                </RecordMenuBody>
-              ),
-            },
-          ]}
-        />
-      }
       body={
         <>
-          <PanelCard storageId="video-flow-details" icon={<WorkflowIcon />} title="The flow">
-            <FlowDetailsFields flow={flow} />
-          </PanelCard>
-          {/* Rows like every other right panel's, with the count in the heading: it said Runs three times
-              (polish batch 12). */}
-          <PanelCard storageId="video-flow-facts" icon={<HistoryIcon />} title="Runs" meta={flow.runCount}>
-            <div className="grid gap-2">
-              <DetailRows>
-                <DetailRow label="Last run" value={flow.lastRunAt ? formatInboxTime(flow.lastRunAt) : "Never run"} />
-              </DetailRows>
-              {flow.problemCount ? (
-                <p className="text-sm text-destructive">
-                  Before it can run: {flow.problemCount === 1 ? "1 thing to fix" : `${flow.problemCount} things to fix`}. Edit flow marks them in red.
-                </p>
-              ) : null}
-            </div>
-          </PanelCard>
+          {flow.problemCount ? (
+            <RecordNotice>
+              Before it can run: {flow.problemCount} {plural(flow.problemCount, "thing")} to fix. Edit flow marks {flow.problemCount === 1 ? "it" : "them"} in red.
+            </RecordNotice>
+          ) : null}
+          <RecordDetails storageId="video-flow-details">
+            <PropertyRows>
+              <PropertyTextRow
+                icon={<FileTextIcon />}
+                label="Description"
+                value={flow.description}
+                multiline
+                maxLength={2000}
+                tip="What the flow is for. Only you read it; the AI is never sent it."
+                onCommit={(description) => void save({ description }).catch(() => undefined)}
+              />
+              <PropertyFact icon={<WorkflowIcon />} label="Nodes" value={String(flow.nodeCount)} />
+              <PropertyFact icon={<HistoryIcon />} label="Runs" value={String(flow.runCount)} />
+              <PropertyFact icon={<ClockIcon />} label="Last run" value={flow.lastRunAt ? <PropertyDate value={flow.lastRunAt} time /> : "Never"} tone={flow.lastRunAt ? "plain" : "empty"} />
+              <PropertyFact icon={<SettingsIcon />} label="Last edited" value={<PropertyDate value={flow.updatedAt} time />} />
+            </PropertyRows>
+          </RecordDetails>
         </>
       }
-      footer={
-        // Side by side once the panel has room for both words, stacked
-        // full width before that, as a page's Open and Edit page are.
-        <div className="@container w-full">
-          <div className="grid gap-2 @[15rem]:grid-cols-2 [&>*]:w-full">
-            {runButton}
-            <Button type="button" onClick={() => onEdit(flow.id)}>
-              <SettingsIcon />
-              Edit flow
-            </Button>
-          </div>
-        </div>
-      }
+      footer={<RecordFooter kind="content-flow" defaults={["edit", "run"]} label="More for this flow" actions={actions} />}
     />
   )
 }
@@ -181,7 +114,7 @@ function FlowPicture({ flow }: { flow: FlowListItem }) {
 }
 
 /**
- * The flow's name and description, saved as they are typed. Shared with the
+ * The flow's name and description, saved as they are typed. Drawn in the
  * builder's right panel when no node is picked.
  */
 export function FlowDetailsFields({ flow }: { flow: Pick<FlowListItem, "id" | "name" | "description"> }) {

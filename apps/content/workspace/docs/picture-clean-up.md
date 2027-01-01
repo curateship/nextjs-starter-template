@@ -42,7 +42,7 @@ has no clean-up yet.
   shot without reflection" or "Window shot without the cup".
 - **Make it again:** a changed picture loses its Make it again recipe, because
   making it again from the old words would bring the reflection back.
-- **Spend:** the call counts on the video's spend line under "Pictures", and
+- **Spend:** the call counts on the video's spend line under "Images", and
   the video's spend limit can refuse it before anything is sent.
 
 ## The before and after slider

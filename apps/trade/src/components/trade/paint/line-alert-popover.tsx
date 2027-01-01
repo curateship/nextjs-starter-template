@@ -97,7 +97,7 @@ export function LineAlertPopover({
    * opened with a pointer, where the chart keeps the pointer's business.
    */
   autoFocus: boolean
-  /** The master switch in Settings is off. */
+  /** The master switch in the left ⋮ is off. */
   paused: boolean
   /** Switches it back on, for every line. */
   onResume?: () => void

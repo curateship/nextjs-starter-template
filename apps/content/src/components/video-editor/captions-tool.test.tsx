@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type * as React from "react"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
@@ -13,6 +14,10 @@ import { PlaybackClock } from "@/lib/video/playback-clock"
 /** Tools → Captions (caption-look.md) on its real parts, with the server stood in. */
 
 const server = vi.hoisted(() => ({ writeCaptions: vi.fn() }))
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+}))
 vi.mock("@/lib/api/video/ai-tools", () => ({
   writeCaptions: server.writeCaptions,
   loadSavedTranscripts: async () => [],

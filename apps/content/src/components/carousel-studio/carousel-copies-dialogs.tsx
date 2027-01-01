@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { HistoryIcon, LanguagesIcon, Loader2Icon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -120,7 +121,7 @@ export function TranslateCopiesDialog({
                       to="/admin/video-carousels/$projectId"
                       params={{ projectId: copy.carousel_project_id }}
                       search={{ carousel: copy.id }}
-                      className="text-sm font-medium underline"
+                      className={cn(textLinkClassName, "text-sm")}
                     >
                       {copy.name}
                     </Link>

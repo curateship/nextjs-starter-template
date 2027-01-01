@@ -8,6 +8,7 @@ import {
   SparklesIcon,
 } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -389,7 +390,7 @@ export function CarouselExportDialog({
           {madeVideo ? (
             <p role="status" className="text-sm text-muted-foreground">
               Made as a draft.{" "}
-              <Link to="/admin/video-editor/$projectId" params={{ projectId: madeVideo.projectId }} search={{ video: madeVideo.videoId }} className="underline">
+              <Link to="/admin/video-editor/$projectId" params={{ projectId: madeVideo.projectId }} search={{ video: madeVideo.videoId }} className={textLinkClassName}>
                 Open it
               </Link>
             </p>

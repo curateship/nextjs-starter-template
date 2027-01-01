@@ -79,7 +79,7 @@ export async function sendSubtitles(
   if (!tracks.length) return []
   let outcome: SubtitleTrack[]
   if ("phone" in input.target) {
-    outcome = noneSent(tracks, "subtitles go up from a channel in a browser; the YouTube app cannot add them.")
+    outcome = noneSent(tracks, "subtitles go up from a channel in a browser; the YouTube app can't add them.")
   } else if (!input.postUrl) {
     outcome = noneSent(tracks, "YouTube gave no link for the new video, so its Subtitles page could not be found.")
   } else {

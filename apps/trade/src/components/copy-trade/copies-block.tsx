@@ -1,12 +1,12 @@
 import { useNavigate } from "@tanstack/react-router"
 
-import { COPY_DOT } from "@/components/copy-trade/copying-section"
 import { useKeptFresh } from "@/components/copy-trade/use-kept-fresh"
 import { SideRows } from "@/components/shared/notes/side-rows"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getCopyTradeErrorMessage, loadMyCopies } from "@/lib/api/trade/copy-trade"
+import { copyStatus } from "@/lib/copy-trade/copy-needs"
 import { hearingWords } from "@/lib/copy-trade/listen-state"
 import { traderName } from "@/lib/copy-trade/trader-names"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -48,7 +48,7 @@ export function CopiesBlock() {
           key: copy.id,
           name: traderName(copy),
           line: copy.money === "practice" ? "Practice" : undefined,
-          dot: COPY_DOT[copy.status],
+          dot: copyStatus(copy).dot,
           value: formatChange(copy.today / 100),
           onPress: () =>
             void navigate({ to: "/copy-trade", search: { view: "copying", open: copy.id, full: true } }),

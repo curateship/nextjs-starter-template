@@ -70,6 +70,8 @@ export type ProjectRow = {
   description: string
   /** Pinned from the project's header, which puts it first in the table. */
   pinned: boolean
+  /** Paused: nothing is searched, posted or answered for it. */
+  paused: boolean
   /** Accounts in use; a retired account is not counted. */
   accountCount: number
   /**
@@ -123,6 +125,7 @@ export async function listProjectRows(
     picture: readRecordPicture(project.imageUrl, project.imageCrop),
     description: projectDescriptionText(project.description),
     pinned: project.pinnedAt !== null,
+    paused: project.pausedAt !== null,
     accountCount: accountsBy.get(project.id)?.n ?? 0,
     postCount: posts.get(project.id)?.posts ?? 0,
     lastPostAt: posts.get(project.id)?.lastPostAt ?? null,
@@ -273,7 +276,7 @@ export async function addProjectNetwork(
   network: Network,
   db: CustomShellDb = defaultDb
 ): Promise<void> {
-  if (!isNetwork(network)) throw new Error("Content cannot use that network yet.")
+  if (!isNetwork(network)) throw new Error("Content can't use that network yet.")
   const project = await ownedProject(userId, projectId, db)
   const networks = usedNetworks(project)
   if (networks.includes(network)) {
@@ -535,16 +538,14 @@ export async function setProjectDescriptionLocked(
 }
 
 /**
- * Deletes a project that holds nothing. Refused, with how many of each, while
- * it holds accounts in use or keywords. Nothing is deleted along with it. A
- * retired account still pointing at it is let go, by the database.
+ * Why a project can't be deleted yet: the accounts in use, the keywords and the
+ * finished items it still holds, and what to do about each. Null when it can.
  */
-export async function deleteProject(
-  userId: string,
-  projectId: string,
+export async function projectDeleteRefusal(
+  project: { id: string; name: string },
   db: CustomShellDb = defaultDb
-): Promise<void> {
-  const project = await ownedProject(userId, projectId, db)
+): Promise<string | null> {
+  const projectId = project.id
   const [accounts] = await db
     .select({ n: count() })
     .from(promoAccounts)
@@ -584,10 +585,26 @@ export async function deleteProject(
       archived.n ? "move or delete its finished videos, carousels and uploads, the Bin's too" : "",
     ].filter(Boolean)
     const first = steps.join(" and ")
-    throw new Error(
-      `${project.name} still holds ${held.join(" and ")}. ${first.charAt(0).toUpperCase()}${first.slice(1)} first, then delete it.`
-    )
+    return `${project.name} still holds ${held.join(" and ")}. ${first.charAt(0).toUpperCase()}${first.slice(1)} first, then delete it.`
   }
+  return null
+}
+
+/**
+ * Deletes a project, with its videos and their files, its carousels, its
+ * thumbnails, its Vault and its research (`deleteProjectParts`). Refused, with
+ * how many of each, while it holds accounts in use, keywords or finished items.
+ * What goes is counted for the question by `projectDeleteImpact`. A retired
+ * account still pointing at it is let go, by the database.
+ */
+export async function deleteProject(
+  userId: string,
+  projectId: string,
+  db: CustomShellDb = defaultDb
+): Promise<void> {
+  const project = await ownedProject(userId, projectId, db)
+  const refusal = await projectDeleteRefusal(project, db)
+  if (refusal) throw new Error(refusal)
   // Its videos and research go first, with their files (`workspace/docs/content-app.md`).
   await deleteProjectParts(userId, projectId, db)
   await db
@@ -686,7 +703,7 @@ export type ProjectView = {
     hiddenNetworks: Network[]
     /** The networks paused on their own while the rest of the project runs. */
     pausedNetworks: Network[]
-    /** The networks whose commenting is paused, from the network's keywords dropdown; their own posts still go out. */
+    /** The networks whose commenting is paused, from the ⋮ of one of its keywords; their own posts still go out. */
     pausedCommenting: Network[]
     /** The networks it comments on, switched in the ⋮'s Networks tab. */
     commentingNetworks: CommentingNetwork[]

@@ -1,5 +1,6 @@
 import { SHORT_ASPECT } from "@/lib/archive/items"
-import { readOneOf, readSearchText } from "@/lib/nav/list-search"
+import { readPageSize } from "@/lib/content-app/page-size"
+import { readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 import type { CarouselFormat, CarouselSlide } from "@/lib/video/carousel-schema"
 import { VIDEO_STATUSES, type VideoStatus } from "@/lib/video/project-videos"
 import type { ThumbnailDesign } from "@/lib/video/thumbnails"
@@ -48,6 +49,9 @@ export type EditorSearch = {
   project?: string
   /** The row open on the right. */
   open?: string
+  /** A long list's page and how many rows it has, when not the setting's. */
+  page?: number
+  size?: number
   /** Words to find: projects by name on the table, items by name in a project. */
   q?: string
   /**
@@ -71,6 +75,10 @@ export function readEditorSearch(search: Record<string, unknown>): EditorSearch 
   if (typeof search.open === "string" && ID.test(search.open)) out.open = search.open
   const q = readSearchText(search.q)
   if (q) out.q = q
+  const page = readPage(search.page)
+  if (page) out.page = page
+  const size = readPageSize(search.size)
+  if (size) out.size = size
   if (editor === "video" && project) {
     const only = readOneOf(search.only, VIDEO_LIST_KINDS)
     if (only) out.only = only

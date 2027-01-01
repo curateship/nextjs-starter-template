@@ -11,7 +11,6 @@ import {
   ListChecksIcon,
   Loader2Icon,
   RefreshCwIcon,
-  RotateCcwIcon,
   SparklesIcon,
   UploadIcon,
   WorkflowIcon,
@@ -335,7 +334,7 @@ export function RunStepPanel({ run, step, index, count, draftFor, onDraft, ideas
       </>
     )
     footer = (
-      <FooterButton busy={busy} icon={<RotateCcwIcon />} onClick={() => doing(() => retryFlowStep(step.id, prompt))}>
+      <FooterButton busy={busy} icon={<RefreshCwIcon />} onClick={() => doing(() => retryFlowStep(step.id, prompt))}>
         Try again
       </FooterButton>
     )
@@ -470,8 +469,8 @@ function ChangeBox({
       </div>
       <p className="text-xs text-muted-foreground">
         {what === "clip"
-          ? "Makes the clip again from the same picture with your words, after showing its price."
-          : `Makes a new picture from this one${priceCents !== null ? `, ${formatAiEstimate(priceCents)}` : ""}.`}{" "}
+          ? "Makes the clip again from the same image with your words, after showing its price."
+          : `Makes a new image from this one${priceCents !== null ? `, ${formatAiEstimate(priceCents)}` : ""}.`}{" "}
         The steps after it start again.
       </p>
     </div>
@@ -607,7 +606,7 @@ type MediaShelf = { files: FlowFile[]; total: number; page: number }
 
 const MEDIA_TABS: { kind: MediaKind; label: string }[] = [
   { kind: "video", label: "Videos" },
-  { kind: "image", label: "Pictures" },
+  { kind: "image", label: "Images" },
   { kind: "audio", label: "Sounds" },
 ]
 
@@ -644,7 +643,7 @@ function PickMediaField({ label, picked, onChange }: { label: string; picked: st
           if (live) setShelves(Object.fromEntries(read) as Record<MediaKind, MediaShelf>)
         })
         .catch((readError: unknown) => {
-          if (live) setError(readError instanceof Error ? readError.message : "Media couldn't be read.")
+          if (live) setError(readError instanceof Error ? readError.message : "Media could not be read.")
         })
     }, 250)
     return () => {
@@ -664,7 +663,7 @@ function PickMediaField({ label, picked, onChange }: { label: string; picked: st
           current ? { ...current, [kind]: { ...next, files: [...current[kind].files, ...next.files] } } : current
         )
       )
-      .catch((readError: unknown) => setError(readError instanceof Error ? readError.message : "Media couldn't be read."))
+      .catch((readError: unknown) => setError(readError instanceof Error ? readError.message : "Media could not be read."))
       .finally(() => setLoadingMore(false))
   }
   const tabs = (
@@ -688,9 +687,9 @@ function PickMediaField({ label, picked, onChange }: { label: string; picked: st
         tabs
       )}
       <FieldLabel htmlFor={`flow-media-search-${label}`} className="sr-only">
-        Search Media for {label}
+        Search media for {label}
       </FieldLabel>
-      <Input id={`flow-media-search-${label}`} placeholder="Search Media" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <Input id={`flow-media-search-${label}`} placeholder="Search media" value={search} onChange={(event) => setSearch(event.target.value)} />
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {!shelves && !error ? <LoadingRow label="Reading Media" /> : null}
       {shelf && !shelf.files.length ? <p className="text-sm text-muted-foreground">Nothing here{search.trim() ? " matches" : " yet"}.</p> : null}
@@ -766,7 +765,7 @@ function PickActorVoiceField({ label, value, onChange }: { label: string; value:
       .catch((error: unknown) => {
         if (!live) return
         setVoices([])
-        setVoiceError(error instanceof Error ? error.message : "The voices couldn't be read.")
+        setVoiceError(error instanceof Error ? error.message : "The voices could not be read.")
       })
     return () => {
       live = false

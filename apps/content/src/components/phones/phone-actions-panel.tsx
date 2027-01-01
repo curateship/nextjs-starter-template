@@ -6,16 +6,8 @@ import {
   MousePointerClickIcon,
 } from "lucide-react"
 
+import { FormDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { PhoneSectionCard } from "@/components/phones/phone-section-card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -54,8 +46,7 @@ const RECOVERED_WORDS: Record<string, string> = {
 /**
  * The phone's last twenty actions, including a job's Reddit steps and the
  * daily self-test. Read the version and Health check, which ask for one, are
- * at the foot of the phone's ⋮ (Tyler, 12 Nov 2026: "move these 2 function
- * down here").
+ * in the phone's footer.
  *
  * Each action keeps a picture of every step (part 17 of the phone farm). A
  * failed one says the step it stopped at; its pictures stay until cleared
@@ -184,7 +175,7 @@ function ActionRow({ action, onCleared }: { action: PhoneActionView; onCleared: 
           {failed ? (
             <Button type="button" variant="ghost" size="sm" disabled={clearing} onClick={() => void clear()}>
               {clearing ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
-              Clear the pictures
+              Clear the images
             </Button>
           ) : null}
         </div>
@@ -193,7 +184,7 @@ function ActionRow({ action, onCleared }: { action: PhoneActionView; onCleared: 
         loadError ? (
           <span className="text-destructive">{loadError}</span>
         ) : !pictures ? (
-          <LoadingRow label="Opening the pictures" className="min-h-24" />
+          <LoadingRow label="Opening the images" className="min-h-24" />
         ) : (
           <div className="flex flex-wrap gap-2">
             {pictures.map((picture, index) => (
@@ -213,33 +204,30 @@ function ActionRow({ action, onCleared }: { action: PhoneActionView; onCleared: 
                   </button>
                 ) : (
                   <div className="flex h-44 w-24 items-center justify-center rounded-md border p-2 text-center text-xs text-muted-foreground">
-                    This picture could not be kept.
+                    This image could not be kept.
                   </div>
                 )}
                 <figcaption className="text-xs text-muted-foreground">
-                  {index + 1}. {picture.step || "Picture"}
+                  {index + 1}. {picture.step || "Image"}
                 </figcaption>
               </figure>
             ))}
           </div>
         )
       ) : null}
-      <Dialog open={big !== null} onOpenChange={(next) => (next ? undefined : setBig(null))}>
-        <DialogContent variant="admin" className="data-[variant=admin]:sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{big ? `Step ${big.index + 1}: ${big.step || "the screen"}` : "Step"}</DialogTitle>
-            <DialogDescription>{actionWords(action.action)}, {formatDateTime(action.createdAt)}</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            {big ? <img src={big.src} alt={`Step ${big.index + 1}: ${big.step || "the screen"}`} className="mx-auto max-h-[70vh] w-auto rounded-md border" /> : null}
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={() => setBig(null)}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FormDropdown
+        open={big !== null}
+        title={big ? `Step ${big.index + 1}: ${big.step || "the screen"}` : "Step"}
+        width="26rem"
+        onClose={() => setBig(null)}
+        footer={
+          <Button type="button" size="sm" onClick={() => setBig(null)}>
+            Done
+          </Button>
+        }
+      >
+        {big ? <img src={big.src} alt={`Step ${big.index + 1}: ${big.step || "the screen"}`} className="w-full rounded-md border" /> : null}
+      </FormDropdown>
     </div>
   )
 }

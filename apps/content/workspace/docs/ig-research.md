@@ -64,8 +64,8 @@ His answers of 30 Nov 2026, in his words:
 - **Pin,** beside the bin or on a right click, keeps a research project on top
   ([Pins](tools.md#pins)), in `viral_projects.pinned_at`.
 - **The header:** search as an icon, the project dropdown (every project, filed
-  under none, or one project; a folder icon alone on a phone), New project,
-  and Select in the ⋮ with Delete. Keywords waits for a 1,024px middle, so the
+  under none, or one project; a folder icon alone on a phone), Select and
+  New project. Keywords waits for a 1,024px middle, so the
   research project's name reads whole at 1440.
 - **The right panel** says, with no reading account, where to add one:
   "Settings → Behaviour" is a link, as it is inside a research project.
@@ -108,53 +108,13 @@ dashboard's left panel unchanged.
   has them; they were Filter's "Show as" (polish batch 12). Card size stays in
   Filter while the grid shows.
 - **One ⋮, last** (Tyler, 1 Dec 2026: "The found videos header has two 2 dot
-  dropdown instead of one"). On Found videos its first row is Select, which
-  the list's own ⋮ held before the two became one.
-- **The ⋮** (`research-menu.tsx`, drawn as `record-menu.md` says): the
-  Research group's rows, each saving itself: Name, Project, Your topic while
-  it is filed under no project, Posted within, Minimum views, Minimum score,
-  the AI spend limit, Daily re-check (On or Paused) and the creators hidden
-  from it. A typed number saves when its box is left or Enter is pressed; one
-  out of range is said in the error toast and not saved. Then Select while
-  Found videos shows, and Delete. Country, Language and Videos (Shorts or long)
-  went: they were YouTube's.
-- **What stayed from Research:** the score and its sorts, New and the dimmer
-  opened title, Rising fast, Fits the topic, the Followers filter, hiding a
-  creator, saved views, Grid and List, the right panel's cards, Analyse with
-  AI, Save to vault, Make a draft, and Same idea, other creators.
-- **Everything on a find's right panel is a folding card** (`PanelCard`),
-  the same card as Numbers and Details, so all of them follow Settings →
-  Styling → Panel cards. Top comments was the one card of another kind, and
-  the download's progress, the AI's progress and the pick between two
-  analyses sat loose under the cards; they are in cards called Download and
-  Analysis. A Vault idea saved before any analysis says so in an Analysis
-  card. Tyler, 1 Dec 2026: "the comments is not using stardard foldable card.
-  Make sure everything else needs to be in cards too".
-- **The Creator column** names who posted each find, their @handle. It no
-  longer opens a tally, and Tally this channel left the ⋮.
-- **Every heading sorts** (Tyler, 1 Dec 2026: "Every table header should be
-  sortable"): Post sorts by title and Creator by @handle, A to Z first, as
-  Filter's Sort by also offers (`title`, `creator` in `VIRAL_SORTS`).
-- **The title keeps its room:** each number column is as wide as its figures
-  and waits for a wider middle than before, so at 1440 Post shows Creator,
-  Score, Rising, Views, Outlier and Fits beside a title of about 40 letters.
-  "The 30 second stretch that fixed my back" read "The 30 second..." (polish
-  batch 10).
-- **Views, not plays** (Tyler, 1 Dec 2026: "Plays should be changed to
-  Views"): Views and Views a day in the list, a hook's "2.4m views",
-  Minimum views in the ⋮, Typical views on Keywords, and a sound's Their
-  views. The stored fields keep their names.
-- **Track this account** is in a find's ⋮, and on an @creator keyword's
-  panel. It opens the poster in IG Account Tracker: its saved tally, or a new
-  one filed under this research project's Content project
-  ([ig-account-tracker.md](ig-account-tracker.md), Part 11). A sample's
-  made-up creators have none.
-- **A number Instagram does not give shows "-",** never 0. A carousel has no
-  views, and Instagram hides the counts on some posts.
-- **The address** holds every choice with keys of its own where another part
-  of the dashboard uses the word: `ig` is the tab, `saved` Filter's Show,
-  `media=carousel` the Carousels choice, `src` search or pasted, `sound` a
-  sound picked on Sounds (`readIgSearch` in `src/lib/content-app/ig-research.ts`).
+  dropdown instead of one"). Its **Research settings** opens the project on the right
+  (`research-record.tsx`), the same record its row opens on the projects list: Details,
+  What it looks for (Your topic while it is filed under no project, Posted within, Minimum
+  views, Minimum score, AI spend limit, Daily re-check), Reading accounts, and Hidden
+  creators. Each line saves itself. A typed number saves when its box is left or Enter is
+  pressed; one out of range is said in the error toast and not saved. Until 1 Jan 2027
+  they were rows of the ⋮.
 
 ### Where its ideas go
 

@@ -3,9 +3,8 @@ import { Loader2Icon, PlusIcon, RotateCwIcon } from "lucide-react"
 
 import { ProxyGradeBadge } from "@/components/browser/proxy-grade-badge"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { FormDropdown, FormSection } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -115,144 +114,111 @@ export function MakeEmailDialog({
 
   if (!profiles.length) {
     return (
-      <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>Make an email</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <DialogDescription>Make a browser profile first. The email is made in the profile&apos;s own browser, through its proxy.</DialogDescription>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+      <FormDropdown
+        open
+        title="Make an email"
+        onClose={onClose}
+        footer={
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" onClick={onNewProfile}>
+            <Button type="button" size="sm" onClick={onNewProfile}>
               <PlusIcon />
               New profile
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">Make a browser profile first. The email is made in the profile&apos;s own browser, through its proxy.</p>
+      </FormDropdown>
     )
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (open || busy ? undefined : onClose())}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Make an email</DialogTitle>
-          <DialogDescription>
-            The sign-up page opens in the profile&apos;s own browser, through its proxy. You fill it in, and Content keeps the address with that profile.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void start()
+    <FormDropdown
+      open
+      title="Make an email"
+      tip="The sign-up page opens in the profile's own browser, through its proxy. You fill it in, and Content keeps the address with that profile."
+      width="24rem"
+      busy={busy}
+      submitLabel="Open the sign-up page"
+      onSubmit={() => void start()}
+      onClose={onClose}
+    >
+      <div className="grid gap-2">
+        <Label htmlFor="make-email-profile">Browser profile</Label>
+        <Select
+          value={picked}
+          onValueChange={(value) => {
+            setPicked(value)
+            setInvalid(false)
+            setRestarted(false)
           }}
         >
-          <DialogBody>
-            <div className="grid gap-6">
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>The email</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="make-email-profile">Browser profile</Label>
-                    <Select
-                      value={picked}
-                      onValueChange={(value) => {
-                        setPicked(value)
-                        setInvalid(false)
-                        setRestarted(false)
-                      }}
-                    >
-                      <SelectTrigger id="make-email-profile" aria-invalid={invalid || undefined} className="w-full sm:w-fit sm:min-w-64">
-                        <SelectValue placeholder="Pick a profile" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {profiles.map((profile) => (
-                          <SelectItem key={profile.id} value={profile.id}>
-                            {profile.name}
-                            <span className="text-muted-foreground"> · {profileFacts(profile, withEmail.has(profile.id))}</span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="make-email-network">Network it is for</Label>
-                    <Select value={network} onValueChange={(value) => setNetwork(isSignUpNetwork(value) ? value : LATER)}>
-                      <SelectTrigger id="make-email-network" className="w-full sm:w-fit sm:min-w-64">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={LATER}>Pick after it is saved</SelectItem>
-                        {SIGN_UP_NETWORKS.map((one) => (
-                          <SelectItem key={one} value={one}>
-                            {NETWORK_NAMES[one]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="make-email-provider">Provider</Label>
-                    <Select value={provider} onValueChange={(value) => setProvider(value === "outlook" ? "outlook" : "gmail")}>
-                      <SelectTrigger id="make-email-provider" className="w-full sm:w-fit sm:min-w-64">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {EMAIL_PROVIDERS.map((one) => (
-                          <SelectItem key={one} value={one}>
-                            {EMAIL_PROVIDER_NAMES[one]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {note ? <p className="text-sm text-muted-foreground">{note}.</p> : null}
-                  </div>
-                </CardContent>
-              </Card>
-              {picked ? (
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>The profile&apos;s proxy</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
-                    {!current ? (
-                      <LoadingRow label="Checking the profile's proxy" />
-                    ) : current.error ? (
-                      <ErrorRow message={current.error} onRetry={() => setTries((count) => count + 1)} />
-                    ) : current.check ? (
-                      <CheckFacts check={current.check} restarting={restarting} restarted={restarted} onRestart={() => void restart()} />
-                    ) : null}
-                  </CardContent>
-                </Card>
-              ) : null}
-            </div>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? <Loader2Icon className="animate-spin" /> : null}
-              Open the sign-up page
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          <SelectTrigger id="make-email-profile" aria-invalid={invalid || undefined} className="w-full">
+            <SelectValue placeholder="Pick a profile" />
+          </SelectTrigger>
+          <SelectContent>
+            {profiles.map((profile) => (
+              <SelectItem key={profile.id} value={profile.id}>
+                {profile.name}
+                <span className="text-muted-foreground"> · {profileFacts(profile, withEmail.has(profile.id))}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="make-email-network">Network it is for</Label>
+        <Select value={network} onValueChange={(value) => setNetwork(isSignUpNetwork(value) ? value : LATER)}>
+          <SelectTrigger id="make-email-network" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={LATER}>Pick after it is saved</SelectItem>
+            {SIGN_UP_NETWORKS.map((one) => (
+              <SelectItem key={one} value={one}>
+                {NETWORK_NAMES[one]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="make-email-provider">Provider</Label>
+        <Select value={provider} onValueChange={(value) => setProvider(value === "outlook" ? "outlook" : "gmail")}>
+          <SelectTrigger id="make-email-provider" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {EMAIL_PROVIDERS.map((one) => (
+              <SelectItem key={one} value={one}>
+                {EMAIL_PROVIDER_NAMES[one]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {note ? <p className="text-sm text-muted-foreground">{note}.</p> : null}
+      </div>
+      {picked ? (
+        <FormSection title="The profile's proxy">
+          {!current ? (
+            <LoadingRow label="Checking the profile's proxy" />
+          ) : current.error ? (
+            <ErrorRow message={current.error} onRetry={() => setTries((count) => count + 1)} />
+          ) : current.check ? (
+            <CheckFacts check={current.check} restarting={restarting} restarted={restarted} onRestart={() => void restart()} />
+          ) : null}
+        </FormSection>
+      ) : null}
+    </FormDropdown>
   )
 }
 
 /** "Good · Has an email": its proxy's grade as last tested, and whether it holds a mailbox. */
 function profileFacts(profile: Pick<ProfileRow, "proxy">, hasEmail: boolean): string {
-  const grade = !profile.proxy ? "No proxy" : profile.proxy.grade ? GRADE_WORDS[profile.proxy.grade] : "Not checked"
+  const grade = !profile.proxy ? "No proxy" : profile.proxy.grade ? GRADE_WORDS[profile.proxy.grade] : "Not checked yet"
   return hasEmail ? `${grade} · Has an email` : grade
 }
 

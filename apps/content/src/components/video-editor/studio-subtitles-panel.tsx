@@ -218,7 +218,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
             icon={<SubtitlesIcon />}
             id="tools-subtitles-lines"
             title="Lines"
-            description={lines.length ? undefined : "No subtitles yet. They go to YouTube's CC button, never on the picture."}
+            description={lines.length ? undefined : "No subtitles yet. They go to YouTube's CC button, never on the video itself."}
           >
           {/* While selecting, what acts on the ticked lines shows here, in words. Select all takes every line
               shown, the "Needs fixing" ones alone while that filter is on (Polish/10 Part 11). */}

@@ -76,7 +76,7 @@ export function AppProfileCard({ accountId, network }: { accountId: string; netw
       pictureUrl: picture && picture !== applied.pictureUrl ? picture : null,
     }
     if (Object.values(fields).every((value) => value === null)) {
-      showErrorToast("Change the name, the bio, the link or the picture first.")
+      showErrorToast("Change the name, the bio, the link or the image first.")
       return
     }
     setBusy(true)
@@ -139,7 +139,7 @@ export function AppProfileCard({ accountId, network }: { accountId: string; netw
                 onChange={(event) => setLink(event.target.value)}
               />
             </div>
-            <ImageUpload label="Picture" value={picture} onChange={(value) => setPicture(value)} aspect="square" />
+            <ImageUpload label="Image" value={picture} onChange={(value) => setPicture(value)} aspect="square" />
             <LastChange last={loaded.last} opensAt={loaded.opensAt} signedIn={loaded.signedIn} />
             <div>
               <Button type="button" variant="outline" disabled={busy} onClick={() => void apply()}>
@@ -157,7 +157,7 @@ export function AppProfileCard({ accountId, network }: { accountId: string; netw
 function LastChange({ last, opensAt, signedIn }: { last: ProfileEditView | null; opensAt: Date | null; signedIn: boolean }) {
   const lines: Array<{ text: string; tone: "muted" | "error" }> = []
   if (!signedIn) {
-    lines.push({ text: "The phone has not read the app signed in yet, so the profile cannot be changed. Sign in, then click Check now.", tone: "muted" })
+    lines.push({ text: "The phone has not read the app signed in yet, so the profile can't be changed. Sign in, then click Check now.", tone: "muted" })
   } else if (opensAt) {
     lines.push({ text: `It may be changed from ${formatDateTime(opensAt)}, a day after it signed in on its phone.`, tone: "muted" })
   }

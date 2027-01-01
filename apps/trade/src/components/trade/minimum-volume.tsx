@@ -25,10 +25,17 @@ function readVolume(input: HTMLInputElement): number | null {
 }
 
 /**
- * The least a market has to trade in a day to be listed anywhere. In Settings,
- * Markets.
+ * The least a market has to trade in a day to be listed anywhere, in the box
+ * that drops from Minimum volume in Trade's left ⋮.
  */
-export function MinimumVolume({ saved }: { saved: number }) {
+export function MinimumVolume({
+  saved,
+  onSaved,
+}: {
+  saved: number
+  /** So the row under the box says the new number. */
+  onSaved?: (minimumVolumeUsd: number) => void
+}) {
   const router = useRouter()
   // Null until something is typed, so the box shows what the account holds.
   const [typed, setTyped] = React.useState<string | null>(null)
@@ -42,6 +49,7 @@ export function MinimumVolume({ saved }: { saved: number }) {
     save: async (minimumVolumeUsd) => {
       if (minimumVolumeUsd === null) return false
       await saveMarketSettings(minimumVolumeUsd)
+      onSaved?.(minimumVolumeUsd)
       // The dashboards keep their market list for a minute. A new cutoff
       // must show on the next visit, not a minute later.
       void router.invalidate()

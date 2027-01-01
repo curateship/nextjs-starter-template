@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/shared/status-label"
 import { appName } from "@/lib/bans/options"
 import { aNetwork, isNetwork } from "@/lib/social/networks"
 import type { EmailAccountState, EmailView } from "@/lib/api/account-emails"
@@ -27,6 +28,15 @@ export function hasBan(email: Pick<EmailView, "bannedOn">): boolean {
 /** Free: no account is on it at all (part 12). */
 export function isFree(email: Pick<EmailView, "accounts">): boolean {
   return email.accounts.length === 0
+}
+
+/** How an email stands, worst first, for its pill in the list and the dot on its record. */
+export function emailStatus(email: Pick<EmailView, "accounts" | "bannedOn" | "disabledAt" | "mail" | "young">): { label: string; tone: StatusTone } {
+  if (email.disabledAt) return { label: "Mailbox disabled", tone: "wrong" }
+  if (hasBan(email)) return { label: "Banned", tone: "wrong" }
+  if (email.mail.warnedAt) return { label: "At risk", tone: "waiting" }
+  if (email.young) return { label: isFree(email) ? "Free, young" : "Young", tone: "waiting" }
+  return isFree(email) ? { label: "Free", tone: "quiet" } : { label: "In use", tone: "live" }
 }
 
 /**

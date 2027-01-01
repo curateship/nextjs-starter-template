@@ -3,11 +3,11 @@ import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClapperboardIcon, SquareIcon, TriangleAlertIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { getFlowErrorMessage, getFlowRun, stopFlowRun, type FlowRunDetail } from "@/lib/api/video/flow"
@@ -352,7 +352,7 @@ export function RunStepsPage({
         }
       : null,
     windows: (
-      <ConfirmDialog
+      <QuestionDropdown
         open={stopOpen}
         onOpenChange={setStopOpen}
         title="Stop this run?"

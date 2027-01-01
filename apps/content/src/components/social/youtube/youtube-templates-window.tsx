@@ -4,12 +4,10 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { GripVertical, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { DRAG_HANDLE_CLASS, reorderByDrag, useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
+import { FormDropdown, QuestionDropdown, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -65,19 +63,18 @@ export function unfinishedWords(unfinished: Array<Pick<YoutubeTemplateRow, "name
 }
 
 /**
- * Templates, from the YouTube module's middle header (YouTube task, part 6).
+ * Templates, from the project's ⋮ on YouTube (YouTube task, part 6).
  * Tyler, 26 Nov 2026: "I want to have discription templates so we can use
  * similiar structure every time for certain video". Each is this project's
  * own, a name and a list of sections in order, each Fixed words or AI writes
  * it. Everything saves itself 700ms after the last letter; a section still
  * missing its name or its words waits, marked, until it has them, and Done
- * stays open and names it. The window's × and Escape ask, then leave without
- * it. Templates and sections reorder by their handles. Deleting a template
+ * stays open and names it. Escape asks, then leaves without it. Templates and sections reorder by their handles. Deleting a template
  * asks first.
  *
- * The open window is in the address as `?window=templates`, as Jobs is.
+ * The open one is in the address as `?window=templates`, as Jobs is.
  */
-export function YoutubeTemplatesWindow({
+export function YoutubeTemplatesDropdown({
   open,
   projectId,
   templates,
@@ -90,17 +87,17 @@ export function YoutubeTemplatesWindow({
   onClose: () => void
   onChanged: () => Promise<void>
 }) {
-  // Held here while the window is open, so typing never waits on a reload.
+  // Held here while it is open, so typing never waits on a reload.
   const [rows, setRows] = React.useState(templates)
   const [adding, setAdding] = React.useState(false)
   const [deleting, setDeleting] = React.useState<YoutubeTemplateRow | null>(null)
   const [busy, setBusy] = React.useState(false)
   const sensors = useNavSensors()
   const timers = React.useRef(new Map<string, ReturnType<typeof setTimeout>>())
-  /** Each template's save still waiting on its 700ms, sent at once when the window closes or the page goes. */
+  /** Each template's save still waiting on its 700ms, sent at once when it closes or the page goes. */
   const pending = React.useRef(new Map<string, () => void>())
 
-  // A fresh list from the server each time the window opens.
+  // A fresh list from the server each time it opens.
   const [wasOpen, setWasOpen] = React.useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
@@ -205,45 +202,44 @@ export function YoutubeTemplatesWindow({
 
   return (
     <>
-      <FormDialog open={open} dirty={unfinished.length > 0} onClose={close}>
-        {() => (
-          <DialogContent variant="admin">
-            <DialogHeader>
-              <DialogTitle>Description templates</DialogTitle>
-              <DialogDescription>
-                A layout for the description of a kind of video. Write copies Fixed words as typed and has the AI write the other sections, in this order.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogBody>
-              {rows.length ? (
-                <DndContext id="promo-youtube-templates" sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void arrange(event)}>
-                  <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
-                    {rows.map((row) => (
-                      <TemplateCard key={row.id} row={row} onChange={(patch) => change(row.id, patch)} onDelete={() => setDeleting(row)} />
-                    ))}
-                  </SortableContext>
-                </DndContext>
-              ) : (
-                <Card size="sm">
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">This project has no templates yet. Click New template to make one from a starting layout.</p>
-                  </CardContent>
-                </Card>
-              )}
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={adding} onClick={() => void add()}>
-                {adding ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
-                New template
-              </Button>
-              <Button type="button" onClick={done}>
-                Done
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </FormDialog>
-        <ConfirmDialog
+      <FormDropdown
+        open={open}
+        title="Description templates"
+        tip="A layout for the description of a kind of video. Write copies Fixed words as typed and has the AI write the other sections, in this order."
+        width={WIDE_DROPDOWN}
+        dirty={unfinished.length > 0}
+        onClose={close}
+        footer={
+          <>
+            <Button type="button" variant="outline" size="sm" disabled={adding} onClick={() => void add()}>
+              {adding ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+              New template
+            </Button>
+            <Button type="button" size="sm" onClick={done}>
+              Done
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+          {rows.length ? (
+            <DndContext id="promo-youtube-templates" sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void arrange(event)}>
+              <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
+                {rows.map((row) => (
+                  <TemplateCard key={row.id} row={row} onChange={(patch) => change(row.id, patch)} onDelete={() => setDeleting(row)} />
+                ))}
+              </SortableContext>
+            </DndContext>
+          ) : (
+            <Card size="sm">
+              <CardContent>
+                <p className="text-sm text-muted-foreground">This project has no templates yet. Click New template to make one from a starting layout.</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </FormDropdown>
+      <QuestionDropdown
           open={deleting !== null}
           onOpenChange={(next) => (next ? null : setDeleting(null))}
           title={`Delete ${deleting?.name ?? "this template"}?`}

@@ -63,7 +63,7 @@ describe("an account's status", () => {
     expect(accountStatus({ ...base, warmUpEndsAt: undefined }).status).toBeNull()
   })
 
-  it("warns, and never says Banned, when only a stranger cannot load the profile", () => {
+  it("warns, and never says Banned, when only a stranger can't load the profile", () => {
     const view = accountStatus({
       ...base,
       profileCheck: check({ signedOutStatus: 404, signedOutFound: false }),
@@ -118,7 +118,7 @@ describe("an account's missing details", () => {
     expect(missingLine([])).toBeNull()
   })
 
-  it("leaves a line out where it cannot apply", () => {
+  it("leaves a line out where it can't apply", () => {
     // Medium has no password and no authenticator, so it is never missing either, and never a seller's.
     expect(missingDetails({ ...whole, platform: "medium", hasPassword: false, hasAuthenticator: false, bought: true })).toEqual([])
     expect(missingDetails({ ...whole, platform: "medium", hasEmail: false })).toEqual(["email"])

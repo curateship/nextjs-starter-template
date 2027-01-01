@@ -1,71 +1,89 @@
 import * as React from "react"
-import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { useRouter } from "@tanstack/react-router"
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  HandHelpingIcon,
+  KeyRoundIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
+  ScanSearchIcon,
   ShieldCheckIcon,
+  SmartphoneIcon,
   UsersIcon,
+  XIcon,
 } from "lucide-react"
 
+import { askAction } from "@/components/content-app/ask-action"
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
+import { type ListFilter, useListFilters } from "@/components/content-app/list-filters"
+import { useLocalList } from "@/components/content-app/local-list"
+import { PageList } from "@/components/content-app/page-list"
+import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
+import { When } from "@/components/content-app/when"
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { ListHeader } from "@/components/content-app/list-header"
-import { CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
+import { CrmWideRow } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { FilterPick } from "@/components/dashboard-page/filter-pick"
-import { FilterPopover } from "@/components/shared/filter-popover"
-import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
-import { PanelReopenButton } from "@/components/shared/three-panels"
+import { SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { StatusLabel } from "@/components/shared/status-label"
+import { NoneCell } from "@/components/shared/table-cells"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { ViewMenu } from "@/components/shared/view-menu"
-import { AccountRecord, accountName } from "@/components/social/accounts/account-record"
+import { AccountRecord, accountName, pausedWords } from "@/components/social/accounts/account-record"
 import { AccountStatusBadge } from "@/components/social/accounts/account-status-badge"
 import { AddAccountDialog } from "@/components/social/accounts/add-account-dialog"
-import { HelpPostsDialog } from "@/components/social/accounts/help-posts-dialog"
-import { RetireDialog } from "@/components/social/accounts/retire-dialog"
-import { Badge } from "@/components/ui/badge"
+import { HELP_POSTS_WIDTH, HelpPosts } from "@/components/social/accounts/help-posts"
+import { RetireForm } from "@/components/social/accounts/retire-form"
+import { MediumSignInForm } from "@/components/social/medium/medium-sign-in-button"
+import { NetworkIcon } from "@/components/social/network-icon"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { TableCell } from "@/components/ui/table"
-import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
-import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
-import { NoMatches } from "@/components/content-app/no-matches"
-import { commentingAddress } from "@/lib/content-app/commenting-search"
 import {
   checkRedditAccounts,
   getRedditAccountsErrorMessage,
   loadRedditAccounts,
+  markRedditAccountImportant,
+  moveRedditAccountToPhone,
   pauseRedditAccounts,
   retireRedditAccounts,
+  setRedditAccountPassword,
   setRedditAccountsStatus,
+  setRedditAccountTwoFactor,
+  type BulkAnswer,
   type RedditAccountRow,
   type RedditAccountsPage,
 } from "@/lib/api/social/reddit-accounts"
+import { actOnXAccount, getXErrorMessage } from "@/lib/api/social/x"
 import { RETIRED_REASON_LABELS, RETIRED_REASONS } from "@/lib/bans/options"
+import { commentingAddress } from "@/lib/content-app/commenting-search"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { useStartNew } from "@/lib/content-app/start-new"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import { useListSearchNavigate } from "@/lib/nav/list-search"
 import {
   ACCOUNT_STATUSES,
   ACCOUNT_STATUS_LABELS,
+  accountStatusText,
   MISSING_DETAILS,
   MISSING_DETAIL_WORDS,
   UNKNOWN_STATUS_LABEL,
   type AccountStatus,
 } from "@/lib/social/account-status"
 import { IMPORTANCE_WORDS } from "@/lib/social/importance"
-import { handleWords, isNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
+import { isNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
 import { REASON_NOT_RECORDED, type ProjectsSearch } from "@/lib/social/projects-dashboard-search"
-import { postedDateText } from "@/lib/social/wording"
+import { cn } from "@/lib/utils"
 
-type Column = "account" | "status" | "project" | "runsOn" | "comments" | "last"
+const COLUMNS = ["account", "status", "project", "runsOn", "comments", "last"] as const
+type Column = (typeof COLUMNS)[number]
+
+const NOUN = { one: "account", many: "accounts" }
 
 /** Status order when sorting: the five in Tyler's order, then never read. */
 const STATUS_ORDER: Record<AccountStatus, number> = { warming_up: 0, ready: 1, working: 2, at_risk: 3, banned: 4 }
@@ -74,31 +92,31 @@ const ALL = "all"
 /** The header's tabs after All: YouTube first, then the other networks in their usual order. */
 const TAB_NETWORKS: readonly Network[] = ["youtube", ...NETWORKS.filter((network) => network !== "youtube")]
 const time = (value: Date | string | null) => (value ? new Date(value).getTime() : Number.NEGATIVE_INFINITY)
+const directionFor = (column: Column) => (column === "last" ? "desc" : "asc")
 
-function platformName(platform: string) {
-  return isNetwork(platform) ? NETWORK_NAMES[platform] : platform
+const folderOf = (row: RedditAccountRow) => row.profile?.folder ?? row.phone?.folder ?? null
+
+/** What a change to many answers, as the list reads it. `reason` is why one is left out. */
+const bulkChange = async (answer: Promise<BulkAnswer>, reason: string) => {
+  const { completed, skipped } = await answer
+  return { done: completed, same: [], kept: skipped.map((id) => ({ id, reason })) }
 }
 
 /**
- * The Accounts section (Tyler, 12 Nov 2026): every account on every
- * platform, in the dashboard's one header and table shape, in place of the
- * Accounts table with its counts strip, icon buttons, selects in each row and
- * settings window (`workspace/docs/reddit/accounts-dashboard.md`).
+ * The Accounts section (Tyler, 12 Nov 2026): every account on every platform,
+ * in the shared list (`RecordsList`; `workspace/docs/reddit/accounts-dashboard.md`).
  *
  * - **Header:** a tab per network, All first, then YouTube, then the rest
  *   (Tyler, 26 Nov 2026: "we need tabs for all the networks starting with
- *   "All" then "Youtube""); search, Select, Filter (Show: In use or Retired,
- *   which were the tabs before; Status, Important or throwaway, Tag, Missing,
- *   and on Retired the reason) and New account. The counts strip went: its figures
- *   are in Filter's choices and Overview's Accounts by status, so the middle
- *   keeps one header.
+ *   "All" then "Youtube""); search, Select, Filter with its saved views, and
+ *   New account.
  * - **Table:** each account's name and platform, its status, project, where
  *   it runs and its last comment or post, under its profile's or phone's
- *   folder when there are folders.
- * - **Right:** the account (`AccountRecord`), its project, voice, where it
- *   runs and its status set from its ⋮, with every card its window held.
+ *   folder when there are folders. A double click on a Reddit account opens
+ *   its comments on Sent.
+ * - **Right:** the account (`AccountRecord`), which offers what its row does.
  *
- * The Projects block narrows the list to one project's accounts.
+ * On a project's page `projectId` narrows the list to that project's accounts.
  */
 export function AccountsSection({
   initial,
@@ -123,7 +141,6 @@ export function AccountsSection({
 }) {
   const router = useRouter()
   const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
   const retiredTab = search.show === "retired"
   const [inUsePage, setInUsePage] = React.useState(initial)
   // Read with the retired accounts only once the Retired tab, or a link to a retired account, asks.
@@ -131,23 +148,9 @@ export function AccountsSection({
   const [error, setError] = React.useState<string | null>(null)
   const page = retiredTab ? allPage : inUsePage
   const q = search.q ?? ""
-  const [sort, setSort] = React.useState<Column>("account")
-  const [direction, setDirection] = React.useState<"asc" | "desc">("asc")
-  const toggleSort = (column: Column) => {
-    if (column === sort) setDirection(direction === "asc" ? "desc" : "asc")
-    else {
-      setSort(column)
-      setDirection(column === "last" ? "desc" : "asc")
-    }
-  }
-  const folds = useFolds()
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
-  const [run, busy] = useAsyncAction(getRedditAccountsErrorMessage)
-  const [adding, setAdding] = React.useState(false)
-  const [helpFor, setHelpFor] = React.useState<string | null>(null)
-  const [retiring, setRetiring] = React.useState<RedditAccountRow[] | null>(null)
+  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-accounts", COLUMNS, { sort: "account", direction: "asc" }, directionFor)
+  const [adding, setAdding] = useStartNew("accounts")
+  const [runOnX] = useAsyncAction(getXErrorMessage)
 
   const refresh = React.useCallback(async () => {
     try {
@@ -240,6 +243,9 @@ export function AccountsSection({
             .some((value) => String(value).toLowerCase().includes(needle))
       )
       .sort((a, b) => {
+        // Each folder's accounts together, by the folder's name, and the ones in none last.
+        const [one, other] = [folderOf(a)?.name, folderOf(b)?.name]
+        if (one !== other) return one === undefined ? 1 : other === undefined ? -1 : one.localeCompare(other)
         switch (sort) {
           case "status":
             return ((a.status.status ? STATUS_ORDER[a.status.status] : 5) - (b.status.status ? STATUS_ORDER[b.status.status] : 5)) * sign
@@ -257,84 +263,204 @@ export function AccountsSection({
       })
   }, [accounts, direction, projectId, q, retiredTab, search.importance, search.missing, search.platform, search.reason, search.status, search.tag, sort])
 
-  /** The rows under their profile's or phone's folder, by name, and "No folder" last. */
+  // With no folder anywhere there are no headings.
   const groups = React.useMemo(() => {
-    const byFolder = new Map<string, { label: string | null; rows: RedditAccountRow[] }>()
-    for (const row of rows) {
-      const folder = row.profile?.folder ?? row.phone?.folder ?? null
-      const key = folder?.id ?? ""
-      const group = byFolder.get(key) ?? { label: folder?.name ?? null, rows: [] }
-      group.rows.push(row)
-      byFolder.set(key, group)
-    }
-    const list = [...byFolder.values()].sort((a, b) =>
-      a.label === null ? 1 : b.label === null ? -1 : a.label.localeCompare(b.label)
-    )
-    // With no folder anywhere there is one group and no heading.
-    return list.some((group) => group.label !== null)
-      ? list.map((group) => ({ label: group.label ?? "No folder", rows: group.rows }))
-      : [{ label: null, rows }]
+    const folders = [...new Map(rows.flatMap((row) => folderOf(row) ?? []).map((folder) => [folder.id, folder.name]))]
+    if (!folders.length) return undefined
+    return [
+      ...folders.map(([id, label]) => ({ key: id, label, has: (row: RedditAccountRow) => folderOf(row)?.id === id })),
+      { key: "none", label: "No folder", has: () => true },
+    ]
   }, [rows])
 
-  const ids = groups.flatMap((group) => (group.label && folds.folded(group.label) ? [] : group.rows)).map((row) => row.id)
   const openRow = accounts.find((row) => row.id === openId) ?? null
-
-  const firstId = rows[0]?.id
-  const openInList = Boolean(openId && rows.some((row) => row.id === openId))
-  React.useEffect(() => {
-    // Wait for the Retired tab's read, and for a link to a retired account to be looked for.
-    if (!page || lookup === "looking") return
-    if (firstId && !openInList) setListSearch({ open: firstId })
-  }, [firstId, lookup, openInList, page, setListSearch])
-  const [pressedId, setPressedId] = React.useState<string>()
-  const pick = (id: string) => {
-    setPressedId(id)
-    setOpen(id)
-  }
-
   const filterKey = `${retiredTab}|${q}|${projectId}|${search.platform}|${search.status}|${search.importance}|${search.tag}|${search.reason}|${search.missing}`
-  useClearSelectionOnListChange(selection.setSelected, filterKey)
-  const selected = rows.filter((row) => selection.selected.has(row.id))
-  const toggleMassSelect = (tickId?: string) => {
-    if (massSelect) {
-      selection.clear()
-      setMassSelect(false)
-      return
-    }
-    setMassSelect(true)
-    if (tickId) selection.setSelected(new Set([tickId]))
+  const work = useRecordWork({ describeError: getRedditAccountsErrorMessage, refresh })
+  const { list, shown, pager } = useLocalList({
+    noun: NOUN,
+    rows,
+    nameOf: accountName,
+    search,
+    // Waits for the Retired tab's read, and for a link to a retired account to be looked for.
+    known: openRow !== null || !page || lookup === "looking",
+    filterKey,
+    sortKey: `${sort}|${direction}`,
+    work,
+    describeError: getRedditAccountsErrorMessage,
+  })
+
+  /** Changes these. An account already retired, or gone, is left out and named. */
+  const change = (ids: readonly string[], job: () => Promise<BulkAnswer>, leave = false) =>
+    list.changeMany(ids, () => bulkChange(job(), "it is retired or gone already"), { leave })
+  const changeThese = (ids: readonly string[], job: () => Promise<BulkAnswer>, leave = false) => void work.run(() => change(ids, job, leave))
+
+  const retireThese = (ids: string[], title: string): RecordAction => ({
+    tick: "retire",
+    label: "Retire",
+    icon: ArchiveIcon,
+    destructive: true,
+    view: (dropdown) => (
+      <RetireForm
+        {...dropdown}
+        title={title}
+        submitLabel={ids.length === 1 ? "Retire account" : "Retire accounts"}
+        describeError={getRedditAccountsErrorMessage}
+        onRetire={(why) => change(ids, () => retireRedditAccounts(ids, true, why), true)}
+      />
+    ),
+  })
+
+  const bringBack = (ids: string[]): RecordAction => ({
+    tick: "back",
+    label: "Bring back",
+    icon: ArchiveRestoreIcon,
+    primary: true,
+    act: () => changeThese(ids, () => retireRedditAccounts(ids, false), true),
+  })
+
+  /** What can be done to an account, from its row and its own footer. */
+  const actionsOf = (row: RedditAccountRow): RecordAction[] => {
+    if (row.retiredAt) return [bringBack([row.id])]
+    const name = accountName(row)
+    const paused = row.paused === "account"
+    const act = (job: () => Promise<unknown>) => () => work.act(row.id, job)
+    return [
+      { tick: "check", label: "Check now", short: "Check", icon: RefreshCwIcon, primary: true, act: act(() => checkRedditAccounts([row.id])) },
+      ...(row.platform === "medium" && row.profile
+        ? [
+            {
+              tick: "medium-link",
+              label: "Paste a sign-in link",
+              short: "Sign in",
+              icon: KeyRoundIcon,
+              view: (dropdown) => <MediumSignInForm {...dropdown} accountId={row.id} onQueued={() => void refresh()} />,
+            } satisfies RecordAction,
+          ]
+        : []),
+      ...(row.platform === "x" && row.profile && row.twoFactor
+        ? [
+            {
+              tick: "x-code",
+              label: "Send X's sign-in code",
+              short: "Code",
+              icon: KeyRoundIcon,
+              act: () =>
+                void runOnX(async () => {
+                  await actOnXAccount(row.id, "code")
+                  await refresh()
+                }),
+            },
+          ]
+        : []),
+      ...(row.platform === "reddit"
+        ? [
+            {
+              tick: "help",
+              label: "Help-only posts",
+              short: "Help",
+              icon: HandHelpingIcon,
+              width: HELP_POSTS_WIDTH,
+              view: (dropdown) => <HelpPosts {...dropdown} accountId={row.id} />,
+            } satisfies RecordAction,
+          ]
+        : []),
+      { tick: "pause", label: paused ? "Resume" : "Pause", icon: paused ? PlayIcon : PauseIcon, act: act(() => pauseRedditAccounts([row.id], !paused)) },
+      ...(row.move
+        ? [
+            { tick: "move-check", label: "Check sign-in", icon: ScanSearchIcon, act: act(() => moveRedditAccountToPhone({ step: "check", accountId: row.id })) },
+            { tick: "move-cancel", label: "Cancel move", icon: XIcon, act: act(() => moveRedditAccountToPhone({ step: "cancel", accountId: row.id })) },
+          ]
+        : []),
+      ...(row.phone && row.importance !== "important"
+        ? [
+            askAction({
+              tick: "important",
+              label: "Mark important",
+              icon: ShieldCheckIcon,
+              title: `Mark ${name} important?`,
+              description:
+                "From now on it runs on a phone only, and Content refuses anything that links it to a throwaway: a shared voice, project or proxy, a throwaway answering it or naming it, or both commenting under one post. Its phone needs a wipe before a throwaway can use it. This can't be undone.",
+              confirmLabel: "Mark important",
+              describeError: getRedditAccountsErrorMessage,
+              work: () => work.work(row.id, () => markRedditAccountImportant(row.id)),
+            }),
+          ]
+        : []),
+      ...(row.password.kept === "own" && row.password.saved
+        ? [
+            askAction({
+              tick: "remove-password",
+              label: "Remove the password",
+              icon: XIcon,
+              destructive: true,
+              title: `Remove ${name}'s password?`,
+              description: "Content forgets it. The account itself doesn't change. This can't be undone.",
+              confirmLabel: "Remove password",
+              describeError: getRedditAccountsErrorMessage,
+              work: () => work.work(row.id, () => setRedditAccountPassword(row.id, null)),
+            }),
+          ]
+        : []),
+      ...(row.twoFactor
+        ? [
+            askAction({
+              tick: "remove-authenticator",
+              label: "Remove the authenticator",
+              icon: XIcon,
+              destructive: true,
+              title: `Remove ${name}'s authenticator?`,
+              description: "Content forgets the secret and can't make its codes any more. Two-factor stays on at the network. This can't be undone.",
+              confirmLabel: "Remove authenticator",
+              describeError: getRedditAccountsErrorMessage,
+              work: () => work.work(row.id, () => setRedditAccountTwoFactor(row.id, null)),
+            }),
+          ]
+        : []),
+      retireThese([row.id], `Retire ${name}?`),
+    ]
   }
 
-  async function bulk(work: () => Promise<unknown>) {
-    const ok = await run(async () => {
-      await work()
-      await refresh()
-    })
-    if (ok) selection.clear()
-    return ok
-  }
-  const idsOf = (list: RedditAccountRow[]) => list.map((row) => row.id)
+  const filters = useListFilters({
+    list: "accounts",
+    search,
+    fresh: initial,
+    describeError: getRedditAccountsErrorMessage,
+    filters: [
+      { key: "show", label: "Show", any: "In use", options: [["retired", "Retired"]], also: { reason: undefined, missing: undefined, open: undefined } },
+      {
+        key: "status",
+        label: "Status",
+        any: "All statuses",
+        options: [...ACCOUNT_STATUSES.map((status): [string, string] => [status, ACCOUNT_STATUS_LABELS[status]]), ["unknown", UNKNOWN_STATUS_LABEL]],
+      },
+      {
+        key: "importance",
+        label: "Important or throwaway",
+        any: "Both",
+        options: [
+          ["important", IMPORTANCE_WORDS.important],
+          ["throwaway", IMPORTANCE_WORDS.throwaway],
+        ],
+      },
+      ...(tags.length ? [{ key: "tag", label: "Tag", any: "All tags", options: tags.map((tag): [string, string] => [tag, tag]) }] : []),
+      retiredTab
+        ? {
+            key: "reason",
+            label: "Why it was retired",
+            any: "All reasons",
+            options: [...RETIRED_REASONS.map((reason): [string, string] => [reason, RETIRED_REASON_LABELS[reason]]), [REASON_NOT_RECORDED, "Not recorded"]],
+          }
+        : { key: "missing", label: "Missing", any: "All accounts", options: MISSING_DETAILS.map((detail): [string, string] => [detail, MISSING_DETAIL_WORDS[detail]]) },
+    ] satisfies ListFilter[],
+  })
+  const narrowed = Boolean(q.trim()) || filters.count > (retiredTab ? 1 : 0)
 
-  /** What an account can do, for its right-click menu. Its ⋮ on the right holds these and more. */
-  const actionsFor = (row: RedditAccountRow): RowMenuItem[] =>
-    row.retiredAt
-      ? [{ label: "Bring back", icon: <ArchiveRestoreIcon className="size-4" />, onSelect: () => void bulk(() => retireRedditAccounts([row.id], false)) }]
-      : [
-          { label: "Check now", icon: <RefreshCwIcon className="size-4" />, onSelect: () => void bulk(() => checkRedditAccounts([row.id])) },
-          row.paused === "account"
-            ? { label: "Resume", icon: <PlayIcon className="size-4" />, onSelect: () => void bulk(() => pauseRedditAccounts([row.id], false)) }
-            : { label: "Pause", icon: <PauseIcon className="size-4" />, onSelect: () => void bulk(() => pauseRedditAccounts([row.id], true)) },
-          { label: "Retire", icon: <ArchiveIcon className="size-4" />, destructive: true, onSelect: () => setRetiring([row]) },
-        ]
-
-  const filterCount = [search.show, search.status, search.importance, search.tag, retiredTab ? search.reason : search.missing].filter(Boolean).length
   const tabs = [
     { value: ALL, label: "All", count: page ? accounts.filter((row) => !projectId || row.project?.id === projectId).length : undefined },
     ...TAB_NETWORKS.map((network) => ({ value: network, label: NETWORK_NAMES[network] })),
   ]
-  const pickTab = (value: string) => setListSearch({ platform: value === ALL ? undefined : (value as Network), open: undefined })
+  const pickTab = (value: string) => setListSearch({ platform: value === ALL ? undefined : (value as Network), open: undefined, page: undefined })
 
-  const redditTab = search.platform === "reddit"
   /** A Reddit account's own page: its comments on Sent, its numbers above them. */
   const openComments = (id: string) => {
     const row = accounts.find((each) => each.id === id)
@@ -344,447 +470,225 @@ export function AccountsSection({
   }
 
   const middle = (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <ListHeader
-        tabs={
-          networkTabs ?? (
-            <>
-              <PanelReopenButton side="left" label="Show the page" />
-              {/* The nine tabs from a 1,024px header, the narrowest that holds them beside the buttons; below it
-                  the same choices are one dropdown, as a project's own Accounts tab has. From 672px the tabs
-                  ran under the buttons, "Threads" cut by the search icon (polish batch 9, 30 Nov 2026). */}
-              <span className="hidden @5xl:contents">
-                <DashboardTabs value={search.platform ?? ALL} onValueChange={pickTab} tabs={tabs} />
+    <PageList<RedditAccountRow, Column>
+      name="content-accounts"
+      list={list}
+      rows={shown}
+      groups={groups}
+      tabs={
+        networkTabs ?? (
+          <>
+            {/* The nine tabs from a 1,024px header, the narrowest that holds them beside the buttons; below it
+                the same choices are one dropdown, as a project's own Accounts tab has. From 672px the tabs
+                ran under the buttons, "Threads" cut by the search icon (polish batch 9, 30 Nov 2026). */}
+            <span className="hidden @5xl:contents">
+              <DashboardTabs value={search.platform ?? ALL} onValueChange={pickTab} tabs={tabs} />
+            </span>
+            <span className="shrink-0 @5xl:hidden">
+              <ViewMenu value={search.platform ?? ALL} onValueChange={pickTab} choices={tabs} label="Which network" />
+            </span>
+          </>
+        )
+      }
+      search={{ value: q, label: "Search accounts by name, project, profile or voice" }}
+      filter={filters.filter}
+      view={filters.view}
+      primary={
+        <DashboardToolbarButton type="button" onClick={() => setAdding(true)}>
+          <PlusIcon className="size-4" />
+          <span className="@max-3xl:sr-only">New account</span>
+        </DashboardToolbarButton>
+      }
+      above={
+        error ? (
+          <CrmWideRow>
+            <ErrorRow message={error} onRetry={() => void refresh()} />
+          </CrmWideRow>
+        ) : !page ? (
+          <CrmWideRow>
+            <LoadingRow label="Reading the retired accounts" />
+          </CrmWideRow>
+        ) : undefined
+      }
+      main={{
+        key: "account",
+        label: "Account",
+        cell: (row) => ({
+          name: accountName(row),
+          lead: isNetwork(row.platform) ? <NetworkIcon network={row.platform} /> : undefined,
+          // A phone has no room for the columns (Polish/22 Part 51).
+          narrow: [pausedWords(row.paused) ?? accountStatusText(row.status), row.project?.name ?? "No project"].join(" · "),
+        }),
+      }}
+      columns={[
+        {
+          key: "status",
+          label: "Status",
+          className: cn(TIGHT_COLUMN, "hidden md:hidden @md:table-cell"),
+          // A paused account's own status follows it when it has one.
+          cell: (row) =>
+            row.paused ? (
+              <span className="flex items-center gap-1.5">
+                <StatusLabel tone="quiet">{pausedWords(row.paused)}</StatusLabel>
+                {row.status.status ? <AccountStatusBadge view={row.status} line={row.detailsLine} /> : null}
               </span>
-              <span className="shrink-0 @5xl:hidden">
-                <ViewMenu value={search.platform ?? ALL} onValueChange={pickTab} choices={tabs} label="Which network" />
+            ) : (
+              <AccountStatusBadge view={row.status} line={row.detailsLine} />
+            ),
+        },
+        {
+          key: "project",
+          label: "Project",
+          className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell"),
+          cellClassName: "max-w-48",
+          cell: (row) => (row.project ? <span className="block truncate">{row.project.name}</span> : <NoneCell />),
+        },
+        {
+          key: "runsOn",
+          label: "Runs on",
+          className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell"),
+          cellClassName: "max-w-48",
+          cell: (row) =>
+            row.profile ? (
+              <span className="block truncate">{row.profile.name}</span>
+            ) : row.phone ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <SmartphoneIcon aria-label="Phone" className="size-3.5 shrink-0" />
+                <span className="truncate">{row.phone.name}</span>
               </span>
-            </>
-          )
-        }
-        end={<><ProjectMenuButton /><PanelReopenButton side="right" label="Show the account" /></>}
-        selected={
-          massSelect && selected.length ? (
-            <SelectedMenu
-              count={selected.length}
-              busy={busy}
-              onClear={selection.clear}
-              pages={{
-                status: {
-                  title: "Set status",
-                  content: (menu) => (
-                    <>
-                      {/* At risk is worked out on each read from its signs, so it is never set by hand. */}
-                      {ACCOUNT_STATUSES.filter((status) => status !== "at_risk").map((status) => (
-                        <SelectedMenuRow
-                          key={status}
-                          onClick={() => {
-                            menu.close()
-                            void bulk(() => setRedditAccountsStatus(idsOf(selected), status))
-                          }}
-                        >
-                          {ACCOUNT_STATUS_LABELS[status]}
-                        </SelectedMenuRow>
-                      ))}
-                      <SelectedMenuSeparator />
-                      <SelectedMenuRow
-                        onClick={() => {
-                          menu.close()
-                          void bulk(() => setRedditAccountsStatus(idsOf(selected), null))
-                        }}
-                      >
-                        Let the app decide
-                      </SelectedMenuRow>
-                    </>
-                  ),
-                },
-              }}
-              main={(menu) =>
-                retiredTab ? (
-                  <SelectedMenuRow
-                    onClick={() => {
+            ) : (
+              <span className="text-destructive">Nowhere</span>
+            ),
+        },
+        // How each Reddit account's comments did, on Reddit's tab (Features task Part 5).
+        ...(search.platform === "reddit"
+          ? [
+              {
+                key: "comments" as const,
+                label: "Comments",
+                className: cn(TIGHT_COLUMN, "hidden md:hidden @5xl:table-cell"),
+                cell: (row: RedditAccountRow) => (row.results?.sent ? commentsText(row.results) : <NoneCell />),
+              },
+            ]
+          : []),
+        {
+          key: "last",
+          label: "Last comment or post",
+          className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell"),
+          cell: (row) => <When at={row.lastPostedAt} />,
+        },
+      ]}
+      sort={sort}
+      direction={direction}
+      onSort={toggleSort}
+      onSortReset={() => pickSort("account", "asc")}
+      actions={actionsOf}
+      onEnter={openComments}
+      bulk={
+        retiredTab
+          ? { actions: [bringBack(list.ticked)] }
+          : {
+              picks: [
+                {
+                  key: "status",
+                  label: "Set status",
+                  icon: ShieldCheckIcon,
+                  content: (menu) => {
+                    const pick = (status: AccountStatus | null) => () => {
                       menu.close()
-                      void bulk(() => retireRedditAccounts(idsOf(selected), false))
-                    }}
-                  >
-                    <ArchiveRestoreIcon className="size-4 text-muted-foreground" />
-                    Bring back
-                  </SelectedMenuRow>
-                ) : (
-                  <>
-                    <SelectedMenuRow
-                      onClick={() => {
-                        menu.close()
-                        void bulk(() => checkRedditAccounts(idsOf(selected)))
-                      }}
-                    >
-                      <RefreshCwIcon className="size-4 text-muted-foreground" />
-                      Check now
-                    </SelectedMenuRow>
-                    <SelectedMenuRow page="status" onClick={() => menu.step("status")}>
-                      <ShieldCheckIcon className="size-4 text-muted-foreground" />
-                      Set status
-                    </SelectedMenuRow>
-                    <SelectedMenuRow
-                      onClick={() => {
-                        menu.close()
-                        void bulk(() => pauseRedditAccounts(idsOf(selected), true))
-                      }}
-                    >
-                      <PauseIcon className="size-4 text-muted-foreground" />
-                      Pause
-                    </SelectedMenuRow>
-                    <SelectedMenuRow
-                      onClick={() => {
-                        menu.close()
-                        void bulk(() => pauseRedditAccounts(idsOf(selected), false))
-                      }}
-                    >
-                      <PlayIcon className="size-4 text-muted-foreground" />
-                      Resume
-                    </SelectedMenuRow>
-                    <SelectedMenuRow
-                      className="text-destructive"
-                      onClick={() => {
-                        menu.close()
-                        setRetiring(selected)
-                      }}
-                    >
-                      <ArchiveIcon className="size-4" />
-                      Retire
-                    </SelectedMenuRow>
-                  </>
-                )
-              }
-            />
-          ) : null
-        }
-        menuLabel="More for accounts"
-        search={{
-          name: "account-search",
-          label: "Search accounts by name, project, profile or voice",
-          placeholder: "Search accounts",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
-        }}
-        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        filter={
-          <FilterPopover
-            count={filterCount}
-            onClear={() =>
-              setListSearch({ show: undefined, status: undefined, importance: undefined, tag: undefined, reason: undefined, missing: undefined, open: undefined })
-            }
-            save={null}
-            contentClassName="w-60"
-          >
-            <FilterPick
-              id="accounts-show"
-              label="Show"
-              value={search.show}
-              any="In use"
-              options={[["retired", "Retired"]]}
-              onChange={(show) => setListSearch({ show, reason: undefined, missing: undefined, open: undefined })}
-            />
-            <FilterPick
-              id="accounts-status"
-              label="Status"
-              value={search.status}
-              any="All statuses"
-              options={[...ACCOUNT_STATUSES.map((status): [string, string] => [status, ACCOUNT_STATUS_LABELS[status]]), ["unknown", UNKNOWN_STATUS_LABEL]]}
-              onChange={(status) => setListSearch({ status })}
-            />
-            <FilterPick
-              id="accounts-importance"
-              label="Important or throwaway"
-              value={search.importance}
-              any="Both"
-              options={[
-                ["important", IMPORTANCE_WORDS.important],
-                ["throwaway", IMPORTANCE_WORDS.throwaway],
-              ]}
-              onChange={(importance) => setListSearch({ importance })}
-            />
-            {tags.length ? (
-              <FilterPick
-                id="accounts-tag"
-                label="Tag"
-                value={search.tag}
-                any="All tags"
-                options={tags.map((tag) => [tag, tag])}
-                onChange={(tag) => setListSearch({ tag })}
-              />
-            ) : null}
-            {retiredTab ? null : (
-              <FilterPick
-                id="accounts-missing"
-                label="Missing"
-                value={search.missing}
-                any="All accounts"
-                options={MISSING_DETAILS.map((detail): [string, string] => [detail, MISSING_DETAIL_WORDS[detail]])}
-                onChange={(missing) => setListSearch({ missing })}
-              />
-            )}
-            {retiredTab ? (
-              <FilterPick
-                id="accounts-reason"
-                label="Why it was retired"
-                value={search.reason}
-                any="Every reason"
-                options={[
-                  ...RETIRED_REASONS.map((reason): [string, string] => [reason, RETIRED_REASON_LABELS[reason]]),
-                  [REASON_NOT_RECORDED, "Not recorded"],
-                ]}
-                onChange={(reason) => setListSearch({ reason })}
-              />
-            ) : null}
-          </FilterPopover>
-        }
-        primary={
-          <DashboardToolbarButton type="button" onClick={() => setAdding(true)}>
-            <PlusIcon className="size-4" />
-            <span className="@max-3xl:sr-only">New account</span>
-          </DashboardToolbarButton>
-        }
-      />
-      {error ? (
-        <div className="px-6 py-3">
-          <ErrorRow message={error} onRetry={() => void refresh()} />
-        </div>
-      ) : null}
-      {!page ? (
-        <div className="px-6 py-3">
-          <LoadingRow label="Reading the retired accounts" />
-        </div>
-      ) : (
-        // A double click on a Reddit account goes into its comments on Sent (Features task Part 5).
-        <EnterOnDoubleClick onEnter={openComments}>
-        <CrmTable<Column>
-          columns={[
-            { key: "account", label: "Account", column: "main", className: "min-w-40" },
-            { key: "status", label: "Status", column: "preview", className: "hidden md:hidden @lg:table-cell" },
-            { key: "project", label: "Project", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
-            { key: "runsOn", label: "Runs on", column: "preview", className: "hidden md:hidden @3xl:table-cell" },
-            // How each Reddit account's comments did, on Reddit's tab (Features task Part 5).
-            ...(redditTab ? [{ key: "comments" as const, label: "Comments", column: "meta" as const, className: "hidden md:hidden @4xl:table-cell" }] : []),
-            { key: "last", label: "Last comment or post", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-          ]}
-          sort={sort}
-          direction={direction}
-          onSort={toggleSort}
-          actions={false}
-          select={
-            massSelect
-              ? {
-                  noun: "accounts",
-                  disabled: ids.length === 0,
-                  checked: selection.selectAllState(ids),
-                  onToggle: () => selection.toggleVisible(ids),
-                }
-              : null
-          }
-          empty={
-            rows.length > 0
-              ? null
-              : q || filterCount > (retiredTab ? 1 : 0)
-                ? (
-                    <NoMatches
-                      words={q}
-                      noun="accounts"
-                      onClear={() =>
-                        setListSearch({
-                          q: undefined,
-                          show: retiredTab ? search.show : undefined,
-                          status: undefined,
-                          importance: undefined,
-                          tag: undefined,
-                          reason: undefined,
-                          missing: undefined,
-                          open: undefined,
-                        })
-                      }
-                    />
-                  )
-                : retiredTab
-                  ? `No retired ${search.platform ? `${NETWORK_NAMES[search.platform]} ` : ""}accounts.`
-                  : (
-                      <EmptyLine
-                        line={
-                          search.platform
-                            ? `No ${NETWORK_NAMES[search.platform]} accounts${projectId ? " in this project" : ""} yet. Click New account to make one.`
-                            : projectId
-                              ? "No accounts in this project yet. Put one in from its ⋮, or make one with New account."
-                              : "No accounts yet. Click New account, pick the network and where it runs, then sign in there."
-                        }
-                        action={<EmptyLineButton label="New account" onClick={() => setAdding(true)} />}
-                      />
+                      changeThese(list.ticked, () => setRedditAccountsStatus(list.ticked, status))
+                    }
+                    return (
+                      <>
+                        {/* At risk is worked out on each read from its signs, so it is never set by hand. */}
+                        {ACCOUNT_STATUSES.filter((status) => status !== "at_risk").map((status) => (
+                          <SelectedMenuRow key={status} onClick={pick(status)}>
+                            {ACCOUNT_STATUS_LABELS[status]}
+                          </SelectedMenuRow>
+                        ))}
+                        <SelectedMenuSeparator />
+                        <SelectedMenuRow onClick={pick(null)}>Let the app decide</SelectedMenuRow>
+                      </>
                     )
-          }
-        >
-          {groups.map((group) => (
-            <React.Fragment key={group.label ?? "all"}>
-              {group.label ? (
-                <CrmGroupRow
-                  label={group.label}
-                  count={group.rows.length}
-                  folded={folds.folded(group.label)}
-                  onToggle={() => folds.toggle(group.label!)}
-                />
-              ) : null}
-              {group.label && folds.folded(group.label)
-                ? null
-                : group.rows.map((row) => (
-                    <CrmTableRow
-                      key={row.id}
-                      open={row.id === openId}
-                      label={accountName(row)}
-                      tick={{ shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) }}
-                      onOpen={() => pick(row.id)}
-                      onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
-                    >
-                      <MainCell name={accountName(row)}>
-                        {row.platform === "reddit" && row.project ? <span hidden {...rowMark(row.id)} /> : null}
-                        {/* "YouTube account" already names its network, so the tag would say it twice (polish batch 17). */}
-                        {row.handle ? <span className="shrink-0 text-xs text-muted-foreground">{platformName(row.platform)}</span> : null}
-                      </MainCell>
-                      {/* Paused reads here, with Ready, At risk and Banned, where it was a badge beside the name
-                          (polish batch 9, 30 Nov 2026). A paused account's own status follows it when it has one;
-                          "Not read yet" is left to the right panel's foot, so the column says one thing. */}
-                      <TableCell column="preview" className="hidden md:hidden @lg:table-cell">
-                        {row.paused ? (
-                          <span className="flex items-center gap-1.5">
-                            <Badge variant="outline" className="text-muted-foreground">
-                              {row.paused === "project" ? "Project paused" : row.paused === "network" ? "Network paused" : "Paused"}
-                            </Badge>
-                            {row.status.status ? <AccountStatusBadge view={row.status} line={row.detailsLine} /> : null}
-                          </span>
-                        ) : (
-                          <AccountStatusBadge view={row.status} line={row.detailsLine} />
-                        )}
-                      </TableCell>
-                      <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                        {row.project ? (
-                          <span className="block truncate">{row.project.name}</span>
-                        ) : (
-                          <span className="text-muted-foreground">No project</span>
-                        )}
-                      </TableCell>
-                      <TableCell column="preview" className="hidden md:hidden @3xl:table-cell">
-                        {row.profile ? (
-                          <span className="block truncate">{row.profile.name}</span>
-                        ) : row.phone ? (
-                          <span className="block truncate">Phone: {row.phone.name}</span>
-                        ) : (
-                          <span className="text-destructive">Nowhere</span>
-                        )}
-                      </TableCell>
-                      {redditTab ? (
-                        <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
-                          {row.results ? commentsText(row.results) : "-"}
-                        </TableCell>
-                      ) : null}
-                      <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
-                        {row.lastPostedAt ? postedDateText(new Date(row.lastPostedAt)) : "Never"}
-                      </TableCell>
-                    </CrmTableRow>
-                  ))}
-            </React.Fragment>
-          ))}
-        </CrmTable>
-        </EnterOnDoubleClick>
-      )}
-      {rightClick ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={(() => {
-            const row = accounts.find((each) => each.id === rightClick.id)
-            return row ? actionsFor(row) : []
-          })()}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
-    </div>
+                  },
+                },
+              ],
+              actions: [
+                { tick: "check", label: "Check now", icon: RefreshCwIcon, act: () => changeThese(list.ticked, () => checkRedditAccounts(list.ticked)) },
+                { tick: "pause", label: "Pause", icon: PauseIcon, act: () => changeThese(list.ticked, () => pauseRedditAccounts(list.ticked, true)) },
+                { tick: "resume", label: "Resume", icon: PlayIcon, act: () => changeThese(list.ticked, () => pauseRedditAccounts(list.ticked, false)) },
+                retireThese(list.ticked, `Retire ${list.these}?`),
+              ],
+            }
+      }
+      empty={
+        narrowed ? (
+          <NoMatches words={q} noun="accounts" onClear={() => setListSearch({ q: undefined, show: search.show, status: undefined, importance: undefined, tag: undefined, reason: undefined, missing: undefined, page: undefined })} />
+        ) : retiredTab ? (
+          `No retired ${search.platform ? `${NETWORK_NAMES[search.platform]} ` : ""}accounts.`
+        ) : (
+          <InView>
+            <EmptyLine
+              line={
+                search.platform
+                  ? `No ${NETWORK_NAMES[search.platform]} accounts${projectId ? " in this project" : ""} yet.`
+                  : projectId
+                    ? "No accounts in this project yet. Put one in with its Project line, or make one."
+                    : "No accounts yet. Make one, pick where it runs, then sign in there."
+              }
+              action={<EmptyLineButton label="New account" onClick={() => setAdding(true)} />}
+            />
+          </InView>
+        )
+      }
+      pager={pager}
+    />
   )
 
   return frame({
-    ids,
-    showMiddleFor: filterKey,
-    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
     middle,
     right: {
       label: "Account",
       showLabel: "Show the account",
       content:
         openRow && page ? (
-          <AccountRecord
-            key={openRow.id}
-            row={openRow}
-            page={page}
-            projects={projects}
-            onChanged={refresh}
-            onHelp={() => setHelpFor(openRow.id)}
-            onRetire={() => setRetiring([openRow])}
-            onBringBack={() => void bulk(() => retireRedditAccounts([openRow.id], false))}
-          />
+          <AccountRecord key={openRow.id} row={openRow} page={page} projects={projects} actions={actionsOf(openRow)} onChanged={refresh} />
         ) : (
           <EmptyRecord
             title="Account"
             icon={<UsersIcon aria-hidden />}
             loading={!page}
-            // Said from the rows the list shows: an empty project said "Click an account" with nothing to click
-            // (polish batch 13).
-            line={
-              rows.length
-                ? "Click an account to see it here."
-                : projectId && !accounts.some((row) => row.project?.id === projectId)
-                  ? "No accounts in this project yet. Make one with New account."
-                  : accounts.length
-                    ? "No account matches that."
-                    : "Make an account with New account to see it here."
-            }
+            line={narrowed ? NO_MATCH_LINE : retiredTab ? "No account has been retired." : "Make an account with New account to see it here."}
             hideLabel="Hide the account"
           />
         ),
     },
     windows: (
-      <>
-        <HelpPostsDialog accountId={helpFor} onClose={() => setHelpFor(null)} />
-        <RetireDialog
-          // A fresh window each time, so a reason picked before never carries over.
-          key={retiring ? `retire-${retiring.map((row) => row.id).join(",")}` : "retire-closed"}
-          names={retiring ? retiring.map((row) => (row.handle ? handleWords(row.platform, row.handle) : "an account not signed in")) : null}
-          onClose={() => setRetiring(null)}
-          onRetire={async (why) => {
-            const done = await bulk(() => retireRedditAccounts(idsOf(retiring ?? []), true, why))
-            if (done) setRetiring(null)
-            return done
-          }}
-        />
-        <AddAccountDialog
-          // Opened again on another network's filter, it starts on that network.
-          key={search.platform ?? ALL}
-          open={adding}
-          initialPlatform={search.platform ?? "reddit"}
-          profiles={inUsePage.freeProfiles}
-          ruleNotes={inUsePage.ruleNotes}
-          phones={inUsePage.freePhones}
-          voices={inUsePage.voices}
-          // On a network's Accounts tab, a new account joins the project the tab lists.
-          intoProject={networkTabs ? projectId : undefined}
-          onClose={() => setAdding(false)}
-          onAdded={async () => {
-            setAdding(false)
-            await refresh()
-          }}
-        />
-      </>
+      <AddAccountDialog
+        // Opened again on another network's filter, it starts on that network.
+        key={search.platform ?? ALL}
+        open={adding}
+        initialPlatform={search.platform ?? "reddit"}
+        profiles={inUsePage.freeProfiles}
+        ruleNotes={inUsePage.ruleNotes}
+        phones={inUsePage.freePhones}
+        voices={inUsePage.voices}
+        // On a network's Accounts tab, a new account joins the project the tab lists.
+        intoProject={networkTabs ? projectId : undefined}
+        onClose={() => setAdding(false)}
+        onAdded={async () => {
+          setAdding(false)
+          await refresh()
+        }}
+      />
     ),
   })
 }
 
 /** A Reddit account's Comments cell: sent, and removed once any were. */
 function commentsText(results: NonNullable<RedditAccountRow["results"]>): string {
-  if (!results.sent) return "None yet"
   return results.removed ? `${results.sent} sent, ${results.removed} removed` : `${results.sent} sent`
 }

@@ -124,7 +124,7 @@ const copyStyleFn = createServerFn({ method: "POST" })
         link: z.string().url().max(500).optional(),
         mediaId: z.string().min(1).max(36).optional(),
       })
-      .refine((data) => !!data.link !== !!data.mediaId, "Give a link or a picture.")
+      .refine((data) => !!data.link !== !!data.mediaId, "Give a link or an image.")
   )
   .handler(async ({ data, context }) => {
     const { userId } = await actorFor(context.caller, data.projectId)

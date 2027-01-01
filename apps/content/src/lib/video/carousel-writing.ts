@@ -17,7 +17,7 @@ export const CAROUSEL_NO_WORDS_MESSAGE =
 export const FIRST_SLIDE_NO_TEXT_MESSAGE =
   "Pick a text layer with words on the first slide."
 export const LINK_REFUSED_MESSAGE =
-  "That address cannot be read. Use a public https web page."
+  "That address can't be read. Use a public https web page."
 export const LINK_UNREADABLE_MESSAGE =
   "That page could not be read. Check the address, or paste its words in instead."
 

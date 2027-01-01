@@ -1,8 +1,6 @@
 import type { TallyWindow, VideoKind } from "@/lib/content-app/channel-tracker/tally"
 import type { TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 
-/** How many videos the New videos tab shows at first, and how many Load more adds. */
-export const NEW_VIDEOS_PAGE = 60
 /** The most it shows: the tab is for what is new, and each channel's own tally holds the rest. */
 export const NEW_VIDEOS_MOST = 1200
 

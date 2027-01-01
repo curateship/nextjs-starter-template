@@ -9,7 +9,7 @@ import {
 
 /**
  * What a new copy starts with, and the most money in all copies at once. Both
- * are in Settings, Copy trade. Each field falls back on its own.
+ * are in Copy trade's left ⋮. Each field falls back on its own.
  */
 export const COPY_BUDGET_MAX = 100_000_000
 

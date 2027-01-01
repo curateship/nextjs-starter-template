@@ -22,7 +22,7 @@ project's own id as an Archive item and said "That archive item is not there
 any more" (polish batch 10). A project's page opened at `?open=<the project's
 own id>`, as such a link was left, opens its first record instead. While Select is on a press
 ticks the row and never goes in (`EnterOnDoubleClick` in
-`src/components/content-app/enter-on-double-click.tsx`).
+`src/components/shared/three-panel/enter-on-double-click.tsx`).
 
 This turns round, for Content alone, the rule of 14 Nov 2026 in the repo's
 UI standard ("A row press goes to the record's own dashboard; the cog opens
@@ -59,7 +59,7 @@ right and that is all, as before.
   press nor the double click, since it never heard the first. YT Channel
   Tracker's Projects table goes into a project on its open row's first
   press, and the project's channels draw under the pointer: the second press
-  used to open the channel there (`enter-on-double-click.tsx`).
+  used to open the channel there.
 - **With the right panel shut, a click shows it first** (Tyler, 27 Dec 2026:
   "if the right panel is collapsed and I click on the middle table item then
   the right panel should open up and not stay hidden"). A click on the row or
@@ -75,15 +75,9 @@ right and that is all, as before.
 
 ## How it is built
 
-The rows are the shell's `CrmTableRow`, which knows one press only, and a
-shell file is never edited from an app. So each of these lists is wrapped in
-Content's `EnterOnDoubleClick`
-(`src/components/content-app/enter-on-double-click.tsx`), and each row
-carries a small mark naming it (`rowMark(id)`). A double click anywhere on a
-row but its own controls goes in. The cards of Content's grid are Content's
-own, so the box around them takes their double click
-(`EnterCardsOnDoubleClick`, in the same file), with each card's `onEnter` as
-the way in: drafts (`DraftCard`), and projects and flows (`RecordCard`).
+The shell's shared list does it since 1 Jan 2027: a list passes `onEnter` to
+`RecordsList`, and rows and cards behave the same. Until then Content had a copy of
+its own. The Map isn't a list, so its walks call the same code themselves.
 
 The grid's draft cards and the Map's walks follow the rows' second press
 too: a click on the card or walk already picked opens its editor (Tyler,

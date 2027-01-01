@@ -4,11 +4,11 @@ import { EyeIcon, EyeOffIcon, KeyRoundIcon, Loader2Icon, MailPlusIcon, Smartphon
 import { AddAccountFor } from "@/components/anti-detect/add-account-for"
 import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { NumberBox } from "@/components/phone-numbers/number-box"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { Hint } from "@/components/social/hint"
 import { NetworkIcon } from "@/components/social/network-icon"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { countryName } from "@/lib/account-emails/mailbox"
 import { EMAIL_PROVIDER_NAMES, isSignUpNetwork, SIGN_UP_NETWORKS, type SignUpNetwork } from "@/lib/account-emails/tasks"
@@ -155,7 +155,7 @@ export function EmailTaskStrip({ profileId, onChanged }: { profileId: string; on
               {task.state === "joining" ? (
                 <Button type="button" size="sm" disabled={busy !== "" || adding !== ""} onClick={() => setAdding("opening")}>
                   {adding === "opening" ? <Loader2Icon className="animate-spin" /> : null}
-                  Add account
+                  New account
                 </Button>
               ) : null}
               {stop("Done")}
@@ -207,7 +207,7 @@ export function EmailTaskStrip({ profileId, onChanged }: { profileId: string; on
           }}
         />
       ) : null}
-      <ConfirmDialog
+      <QuestionDropdown
         open={stopping === task.id}
         onOpenChange={(open) => {
           if (!open) setStopping(null)
@@ -215,8 +215,8 @@ export function EmailTaskStrip({ profileId, onChanged }: { profileId: string; on
         title="Stop and drop the password?"
         description={
           task.kind === "password"
-            ? `The new password for ${task.email?.address ?? "the email"} is dropped and cannot be brought back. The old one stays saved. If the page below already took the new one, copy it first or click Save it instead.`
-            : `This ${provider} sign-up and its password are dropped and cannot be brought back. If the page below already took the password, copy it first.`
+            ? `The new password for ${task.email?.address ?? "the email"} is dropped and can't be brought back. The old one stays saved. If the page below already took the new one, copy it first or click Save it instead.`
+            : `This ${provider} sign-up and its password are dropped and can't be brought back. If the page below already took the password, copy it first.`
         }
         confirmLabel="Stop and drop it"
         loading={busy === "end"}
@@ -226,7 +226,7 @@ export function EmailTaskStrip({ profileId, onChanged }: { profileId: string; on
         <div className="pt-4 text-sm">
           <Password taskId={task.id} />
         </div>
-      </ConfirmDialog>
+      </QuestionDropdown>
     </section>
   )
 }
@@ -254,7 +254,7 @@ function headline(task: EmailTaskView, provider: string): string {
     const through = task.proxy ? ` through ${task.proxy.name}${task.proxy.country ? ` (${countryName(task.proxy.country)})` : ""}` : ""
     return `New ${provider}${through}. Fill in the sign-up below.`
   }
-  if (task.state === "joining" && isSignUpNetwork(task.network)) return `Sign up on ${NETWORK_NAMES[task.network]} below with ${task.email.address}, then Add account.`
+  if (task.state === "joining" && isSignUpNetwork(task.network)) return `Sign up on ${NETWORK_NAMES[task.network]} below with ${task.email.address}, then click New account.`
   return `${task.email.address} is saved.`
 }
 

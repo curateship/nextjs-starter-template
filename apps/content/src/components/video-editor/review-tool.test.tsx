@@ -143,7 +143,7 @@ describe("Trim clips", () => {
     expect(button("Keep 0:41 to 0:47")).toBeDefined()
   })
 
-  it("has a stretch's seconds on its picture, and its note under the list, outside what scrolls", async () => {
+  it("has a stretch's seconds on its image, and its note under the list, outside what scrolls", async () => {
     await mount()
     const play = button("Play Marked, 0:41 to 0:47")!
     expect(play.querySelector("[aria-hidden]")!.textContent).toBe("6s")

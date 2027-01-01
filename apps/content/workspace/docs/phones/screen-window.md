@@ -98,6 +98,6 @@ be").
 - The server side: `src/server/phones/screens.ts` (pictures, taps, control,
   the hold) and the rack's address `src/routes/api/rack/screen.ts`.
 - The codes: `src/server/social/two-factor.ts`, the account's card
-  `src/components/social/accounts/two-factor-card.tsx`, and
+  `src/components/social/accounts/account-sign-in.tsx`, and
   `promo_accounts.totp_secret_encrypted` from `drizzle/0213_promo_phone_jobs.sql`.
 - On the rack computer: `screen_loop` in `rack/promo_rack.py`.

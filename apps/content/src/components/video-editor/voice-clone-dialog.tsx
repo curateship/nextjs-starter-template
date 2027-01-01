@@ -141,7 +141,7 @@ export function VoiceCloneDialog({
   async function startRecording() {
     if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") {
       showErrorToast(
-        "This browser cannot record here. Upload a file instead."
+        "This browser can't record here. Upload a file instead."
       )
       return
     }

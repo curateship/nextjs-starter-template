@@ -4,7 +4,10 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }))
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useNavigate: () => vi.fn(),
+}))
 vi.mock("@/components/shell/shell-layout", () => {
   const runtime = { config: { styling: { dashboardTabs: "pills" } } }
   return { useShellRuntime: () => runtime, useOptionalShellRuntime: () => runtime }
@@ -14,8 +17,8 @@ const { HeaderChoice, ListHeader } = await import("./list-header")
 const { TooltipProvider } = await import("@/components/ui/tooltip")
 
 /**
- * Content's one list header (Tyler, 27 Nov 2026, `workspace/tasks/Misc/misc.md`):
- * search as an icon, the list's own dropdown right after it, and Select in a ⋮.
+ * The header of a list the shared `RecordsList` does not draw (Tyler, 31 Dec
+ * 2026: "31 Dec shape"): the search box, Select, Filter, its own dropdown, New.
  */
 describe("the list header", () => {
   let container: HTMLDivElement
@@ -40,7 +43,7 @@ describe("the list header", () => {
   }
   const labels = () => Array.from(container.querySelectorAll("button")).map((one) => one.getAttribute("aria-label") || one.textContent?.trim())
 
-  it("draws the search as an icon, with the list's dropdown after it and before Filter, wherever the dropdown is written", async () => {
+  it("draws the search box, Select, Filter, the list's dropdown and New in that order, wherever the dropdown is written", async () => {
     const onToggle = vi.fn()
     await draw(
       <ListHeader
@@ -59,15 +62,12 @@ describe("the list header", () => {
         massSelect={{ on: false, onToggle }}
       />
     )
-    // No search box until the icon is pressed.
-    expect(container.querySelector("input")).toBeNull()
-    const order = labels()
-    expect(order.indexOf("Search things")).toBeGreaterThan(-1)
-    expect(order.indexOf("Which list")).toBeGreaterThan(order.indexOf("Search things"))
-    expect(order.indexOf("Filter")).toBeGreaterThan(order.indexOf("Which list"))
-    // Select is no button of its own: it is in the list's ⋮.
-    expect(order).not.toContain("Mass select")
-    expect(order).toContain("More for things")
+    expect(container.querySelector("input")?.getAttribute("aria-label")).toBe("Search things")
+    const order = ["Mass select", "Filter", "Which list", "New thing"].map((name) => labels().indexOf(name))
+    expect(order[0]).toBeGreaterThan(-1)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    // Nothing but the list's own rows would make a ⋮, and it has none.
+    expect(labels()).not.toContain("More for things")
   })
 
   it("draws a dropdown in place outside a list header", async () => {

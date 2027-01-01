@@ -5,7 +5,7 @@ import {
   DropdownView,
   DropdownViews,
   DropdownViewsContent,
-} from "@/components/trade/dropdown-view"
+} from "@/components/shared/dropdown-view"
 import { IndicatorSettingsCards } from "@/components/trade/indicator-fields"
 import { OptionCard } from "@/components/trade/option-card"
 import { TrendLineFolders } from "@/components/trade/trend-line-folders"

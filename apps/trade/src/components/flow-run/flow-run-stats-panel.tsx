@@ -247,11 +247,6 @@ export function FlowRunStatsPanel({
               the drawing since then has changed nothing here, which is the
               whole reason it is worth showing. */}
           <dl className="grid gap-1.5 pt-2 text-xs">
-            <Line label="Wallet">
-              {head.walletLabel} · {head.real ? "real money" : "practice"}
-            </Line>
-            <Line label="Exchange">{head.venue}</Line>
-            <Line label="Candles">{spec.strategy.interval}</Line>
             {spec.strategy.kind === "dca" ? (
               <>
                 <Line label="Rungs">{spec.strategy.params.rungs.length}</Line>

@@ -10,6 +10,7 @@ import { chosenWallet } from "@/lib/recipes/trade-wallet"
 import {
   describeFlowStop,
   isWorkingFlowOrder,
+  STOPPED_BY_HAND,
   type TradeFlowRunSpec,
 } from "@/lib/trade/flow-run"
 import {
@@ -427,7 +428,7 @@ const stopFlowFn = createServerFn({ method: "POST" })
     const outcome = await stopFlowRun(context.user.id, {
       automationId: data.automationId,
       now: Date.now(),
-      reason: "Switched off by hand.",
+      reason: STOPPED_BY_HAND,
       // The person pressing Stop already knows, so no bell notice for this one.
       byHand: true,
     })

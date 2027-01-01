@@ -89,8 +89,8 @@ export function BreakdownPanel({
         meta={shots}
         about={
           shots === 1
-            ? "The video is one shot: the picture never cuts away."
-            : `Where each new shot starts, every time the picture cuts to something else.${click("Click a time to jump there.")}`
+            ? "The video is one shot: it never cuts away."
+            : `Where each new shot starts, every time the video cuts to something else.${click("Click a time to jump there.")}`
         }
         flat={flat}
       >

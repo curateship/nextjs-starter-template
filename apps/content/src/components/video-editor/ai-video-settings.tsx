@@ -5,7 +5,7 @@ import { CollapsibleSettingsCard } from "@/components/settings/collapsible-setti
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { Button } from "@/components/ui/button"
 import { CardGroup } from "@/components/ui/card"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -428,7 +428,7 @@ function KeyCard({
         </div>
       </div>
 
-      <ConfirmDialog
+      <QuestionDropdown
         open={removing}
         onOpenChange={(open) => {
           if (!open) setRemoving(false)

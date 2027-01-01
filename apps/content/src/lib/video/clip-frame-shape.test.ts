@@ -44,7 +44,7 @@ describe("making a circle round", () => {
   })
 })
 
-describe("the picture's size in the export", () => {
+describe("the image's size in the export", () => {
   it("is the box shrunk by the size, in even pixels, as the export's scale does", () => {
     expect(shapedPictureSize(corner, { width: 1080, height: 1920 })).toEqual({
       width: 324,
@@ -77,7 +77,7 @@ describe("the preview's corners and border", () => {
 })
 
 describe("the export's mask", () => {
-  it("is the picture's size with the shape in white", () => {
+  it("is the image's size with the shape in white", () => {
     const svg = frameMaskSvg({ ...corner, frameShape: "circle" }, 324, 324)
     expect(svg).toContain('width="324" height="324"')
     expect(svg).toContain('<ellipse cx="162" cy="162" rx="162" ry="162" fill="#ffffff"/>')

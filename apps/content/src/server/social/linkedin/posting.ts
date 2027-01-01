@@ -159,7 +159,7 @@ export async function linkedinWritingAccount(userId: string, accountId: string, 
 export function refuseLinkedinOnPhone(account: Pick<AccountRow, "phoneId" | "handle">, what: string): void {
   if (!account.phoneId) return
   throw new Refusal(
-    `${account.handle ? handleWords("linkedin", account.handle) : "This account"} runs on a phone, and the LinkedIn app there comments, posts words with a picture, connects and accepts requests only. ${what} needs a LinkedIn account on a browser profile. Nothing was sent.`
+    `${account.handle ? handleWords("linkedin", account.handle) : "This account"} runs on a phone, and the LinkedIn app there comments, posts words with an image, connects and accepts requests only. ${what} needs a LinkedIn account on a browser profile. Nothing was sent.`
   )
 }
 

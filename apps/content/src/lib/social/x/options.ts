@@ -122,13 +122,6 @@ export type XReplyStatus = (typeof X_REPLY_STATUSES)[number]
 export const X_POST_STATUSES = ["draft", "waiting", "posted", "failed"] as const
 export type XPostStatus = (typeof X_POST_STATUSES)[number]
 
-export const X_POST_STATUS_WORDS: Record<XPostStatus, string> = {
-  draft: "Draft",
-  waiting: "Waiting to post",
-  posted: "Posted",
-  failed: "Did not post",
-}
-
 /** An account on a public X list (part 36). */
 export type XListItemStatus = "waiting" | "added" | "failed"
 

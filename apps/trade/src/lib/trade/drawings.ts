@@ -598,7 +598,7 @@ export function drawingRetestStep(
   return distance <= buffer ? "fire" : "wait"
 }
 
-/** What Settings > Drawings can clear from every market at once. */
+/** What Drawings in the left ⋮ can clear from every market at once. */
 export type ClearableKind = "trendlines" | "fibs" | "alerts"
 
 export type ClearableCounts = Record<

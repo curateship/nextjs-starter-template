@@ -18,7 +18,7 @@ const answer = thumbnailAnswerSchema.parse({
 describe("an AI thumbnail's board", () => {
   const layers = thumbnailLayersFrom(answer, { mediaId: "cafe", url: "https://x/cafe.jpg", name: "Café" }, "wide")
 
-  it("is layers the Thumbnail board takes, the picture under everything", () => {
+  it("is layers the Thumbnail board takes, the image under everything", () => {
     expect(thumbnailLayersSchema.parse(layers)).toHaveLength(5)
     expect(layers[0]).toMatchObject({ type: "image", mediaId: "cafe", fit: "cover", zIndex: 0 })
     expect(layers[1]).toMatchObject({ type: "gradient-shadow", y: 0 })

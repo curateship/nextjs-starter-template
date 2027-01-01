@@ -758,7 +758,7 @@ describe("X", () => {
       await expect(retryFailedXReply(userId, id, db)).rejects.toThrow("may already be on X")
     })
 
-    it("keeps the last numbers when a check cannot find the reply", async () => {
+    it("keeps the last numbers when a check can't find the reply", async () => {
       const id = uuid()
       await db.insert(promoXReplies).values({ id, userId, accountId, projectId, targetId: "1700000000000000031", postId: "1700000000000000032", text: "Ours.", status: "posted", postedAt: new Date(), views: 500, likes: 4, replyCount: 2, stillVisible: true })
       vi.mocked(calls.xCheck).mockResolvedValueOnce({ found: false, visible: null, views: null, likes: null, replies: null, reposts: null, pollVotes: null, incoming: [], viewed: 1, limited: false })
@@ -830,10 +830,10 @@ describe("X", () => {
       expect(account.handle).toBe("sam")
     })
 
-    it("refuses a picture that is not in the media library", async () => {
+    it("refuses an image that is not in the media library", async () => {
       await expect(
         saveXPost(userId, projectId, null, { accountId, pieces: [{ text: "Look.", pictureUrl: "https://elsewhere.example/a.png" }], poll: null, communityId: "", source: "", scheduledFor: null }, db)
-      ).rejects.toThrow("Pick the picture from your media library")
+      ).rejects.toThrow("Pick the image from your media library")
     })
 
     it("never changes a post's words once Post was pressed", async () => {

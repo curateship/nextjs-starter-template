@@ -139,7 +139,7 @@ function AddressForm({
 
 const checkPictureAddress = (text: string) => {
   const url = httpsAddress(text, 1000)
-  return url ? { url } : { problem: "Paste a picture's address that starts with https://" }
+  return url ? { url } : { problem: "Paste an image's address that starts with https://" }
 }
 
 /** Image: a picture uploaded to the media library, or a pasted web address. */
@@ -165,7 +165,7 @@ export function ImageDrawing({
     return (
       <>
         <div className={cn("grid gap-3 rounded-md border bg-muted/40 p-3 pr-12", SELECTED)}>
-          <ImageUpload label="Picture" showLabel={false} value="" aspect="video" fit="contain" emptyLabel="Upload or pick a picture" onChange={(url) => (url ? pick({ src: url }) : undefined)} />
+          <ImageUpload label="Image" showLabel={false} value="" aspect="video" fit="contain" emptyLabel="Upload or pick an image" onChange={(url) => (url ? pick({ src: url }) : undefined)} />
           <AddressForm label="Web address" placeholder="https://…" check={checkPictureAddress} onAdd={(url) => pick({ src: url })} />
         </div>
         <BlockTools editing={editing} label="Remove image" />
@@ -177,7 +177,7 @@ export function ImageDrawing({
     <>
       <figure className="grid gap-1">
         {broken ? (
-          <p className={cn("rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground", SELECTED)}>This picture no longer loads.</p>
+          <p className={cn("rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground", SELECTED)}>This image no longer loads.</p>
         ) : (
           <img
             src={src}

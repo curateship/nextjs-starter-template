@@ -21,7 +21,7 @@ import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 const words = (text: string) => text.split(/\s+/).filter(Boolean)
 
 describe("cutting a pasted script", () => {
-  it("starts a scene at a blank line or ---, and never reads a picture note aloud", () => {
+  it("starts a scene at a blank line or ---, and never reads an image note aloud", () => {
     const blocks = readScriptBlocks(
       "Your bread isn't dry. [show: a loaf on a board]\n\nIt's the starch.\n---\nHere's the fix.\n[show: bread in a tin]"
     )
@@ -95,7 +95,7 @@ describe("a template's fields", () => {
     expect(withChanges(fields, copy)).toMatchObject({ lengthSeconds: 60, pace: "slow", audience: "Bakers" })
   })
 
-  it("prices a typical video: pictures at the pace, the voice by the character, and each language", () => {
+  it("prices a typical video: images at the pace, the voice by the character, and each language", () => {
     const fields = { ...DEFAULT_TEMPLATE_FIELDS, lengthSeconds: 44, pace: "normal" as const }
     // 44 seconds at the normal pace's 5.5-second middle is 8 pictures at 7¢.
     const alone = typicalTemplateCents(fields)

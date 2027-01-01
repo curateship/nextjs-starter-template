@@ -1,18 +1,22 @@
-import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { BanIcon, Loader2Icon, ReceiptIcon, SmartphoneIcon, UsersIcon } from "lucide-react"
+import { AppWindowIcon, BanIcon, CalendarIcon, GlobeIcon, MessageSquareIcon, ReceiptIcon, ShapesIcon, SmartphoneIcon, StoreIcon, UsersIcon, WalletIcon } from "lucide-react"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { CopyIconButton } from "@/components/content-app/copy-icon-button"
-import type { RowMenuItem } from "@/components/crm/crm-row"
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
-import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { RecordFrame } from "@/components/crm/record-frame"
+import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { STATUS_DOT } from "@/components/shared/status-label"
 import { NetworkIcon } from "@/components/social/network-icon"
-import { Button } from "@/components/ui/button"
 import { countryName } from "@/lib/account-emails/mailbox"
 import type { NumberAccount, NumberView } from "@/lib/api/phone-numbers"
 import { appName, bannedOnWords } from "@/lib/bans/options"
-import { formatDate, formatTimeAgo } from "@/lib/format/format-time"
+import { formatDate } from "@/lib/format/format-time"
 import {
   dollars,
   NUMBER_APP_LABELS,
@@ -20,6 +24,7 @@ import {
   NUMBER_SERVICE_NAMES,
   NUMBER_STATUS_LABELS,
   NUMBER_TOP_UP_URLS,
+  numberStatus,
   numberWords,
 } from "@/lib/phone-numbers/options"
 import { handleWords, isNetwork } from "@/lib/social/networks"
@@ -29,30 +34,54 @@ const STATE_WORDS: Record<NumberAccount["state"], string> = { in_use: "In use", 
 
 /**
  * One phone number on the right of Anti Detect's Numbers
- * (`workspace/docs/phone-numbers.md`): its accounts, banned and retired ones
- * too, what it cost and when it renews, and the apps it was banned on. Its
- * one or two actions are words at the foot, with no ⋮.
+ * (`workspace/docs/phone-numbers.md`), in the shared record: what it is and
+ * the apps it was banned on, its accounts, banned and retired ones too, and
+ * what it cost and when it renews. The footer offers what its row does.
  */
-export function NumberRecord({ number, actions }: { number: NumberView; actions: RowMenuItem[] }) {
-  const [busy, setBusy] = React.useState("")
+export function NumberRecord({ number, actions }: { number: NumberView; actions: RecordAction[] }) {
   const banned = bannedOnWords(number.bannedOn)
-  const inUse = number.accounts.filter((account) => account.state !== "retired").length
+  const status = numberStatus(number)
+  const apps = number.apps.map((app) => NUMBER_APP_LABELS[app]).join(", ")
 
   return (
     <RecordFrame
       avatar={<SmartphoneIcon aria-hidden />}
       title={numberWords(number.digits)}
       line={`${countryName(number.country)} · ${NUMBER_SERVICE_NAMES[number.service]} · ${NUMBER_KIND_LABELS[number.kind]}`}
+      status={{ label: status.label, dot: STATUS_DOT[status.tone] }}
       hideLabel="Hide the number"
-      actions={
-        <CopyIconButton
-          text={number.digits}
-          label="Copy the number"
-          failed="This browser would not copy. Select the number and copy it by hand."
-        />
-      }
       body={
         <>
+          {banned ? (
+            <RecordNotice>
+              {`Banned on ${banned}. A new account of an app it was banned on is refused on this number. Every other account on it went at half pace for 2 days after each ban.`}
+            </RecordNotice>
+          ) : null}
+          <RecordDetails storageId="anti-detect-number-details">
+            <PropertyRows>
+              <PropertyFact icon={<SmartphoneIcon />} label="State" value={NUMBER_STATUS_LABELS[number.status]} />
+              <PropertyFact
+                icon={<MessageSquareIcon />}
+                label="Last code"
+                tone={number.lastCode ? "plain" : "empty"}
+                value={
+                  number.lastCode ? (
+                    <span className="flex items-center gap-1">
+                      {`${number.lastCode}${number.lastCodeAt ? `, ${editedWhen(number.lastCodeAt)}` : ""}`}
+                      <CopyIconButton text={number.lastCode} label="Copy the code" failed="This browser would not copy. Select the code and copy it by hand." />
+                    </span>
+                  ) : (
+                    "None yet"
+                  )
+                }
+              />
+              <PropertyFact icon={<AppWindowIcon />} label="Bought for" value={apps || "None"} tone={apps ? "plain" : "empty"} />
+              <PropertyFact icon={<GlobeIcon />} label="Country" value={countryName(number.country)} />
+              <PropertyFact icon={<StoreIcon />} label="Service" value={NUMBER_SERVICE_NAMES[number.service]} />
+              <PropertyFact icon={<ShapesIcon />} label="Kind" value={NUMBER_KIND_LABELS[number.kind]} />
+              <PropertyFact icon={<BanIcon />} label="Banned on" value={banned || "None"} tone={banned ? "plain" : "empty"} />
+            </PropertyRows>
+          </RecordDetails>
           <PanelCard icon={<UsersIcon />} storageId="promo-number-accounts" title="Accounts" meta={number.accounts.length}>
             {number.accounts.length ? (
               <ul className="grid gap-2.5">
@@ -80,75 +109,24 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
               <DetailNote>No account is on this number. A number bought in the add-account window waits here until an account is added with it.</DetailNote>
             )}
           </PanelCard>
-          <PanelCard icon={<ReceiptIcon />} storageId="promo-number-facts" title="The number">
-            <DetailRows>
-              <DetailRow label="State" value={NUMBER_STATUS_LABELS[number.status]} />
-              <DetailRow label="Bought for" value={number.apps.map((app) => NUMBER_APP_LABELS[app]).join(", ") || "None"} />
-              <DetailRow label={number.kind === "rented" ? "Paid so far" : "Cost"} value={dollars(number.costCents)} />
+          <PanelCard icon={<ReceiptIcon />} storageId="promo-number-facts" title="Cost">
+            <PropertyRows>
+              <PropertyFact icon={<WalletIcon />} label={number.kind === "rented" ? "Paid so far" : "Cost"} value={dollars(number.costCents)} />
               {number.kind === "rented" && number.endsAt ? (
-                <DetailRow label={number.status === "active" ? "Renews" : "Ends"} value={formatDate(number.endsAt)} />
+                <PropertyFact icon={<CalendarIcon />} label={number.status === "active" ? "Renews" : "Ends"} value={formatDate(number.endsAt)} />
               ) : null}
-              <DetailRow
-                label="Last code"
-                value={
-                  number.lastCode ? (
-                    <span className="flex items-center gap-1">
-                      {`${number.lastCode}${number.lastCodeAt ? `, ${formatTimeAgo(new Date(number.lastCodeAt)).toLowerCase()}` : ""}`}
-                      <CopyIconButton text={number.lastCode} label="Copy the code" failed="This browser would not copy. Select the code and copy it by hand." />
-                    </span>
-                  ) : (
-                    "None yet"
-                  )
-                }
-              />
-              <DetailRow label="Bought" value={formatDate(number.createdAt)} />
-            </DetailRows>
+              <PropertyFact icon={<CalendarIcon />} label="Bought" value={formatDate(number.createdAt)} />
+            </PropertyRows>
             <DetailNote>
               Paid from your {NUMBER_SERVICE_NAMES[number.service]} balance.{" "}
-              <a href={NUMBER_TOP_UP_URLS[number.service]} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">
+              <a href={NUMBER_TOP_UP_URLS[number.service]} target="_blank" rel="noreferrer" className={textLinkClassName}>
                 Top up
               </a>
             </DetailNote>
           </PanelCard>
-          <PanelCard icon={<BanIcon />} storageId="promo-number-watch" title="What to watch">
-            <DetailRows>
-              <DetailRow label="Banned on" value={banned ? <span className="text-destructive">{banned}</span> : "None"} />
-            </DetailRows>
-            {banned ? (
-              <DetailNote>
-                A new account of an app it was banned on is refused on this number. Every other account on it went at half pace for 2 days after each ban.
-              </DetailNote>
-            ) : null}
-          </PanelCard>
         </>
       }
-      footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">{inUse ? `${inUse} in use` : "Not in use"}</span>
-          </FooterState>
-          {actions.map((action) => (
-            <Button
-              key={action.label}
-              type="button"
-              variant="outline"
-              disabled={busy !== ""}
-              onClick={async () => {
-                setBusy(action.label)
-                try {
-                  // The list's own action: it says what went wrong, and reads the list again.
-                  await action.onSelect()
-                } finally {
-                  setBusy("")
-                }
-              }}
-            >
-              {busy === action.label ? <Loader2Icon className="animate-spin" /> : action.icon}
-              {action.label}
-            </Button>
-          ))}
-        </>
-      }
+      footer={<RecordFooter kind="anti-detect-number" defaults={["cancel", "stop-renewing", "copy-number"]} label="More for this number" actions={actions} />}
     />
   )
 }

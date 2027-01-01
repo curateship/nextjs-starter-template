@@ -7,7 +7,7 @@ import type { TraderRow } from "@/lib/copy-trade/trader"
 import { db, type CustomShellDb } from "@/server/db"
 import { listSavedViews } from "@/server/saved-views"
 import { customShellSavedViews } from "@/server/schema"
-import { loadTraderRows, pickTraders } from "@/server/trade/copy-trade/list"
+import { listedTraders, loadTraderRows } from "@/server/trade/copy-trade/list"
 import { loadTraderRules } from "@/server/trade/copy-trade/settings"
 import { tradeTraderScans } from "@/server/trade/schema"
 
@@ -32,9 +32,7 @@ async function passing(
     }
   }
   return read.map((one) =>
-    pickTraders(rowsOf.get(one.period ?? DEFAULT_TRADER_PERIOD) ?? [], one)
-      .slice(0, rules.tableShows)
-      .map((row) => row.address)
+    listedTraders(rowsOf.get(one.period ?? DEFAULT_TRADER_PERIOD) ?? [], one, rules).map((row) => row.address)
   )
 }
 

@@ -639,7 +639,7 @@ describe("the Media panel's order, lengths and repeat uploads (Polish/14)", () =
     expect(newest.media.at(-1)?.id).toBe(undated.id)
   })
 
-  it("reads a video's length from its smooth copy and a sound's from its wave, and gives a picture none", async () => {
+  it("reads a video's length from its smooth copy and a sound's from its wave, and gives an image none", async () => {
     const video = await insertMedia(user.id, { originalName: "walk.mp4" })
     const sound = await insertMedia(user.id, { originalName: "song.mp3", fileType: "audio", mimeType: "audio/mpeg" })
     await insertMedia(user.id, { originalName: "still.jpg", fileType: "image", mimeType: "image/jpeg" })

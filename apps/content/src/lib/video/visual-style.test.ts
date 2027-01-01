@@ -26,7 +26,7 @@ describe("styledPrompt", () => {
     )
   })
 
-  it("names the look picture only when one is sent", () => {
+  it("names the look image only when one is sent", () => {
     const withPicture = styledPrompt(
       { style: "Clay", hasPicture: true },
       "A cat"
@@ -40,7 +40,7 @@ describe("styledPrompt", () => {
 })
 
 describe("withLook", () => {
-  it("sends the look picture after every other reference", () => {
+  it("sends the look image after every other reference", () => {
     const request = withLook(
       { style: "Clay", picture: "look.png" },
       "A cat",

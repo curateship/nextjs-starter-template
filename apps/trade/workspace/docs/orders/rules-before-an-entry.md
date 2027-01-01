@@ -1,6 +1,6 @@
 # Rules before an entry
 
-Tyler builds his own rules in Settings, under Trading rules. Each rule is a
+Tyler builds his own rules in Trading rules, in Trade's left ⋮. Each rule is a
 stack of conditions, the way a contact segment is built in CMS, plus his own
 bullet-point notes that he ticks on the chart before an entry. Each condition
 is something that must hold before he trades. When he places a real-money
@@ -19,23 +19,18 @@ stacked conditions over a node canvas, and chose Warn or Block per rule.
 
 ## A rule
 
-Settings, Trading rules is a table. Each row is one rule, with its name, its
-conditions as one sentence, what it covers, Warns or Blocks, and a switch.
-New rule opens a dropdown that asks for the name first. Create rule adds it and
-opens its window. A click on a row opens that rule. The row's buttons copy it
-(the copy starts switched off, so one condition never warns twice) or delete
-it.
-Everything saves 700ms after the last change, with no Save button.
+Trading rules, in Trade's left ⋮, lists the rules. Each has its name, what it
+covers, Warns or Blocks, its conditions as one sentence, and a switch. New rule
+asks for the name first. Create rule adds it and opens it in the same box. A click
+on a rule opens it there too, with Make a copy (the copy starts switched off, so one
+condition never warns twice) and Delete rule, which asks first.
+Everything saves 700ms after the last change, or at once when the box closes, with
+no Save button.
 
-On a phone the table slides inside its own card, and the page stays as wide as
-the screen. The sentence shown when there are no rules wraps to fit. Settings
-sizes its panel to what is inside it, so the table sits in `ScreenWideTable`,
-which Following uses too.
-
-A rule's window has three cards that fold, for the rule itself, its conditions
+An open rule has three cards that fold, for the rule itself, its conditions
 and its notes. It holds:
 
-- **Name.** Shown in the window and on the Journal row. 1 to 40 letters, with
+- **Name.** Shown at the top of the box and on the Journal row. 1 to 40 letters, with
   no comma or full stop, because the Journal lists rule names after commas. A
   name that does not fit stays in the box, marked, and the rule keeps its last
   good name.
@@ -138,7 +133,7 @@ of them fails, with All; none holds, with Any).
   it holds, a red cross when it does not. Go back sends nothing. "Short $500
   anyway" sends it.
 - **A Block rule is broken.** The same window and panel, headed "Blocked by" the
-  rule's name, with only Go back. Changing that is a choice made in Settings,
+  rule's name, with only Go back. Changing that is a choice made in Trading rules,
   not in the moment.
 - **A condition cannot tell yet.** Candles still loading, a named line not on
   this coin, or a condition saved by a different version of Trade. The rule
@@ -187,7 +182,7 @@ so the box under it starts with the rule picker and the cog.
   "No trading rules are switched on", or "Rules only check trades in a
   real-money wallet" on a practice wallet. Under it is every rule with its
   switch, so one can be switched on there. The list then gives way to that
-  rule. With no rules made yet, a link opens Settings, Trading rules.
+  rule. With no rules made yet, New rule opens the left ⋮ at naming one.
 - **With no Rules block on screen (its panel shut, full screen, or none on
   either page), the box is not shown** (Tyler, 15 Oct 2026: "dont need to see this when
   collapsed"). A small summary card sits over the chart's top left instead,
@@ -214,8 +209,8 @@ Main Grid rule     [1 warning] [1 to tick] 2 rules
 - **The header** holds the rule switcher and a cog. There is no fold arrow
   (Tyler, 15 Oct 2026: "remove the toggle"), so the body always shows. The
   switcher lists every switched-on rule, and this browser remembers the last
-  one picked. The cog opens the same rule window as Settings, Trading rules,
-  saving as it changes. The box and the check before an entry use the edit at
+  one picked. The cog opens that rule in the left ⋮, Trading rules, saving as it
+  changes. The box and the check before an entry use the edit at
   once.
 - **The counts sit in the body**, as chips on the rule's name row just before
   how many conditions it has (Tyler, 15 Oct 2026: "move the 2 chip before the
@@ -297,7 +292,7 @@ Weekly trend guard                [All clear]
 - **A long list scrolls inside the card**, which never grows past the chart.
 - **On a practice wallet** the card says "Rules only check trades in a
   real-money wallet." instead of the lines.
-- **The switch:** Settings, Trading rules, "Card on chart", beside New rule.
+- **The switch:** "Card on chart", in Trading rules in the left ⋮.
   It is on until switched off, saves as it changes, and is kept per account
   with the rules (the `chartCard` field of the stored rules; missing means
   on).
@@ -340,8 +335,8 @@ not recorded.
   Rules box only says that rules check real-money wallets.
 - An order placed on the exchange's own site. It never passes through Trade.
 
-There is no "don't ask again" box. A rule is switched off in Settings or
-through the Rules box's cog.
+There is no "don't ask again" box. A rule is switched off in Trade's left ⋮, Trading
+rules, or through the Rules block's cog.
 
 ## Rules saved before 15 Oct 2026
 

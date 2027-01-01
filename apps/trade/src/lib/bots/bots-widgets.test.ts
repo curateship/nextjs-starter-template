@@ -4,9 +4,9 @@ import { DEFAULT_BOTS_WIDGET_LAYOUT, readBotsWidgetLayout } from "@/lib/bots/bot
 import { withBotsSectionsBlock, BOTS_SECTIONS_NODE } from "@/lib/bots/bots-page"
 
 describe("the Bots Overview's layout", () => {
-  it("starts with Running bots alone, and reads nothing saved as that start", () => {
+  it("starts with Needs you, then Running bots, and reads nothing saved as that start", () => {
     expect(readBotsWidgetLayout(null)).toEqual(DEFAULT_BOTS_WIDGET_LAYOUT)
-    expect(DEFAULT_BOTS_WIDGET_LAYOUT.top.spots).toEqual(["running-bots"])
+    expect(DEFAULT_BOTS_WIDGET_LAYOUT.top.spots).toEqual(["needs-you", "running-bots"])
   })
 
   it("empties a spot holding a widget the Bots Overview does not offer", () => {

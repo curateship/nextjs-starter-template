@@ -1,3 +1,5 @@
+import { readPageSize } from "@/lib/content-app/page-size"
+import { readPage, readSearchText } from "@/lib/nav/list-search"
 import { LINKEDIN_COMMENT_VIEWS, LINKEDIN_VIEW_WORDS } from "@/lib/social/linkedin/options"
 import { MEDIUM_COMMENT_VIEWS, MEDIUM_VIEW_WORDS } from "@/lib/social/medium/options"
 import { REDDIT_VIEWS } from "@/lib/social/reddit/options"
@@ -49,12 +51,12 @@ export type CommentingSearch = {
   keyword?: string
   /** The post, sent comment or keyword open on the right. */
   open?: string
-  /** Sent's Failed list. */
-  list?: "failed"
-  /** A sent Reddit comment's Replies window. */
-  replies?: string
-  /** One sent Reddit comment shown on its own. */
-  comment?: string
+  /** Sent's Failed list, and Today's replies in place of its posts. */
+  list?: "failed" | "replies"
+  /** The words in the list's search box. */
+  q?: string
+  page?: number
+  size?: number
   /** A failed comment whose words go back in its box (the job's id). */
   retry?: string
   /** Sent's comments from one Reddit account (Features task Part 5); none is every account's. */
@@ -75,11 +77,20 @@ export function readCommentingSearch(search: Record<string, unknown>): Commentin
   const out: CommentingSearch = { commenting: network }
   const lists: readonly string[] = COMMENTING_LISTS[network]
   if (typeof search.view === "string" && lists.includes(search.view) && search.view !== lists[0]) out.view = search.view
-  for (const key of ["project", "keyword", "open", "replies", "comment", "retry", "sender"] as const) {
+  for (const key of ["project", "keyword", "open", "retry", "sender"] as const) {
     const value = id(search[key])
     if (value) out[key] = value
   }
-  if (search.list === "failed") out.list = "failed"
+  // A sent comment's notices named it with `replies` or `comment` until 1 Jan 2027, when it became the open record.
+  const comment = id(search.replies) ?? id(search.comment)
+  if (!out.open && comment) out.open = comment
+  if (search.list === "failed" || search.list === "replies") out.list = search.list
+  const q = readSearchText(search.q)
+  if (q) out.q = q
+  const page = readPage(search.page)
+  if (page) out.page = page
+  const size = readPageSize(search.size)
+  if (size) out.size = size
   const window = (COMMENTING_WINDOWS as readonly unknown[]).includes(search.window) ? (search.window as CommentingWindow) : undefined
   if (window) out.window = window
   return out

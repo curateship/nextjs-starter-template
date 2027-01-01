@@ -9,8 +9,7 @@ import { HooksSection } from "@/components/viral/dashboard/sections/hooks-sectio
 import { VaultSection } from "@/components/viral/dashboard/sections/vault-section"
 import { researchSearchOf, withOpen } from "@/lib/content-app/research-search"
 import { useCrmFrame } from "@/components/crm/crm-frame"
-import { RightCoverProvider } from "@/components/shared/notes/page-cover"
-import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
+import { ProjectsFrame } from "@/components/content-app/projects-frame"
 import { ManageWidgetsProvider } from "@/components/shared/widgets/widget-menus"
 import { SectionTabs } from "@/components/content-app/project-tabs"
 import { CommentingPage } from "@/components/content-app/commenting-page"
@@ -40,12 +39,7 @@ import {
   type ProjectsSearch,
   type ProjectsSection,
 } from "@/lib/social/projects-dashboard-search"
-import {
-  PROJECTS_DASHBOARD_LAYOUT_KEY,
-  PROJECTS_OVERVIEW_LAYOUT_KEY,
-  PROJECTS_PLACE_KEY,
-} from "@/lib/social/panel-keys"
-import { cn } from "@/lib/utils"
+import { PROJECTS_PLACE_KEY } from "@/lib/social/panel-keys"
 import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
 import { FLOW_TAB_LABELS, FLOW_TABS, flowTabOf } from "@/lib/video/flow/flow-search"
 
@@ -71,7 +65,7 @@ export type ProjectsDashboardData = {
  *   Dashboards block picks the section; its Viral row opens Vault, Hooks and
  *   Formats, tabs in the middle, and its Assets row the actors and their
  *   extras, five kinds as tabs, and its Flow row the flows and their runs,
- *   two tabs (`flow-section.tsx`). Its ⋮ holds General (cover,
+ *   two tabs (`flow-section.tsx`). Its ⋮ holds Settings (cover,
  *   Lock blocks) and Widgets. A project's page draws the same left panel.
  * - **Middle:** Overview's widgets straight on the dashboard, taking the
  *   right panel's room too; or a section's list, each in one header and
@@ -127,7 +121,8 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     return rows && typeof place.open === "string" && !rows.includes(place.open) ? { ...place, open: undefined } : place
   }
 
-  const { place, frame, setRightSpot } = useCrmFrame<ProjectsSection>(section)
+  const crm = useCrmFrame<string>(section)
+  const { frame } = crm
 
   // One IG Research project, with its own header, tabs and right panel (`ig-research.md`).
   if (search.tool === "ig-research" && search.research) {
@@ -196,7 +191,7 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
         <FormatsSection key="formats" {...props} data={loaded} />
       ) : null
   } else if (section === "projects") {
-    middle = <ProjectsSectionList key="projects" projects={data.projects} search={search} projectId="" frame={frame} />
+    middle = <ProjectsSectionList key="projects" projects={data.projects} search={search} frame={frame} />
   } else if (section === "accounts") {
     middle = <AccountsSection key="accounts" initial={data.accounts} projects={data.projects} search={search} projectId="" frame={frame} />
   } else if (section === "messages") {
@@ -235,70 +230,24 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     ) : null
   }
 
-  const recordLabel = place?.rightLabel ?? "Record"
-  // A section's middle drawn straight on the page, such as Flow's builder with its nodes panel beside the canvas,
-  // and a section with no right panel at the moment.
-  const bareMiddle = overview || (place?.bare ?? false)
-  const hasRight = !overview && (place?.hasRight ?? true)
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {/* The left page's cover carries on behind the record on the right. */}
-      <RightCoverProvider value={coverUrl}>
-        <ManageWidgetsProvider value={manageWidgets}>
-          <ThreePanels
-            // Overview is two panels, with a layout of its own.
-            layoutKey={hasRight ? PROJECTS_DASHBOARD_LAYOUT_KEY : PROJECTS_OVERVIEW_LAYOUT_KEY}
-            place={{
-              key: PROJECTS_PLACE_KEY,
-              search,
-              ids: place?.ids ?? [],
-              // Until the section showing has said which rows it shows.
-              ready: overview || place !== null,
-              section,
-            }}
-            showMiddleFor={`${section}|${place?.showMiddleFor ?? ""}`}
-            showRightFor={place?.showRightFor}
-            reopenInHeader={!overview}
-            // "Projects", as a project's own tabs call this panel on a phone (polish batch 6, 28 Nov 2026: it was
-            // "Page" here and "Projects" one press away).
-            left={{
-              label: "Projects",
-              showLabel: "Show the Projects page",
-              content: left,
-            }}
-            middle={{
-              // Flow's list is named for the tab showing, "Flows" or "Runs": as "Flow" it was the same word as
-              // the record's tab beside it on a phone (polish batch 8, 30 Nov 2026).
-              label: section === "flow" ? FLOW_TAB_LABELS[flowTabOf(search)] : PROJECTS_SECTION_LABELS[section],
-              bare: bareMiddle,
-              content: (
-                // The container its tables measure, so their columns drop out as the middle narrows.
-                // A list's empty line wraps, so a phone never scrolls sideways to read it.
-                <div
-                  className={cn(
-                    "@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal",
-                    !bareMiddle && "bg-card",
-                    !overview && middleGutterClassName
-                  )}
-                >
-                  {/* Each list comes back scrolled where it was left (coming-back.md). */}
-                  <KeptScroll>{middle}</KeptScroll>
-                </div>
-              ),
-            }}
-            right={
-              !hasRight
-                ? undefined
-                : {
-                    label: recordLabel,
-                    showLabel: place?.rightShowLabel ?? `Show the ${recordLabel.toLowerCase()}`,
-                    content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
-                  }
-            }
-          />
-        </ManageWidgetsProvider>
-      </RightCoverProvider>
-    </div>
+    <ManageWidgetsProvider value={manageWidgets}>
+      <ProjectsFrame
+        crm={crm}
+        left={left}
+        coverUrl={coverUrl}
+        placeKey={PROJECTS_PLACE_KEY}
+        search={search}
+        section={section}
+        // Flow's list is named for the tab showing, "Flows" or "Runs": as "Flow" it was the same word as
+        // the record's tab beside it on a phone (polish batch 8, 30 Nov 2026).
+        label={section === "flow" ? FLOW_TAB_LABELS[flowTabOf(search)] : PROJECTS_SECTION_LABELS[section]}
+        recordLabel="Record"
+        overview={overview}
+      >
+        {/* Each list comes back scrolled where it was left (coming-back.md). */}
+        <KeptScroll>{middle}</KeptScroll>
+      </ProjectsFrame>
+    </ManageWidgetsProvider>
   )
 }

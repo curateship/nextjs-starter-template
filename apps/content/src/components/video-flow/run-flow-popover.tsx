@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { PlayIcon, WorkflowIcon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -85,7 +86,7 @@ function FlowChoices({
       ) : flows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No flows yet. Build one on the{" "}
-          <Link to="/admin/projects" search={{ section: "flow" }} className="font-medium text-foreground underline underline-offset-4">
+          <Link to="/admin/projects" search={{ section: "flow" }} className={textLinkClassName}>
             Flow
           </Link>{" "}
           row of the Projects dashboard.

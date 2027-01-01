@@ -4,7 +4,9 @@ import { Tabs as TabsPrimitive } from "radix-ui"
 import { underlineTabClassName, useDashboardTabStyle } from "@/components/shared/dashboard-tabs"
 import { ViewMenu } from "@/components/shared/view-menu"
 import { TabsTrigger } from "@/components/ui/tabs"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { slidingPillMotionClassName } from "@/lib/hooks/use-sliding-pill"
+import { useWideScreen } from "@/lib/layout/wide-screen"
 import { cn } from "@/lib/utils"
 
 type Box = { left: number; top: number; width: number; height: number }
@@ -198,20 +200,55 @@ export function ProjectTabs({
 
 /**
  * `ProjectTabs` for the Projects dashboard's own lists (Vault, Hooks and
- * Formats; Assets' kinds; Flows and Runs). In a header under 576px, as on a
- * phone, the same choices are one dropdown, as Accounts' networks are, so the
- * header's buttons stay on the screen: Vault's three tabs pushed "More for the
- * vault" 28px past a 390px screen (polish batch 10, 1 Dec 2026).
+ * Formats; Assets' kinds; Flows and Runs). Where they have no room, and in any
+ * header under 576px, as on a phone, the same choices are one dropdown, as
+ * Accounts' networks are, so the header's buttons stay on the screen: Vault's
+ * three tabs pushed "More for the vault" 28px past a 390px screen (polish batch
+ * 10, 1 Dec 2026), and Assets' six pushed New off the header at 1440.
+ *
+ * On a wide window the shell's header reads the room too (`data-tabs-room`),
+ * and gives up the words on Select and Filter before the tabs fold.
  */
 export function SectionTabs({ label, ...tabs }: React.ComponentProps<typeof ProjectTabs> & { label: string }) {
+  const wide = useWideScreen()
+  const underline = useDashboardTabStyle() === "underline"
+  const roomRef = React.useRef<HTMLDivElement>(null)
+  const rulerRef = React.useRef<HTMLDivElement>(null)
+  const [fits, setFits] = React.useState(true)
+  const words = tabs.choices.map((choice) => choice.label).join("|")
+  useEffectBeforePaint(() => {
+    const room = roomRef.current
+    const ruler = rulerRef.current
+    if (!room || !ruler || typeof ResizeObserver === "undefined") return
+    const measure = () => {
+      if (room.clientWidth > 0) setFits(ruler.offsetWidth <= room.clientWidth)
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(room)
+    watch.observe(ruler)
+    return () => watch.disconnect()
+  }, [words])
   return (
-    <>
-      <span className="hidden @xl:contents">
-        <ProjectTabs {...tabs} />
-      </span>
-      <span className="flex min-w-0 shrink @xl:hidden">
+    <div ref={roomRef} data-tabs-room={wide ? "" : undefined} className={cn("relative flex min-w-0 flex-1 items-center self-stretch", wide && !fits && "min-w-fit")}>
+      {fits ? (
+        <span className="hidden @xl:contents">
+          <ProjectTabs {...tabs} />
+        </span>
+      ) : null}
+      <span className={cn("flex min-w-0 shrink", fits && "@xl:hidden")}>
         <ViewMenu label={label} value={tabs.value} onValueChange={tabs.onValueChange} choices={tabs.choices} />
       </span>
-    </>
+      <div aria-hidden inert className="absolute inset-x-0 top-0 h-0 overflow-hidden">
+        <div ref={rulerRef} data-tabs-ruler={tabs.choices.length} className="invisible flex w-max text-sm font-medium whitespace-nowrap">
+          {tabs.choices.map((choice) => (
+            // The space between two tabs is counted with each one.
+            <span key={choice.value} className={underline ? "pr-5" : "px-3"}>
+              {choice.label}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }

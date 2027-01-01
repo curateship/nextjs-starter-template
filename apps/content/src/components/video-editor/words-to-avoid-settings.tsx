@@ -90,7 +90,7 @@ export default function WordsToAvoidSettings() {
       <CollapsibleSettingsCard
         storageId="video-words-to-avoid"
         title="Words to avoid"
-        description="Marked in a video's subtitles, description, name and text on the picture. It never stops an export or a post. Banned words, in Scripts, are only for a script an AI voice reads."
+        description="Marked in a video's subtitles, description, name and text on the video. It never stops an export or a post. Banned words, in Scripts, are only for a script an AI voice reads."
       >
         {loadError ? (
           <ErrorRow

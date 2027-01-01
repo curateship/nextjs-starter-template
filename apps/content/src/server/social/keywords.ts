@@ -443,12 +443,20 @@ export async function loadFindDetail(
   findId: string,
   db: CustomShellDb = defaultDb
 ) {
-  const [find] = await db
-    .select()
+  const [row] = await db
+    .select({
+      find: promoFinds,
+      keyword: { term: promoKeywords.term, subreddits: promoKeywords.subreddits },
+      project: { id: promoProjects.id, name: promoProjects.name },
+    })
     .from(promoFinds)
+    .leftJoin(promoKeywords, eq(promoKeywords.id, promoFinds.keywordId))
+    // A self-promotion thread has its project and no keyword.
+    .leftJoin(promoProjects, eq(promoProjects.id, sql`coalesce(${promoKeywords.projectId}, ${promoFinds.threadProjectId})`))
     .where(and(eq(promoFinds.id, findId), eq(promoFinds.userId, userId)))
     .limit(1)
-  if (!find) return null
+  if (!row) return null
+  const { find, keyword, project } = row
 
   const [drafts, rules, reading, past, removals] = await Promise.all([
     db
@@ -482,6 +490,9 @@ export async function loadFindDetail(
     commentCount: find.commentCount,
     postedAt: find.postedAt,
     status: find.status,
+    /** What found it, and the project that keyword is in. Null on a post no keyword found, such as a help-only one. */
+    keyword,
+    project,
     /** Null means the thread has not been read, not that there are no replies. */
     thread: find.thread,
     threadReadAt: find.threadReadAt,

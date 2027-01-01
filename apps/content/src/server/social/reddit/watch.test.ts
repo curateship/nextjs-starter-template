@@ -154,7 +154,7 @@ describe("link posts and the Everything list", () => {
     return { source: "json" as const, url: "https://www.reddit.com/r/SaaS/new/", posts }
   }
 
-  it("keeps a link post's address, drops a picture's, and never loses it to a scraped re-run", async () => {
+  it("keeps a link post's address, drops an image's, and never loses it to a scraped re-run", async () => {
     const id = await addKeyword(userId, projectId, { term: "", subreddits: ["SaaS"], ...search }, db)
     searchReddit.mockResolvedValue(
       answer([

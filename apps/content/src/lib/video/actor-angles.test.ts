@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { anglesButtonLabel, missingAngles } from "@/lib/video/actor-angles"
 
 describe("an actor's missing angles", () => {
-  it("counts a side as there when a picture is labelled with it", () => {
+  it("counts a side as there when an image is labelled with it", () => {
     expect(missingAngles([null, "Front"]).map((angle) => angle.id)).toEqual(["left", "right"])
     expect(missingAngles([null, "Left profile"]).map((angle) => angle.id)).toEqual(["right"])
     expect(missingAngles(["left side", "RIGHT"])).toEqual([])

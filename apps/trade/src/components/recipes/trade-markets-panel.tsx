@@ -693,7 +693,7 @@ export default function TradeMarketsFields({
       )}
 
       {wallet ? (
-        <InspectorCard title="Exchange" icon={<LandmarkIcon />}>
+        <InspectorCard title="Protocol" icon={<LandmarkIcon />}>
           <p
             className={
               wrongProtocol || walletNotReadYet

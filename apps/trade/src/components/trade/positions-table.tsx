@@ -17,19 +17,19 @@ import {
 import { MarketIcon } from "@/components/trade/market-icon"
 import { Tip } from "@/components/trade/tip"
 import { TradeBadge, type TradeBadgeTone } from "@/components/trade/trade-badge"
-import { TradeTable, type ColumnSpec } from "@/components/trade/trade-table"
+import { NoneYet } from "@/components/copy-trade/empty-words"
+import { TradeCells, TradeRow, TradeTable, useCellClass, type ColumnSpec } from "@/components/trade/trade-table"
 import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DisabledReason } from "@/components/ui/disabled-reason"
-import { TableRow, type TableSortDirection } from "@/components/ui/table"
+import type { TableSortDirection } from "@/components/ui/table"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { formatDateTime, formatDuration } from "@/lib/format/format-time"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { focusRing } from "@/lib/layout/focus-ring"
 import {
   marketSymbol,
@@ -88,8 +88,8 @@ import { panelSectionBarClassName, stickyPanelSectionBarClassName } from "@/lib/
  *
  * Positions and the Journal take Mass select from a row's right-click
  * (Tyler, 10 Nov 2026): tick boxes show only while it is on, and the ticked
- * rows gather in one button in the header, Close (n) or Remove (n). Open
- * orders has none.
+ * rows gather in one button in the header: Close (n), Cancel (n) or
+ * Delete (n).
  *
  * Prices are read once for the whole table rather than per row, so the column
  * you sorted by and the figure printed in the row are always the same number.
@@ -160,16 +160,22 @@ const POSITION_SORTS: readonly PositionColumn[] = [
   "unrealized",
 ]
 
+/**
+ * `className` is the table's width from which a column shows, measured in
+ * Chromium on 1 Jan 2027 with long names and large amounts: the columns that
+ * always show, added up, then each next one in the order they come back. So
+ * nothing is ever cut at the panel's edge.
+ */
 const POSITION_COLUMNS: ColumnSpec<PositionColumn>[] = [
   { key: "market", label: "Market" },
-  { key: "type", label: "Type" },
+  { key: "type", label: "Type", className: "hidden @[720px]:table-cell" },
   { key: "value", label: "Value" },
-  { key: "margin", label: "Margin" },
-  { key: "liquidation", label: "Liquidation" },
-  { key: "projected", label: "At target / stop" },
-  { key: "ifStopped", label: "If stopped" },
-  { key: "fees", label: "Fees" },
-  { key: "slippage", label: "Slippage" },
+  { key: "margin", label: "Margin", className: "hidden @[1175px]:table-cell" },
+  { key: "liquidation", label: "Liquidation", className: "hidden @[1085px]:table-cell" },
+  { key: "projected", label: "At target / stop", className: "hidden @[970px]:table-cell" },
+  { key: "ifStopped", label: "If stopped", className: "hidden @[830px]:table-cell" },
+  { key: "fees", label: "Fees", className: "hidden @[1265px]:table-cell" },
+  { key: "slippage", label: "Slippage", className: "hidden @[1380px]:table-cell" },
   { key: "unrealized", label: "Making / losing" },
 ]
 
@@ -190,13 +196,13 @@ const ORDER_SORTS: readonly OrderColumn[] = [
 
 const ORDER_COLUMNS: ColumnSpec<OrderColumn>[] = [
   { key: "market", label: "Market" },
-  { key: "wallet", label: "Wallet" },
+  { key: "wallet", label: "Wallet", className: "hidden @[695px]:table-cell" },
   { key: "side", label: "Side" },
   { key: "price", label: "Price" },
   { key: "distance", label: "Distance" },
-  { key: "size", label: "Size" },
-  { key: "value", label: "Value" },
-  { key: "leverage", label: "Leverage" },
+  { key: "size", label: "Size", className: "hidden @[765px]:table-cell" },
+  { key: "value", label: "Value", className: "hidden @[610px]:table-cell" },
+  { key: "leverage", label: "Leverage", className: "hidden @[870px]:table-cell" },
 ]
 
 type TradeColumn =
@@ -216,17 +222,31 @@ type TradeColumn =
    */
   | "ended"
 
+/** Every order the Journal can be in, for the sort this browser remembers. */
+const TRADE_SORTS: readonly TradeColumn[] = [
+  "market",
+  "wallet",
+  "side",
+  "opened",
+  "held",
+  "value",
+  "pnl",
+  "slippage",
+  "ending",
+  "ended",
+]
+
 const TRADE_COLUMNS: ColumnSpec<TradeColumn>[] = [
   { key: "market", label: "Market" },
-  { key: "wallet", label: "Wallet" },
+  { key: "wallet", label: "Wallet", className: "hidden @[880px]:table-cell" },
   { key: "side", label: "Side" },
-  { key: "opened", label: "Opened" },
-  { key: "held", label: "Ran for" },
+  { key: "opened", label: "Opened", className: "hidden @[795px]:table-cell" },
+  { key: "held", label: "Ran for", className: "hidden @[970px]:table-cell" },
   // The dollars it went in with (Tyler, 15 Nov 2026: "value means the usd
   // amount it entered with"), in place of In at, Out at and Size.
   { key: "value", label: "Value" },
   { key: "pnl", label: "Made / lost" },
-  { key: "slippage", label: "Slippage" },
+  { key: "slippage", label: "Slippage", className: "hidden @[1085px]:table-cell" },
   { key: "ending", label: "How it ended" },
 ]
 
@@ -254,22 +274,23 @@ function CopyNoteRow({
   onRemove?: (note: CopyNote) => void
 }) {
   return (
-    <TableRow className="border-t">
-      {selectShown ? <td data-column="select" className="w-8 px-3 py-2" /> : null}
+    <TradeRow>
+      {selectShown ? <td data-column="select" className="w-8 px-2.5 py-2" /> : null}
+      <TradeCells>
       <MarketCell
         marketKey={note.marketKey}
         market={market}
         onSelect={onSelectMarket ? () => onSelectMarket(note.marketKey) : undefined}
       />
       <WalletCell wallet={wallet} />
-      <Cell className="text-muted-foreground">-</Cell>
+      <Cell><NoneYet /></Cell>
       <Cell className="text-muted-foreground">
         {formatDateTime(new Date(note.at))}
       </Cell>
-      <Cell>-</Cell>
-      <Cell>-</Cell>
-      <Cell>-</Cell>
-      <Cell>-</Cell>
+      <Cell><NoneYet /></Cell>
+      <Cell><NoneYet /></Cell>
+      <Cell><NoneYet /></Cell>
+      <Cell><NoneYet /></Cell>
       <Cell>
         <TradeBadge tone="alarm">
           {note.traderAddress
@@ -282,19 +303,20 @@ function CopyNoteRow({
           {note.note}
         </span>
       </Cell>
-      <td data-column="actions" className="px-3 py-2 text-left whitespace-nowrap">
+      </TradeCells>
+      <td data-column="actions" className="px-2.5 py-2 text-left whitespace-nowrap">
         <Button
           type="button"
           size="icon-sm"
           variant="ghost"
           disabled={busy}
-          aria-label={`Remove the skipped ${marketSymbol(note.marketKey)} copy from the Journal`}
+          aria-label={`Delete the skipped ${marketSymbol(note.marketKey)} copy from the Journal`}
           onClick={() => onRemove?.(note)}
         >
           <Trash2Icon className="size-4" />
         </Button>
       </td>
-    </TableRow>
+    </TradeRow>
   )
 }
 
@@ -325,8 +347,9 @@ function Cell({
   return (
     <td
       className={cn(
-        "px-3 py-2 text-left text-xs whitespace-nowrap tabular-nums",
-        className
+        "px-2.5 py-2 text-left text-xs whitespace-nowrap tabular-nums",
+        className,
+        useCellClass()
       )}
     >
       {children}
@@ -343,13 +366,13 @@ function sumMoney(values: readonly (number | null)[]): number | null {
 /**
  * Slippage in a row: the dollars between the price each order was first
  * placed at and the price it filled at, signed like Made / lost
- * (`lib/trade/slippage.ts`). A dash when any fill's aim is unknown.
+ * (`lib/trade/slippage.ts`). None when any fill's aim is unknown.
  */
 function SlippageCell({ value }: { value: number | null }) {
   return (
     <Cell>
       {value === null ? (
-        <span className="text-muted-foreground">-</span>
+        <NoneYet />
       ) : (
         <PnlAmount className={moneyTone(value)}>{formatSignedUsd(value)}</PnlAmount>
       )}
@@ -363,7 +386,7 @@ function SlippageInfo() {
     <InfoMark label="What slippage measures">
       The difference between the price each order was first placed at and the
       price it filled at, in dollars. Negative means the fill cost more than
-      aimed for. A chased order is measured from its first price. A dash means
+      aimed for. A chased order is measured from its first price. None means
       a fill came from before this was recorded on 10 Nov 2026, or from an
       order this app did not place, such as a Close.
     </InfoMark>
@@ -392,9 +415,10 @@ function TotalsFooter<Key extends string>({
     <tfoot className="sticky bottom-0 z-10">
       <tr className={stickyPanelSectionBarClassName}>
         {lead ? <td aria-hidden /> : null}
+        <TradeCells>
         {columns.map(({ key }, index) => {
           if (index === 0) return (
-            <th key={key} scope="row" className="px-3 py-2 text-left text-xs font-medium whitespace-nowrap text-muted-foreground">
+            <th key={key} scope="row" className="px-2.5 py-2 text-left text-xs font-medium whitespace-nowrap text-muted-foreground">
               Total{practiceIncluded ? " · practice included" : ""}
             </th>
           )
@@ -407,6 +431,7 @@ function TotalsFooter<Key extends string>({
             </Cell>
           )
         })}
+        </TradeCells>
         <td aria-hidden />
       </tr>
     </tfoot>
@@ -450,7 +475,7 @@ function MarketCell({
   // the mint address, and only the market knows it is called JUP.
   const symbol = market?.symbol ?? marketSymbol(marketKey)
   return (
-    <td className="px-3 py-2 text-left whitespace-nowrap">
+    <td className={cn("px-2.5 py-2 text-left whitespace-nowrap", useCellClass())}>
       <span className="flex items-center gap-2">
         <MarketIcon symbol={symbol} iconUrl={market?.iconUrl ?? null} />
         {onSelect ? (
@@ -473,7 +498,7 @@ function MarketCell({
 /** Which wallet the row belongs to. */
 function WalletCell({ wallet }: { wallet: string }) {
   return (
-    <td className="px-3 py-2 text-left text-xs whitespace-nowrap text-muted-foreground">
+    <td className={cn("px-2.5 py-2 text-left text-xs whitespace-nowrap text-muted-foreground", useCellClass())}>
       <span className="block max-w-32 wrap-break-word whitespace-normal">
         {wallet}
       </span>
@@ -576,7 +601,7 @@ function PositionRow({
   // until its venue takes orders, so it is not warned about one.
   const missingStop = stopPx === null && !position.owned
   // The two blanks an owned coin may carry: no price from the feed, and no
-  // record of what it cost. Each prints as a dash rather than a zero.
+  // record of what it cost. Each says None rather than a zero.
   const unpriced = position.owned?.priced === false
   const entryUnknown = position.owned?.entryKnown === false
   const ifStopped =
@@ -585,12 +610,12 @@ function PositionRow({
       : ifStoppedChange({ szi: position.szi, mark, stopPx })
 
   return (
-    <TableRow
+    <TradeRow
       // The whole row charts its market and opens the position in the right
       // panel (Tyler, 10 Nov 2026: "Clicking on the trade open the right panel
-      // to show more details"). With Mass select on, a press ticks it instead.
+      // to show more details"). With Mass select on, a click ticks it instead.
       // The buttons at the end keep their own clicks; see `column="actions"`.
-      rowAction={
+      action={
         tick
           ? tick.onToggle
           : () => {
@@ -598,18 +623,12 @@ function PositionRow({
               onOpen()
             }
       }
-      data-state={open ? "selected" : undefined}
-      onContextMenu={(event: React.MouseEvent) => {
-        if (!onRightClick) return
-        const selected = window.getSelection()
-        if (selected && !selected.isCollapsed) return
-        event.preventDefault()
-        onRightClick(event.clientX, event.clientY)
-      }}
-      className={cn("border-t hover:bg-muted/40", tick?.ticked && "bg-muted/40")}
+      open={open}
+      ticked={tick?.ticked}
+      onRightClick={onRightClick}
     >
       {tick ? (
-        <td data-column="select" className="w-8 px-3 py-2">
+        <td data-column="select" className="w-8 px-2.5 py-2">
           <Checkbox
             checked={tick.ticked}
             onCheckedChange={tick.onToggle}
@@ -617,6 +636,7 @@ function PositionRow({
           />
         </td>
       ) : null}
+      <TradeCells>
       <MarketCell
         marketKey={position.marketKey}
         market={market}
@@ -637,9 +657,9 @@ function PositionRow({
         }
         onSelect={tick ? tick.onToggle : () => onSelectMarket(position.marketKey)}
       />
-      <td className="px-3 py-2 text-left text-xs whitespace-nowrap">
+      <Cell>
         <PositionSideBadge position={position} />
-      </td>
+      </Cell>
       <Cell>
         {unpriced ? (
           <span className="text-muted-foreground">Unpriced</span>
@@ -649,14 +669,14 @@ function PositionRow({
       </Cell>
       <Cell>
         {position.owned ? (
-          <span className="text-muted-foreground">-</span>
+          <NoneYet />
         ) : (
           formatUsd(margin)
         )}
       </Cell>
       <Cell>
         {away === null ? (
-          <span className="text-muted-foreground">-</span>
+          <NoneYet />
         ) : (
           <span
             className={cn(
@@ -676,15 +696,15 @@ function PositionRow({
           {/* The target is always the good end and the stop the bad one, so
               these two say which colour they mean rather than asking a helper
               with a made-up figure. */}
-          <PnlAmount className={MADE_MONEY}>
+          <PnlAmount className={targetsProfit(position) === null ? "text-muted-foreground" : MADE_MONEY}>
             {targetsProfit(position) === null
-              ? "-"
+              ? "None"
               : `${position.targets.length > 1 ? `${position.targets.length} · ` : ""}${formatSignedUsd(targetsProfit(position) ?? 0)}`}
           </PnlAmount>
           <span className="text-muted-foreground">/</span>
-          <PnlAmount className={LOST_MONEY}>
+          <PnlAmount className={position.slPx === null ? "text-muted-foreground" : LOST_MONEY}>
             {position.slPx === null
-              ? "-"
+              ? "None"
               : formatSignedUsd(projectedProfit(position, position.slPx))}
           </PnlAmount>
         </span>
@@ -694,7 +714,7 @@ function PositionRow({
             do to the money. A stop already on the good side of the price
             banks a gain, and says so in the same column. */}
         {ifStopped === null ? (
-          <span className="text-muted-foreground">-</span>
+          <NoneYet />
         ) : (
           <PnlAmount className={cn("font-medium", moneyTone(ifStopped))}>
             {formatSignedUsd(ifStopped)}
@@ -704,12 +724,12 @@ function PositionRow({
       <Cell className="text-muted-foreground">
         {/* The practice engine charges its own fees and knows the total
             exactly. A real position's total is added up here from the fills
-            the exchange reported, and a dash still means nobody has answered:
+            the exchange reported, and None still means nobody has answered:
             no fill swept is not the same as no fee charged. */}
         {!position.live ? (
           formatFeeUsd(position.feesPaid)
         ) : fees === null ? (
-          <span>-</span>
+          <NoneYet />
         ) : (
           <span className="inline-flex items-center gap-1">
             {formatFeeUsd(fees.paid)}
@@ -729,7 +749,7 @@ function PositionRow({
       <Cell>
         {entryUnknown || unpriced ? (
           // No entry price to measure from, or no price to measure to.
-          <span className="text-muted-foreground">-</span>
+          <NoneYet />
         ) : (
           <>
             <PnlAmount className={cn("font-medium", moneyTone(profit))}>
@@ -745,9 +765,10 @@ function PositionRow({
           </>
         )}
       </Cell>
+      </TradeCells>
       <td
         data-column="actions"
-        className="px-3 py-2 text-left whitespace-nowrap"
+        className="px-2.5 py-2 text-left whitespace-nowrap"
       >
         {/* An owned coin is bought and sold outright: it can be added to and
             sold, and nothing else here applies to it. There is no short to
@@ -862,14 +883,22 @@ function PositionRow({
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {position.owned ? "Sell all" : "Close position"}
+              {position.owned ? "Sell all" : "Close trade"}
             </TooltipContent>
           </Tooltip>
         </span>
         </DisabledReason>
       </td>
-    </TableRow>
+    </TradeRow>
   )
+}
+
+/** Mass select as a table sees it. */
+type RowTicks = {
+  ticked: ReadonlySet<string>
+  toggle: (id: string) => void
+  toggleVisible: (ids: string[]) => void
+  state: (ids: string[]) => boolean | "indeterminate"
 }
 
 export function PositionsTable({
@@ -902,12 +931,7 @@ export function PositionsTable({
   onRows?: (ids: string[]) => void
   onRightClick?: (position: TradePosition, x: number, y: number) => void
   /** Mass select, while it is on. */
-  ticks?: {
-    ticked: ReadonlySet<string>
-    toggle: (id: string) => void
-    toggleVisible: (ids: string[]) => void
-    state: (ids: string[]) => boolean | "indeterminate"
-  } | null
+  ticks?: RowTicks | null
   pendingAdditions?: readonly { walletId: string; marketKey: string }[]
   positions: readonly TradePosition[]
   markets: ReadonlyMap<string, MarketRow>
@@ -949,7 +973,7 @@ export function PositionsTable({
   // Money columns start biggest-first, which is the order anybody scanning a
   // list of positions actually wants. If stopped starts with the biggest loss
   // first, because that column exists to find the trade that hurts most.
-  const { sort, direction, toggleSort } = useRememberedTableSort<PositionColumn>(
+  const { sort, direction, toggleSort, resetSort } = useRememberedTableSort<PositionColumn>(
     "positions",
     POSITION_SORTS,
     "unrealized",
@@ -1059,7 +1083,9 @@ export function PositionsTable({
   return (
     <>
       <TradeTable
+        name="trade-positions"
         columns={POSITION_COLUMNS}
+        onSortReset={resetSort}
         rows={rows}
         leadingHeader={
           ticks ? (
@@ -1116,7 +1142,7 @@ export function PositionsTable({
             <InfoMark label="Where the fee totals come from">
               Added up by this app from the fills the exchange has reported, not
               a total the exchange states itself. A practice position&rsquo;s
-              figure is the engine&rsquo;s own. A dash means nothing has been
+              figure is the engine&rsquo;s own. None means nothing has been
               reported yet, which is not the same as nothing charged.
             </InfoMark>
           ) : key === "slippage" ? (
@@ -1173,7 +1199,12 @@ export function OpenOrdersTable({
   onSelectMarket,
   onCancel,
   onResume,
+  onRightClick,
+  ticks = null,
 }: {
+  onRightClick?: (order: TradeOrder, x: number, y: number) => void
+  /** Mass select, while it is on. */
+  ticks?: RowTicks | null
   orders: readonly TradeOrder[]
   markets: ReadonlyMap<string, MarketRow>
   walletName: (walletId: string) => string
@@ -1199,7 +1230,7 @@ export function OpenOrdersTable({
    */
   onResume: (order: TradeOrder) => Promise<boolean>
 }) {
-  const { sort, direction, toggleSort } = useRememberedTableSort<OrderColumn>(
+  const { sort, direction, toggleSort, resetSort } = useRememberedTableSort<OrderColumn>(
     "open-orders",
     ORDER_SORTS,
     "price",
@@ -1243,10 +1274,22 @@ export function OpenOrdersTable({
 
   return (
     <TradeTable
+      name="trade-open-orders"
       columns={ORDER_COLUMNS}
+      onSortReset={resetSort}
       rows={rows}
+      leadingHeader={
+        ticks ? (
+          <Checkbox
+            checked={ticks.state(rows.map((order) => order.id))}
+            onCheckedChange={() => ticks.toggleVisible(rows.map((order) => order.id))}
+            aria-label="Select every open order"
+          />
+        ) : undefined
+      }
       footer={settled && !failed && rows.length > 0 ? (
         <TotalsFooter columns={ORDER_COLUMNS}
+          lead={Boolean(ticks)}
           practiceIncluded={includesPractice(rows, realWallets)}
           totals={{ value: sumMoney(rows.map((order) => order.px * order.sz)) }}
         />
@@ -1261,17 +1304,28 @@ export function OpenOrdersTable({
       direction={direction}
       onSort={toggleSort}
       renderRow={(order) => (
-        <TableRow
+        <TradeRow
           key={order.id}
-          // The whole row charts its market, same as a position's row — one
+          // The whole row charts its market, same as a position's row: one
           // action the width of the panel. Cancel keeps its own click.
-          rowAction={() => onSelectMarket(order.marketKey)}
-          className="border-t hover:bg-muted/40"
+          action={() => (ticks ? ticks.toggle(order.id) : onSelectMarket(order.marketKey))}
+          ticked={ticks?.ticked.has(order.id)}
+          onRightClick={onRightClick ? (x, y) => onRightClick(order, x, y) : undefined}
         >
+          {ticks ? (
+            <td data-column="select" className="w-8 px-2.5 py-2">
+              <Checkbox
+                checked={ticks.ticked.has(order.id)}
+                onCheckedChange={() => ticks.toggle(order.id)}
+                aria-label={`Select the ${marketSymbol(order.marketKey)} order`}
+              />
+            </td>
+          ) : null}
+          <TradeCells>
           <MarketCell
             marketKey={order.marketKey}
             market={markets.get(order.marketKey) ?? null}
-            onSelect={() => onSelectMarket(order.marketKey)}
+            onSelect={() => (ticks ? ticks.toggle(order.id) : onSelectMarket(order.marketKey))}
             badge={
               <>
                 {order.reduceOnly ? <TradeBadge>Reduce only</TradeBadge> : null}
@@ -1300,14 +1354,15 @@ export function OpenOrdersTable({
           <Cell>{formatUsd(order.px * order.sz)}</Cell>
           <Cell className="text-muted-foreground">
             {/* A real order rides the account's leverage setting, which is
-                  not the order's to say — a dash beats a made-up number. */}
-            {order.live ? "-" : `${order.leverage}×`}
+                  not the order's to say, so it says None over a made-up number. */}
+            {order.live ? <NoneYet /> : `${order.leverage}×`}
           </Cell>
+          </TradeCells>
           {/* Named so a click on a DISABLED cancel — whose button lets the
                 click fall through — does not read as a click on the row. */}
           <td
             data-column="actions"
-            className="px-3 py-2 text-left whitespace-nowrap"
+            className="px-2.5 py-2 text-left whitespace-nowrap"
           >
             <span className="flex items-center gap-0.5">
               {order.paused ? (
@@ -1330,7 +1385,7 @@ export function OpenOrdersTable({
               </Tooltip>
             </span>
           </td>
-        </TableRow>
+        </TradeRow>
       )}
     />
   )
@@ -1394,8 +1449,8 @@ function historyValue(history: UnmatchedTradeHistory): number | null {
   return position.entryPx * Math.abs(position.szi)
 }
 
-function UsdOrDash({ value }: { value: number | null }) {
-  return value === null ? <>-</> : <>{formatUsd(value)}</>
+function UsdOrNone({ value }: { value: number | null }) {
+  return value === null ? <NoneYet /> : <>{formatUsd(value)}</>
 }
 
 /**
@@ -1486,7 +1541,9 @@ export function TradesTable({
   tickAllState?: (ids: string[]) => boolean | "indeterminate"
 }) {
   const hiddenPnl = useHiddenPnlClass()
-  const { sort, direction, toggleSort } = useTableSort<TradeColumn>(
+  const { sort, direction, toggleSort, resetSort } = useRememberedTableSort<TradeColumn>(
+    "journal",
+    TRADE_SORTS,
     "ended",
     "desc",
     (column) =>
@@ -1588,18 +1645,12 @@ export function TradesTable({
   React.useEffect(() => {
     onRows?.(openableIds ? openableIds.split(" ") : [])
   }, [openableIds, onRows])
-  const contextMenu =
-    (row: JournalOpenRow) => (event: React.MouseEvent) => {
-      if (!onRightClick) return
-      const selected = window.getSelection()
-      if (selected && !selected.isCollapsed) return
-      event.preventDefault()
-      onRightClick(row, event.clientX, event.clientY)
-    }
 
   return (
     <TradeTable
+      name="trade-journal"
       columns={TRADE_COLUMNS}
+      onSortReset={resetSort}
       rows={rows}
       loading={!settled}
       failed={failed}
@@ -1617,29 +1668,30 @@ export function TradesTable({
           <Checkbox
             checked={tickAllState?.(listedIds) ?? false}
             onCheckedChange={() => onTickVisible?.(listedIds)}
-            aria-label="Select every removable Journal row"
+            aria-label="Select every Journal row that can be deleted"
           />
         ) : undefined
       }
       renderRow={(row) =>
         row.kind === "finished" ? (
-          <TableRow
+          <TradeRow
             key={row.id}
-            rowAction={
+            action={
               selectShown
                 ? () => onTickTrade?.(row.id)
                 : onOpenRow
                   ? () => onOpenRow({ kind: "finished", trade: row.trade })
                   : undefined
             }
-            onContextMenu={contextMenu({ kind: "finished", trade: row.trade })}
-            data-state={row.id === openId ? "selected" : undefined}
-            className="border-t"
+            onRightClick={
+              onRightClick ? (x, y) => onRightClick({ kind: "finished", trade: row.trade }, x, y) : undefined
+            }
+            open={row.id === openId}
           >
             {/* Marked as the select column so ticking a row never also fires
                 the row action and opens the trade. */}
             {selectShown ? (
-              <td data-column="select" className="w-8 px-3 py-2">
+              <td data-column="select" className="w-8 px-2.5 py-2">
                 <Checkbox
                   checked={ticked?.has(row.id) ?? false}
                   onCheckedChange={() => onTickTrade?.(row.id)}
@@ -1647,6 +1699,7 @@ export function TradesTable({
                 />
               </td>
             ) : null}
+            <TradeCells>
             <MarketCell
               marketKey={row.trade.marketKey}
               market={markets.get(row.trade.marketKey) ?? null}
@@ -1716,25 +1769,26 @@ export function TradesTable({
                 </span>
               ) : null}
             </Cell>
+            </TradeCells>
             {/* Marked as the actions column so a press on the bin — or on the
                 blank around a greyed-out one — never also fires the row and
                 draws the trade you were trying to be rid of. */}
             <td
               data-column="actions"
-              className="px-3 py-2 text-left whitespace-nowrap"
+              className="px-2.5 py-2 text-left whitespace-nowrap"
             >
               <Button
                 type="button"
                 size="icon-sm"
                 variant="ghost"
                 disabled={busy}
-                aria-label={`Remove the ${marketSymbol(row.trade.marketKey)} trade from the Journal`}
+                aria-label={`Delete the ${marketSymbol(row.trade.marketKey)} trade from the Journal`}
                 onClick={() => onRemove?.(row.trade)}
               >
                 <Trash2Icon className="size-4" />
               </Button>
             </td>
-          </TableRow>
+          </TradeRow>
         ) : row.kind === "copyNote" ? (
           <CopyNoteRow
             key={row.id}
@@ -1747,9 +1801,9 @@ export function TradesTable({
             onRemove={onRemoveCopyNote}
           />
         ) : (
-          <TableRow
+          <TradeRow
             key={row.id}
-            rowAction={
+            action={
               selectShown
                 ? row.history.open
                   ? undefined
@@ -1758,24 +1812,26 @@ export function TradesTable({
                   ? () => onOpenRow({ kind: "unmatched", history: row.history })
                   : undefined
             }
-            onContextMenu={contextMenu({ kind: "unmatched", history: row.history })}
-            data-state={row.id === openId ? "selected" : undefined}
-            className="border-t"
+            onRightClick={
+              onRightClick ? (x, y) => onRightClick({ kind: "unmatched", history: row.history }, x, y) : undefined
+            }
+            open={row.id === openId}
           >
             {selectShown ? (
-              <td data-column="select" className="w-8 px-3 py-2">
+              <td data-column="select" className="w-8 px-2.5 py-2">
                 <Checkbox
                   checked={row.history.open ? false : (ticked?.has(row.id) ?? false)}
                   disabled={row.history.open}
                   onCheckedChange={() => onTickTrade?.(row.id)}
                   aria-label={
                     row.history.open
-                      ? `${marketSymbol(row.history.marketKey)} is still open and cannot be removed`
+                      ? `${marketSymbol(row.history.marketKey)} is still open and cannot be deleted`
                       : `Select the incomplete ${marketSymbol(row.history.marketKey)} history`
                   }
                 />
               </td>
             ) : null}
+            <TradeCells>
             <MarketCell
               marketKey={row.history.marketKey}
               market={markets.get(row.history.marketKey) ?? null}
@@ -1805,7 +1861,7 @@ export function TradesTable({
                   {row.history.position.szi > 0 ? "Long" : "Short"}
                 </TradeBadge>
               ) : (
-                <span className="text-muted-foreground">-</span>
+                <NoneYet />
               )}
             </Cell>
             {/* When it really opened is not known; the oldest saved fill is
@@ -1814,14 +1870,14 @@ export function TradesTable({
               First saved {formatDateTime(new Date(row.history.firstAt))}
             </Cell>
             <Cell className="text-muted-foreground">
-              {row.history.open ? "Still open" : <>-</>}
+              {row.history.open ? "Still open" : <NoneYet />}
             </Cell>
             <Cell>
-              <UsdOrDash value={historyValue(row.history)} />
+              <UsdOrNone value={historyValue(row.history)} />
             </Cell>
-            <Cell>-</Cell>
+            <Cell><NoneYet /></Cell>
             {/* An incomplete history's fills are not a whole trade. */}
-            <Cell>-</Cell>
+            <Cell><NoneYet /></Cell>
             <Cell>
               <span className="inline-flex items-center gap-1.5">
                 <TradeBadge tone="alarm">
@@ -1846,9 +1902,10 @@ export function TradesTable({
                 </InfoMark>
               </span>
             </Cell>
+            </TradeCells>
             <td
               data-column="actions"
-              className="px-3 py-2 text-left whitespace-nowrap"
+              className="px-2.5 py-2 text-left whitespace-nowrap"
             >
               {row.history.open ? null : (
                 <Button
@@ -1856,14 +1913,14 @@ export function TradesTable({
                   size="icon-sm"
                   variant="ghost"
                   disabled={busy}
-                  aria-label={`Remove the incomplete ${marketSymbol(row.history.marketKey)} history from the Journal`}
+                  aria-label={`Delete the incomplete ${marketSymbol(row.history.marketKey)} history from the Journal`}
                   onClick={() => onRemove?.(row.history)}
                 >
                   <Trash2Icon className="size-4" />
                 </Button>
               )}
             </td>
-          </TableRow>
+          </TradeRow>
         )
       }
       footer={

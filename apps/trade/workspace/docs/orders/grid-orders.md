@@ -22,7 +22,7 @@ Below means a selling grid. A touch or a mix means wait.
 The step starts at 72 clean hours and EMA 200. It needs 600 closed candles,
 which is 100 days of history, before it can decide. The step also saves the
 rungs, range, wallet share, borrowing, spacing, both price-following switches,
-and an emergency stop distance. A flow grid has no End Grid line. Rungs can
+and an emergency stop distance. A flow grid has no End grid line. Rungs can
 split the money evenly or give each trade its own share. The EMA chooses
 direction. A buying range reaches down from the current price, and a selling
 range reaches up from it.
@@ -87,7 +87,7 @@ way.
 
 **Everything else is the same grid with every price comparison turned upside
 down.** The range, the levels, the recycling, the 1% clearance, the two follow
-switches, the stop, End Grid, the background program that trades when nobody is
+switches, the stop, End grid, the background program that trades when nobody is
 watching. One engine runs both.
 
 **The direction cannot be changed once the grid is placed.** The prices are
@@ -107,7 +107,7 @@ A worked example on a $10,000 account, coin at $100:
 ```
 Range $80 to $120, 12 levels, step $3.33.
 Pot 20% = $2,000, so $166 a level.
-Stop $126 (5% above the top). End Grid $76.
+Stop $126 (5% above the top). End grid $76.
 
   $126.00  STOP      buy the lot back, grid over
   $120.00  SELL $166  live   -> buys back at $116.67
@@ -131,7 +131,7 @@ buying grid keeps, read in a mirror.
 the background engine that manages every order are two programs sharing one
 database. An engine running older code does not know which way a grid runs, and
 a field it does not know is dropped when it saves the plan back — so the
-selling grid is read as a buying one, its End Grid ends up below the price, and
+selling grid is read as a buying one, its End grid ends up below the price, and
 it closes seconds after being placed. If it were holding a short, its stop
 would be written on the wrong side of it.
 
@@ -156,7 +156,7 @@ right corner or the Escape key. That is what lets the grid be shaped by hand
 before any money moves:
 
 - **The preview's edges can be dragged, and only the dragged edge moves.**
-  UPPER PRICE, LOWER PRICE, End Grid and the stop each carry a grip while
+  UPPER PRICE, LOWER PRICE, End grid and the stop each carry a grip while
   the window is open. The two range names sit on rung 1 and the deepest rung
   (see "Where the names sit" below), so dropping UPPER PRICE on a buying grid
   lands rung 1 under the hand and the range's top is worked out one step past
@@ -178,7 +178,7 @@ before any money moves:
   between rungs stays what it was and the range gets taller in dollars as it
   goes up. Every rung redraws inside the moved range. The window holds
   the result as plain prices because a moved range may sit wholly above or
-  below today's price. End Grid and the stop both come along, so the whole
+  below today's price. End grid and the stop both come along, so the whole
   picture moves together. Typing a range percent takes control back. The grip
   also works from the keyboard with the up and down arrow keys. The grip sits
   at the range's vertical middle, flush with the plot's right edge, on its own row
@@ -618,7 +618,7 @@ winning edge is the line price has just sold at, and buying it back on the
 same wobble is the CHIP case: it waits until price reaches a full rung above
 it before it may buy there again.
 
-## A grid placed under the market waits, and End Grid cannot end it
+## A grid placed under the market waits, and End grid cannot end it
 
 A buying grid is placed below today's price and buys as price falls into it.
 Until price reaches the top of its range the grid has nothing to do, and the
@@ -632,12 +632,12 @@ first pass is the opposite of what was placed. So a grid whose range sits
 below the market waits for price to come down, however long that takes, and
 the switch does nothing in the meantime.
 
-**End Grid no longer ends a grid that has never traded.** End Grid is placed
+**End grid no longer ends a grid that has never traded.** End grid is placed
 5% above TODAY'S price when the range is below it, so it sits between the
 market and nothing at all. A rally of that 5% used to reach it and finish a
 grid that had never bought a coin, written down as "takeProfit" with no fill
 and no cycle behind it. An HBAR grid went that way on 20 September 2026: it
-was placed at 13:47 with a range of $0.071434 to $0.084574 and an End Grid
+was placed at 13:47 with a range of $0.071434 to $0.084574 and an End grid
 line at $0.087657, and it was finished nineteen minutes later having done
 nothing. There is no profit to take on a grid that never bought, so it keeps
 waiting.
@@ -782,14 +782,14 @@ If the next lower price cannot fit the exchange's price step, or its buy would
 be smaller than the exchange accepts, the grid pauses before sending it. The
 Smart orders panel shows the reason and a Resume button.
 
-**End Grid is a fixed ceiling while the range follows up.** The range keeps
-moving behind price, but the End Grid line does not move with it. Reaching the
-line closes the grid. With End Grid switched off, an upward-following grid runs
+**End grid is a fixed ceiling while the range follows up.** The range keeps
+moving behind price, but the End grid line does not move with it. Reaching the
+line closes the grid. With End grid switched off, an upward-following grid runs
 until you switch following off or the stop below the range is hit.
 
-When a grid starts, End Grid is measured from today's price or the top of the
+When a grid starts, End grid is measured from today's price or the top of the
 range, whichever is higher. A range drawn below the market therefore still gets
-an End Grid above the market. Moving an untouched range applies the same rule.
+an End grid above the market. Moving an untouched range applies the same rule.
 
 **It can stop following on its own, in one case.** Levels spread the same
 dollars apart earn a smaller percentage the higher the range climbs: ten dollars
@@ -976,7 +976,7 @@ practice fill, which needs a new column.
 A grid can turn around: everything it holds is closed at market, the grid ends,
 and a grid running the OTHER way appears over the same range in the same
 motion. The range never moves. The two outer lines swap meaning: the old End
-Grid line becomes the new grid's stop, and a new End Grid sits past the fired
+grid line becomes the new grid's stop, and a new End grid sits past the fired
 stop by the same distance the old stop sat past the range. Both new lines drag
 afterwards, like any grid's.
 
@@ -1014,9 +1014,9 @@ A reversal can be refused, and a refusal is never silent: the sentence lands in
 the bell and on the closed grid. The reasons are the ones every grid placement
 already checks — the step too thin to clear the fee, a level too small for the
 market, the new stop past the price the exchange would close the short out at,
-price already past where the new End Grid would sit — plus three of the
-reversal's own: no End Grid line to make the stop from, a stop sitting exactly
-on the range, and an End Grid more than 50% past the range. A grid paired with
+price already past where the new End grid would sit — plus three of the
+reversal's own: no End grid line to make the stop from, a stop sitting exactly
+on the range, and an End grid more than 50% past the range. A grid paired with
 a DCA ladder never reverses; the selling grid would fight the ladder.
 
 The new grid's badge tooltip says it continues a reversed grid. The greyed-out
@@ -1024,23 +1024,23 @@ reverse icon says why it is greyed, on hover.
 
 ## Ending the grid
 
-On a selling grid End Grid sits **below** the range instead of above it, and
+On a selling grid End grid sits **below** the range instead of above it, and
 the same sentences hold with up and down swapped.
 
 The line above the range used to be called Take profit, which was wrong. It
 takes no profit. By the time price is up there every level has already sold and
 the grid holds nothing, so reaching that line sells nothing at all. What it does
-is close the grid and stop it watching. It is called **End Grid**, and the chart
+is close the grid and stop it watching. It is called **End grid**, and the chart
 line reads **END GRID** in orange. Orange because it is neither a buy nor a
 sell and neither a win nor a loss, and it must never be read as a rung. Tyler
 asked for the colour on 3 Sep 2026.
 
-End Grid sits one gap past the range: the gap between rungs is its distance,
+End grid sits one gap past the range: the gap between rungs is its distance,
 and the placement window has no separate percent for it (Tyler, 3 Sep 2026).
 The stop sits one gap past the other end for the same reason.
-End Grid starts above both today's price and the range, then stays fixed when
+End grid starts above both today's price and the range, then stays fixed when
 the range follows price up. The range can keep walking up underneath it, but the
-range never moves above the line. The first price at or above End Grid closes
+range never moves above the line. The first price at or above End grid closes
 the grid before the range can move again.
 
 The one time it genuinely sells is a jump: if price leaps from inside the range
@@ -1077,10 +1077,10 @@ practice book settles its own fills and cannot be behind.
 The gear on the grid's badge, at the middle of the range, opens Grid settings to the left of the gear,
 vertically centred on it. The settings use the same draggable chart window,
 folding option cards and fixed bottom button as the right-click Grid order
-form. It can change Levels, Share of account, Leverage, End Grid, following
+form. It can change Levels, Share of account, Leverage, End grid, following
 and the stop. The first thing inside is the Slices card, with no description
 above it. Clicking outside or pressing Escape closes it.
-End Grid can be switched on or off, and its percentage is measured above
+End grid can be switched on or off, and its percentage is measured above
 today's price or the top of the range just like placement.
 
 **Gap between rungs % can change on a running grid** (Tyler, 6 Oct 2026). It
@@ -1115,7 +1115,7 @@ finished, so nothing was changed."
 **The Stop loss card has its own on/off box** (Tyler, 22 Sep 2026). Ticked,
 which is how the window opens on a first visit, the grid is placed with a stop.
 Unticked, the card folds shut and the grid is placed with no stop at all: it
-then ends only at End Grid, or when somebody ends it by hand. A stop set by
+then ends only at End grid, or when somebody ends it by hand. A stop set by
 hand on the position later becomes the grid's stop, at the price it was set.
 See `position-protection.md`. The box also
 drops a drawing-alert stop when it is switched off, because a line alert is a
@@ -1320,7 +1320,7 @@ rung's money chip. The grid no longer hands that layer anything to avoid. The po
 like the grid's bars beside it.
 
 **Two named lines on one price share one row.** A stop 0% under the bottom
-sits on the bottom rung's own price, and an End Grid 0% over the top sits on
+sits on the bottom rung's own price, and an End grid 0% over the top sits on
 the top of the range. Drawn as two lines, the second bar landed on top of the
 first and hid half of it. Now the way out's bar is drawn on the rung's row
 instead, to the left of the rung's furniture, still in its own colour and
@@ -1328,7 +1328,7 @@ still draggable: "SL $0.00 · × · $140 · LOWER PRICE". The
 stop's own line is still drawn underneath. Anything more than a label's height
 apart keeps its own bar.
 
-## Green grid, red grid, orange End Grid
+## Green grid, red grid, orange End grid
 
 Everything a grid owns on the chart wears its direction. A buying grid's
 range band, its UPPER PRICE and LOWER PRICE lines and its badge are green. A
@@ -1344,7 +1344,7 @@ position's blue Entry pill at a glance.
 Each card on the window prints its answer on the right of its own title, so a
 folded window still reads as a summary of what will be placed: Range shows the
 depth ("−4.76% / +5%", or "−10%" when the grid hangs under a click), while Stop loss and
-End Grid show their percentages. A dash means that card's numbers do not make
+End grid show their percentages. A dash means that card's numbers do not make
 sense yet.
 
 ## What is remembered between grids
@@ -1501,24 +1501,24 @@ No database migration is needed. The saved grid already accepts an empty stop.
 The web and engine code need the normal release before production has the new
 removal action. Local implementation does not deploy that release.
 
-## Removing the End Grid line
+## Removing the End grid line
 
 The END GRID bar has an × beside its name, the same button the SL bar has
-(Tyler, 13 Sep 2026). Pressing it switches End Grid off and leaves the grid
+(Tyler, 13 Sep 2026). Pressing it switches End grid off and leaves the grid
 running: the range keeps trading, the stop stays where it is, and nothing is
 bought or sold. The line simply leaves the chart, and the grid then ends only
 at its stop, from the grid window, or by hand.
 
-An upward-following grid with End Grid switched off runs until following is
-switched off or the stop is hit. That rule is in "End Grid is a fixed ceiling
+An upward-following grid with End grid switched off runs until following is
+switched off or the stop is hit. That rule is in "End grid is a fixed ceiling
 while the range follows up" above, and the × is now a second way to reach it.
 
-The × is the same action as clearing End Grid in the grid window, so a refusal
+The × is the same action as clearing End grid in the grid window, so a refusal
 reads the same way: the button stays disabled while the save is in flight, and
 a refused save keeps the line and shows the existing error toast. Grid settings
-put End Grid back.
+put End grid back.
 
-When End Grid and a range edge land on one price, the END GRID bar is drawn on
+When End grid and a range edge land on one price, the END GRID bar is drawn on
 that edge's row and carries its × there. A paint tool in hand takes the pointer,
 so neither the grip nor the × answers while a tool is held.
 

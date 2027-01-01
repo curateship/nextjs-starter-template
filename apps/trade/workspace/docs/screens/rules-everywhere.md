@@ -73,7 +73,7 @@
   "Fees beside profit" in `reading-the-figures.md`. The warning is all
   in front of the press; nothing is said afterwards, real or pretend — see
   "Orders on the chart".
-  Active Trades is the exception: its real rows carry no repeated chip, while
+  Active trades is the exception: its real rows carry no repeated chip, while
   Practice and Testnet rows still name the pretend account type.
 
 The wallet details window on each exchange dashboard shows settled trade

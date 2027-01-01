@@ -162,13 +162,13 @@ function PhoneSettingsPanel() {
 
       <CollapsibleSettingsCard
         storageId="promo-phones-pictures"
-        title="How long pictures are kept"
+        title="How long images are kept"
         description="The screenshots phones send back with their checks and jobs."
         contentClassName="grid gap-4"
       >
         <NumberField
           id="promo-phones-screenshot-days"
-          label="Days pictures are kept"
+          label="Days images are kept"
           value={values.screenshotDays}
           min={SCREENSHOT_DAYS_RANGE.min}
           max={SCREENSHOT_DAYS_RANGE.max}
@@ -177,8 +177,8 @@ function PhoneSettingsPanel() {
           onCommit={() => void save(values)}
         />
         <p className="text-sm text-muted-foreground">
-          Every step of every action keeps a small picture. Older ones are deleted once a day; a
-          failed action keeps its pictures until you clear them on the phone&apos;s Actions tab.
+          Every step of every action keeps a small image. Older ones are deleted once a day; a
+          failed action keeps its images until you clear them on the phone&apos;s History tab.
         </p>
       </CollapsibleSettingsCard>
 
@@ -267,7 +267,7 @@ function PhoneSettingsPanel() {
         <p className="text-sm text-muted-foreground">
           Once a day the rack walks each action on each test phone up to the last button, Post or
           Send, and never presses it, then looks in the Play Store or the App Store for app updates.
-          A step it cannot find stops jobs that need that action on that kind of phone until it
+          A step it can't find stops jobs that need that action on that kind of phone until it
           passes again, and leaves the other kind running. New app versions go onto these phones
           first.
         </p>

@@ -637,7 +637,7 @@ const LIVE_SENTENCES: Record<string, string> = {
   LIVE_NETWORK_MISMATCH:
     "This wallet and this chart are on different networks. A test-network wallet cannot trade a real-money market, or the reverse.",
   LIVE_MAINNET_OFF:
-    "Real-money trading is switched off on this server. Turn it on in Settings before placing a live order.",
+    "Real-money trading is switched off on this server. Turn it on in Trade's left ⋮, Trading engine, before placing a live order.",
   LIVE_NO_PRICE:
     "The exchange would not give a price for that market, so nothing was sent.",
   LIVE_UNLISTED: "The exchange does not list that market for orders.",

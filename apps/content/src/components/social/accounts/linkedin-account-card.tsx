@@ -6,6 +6,7 @@ import {
   UserRoundIcon,
 } from "lucide-react"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,6 @@ import { Switch } from "@/components/ui/switch"
 import { actOnLinkedinAccount, getLinkedinErrorMessage, loadLinkedinReadings, setLinkedinAccount, type LinkedinReadingView } from "@/lib/api/social/linkedin"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
 import { LINKEDIN_SEEN_WORDS } from "@/lib/social/linkedin/options"
-import { postedDateText } from "@/lib/social/wording"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 const chartConfig: ChartConfig = {
@@ -161,7 +161,7 @@ export function LinkedinAccountCard({ account, onChanged }: { account: RedditAcc
           <Hint label={SEEN_HINT}>
             <span className={seen === "hidden" ? "text-amber-700 dark:text-amber-400" : undefined}>{seen ? LINKEDIN_SEEN_WORDS[seen] : "Comments not looked at yet"}</span>
           </Hint>
-          {account.linkedin.seenAt ? <span className="text-muted-foreground">looked {postedDateText(new Date(account.linkedin.seenAt)).toLowerCase()}</span> : null}
+          {account.linkedin.seenAt ? <span className="text-muted-foreground">looked {editedWhen(account.linkedin.seenAt)}</span> : null}
           <span className="flex-1" />
           <Hint label="Look now whether a stranger sees its latest comments under their posts">
             <Button

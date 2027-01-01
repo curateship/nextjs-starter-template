@@ -193,7 +193,7 @@ describe.skipIf(!hasFfmpeg)("reading the day a file was filmed", () => {
     expect(await dayOf(ids.missing)).toEqual({ on: null, at: null })
   })
 
-  it("leaves a file for the next tick when the bucket cannot be reached", async () => {
+  it("leaves a file for the next tick when the bucket can't be reached", async () => {
     const video = makeWith(["-f", "lavfi", "-i", "testsrc=d=1:s=160x120", "-c:v", "libx264", "-preset", "ultrafast"], "later.mp4")
     const id = await insertFile("later.mp4", "video/mp4", "video", video)
     // Nothing listens on port 9 of this machine, so the connection is refused.

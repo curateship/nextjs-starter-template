@@ -47,18 +47,16 @@ Decided without asking, because his earlier rules already settle them:
 
 ## Where an email comes from
 
-- **Typed in the add-account window.** The Email box offers the saved emails
+- **Typed in the New account form.** The Email box offers the saved emails
   that match what is typed, each with what it would mean for an account of
   that network: "banned on Reddit once", "Young", "Linked to a banned email",
   "Domain has a Reddit ban", "Mailbox disabled". One that would be refused is
   listed greyed, with the reason in red under the box. A new address makes
   its email when the account is added.
-- **Typed in the account's ⋮.** The Email row on the account's right panel
-  (Projects dashboard → Accounts) saves itself. An empty box takes the
-  account off its email. What the new email warns about shows in amber
-  under the Account group, by the Email row. Since 1 Dec 2026 nothing on the
-  account opens the email in Anti Detect: Last read's Email line did, and it
-  went when Last read moved into the ⋮, where General's Email row says it.
+- **Typed on the account.** The Email line on the account's Sign-in card (Projects
+  dashboard → Accounts) saves itself. An empty box takes the account off its
+  email. What the new email warns about turns the dot after the account's name
+  orange.
 - **New email** in the Emails header, with two choices. **Type an address**
   takes an address alone, for an email with no account yet. **Make an email**
   opens the provider's sign-up page in a browser profile. See
@@ -157,7 +155,7 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
 - **Filter:** Which (Banned on an app, No bans, Free, Mailbox disabled,
   Young), Network, Folder, Label and Tag. They live in the address, and the
   Bans and Emails filters share `app` for the network.
-- **Mass select:** ticked emails move to a folder, take a label or a tag, or
+- **Select:** ticked emails move to a folder, take a label or a tag, or
   are deleted, each one request.
 - **The ⋮:** Folders and labels, the emails' own, apart from the profiles'.
 - **Projects block:** a project picked shows only the emails its accounts
@@ -167,11 +165,10 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
 
 ## An email on the right
 
-- **Header:** the address, how many accounts and the country it was made in,
-  and the ⋮. The ⋮'s General tab: Address; Recovery email and Recovery
-  phone; Password and Authenticator (each "Stored" or "Saved" once kept, and
-  emptied after a save); Folder, Label and Tags; Remove the password or the
-  authenticator, each asking first because it cannot be undone; Mark as disabled or Mark as working; Delete in red.
+- **The dot after the address** has its status's colour, and turns orange with each warning
+  (what "What to watch" listed until 1 Jan 2027).
+- **Details:** Address, Banned on, Not counted (bans recorded and not counted), Folder,
+  Label, Tags and Added. Each line that can change saves itself.
 - **Accounts:** every account on it, banned and retired ones too, because a
   retired account leaves every other list. Each shows its network, its
   handle, its project, Important where it is, why it was retired or stopped,
@@ -182,8 +179,8 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   project and why it stopped sit under it at full width: beside "Banned" the
   name read "u/sample_b..." (polish batch 11). Each opens the account on the
   Projects dashboard.
-- **What to watch:** Banned on, how many bans were recorded and not counted,
-  when it was added, where it was made, then every warning in amber.
+- **Recovery:** its recovery Email and Phone. **Where it was made:** the profile and the
+  proxy.
 - **Sign-in:** the password behind the eye, with Copy once it shows; the
   authenticator's current code with Copy and its seconds counting down (read
   again when it runs out); and what the inbox reader reads there.
@@ -194,10 +191,10 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   goes out through. A place two accounts share is drawn once. Banned is red.
   A press opens it larger.
 - **History:** newest first.
-- **Footer:** how many of its accounts are in use ("1 in use", or "Not in
-  use"), and **Its bans**, the Bans list filtered to this email. The ban is
-  said once, in What to watch's Banned on; the foot said "Banned on Reddit
-  once" in red as well until polish batch 17.
+- **Footer:** Show inbox, Open mailbox and **Its bans**, the Bans list filtered to this
+  email, and a ⋮ with the rest: Change password, Set recovery, Remove the password or the
+  authenticator (each asks first, since it cannot be undone), Mark as disabled or as
+  working, and Delete.
 
 ## The ban keeps the email
 
@@ -218,7 +215,7 @@ reading. Locked and "confirm it's you" are recorded and not counted.
 - **A banned email is refused for that app.** After one counted ban of an app
   on an email, the email takes no new account of that app: "This email was
   used by a banned Reddit account. Use another email for Reddit." It stays
-  open to other apps. Refused on the server from the add-account window and
+  open to other apps. Refused on the server from the New account form and
   the Email row. An account already on the email keeps it.
 - **The browser's read is never refused.** An account whose email the
   browser read and that email lost an account of its app reads At risk:

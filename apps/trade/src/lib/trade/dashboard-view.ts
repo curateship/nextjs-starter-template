@@ -23,7 +23,7 @@ import { resolveTradeNetwork } from "@/lib/trade/trade-network"
  * - `?network=testnet` opens an exchange's practice network, on one that has
  *   one, the same door `resolveTradeNetwork` describes.
  * - A bare `/trade` opens on the row picked last, saved on the account, and
- *   on Overview the first time ("Last one you had").
+ *   on the Protocols block's first one the first time ("Last one you had").
  */
 
 /** Overview, the widgets, as the address names it. */

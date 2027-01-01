@@ -8,10 +8,11 @@ import { tradeMarketsSettingsSchema } from "@/lib/recipes/trade-markets"
 import { trimMarketsToFit } from "@/lib/recipes/trade-markets"
 import { tradeSignalsSettingsSchema } from "@/lib/recipes/trade-signals"
 import { tradeGridSettingsSchema } from "@/lib/recipes/trade-grid"
-import type {
-  FlowStopOutcome,
-  TradeFlowRunSpec,
-  TradeFlowStrategy,
+import {
+  STOPPED_BY_HAND,
+  type FlowStopOutcome,
+  type TradeFlowRunSpec,
+  type TradeFlowStrategy,
 } from "@/lib/trade/flow-run"
 import {
   flowHoldJustBegan,
@@ -426,7 +427,7 @@ export async function stopFlowRun(
   if (!row) return null
   const wasRunning = row.status === "running"
   const stoppedReason = input.byHand
-    ? (input.reason ?? "Switched off by hand.")
+    ? (input.reason ?? STOPPED_BY_HAND)
     : (input.reason ?? null)
 
   // Placement and Stop take this lock in the same order. A placement already
@@ -613,7 +614,7 @@ async function finishStoppingFlow(
       )
     )
     .returning({ id: tradeFlowRuns.id })
-  if (stopped.length === 0 || run.stoppedReason === "Switched off by hand.")
+  if (stopped.length === 0 || run.stoppedReason === STOPPED_BY_HAND)
     return
   await tellFlowOwner(
     run.userId,

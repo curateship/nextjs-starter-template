@@ -77,7 +77,7 @@ describe("fix a word you said wrong", () => {
     expect(moved.startMs).toBe(7_300)
   })
 
-  it("refuses a picture, and new words far longer than the old", () => {
+  it("refuses an image, and new words far longer than the old", () => {
     expect(fix({ clipId: "cap" })).toEqual({ refusal: FIX_WORD_NOT_SOUND_MESSAGE })
     expect(fix({ words: { ...words, durationMs: 5_000 } })).toEqual({ refusal: FIX_WORD_TOO_LONG_MESSAGE })
   })

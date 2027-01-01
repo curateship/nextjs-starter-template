@@ -43,7 +43,7 @@ export const BLUR_NOT_FOUND_MESSAGE =
   "That blur isn't saved yet. Wait a moment and try again."
 export const BLUR_NOTHING_UNDER_MESSAGE =
   "There's nothing under the blur to follow."
-export const BLUR_FOLLOW_FAILED_MESSAGE = "Couldn't follow it this time"
+export const BLUR_FOLLOW_FAILED_MESSAGE = "Could not follow it this time"
 
 type BlurClip = {
   kind?: string

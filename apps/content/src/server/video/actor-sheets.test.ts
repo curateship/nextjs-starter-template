@@ -141,7 +141,7 @@ function newActor() {
 }
 
 describe("the migration", () => {
-  it("gives every actor already saved a one-picture sheet of its main picture, once", async () => {
+  it("gives every actor already saved a one-image sheet of its main picture, once", async () => {
     const imageMediaId = await insertPicture()
     const at = now()
     const actorId = uuid()
@@ -176,7 +176,7 @@ describe("the migration", () => {
 })
 
 describe("an actor's character sheet", () => {
-  it("starts with the picture the actor was made from, marked main", async () => {
+  it("starts with the image the actor was made from, marked main", async () => {
     const actor = await newActor()
     expect(actor.sheet).toEqual([
       expect.objectContaining({ media_id: actor.image_media_id, main: true, label: null }),
@@ -236,7 +236,7 @@ describe("an actor's character sheet", () => {
     expect(after.sheet.map((picture) => picture.media_id)).toEqual([side])
   })
 
-  it("never lets another person change a sheet picture", async () => {
+  it("never lets another person change a sheet image", async () => {
     const actor = await newActor()
     const stranger = await insertUser(database)
     const picture = actor.sheet[0].id
@@ -274,7 +274,7 @@ describe("an actor's character sheet", () => {
 })
 
 describe("what removing and deleting keeps", () => {
-  it("keeps the file in Media when a picture comes off the sheet or the actor is deleted", async () => {
+  it("keeps the file in Media when an image comes off the sheet or the actor is deleted", async () => {
     const actor = await newActor()
     const side = await insertPicture()
     const withSide = await addSheetPicture(user.id, actor.id, { mediaId: side })
@@ -286,7 +286,7 @@ describe("what removing and deleting keeps", () => {
     expect(await getMedia(actor.image_media_id)).toBeDefined()
   })
 
-  it("takes a file deleted from Media off the sheet, but the main picture cannot be deleted", async () => {
+  it("takes a file deleted from Media off the sheet, but the main picture can't be deleted", async () => {
     const actor = await newActor()
     const side = await insertPicture()
     await addSheetPicture(user.id, actor.id, { mediaId: side })
@@ -303,7 +303,7 @@ describe("what removing and deleting keeps", () => {
     ).rejects.toThrow()
   })
 
-  it("counts a sheet picture as in use, so clearing out a project keeps it", async () => {
+  it("counts a sheet image as in use, so clearing out a project keeps it", async () => {
     const actor = await newActor()
     const side = await insertPicture()
     await addSheetPicture(user.id, actor.id, { mediaId: side })
@@ -343,7 +343,7 @@ describe("first frames from the sheet", () => {
     expect(firstFrames[0].made_from).toEqual(["main picture"])
   })
 
-  it("sends the picked pictures main first on one board, and records them on the frame", async () => {
+  it("sends the picked images main first on one board, and records them on the frame", async () => {
     const { actor, side, sheet, project } = await setup()
     const sidePicture = sheet.find((picture) => picture.media_id === side)!
     const { firstFrames } = await createFirstFrames(user.id, {
@@ -373,7 +373,7 @@ describe("first frames from the sheet", () => {
     ])
   })
 
-  it("sends all three angles on one board even with a look picture, which goes last", async () => {
+  it("sends all three angles on one board even with a look image, which goes last", async () => {
     const { actor, sheet, project } = await setup()
     const lookPicture = await insertPicture()
     await database
@@ -393,7 +393,7 @@ describe("first frames from the sheet", () => {
     expect(requests[0].references[1].id).toBe(lookPicture)
   })
 
-  it("refuses a fifth picture on the board before anything is paid for", async () => {
+  it("refuses a fifth image on the board before anything is paid for", async () => {
     const { actor, project } = await setup()
     for (const label of ["Back", "Smiling"]) {
       await addSheetPicture(user.id, actor.id, { mediaId: await insertPicture(), label })
@@ -413,7 +413,7 @@ describe("first frames from the sheet", () => {
     expect(await database.select().from(videoFirstFrames)).toEqual([])
   })
 
-  it("refuses a picture from another actor's sheet", async () => {
+  it("refuses an image from another actor's sheet", async () => {
     const { actor, project } = await setup()
     const other = await newActor()
     await expect(
@@ -429,7 +429,7 @@ describe("first frames from the sheet", () => {
 })
 
 describe("naming what a frame was made from", () => {
-  it("uses labels, then main or unlabelled, and says when a picture was removed", () => {
+  it("uses labels, then main or unlabelled, and says when an image was removed", () => {
     expect(
       describeActorPictures(
         ["main", "side", "plain", "gone"],

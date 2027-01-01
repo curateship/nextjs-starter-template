@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon, LayersIcon, MegaphoneIcon, ShapesIcon, UsersIcon, WorkflowIcon } from "lucide-react"
+import { ArrowLeftIcon, ClapperboardIcon, MegaphoneIcon, ShapesIcon, UsersIcon, WorkflowIcon } from "lucide-react"
 
 import { IconChoiceMenu, type ChoiceIcon } from "@/components/content-app/content-kind-menu"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
@@ -25,8 +25,8 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * tabs"; Assets the same day: "put the assets tab here"; Flow after it:
  * "merge flow to projects").
  *
- * The tab's own choice is a dropdown on the right, first after the search
- * icon (`ProjectSubChoice`): Promote's network with its Posts or Commenting
+ * The tab's own choice is a dropdown on the right, after Filter
+ * (`ProjectSubChoice`): Promote's network with its Posts or Commenting
  * ("Reddit · Commenting"). Content has none: its one dropdown is in its
  * lists' own headers (`content-kind-menu.tsx`).
  *
@@ -70,9 +70,7 @@ export type ProjectTopValue = {
 export type ProjectMenuMore = {
   extraTabs?: MySettingsTab[]
   actions?: { title: string; items: { label: string; icon: React.ReactNode; onClick: () => void }[] }
-  /** The list's Select, first of General's actions ("Move all the mass select button to here"). */
-  select?: ListSelect
-  /** The network's Jobs window, with how many run or wait, after Select (Tyler, 27 Nov 2026: "Move jobs button here"). */
+  /** The network's Jobs window, with how many run or wait, first of General's actions (Tyler, 27 Nov 2026: "Move jobs button here"). */
   jobs?: { waiting: number; onOpen: () => void } | null
 }
 
@@ -90,7 +88,7 @@ const TAB_LABELS: Record<ProjectTab, string> = {
 
 /** Each tab's icon, which its dropdown shows alone on a phone, where its word read "C…" (Polish/07 Part 14). */
 const TAB_ICONS: Record<ProjectTab, ChoiceIcon> = {
-  content: LayersIcon,
+  content: ClapperboardIcon,
   promote: MegaphoneIcon,
   accounts: UsersIcon,
   assets: ShapesIcon,
@@ -188,7 +186,7 @@ function TabsOrDropdown({
       {/* Gives way like the header's other dropdowns, down to the tab's icon alone in a header under 768px:
           kept whole on a phone it was drawn 19px over the search button (polish batch 15), and cut it read
           "C…" (Polish/07 Part 14). */}
-      <span ref={menuRef} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : "flex min-w-0 shrink"}>
+      <span ref={menuRef} data-project-tab-menu={showTabs ? undefined : "alone"} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : "flex min-w-0 shrink"}>
         <IconChoiceMenu label="Which part of the project" value={value} onPick={onTab} choices={choices} />
       </span>
     </>
@@ -245,10 +243,8 @@ export const SHRINKING_MENU =
   "flex min-w-14 shrink @3xl:min-w-24 [&_button]:max-w-none [&_button]:min-w-0 [&_button]:shrink [&_button]:overflow-hidden [&_button>span:first-child]:min-w-0"
 
 /**
- * The tab's own dropdown, the first thing after the search icon on the right
- * of every list's header (`list-header.tsx`; Tyler, 27 Nov 2026, of "All items
- * 0 ⌄ Every kind ⌄": "This should be on the right side after search icon (same
- * goes for other tabs too)"). Nothing outside a project's page, or on a tab
+ * The tab's own dropdown, after Filter in every list's header
+ * (`list-header.tsx`). Nothing outside a project's page, or on a tab
  * with no choice of its own.
  */
 export function ProjectSubChoice() {
@@ -266,16 +262,6 @@ export function ProjectSubChoice() {
   )
 }
 
-/** Whether this is a project's page, where Select goes into the project's ⋮. */
-export function useInProject() {
-  return React.useContext(ProjectTopContext) !== null
-}
-
-/** The list's Select, handed from its header to the project's ⋮ in the same header. */
-type ListSelect = { on: boolean; onToggle: () => void } | null
-const ListSelectContext = React.createContext<ListSelect>(null)
-export const ListSelectProvider = ListSelectContext.Provider
-
 /**
  * The project's ⋮, last in the middle's one header. Research hands it its own
  * settings as two more tabs, so there is one ⋮ (Tyler, 27 Nov 2026: "should
@@ -283,9 +269,7 @@ export const ListSelectProvider = ListSelectContext.Provider
  */
 export function ProjectMenuButton(more: ProjectMenuMore) {
   const top = React.useContext(ProjectTopContext)
-  // The Select of the list whose header this ⋮ ends (`ListHeader`), unless one is handed in.
-  const select = React.useContext(ListSelectContext)
-  return top ? <>{top.menu({ select, ...more })}</> : null
+  return top ? <>{top.menu(more)}</> : null
 }
 
 /** The arrow back to the Projects list, with this project's row open (Tyler, 12 Nov 2026: "put the arrow back again"). */

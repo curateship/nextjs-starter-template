@@ -1,12 +1,13 @@
 import { Hint } from "@/components/social/hint"
+import { StatusLabel } from "@/components/shared/status-label"
 import { Badge } from "@/components/ui/badge"
 import type { ProxyTestResult } from "@/lib/social/options"
-import { proxyTestWords } from "@/lib/browser/wording"
+import { NOT_CHECKED_YET, proxyTestWords } from "@/lib/browser/wording"
 
 /**
  * A proxy's last test as a badge: its country and speed when it worked,
- * "Failed" with the reason beside it when it did not, "Untested" when nobody
- * has tested it. Drawn the same on both dashboards.
+ * "Failed" with the reason beside it when it did not, "Not checked yet"
+ * when nobody has. Drawn the same on both dashboards.
  */
 export function ProxyTestBadge({
   result,
@@ -17,21 +18,21 @@ export function ProxyTestBadge({
   compact?: boolean
 }) {
   if (!result) {
-    return <span className="text-xs text-muted-foreground">Untested</span>
+    return <span className="text-xs text-muted-foreground">{NOT_CHECKED_YET}</span>
   }
   if (!result.ok) {
     if (compact) {
       return (
         <Hint label={result.error}>
-          <Badge variant="destructive" className="w-fit">
-            Failed
-          </Badge>
+          <span className="inline-flex w-fit">
+            <StatusLabel tone="wrong">Failed</StatusLabel>
+          </span>
         </Hint>
       )
     }
     return (
       <span className="flex min-w-0 items-center gap-2">
-        <Badge variant="destructive">Failed</Badge>
+        <StatusLabel tone="wrong">Failed</StatusLabel>
         <Hint label={result.error}>
           <span className="max-w-56 truncate text-xs text-muted-foreground">{result.error}</span>
         </Hint>

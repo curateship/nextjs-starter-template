@@ -37,7 +37,7 @@ afterEach(async () => {
 })
 
 describe("words with emoji on the page", () => {
-  it("shows the browser's own emoji, then the export's picture, asking once for all the words", async () => {
+  it("shows the browser's own emoji, then the export's image, asking once for all the words", async () => {
     loadEmojiDrawings.mockResolvedValue({ "🔥": "data:fire", "☕": "data:coffee" })
     const { page, before } = await show([<EmojiWords key="1" text="Rain 🔥 walk, " />, <EmojiWords key="2" text="☕ and 🔥" />])
     expect(before).toBe("Rain 🔥 walk, ☕ and 🔥")
@@ -58,7 +58,7 @@ describe("words with emoji on the page", () => {
     expect(pictures((await show(<EmojiWords text="🌧️" />)).page)).toEqual(["🌧️ data:rain"])
   })
 
-  it("leaves the square empty in a pass behind the letters, and for an emoji with no picture", async () => {
+  it("leaves the square empty in a pass behind the letters, and for an emoji with no image", async () => {
     loadEmojiDrawings.mockResolvedValue({ "🇨🇶": null, "✨": "data:sparkles" })
     const { page } = await show([<EmojiWords key="1" text="✨" hidden />, <EmojiWords key="2" text="🇨🇶" />])
     expect(page.querySelectorAll("span")).toHaveLength(2)

@@ -621,7 +621,7 @@ function ThumbnailFromFrameButton() {
     try {
       await saveNow()
       if (store.getSnapshot().saveStatus === "error") {
-        showErrorToast("The latest edits are not saved, so the frame cannot be drawn yet.")
+        showErrorToast("The latest edits are not saved, so the frame can't be drawn yet.")
         return
       }
       const search = { video: videoId, frame, shape } as const

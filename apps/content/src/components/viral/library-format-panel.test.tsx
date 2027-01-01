@@ -9,7 +9,6 @@ import { LibraryFormatPanel } from "@/components/viral/library-format-panel"
 import type { ViralFormat } from "@/lib/viral/formats"
 
 vi.mock("@/lib/api/viral/viral-library", () => ({
-  deleteFormatFn: vi.fn(),
   loadFormatScripts: vi.fn(async () => []),
   renameFormatFn: vi.fn(),
   writeFromFormatFn: vi.fn(),
@@ -55,7 +54,7 @@ function draw(writeForId: string) {
         writeForId={writeForId}
         price={{ cents: 1, writer: "Gemini Flash" }}
         onChanged={() => undefined}
-        onDeleted={() => undefined}
+        actions={[]}
       />
     </TooltipProvider>
   )

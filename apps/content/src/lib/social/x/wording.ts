@@ -53,7 +53,7 @@ export type XPostingState = {
 export function xPostingRefusal(state: XPostingState, now: Date = new Date(), timeZone?: string): string | null {
   if (state.paused === "account") return "This account is paused. Resume it on the Accounts dashboard to post from it again."
   if (state.paused === "project") return "This account's project is paused. Resume the project on its dashboard to post from it again."
-  if (state.paused === "network") return "X is paused on this project. Resume X in the project's left column to post again."
+  if (state.paused === "network") return "X is paused on this project. Resume X in the project's ⋮, under Networks, to post again."
   if (state.paused === "brake") return brakeWords("x")
   if (state.warmUp.ageUnknown) {
     return "Content has not seen this account signed in to X, so it can't tell when the warm-up ends. Click Check now on the Accounts dashboard, then try again."

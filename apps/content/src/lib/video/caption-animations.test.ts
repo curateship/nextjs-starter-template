@@ -109,7 +109,7 @@ describe("where the word sits", () => {
   })
 })
 
-describe("the pictures an export has to draw", () => {
+describe("the images an export has to draw", () => {
   it("has none to draw for a stretch with no length", () => {
     expect(captionExportWindows(100, 100, 100)).toEqual([])
     expect(captionExportWindows(200, 100, 100)).toEqual([])
@@ -132,14 +132,14 @@ describe("the pictures an export has to draw", () => {
     expect(first.progress).toBe(0)
   })
 
-  it("ends on one still picture once the entrance is over", () => {
+  it("ends on one still image once the entrance is over", () => {
     const windows = captionExportWindows(100, 1000, 100)
     expect(windows.at(-1)?.progress).toBe(1)
     expect(windows.at(-1)?.toMs).toBe(1000)
     expect(windows.filter((window) => window.progress === 1)).toHaveLength(1)
   })
 
-  it("draws the entrance across several pictures, always moving forwards", () => {
+  it("draws the entrance across several images, always moving forwards", () => {
     const windows = captionExportWindows(
       100,
       100 + CAPTION_ANIM_ENTRANCE_MS,

@@ -52,7 +52,7 @@ describe("the daily site check", () => {
     expect(await queueDailySiteChecks(db, new Date(Date.now() + 25 * 3_600_000))).toBe(1)
   })
 
-  it("never queues one for a browser this process cannot drive, so no browser is started for it", async () => {
+  it("never queues one for a browser this process can't drive, so no browser is started for it", async () => {
     vi.mocked(session.findLiveSession).mockResolvedValue(null)
     expect(await queueDailySiteChecks(db)).toBe(0)
     expect(await siteChecks()).toHaveLength(0)

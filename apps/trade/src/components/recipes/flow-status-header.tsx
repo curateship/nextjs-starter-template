@@ -270,7 +270,7 @@ export default function FlowStatusHeader({
         open={asking === "stop"}
         onOpenChange={(next) => setAsking(next ? "stop" : null)}
         loading={busy}
-        title="Stop this flow?"
+        title="Stop this bot?"
         description={
           <>
             It stops looking for coins and calls off the{" "}
@@ -280,7 +280,7 @@ export default function FlowStatusHeader({
             <strong>Pause</strong> instead.
           </>
         }
-        confirmLabel="Stop flow"
+        confirmLabel="Stop bot"
         onConfirm={stopNow}
       />
     </>

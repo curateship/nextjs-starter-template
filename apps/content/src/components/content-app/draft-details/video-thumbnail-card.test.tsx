@@ -101,24 +101,12 @@ describe("the Thumbnail card", () => {
   })
 })
 
-// Polish/18 Part 7: the card had a small outline Download and no Edit.
-describe("a thumbnail's own card", () => {
-  const own = { id: "t1", shape: "wide" as const, forVideo: "Rain walk", updatedAt: "2026-12-07T00:00:00Z" }
-  // The card's heading is a button too: it folds the card.
-  const names = () => [...document.querySelectorAll("button")].map((each) => each.textContent).filter((name) => name !== "This thumbnail")
-
-  it("has Edit, which opens it, and Download on Content", () => {
-    const onEdit = vi.fn()
-    draw(<ThisThumbnailCard thumbnail={own} onEdit={onEdit} />)
-    expect(names()).toEqual(["Edit", "Download"])
-    act(() => button("Edit").click())
-    expect(onEdit).toHaveBeenCalledTimes(1)
-  })
-
-  it("has no buttons in the Thumbnail editor, whose header has the download", () => {
-    draw(<ThisThumbnailCard thumbnail={own} />, "editor")
-    expect(document.body.textContent).toContain("This thumbnail")
-    expect(names()).toEqual([])
+describe("a thumbnail's own card, in its editor", () => {
+  it("has no buttons, since the editor's header has the download", () => {
+    draw(<ThisThumbnailCard thumbnail={{ shape: "wide", forVideo: "Rain walk", updatedAt: "2026-12-07T00:00:00Z" }} />, "editor")
+    expect(document.body.textContent).toContain("Rain walk")
+    // The card's heading is a button too: it folds the card.
+    expect([...document.querySelectorAll("button")].map((each) => each.textContent)).toEqual(["This thumbnail"])
   })
 })
 

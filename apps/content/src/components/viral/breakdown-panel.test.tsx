@@ -37,7 +37,7 @@ describe("the breakdown's sections", () => {
     act(() => root.render(<BreakdownPanel breakdown={breakdown} onSeek={() => undefined} />))
     const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent)
     expect(headings).toEqual(["How it is built · 2", "Shots · 1", "What is said · 1"])
-    expect(container.textContent).toContain("The video is one shot: the picture never cuts away.")
+    expect(container.textContent).toContain("The video is one shot: it never cuts away.")
     expect(container.textContent).toContain("Click one to play from there.")
     expect(container.textContent).toContain("0:00 to 0:02")
   })

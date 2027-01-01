@@ -1549,11 +1549,11 @@ describe("what a reversal would place", () => {
     expect(reversal.endPct).toBeCloseTo(5, 9)
   })
 
-  it("refuses a grid with no End Grid line, in words", () => {
+  it("refuses a grid with no End grid line, in words", () => {
     const reversal = plannedGridReversal(longPlan({ takeProfitPx: null }))
     expect(reversal.ok).toBe(false)
     if (reversal.ok) return
-    expect(reversal.reason).toContain("End Grid")
+    expect(reversal.reason).toContain("End grid")
   })
 
   it("refuses a stop sitting exactly on the range", () => {

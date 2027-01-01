@@ -25,7 +25,7 @@ const draw = (src: string | null, alt?: string) => act(() => root.render(<CoverI
 const picture = () => container.querySelector("img")
 const standIn = () => container.querySelector("[data-stand-in]")
 
-describe("a cover picture", () => {
+describe("a cover image", () => {
   it("says what it is when it stands alone, and says nothing beside its own title", () => {
     draw("https://pictures.test/a.jpg", "Desk stretch, slide 1")
     expect(picture()?.getAttribute("alt")).toBe("Desk stretch, slide 1")
@@ -33,7 +33,7 @@ describe("a cover picture", () => {
     expect(picture()?.getAttribute("alt")).toBe("")
   })
 
-  it("shows the stand-in with no address, and when the picture will not load", () => {
+  it("shows the stand-in with no address, and when the image will not load", () => {
     draw(null)
     expect(picture()).toBeNull()
     expect(standIn()).not.toBeNull()

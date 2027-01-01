@@ -33,7 +33,7 @@ export function proxyPicks(proxies: PickableProxy[], current: string | null): Ar
     .filter((proxy) => (proxy.grade !== "bad" && !proxy.expired) || proxy.id === current)
     .sort((a, b) => rank(b.grade) - rank(a.grade) || (a.label || a.host).localeCompare(b.label || b.host))
     .map((proxy) => {
-      const facts = [proxy.grade ? GRADE_WORDS[proxy.grade] : "Not checked", proxy.country].filter(Boolean).join(", ")
+      const facts = [proxy.grade ? GRADE_WORDS[proxy.grade] : "Not checked yet", proxy.country].filter(Boolean).join(", ")
       return { value: proxy.id, label: `${proxy.label || proxy.host} (${facts})` }
     })
 }

@@ -113,7 +113,7 @@ exchange's page, the dashboard's left panel (`dashboard-blocks.md`).
   their order follow you between machines. Each folder belongs to one
   exchange and network. Fav is first and cannot be renamed or deleted.
   Folder changes appear at once and revert with a toast if the save fails.
-- **Settings → Markets holds one minimum daily dollar volume for the account.**
+- **Minimum volume, in Trade's left ⋮, holds one daily dollar volume for the account.**
   Every exchange uses the same number. Markets below it disappear from every
   list, including folders and search. The setting never disables a market:
   links, remembered markets, positions and orders still open its normal header,
@@ -127,7 +127,7 @@ exchange's page, the dashboard's left panel (`dashboard-blocks.md`).
   hidden market still shows in Manual orders, in every named folder, in the market
   picker, in backtests and in recipes: only the All markets row leaves it
   out, and its count leaves it out too. This is a different thing from the
-  volume cutoff. The cutoff is one number in Settings, Markets, which saves
+  volume cutoff. The cutoff is one number in Markets, in the left ⋮, which saves
   itself 700ms after the last edit, or at once on Enter and on leaving the box.
   A wrong number turns the box red and is not sent. A market comes back
   the moment its volume rises; a market hidden by hand stays hidden until the

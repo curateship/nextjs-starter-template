@@ -181,39 +181,39 @@ describe("the Pomodoro starter", () => {
 
 describe("each video's own prompt", () => {
   it("sends how every video is built, then this video, each under its heading", () => {
-    expect(withVideoPrompt("A wide picture, no words.", "  A snowy cabin at dawn.  ")).toBe(
-      "## How every video of this channel is built\nA wide picture, no words.\n\n## This video\nA snowy cabin at dawn."
+    expect(withVideoPrompt("A wide image, no words.", "  A snowy cabin at dawn.  ")).toBe(
+      "## How every video of this channel is built\nA wide image, no words.\n\n## This video\nA snowy cabin at dawn."
     )
   })
 
   it("sends the flow's prompt alone, exactly as typed, when this video has no words", () => {
-    expect(withVideoPrompt("A wide picture, no words.", "   ")).toBe("A wide picture, no words.")
-    expect(withVideoPrompt("A wide picture, no words.", null)).toBe("A wide picture, no words.")
+    expect(withVideoPrompt("A wide image, no words.", "   ")).toBe("A wide image, no words.")
+    expect(withVideoPrompt("A wide image, no words.", null)).toBe("A wide image, no words.")
   })
 
   const base = {
     flowName: "Pomodoro study video",
     flowDescription: "Three hours of study.",
-    stepTitle: "Scene picture",
-    kindName: "AI picture",
-    structure: "A wide photoreal picture, no people.",
+    stepTitle: "Scene image",
+    kindName: "AI image",
+    structure: "A wide photoreal image, no people.",
   }
 
   it("asks the first step for something different from the channel's earlier videos", () => {
     const asked = promptIdeaRequest({ ...base, feeds: [], earlier: ["A café at night in the rain.", "A library\nat noon."] })
-    expect(asked).toContain("A wide photoreal picture, no people.")
+    expect(asked).toContain("A wide photoreal image, no people.")
     expect(asked).toContain("- A café at night in the rain.")
     expect(asked).toContain("- A library at noon.")
     expect(asked).toContain("Pick something clearly different")
     expect(asked).toContain('{"prompt": "your words"}')
   })
 
-  it("builds a later step on what the steps before it chose, including a change to the picture", () => {
+  it("builds a later step on what the steps before it chose, including a change to the image", () => {
     const asked = promptIdeaRequest({
       ...base,
       stepTitle: "Make the study video",
       kindName: "AI editor",
-      feeds: [{ title: "Scene picture", videoPrompt: "A laptop and a candle by a snowy window.", changedWith: "make it dusk", text: null }],
+      feeds: [{ title: "Scene image", videoPrompt: "A laptop and a candle by a snowy window.", changedWith: "make it dusk", text: null }],
       earlier: [],
     })
     expect(asked).toContain("This video's prompt: A laptop and a candle by a snowy window.")

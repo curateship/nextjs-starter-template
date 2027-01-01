@@ -67,7 +67,7 @@ const WRITTEN_HERE = [
   "Uploads a day",
   "not there any more",
   "found it broken",
-  "cannot do",
+  "can't do",
 ]
 
 const lookup = createErrorMessage(

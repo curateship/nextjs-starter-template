@@ -8,7 +8,7 @@
 export const MAX_STYLE_LENGTH = 500
 
 export const LOOK_PICTURE_NOT_AN_IMAGE_MESSAGE =
-  "Pick a picture from your Media library for the look."
+  "Pick an image from your Media library for the look."
 
 /**
  * The prompt an AI request is sent with when a project's look applies. The

@@ -93,18 +93,16 @@ export type CopyTradeSettings = {
   rules: TraderRules
   copies: CopyDefaults
   realMoney: boolean
-  listening: { listen: boolean; state: ListenState }
 }
 
-/** Everything Settings, Copy trade shows. */
+/** What the Settings tab of Copy trade's left ⋮ shows. */
 export async function loadCopyTradeSettings(): Promise<CopyTradeSettings> {
-  const [rules, copies, realMoney, listening] = await Promise.all([
+  const [rules, copies, realMoney] = await Promise.all([
     loadTraderRules(),
     loadCopyDefaults(),
     realMoneyCopying(),
-    loadListening(),
   ])
-  return { rules, copies, realMoney, listening }
+  return { rules, copies, realMoney }
 }
 
 /** Saves the fields given and keeps the rest. */

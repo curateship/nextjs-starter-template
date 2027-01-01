@@ -1,47 +1,62 @@
 import * as React from "react"
-import { PlusIcon, ShirtIcon, Trash2Icon, UserRoundIcon } from "lucide-react"
+import { PlusIcon, ShirtIcon, UserRoundIcon } from "lucide-react"
 
+import { CARD_NAME } from "@/components/content-app/content-layout"
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
+import { WaitingMiddle } from "@/components/content-app/list-header"
+import { useLocalList } from "@/components/content-app/local-list"
+import { PageList } from "@/components/content-app/page-list"
+import { When } from "@/components/content-app/when"
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { CrmRowMenu } from "@/components/crm/crm-row"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { CARD_GRID, CARD_NAME } from "@/components/content-app/content-layout"
-import { ListHeader } from "@/components/content-app/list-header"
-import { NoMatches } from "@/components/content-app/no-matches"
-import { ProjectMenuButton } from "@/components/content-app/project-top"
-import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
+import { ImageUpload } from "@/components/shared/image-upload"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { PanelReopenButton } from "@/components/shared/three-panels"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { StatusLabel } from "@/components/shared/status-label"
+import { useListLayout } from "@/components/shared/three-panel/list-cards"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { ActorRecord } from "@/components/video-assets/actor-record"
 import { ExtraRecord } from "@/components/video-assets/extra-record"
-import { ImageUpload } from "@/components/shared/image-upload"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
+import { CoverImage } from "@/components/viral/cover-image"
 import { createActor, deleteActors, DEFAULT_IMAGE_MODEL, getActorErrorMessage, listActors, type ActorItem } from "@/lib/api/video/actors"
 import { createExtra, deleteExtras, getExtraErrorMessage, listExtras, type ExtraItem } from "@/lib/api/video/extras"
 import { listProjects } from "@/lib/api/video/projects"
-import { useLoad } from "@/lib/hooks/use-load"
-import { showErrorToast } from "@/lib/toast/error-toast"
-import { ErrorRow } from "@/components/ui/error-row"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { CoverImage } from "@/components/viral/cover-image"
+import { deleteEach } from "@/lib/content-app/delete-each"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useLastValue } from "@/lib/hooks/use-last-value"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { focusRing } from "@/lib/layout/focus-ring"
+import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { ACTOR_STATUS_LABELS } from "@/lib/video/asset-factories"
 import { ASSET_DRAW_CENTS, assetKindLabel, assetKindOne, extraKindOf, type AssetKind } from "@/lib/video/assets"
 import { formatCents } from "@/lib/video/project-spend"
 
-/** One card of the list: an actor or an extra, drawn the same way. */
-type AssetCard = { id: string; name: string; imageUrl: string; line: string; search: string }
+/** One row or card of the list: an actor or an extra, drawn the same way. */
+type AssetCard = {
+  id: string
+  name: string
+  imageUrl: string
+  /** Under the name: an actor's status and how many images it has, or what an extra is described as. */
+  line: string
+  status: ActorItem["status"] | null
+  images: number | null
+  search: string
+  addedAt: string
+}
+
+const COLUMNS = ["name", "about", "status", "images", "added"] as const
+type Column = (typeof COLUMNS)[number]
+const directionFor = (column: Column) => (column === "images" || column === "added" ? "desc" : "asc")
+
+/** Where this browser keeps Assets' Grid or List. */
+const ASSETS_LAYOUT_KEY = "content-assets-layout"
 
 /**
  * Assets (`workspace/docs/assets.md`; Tyler, 28 Nov 2026: "Merge actor to
@@ -51,15 +66,14 @@ type AssetCard = { id: string; name: string; imageUrl: string; line: string; sea
  * so the same list shows on the Projects dashboard's Assets row and on each
  * project's Assets tab.
  *
- * - **Middle:** the kind's cards with their pictures, under Content's one
- *   header. `tabs` is what the header starts with: the five kinds as tabs on
- *   the dashboard, the project's controls and a kind dropdown on a project.
+ * - **Middle:** the kind's images as cards, or as rows, in the shared list.
+ *   `tabs` is what the header starts with: the five kinds as tabs on the
+ *   dashboard, the project's controls and a kind dropdown on a project.
  * - **Right:** the card picked (`?open=`), the first one on arrival, saving
- *   itself as it is typed (`ActorRecord`, `ExtraRecord`), in place of the
- *   old windows.
+ *   itself as it is typed (`ActorRecord`, `ExtraRecord`).
  * - **New** is a dropdown asking for a name, a description and, if wanted, a
- *   picture from Media: an actor's reference photo, or an extra's own
- *   picture, which then costs nothing. The new one opens on the right.
+ *   image from Media: an actor's reference photo, or an extra's own image,
+ *   which then costs nothing. The new one opens on the right.
  *
  * It reads its own lists, as Voices and Accounts do on a project's page, so
  * the Projects dashboard reads nothing for it until it shows.
@@ -71,7 +85,7 @@ export function AssetsSection({
   tabs,
 }: {
   kind: AssetKind
-  search: { q?: string; open?: string }
+  search: { q?: string; open?: string; page?: number; size?: number }
   frame: CrmFrame
   tabs: React.ReactNode
 }) {
@@ -82,12 +96,7 @@ export function AssetsSection({
     const one = assetKindOne(kind)
     return frame({
       ids: [],
-      middle: (
-        <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
-          <ListHeader tabs={tabs} search={null} massSelect={null} menuLabel="More" />
-          {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading your assets" />}
-        </div>
-      ),
+      middle: <WaitingMiddle tabs={tabs} reopen={`Show the ${one}`} label="Reading your assets" error={read.error} onRetry={read.retry} />,
       right: {
         label: assetKindLabel(kind),
         showLabel: `Show the ${one}`,
@@ -116,7 +125,7 @@ function AssetsList({
   kind: AssetKind
   data: AssetsData
   setData: React.Dispatch<React.SetStateAction<AssetsData | null>>
-  search: { q?: string; open?: string }
+  search: { q?: string; open?: string; page?: number; size?: number }
   frame: CrmFrame
   tabs: React.ReactNode
 }) {
@@ -130,69 +139,72 @@ function AssetsList({
   const q = search.q ?? ""
   const extraKind = extraKindOf(kind)
   const label = assetKindLabel(kind)
+  const many = label.toLowerCase()
   const one = assetKindOne(kind)
+  const describeError = extraKind ? getExtraErrorMessage : getActorErrorMessage
+  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-assets", COLUMNS, { sort: "added", direction: "desc" }, directionFor)
+  const [layout, setLayout] = useListLayout(ASSETS_LAYOUT_KEY, "grid")
 
   const [creating, setCreating] = React.useState(false)
   const [newName, setNewName] = React.useState("")
   const [newPrompt, setNewPrompt] = React.useState("")
-  /** A reference photo for an actor, or an extra's own picture, from Media. Optional. */
+  /** A reference photo for an actor, or an extra's own image, from Media. Optional. */
   const [newPicture, setNewPicture] = React.useState("")
-  const [deleting, setDeleting] = React.useState<AssetCard[] | null>(null)
-  const closingDeleting = useLastValue(deleting)
-  const shownDeleting = deleting ?? closingDeleting
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
-  const [run, busy] = useAsyncAction(extraKind ? getExtraErrorMessage : getActorErrorMessage)
+  const [run, busy] = useAsyncAction(describeError)
 
-  const cards: AssetCard[] = extraKind
-    ? extras
-        .filter((extra) => extra.kind === extraKind)
-        .map((extra) => ({ id: extra.id, name: extra.name, imageUrl: extra.image_url, line: extra.prompt, search: `${extra.name} ${extra.prompt}` }))
-    : actors.map((actor) => ({
-        id: actor.id,
-        name: actor.name,
-        imageUrl: actor.image_url,
-        line: `${ACTOR_STATUS_LABELS[actor.status]} · ${actor.sheet.length} ${actor.sheet.length === 1 ? "picture" : "pictures"}`,
-        search: `${actor.name} ${actor.prompt} ${actor.tags.join(" ")}`,
-      }))
-  const needle = q.trim().toLowerCase()
-  const rows = cards.filter((card) => !needle || card.search.toLowerCase().includes(needle))
-  const ids = rows.map((card) => card.id)
-  const openId = search.open
-  const openActor = extraKind ? null : (actors.find((actor) => actor.id === openId) ?? null)
-  const openExtra = extraKind ? (extras.find((extra) => extra.id === openId && extra.kind === extraKind) ?? null) : null
+  const rows = React.useMemo(() => {
+    const cards: AssetCard[] = extraKind
+      ? extras
+          .filter((extra) => extra.kind === extraKind)
+          .map((extra) => ({
+            id: extra.id,
+            name: extra.name,
+            imageUrl: extra.image_url,
+            line: extra.prompt,
+            status: null,
+            images: null,
+            search: `${extra.name} ${extra.prompt}`,
+            addedAt: extra.created_at,
+          }))
+      : actors.map((actor) => ({
+          id: actor.id,
+          name: actor.name,
+          imageUrl: actor.image_url,
+          line: actor.prompt,
+          status: actor.status,
+          images: actor.sheet.length,
+          search: `${actor.name} ${actor.prompt} ${actor.tags.join(" ")}`,
+          addedAt: actor.created_at,
+        }))
+    const needle = q.trim().toLowerCase()
+    const sign = direction === "asc" ? 1 : -1
+    return cards
+      .filter((card) => !needle || card.search.toLowerCase().includes(needle))
+      .sort((a, b) => {
+        if (sort === "about") return a.line.localeCompare(b.line) * sign
+        if (sort === "status") return (a.status ?? "").localeCompare(b.status ?? "") * sign || a.name.localeCompare(b.name)
+        if (sort === "images") return ((a.images ?? 0) - (b.images ?? 0)) * sign || a.name.localeCompare(b.name)
+        if (sort === "added") return a.addedAt.localeCompare(b.addedAt) * sign
+        return a.name.localeCompare(b.name) * sign
+      })
+  }, [actors, direction, extraKind, extras, q, sort])
+  const openActor = extraKind ? null : (actors.find((actor) => actor.id === search.open) ?? null)
+  const openExtra = extraKind ? (extras.find((extra) => extra.id === search.open && extra.kind === extraKind) ?? null) : null
 
-  // The right panel is never empty: the first card opens while none of this list's is.
-  const firstId = rows[0]?.id
-  const openInList = Boolean(openId && ids.includes(openId))
-  React.useEffect(() => {
-    if (firstId && !openInList) setListSearch({ open: firstId })
-  }, [firstId, openInList, setListSearch])
-  const [pressedId, setPressedId] = React.useState<string>()
-  const pick = (id: string) => {
-    setPressedId(id)
-    setOpen(id)
-  }
-
-  // Select and its ticks belong to one kind's cards, so another kind starts without them.
-  const [selectFor, setSelectFor] = React.useState(kind)
-  if (selectFor !== kind) {
-    setSelectFor(kind)
-    setMassSelect(false)
-    selection.clear()
-  }
-  useClearSelectionOnListChange(selection.setSelected, q)
-  const selected = rows.filter((card) => selection.selected.has(card.id))
-  const toggleMassSelect = (tickId?: string) => {
-    if (massSelect) {
-      selection.clear()
-      setMassSelect(false)
-      return
-    }
-    setMassSelect(true)
-    if (tickId) selection.setSelected(new Set([tickId]))
-  }
+  // The list here is changed as each answer comes back, so there is nothing to read again.
+  const work = useRecordWork({ describeError, refresh: async () => undefined })
+  const { list, shown, pager } = useLocalList({
+    noun: { one, many },
+    rows,
+    nameOf: (card) => card.name,
+    search,
+    known: openActor !== null || openExtra !== null,
+    // Ticks belong to one kind's cards, so another kind starts without them.
+    filterKey: `${kind}|${q}`,
+    sortKey: `${sort}|${direction}`,
+    work,
+    describeError,
+  })
 
   async function create() {
     const name = newName.trim()
@@ -204,10 +216,10 @@ function AssetsList({
     }
     const ok = await run(async () => {
       if (extraKind) {
-        // A picture from Media is used as it is, and only without one is a picture drawn.
+        // An image from Media is used as it is, and only without one is an image drawn.
         const made = await createExtra({ name, prompt, imageMediaUrl: newPicture || null, kind: extraKind }, !newPicture)
         setExtras((current) => [made, ...current])
-        pick(made.id)
+        setOpen(made.id)
       } else {
         const made = await createActor({
           name,
@@ -220,7 +232,7 @@ function AssetsList({
           voiceId: null,
         })
         setActors((current) => [made, ...current])
-        pick(made.id)
+        setOpen(made.id)
       }
     })
     if (ok) {
@@ -231,163 +243,175 @@ function AssetsList({
     }
   }
 
-  async function remove(list: AssetCard[]) {
-    const gone = new Set(list.map((card) => card.id))
-    const ok = await run(async () => {
-      if (extraKind) {
-        await deleteExtras([...gone])
-        setExtras((current) => current.filter((extra) => !gone.has(extra.id)))
-      } else {
-        await deleteActors([...gone])
-        setActors((current) => current.filter((actor) => !gone.has(actor.id)))
-      }
-      selection.clear()
+  /** Delete, for one or the ticked ones. */
+  const deleteThese = (ids: string[], title: string) => {
+    const single = ids.length === 1
+    return deleteAction({
+      confirmLabel: `Delete ${single ? one : many}`,
+      title,
+      description: list.withElsewhere(
+        extraKind
+          ? `${single ? "It leaves" : "They leave"} Assets and the Extras button. ${single ? "Its image stays" : "Their images stay"} in Media, and frames and clips already made with ${single ? "it" : "them"} keep what they were sent.`
+          : `The ${plural(ids.length, "actor")} ${single ? "goes" : "go"}, and so do ${single ? "its" : "their"} first frames in every project and the AI clips made from them. Images and clips already on a timeline stay there.`
+      ),
+      describeError,
+      work: () =>
+        list.changeMany(
+          ids,
+          async () => {
+            const change = await deleteEach(ids, extraKind ? deleteExtras : deleteActors, describeError)
+            const gone = new Set(change.done)
+            if (extraKind) setExtras((current) => current.filter((extra) => !gone.has(extra.id)))
+            else setActors((current) => current.filter((actor) => !gone.has(actor.id)))
+            return change
+          },
+          { leave: true, could: "could not be deleted" }
+        ),
     })
-    if (ok) setDeleting(null)
   }
+  const actionsOf = (asset: { id: string; name: string }): RecordAction[] => [deleteThese([asset.id], `Delete ${asset.name}?`)]
 
   const Icon = extraKind ? ShirtIcon : UserRoundIcon
-  const middle = (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <ListHeader
-        tabs={tabs}
-        end={
-          <>
-            <ProjectMenuButton />
-            <PanelReopenButton side="right" label={`Show the ${one}`} />
-          </>
-        }
-        selected={
-          massSelect && selected.length ? (
-            <SelectedMenu
-              count={selected.length}
-              busy={busy}
-              onClear={selection.clear}
-              pages={{}}
-              main={(menu) => (
-                <SelectedMenuRow
-                  className="text-destructive"
-                  onClick={() => {
-                    menu.close()
-                    setDeleting(selected)
-                  }}
-                >
-                  <Trash2Icon className="size-4" />
-                  Delete
-                </SelectedMenuRow>
-              )}
-            />
-          ) : null
-        }
-        menuLabel={`More for ${label.toLowerCase()}`}
-        search={{
-          name: "asset-search",
-          label: `Search ${label.toLowerCase()}`,
-          placeholder: `Search ${label.toLowerCase()}`,
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
-        }}
-        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        primary={
-          <NewRecordDropdown
-            label={`New ${one}`}
-            open={creating}
-            onOpenChange={setCreating}
-            submitLabel={extraKind && newPicture ? `Create ${one}` : `Create ${one} · ${formatCents(ASSET_DRAW_CENTS)}`}
-            busy={busy}
-            onSubmit={() => void create()}
-            trigger={
-              <Button type="button" className="@max-3xl:size-8 @max-3xl:px-0" aria-label={`New ${one}`}>
-                <PlusIcon className="size-4" />
-                <span className="@max-3xl:hidden">New {one}</span>
-              </Button>
-            }
-          >
-            <div className="grid gap-2">
-              <Label htmlFor="new-asset-name">Name</Label>
-              <Input id="new-asset-name" autoFocus value={newName} maxLength={200} onChange={(event) => setNewName(event.target.value)} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="new-asset-description">Description</Label>
-              <Textarea
-                id="new-asset-description"
-                rows={3}
-                value={newPrompt}
-                maxLength={5000}
-                placeholder={extraKind ? "A faded denim jacket with brass buttons" : "A runner in her thirties, short dark hair, bright smile"}
-                onChange={(event) => setNewPrompt(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault()
-                    void create()
-                  }
-                }}
-              />
-            </div>
-            <div className="flex items-start gap-3">
-              <ImageUpload
-                label={extraKind ? "Picture" : "Photo"}
-                value={newPicture}
-                onChange={setNewPicture}
-                aspect="square"
-                fit={extraKind ? "contain" : "cover"}
-                disabled={busy}
-                className="w-24 shrink-0"
-              />
-              <p className="min-w-0 flex-1 pt-7 text-xs text-muted-foreground">
-                {extraKind
-                  ? "Optional. With a picture from Media nothing is drawn; without one, AI draws it from the description."
-                  : "Optional. A clear portrait keeps a real person's face; without one, AI draws the actor from the description."}
-              </p>
-            </div>
-          </NewRecordDropdown>
-        }
+  /** The asset's image. Extras show the whole of it; an actor's face fills the box. */
+  const image = (card: AssetCard, className: string, iconClassName: string) => (
+    <span className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted", className)}>
+      {/* An image that will not load shows the kind's icon, not the browser's broken-image box. */}
+      <CoverImage
+        src={card.imageUrl}
+        className={cn("size-full", extraKind ? "object-contain" : "object-cover")}
+        fallback={<Icon className={cn("text-muted-foreground", iconClassName)} />}
       />
-      <ScrollArea className="min-h-0 flex-1">
-        {rows.length ? (
-          <div className={cn(CARD_GRID, "p-3")}>
-            {rows.map((card) => (
-              <AssetCardButton
-                key={card.id}
-                card={card}
-                open={card.id === openId}
-                tick={massSelect ? { ticked: selection.selected.has(card.id), onToggle: () => selection.toggle(card.id) } : null}
-                onOpen={() => pick(card.id)}
-                onRightClick={(x, y) => setRightClick({ id: card.id, x, y })}
-                contain={Boolean(extraKind)}
-              />
-            ))}
+    </span>
+  )
+  const imagesWords = (count: number) => `${count} ${plural(count, "image")}`
+
+  const middle = (
+    <PageList<AssetCard, Column>
+      name={extraKind ? "content-extras" : "content-actors"}
+      list={list}
+      rows={shown}
+      tabs={tabs}
+      search={{ value: q, label: `Search ${many}` }}
+      primary={
+        <NewRecordDropdown
+          label={`New ${one}`}
+          open={creating}
+          onOpenChange={setCreating}
+          submitLabel={extraKind && newPicture ? `Create ${one}` : `Create ${one} · ${formatCents(ASSET_DRAW_CENTS)}`}
+          busy={busy}
+          onSubmit={() => void create()}
+          trigger={
+            <Button type="button" className="@max-3xl:size-8 @max-3xl:px-0" aria-label={`New ${one}`}>
+              <PlusIcon className="size-4" />
+              <span className="@max-3xl:hidden">New {one}</span>
+            </Button>
+          }
+        >
+          <div className="grid gap-2">
+            <Label htmlFor="new-asset-name">Name</Label>
+            <Input id="new-asset-name" autoFocus value={newName} maxLength={200} onChange={(event) => setNewName(event.target.value)} />
           </div>
+          <div className="grid gap-2">
+            <Label htmlFor="new-asset-description">Description</Label>
+            <Textarea
+              id="new-asset-description"
+              rows={3}
+              value={newPrompt}
+              maxLength={5000}
+              placeholder={extraKind ? "A faded denim jacket with brass buttons" : "A runner in her thirties, short dark hair, bright smile"}
+              onChange={(event) => setNewPrompt(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault()
+                  void create()
+                }
+              }}
+            />
+          </div>
+          <div className="flex items-start gap-3">
+            <ImageUpload
+              label={extraKind ? "Image" : "Photo"}
+              value={newPicture}
+              onChange={setNewPicture}
+              aspect="square"
+              fit={extraKind ? "contain" : "cover"}
+              disabled={busy}
+              className="w-24 shrink-0"
+            />
+            <p className="min-w-0 flex-1 pt-7 text-xs text-muted-foreground">
+              {extraKind
+                ? "Optional. With an image from Media nothing is drawn; without one, AI draws it from the description."
+                : "Optional. A clear portrait keeps a real person's face; without one, AI draws the actor from the description."}
+            </p>
+          </div>
+        </NewRecordDropdown>
+      }
+      main={{
+        key: "name",
+        label: assetKindLabel(kind),
+        cell: (card) => ({
+          name: card.name,
+          lead: image(card, "size-7", "size-4"),
+          narrow: card.status ? [ACTOR_STATUS_LABELS[card.status], imagesWords(card.images ?? 0)].join(" · ") : card.line,
+        }),
+      }}
+      columns={[
+        {
+          key: "about",
+          label: "Description",
+          className: "hidden md:hidden @2xl:table-cell",
+          cellClassName: "max-w-72",
+          cell: (card) => <span className="block truncate">{card.line}</span>,
+        },
+        ...(extraKind
+          ? []
+          : [
+              {
+                key: "status" as const,
+                label: "Status",
+                className: "hidden md:hidden @md:table-cell",
+                cell: (card: AssetCard) => (card.status ? <StatusLabel tone={card.status === "active" ? "live" : "quiet"}>{ACTOR_STATUS_LABELS[card.status]}</StatusLabel> : null),
+              },
+              { key: "images" as const, label: "Images", className: "hidden md:hidden @xl:table-cell", cellClassName: "tabular-nums", cell: (card: AssetCard) => card.images },
+            ]),
+        { key: "added", label: "Added", className: "hidden md:hidden @lg:table-cell", cell: (card) => <When at={card.addedAt} /> },
+      ]}
+      sort={sort}
+      direction={direction}
+      onSort={toggleSort}
+      onSortReset={() => pickSort("added", "desc")}
+      actions={actionsOf}
+      bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`)] }}
+      grid={{
+        layout,
+        onLayout: setLayout,
+        card: (card) => (
+          <>
+            {image(card, "aspect-[3/4] w-full", "size-6")}
+            <span className={CARD_NAME}>{card.name}</span>
+            <span className="truncate text-xs text-muted-foreground">
+              {card.status ? `${ACTOR_STATUS_LABELS[card.status]} · ${imagesWords(card.images ?? 0)}` : card.line}
+            </span>
+          </>
+        ),
+      }}
+      empty={
+        q.trim() ? (
+          <NoMatches words={q} noun={many} onClear={() => setListSearch({ q: undefined, page: undefined })} />
         ) : (
-          <div className="p-4 text-center text-sm text-muted-foreground">
-            {q ? (
-              <NoMatches words={q} noun={label.toLowerCase()} onClear={() => setListSearch({ q: undefined })} />
-            ) : (
-              `No ${label.toLowerCase()} yet. Make one with New ${one}.`
-            )}
-          </div>
-        )}
-      </ScrollArea>
-      {rightClick ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={(() => {
-            const card = cards.find((each) => each.id === rightClick.id)
-            return card ? [{ label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([card]) }] : []
-          })()}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
-    </div>
+          <InView>
+            <EmptyLine line={`No ${many} yet.`} action={<EmptyLineButton label={`New ${one}`} onClick={() => setCreating(true)} />} />
+          </InView>
+        )
+      }
+      pager={pager}
+    />
   )
 
-  const openCard = cards.find((card) => card.id === openId)
   return frame({
-    ids,
-    showMiddleFor: `${kind}|${q}`,
-    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
     middle,
     right: {
       label,
@@ -397,97 +421,25 @@ function AssetsList({
           key={openActor.id}
           actor={openActor}
           projects={projects}
+          actions={actionsOf(openActor)}
           onChanged={(changed) => setActors((current) => current.map((actor) => (actor.id === changed.id ? changed : actor)))}
-          onDelete={() => openCard && setDeleting([openCard])}
         />
       ) : openExtra ? (
         <ExtraRecord
           key={openExtra.id}
           extra={openExtra}
+          actions={actionsOf(openExtra)}
           onChanged={(changed) => setExtras((current) => current.map((extra) => (extra.id === changed.id ? changed : extra)))}
-          onDelete={() => openCard && setDeleting([openCard])}
         />
       ) : (
         <EmptyRecord
           title={label}
           icon={<Icon aria-hidden />}
-          line={cards.length ? `Click a card to see it here.` : `Make one with New ${one} to see it here.`}
-          loading={Boolean(firstId)}
+          line={q.trim() ? NO_MATCH_LINE : `Make one with New ${one} to see it here.`}
+          loading={rows.length > 0}
           hideLabel={`Hide the ${one}`}
         />
       ),
     },
-    windows: (
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null)
-        }}
-        title={shownDeleting && shownDeleting.length === 1 ? `Delete ${shownDeleting[0].name}?` : `Delete ${shownDeleting?.length ?? 0} ${label.toLowerCase()}?`}
-        description={
-          extraKind
-            ? "It leaves Assets and the Extras button. Its picture stays in Media, and frames and clips already made with it keep what they were sent."
-            : "The actor goes, and so do its first frames in every project and the AI clips made from them. Pictures and clips already on a timeline stay there."
-        }
-        confirmLabel="Delete"
-        destructive
-        loading={busy}
-        onConfirm={() => {
-          if (deleting) void remove(deleting)
-        }}
-      />
-    ),
   })
-}
-
-/** One card: the picture, the name on two lines and one muted line, picked with a press. */
-function AssetCardButton({
-  card,
-  open,
-  tick,
-  onOpen,
-  onRightClick,
-  contain,
-}: {
-  card: AssetCard
-  open: boolean
-  tick: { ticked: boolean; onToggle: () => void } | null
-  onOpen: () => void
-  onRightClick: (x: number, y: number) => void
-  /** Extras show their whole picture; an actor's face fills the box. */
-  contain: boolean
-}) {
-  return (
-    <div
-      className={cn("group relative grid gap-1.5 rounded-lg p-1.5", open ? "bg-accent" : "hover:bg-accent/60")}
-      onContextMenu={(event) => {
-        event.preventDefault()
-        onRightClick(event.clientX, event.clientY)
-      }}
-    >
-      <button
-        type="button"
-        className={cn("grid gap-1.5 rounded-md text-left", focusRing)}
-        aria-pressed={open}
-        aria-current={open && !tick ? "true" : undefined}
-        onClick={tick ? tick.onToggle : onOpen}
-      >
-        <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-md bg-muted">
-          {/* A picture that will not load shows the kind's icon, not the browser's broken-image box. */}
-          <CoverImage
-            src={card.imageUrl}
-            className={cn("size-full", contain ? "object-contain" : "object-cover")}
-            fallback={
-              contain ? <ShirtIcon className="size-6 text-muted-foreground" /> : <UserRoundIcon className="size-6 text-muted-foreground" />
-            }
-          />
-        </span>
-        <span className={CARD_NAME}>{card.name}</span>
-        <span className="truncate text-xs text-muted-foreground">{card.line}</span>
-      </button>
-      {tick ? (
-        <Checkbox className="absolute top-2.5 left-2.5 bg-background" checked={tick.ticked} onCheckedChange={tick.onToggle} aria-label={`Select ${card.name}`} />
-      ) : null}
-    </div>
-  )
 }

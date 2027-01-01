@@ -1,22 +1,12 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { Loader2Icon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
+import { FormDropdown, FormSection, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { SourceFields, type SourceValue } from "@/components/social/accounts/account-source"
 import { EmailPickField } from "@/components/social/accounts/email-pick-field"
 import { NumberBox } from "@/components/phone-numbers/number-box"
 import { RunsOnSelect } from "@/components/social/accounts/runs-on-select"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { FormDialog } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -138,165 +128,130 @@ export function AddAccountDialog({
   }
 
   return (
-    <FormDialog
+    <FormDropdown
       open={open}
+      title="New account"
+      width={WIDE_DROPDOWN}
+      tip={
+        <>
+          {/* For the network picked, from the same rule the Runs on list follows. */}
+          {aNetwork(platform, true)} account runs on {phoneOnly ? "a phone only" : "a browser profile or a phone of its own"}.{" "}
+          {/* Added on a project's Accounts tab it joins that project, so the words say so (polish batch 6,
+              28 Nov 2026: they told you to put it in a project afterwards). */}
+          {intoProject ? "It goes into this project." : "Put it in a project on the Projects dashboard afterwards."}
+        </>
+      }
       dirty={runsOn !== initialRunsOn || voiceId !== NO_VOICE || platform !== initialPlatform || Boolean(source.source) || email.trim() !== initialEmail || Boolean(numberId)}
       busy={saving}
+      submitLabel="Create account"
+      onSubmit={() => void add()}
       onClose={() => {
         reset()
         onClose()
       }}
     >
-      {(requestClose) => (
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>Add an account</DialogTitle>
-            <DialogDescription>
-              {/* For the network picked, from the same rule the Runs on list follows. */}
-              {aNetwork(platform, true)} account runs on {phoneOnly ? "a phone only" : "a browser profile or a phone of its own"}.{" "}
-              {/* Added on a project's Accounts tab it joins that project, so the words say so (polish batch 6,
-                  28 Nov 2026: they told you to put it in a project afterwards). */}
-              {intoProject ? "It goes into this project." : "Put it in a project on the Projects dashboard afterwards."}
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void add()
-            }}
-          >
-            <DialogBody>
-              <div className="grid gap-6">
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>The account</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="add-account-platform">Network</Label>
-                    <Select
-                      value={platform}
-                      onValueChange={(value) => {
-                        if (!isNetwork(value)) return
-                        setPlatform(value)
-                        // A pick from the other network's list may not be on this one.
-                        setRunsOn("")
-                        setInvalid(false)
-                      }}
-                    >
-                      <SelectTrigger id="add-account-platform" className="w-full sm:w-fit sm:min-w-64">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {NETWORKS.map((network) => (
-                          <SelectItem key={network} value={network}>
-                            {NETWORK_NAMES[network]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="add-account-runs-on">Runs on</Label>
-                    <RunsOnSelect
-                      id="add-account-runs-on"
-                      value={runsOn}
-                      onChange={(value) => {
-                        setRunsOn(value)
-                        setInvalid(false)
-                      }}
-                      profiles={platformProfiles}
-                      phones={platformPhones}
-                      invalid={invalid}
-                    />
-                    {ruleNotes[platform] ? (
-                      <p className="text-sm text-muted-foreground">{ruleNotes[platform]}</p>
-                    ) : null}
-                    {platformProfiles.length || platformPhones.length ? null : phoneOnly ? (
-                      <p className="text-sm text-muted-foreground">
-                        Every phone already holds {aNetwork(platform)} account. Add a phone on the{" "}
-                        <Link to="/admin/anti-detect" search={{ section: "phones" }} className="font-medium text-foreground underline underline-offset-2">
-                          Anti Detect dashboard&apos;s Phones
-                        </Link>
-                        .
-                      </p>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        Every profile and phone already holds an account, or is the
-                        reader. Make a new profile on the{" "}
-                        <Link
-                          to="/admin/anti-detect"
-                          search={{ section: "profiles" }}
-                          className="font-medium text-foreground underline underline-offset-2"
-                        >
-                          Anti Detect dashboard&apos;s Profiles
-                        </Link>{" "}
-                        or add a phone on the{" "}
-                        <Link to="/admin/anti-detect" search={{ section: "phones" }} className="font-medium text-foreground underline underline-offset-2">
-                          Anti Detect dashboard&apos;s Phones
-                        </Link>
-                        .
-                      </p>
-                    )}
-                  </div>
-                  <EmailPickField id="add-account-email" value={email} onChange={setEmail} platform={platform} profile={platformProfiles.find((profile) => profile.id === readRunsOn(runsOn).profileId) ?? null} />
-                  <div className="grid gap-2">
-                    <Label htmlFor="add-account-voice">Voice</Label>
-                    <Select value={voiceId} onValueChange={setVoiceId}>
-                      <SelectTrigger id="add-account-voice" className="w-full sm:w-fit sm:min-w-64">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NO_VOICE}>No voice</SelectItem>
-                        {voices.map((voice) => (
-                          <SelectItem key={voice.id} value={voice.id}>
-                            {voice.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardContent>
-              </Card>
-              {numberAppForNetwork(platform) ? (
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>Phone number</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
-                    <NumberBox
-                      target={runsOn ? { ...readRunsOn(runsOn), platform } : null}
-                      platform={platform}
-                      numberId={numberId}
-                      where="the proxy of the one it runs on"
-                      onNumber={(number) => setNumberId(number.id)}
-                    />
-                  </CardContent>
-                </Card>
-              ) : null}
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Where it came from</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                  <SourceFields idPrefix="add-account" value={source} onChange={setSource} priceInvalid={priceInvalid} />
-                </CardContent>
-              </Card>
-              </div>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? <Loader2Icon className="animate-spin" /> : null}
-                Add account
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      )}
-    </FormDialog>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <FormSection title="The account">
+          <div className="grid gap-2">
+            <Label htmlFor="add-account-platform">Network</Label>
+            <Select
+              value={platform}
+              onValueChange={(value) => {
+                if (!isNetwork(value)) return
+                setPlatform(value)
+                // A pick from the other network's list may not be on this one.
+                setRunsOn("")
+                setInvalid(false)
+              }}
+            >
+              <SelectTrigger id="add-account-platform" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {NETWORKS.map((network) => (
+                  <SelectItem key={network} value={network}>
+                    {NETWORK_NAMES[network]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="add-account-runs-on">Runs on</Label>
+            <RunsOnSelect
+              id="add-account-runs-on"
+              value={runsOn}
+              onChange={(value) => {
+                setRunsOn(value)
+                setInvalid(false)
+              }}
+              profiles={platformProfiles}
+              phones={platformPhones}
+              invalid={invalid}
+            />
+            {ruleNotes[platform] ? (
+              <p className="text-sm text-muted-foreground">{ruleNotes[platform]}</p>
+            ) : null}
+            {platformProfiles.length || platformPhones.length ? null : phoneOnly ? (
+              <p className="text-sm text-muted-foreground">
+                Every phone already holds {aNetwork(platform)} account. Add a phone on the{" "}
+                <Link to="/admin/anti-detect" search={{ section: "phones" }} className={textLinkClassName}>
+                  Anti Detect dashboard&apos;s Phones
+                </Link>
+                .
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Every profile and phone already holds an account, or is the
+                reader. Make a new profile on the{" "}
+                <Link
+                  to="/admin/anti-detect"
+                  search={{ section: "profiles" }}
+                  className={textLinkClassName}
+                >
+                  Anti Detect dashboard&apos;s Profiles
+                </Link>{" "}
+                or add a phone on the{" "}
+                <Link to="/admin/anti-detect" search={{ section: "phones" }} className={textLinkClassName}>
+                  Anti Detect dashboard&apos;s Phones
+                </Link>
+                .
+              </p>
+            )}
+          </div>
+          <EmailPickField id="add-account-email" value={email} onChange={setEmail} platform={platform} profile={platformProfiles.find((profile) => profile.id === readRunsOn(runsOn).profileId) ?? null} />
+          <div className="grid gap-2">
+            <Label htmlFor="add-account-voice">Voice</Label>
+            <Select value={voiceId} onValueChange={setVoiceId}>
+              <SelectTrigger id="add-account-voice" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_VOICE}>No voice</SelectItem>
+                {voices.map((voice) => (
+                  <SelectItem key={voice.id} value={voice.id}>
+                    {voice.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </FormSection>
+        {numberAppForNetwork(platform) ? (
+          <FormSection title="Phone number">
+            <NumberBox
+              target={runsOn ? { ...readRunsOn(runsOn), platform } : null}
+              platform={platform}
+              numberId={numberId}
+              where="the proxy of the one it runs on"
+              onNumber={(number) => setNumberId(number.id)}
+            />
+          </FormSection>
+        ) : null}
+        <FormSection title="Where it came from">
+          <SourceFields idPrefix="add-account" value={source} onChange={setSource} priceInvalid={priceInvalid} />
+        </FormSection>
+      </div>
+    </FormDropdown>
   )
 }

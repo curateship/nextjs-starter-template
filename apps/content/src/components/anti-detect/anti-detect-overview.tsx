@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import type { AntiDetectData } from "@/components/anti-detect/anti-detect-dashboard"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
@@ -42,7 +43,6 @@ import {
 } from "@/lib/anti-detect/proxy-overview"
 import { getProxyErrorMessage, releaseBadProxy, replaceProxies, type ReplaceOutcome } from "@/lib/api/browser/proxies"
 import { ProxyReplaceReport } from "@/components/browser/proxy-replace-report"
-import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { formatDateTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -224,7 +224,7 @@ function MailWaitingWidget({ page, projectId, go }: { page: EmailsPage; projectI
             key={row.id}
             title={row.address}
             line={[row.network ? appName(row.network) : "", row.words].filter(Boolean).join(": ")}
-            value={`${MAIL_KINDS[row.kind]}, ${formatInboxTime(row.at)}`}
+            value={`${MAIL_KINDS[row.kind]}, ${listTimeText(row.at)}`}
             onPress={() => go("emails", { open: row.id, inbox: row.id })}
           />
         ))
@@ -301,7 +301,7 @@ function RacksWidget({ data, reach, go }: { data: AntiDetectData; reach: Project
   const counts = rackCounts(data.phones)
   const racks = data.phones.racks.filter((rack) => !reach || reach.racks.has(rack.id))
   const loose = data.phones.phones.filter((phone) => !phone.rackId && (!reach || reach.phones.has(phone.id)))
-  if (!racks.length && !loose.length) return <Scroll><Quiet>No racks yet. New rack in the Racks block&apos;s ⋮ makes one.</Quiet></Scroll>
+  if (!racks.length && !loose.length) return <Scroll><Quiet>No racks yet. New rack in the ⋮ of Phones makes one.</Quiet></Scroll>
   return (
     <Scroll>
       {data.phones.pausedAt ? <Quiet>Every rack is paused.</Quiet> : null}
@@ -541,7 +541,7 @@ function UnknownScreen({ screen, go, onChanged }: { screen: BansPage["unknown"][
         {name} on {appName(screen.app)}, {formatDateTime(screen.at)}: &ldquo;{screen.line}&rdquo;
       </p>
       {picture === undefined ? (
-        <LoadingRow label="Opening the picture" />
+        <LoadingRow label="Opening the image" />
       ) : picture ? (
         <img src={picture} alt={`What ${appName(screen.app)} showed`} className="max-h-48 w-fit max-w-full rounded-md border" />
       ) : null}

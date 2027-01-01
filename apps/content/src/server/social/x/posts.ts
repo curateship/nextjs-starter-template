@@ -161,7 +161,7 @@ function cleanPieces(pieces: XPostInput["pieces"]): XPostPiece[] {
   if (pieces.length > MAX_THREAD_PIECES) throw new Refusal(`A thread here holds at most ${MAX_THREAD_PIECES} posts.`)
   return pieces.map((piece) => {
     const pictureUrl = piece.pictureUrl.trim()
-    if (pictureUrl && !/^https:\/\//.test(pictureUrl)) throw new Refusal("Pick the picture from the media library.")
+    if (pictureUrl && !/^https:\/\//.test(pictureUrl)) throw new Refusal("Pick the image from the media library.")
     return { text: piece.text.trim(), pictureUrl: pictureUrl.slice(0, 2_048), postId: "" }
   })
 }
@@ -189,8 +189,8 @@ async function refuseStrangePictures(userId: string, pieces: Array<{ pictureUrl:
     // A picture from the Archive is this person's own too (part 34).
     const archived = library || !storagePath ? null : await archiveFileAt(userId, storagePath, db)
     const file = library ?? archived
-    if (!file) throw new Refusal("Pick the picture from your media library or the project.")
-    if (!X_PICTURE_TYPES.has(file.mimeType)) throw new Refusal(`X can't post that file (${file.mimeType}). Pick a JPEG, PNG, WebP or GIF picture.`)
+    if (!file) throw new Refusal("Pick the image from your media library or the project.")
+    if (!X_PICTURE_TYPES.has(file.mimeType)) throw new Refusal(`X can't post that file (${file.mimeType}). Pick a JPEG, PNG, WebP or GIF image.`)
     fromArchive ??= archived?.itemId ?? null
   }
   // The first archive picture names the item the thread was made from (part 41).

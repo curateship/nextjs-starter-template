@@ -13,9 +13,9 @@ import {
   SparklesIcon,
 } from "lucide-react"
 
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -23,7 +23,7 @@ import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import { saveFormatFn } from "@/lib/api/viral/viral-library"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { scriptText, type AnalysisPieces } from "@/lib/viral/analysis"
-import { formatFromAnalysis, partsName } from "@/lib/viral/formats"
+import { formatFromAnalysis, partsName, secondsWords } from "@/lib/viral/formats"
 import { segmentRoleLabels } from "@/lib/viral/viral-breakdown"
 
 /**
@@ -267,7 +267,7 @@ function ScriptCard({
             ? original.map((part, index) => (
                 <div key={index} className="grid gap-2">
                   <Label htmlFor={`viral-script-part-${index}`} className="text-xs font-medium text-muted-foreground">
-                    {segmentRoleLabels[part.role]} · about {part.seconds}s
+                    {segmentRoleLabels[part.role]} · about {secondsWords(part.seconds)}
                   </Label>
                   <Textarea
                     id={`viral-script-part-${index}`}
@@ -282,7 +282,7 @@ function ScriptCard({
             : shown.map((part, index) => (
                 <div key={index} className="grid gap-0.5">
                   <p className="text-xs font-medium text-muted-foreground">
-                    {segmentRoleLabels[part.role]} · about {part.seconds}s
+                    {segmentRoleLabels[part.role]} · about {secondsWords(part.seconds)}
                   </p>
                   <p className="whitespace-pre-wrap">{part.words}</p>
                 </div>
@@ -305,7 +305,7 @@ function ScriptCard({
           </div>
         </div>
       </PanelCard>
-      <ConfirmDialog
+      <QuestionDropdown
         open={reverting}
         onOpenChange={setReverting}
         title="Go back to the AI's version?"
@@ -348,7 +348,7 @@ function CopyButton({ label, name, text }: { label: string; name: string; text: 
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
-      showErrorToast("It couldn't be copied. Select the words and copy them instead.")
+      showErrorToast("It could not be copied. Select the words and copy them instead.")
     }
   }
   return (

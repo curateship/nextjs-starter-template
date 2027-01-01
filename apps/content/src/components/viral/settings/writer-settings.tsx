@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CardGroup } from "@/components/ui/card"
@@ -91,7 +92,7 @@ function WriterSettingsPanel() {
             <Label htmlFor="viral-writer">Writer</Label>
             <Select value={settings.using ?? ""} onValueChange={(value) => void pick(value as WriterId)}>
               <SelectTrigger id="viral-writer">
-                <SelectValue placeholder="No AI key is saved" />
+                <SelectValue placeholder="Pick a writer" />
               </SelectTrigger>
               <SelectContent>
                 {WRITERS.map((writer) => {
@@ -105,11 +106,15 @@ function WriterSettingsPanel() {
               </SelectContent>
             </Select>
             <p className="text-sm text-muted-foreground">
-              {!using
-                ? "No AI key is saved. Add a Google Gemini, OpenAI or Anthropic key in Settings → AI."
-                : lost
-                  ? `${lost.label} was chosen, but no ${AI_PROVIDER_NAMES[lost.provider]} key is saved any more, so ${using.label} is writing. Add the key in Settings → AI to switch back.`
-                  : "Every price shown before the AI runs names this writer and uses its price."}
+              <SettingsWords
+                words={
+                  !using
+                  ? "No AI key is saved. Add a Google Gemini, OpenAI or Anthropic key in Settings → AI."
+                  : lost
+                    ? `${lost.label} was chosen, but no ${AI_PROVIDER_NAMES[lost.provider]} key is saved any more, so ${using.label} is writing. Add the key in Settings → AI to switch back.`
+                    : "Every price shown before the AI runs names this writer and uses its price."
+                }
+              />
             </p>
           </div>
         )}

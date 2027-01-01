@@ -10,13 +10,12 @@ import {
   Loader2Icon,
   MicIcon,
   PaletteIcon,
-  RotateCwIcon,
+  RefreshCwIcon,
   ScissorsIcon,
   SmartphoneIcon,
   SparklesIcon,
   Trash2Icon,
   XIcon,
-  RefreshCwIcon,
 } from "lucide-react"
 import { useNavigate } from "@tanstack/react-router"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
@@ -297,7 +296,7 @@ function RemakePictureDialog({
     const direction = prompt.trim()
     if (!direction) {
       setInvalid(true)
-      showErrorToast("Write what the picture shows.")
+      showErrorToast("Write what the image shows.")
       return
     }
     setBusy(true)
@@ -311,8 +310,8 @@ function RemakePictureDialog({
       if (!onTimeline(store, clip.id)) {
         toast(
           origin.tool === "brief"
-            ? "The picture was deleted meanwhile. The new one is in the Media panel."
-            : "The picture was deleted meanwhile. The new one is with the first frames in the AI clip panel."
+            ? "The image was deleted meanwhile. The new one is in the Media panel."
+            : "The image was deleted meanwhile. The new one is with the first frames in the AI clip panel."
         )
         onClose()
         return
@@ -342,7 +341,7 @@ function RemakePictureDialog({
           <DialogHeader>
             <DialogTitle>Make it again</DialogTitle>
             <DialogDescription>
-              The new picture takes this one&apos;s place on the timeline and
+              The new image takes this one&apos;s place on the timeline and
               nothing else moves.
             </DialogDescription>
           </DialogHeader>
@@ -356,7 +355,7 @@ function RemakePictureDialog({
             <DialogBody>
               <Card size="sm">
                 <CardHeader>
-                  <CardTitle>The picture</CardTitle>
+                  <CardTitle>The image</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-4">
                   {clip.url ? (
@@ -371,7 +370,7 @@ function RemakePictureDialog({
                   ) : null}
                   <p className="text-sm text-muted-foreground">
                     {seconds(clip.durationMs)} seconds from {formatClock(clip.startMs)}.
-                    The new picture keeps this clip&apos;s length, fit, colour and
+                    The new image keeps this clip&apos;s length, fit, colour and
                     slow move.
                   </p>
                 </CardContent>
@@ -421,7 +420,7 @@ function RemakePictureDialog({
                       ? project.look?.style
                         ? `Sent with it: the project's style line, "${project.look.style}".`
                         : "It is made from the direction alone, as it was for the brief."
-                      : `Sent with it: the actor's pictures and the extras it was made with${
+                      : `Sent with it: the actor's images and the extras it was made with${
                           project.look?.style
                             ? `, and the project's style line, "${project.look.style}"`
                             : ""
@@ -435,7 +434,7 @@ function RemakePictureDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
+                {busy ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
                 Make it again · {formatCents(cents)}
               </Button>
             </DialogFooter>
@@ -694,7 +693,7 @@ function RemakeVoiceDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={busy || (voices === null && !voicesRefused)}>
-                {busy ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
+                {busy ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
                 Make it again · {dollars(cents)}
               </Button>
             </DialogFooter>
@@ -1033,7 +1032,7 @@ export function ClipContextMenu({
               className={CONTEXT_MENU_ITEM_CLASS}
               onSelect={() => remake.open(clip.id)}
             >
-              <RotateCwIcon />
+              <RefreshCwIcon />
               Make it again…
             </ContextMenuPrimitive.Item>
           ) : null}
@@ -1043,7 +1042,7 @@ export function ClipContextMenu({
                 className={CONTEXT_MENU_ITEM_CLASS}
                 onSelect={() => stills.retry(failed)}
               >
-                <RotateCwIcon />
+                <RefreshCwIcon />
                 Try again
               </ContextMenuPrimitive.Item>
               <ContextMenuPrimitive.Item
@@ -1080,11 +1079,11 @@ export function RemakeCard({ clip }: { clip: EditorClip }) {
       <InspectorCard
         icon={<RefreshCwIcon />}
         title="Make it again"
-        description={`Couldn't make it again. ${shot.error_message ?? "The shot could not be made."}`}
+        description={`Could not make it again. ${shot.error_message ?? "The shot could not be made."}`}
       >
         <div className="flex gap-2">
           <Button type="button" variant="outline" className="flex-1" onClick={() => stills.retry(shot)}>
-            <RotateCwIcon />
+            <RefreshCwIcon />
             Try again
           </Button>
           <Button type="button" variant="ghost" className="flex-1" onClick={() => stills.clear(shot)}>
@@ -1120,15 +1119,15 @@ export function RemakeCard({ clip }: { clip: EditorClip }) {
   const price = dollars(remakeCents(clip, origin))
   const description = isPictureOrigin(origin)
     ? origin.tool === "brief"
-      ? `Makes this scene's picture again from its direction, for ${price}.`
-      : `Makes this picture again from its words, with the same actor and extras, for ${price}.`
+      ? `Makes this scene's image again from its direction, for ${price}.`
+      : `Makes this image again from its words, with the same actor and extras, for ${price}.`
     : moving
-      ? `Google makes this shot again from the picture it started on, from ${price}.`
+      ? `Google makes this shot again from the image it started on, from ${price}.`
       : `Reads this line again from its script, for ${price}.`
   return (
     <InspectorCard icon={<RefreshCwIcon />} title="Make it again" description={description}>
       <Button type="button" variant="outline" className="w-full" onClick={() => remake.open(clip.id)}>
-        <RotateCwIcon />
+        <RefreshCwIcon />
         Make it again…
       </Button>
     </InspectorCard>

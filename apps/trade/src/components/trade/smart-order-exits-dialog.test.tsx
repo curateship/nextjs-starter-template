@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, useState } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GridSettingsWindow } from "@/components/trade/grid-settings-window"
@@ -9,6 +9,7 @@ import { SmartLadderSettingsWindow } from "@/components/trade/smart-ladder-setti
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { baseStopDetection } from "@/lib/trade/dca"
 import type { SmartGrid, SmartLadder } from "@/lib/trade/smart-plan"
+import { createRoot } from "@/components/trade/render-with-tooltips"
 
 // The leverage slider measures its thumb, and jsdom has no ResizeObserver.
 Object.assign(globalThis, {

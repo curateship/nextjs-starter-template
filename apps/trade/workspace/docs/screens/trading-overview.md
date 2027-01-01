@@ -4,14 +4,14 @@ Overview, the first row of the Trade dashboard's Protocols block
 (`/trade?view=overview`, `dashboard-blocks.md`), answers the account-wide money
 question without belonging to one exchange. It was its own page at
 `/admin/trading-overview` until 8 Nov 2026. Its widgets now sit in the shell's
-widget cards and rows, and a member opens their own. PnL Graph, short for profit and loss, is the main
+widget cards and rows, and a member opens their own. PnL graph, short for profit and loss, is the main
 card. Its layout copies the design Tyler sent on 23 Sep 2026
 (`workspace/docs/assets/pasted-image-1790208001182205000.png`).
 
 - **The header:** the made or lost figure in 30px monospace type, with its
   share of the shown balance in a green, red or grey badge. No percentage
   appears when that balance is zero or below. There is no line above it: the
-  card's title already says PnL Graph and the wallet picker says which wallet
+  card's title already says PnL graph and the wallet picker says which wallet
   is shown (Tyler, 23 Nov 2026: "remove this label "Profit and loss · All
   wallets""). When a wallet did not answer, a small info icon after the badge
   names it. The header is taller than the standard 57px card header because the
@@ -64,7 +64,7 @@ and a bottom row of None or 1 to 4, set in the Widgets tab of the dashboard's
 ⋮, which is also where a widget is swapped or removed. Wide, the two rows share
 the height and a long list scrolls inside its card. Narrow, the widgets stack
 at their own height and Overview scrolls. Each person keeps their own layout
-(`trade_prefs.overview_widgets`), starting with PnL Graph and Active Trades on
+(`trade_prefs.overview_widgets`), starting with PnL graph and Active trades on
 top and Running bots and All trades under them. The card's heading holds the
 name, the count and the widget's ⋮. Widgets are the site's gutter apart.
 
@@ -73,7 +73,7 @@ A top widget's bottom edge is dragged up or down to change its height (Tyler,
 the height of the widget", then "just that widget").
 
 - **What moves:** that widget and the one under it. Making Profit calendar
-  taller makes the spot under it shorter and leaves PnL Graph alone. With
+  taller makes the spot under it shorter and leaves PnL graph alone. With
   different numbers of columns in the two rows, the whole row moves.
 - **A whole column:** the gap between two columns is dragged left or right, and
   both widgets in the column get wider or narrower together (Tyler, same day:
@@ -86,7 +86,8 @@ the height of the widget", then "just that widget").
   `docs/shell/admin-blocks-and-widgets.md` under "A widget's own height" and "A
   column's own width".
 - **Under about 300px wide** Profit calendar's days overlap and All trades'
-  page buttons run off its edge. With 2 columns on a laptop or wider, a
+  page buttons run off its edge. The page buttons show only when there is a
+  second page. With 2 columns on a laptop or wider, a
   dragged one stops at 320px, before that happens. With 3 or 4 it can go lower:
   on an Overview 1150px wide, one of 3 columns goes down to about 285px.
 
@@ -96,9 +97,9 @@ itself ... and replace it with filter", the period and dates "into the dotted
 dropdown", then "replace delete widget with 'Manage widgets' link that opens
 up the left top header widget tab"):
 
-- **Active Trades and All trades:** the Exchange and Wallet filter, each pick
+- **Active trades and All trades:** the Protocol and Wallet filter, each pick
   applying at once, and Clear filters under them while one is narrowed.
-- **PnL Graph:** Dates, with the 1D to All presets in a dropdown (Tyler,
+- **PnL graph:** Dates, with the 1D to All presets in a dropdown (Tyler,
   10 Nov 2026: "Make this a dropdown"), then the From and To date pickers,
   each writing the month as three letters, "Nov 10, 2026" ("shorten the month
   text to something like November to Nov"). Picked dates make the dropdown
@@ -109,7 +110,7 @@ up the left top header widget tab"):
 - **Manage widgets** opens the left page if it was shut, or switches to it on
   a narrow screen, then opens the left page's ⋮ at its Widgets tab.
 
-The wallets are a dropdown at the top right of PnL Graph, level with the made
+The wallets are a dropdown at the top right of PnL graph, level with the made
 or lost figure (Tyler, 15 Nov 2026: "Move the wallets here as a dropdown"). The
 button shows a wallet icon and the wallet the card follows, "All wallets" at
 first, so the chart has the card's whole width. The list opens under the
@@ -117,7 +118,7 @@ button, 320px wide, and scrolls inside itself when it is taller than the space
 below. Picking a row closes it. The list starts with All wallets and then lists
 each real mainnet wallet.
 
-- **A row:** the wallet's name with Made or lost on the right, and the exchange
+- **A row:** the wallet's name with Made / lost on the right, and the exchange
   with the balance under it in grey. All wallets names how many wallets
   answered, and how many are missing when some did not.
 - **The selected row:** the small dark bar before its name, as every block's
@@ -130,16 +131,16 @@ each real mainnet wallet.
   holds while the dropdown is shut and opened again, and is not remembered
   after a reload.
 - **Switched-off and failed wallets:** switched-off wallets stay out of PnL
-  Graph. A wallet whose exchange did not answer stays named with "did not
+  graph. A wallet whose exchange did not answer stays named with "did not
   answer" under it. It never becomes a row of zeroes and never counts as empty.
-- **Sorting:** the Wallets and Made or lost headings sort the rows either way.
+- **Sorting:** the Wallets and Made / lost headings sort the rows either way.
   All wallets stays pinned first. Unavailable results stay at the bottom when
   sorting by money. The last sort is remembered in this browser.
 
 The overview asks Trade's server as it opens, then again every fifteen seconds
 while the browser tab is visible and Overview is the row picked. The first read
 asks every exchange and takes a few seconds, and "Reading your overview" shows
-until it lands; one that fails says so, with Try again. One answer updates every placed widget. Active Trades reads
+until it lands; one that fails says so, with Try again. One answer updates every placed widget. Active trades reads
 positions only when that widget is placed, and Running bots follows the same
 rule for bot runs. Hiding the tab stops the clock. Showing it makes one
 catch-up read and starts the clock again, without replaying missed turns. A
@@ -169,13 +170,13 @@ line never becomes two pixels thick. Sticky table headings use an opaque mix of
 the same muted gray and card background, which keeps scrolling numbers from
 showing through without changing the visible shade.
 
-Active Trades is the account-wide exception to the real-money totals. It lists
+Active trades is the account-wide exception to the real-money totals. It lists
 every open position across every protocol and every wallet, including practice
 and testnet wallets. Practice and Testnet rows name their account type so
 pretend money cannot be read as real money. Real rows carry no account-type
-chip. A fresh layout puts Active Trades beside PnL Graph on the top row.
+chip. A fresh layout puts Active trades beside PnL graph on the top row.
 
-The Active Trades table has five columns: ticker, type, order, current position
+The Active trades table has five columns: ticker, type, order, current position
 value, and current profit in dollars and as a share of the money the trade
 holds. Type is Long or Short. Order says Manual, DCA ladder, Grid, or Signal.
 Manual means no running smart order owns the position. Value is the absolute
@@ -190,7 +191,7 @@ other badge, not in capitals.
 Trade rows use 10px of vertical padding, 2px more than the bottom Positions
 panel, to give the list a little more air without changing its type size. The
 table opens
-with the largest P/L first. Every heading sorts, and Filter narrows the rows by
+with the largest Making / losing first. Every heading sorts, and Filter narrows the rows by
 exchange, wallet, or both. Every exchange and wallet starts checked. More than
 one may stay checked, and unchecking a choice removes its rows. Clear all resets
 the menu to every row. Each choice shows its row count in a muted badge directly
@@ -198,7 +199,7 @@ beside the exchange or wallet name. The checkmark stays at the far right. On
 Overview the filter is in the widget's ⋮ and Clear all is Clear filters,
 shown only while a group is narrowed; elsewhere it is a Filter button that
 counts how many groups are narrowed.
-Active Trades and Trades use the same checked filter. Each keeps its own
+Active trades and Trades use the same checked filter. Each keeps its own
 choices when both widgets sit on screen. A
 wallet that could not be read does not add an
 orange warning row above the trades that did answer. When no trades answer, the
@@ -207,17 +208,17 @@ current price could not be read shows a dash for both value and profit, never a
 made-up zero. A plain divider sits
 between every pair of trade rows, including the final two. The sticky table
 header uses an opaque mix of the muted gray and card background. The shade is
-light gray, but scrolling rows cannot show through it. Every Active Trades
-column is left-aligned, including Value and P/L.
+light gray, but scrolling rows cannot show through it. Every Active trades
+column is left-aligned, including Value and Making / losing.
 The footer stays at the bottom of the widget while the trades scroll. Total
 adds the value and current profit for the rows shown. Filters update the total.
 If any shown trade lacks a figure, the affected total uses a dash instead of
 presenting a partial answer as complete. The footer does not show averages.
-The PnL Graph and Trades cards use the same card, text, divider, and muted
+The PnL graph and Trades cards use the same card, text, divider, and muted
 background rules as the rest of the dashboard. Money values use the dashboard's
 semibold tabular monospace treatment.
 
-The signed-in header's top-right side also shows the account-wide Active Trades
+The signed-in header's top-right side also shows the account-wide Active trades
 total. The first figure is the current value held in every open position. The
 second is their current profit or loss. Both are rounded to whole dollars in
 the header so the answer stays readable beside the shell controls. Hovering the
@@ -247,7 +248,7 @@ moved or hidden under Settings → Top right menu. It appears only in the admin
 menu. The eye beside Filter hides the profit or loss from the header button and
 changes to a crossed eye. The value held stays visible, so the button still
 opens and the crossed eye can show the profit or loss again. The table keeps
-its P/L column either way. A wallet that misses a read keeps its last known
+its Making / losing column either way. A wallet that misses a read keeps its last known
 rows.
 
 **The header button keeps the figures it last had until better ones arrive**
@@ -258,23 +259,23 @@ now only the first read of a fresh page, before any total has ever landed.
 
 The header reads the wallet list and then the open positions that supply its
 menu and total. It does not ask every exchange for a full account balance first.
-That balance is not part of the Active Trades answer, and waiting for it left
+That balance is not part of the Active trades answer, and waiting for it left
 the header on loading dashes long after the rest of the workspace had opened.
 
 Running bots is the fourth trading-overview widget. A fresh layout puts it on
 the bottom row, beside All trades.
 
-Running bots uses the same table shape as Active Trades. Its columns are
-Automation, Status, Markets, Positions, and Made or lost. Markets is how many
+Running bots uses the same table shape as Active trades. Its columns are
+Bot, Status, Markets, Positions, and Made / lost. Markets is how many
 markets the automation watches. Positions is how many of those markets still
 hold an open position from the current run. When several runs added to the same
 open position, the run whose earliest recorded order opened it gets the count.
 Later runs do not count the same position again.
 
-Running bots also uses Active Trades' row type. Automation uses the same 12px
-medium text as Ticker. Status uses 12px muted text. Markets and Positions use
+Running bots also uses Active trades' row type. Bot uses the same 12px
+medium text as Market. Status uses 12px muted text. Markets and Positions use
 the same 12px monospaced numbers as Value.
-Made or lost uses the same 12px type and medium-weight dollar figure as P/L.
+Made / lost uses the same 12px type and medium-weight dollar figure as Making / losing.
 
 Each automation gets one row. When an automation has run more than once, its
 newest run supplies the status, counts, money, and dashboard link. Running
@@ -313,7 +314,7 @@ grid.
 - **Why the tiles give no trade count:** the overview carries fills, not
   finished trades. Rebuilding every finished trade on each fifteen-second read
   would be a much heavier read, so the widget names dollars alone.
-- **How it agrees with PnL Graph:** a month's tiles add up to the settled
+- **How it agrees with PnL graph:** a month's tiles add up to the settled
   figure the graph names for that month.
 - **When the two can differ:** the graph leaves out a wallet whose balance
   could not be read. The calendar still counts that wallet's saved fills,
@@ -339,6 +340,9 @@ grid.
   the 29th's tile is worse than the run was. The run's own total is the
   Journal row.
 
+Engine downtime and Engine errors are an admin's own two widgets, which also wait
+in the Widgets tab. `engine-settings.md` has what they show.
+
 Moving now lists the ten markets that traded the most dollars in the last full
 minute, on every mainnet exchange at once. A fresh layout leaves it out, so it
 waits in the Widgets tab until somebody places it. It lives in
@@ -356,7 +360,7 @@ waits in the Widgets tab until somebody places it. It lives in
   list, which are Hyperliquid, Binance, Phemex, Aster, Lighter, ApeX and edgeX.
   The others are asked for their list and never have a minute to show.
 - **Which markets are left out:** those under the smallest daily volume in
-  Settings, Markets.
+  Markets, in Trade's left ⋮.
 - **An exchange that does not answer** is named under the list with its own Try
   again. The others carry on without it.
 - **What it costs:** one live connection per exchange that pushes figures, and
@@ -371,12 +375,12 @@ be read, the rest of the screen stays up, the missing exchange is named, and
 every affected total says it is short. A failed read is never drawn as an empty
 wallet.
 
-Testnet wallets do not appear in PnL Graph. Made or lost is settled trade money
+Testnet wallets do not appear in PnL graph. Made / lost is settled trade money
 plus current open profit. Deposits and withdrawals can change Balance but never
 profit.
 
 Fees are the exchange's stated charges on every fill in the same window,
-including a fill whose profit the exchange did not state. Made or lost stays
+including a fill whose profit the exchange did not state. Made / lost stays
 the net figure Tyler reads first; the fee note explains part of that result.
 
 The Journal starts with the newest bounded page so the four-second account poll
@@ -404,7 +408,7 @@ did not state is left out of the line rather than counted as zero.
   `fillsPaidLater` in `src/lib/trade/wallets.ts`.
 - **Still unpriced:** a sale from a position that is still open. Nothing has
   been paid for it yet, so the chart cannot count it.
-- **Where it is said:** in PnL Graph's wallet dropdown, never on the card. The
+- **Where it is said:** in PnL graph's wallet dropdown, never on the card. The
   wallet's row reads "KuCoin · 1 sale not priced yet", and All wallets adds the
   total to its own line. Tyler, 23 Nov 2026: "put that notice somewhere else,
   it doesnt need to take up space on the widget".

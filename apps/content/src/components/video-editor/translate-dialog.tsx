@@ -1,4 +1,5 @@
 import * as React from "react"
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Link } from "@tanstack/react-router"
 import {
@@ -1280,7 +1281,7 @@ function MadeCard({
                 to="/admin/video-editor/$projectId"
                 params={{ projectId: outcome.made.video.project_id }}
                 search={{ video: outcome.made.video.id, panel: "exports" }}
-                className="font-medium underline"
+                className={textLinkClassName}
               >
                 {outcome.made.video.name}
               </Link>

@@ -55,9 +55,9 @@ and read Instagram alone ([ig-research.md](ig-research.md)).
 vault header, where every list's primary add sits. In a narrow header it is
 the + alone. A sample project has none.
 
-- **The window.** The project, a title, and notes in the shell's editor. The
+- **The form.** It drops from the button: the project, a title, and notes in the shell's editor. The
   project list leaves out samples and archived projects
-  (`src/components/viral/new-idea-dialog.tsx`, `createOwnIdea` in
+  (`src/components/viral/new-idea.tsx`, `createOwnIdea` in
   `src/server/viral/vault.ts`).
 - **The notes.** Every idea's notes, your own, a video's and a post's, are
   written in the shell's editor, as a project's notes are, and save as you
@@ -156,24 +156,22 @@ keeps a copy of the video.
 - **Tags.** Tags are free text, kept per person and offered as you type
   (`viral_tags`). "Hooks" and "hooks" are one tag, spelled the first way it
   was typed.
-- **Mass select.** Press Mass select in a vault list's header, tick ideas,
+- **Select.** Click Select in a vault list's header, tick ideas,
   then open "N selected". It holds Set status first, then Add a tag (pick a
   tag already used, or type a new one), then Delete, then Clear selection.
   Delete asks first, because each idea takes its kept copy of the video with
   it. Each change is one request (`changeVaultItems`). The answer lists the
   ids changed, the ones already that way and the ones skipped with a reason.
   Nothing pops up when every idea changed. When some were skipped, the error
-  toast says it in one line: "2 ideas set to Posted, 1 was already set to
-  Posted. 1 was no longer in the vault." (`src/lib/viral/vault-bulk.ts`).
-  The menu is `src/components/viral/vault-selected-menu.tsx`, the same on the
-  Vault row and on a project's vault.
+  toast says which and why in one line.
+  It is the shared list's Select, the same on the Vault row and on a project's vault.
 
 ## Copy to another project
 
-Tyler, 4 Nov 2026: "Copy, both keep it". Copy to another project is in the ⋮
-of a vault idea and of a video on the project page's right panel. It opens a
-window listing your other projects, leaving out archived ones and samples
-(`src/components/viral/copy-to-project-dialog.tsx`).
+Tyler, 4 Nov 2026: "Copy, both keep it". Copy to another project is in the footer's ⋮
+of a vault idea and of a video on the project page's right panel. It lists
+your other projects in place of the ⋮'s actions, leaving out archived ones and samples
+(`src/components/viral/idea-actions.tsx`).
 
 - **An idea.** The copy keeps the analysis, the numbers, the notes, the status,
   the tags and the Open in Video link, and points at the same file and cover
@@ -205,7 +203,7 @@ the original worked, or a saved post's words, or your own idea's words
 - **Per project.** The Vault block on the project's page has an All ideas
   row with a count (`vault_count`). Picking it lists that project's ideas in
   the middle panel (`?view=vault`) and opens the first one on the right
-  (`src/components/viral/vault-list.tsx`, `vault-item-panel.tsx`). A video
+  (`vault-item-panel.tsx`). A video
   already in the vault says "In vault · save again" under Analyse with AI,
   and saving again updates that idea.
 - **The Vault tab** of the Projects dashboard's Viral row (`viral-dashboard.md`;

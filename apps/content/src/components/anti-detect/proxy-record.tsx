@@ -1,66 +1,69 @@
-import * as React from "react"
 import { format } from "date-fns"
-import { ActivityIcon, GlobeIcon, Loader2Icon, MonitorIcon, ShieldCheckIcon, WalletIcon } from "lucide-react"
+import {
+  CalendarIcon,
+  ClockIcon,
+  GlobeIcon,
+  HashIcon,
+  KeyRoundIcon,
+  MapPinIcon,
+  MonitorIcon,
+  NetworkIcon,
+  PinIcon,
+  ServerIcon,
+  ShapesIcon,
+  ShieldCheckIcon,
+  StoreIcon,
+  UserIcon,
+  WalletIcon,
+} from "lucide-react"
 
-import { ProxyGradeBadge } from "@/components/browser/proxy-grade-badge"
+import { GRADE_TONE, ProxyGradeBadge } from "@/components/browser/proxy-grade-badge"
 import { CheckRow, ProxyQualityLines } from "@/components/browser/proxy-quality-lines"
-import type { RowMenuItem } from "@/components/crm/crm-row"
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
-import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
-import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
-import { PickDayRow, PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { SecretRow } from "@/components/content-app/secret-row"
+import { RecordFrame } from "@/components/crm/record-frame"
+import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
-import { Button } from "@/components/ui/button"
+import { PropertyDayRow, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { countryName } from "@/lib/account-emails/mailbox"
 import { getProxyErrorMessage, saveProxy, type ProxyView } from "@/lib/api/browser/proxies"
 import { appName } from "@/lib/bans/options"
-import { addressWords, PROXY_KIND_LABELS, proxyUsersCount, renewalText } from "@/lib/browser/wording"
+import { isExpired } from "@/lib/browser/proxy-picks"
+import { GRADE_WORDS } from "@/lib/browser/proxy-quality"
+import { addressWords, NOT_CHECKED_YET, PROXY_KIND_LABELS, renewalText } from "@/lib/browser/wording"
+import { plural } from "@/lib/format/plural"
 import { PROXY_KINDS, PROXY_PROTOCOLS, type ProxyKind, type ProxyProtocol } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { MenuAction } from "@/components/shared/folding-menu"
-import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
-import { plural } from "@/lib/format/plural"
 
 type ProxyFields = Parameters<typeof saveProxy>[1]
 
 const money = (dollars: number) => `$${dollars.toFixed(2)}`
 
+/** Says what is wrong with what was typed and puts the old words back. */
+const refuse = (why: string) => {
+  showErrorToast(why)
+  return false
+}
+
 /**
- * One proxy on the right of the Anti Detect dashboard's Proxies, drawn as
- * the shell's records are (Tyler, 12 Nov 2026: "the right panel is mostly
- * not using ui standards. Look at how shell does it").
+ * One proxy on the right of the Anti Detect dashboard's Proxies.
  *
- * - **Header:** its name, kind, protocol and country, and its ⋮. The ⋮'s
- *   General tab holds its fields as grouped rows that each save themselves:
- *   name, kind, protocol, host, port, username and password, then what it
- *   costs a month and when it renews. The password row says "Stored" and
- *   only a typed password is sent, so the stored one never comes back out.
- *   Then Full check, and Delete in red.
- *   Then what the seller promised (`workspace/docs/browser/proxy-quality.md`):
- *   who sold it, the country paid for, whether it keeps its address and how
- *   long a sticky session holds.
- * - **Body:** grey `PanelCard`s of facts: Proxy check, with its grade, its
- *   outside address and every check as a tick or a cross with its reason,
- *   then Used by, What it costs.
- * - **Footer:** how many profiles and phones use it, and Full check.
+ * - **Details, Address, Cost, Seller:** every field as a line that saves
+ *   itself. The stored password never comes back out, so only a typed one is
+ *   sent. Seller is what was promised (`workspace/docs/browser/proxy-quality.md`).
+ * - **Proxy check:** its outside address and every check as a tick or a cross
+ *   with its reason (Tyler, 10 Dec 2026: "consolidate all the proxy status into
+ *   one "Proxy check" block"). The grade is the dot after its name.
+ * - **Footer:** what its row offers, Full check first.
  */
-export function ProxyRecord({
-  proxy,
-  testing,
-  actions,
-  onTest,
-  onChanged,
-}: {
-  proxy: ProxyView
-  testing: boolean
-  actions: RowMenuItem[]
-  onTest: () => void
-  onChanged: () => Promise<void>
-}) {
-  const [menuOpen, setMenuOpen] = React.useState(false)
-  // Bumped after a password is saved, so its box empties again.
-  const [passwordSaves, setPasswordSaves] = React.useState(0)
+export function ProxyRecord({ proxy, actions, onChanged }: { proxy: ProxyView; actions: RecordAction[]; onChanged: () => Promise<void> }) {
   const bannedOn = Object.keys(proxy.bannedOn).map(appName).sort()
+  const country = proxy.country ? countryName(proxy.country) : ""
+  const users = proxy.usedBy.length + proxy.usedByPhones.length
 
   /** Saves one change, with the rest of the proxy as it is; the stored password stays unless one is typed. */
   async function saveField(patch: Partial<ProxyFields>): Promise<boolean> {
@@ -88,203 +91,52 @@ export function ProxyRecord({
     }
   }
 
-  const runAction = (action: RowMenuItem) => () => {
-    setMenuOpen(false)
-    action.onSelect()
-  }
-
   return (
     <RecordFrame
       avatar={<GlobeIcon aria-hidden />}
       title={proxy.label || proxy.host}
-      line={`${PROXY_KIND_LABELS[proxy.kind]} · ${proxy.protocol}${proxy.country ? ` · ${proxy.country}` : ""}`}
+      line={[PROXY_KIND_LABELS[proxy.kind], proxy.protocol, country].filter(Boolean).join(" · ")}
+      status={{ label: proxy.grade ? GRADE_WORDS[proxy.grade] : NOT_CHECKED_YET, dot: STATUS_DOT[proxy.grade ? GRADE_TONE[proxy.grade] : "quiet"] }}
       hideLabel="Hide the proxy"
-      actions={
-        <TabbedMenu
-          label="Proxy menu"
-          align="end"
-          width="20.4rem"
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          tabs={[
-            {
-              value: "general",
-              label: "General",
-              content: (
-                <RecordMenuBody>
-                  <PickGroup title="Proxy">
-                    <TextPickRow id="proxy-label" label="Name" value={proxy.label} placeholder="US residential 3" onSave={(label) => saveField({ label })} />
-                    <PickMenuRow
-                      label="Kind"
-                      value={PROXY_KIND_LABELS[proxy.kind]}
-                      options={PROXY_KINDS.map((kind) => ({ value: kind, label: PROXY_KIND_LABELS[kind] }))}
-                      selected={proxy.kind}
-                      onPick={(kind) => void saveField({ kind: kind as ProxyKind })}
-                    />
-                    <PickMenuRow
-                      label="Protocol"
-                      value={proxy.protocol}
-                      options={PROXY_PROTOCOLS.map((protocol) => ({ value: protocol, label: protocol }))}
-                      selected={proxy.protocol}
-                      onPick={(protocol) => void saveField({ protocol: protocol as ProxyProtocol })}
-                    />
-                  </PickGroup>
-                  <PickGroup title="Where it is">
-                    <TextPickRow id="proxy-host" label="Host" value={proxy.host} placeholder="gate.example.com" onSave={(host) => saveField({ host })} />
-                    <TextPickRow
-                      id="proxy-port"
-                      label="Port"
-                      value={String(proxy.port)}
-                      inputMode="numeric"
-                      onSave={(text) => {
-                        const port = Number(text.trim())
-                        if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-                          showErrorToast("A port is a whole number from 1 to 65535.")
-                          return Promise.resolve(false)
-                        }
-                        return saveField({ port })
-                      }}
-                    />
-                    <TextPickRow id="proxy-username" label="Username" value={proxy.username} onSave={(username) => saveField({ username })} />
-                    <TextPickRow
-                      key={passwordSaves}
-                      id="proxy-password"
-                      label="Password"
-                      type="password"
-                      value=""
-                      shown={proxy.hasPassword ? "Stored" : ""}
-                      placeholder={proxy.hasPassword ? "Stored. Type only to change it." : ""}
-                      onSave={async (password) => {
-                        const saved = await saveField({ password })
-                        if (saved) setPasswordSaves((count) => count + 1)
-                        return saved
-                      }}
-                    />
-                  </PickGroup>
-                  <PickGroup title="What it costs">
-                    <TextPickRow
-                      id="proxy-cost"
-                      label="A month"
-                      value={proxy.monthlyCost === null ? "" : proxy.monthlyCost.toFixed(2)}
-                      shown={proxy.monthlyCost === null ? "" : money(proxy.monthlyCost)}
-                      inputMode="decimal"
-                      placeholder="12.00"
-                      onSave={(text) => {
-                        const typed = text.replace(/[$,\s]/g, "")
-                        const cost = typed ? Number(typed) : null
-                        if (cost !== null && (!Number.isFinite(cost) || cost < 0 || cost > 100_000)) {
-                          showErrorToast("A proxy's monthly cost has to be an amount from 0 to 100000.")
-                          return Promise.resolve(false)
-                        }
-                        return saveField({ monthlyCost: cost })
-                      }}
-                    />
-                    <PickDayRow
-                      label="Renews on"
-                      value={proxy.renewsOn ? format(new Date(`${proxy.renewsOn}T00:00:00`), "MMM d, yyyy") : "Not set"}
-                      empty={!proxy.renewsOn}
-                      day={proxy.renewsOn ? new Date(`${proxy.renewsOn}T00:00:00`) : null}
-                      onPick={(day) => void saveField({ renewsOn: day ? format(day, "yyyy-MM-dd") : null })}
-                    />
-                  </PickGroup>
-                  <PickGroup title="What the seller promised">
-                    <TextPickRow id="proxy-seller" label="Seller" value={proxy.seller} placeholder="Not said" onSave={(seller) => saveField({ seller })} />
-                    <TextPickRow
-                      id="proxy-bought-country"
-                      label="Country paid for"
-                      value={proxy.boughtCountry}
-                      placeholder="US"
-                      onSave={(text) => {
-                        const country = text.trim().toUpperCase()
-                        if (country && !/^[A-Z]{2}$/.test(country)) {
-                          showErrorToast("A country paid for is two letters, such as US.")
-                          return Promise.resolve(false)
-                        }
-                        return saveField({ boughtCountry: country })
-                      }}
-                    />
-                    <PickMenuRow
-                      label="Its address"
-                      value={proxy.fixedAddress ? "Stays the same" : "May change"}
-                      options={[
-                        { value: "fixed", label: "Stays the same" },
-                        { value: "rotating", label: "May change" },
-                      ]}
-                      selected={proxy.fixedAddress ? "fixed" : "rotating"}
-                      onPick={(value) => void saveField({ fixedAddress: value === "fixed" })}
-                    />
-                    <TextPickRow
-                      id="proxy-sticky"
-                      label="Sticky for"
-                      value={proxy.stickyMinutes === null ? "" : String(proxy.stickyMinutes)}
-                      shown={proxy.stickyMinutes === null ? "" : `${proxy.stickyMinutes} ${plural(proxy.stickyMinutes, "minute")}`}
-                      inputMode="numeric"
-                      placeholder="Minutes"
-                      onSave={(text) => {
-                        const typed = text.trim()
-                        const minutes = typed ? Number(typed) : null
-                        if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 10_080)) {
-                          showErrorToast("A sticky session is a whole number of minutes from 1 to 10080.")
-                          return Promise.resolve(false)
-                        }
-                        return saveField({ stickyMinutes: minutes })
-                      }}
-                    />
-                  </PickGroup>
-                  <RecordMenuActions>
-                    {actions
-                      .filter((action) => !action.destructive)
-                      .map((action) => (
-                        <MenuAction key={action.label} icon={action.icon} onClick={runAction(action)}>
-                          {action.label}
-                        </MenuAction>
-                      ))}
-                    {actions
-                      .filter((action) => action.destructive)
-                      .map((action) => (
-                        <MenuAction key={action.label} destructive icon={action.icon} onClick={runAction(action)}>
-                          {action.label}
-                        </MenuAction>
-                      ))}
-                  </RecordMenuActions>
-                </RecordMenuBody>
-              ),
-            },
-          ]}
-        />
-      }
       body={
         <>
-          {/* Every check one by one, a tick or a cross with its reason (Tyler, 10 Dec 2026: "consolidate all
-              the proxy status into one "Proxy check" block"). It took in Quality and How it is doing. */}
-          {/* The grade's pill sits in the heading once the card is wide enough for "Proxy check" whole
-              beside it (224px); a narrower panel (175px at 1280 wide) shows it as the first row instead. */}
-          <PanelCard
-            className="@container"
-            icon={<ShieldCheckIcon />}
-            storageId="promo-proxy-check"
-            title="Proxy check"
-            badge={<ProxyGradeBadge grade={proxy.grade} reasons={proxy.gradeReasons} dot className="hidden @[14rem]:inline-flex" />}
-          >
-            <DetailRows>
-              <div className="@[14rem]:hidden">
-                <DetailRow label="Grade" value={<ProxyGradeBadge grade={proxy.grade} reasons={proxy.gradeReasons} dot />} />
-              </div>
-              <DetailRow label="Outside address" value={addressWords(proxy.addresses)} />
-            </DetailRows>
+          {isExpired(proxy) ? <RecordNotice>Expired. It is past its renewal day and failing its tests, so no account is given it.</RecordNotice> : null}
+          {bannedOn.length ? <RecordNotice>Banned on {bannedOn.join(", ")}.</RecordNotice> : null}
+          <RecordDetails storageId="anti-detect-proxy-details">
+            <PropertyRows>
+              <PropertyTextRow icon={<GlobeIcon />} label="Name" value={proxy.label} placeholder="US residential 3" onCommit={(label) => void saveField({ label })} />
+              <PropertyMenuRow
+                icon={<ShapesIcon />}
+                label="Kind"
+                value={PROXY_KIND_LABELS[proxy.kind]}
+                options={PROXY_KINDS.map((kind) => ({ value: kind, label: PROXY_KIND_LABELS[kind] }))}
+                selected={proxy.kind}
+                onPick={(kind) => void saveField({ kind: kind as ProxyKind })}
+              />
+              <PropertyMenuRow
+                icon={<NetworkIcon />}
+                label="Protocol"
+                value={proxy.protocol}
+                options={PROXY_PROTOCOLS.map((protocol) => ({ value: protocol, label: protocol }))}
+                selected={proxy.protocol}
+                onPick={(protocol) => void saveField({ protocol: protocol as ProxyProtocol })}
+              />
+              <PropertyFact icon={<MapPinIcon />} label="Country" value={country || NOT_CHECKED_YET} tone={country ? "plain" : "empty"} tip="Where its last test came out." />
+            </PropertyRows>
+          </RecordDetails>
+          <PanelCard icon={<ShieldCheckIcon />} storageId="promo-proxy-check" title="Proxy check">
+            <PropertyRows>
+              <PropertyFact icon={<ShieldCheckIcon />} label="Grade" value={<ProxyGradeBadge grade={proxy.grade} reasons={proxy.gradeReasons} />} />
+              <PropertyFact icon={<MapPinIcon />} label="Outside address" value={addressWords(proxy.addresses)} />
+            </PropertyRows>
             <ProxyQualityLines lines={proxy.lines}>
               {/* A proxy in a counted ban is refused for that app (Bans task, part 13). */}
               {bannedOn.length ? <CheckRow verdict="bad" label="Bans" text={`Banned on ${bannedOn.join(", ")}.`} at={null} /> : null}
             </ProxyQualityLines>
             {proxy.fullCheckedAt ? null : <DetailNote>Run a Full check to grade it.</DetailNote>}
           </PanelCard>
-          <PanelCard
-            icon={<MonitorIcon />}
-            storageId="promo-proxy-used-by"
-            title="Used by"
-            meta={proxy.usedBy.length + proxy.usedByPhones.length}
-          >
-            {proxy.usedBy.length || proxy.usedByPhones.length ? (
+          <PanelCard icon={<MonitorIcon />} storageId="promo-proxy-used-by" title="Used by" meta={users}>
+            {users ? (
               <ul className="grid gap-2">
                 {proxy.usedBy.map((user) => (
                   <li key={user.id} className="truncate text-sm font-medium">
@@ -302,33 +154,99 @@ export function ProxyRecord({
               <DetailNote>No browser profile or phone uses it yet.</DetailNote>
             )}
           </PanelCard>
-          <PanelCard
-            icon={<WalletIcon />}
-            storageId="promo-proxy-cost"
-            title="What it costs"
-            meta={proxy.monthlyCost === null ? undefined : `${money(proxy.monthlyCost)} a month`}
-          >
-            <DetailRows>
-              <DetailRow label="A month" value={proxy.monthlyCost === null ? "No cost set" : money(proxy.monthlyCost)} />
-              <DetailRow label="Renews" value={proxy.renewsOn ? renewalText(proxy.renewsOn) : "Not set"} />
-            </DetailRows>
-            <DetailNote>The bell rings three days before it renews.</DetailNote>
+          <RecordGroup storageId="anti-detect-proxy-address" icon={<ServerIcon />} title="Address">
+            <PropertyTextRow icon={<ServerIcon />} label="Host" value={proxy.host} placeholder="gate.example.com" onCommit={(host) => void saveField({ host })} />
+            <PropertyTextRow
+              icon={<HashIcon />}
+              label="Port"
+              value={String(proxy.port)}
+              inputMode="numeric"
+              onCommit={(text) => {
+                const port = Number(text)
+                if (!Number.isInteger(port) || port < 1 || port > 65_535) return refuse("A port is a whole number from 1 to 65535.")
+                void saveField({ port })
+              }}
+            />
+            <PropertyTextRow icon={<UserIcon />} label="Username" value={proxy.username} onCommit={(username) => void saveField({ username })} />
+            <SecretRow icon={<KeyRoundIcon />} label="Password" stored={proxy.hasPassword} onSave={(password) => saveField({ password })} />
+          </RecordGroup>
+          <PanelCard icon={<WalletIcon />} storageId="promo-proxy-cost" title="Cost">
+            <PropertyRows>
+              <PropertyTextRow
+                icon={<WalletIcon />}
+                label="A month"
+                value={proxy.monthlyCost === null ? "" : proxy.monthlyCost.toFixed(2)}
+                shown={proxy.monthlyCost === null ? "" : money(proxy.monthlyCost)}
+                before="$"
+                inputMode="decimal"
+                placeholder="12.00"
+                onCommit={(text) => {
+                  const typed = text.replace(/[$,\s]/g, "")
+                  const cost = typed ? Number(typed) : null
+                  if (cost !== null && (!Number.isFinite(cost) || cost < 0 || cost > 100_000)) {
+                    return refuse("A proxy's monthly cost has to be an amount from 0 to 100000.")
+                  }
+                  void saveField({ monthlyCost: cost })
+                }}
+              />
+              <PropertyDayRow
+                icon={<CalendarIcon />}
+                label="Renews on"
+                value={proxy.renewsOn ? renewalText(proxy.renewsOn) : "None"}
+                tone={proxy.renewsOn ? "plain" : "empty"}
+                tip="The bell rings three days before it renews."
+                day={proxy.renewsOn ? new Date(`${proxy.renewsOn}T00:00:00`) : null}
+                clearLabel="Clear the day"
+                onPick={(day) => void saveField({ renewsOn: day ? format(day, "yyyy-MM-dd") : null })}
+              />
+            </PropertyRows>
           </PanelCard>
+          <RecordGroup storageId="anti-detect-proxy-seller" icon={<StoreIcon />} title="Seller">
+            <PropertyTextRow icon={<StoreIcon />} label="Name" value={proxy.seller} name="Seller" onCommit={(seller) => void saveField({ seller })} />
+            <PropertyTextRow
+              icon={<MapPinIcon />}
+              label="Country"
+              name="Country paid for"
+              value={proxy.boughtCountry}
+              shown={proxy.boughtCountry ? countryName(proxy.boughtCountry) : ""}
+              tip="Two letters, such as US. A proxy that comes out somewhere else is marked."
+              placeholder="US"
+              onCommit={(text) => {
+                const bought = text.toUpperCase()
+                if (bought && !/^[A-Z]{2}$/.test(bought)) return refuse("A country paid for is two letters, such as US.")
+                void saveField({ boughtCountry: bought })
+              }}
+            />
+            <PropertyMenuRow
+              icon={<PinIcon />}
+              label="Its address"
+              value={proxy.fixedAddress ? "Stays the same" : "May change"}
+              options={[
+                { value: "fixed", label: "Stays the same" },
+                { value: "rotating", label: "May change" },
+              ]}
+              selected={proxy.fixedAddress ? "fixed" : "rotating"}
+              onPick={(value) => void saveField({ fixedAddress: value === "fixed" })}
+            />
+            <PropertyTextRow
+              icon={<ClockIcon />}
+              label="Sticky for"
+              name="Minutes a sticky session holds"
+              value={proxy.stickyMinutes === null ? "" : String(proxy.stickyMinutes)}
+              shown={proxy.stickyMinutes === null ? "" : `${proxy.stickyMinutes} ${plural(proxy.stickyMinutes, "minute")}`}
+              inputMode="numeric"
+              onCommit={(text) => {
+                const minutes = text ? Number(text) : null
+                if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 10_080)) {
+                  return refuse("A sticky session is a whole number of minutes from 1 to 10080.")
+                }
+                void saveField({ stickyMinutes: minutes })
+              }}
+            />
+          </RecordGroup>
         </>
       }
-      footer={
-        <>
-          <FooterState>
-            <span className="text-muted-foreground">
-              {proxyUsersCount(proxy) || "Not in use"}
-            </span>
-          </FooterState>
-          <Button type="button" disabled={testing} onClick={onTest}>
-            {testing ? <Loader2Icon className="animate-spin" /> : <ActivityIcon />}
-            Full check
-          </Button>
-        </>
-      }
+      footer={<RecordFooter kind="anti-detect-proxy" defaults={["check", "seller-note", "replace", "release"]} label="More for this proxy" actions={actions} />}
     />
   )
 }

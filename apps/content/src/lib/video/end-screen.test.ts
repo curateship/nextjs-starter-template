@@ -71,7 +71,7 @@ describe("what sits under the end screen", () => {
     expect(clashes).toEqual([])
   })
 
-  it("counts a small picture over the footage", () => {
+  it("counts a small image over the footage", () => {
     const clashes = endScreenClashes([{ clips: [clip({ kind: "image", scale: 0.3, x: 0.2, y: 0.7, startMs: 110_000 })] }], "16:9", 120_000)
     expect(clashes).toHaveLength(1)
   })

@@ -9,7 +9,8 @@ piece reaches every dashboard.
 - **A whole dashboard to read first:** Directory's Jobs, the smallest one that uses
   every piece: `apps/directory/src/components/jobs/jobs-dashboard/jobs-dashboard.tsx`
   and `sections/jobs-section.tsx`.
-- **Who uses them:** Directory's eight content dashboards use all of them. Admin,
+- **Who uses them:** Directory's eight content dashboards and Content's two, Projects
+  and Anti Detect, use all of them. Admin,
   the CRM and Automations share the left panel, the Dashboards block, the tables,
   the footer and the dropdowns, and keep frames of their own.
 - **How the panels size, fold and remember:** `three-column-dashboards.md`.
@@ -24,6 +25,8 @@ piece reaches every dashboard.
 | Left panel: header, +, ⋮, page and cover | `DashboardPagePanel`, drawn by the frame | `page-panel.tsx` |
 | The Dashboards block | `dashboardsBlock` | `dashboards-block.tsx` |
 | A list: header, table, pages, right-click | `useRecordsList`, `RecordsList` | `records-list.tsx` |
+| A list shown as cards | `grid` on `RecordsList`, `useListLayout`, `ListCards`, `ListLayoutSwitch` | `list-cards.tsx` |
+| A double click that goes into a record | `onEnter` on `RecordsList`, `EnterOnDoubleClick` | `enter-on-double-click.tsx` |
 | Tabs of a list | `DashboardTabs`; `ListTabs` when more lists belong under it | `shared/dashboard-tabs.tsx`, `list-tabs.tsx` |
 | The New button and its questions | `NewRecord`, `NewText`, `NewChoice`, `NewQuestion` | `new-record.tsx` |
 | What can be done to a record | `useRecordWork`, `pageAction`, `publishAction`, `duplicateAction`, `moveActions`, `deleteAction` | `record-actions.tsx` |
@@ -37,6 +40,7 @@ piece reaches every dashboard.
 | The note that goes with an answer | `useKeptNotes`, `NoteBackCard`, `answerActions` | `request-answer.tsx` |
 | Somebody who used a form on the site | `VisitorRecord`, `emailAction` | `visitor-record.tsx`, `email-them.tsx` |
 | Overview | `DashboardOverview`, `NumberCard`, `NeedsYouCard`, `OverviewList` | `overview.tsx`, `number-card.tsx` |
+| A big window over the dashboard | `BigWindow` | `shared/big-window.tsx` |
 | Saving while somebody types | `useFormAutoSave`, `PropertySaveRow` | `lib/hooks/use-auto-save.ts`, `shared/property-rows.tsx` |
 
 ## The left panel
@@ -61,6 +65,9 @@ piece reaches every dashboard.
   of options").
 - **The Dashboards block** has a row for each list and its count. Its ⋮ hides rows
   and drags them into order for the whole site. Overview is never hidden.
+- **A click on the row already showing** does nothing, unless the dashboard passes
+  `onRepick`, such as to go back from something that took the list's place.
+- **The name on the narrow tabs is Menu,** so it never repeats the middle's name.
 - **Every dashboard drawn by this frame shares one saved width** for each side panel. One
   that kept widths of its own before it moved here hands them over as `layoutKeys`.
 - **With no signal** a dashboard passes `readOnly`. The ⋮ and the + go, no block can be
@@ -131,6 +138,39 @@ piece reaches every dashboard.
 - **Tabs** (`tabs`) are a row of their own under the header, for a record with more than
   one page. The body is the page picked. Without them there is no row.
 
+## What a list can ask for
+
+Each is off unless the list asks, so a dashboard that doesn't is unchanged.
+
+- **Cards (`grid`).** The Grid and List icons sit in the header. The choice is kept in
+  this browser under the list's own key (`useListLayout`), which is never renamed.
+  - The list hands over what a card shows. The box round it, its tick, the open
+    mark, the right-click menu, folding groups and pages are the shell's, and work the same
+    as on rows. The arrow keys move between cards in all four directions.
+  - `picture` is for a card whose picture does something of its own, such as play a video.
+- **A way in (`onEnter`).** One click opens the record on the right. A double click, a click
+  on the row already open, or Enter on it goes to the record's own page.
+  - The row has no cog then, since a click does the same.
+  - While Select is on, a click only ticks.
+  - With the right panel shut, a click opens the panel first.
+- **More icons on a row (`rowIcons`).** Copy stands before the bin as it is. A list names
+  other actions by their `tick`.
+- **Something in place of the rows (`instead`),** such as a board of the same records.
+  Select and the pages go while it shows. Where the same rows are drawn another way and can
+  still be ticked, such as on a map, it is `body`, which keeps Select.
+- **A line under the header (`notice`)** about the whole list: why nothing new comes in.
+- **No record opened on arrival (`openFirst: false`),** for a list whose right panel shows
+  something of its own until a row is clicked.
+- **Its own sort (`onSortReset`).** When the sorted column is hidden, the sort is taken
+  out of the address. A list that keeps its sort elsewhere says how to reset it.
+- **The bare page (`bare` and `hasRight` in its `place`),** for a middle that draws its own
+  panels and has no record beside it, such as a flow's builder.
+
+## Dropdowns
+
+- **On a phone** every dropdown and popover keeps 8px from the edge of the screen.
+- **Clear in Filter** shows only while a filter is on.
+
 ## New
 
 - **The questions drop from the button.** What is typed stays after a click outside,
@@ -170,11 +210,26 @@ piece reaches every dashboard.
   arranged its Overview.
 - **A widget's id is saved** in every site's layout, so only its title is ever changed.
 
+## The big window
+
+`BigWindow` is the frame for a window that fills most of the page. Only windows Tyler
+asked for use it: Directory's window for writing a post, and Trade's list of trades
+beside a chart.
+
+- **It draws** the header with the name, its dot, one grey line and the ×, up to three
+  columns, and a footer.
+- **The side columns** are `left` and `right`. Each needs a `label` for screen readers.
+- **On a phone** `narrowShows` picks the one column that shows. The dashboard draws the
+  button that switches.
+- **Escape and the ×** put the keyboard back on what opened it. Tell it with `.focus()`
+  when that thing doesn't take the keyboard on a click.
+
 ## Rules for using them
 
 - **Never draw a second one.** No `ThreePanels`, `CrmTable`, ⋮ or window in a
-  dashboard's own file. Directory has a test that fails and names the file:
-  `src/components/directory/dashboards-share-their-ui.test.ts`.
+  dashboard's own file. A big window is a `BigWindow`. Directory has a test that fails and names the file:
+  `src/components/directory/dashboards-share-their-ui.test.ts`. Content's is
+  `src/components/content-app/dashboards-share-their-ui.test.ts`.
 - **A gap in a piece is fixed in the shell,** so every dashboard gets it.
 - **Never rename** a table's `name`, an action's `tick`, a card's `storageId`, a
   widget's id, or a block's `node` and `kind`. Each is saved for a site or in a

@@ -236,7 +236,7 @@ describe("the Videos and Carousels tab", () => {
     const words = () => document.querySelector('[role="dialog"]')?.textContent
     expect(words()).toContain("The server is busy.")
     expect(words()).toContain("could not be counted")
-    expect(all('[role="dialog"] button').find((each) => each.textContent === "Delete")).toHaveProperty("disabled", false)
+    expect(all('[role="dialog"] button').find((each) => each.textContent === "Delete video")).toHaveProperty("disabled", false)
     deleteSummary.mockResolvedValue({ count: 1, exports: 0 })
     await press("Try again")
     expect(words()).toContain("This deletes 1 video.")

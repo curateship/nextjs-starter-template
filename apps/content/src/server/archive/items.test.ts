@@ -167,7 +167,7 @@ describe("move and uploads", () => {
     expect(moved.projectId).toBe(other)
   })
 
-  it("puts an uploaded video and picture in the archive and refuses a sound", async () => {
+  it("puts an uploaded video and image in the archive and refuses a sound", async () => {
     const site = await insertWorkspace(db)
     const media = (fileType: string, name: string) => ({
       id: uuid(),

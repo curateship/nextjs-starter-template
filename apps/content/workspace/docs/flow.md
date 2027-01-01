@@ -123,11 +123,9 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
 - **Flows, right:** the header holds the flow's picture, which a press changes
   and crops ([project-and-flow-pictures.md](project-and-flow-pictures.md)),
   and its name with no node count under it; a click on the name renames the
-  flow. Below are the flow's name and description, saved as they are typed,
-  how many runs it has had, and how many things stop it running. The footer
-  has Run and Edit flow, as a page has Open and Edit page. The ⋮ is the tabbed
-  menu a page's is: General with the flow's nodes, runs and last run, then
-  Duplicate and Delete flow.
+  flow. Its state is the dot after
+  the name, "Ready to run" or "Can't run yet". Details holds its description, its nodes, runs
+  and last run. The footer has Edit flow and Run, and a ⋮ with Duplicate and Delete.
 - **A flow or run that is gone:** an address naming a deleted flow or run,
   such as the place the dashboard remembered from before it was deleted,
   opens the Flows or Runs table and drops it from the address, rather than
@@ -172,7 +170,7 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   spend and start.
   A run starts with its flow's name; its bell, its files and the video it
   saves are named after the run's name, so a new name applies from then on,
-  and a blank one keeps the old. The footer has Open the run; the ⋮ has
+  and a blank one keeps the old. The footer has Open the run, and its ⋮ has
   Delete run.
 - **Deleting a project keeps its runs** (Tyler, 28 Nov 2026: "Keep the
   runs"), as deleting a flow does. The run stays in Runs with "Its project
@@ -475,12 +473,12 @@ out as that café; runs started before then keep that copy.
   - **Videos open full size** too: a video tile plays where it is, and its
     corner button opens it in the same window as a picture, playing on a
     loop.
-  - **Change the picture.** Under a made AI picture, above Make it again, is
+  - **Change the image.** Under a made AI picture, above Make it again, is
     a box to type a change into, as to a chat (Tyler, 25 Nov 2026: "I need
     to be able to adjust to image with an ai chatbox here"). Enter sends it
     and Shift and Enter starts a new line. The send arrow is never greyed
     while the box is empty: pressed then, it says "Type what to change in the
-    picture first." (Polish/14 Part 30). The AI makes a new picture from
+    image first." (Polish/14 Part 30). The AI makes a new picture from
     the one shown plus the words, keeping the rest, at the price of one
     picture. The steps after it go back to waiting, as on Make it again,
     because they read the old picture. The card says "Last change:" with the

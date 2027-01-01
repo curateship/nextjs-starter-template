@@ -310,7 +310,7 @@ describe.skipIf(!hasFfmpeg)("your voice in the voice list and when reading", () 
     ])
   })
 
-  it("is not in anybody else's list, and they cannot read with it", async () => {
+  it("is not in anybody else's list, and they can't read with it", async () => {
     await cloneOfMine()
     fakeElevenLabs(accountVoices())
     const voices = await listVoices(someoneElse.id)

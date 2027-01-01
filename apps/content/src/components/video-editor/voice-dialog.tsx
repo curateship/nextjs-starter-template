@@ -400,7 +400,7 @@ export function VoiceDialog({
         <DialogHeader>
           <DialogTitle>Read a script with AI</DialogTitle>
           <DialogDescription>
-            The voice goes on its own lane, with the words above it.
+            The voice goes on its own track, with the words above it.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

@@ -5,14 +5,13 @@ import {
   keywordScopeText,
   keywordTitle,
   profileCheckWords,
-  postedDateText,
   paceLineText,
   paceWarningText,
   postingBlockedReason,
   postingRefusalText,
   splitIntoBlocks,
   voiceDeleteWords,
-  voiceUsersWords,
+  voiceUsersList,
   whenText,
 } from "./wording"
 import type { PostingState } from "@/server/social/posting"
@@ -22,40 +21,6 @@ const NOW = new Date("2099-06-10T12:00:00.000Z")
 function daysAgo(days: number) {
   return new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000)
 }
-
-describe("when a post went up", () => {
-  it("names the recent days the way a person would", () => {
-    expect(postedDateText(daysAgo(0), NOW)).toBe("Today")
-    expect(postedDateText(daysAgo(1), NOW)).toBe("Yesterday")
-    expect(postedDateText(daysAgo(2), NOW)).toBe("2 days ago")
-    expect(postedDateText(daysAgo(5), NOW)).toBe("5 days ago")
-  })
-
-  it("rolls up once the day count stops meaning anything", () => {
-    expect(postedDateText(daysAgo(8), NOW)).toBe("Last week")
-    expect(postedDateText(daysAgo(20), NOW)).toBe("2 weeks ago")
-    expect(postedDateText(daysAgo(90), NOW)).toBe("3 months ago")
-  })
-
-  it("says nothing rather than guessing when Reddit gave no time", () => {
-    expect(postedDateText(null, NOW)).toBe("-")
-  })
-
-  it("counts whole days, so an hour either side of midnight is a day apart", () => {
-    // Built in local time on purpose. The helper compares whole days in the
-    // reader's own timezone, which is the point of it, so a test written in UTC
-    // would be testing a different clock than the screen uses.
-    const lateLastNight = new Date(2099, 5, 9, 23, 30)
-    const earlyToday = new Date(2099, 5, 10, 0, 30)
-    expect(postedDateText(lateLastNight, earlyToday)).toBe("Yesterday")
-  })
-
-  it("reads two moments on one day as the same day, however far apart", () => {
-    const morning = new Date(2099, 5, 10, 0, 1)
-    const night = new Date(2099, 5, 10, 23, 59)
-    expect(postedDateText(morning, night)).toBe("Today")
-  })
-})
 
 describe("what a saved keyword searches", () => {
   it("says the window and where", () => {
@@ -219,12 +184,11 @@ describe("a post that is mostly quoted", () => {
 describe("who uses a voice", () => {
   it("names the accounts, signed in or not", () => {
     expect(
-      voiceUsersWords([
+      voiceUsersList([
         { platform: "reddit", handle: "a_persona" },
         { platform: "reddit", handle: "" },
       ])
-    ).toBe("Used by Reddit u/a_persona and a Reddit account.")
-    expect(voiceUsersWords([])).toBe("No account uses it yet.")
+    ).toBe("Reddit u/a_persona and a Reddit account")
   })
 
   it("says what deleting does to them", () => {

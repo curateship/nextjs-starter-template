@@ -13,7 +13,7 @@ import {
 } from "./clip-size"
 
 describe("clipScale", () => {
-  it("reads an unset picture as the full frame", () => {
+  it("reads an unset image as the full frame", () => {
     expect(clipScale({ kind: "image" })).toBe(1)
   })
 
@@ -22,7 +22,7 @@ describe("clipScale", () => {
     expect(clipScale({ kind: "image", scale: 0.3 })).toBe(0.3)
   })
 
-  it("sizes a video the way it sizes a picture", () => {
+  it("sizes a video the way it sizes an image", () => {
     expect(clipScale({ kind: "video", scale: 0.3 })).toBe(0.3)
     expect(isPlacedPicture({ kind: "video", scale: 0.3 })).toBe(true)
   })
@@ -34,7 +34,7 @@ describe("clipScale", () => {
 })
 
 
-describe("full-frame pictures", () => {
+describe("full-frame images", () => {
   const clip = { kind: "image", x: 0.2, y: 0.9 }
 
   it("fill the stage and ignore any position, as they always have", () => {
@@ -52,7 +52,7 @@ describe("full-frame pictures", () => {
   })
 })
 
-describe("a picture smaller than the frame", () => {
+describe("an image smaller than the frame", () => {
   const clip = { kind: "image", scale: 0.3, x: 0.25, y: 0.75 }
 
   it("sits with its middle on its position in the preview", () => {
@@ -64,7 +64,7 @@ describe("a picture smaller than the frame", () => {
     })
   })
 
-  it("hugs the picture once its shape is known", () => {
+  it("hugs the image once its shape is known", () => {
     // A square logo in a tall 9:16 frame covers all the width and 56.25% of
     // the height, so at 30% it is 30% across and 16.875% down.
     const share = containedShare(1, 9 / 16)
@@ -94,15 +94,15 @@ describe("a picture smaller than the frame", () => {
 })
 
 describe("containedShare", () => {
-  it("fits a wide picture across a tall frame", () => {
+  it("fits a wide image across a tall frame", () => {
     expect(containedShare(16 / 9, 9 / 16).width).toBe(1)
   })
 
-  it("fits a tall picture down a wide frame", () => {
+  it("fits a tall image down a wide frame", () => {
     expect(containedShare(9 / 16, 16 / 9).height).toBe(1)
   })
 
-  it("falls back to the whole frame on a shape it cannot read", () => {
+  it("falls back to the whole frame on a shape it can't read", () => {
     expect(containedShare(0, 1)).toEqual({ width: 1, height: 1 })
   })
 })
@@ -144,7 +144,7 @@ describe("a clip in a split's box", () => {
     expect(pictureBoxSize({ kind: "video" }, frame)).toBe(frame)
   })
 
-  it("knows its own shape, so a fitted picture can hug it", () => {
+  it("knows its own shape, so a fitted image can hug it", () => {
     // Half of a 9:16 frame is 9 wide and 8 tall.
     expect(clipBoxRatio(top, 9 / 16)).toBeCloseTo(9 / 8)
   })

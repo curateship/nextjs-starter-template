@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ChartSurface } from "@/components/trade/price-chart"
@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { SmartLadderLayer } from "@/components/trade/smart-ladder-layer"
 import type { ChartColors } from "@/lib/trade/chart-theme"
 import type { SmartLadder } from "@/lib/trade/smart-plan"
+import { createRoot, tipOf } from "@/components/trade/render-with-tooltips"
 
 const colors: ChartColors = {
   text: "#777",
@@ -320,7 +321,7 @@ describe("DCA chart ladders", () => {
     expect(line.style.top).toBe("90px")
     expect(line.textContent).toBe("Sell everything above first rung")
     // Rung 1 alone: 2.5 coins bought at $100 sell at $110.
-    expect(line.querySelector("span")!.title).toContain("+$25.00")
+    expect(await tipOf(line.querySelector("span")!)).toContain("+$25.00")
   })
 
   it("draws the average exit where it lands if every rung buys", async () => {
@@ -350,7 +351,7 @@ describe("DCA chart ladders", () => {
     // 2.5 + 5 = 7.5 coins for $500 is a $66.67 average; 10% above is $73.33.
     expect(parseFloat(line.style.top)).toBeCloseTo(200 - 220 / 3, 2)
     expect(line.textContent).toBe("Sell at average +10%")
-    expect(line.querySelector("span")!.title).toContain("+$50.00")
+    expect(await tipOf(line.querySelector("span")!)).toContain("+$50.00")
   })
 
   it("leaves a skipped rung out of a placed ladder's average exit", async () => {
@@ -391,7 +392,7 @@ describe("DCA chart ladders", () => {
     const line = host.querySelector<HTMLElement>("[data-dca-average-exit]")!
     // The $25 rung is skipped, so the average stays $66.67 and the sell $73.33.
     expect(parseFloat(line.style.top)).toBeCloseTo(200 - 220 / 3, 2)
-    expect(line.querySelector("span")!.title).toContain("+$50.00")
+    expect(await tipOf(line.querySelector("span")!)).toContain("+$50.00")
   })
 
   it("shows order dollars instead of coin prices", async () => {

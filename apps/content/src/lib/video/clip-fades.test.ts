@@ -82,7 +82,7 @@ describe("how loud a faded sound is", () => {
     expect(soundFadeGain(old, 9_000)).toBeCloseTo(0.5)
   })
 
-  it("never fades a picture or text clip's sound, which has none", () => {
+  it("never fades an image or text clip's sound, which has none", () => {
     expect(soundFades(clip({ kind: "image", fadeInMs: 1_000 }))).toEqual({
       inMs: 0,
       outMs: 0,
@@ -96,7 +96,7 @@ describe("how loud a faded sound is", () => {
   })
 })
 
-describe("a picture fade beside a transition", () => {
+describe("an image fade beside a transition", () => {
   const before = clip({ id: "a", startMs: 0, durationMs: 4_000 })
   const crossing = clip({
     id: "b",
@@ -145,7 +145,7 @@ describe("a picture fade beside a transition", () => {
     ).toEqual({ inMs: 500, outMs: 0 })
   })
 
-  it("has no picture to fade on a sound clip", () => {
+  it("has no image to fade on a sound clip", () => {
     expect(
       pictureFades(clip({ kind: "audio", pictureFadeInMs: 500 }), null, null)
     ).toEqual({ inMs: 0, outMs: 0 })
@@ -164,7 +164,7 @@ describe("the ffmpeg stages", () => {
     expect(pictureFadeFilters({ inMs: 0, outMs: 0 }, 0, 1_000)).toEqual([])
   })
 
-  it("fades a picture's see-through in timeline time", () => {
+  it("fades an image's see-through in timeline time", () => {
     expect(pictureFadeFilters({ inMs: 0, outMs: 1_000 }, 2_000, 3_000)).toEqual([
       "format=yuva420p",
       "fade=t=out:st=4.000:d=1.000:alpha=1",
@@ -220,7 +220,7 @@ describe("the slider", () => {
 })
 
 describe("the corner handles on the timeline", () => {
-  it("set sound and picture together on a video clip, and one of them elsewhere", () => {
+  it("set sound and image together on a video clip, and one of them elsewhere", () => {
     expect(cornerFadeKeys("video", "in")).toEqual(["fadeInMs", "pictureFadeInMs"])
     expect(cornerFadeKeys("audio", "out")).toEqual(["fadeOutMs"])
     expect(cornerFadeKeys("text", "out")).toEqual(["pictureFadeOutMs"])

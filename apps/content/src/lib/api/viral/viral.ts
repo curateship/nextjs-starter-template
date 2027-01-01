@@ -47,7 +47,7 @@ const describeKnownError = createErrorMessage(
       "Your AI allowance is used up, so nothing new can be broken down until next month.",
     EMPTY_KEY: "Paste a key before saving.",
     ENCRYPTION_NOT_CONFIGURED:
-      "The server has no encryption key set, so secrets cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
+      "The server has no encryption key set, so secrets can't be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
     SECRET_UNREADABLE:
       "The saved key can no longer be read. Paste it again in Settings → YouTube.",
   },

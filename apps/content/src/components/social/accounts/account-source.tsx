@@ -1,7 +1,7 @@
-import * as React from "react"
+import { PackageIcon, StoreIcon, WalletIcon } from "lucide-react"
 
-import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
-import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
+import { PropertyMenuRow } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -90,70 +90,59 @@ export function SourceFields({
   )
 }
 
-/**
- * The account ⋮'s Setup group, each row saving itself: Made or bought picks
- * at once, and Seller and Price, shown once it was bought, save when their
- * box is left. Grey grouped rows as the ⋮'s General tab is, never a white
- * card (Tyler, 1 Dec 2026: "wrong ui").
- */
-export function AccountSourceCard({
+/** Where it came from, as lines of Details that save themselves. Seller and Price show once it was bought. */
+export function SourceRows({
   accountId,
-  initial,
+  source,
   onSaved,
 }: {
   accountId: string
-  initial: { kind: AccountSource | ""; seller: string; priceCents: number | null }
+  source: { kind: AccountSource | ""; seller: string; priceCents: number | null }
   onSaved: () => Promise<void> | void
 }) {
-  const [saved, setSaved] = React.useState<SourceValue>({ source: initial.kind, seller: initial.seller, price: priceWords(initial.priceCents) })
-
-  async function commit(next: SourceValue): Promise<boolean> {
-    const cents = priceCents(next.price)
-    if (next.source === "bought" && cents === undefined) {
-      showErrorToast("The price is dollars, like 40 or 12.50.")
-      return false
-    }
+  async function save(change: Partial<{ source: AccountSource | ""; seller: string; priceCents: number | null }>) {
     try {
-      await saveAccountSource(accountId, { source: next.source, seller: next.seller, priceCents: cents ?? null })
-      setSaved(next)
+      await saveAccountSource(accountId, { source: source.kind, seller: source.seller, priceCents: source.priceCents, ...change })
       await onSaved()
-      return true
     } catch (error) {
       showErrorToast(getBansErrorMessage(error))
-      return false
     }
   }
 
+  const price = priceWords(source.priceCents)
   return (
-    <PickGroup title="Where it came from">
-      <PickMenuRow
+    <>
+      <PropertyMenuRow
+        icon={<PackageIcon />}
         label="Made or bought"
-        value={saved.source ? ACCOUNT_SOURCE_LABELS[saved.source] : "Not said"}
-        empty={!saved.source}
-        selected={saved.source || NOT_SAID}
-        options={[{ value: NOT_SAID, label: "Not said" }, ...ACCOUNT_SOURCES.map((source) => ({ value: source, label: ACCOUNT_SOURCE_LABELS[source] }))]}
-        onPick={(picked) => void commit({ ...saved, source: isAccountSource(picked) ? picked : "" })}
+        value={source.kind ? ACCOUNT_SOURCE_LABELS[source.kind] : "Not said"}
+        tone={source.kind ? "plain" : "empty"}
+        selected={source.kind || NOT_SAID}
+        options={[{ value: NOT_SAID, label: "Not said" }, ...ACCOUNT_SOURCES.map((each) => ({ value: each, label: ACCOUNT_SOURCE_LABELS[each] }))]}
+        onPick={(picked) => void save({ source: isAccountSource(picked) ? picked : "" })}
       />
-      {saved.source === "bought" ? (
+      {source.kind === "bought" ? (
         <>
-          <TextPickRow
-            id={`account-${accountId}-seller`}
-            label="Seller"
-            value={saved.seller}
-            placeholder="Who sold it"
-            onSave={(seller) => commit({ ...saved, seller })}
-          />
-          <TextPickRow
-            id={`account-${accountId}-price`}
-            label="Price in dollars"
-            value={saved.price}
-            shown={saved.price ? "$" + saved.price : ""}
-            placeholder="40"
+          <PropertyTextRow icon={<StoreIcon />} label="Seller" value={source.seller} maxLength={120} placeholder="Who sold it" onCommit={(seller) => void save({ seller })} />
+          <PropertyTextRow
+            icon={<WalletIcon />}
+            label="Price"
+            value={price}
+            shown={price ? `$${price}` : ""}
+            before="$"
             inputMode="decimal"
-            onSave={(price) => commit({ ...saved, price })}
+            placeholder="40"
+            onCommit={(typed) => {
+              const cents = priceCents(typed)
+              if (cents === undefined) {
+                showErrorToast("The price is dollars, like 40 or 12.50.")
+                return false
+              }
+              void save({ priceCents: cents })
+            }}
           />
         </>
       ) : null}
-    </PickGroup>
+    </>
   )
 }

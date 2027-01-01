@@ -36,6 +36,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { LineAlertPopover } from "@/components/trade/paint/line-alert-popover"
 
 import { useChartDrawings } from "@/components/trade/paint/use-drawings"
+import { drawingsCleared } from "@/lib/trade/drawings-cleared"
 
 const firstMarket = "hyperliquid:mainnet:BTC"
 const secondMarket = "hyperliquid:mainnet:ETH"
@@ -193,6 +194,18 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
+})
+
+it("drops what was cleared from every market, and keeps a line drawn since", async () => {
+  await act(async () => root.render(<Harness marketKey={firstMarket} defaultAlertOn={false} />))
+  expect(host.textContent).toBe("opening@100")
+  let answer!: (value: { drawings: never[] }) => void
+  api.load.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+  await act(async () => drawingsCleared())
+  await act(async () => latest!.create({ kind: "level", price: 300 }))
+  await act(async () => answer({ drawings: [] }))
+  expect(host.textContent).not.toContain("opening")
+  expect(host.textContent).toContain("@300")
 })
 
 it("loads the remembered market again after visiting another market", async () => {

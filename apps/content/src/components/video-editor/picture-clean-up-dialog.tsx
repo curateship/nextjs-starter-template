@@ -89,7 +89,7 @@ export function PictureCleanUpDialog({
       refreshSpend()
       store.refreshMediaShelf()
       if (!findClip(store.getSnapshot().state.tracks, clip.id)) {
-        toast("The picture was deleted meanwhile. The clean one is in the Media panel.")
+        toast("The image was deleted meanwhile. The clean one is in the Media panel.")
         onClose()
         return
       }
@@ -137,7 +137,7 @@ export function PictureCleanUpDialog({
           <DialogHeader>
             <DialogTitle>{PICTURE_EDIT_LABELS[kind]}</DialogTitle>
             <DialogDescription>
-              The clean picture takes this one&apos;s place on the timeline and
+              The clean image takes this one&apos;s place on the timeline and
               nothing else moves.
             </DialogDescription>
           </DialogHeader>
@@ -151,7 +151,7 @@ export function PictureCleanUpDialog({
             <DialogBody>
               <Card size="sm">
                 <CardHeader>
-                  <CardTitle>The picture</CardTitle>
+                  <CardTitle>The image</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-4">
                   {clip.url ? (

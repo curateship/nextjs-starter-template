@@ -60,7 +60,7 @@ export const THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE = "That template is no longer 
 export const STOCK_GUEST_MESSAGE = "Stock photos are for the project's owner."
 export const TEMPLATE_NEEDS_PROJECT_MESSAGE = "A thumbnail in No project can't keep a template to a project."
 export const THUMBNAIL_DRAW_FAILED_MESSAGE = "The thumbnail could not be drawn"
-export const THUMBNAIL_NO_PICTURE_MESSAGE = "Pick a picture layer first."
+export const THUMBNAIL_NO_PICTURE_MESSAGE = "Pick an image layer first."
 
 const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i)
 

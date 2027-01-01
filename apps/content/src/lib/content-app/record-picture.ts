@@ -24,21 +24,21 @@ export type RecordPicture = { url: string; crop: PictureCrop | null }
 export const NO_PICTURE: RecordPicture = { url: "", crop: null }
 
 /** Why a picture was refused: it is not one of the person's own uploads. */
-export const PICTURE_NOT_OWNED_MESSAGE = "That picture is not one of your uploaded images."
+export const PICTURE_NOT_OWNED_MESSAGE = "That image is not one of your uploaded images."
 
 const share = z.number().min(0).max(1)
 
 /** A crop that stays inside the picture and is not a sliver. */
 export const pictureCropSchema = z
   .object({ x: share, y: share, width: share.min(0.01), height: share.min(0.01) })
-  .refine((crop) => crop.x + crop.width <= 1.0001 && crop.y + crop.height <= 1.0001, "The crop runs past the picture.")
+  .refine((crop) => crop.x + crop.width <= 1.0001 && crop.y + crop.height <= 1.0001, "The crop runs past the image.")
 
 /** A picture's address as the browser sends it: "" to take it off, else https or a path on this site, never `//…`. */
 export const recordPictureUrlSchema = z
   .string()
   .trim()
   .max(2048)
-  .refine((value) => value === "" || /^\/(?!\/)/.test(value) || /^https:\/\//.test(value), "That is not a picture's address.")
+  .refine((value) => value === "" || /^\/(?!\/)/.test(value) || /^https:\/\//.test(value), "That is not an image's address.")
 
 /** The stored crop read back: anything that is not a crop reads as the centre. */
 export function readPictureCrop(value: unknown): PictureCrop | null {

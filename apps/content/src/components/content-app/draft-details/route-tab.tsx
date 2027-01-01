@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Loader2Icon, MapIcon, MapPinIcon, SearchIcon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { CARD_BUTTON, CardNote } from "@/components/content-app/draft-details/draft-card"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -31,8 +32,7 @@ import type { RouteLaying } from "@/lib/video/route-lanes"
 import { formatClock } from "@/lib/video/timeline-utils"
 import type { Subtitle } from "@/lib/video/subtitles"
 
-/** The room every tab of the ⋮ but General keeps round its body, as Languages does. */
-const BODY = "grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2"
+const BODY = "grid grid-cols-[minmax(0,1fr)] gap-3"
 
 /** What the open editor gives the tab, to lay the route on the timeline. Absent on Content. */
 export type RouteOnVideo = {
@@ -44,11 +44,11 @@ export type RouteOnVideo = {
 }
 
 /**
- * A walk's route, the ⋮'s Route tab beside Languages (`workspace/docs/route-map.md`;
- * Tyler, 20 Dec 2026: "Move the route card into a tab here"): the places in
+ * A walk's route, the Route tab of the editor's ⋮ and a card of its own on a
+ * dashboard (`workspace/docs/route-map.md`): the places in
  * its tour subtitles' 📍 lines, found on Google's map, moved there by hand when
  * Google gets one wrong, and laid on the video as a corner map and an opening
- * map. The menu has the tab only for a video whose subtitles have a 📍 line
+ * map. It shows only for a video whose subtitles have a 📍 line
  * (`routeStops`), and never for a guest: the key is the owner's.
  */
 export function RouteTab({ videoId, subtitles, onVideo }: { videoId: string; subtitles: Subtitle[]; onVideo?: RouteOnVideo }) {
@@ -159,7 +159,7 @@ export function RouteTab({ videoId, subtitles, onVideo }: { videoId: string; sub
       {!mapsKey || !canLookUp ? (
         <CardNote>
           Paste {!mapsKey && !canLookUp ? "the two Google Maps keys" : !canLookUp ? "the Google Maps key for the server" : "the Google Maps key for the page"} on{" "}
-          <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} className="underline underline-offset-2">
+          <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} className={textLinkClassName}>
             Settings → YouTube
           </Link>{" "}
           {!canLookUp ? "to find these places." : "to see them on the map."}

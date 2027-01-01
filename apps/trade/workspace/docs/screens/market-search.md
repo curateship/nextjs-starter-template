@@ -56,7 +56,7 @@ Only mainnet markets are searched. A testnet market trades pretend dollars, and
 `rules/trading-rules.md` forbids a list where a pretend dollar could be read as
 a real one.
 
-The daily-volume cutoff in Settings does not apply here. That cutoff keeps a
+Minimum volume in Trade's left ⋮ does not apply here. It keeps a
 browsing list readable. Somebody typing a ticker has already named the market
 they want, and hiding it would read as the exchange not listing it.
 

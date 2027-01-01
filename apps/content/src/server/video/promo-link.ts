@@ -58,7 +58,7 @@ export async function callPromo<Answer>(
     redirect: "error",
     signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
   }).catch(() => {
-    throw new PromoRefusal(0, "Promote couldn't be reached. Try again.")
+    throw new PromoRefusal(0, "Promote could not be reached. Try again.")
   })
   const reply = (await response.json().catch(() => ({}))) as { error?: unknown }
   if (!response.ok) {

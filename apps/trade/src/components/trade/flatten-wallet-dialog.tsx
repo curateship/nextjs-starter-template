@@ -1,5 +1,5 @@
-import { DropdownView } from "@/components/trade/dropdown-view"
-import { onSingleClick } from "@/components/trade/on-single-click"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import { onSingleClick } from "@/lib/on-single-click"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Loader2Icon } from "lucide-react"

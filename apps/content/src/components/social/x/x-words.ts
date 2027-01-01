@@ -38,22 +38,6 @@ export function counted(value: number | null, one: string, many: string): string
   return `${figure(value)} ${countWord(value, one, many)}`
 }
 
-/** Views, likes and replies in one line, or one "not read yet" when none of them has been read. */
-export function numbersLine(row: { views: number | null; likes: number | null; replyCount: number | null }): string {
-  if (row.views === null && row.likes === null && row.replyCount === null) return "Views and likes not read yet"
-  return [counted(row.views, "view", "views"), counted(row.likes, "like", "likes"), counted(row.replyCount, "reply", "replies")].join(" · ")
-}
-
-/** "Still up", "Gone", "Not checked yet", and the states before it reached X. */
-export function upWords(row: { deletedAt: Date | null; status: string; stillVisible: boolean | null }): string {
-  if (row.deletedAt) return "Deleted"
-  if (row.status === "waiting") return "Waiting to go"
-  if (row.status === "failed") return "Did not go out"
-  if (row.status === "draft") return "Draft"
-  if (row.stillVisible === null) return "Not checked yet"
-  return row.stillVisible ? "Still up" : "Gone"
-}
-
 /** "Posts at 14:00", with the day when it is not today. */
 export function postsAtText(at: Date | string): string {
   const date = new Date(at)
@@ -69,3 +53,10 @@ export function xReachWords(reach: XReach | ""): string {
 
 /** The tooltip on the reach words: hidden and folded are Promo's guess, because X never says. */
 export const X_REACH_HINT = "Content's best guess from its daily look for the account's latest reply, by search and under its post. X never says."
+
+/** An X post has no title, so its first words name it. */
+export function xPostTitle(post: { text: string; author: { handle: string } }): string {
+  const words = post.text.replace(/\s+/g, " ").trim()
+  if (!words) return `A post by @${post.author.handle}`
+  return words.length > 140 ? `${words.slice(0, 140).trimEnd()}…` : words
+}

@@ -11,6 +11,7 @@ import {
 import { formatUsd } from "@/lib/trade/format"
 import { MADE_MONEY } from "@/lib/trade/money-tone"
 import { cn } from "@/lib/utils"
+import { CutText } from "@/components/trade/tip"
 
 const EDGE = 8
 
@@ -173,12 +174,12 @@ export function FloatingOrderWindow({
         {wallet || free !== undefined ? (
           <span className="ml-auto flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             {wallet ? (
-              <span
+              <CutText
+                full={wallet}
                 className="min-w-0 truncate font-medium text-foreground"
-                title={wallet}
               >
                 {wallet}
-              </span>
+              </CutText>
             ) : null}
             {free === undefined ? null : (
               <span className="shrink-0 tabular-nums">

@@ -8,27 +8,25 @@ These are his picks in the question boxes, and they outrank the code.
 - **The same password on two accounts:** "Warn only (Recommended)".
 - **A guest never sees a password.**
 
-## The Password rows
+## The Password line
 
-They are in the account's ⋮, on the Setup tab, above Two-factor code
-(`src/components/social/accounts/password-card.tsx`).
+It is on the Sign-in card of the account's right panel, between its email and its
+authenticator (`src/components/social/accounts/account-sign-in.tsx`).
 
-- **With none saved:** one Password row. Its box takes the password and saves
-  when the box is left or on Enter.
-- **Once saved:** the row shows dots. A click on the eye reads the password
-  from the server and shows it, and Copy shows beside it while it is in view.
-  A second click on the eye hides it again.
-- **New password:** a second row whose box takes a different one. An empty box
-  changes nothing.
-- **Remove the password:** under the rows, in red. The first click turns it
-  into "Remove it for good?" and the second removes it.
-- **Every network's accounts have the rows,** phone accounts too, except
+- **With none saved** it says None. A click opens its box, which saves when it is left or on
+  Enter.
+- **Once saved** it says Stored. A click opens the dots: the eye reads the password from
+  the server and shows it, and Copy shows beside it while it is in view. A second click on
+  the eye hides it again. The box under it takes a different one, and an empty box changes
+  nothing.
+- **Remove the password** is in the footer's ⋮, and asks first.
+- **Every network's accounts have the line,** phone accounts too, except
   Medium.
-- **Medium has no rows.** It signs in with an emailed link and has no password.
+- **Medium has no line.** It signs in with an emailed link and has no password.
 - **A password can be 500 characters at most.** A longer one is refused with
   that sentence. It is never cut short, because a password saved without its
   end would be a wrong password.
-- **No toast on a save.** The row changing to dots is the confirmation.
+- **No toast on a save.** The line changing to Stored is the confirmation.
 
 ## A YouTube channel
 

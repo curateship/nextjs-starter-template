@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CopyPlusIcon, Loader2Icon, RotateCwIcon } from "lucide-react"
+import { CopyPlusIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
 
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
@@ -25,7 +25,7 @@ export function RunAgainMenu({ running, onRun }: { running: boolean; onRun: (new
       onOpenChange={setOpen}
       trigger={
         <DashboardToolbarButton type="button" disabled={running} aria-label="Run again">
-          {running ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCwIcon className="size-4" />}
+          {running ? <Loader2Icon className="size-4 animate-spin" /> : <RefreshCwIcon className="size-4" />}
           <span className="@max-3xl:sr-only">{running ? "Running…" : "Run again"}</span>
         </DashboardToolbarButton>
       }
@@ -33,7 +33,7 @@ export function RunAgainMenu({ running, onRun }: { running: boolean; onRun: (new
       <MenuAction icon={<CopyPlusIcon className="size-4" />} onClick={pick(true)}>
         Get new videos
       </MenuAction>
-      <MenuAction icon={<RotateCwIcon className="size-4" />} onClick={pick(false)}>
+      <MenuAction icon={<RefreshCwIcon className="size-4" />} onClick={pick(false)}>
         Refresh everything
       </MenuAction>
     </FoldingMenu>

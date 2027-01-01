@@ -123,7 +123,7 @@ describe("the browser panel", () => {
     expect(onBack).toHaveBeenCalledOnce()
   })
 
-  it("takes the picture away as soon as a close is waiting", async () => {
+  it("takes the image away as soon as a close is waiting", async () => {
     await show(browser({ state: "open", waitingFor: null, windowUrl: "/w/" }))
     api.loadProfileBrowser.mockResolvedValue(browser({ state: "open", waitingFor: null, windowUrl: "/w/", closing: true }))
     await act(async () => button("Stop the browser")?.click())
@@ -142,7 +142,7 @@ describe("the browser panel", () => {
     expect(document.body.textContent).toContain("Waiting for the browser program")
   })
 
-  it("offers Try again when the browser's state cannot be read", async () => {
+  it("offers Try again when the browser's state can't be read", async () => {
     api.loadProfileBrowser.mockRejectedValue(new Error("no"))
     await act(async () => {
       root.render(

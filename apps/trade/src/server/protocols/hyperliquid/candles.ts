@@ -19,7 +19,7 @@ import { infoClient } from "@/server/protocols/hyperliquid/client"
 
 const CANDLE_COUNT = 500
 /** All the exchange keeps per timeframe, measured on 19 Aug 2026. */
-const HYPERLIQUID_BARS_KEPT = 5_000
+export const HYPERLIQUID_BARS_KEPT = 5_000
 const CHART_RETRIES = 3
 const CHART_RETRY_BASE_MS = 500
 

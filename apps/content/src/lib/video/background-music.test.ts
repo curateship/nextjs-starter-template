@@ -90,7 +90,7 @@ describe("laying music under a project", () => {
   })
 })
 
-describe("when music cannot be laid down", () => {
+describe("when music can't be laid down", () => {
   const clips = planMusicClips(source(10_000), 25_000)
 
   it("says so when the timeline has no lanes left", () => {

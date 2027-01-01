@@ -233,7 +233,7 @@ describe("YouTube", () => {
     it("refuses what is not a video of the person's own, and a thumbnail that is not a JPEG or PNG", async () => {
       const accountId = await channel()
       const picture = await mediaFile("still.png", "image/png", "image")
-      await expect(upload(accountId, picture)).rejects.toThrow("YouTube cannot take that file (image/png)")
+      await expect(upload(accountId, picture)).rejects.toThrow("YouTube can't take that file (image/png)")
       await expect(upload(accountId, "https://elsewhere.test/a.mp4")).rejects.toThrow("Pick a video")
       const video = await mediaFile("clip.mp4", "video/mp4", "video")
       const gif = await mediaFile("cover.gif", "image/gif", "image")

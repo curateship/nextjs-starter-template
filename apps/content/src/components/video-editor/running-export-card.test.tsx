@@ -34,14 +34,14 @@ function mount(picture: string | null) {
 }
 
 // Polish/10 Part 2: a running export shows the video's main thumbnail, as it has no cover yet.
-describe("RunningExportCard's picture", () => {
+describe("RunningExportCard's image", () => {
   it("shows the video's main thumbnail, with Stop still on it", () => {
     mount("https://example.com/thumb.jpg")
     expect(document.querySelector("img")?.getAttribute("src")).toBe("https://example.com/thumb.jpg")
     expect(document.querySelector("[aria-label='Stop export Young street walk']")).toBeTruthy()
   })
 
-  it("keeps the film icon with no thumbnail, and when the picture will not load", () => {
+  it("keeps the film icon with no thumbnail, and when the image will not load", () => {
     mount(null)
     expect(document.querySelector("img")).toBeNull()
     expect(document.querySelector("svg.lucide-film")).toBeTruthy()

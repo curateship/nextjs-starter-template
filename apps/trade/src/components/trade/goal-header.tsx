@@ -5,7 +5,7 @@ import {
   DropdownView,
   DropdownViews,
   DropdownViewsContent,
-} from "@/components/trade/dropdown-view"
+} from "@/components/shared/dropdown-view"
 import { GoalFields } from "@/components/trade/goal-fields"
 import { OptionCard } from "@/components/trade/option-card"
 import {

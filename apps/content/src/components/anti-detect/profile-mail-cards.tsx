@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Loader2Icon, MailIcon, MailOpenIcon, RefreshCwIcon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { MAKE_EMAIL_ICON } from "@/components/anti-detect/email-task-strip"
 import { UnfinishedEmailLine } from "@/components/anti-detect/unfinished-email"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
@@ -11,8 +12,6 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import type { EmailView, UnfinishedEmail } from "@/lib/api/account-emails"
 import { loadNewestMail, mailboxErrorMessage, readMailNow, type ProfileMail } from "@/lib/api/mailboxes"
-import { formatInboxTime } from "@/lib/crm/inbox-time"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -141,7 +140,7 @@ export function NewestMailCard({ profileId }: { profileId: string }) {
                   >
                     <span className="flex min-w-0 items-baseline justify-between gap-2">
                       <span className={cn("truncate", row.unread ? "font-semibold" : "font-medium")}>{row.senderName || row.senderAddress}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">{formatInboxTime(row.receivedAt)}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{row.receivedAt ? listTimeText(row.receivedAt) : null}</span>
                     </span>
                     <span className="truncate text-xs text-muted-foreground">{row.subject || "No subject"}</span>
                   </Link>
@@ -152,7 +151,7 @@ export function NewestMailCard({ profileId }: { profileId: string }) {
             <p className="text-sm">No mail</p>
           ) : null}
           {mail.error && !mail.reading ? <p className="text-sm text-destructive">{mail.error}</p> : null}
-          <DetailNote>{mail.reading ? "Reading it now" : mail.readAt ? `Last read: ${formatTimeAgo(mail.readAt)}` : "Not read yet"}</DetailNote>
+          <DetailNote>{mail.reading ? "Reading it now" : mail.readAt ? `Last read: ${listTimeText(mail.readAt)}` : "Not read yet"}</DetailNote>
           <Button type="button" variant="outline" size="sm" className="justify-self-start bg-background" disabled={asking || mail.reading} onClick={() => void readNow()}>
             {asking || mail.reading ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
             Read now

@@ -234,16 +234,16 @@ function profitRangeDates(
   }
 }
 
-/** "Aug 24, 2026", "Aug 20 – Sep 23, 2026" or "Dec 20, 2025 – Jan 3, 2026". */
+/** "Aug 24, 2026", "Aug 20 to Sep 23, 2026" or "Dec 20, 2025 to Jan 3, 2026". */
 function rangeLabel(dates: ReturnType<typeof profitRangeDates>) {
   if (dates.from === undefined || dates.to === undefined) return "No dates yet"
   const from = new Date(dates.from)
   const to = new Date(dates.to)
   if (isSameDay(from, to)) return format(to, "MMM d, yyyy")
   if (isSameYear(from, to)) {
-    return `${format(from, "MMM d")} – ${format(to, "MMM d, yyyy")}`
+    return `${format(from, "MMM d")} to ${format(to, "MMM d, yyyy")}`
   }
-  return `${format(from, "MMM d, yyyy")} – ${format(to, "MMM d, yyyy")}`
+  return `${format(from, "MMM d, yyyy")} to ${format(to, "MMM d, yyyy")}`
 }
 
 function shortDate(at: number) {
@@ -316,7 +316,7 @@ export function PnlGraphWidget({
       <DashboardCardHeader className="flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
         <div className="min-w-0">
           {/* No "Profit and loss · All wallets" line above the figure: the
-              card's own title already says PnL Graph, and the wallet picker
+              card's own title already says PnL graph, and the wallet picker
               says which wallet (Tyler, 23 Nov 2026: "remove this label
               "Profit and loss · All wallets""). A fifth smaller on a phone
               (Tyler, 23 Nov 2026: "reduce the size of this on mobile by
@@ -714,7 +714,7 @@ function WalletList({
           aria-label={`Sort wallets by made or lost ${sortKey === "result" && sortDirection === "desc" ? "ascending" : "descending"}`}
           onClick={() => toggleSort("result")}
         >
-          Made or lost
+          Made / lost
         </TableSortButton>
       </div>
       <ScrollArea className="min-h-0 flex-1" viewportClassName="h-auto">

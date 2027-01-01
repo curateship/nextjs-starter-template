@@ -1336,7 +1336,7 @@ describe("the break buffer on a line's alert", () => {
   })
 })
 
-describe("the master switch in Settings", () => {
+describe("the master switch in the left ⋮", () => {
   const line: Drawing = {
     id: "line-1",
     shape: { kind: "level", price: 100 },

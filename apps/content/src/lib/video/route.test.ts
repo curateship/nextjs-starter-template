@@ -39,7 +39,7 @@ describe("the map's view", () => {
     { name: "B", atMs: 60_000, lat: 43.655, lng: -79.39 },
   ]
 
-  it("keeps every place inside the picture", () => {
+  it("keeps every place inside the image", () => {
     const view = mapView(points, 320, 320, 28)
     for (const point of points) {
       const at = pointOnMap(point, view)

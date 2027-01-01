@@ -387,7 +387,7 @@ describe("projects", () => {
     expect(survivors).toHaveLength(1)
   })
 
-  it("deleting a project takes its thumbnails' pictures out of storage", async () => {
+  it("deleting a project takes its thumbnails' images out of storage", async () => {
     const picture = await insertMedia(user.id)
     const video = await newVideo("Reel")
     const at = now()

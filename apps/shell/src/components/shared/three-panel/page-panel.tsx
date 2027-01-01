@@ -194,7 +194,7 @@ export function DashboardPagePanel({
       <div ref={rowRef} className="relative shrink-0">
         <DashboardCardHeader className={cn("gap-1 @max-[11rem]/left-panel:gap-0", page?.coverUrl && "border-b-transparent")}>
           <SidePanelCollapseButton side="left" label="Hide the menu" />
-          <span className={cn("min-w-0 flex-1 truncate pl-1 @max-[11rem]/left-panel:-ml-1 @max-[11rem]/left-panel:text-[0.8125rem]", dashboardCardHeadingClassName)}>
+          <span className={cn("min-w-0 flex-1 truncate pl-1 @max-[11rem]/left-panel:-ml-1 @max-[11rem]/left-panel:text-[0.8125rem] @max-[8.5rem]/left-panel:text-xs @max-[8.5rem]/left-panel:leading-tight @max-[8.5rem]/left-panel:whitespace-normal", dashboardCardHeadingClassName)}>
             {title}
           </span>
           {/* Unseen, it keeps its place, so its form still hangs from the header. */}

@@ -527,7 +527,7 @@ describe("projects", () => {
     // Somebody else's project is never changed.
     const stranger = (await insertUser(db, { role: "admin" })).id
     await expect(addProjectNetwork(stranger, bare, "reddit", db)).rejects.toThrow("does not exist")
-    await expect(addProjectNetwork(userId, bare, "myspace" as "reddit", db)).rejects.toThrow("cannot use that network")
+    await expect(addProjectNetwork(userId, bare, "myspace" as "reddit", db)).rejects.toThrow("can't use that network")
   })
 
   it("refuses to take Reddit off while the project holds Reddit accounts or keywords, saying how many", async () => {

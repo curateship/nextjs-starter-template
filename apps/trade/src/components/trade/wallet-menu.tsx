@@ -5,7 +5,7 @@ import {
   WalletMenuContent,
   type WalletTab,
 } from "@/components/trade/account-panel"
-import { DropdownView } from "@/components/trade/dropdown-view"
+import { DropdownView } from "@/components/shared/dropdown-view"
 import { DustSweepView } from "@/components/trade/dust-sweep-dialog"
 import { FlattenWalletView } from "@/components/trade/flatten-wallet-dialog"
 import type { useTradeAccount } from "@/components/trade/use-trade-account"

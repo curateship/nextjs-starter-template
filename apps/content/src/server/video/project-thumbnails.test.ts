@@ -116,7 +116,7 @@ async function thumbnailRow(videoId: string) {
 }
 
 describe("firstPictureSource", () => {
-  it("takes the video or picture clip that starts first, from its in-point", () => {
+  it("takes the video or image clip that starts first, from its in-point", () => {
     const source = firstPictureSource(
       timeline(
         [clip({ id: "b", kind: "image", mediaId: "photo", startMs: 5000 })],
@@ -148,7 +148,7 @@ describe("firstPictureSource", () => {
 })
 
 describe("discoverChangedVideos", () => {
-  it("queues a picture for a video with a video clip, and settles on the second look", async () => {
+  it("queues an image for a video with a video clip, and settles on the second look", async () => {
     const project = await newProject("Reel")
     await save(project.video, timeline([clip({ id: "a", kind: "video", mediaId: "film" })]))
 
@@ -182,7 +182,7 @@ describe("discoverChangedVideos", () => {
     expect(listed).toMatchObject({ thumbnail_url: null, thumbnail_pending: false })
   })
 
-  it("queues a new picture when a different clip moves to the front, keeping the old one meanwhile", async () => {
+  it("queues a new image when a different clip moves to the front, keeping the old one meanwhile", async () => {
     const project = await newProject("Reel")
     const a = clip({ id: "a", kind: "video", mediaId: "film-a" })
     const b = clip({ id: "b", kind: "video", mediaId: "film-b", startMs: 3000 })
@@ -219,7 +219,7 @@ describe("discoverChangedVideos", () => {
     expect(listed.thumbnail_pending).toBe(true)
   })
 
-  it("removes the picture when nothing is left to take one of", async () => {
+  it("removes the image when nothing is left to take one of", async () => {
     const project = await newProject("Reel")
     await save(project.video, timeline([clip({ id: "a", kind: "image", mediaId: "photo" })]))
     await discoverChangedVideos()
@@ -237,7 +237,7 @@ describe("discoverChangedVideos", () => {
   })
 })
 
-describe("deleting a project with a picture", () => {
+describe("deleting a project with an image", () => {
   async function projectWithPicture(path: string) {
     const project = await newProject("Reel")
     await save(project.video, timeline([clip({ id: "a", kind: "image", mediaId: "photo" })]))
@@ -249,14 +249,14 @@ describe("deleting a project with a picture", () => {
     return project
   }
 
-  it("removes the picture from storage with the project", async () => {
+  it("removes the image from storage with the project", async () => {
     const project = await projectWithPicture("video/project-thumbnails/a.jpg")
     const result = await deleteOwnedProjects(user.id, [project.id], database)
     expect(result).toEqual({ deleted_ids: [project.id], failed_ids: [] })
     expect(storage.removed).toEqual(["video/project-thumbnails/a.jpg"])
   })
 
-  it("keeps the project when its picture will not come out of storage", async () => {
+  it("keeps the project when its image will not come out of storage", async () => {
     const project = await projectWithPicture("video/project-thumbnails/stuck.jpg")
     storage.refused.add("video/project-thumbnails/stuck.jpg")
     const result = await deleteOwnedProjects(user.id, [project.id], database)

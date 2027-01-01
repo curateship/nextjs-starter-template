@@ -1,6 +1,8 @@
 import * as React from "react"
 import { EyeIcon } from "lucide-react"
 
+import { LoadingRow } from "@/components/ui/loading-row"
+import { listTimeText } from "@/lib/content-app/list-time"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -8,7 +10,6 @@ import { ThumbnailPreview } from "@/components/video-thumbnails/thumbnail-layer"
 import { useThumbnails } from "@/components/video-thumbnails/thumbnail-store"
 import { loadTrackedFeed, type FeedVideo } from "@/lib/api/video/thumbnails"
 import { shortCount } from "@/lib/social/x/wording"
-import { formatRelativeTime } from "@/lib/format/format-time"
 import type { ThumbnailDesign, ThumbnailShape } from "@/lib/video/thumbnails"
 import { cn } from "@/lib/utils"
 
@@ -91,7 +92,7 @@ const YOUTUBE_SIZES: Record<ThumbnailShape, { label: string; width: number }[]> 
 function HomeFeed({ design, title, videos }: { design: ThumbnailDesign; title: string | null; videos: FeedVideo[] | null }) {
   const tall = design.shape === "tall"
   const width = tall ? 150 : 220
-  if (videos === null) return <p className="text-sm text-muted-foreground">Reading your tracked channels…</p>
+  if (videos === null) return <LoadingRow label="Reading your tracked channels" />
   if (!videos.length) {
     return (
       <p className="max-w-md text-sm text-muted-foreground">
@@ -124,7 +125,7 @@ function HomeFeed({ design, title, videos }: { design: ThumbnailDesign; title: s
               <figcaption className="grid gap-0.5">
                 <span className="line-clamp-2 text-sm font-medium">{card.video.title}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {card.video.channel} · {shortCount(card.video.views)} views · {formatRelativeTime(card.video.postedAt)}
+                  {card.video.channel} · {shortCount(card.video.views)} views · {listTimeText(card.video.postedAt)}
                 </span>
               </figcaption>
             </figure>

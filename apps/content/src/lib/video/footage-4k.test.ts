@@ -22,7 +22,7 @@ describe("whether a video's footage can be exported in 4K", () => {
     expect(footageIs4k(tracks, new Map([["phone", 1080], ["drone", 2160]]))).toBe(true)
   })
 
-  it("is no for footage under 4K, and for a 4K picture, which is not a clip filmed", () => {
+  it("is no for footage under 4K, and for a 4K image, which is not a clip filmed", () => {
     expect(footageIs4k([lane({ kind: "video", mediaId: "phone" })], new Map([["phone", 1440]]))).toBe(false)
     expect(footageIs4k([lane({ kind: "image", mediaId: "photo" })], new Map([["photo", 3000]]))).toBe(false)
   })

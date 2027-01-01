@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { NeedsYouCard } from "@/components/shared/three-panel/overview"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
@@ -15,8 +16,8 @@ const REFRESH_MS = 15_000
 /**
  * The Bots dashboard's Overview (Tyler, 9 Nov 2026: "Overview first"): its
  * widgets in the shell's rows, straight on the dashboard beside the left
- * page, each in the shell's widget card with its ⋮. Running bots is the one
- * widget to start, and a row opens that bot here. The figures are read again
+ * page, each in the shell's widget card with its ⋮. Needs you counts the bots that
+ * stopped by themselves, and a row of Running bots opens that bot here. The figures are read again
  * every fifteen seconds while the browser tab shows; a failed read keeps the
  * last answer on screen.
  */
@@ -26,12 +27,15 @@ export function BotsOverview({
   onChange,
   onOpenBot,
   onOpenRecipes,
+  onShowNeeds,
 }: {
   bots: TradingOverviewBot[]
   layout: WidgetLayout
   onChange: (layout: WidgetLayout) => void
   onOpenBot: (runId: string) => void
   onOpenRecipes: () => void
+  /** Opens Bots at its Needs you tab. */
+  onShowNeeds: () => void
 }) {
   const [bots, setBots] = React.useState(first)
   React.useEffect(() => {
@@ -63,16 +67,25 @@ export function BotsOverview({
           <WidgetCard
             title={widget.label}
             icon={<Icon />}
-            count={bots.length}
+            count={id === "running-bots" ? bots.length : undefined}
             menu={<WidgetMenu title={widget.label} />}
           >
-            <RunningBotsWidget
-              bare
-              bots={bots}
-              className="h-full min-h-0 flex-1"
-              onOpen={(bot) => onOpenBot(bot.runId)}
-              onOpenRecipes={onOpenRecipes}
-            />
+            {id === "needs-you" ? (
+              // A stopped bot is only listed here when it stopped by itself.
+              <NeedsYouCard
+                waiting={bots.filter((bot) => bot.state === "stopped").length}
+                oldest={null}
+                onOpen={onShowNeeds}
+              />
+            ) : (
+              <RunningBotsWidget
+                bare
+                bots={bots}
+                className="h-full min-h-0 flex-1"
+                onOpen={(bot) => onOpenBot(bot.runId)}
+                onOpenRecipes={onOpenRecipes}
+              />
+            )}
           </WidgetCard>
         )
       }}

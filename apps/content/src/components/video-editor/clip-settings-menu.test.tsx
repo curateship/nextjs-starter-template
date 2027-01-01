@@ -157,7 +157,7 @@ describe("a clip's ⋮ and its frame card", () => {
     expect(switchNamed("Steady")).toBeNull()
   })
 
-  it("puts the footage in the ⋮: the picture and Replace media, which opens the library", async () => {
+  it("puts the footage in the ⋮: the image and Replace media, which opens the library", async () => {
     await drawInspector(clipOf("video"))
     expect(cardTitles()).not.toContain("The footage")
     await openMenu()
@@ -168,7 +168,7 @@ describe("a clip's ⋮ and its frame card", () => {
     expect(document.querySelector("[role=dialog]")).not.toBeNull()
   })
 
-  it("gives a picture's ⋮ Footage only", async () => {
+  it("gives an image's ⋮ Footage only", async () => {
     await drawInspector(clipOf("image"))
     await openMenu()
     const menu = document.querySelector("[data-slot=popover-content]")!
@@ -186,7 +186,7 @@ describe("a clip's ⋮ and its frame card", () => {
     await act(async () => option.click())
   }
 
-  it("cleans up a video's grain: Off, Light, Medium or Strong, and never a picture's or a sound's", async () => {
+  it("cleans up a video's grain: Off, Light, Medium or Strong, and never an image's or a sound's", async () => {
     const store = await drawInspector(clipOf("video"))
     await openMenu()
     expect(grainRow()!.textContent).toBe("Clean up grainOff")

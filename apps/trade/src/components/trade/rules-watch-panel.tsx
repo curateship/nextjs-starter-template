@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import {
   ChevronDownIcon,
   SettingsIcon,
@@ -9,6 +8,7 @@ import {
 
 import { useCardFold } from "@/components/trade/card-folds-store"
 import { useNoteTicks } from "@/components/trade/note-ticks"
+import { useOpenTradeSettings } from "@/components/trade/notes/open-trade-settings"
 import { RuleConditionLine } from "@/components/trade/rule-condition-line"
 import { RuleNoteChecklist } from "@/components/trade/rule-note-checklist"
 import { Badge } from "@/components/ui/badge"
@@ -85,7 +85,7 @@ function plural(count: number, one: string, many = `${one}s`): string {
  * sketched it on 15 Oct 2026.
  *
  * It shows one switched-on rule at a time. The header picks which one, and
- * its cog opens that rule's settings window. The body counts what the rule
+ * its cog opens that rule in the left ⋮. The body counts what the rule
  * needs: a block, warnings, held trades that break it, and notes still to
  * tick. Under that, an amber card for each held trade that breaks it, failed
  * conditions first, and its notes under "Tick before you trade". There is no
@@ -118,7 +118,7 @@ export function RulesWatchPanel({
    * box drops its own shield and title and keeps the rule picker and cog.
    */
   bare?: boolean
-  /** Opens the rule's settings window. Without it there is no cog. */
+  /** Opens the rule in the left ⋮. Without it there is no cog. */
   onEditRule?: (ruleId: string) => void
   /** Switches a rule on and saves it, offered while every rule is off. */
   onSwitchRuleOn?: (ruleId: string) => void
@@ -259,24 +259,25 @@ function RulesToSwitchOn({
   divided: boolean
 }) {
   const id = React.useId()
+  const openSettings = useOpenTradeSettings()
   return (
-    <div className={cn("grid min-h-0 gap-3 px-4 py-3", divided && "border-t")}>
+    <div className={cn("grid min-h-0 grid-cols-[minmax(0,1fr)] gap-3 px-4 py-3", divided && "border-t")}>
       <p className="text-xs text-muted-foreground">
-        {rules.length === 0 ? (
-          <>
-            You have no trading rules yet. Make one in{" "}
-            <Link
-              to="/admin/settings/trading-rules"
-              className="underline underline-offset-2"
-            >
-              Settings, Trading rules
-            </Link>
-            .
-          </>
-        ) : (
-          "No trading rules are switched on. A rule you switch on checks your real-money entries straight away."
-        )}
+        {rules.length === 0
+          ? "You have no trading rules yet."
+          : "No trading rules are switched on. A rule you switch on checks your real-money entries straight away."}
       </p>
+      {rules.length === 0 && openSettings ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="max-w-full justify-self-start"
+          onClick={() => openSettings({ view: "trading-rules", newRule: true })}
+        >
+          New rule
+        </Button>
+      ) : null}
       {rules.length > 0 ? (
         <ul className="grid gap-2">
           {rules.map((rule) => (
@@ -468,8 +469,8 @@ function SummaryChip({
  * it, the rule's conditions and notes to tick, then any other switched-on
  * rule the same way under its own name, which opens that rule's settings.
  * Edit rule at the foot opens the title rule's. Ticks here and in the Rules
- * box are the same ticks. It draws nothing when no rule is on, and Settings,
- * Trading rules, "Card on chart" hides it.
+ * box are the same ticks. It draws nothing when no rule is on, and "Card
+ * on chart" under Trading rules in the left ⋮ hides it.
  */
 export function RulesChartCard({
   marketKey,
@@ -557,7 +558,7 @@ export function RulesChartCard({
           ))}
         </>
       )}
-      {/* The rule's settings window from the card's foot (Tyler, 31 Oct
+      {/* The rule's settings from the card's foot (Tyler, 31 Oct
           2026: "Add a button in the footer to open up the rule modal"). */}
       {open && onEditRule ? (
         <div className="px-1 pt-1">
@@ -689,7 +690,7 @@ function RuleSection({
       {notes.length > 0 ? (
         // Clear of the amber card above, so the list reads as its own part.
         <div className={cn("grid gap-2", broken.length > 0 && "mt-2")}>
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <p className="text-xs font-medium text-muted-foreground">
             Tick before you trade
           </p>
           <RuleNoteChecklist

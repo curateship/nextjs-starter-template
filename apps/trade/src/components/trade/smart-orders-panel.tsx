@@ -67,6 +67,7 @@ import {
 import { smartOrderSales, type SmartOrderSale } from "@/lib/trade/smart-order-sales"
 import { cn } from "@/lib/utils"
 import { SlideBar } from "@/components/shared/notes/side-rows"
+import { WithTip } from "@/components/trade/tip"
 
 /**
  * Every coin a smart order is working right now, under the wallets.
@@ -427,7 +428,7 @@ function SmartOrdersView({
                     13 Sep 2026). Value stays the narrow one because its
                     figures are the shortest, which keeps PnL beside it. */}
                 <TableHead className="w-[34%] px-1">
-                  {heading("ticker", "Ticker")}
+                  {heading("ticker", "Market")}
                 </TableHead>
                 {shows("type") ? (
                   <TableHead className="w-[22%] px-1">
@@ -441,7 +442,7 @@ function SmartOrdersView({
                 ) : null}
                 {shows("pnl") ? (
                   <TableHead className="w-[24%] px-1">
-                    {heading("pnl", "PnL")}
+                    {heading("pnl", "Making / losing")}
                   </TableHead>
                 ) : null}
               </TableRow>
@@ -656,7 +657,6 @@ function SmartOrderDetailsPopover({
           <button
             type="button"
             aria-label={`${symbol} smart order details`}
-            title={`Show ${symbol} smart order details`}
             className={cn(
               "absolute top-1/2 right-0 -translate-y-1/2 rounded-sm p-1 text-muted-foreground/40 hover:bg-muted hover:text-foreground",
               // Out of sight until the row is pointed at (Tyler, 13 Sep 2026).
@@ -739,14 +739,15 @@ function SmartOrderDetailsPopover({
                   key={sell.fillId}
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2 text-xs"
                 >
-                  <span
-                    className="min-w-0 truncate opacity-70"
-                    title={formatDateTime(new Date(sell.at))}
-                  >
-                    {formatTimeAgo(new Date(sell.at))} @{" "}
-                    {formatClockTime(new Date(sell.at))} ·{" "}
-                    {formatUsd(sell.amountUsd)}
-                  </span>
+                  <WithTip tip={formatDateTime(new Date(sell.at))}>
+                    <span
+                      className="min-w-0 truncate opacity-70"
+                    >
+                      {formatTimeAgo(new Date(sell.at))} @{" "}
+                      {formatClockTime(new Date(sell.at))} ·{" "}
+                      {formatUsd(sell.amountUsd)}
+                    </span>
+                  </WithTip>
                   <span
                     className={cn(
                       "shrink-0 tabular-nums",

@@ -53,7 +53,7 @@ the assets tab here" (pointing after Accounts in a project's header).
   for an actor and a shirt for an extra, on the card and on the right, not
   the browser's broken-image box with the name as text (`CoverImage`, as
   Research's thumbnails use). Search covers the name, the description and an actor's tags.
-  Select is in the ⋮, and right-clicking a card offers Mass select and Delete.
+  Select is in the header, and right-clicking a card offers Mass select and Delete.
 - **The right panel** holds the card picked (`?open=`). The first card opens
   on arrival, so the panel is never empty while the kind has any.
 - **An actor on the right** has a Character card (Name, Description or new
@@ -84,7 +84,7 @@ the assets tab here" (pointing after Accounts in a project's header).
   `src/lib/video/assets.ts`).
 - **Select** belongs to one kind: switching kinds turns it off and clears
   the ticks.
-- **Delete** is in the right panel's ⋮, on a right-click, and on Select's
+- **Delete** is in the right panel's footer, on a right-click, and on Select's
   menu. It asks first. Deleting an actor removes its first frames in every
   project and the AI clips made from them; deleting an extra keeps its
   picture in Media.
@@ -94,7 +94,7 @@ the assets tab here" (pointing after Accounts in a project's header).
 `/admin/video-editor/actors?tab=prop` sends you to
 `/admin/projects?section=assets&asset=prop`, so a bookmark lands on the same
 kind. The editor's Extras button's "Make one" link and the Read a script with
-AI window's "Give it one in Assets" both lead to Assets on the Projects
+AI form's "Give it one in Assets" both lead to Assets on the Projects
 dashboard.
 
 ## The code

@@ -14,7 +14,7 @@ saved in the bell before 24 Dec 2026 still opens the dashboard alone.
 
 - **A new reply** directly under a sent comment, which the last reading did not
   have: "New reply to your comment on "Which tool do you use?"", with who
-  wrote it and what they said. Opens the comment's Replies window.
+  wrote it and what they said. Opens the comment with its replies.
 - **A comment going from there to gone**, as a stranger sees it: "Your comment
   was removed on ...". Rings once, when it goes, not on every reading after.
   Opens that one comment on Reddit's Sent from the Commenting block, with its account's project

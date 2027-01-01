@@ -488,8 +488,8 @@ describe("making steps again", () => {
   })
 })
 
-describe("changing a made picture", () => {
-  it("makes the new picture from the old one and the words typed, and the steps after it start again", async () => {
+describe("changing a made image", () => {
+  it("makes the new image from the old one and the words typed, and the steps after it start again", async () => {
     let made = 0
     pictures.calls = []
     pictures.save = async (name) => {
@@ -523,7 +523,7 @@ describe("changing a made picture", () => {
     expect(stepByNode(run, "scene").changedWith).toBeNull()
   })
 
-  it("refuses a change to a step that is not a made picture", async () => {
+  it("refuses a change to a step that is not a made image", async () => {
     const { runId } = await startFlowRun(user.id, { flowId: await starterFlowId() }, database)
     const run = await getFlowRun(user.id, runId, database)
     await expect(changeFlowStep(user.id, { stepId: stepByNode(run, "script").id, words: "brighter" }, database)).rejects.toThrow()
@@ -762,7 +762,7 @@ describe("the Pomodoro run's clip, music and ambience steps", () => {
     moving.failed = true
     step = await makeUntilStopped(runId, "clip")
     expect(step).toMatchObject({ status: "failed" })
-    expect(step.error).toContain("The clip couldn't be made")
+    expect(step.error).toContain("The clip could not be made")
 
     moving.failed = false
     await retryFlowStep(user.id, { stepId: step.id }, database)
@@ -773,7 +773,7 @@ describe("the Pomodoro run's clip, music and ambience steps", () => {
     expect(step.note).toContain("Making the clip move")
   })
 
-  it("Change it on a made clip asks the price again, then moves the same picture with the words added", async () => {
+  it("Change it on a made clip asks the price again, then moves the same image with the words added", async () => {
     const runId = await pomodoroToClip()
     let step = await makeUntilStopped(runId, "clip")
     await approveFlowStep(user.id, { stepId: step.id }, database)

@@ -51,10 +51,10 @@ suspicious?" So the phones do not check the inbox on a clock.
 
 ## The list
 
-- One row per conversation: who it is with and the network, the newest line,
-  which account it was written to, Waiting for you or Reply on its way, and
-  when the newest line arrived. Newest first.
-- **Platform**, in Filter, narrows to one network (`?platform=`), and the
+- One row per conversation: who it is with, with the network's icon and the newest
+  line under it, which account it was written to, its status (Waiting for you or Reply on
+  its way), and when the newest line arrived. Newest first.
+- **Network**, in Filter, narrows to one network (`?platform=`), and the
   search box looks through names and words.
 - **Select** ticks conversations for Skip, and a row's right-click menu has
   Skip too.
@@ -64,8 +64,7 @@ suspicious?" So the phones do not check the inbox on a clock.
   was waiting on nothing. The same lines read twice are listed once.
 - **With no conversation yet**, the list says "No messages waiting. A
   conversation shows here once an account's phone or browser reads one." The
-  right panel says "No conversation picked." It repeated the list's sentence
-  until 22 Dec 2026 (Polish/18 Part 10).
+  right panel says what will show there.
 
 ## Answering
 
@@ -91,7 +90,7 @@ everything with my voice?": no.
 - **A new line that comes in after Send** shows on the row while the answer is
   on its way. Once the answer is sent, the conversation stays open with that
   line instead of being deleted, so nothing is deleted unread.
-- **Skip**, under the box and in the conversation's ⋮, puts a conversation away without a word. One whose answer's job
+- **Skip**, in the footer, puts a conversation away without a word. One whose answer's job
   failed or was dropped can be skipped too.
 
 ## Kept only while it is open

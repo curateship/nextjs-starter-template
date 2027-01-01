@@ -1,10 +1,10 @@
-import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { GridLayer } from "@/components/trade/grid-layer"
 import type { ChartSurface } from "@/components/trade/price-chart"
 import { SmartLadderLayer } from "@/components/trade/smart-ladder-layer"
 import type { ChartColors } from "@/lib/trade/chart-theme"
+import { renderToStaticMarkup } from "@/components/trade/render-with-tooltips"
 
 const colors: ChartColors = {
   text: "theme-text",

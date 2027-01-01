@@ -75,10 +75,6 @@ import { Route as AuthenticatedAccountBillingSuccessRouteImport } from './routes
 import { Route as AuthenticatedAdminNewsletterBroadcastIdRouteImport } from './routes/_authenticated/admin/newsletter_.$broadcastId'
 import { Route as AuthenticatedAdminPagesEditRouteImport } from './routes/_authenticated/admin/pages_.edit'
 import { Route as AuthenticatedAdminSettingsTabRouteImport } from './routes/_authenticated/admin/settings/$tab'
-import { Route as AuthenticatedAdminSettingsGoalsRouteImport } from './routes/_authenticated/admin/settings_.goals'
-import { Route as AuthenticatedAdminSettingsMarketsRouteImport } from './routes/_authenticated/admin/settings_.markets'
-import { Route as AuthenticatedAdminSettingsTradingEngineRouteImport } from './routes/_authenticated/admin/settings_.trading-engine'
-import { Route as AuthenticatedAdminSettingsTradingRulesRouteImport } from './routes/_authenticated/admin/settings_.trading-rules'
 import { Route as AuthenticatedAdminSystemEmailsKindRouteImport } from './routes/_authenticated/admin/system-emails_.$kind'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google_.callback'
 import { Route as ApiV1MediaResizedRouteImport } from './routes/api/v1/media/resized'
@@ -437,30 +433,6 @@ const AuthenticatedAdminSettingsTabRoute =
     path: '/$tab',
     getParentRoute: () => AuthenticatedAdminSettingsRoute,
   } as any)
-const AuthenticatedAdminSettingsGoalsRoute =
-  AuthenticatedAdminSettingsGoalsRouteImport.update({
-    id: '/settings_/goals',
-    path: '/settings/goals',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminSettingsMarketsRoute =
-  AuthenticatedAdminSettingsMarketsRouteImport.update({
-    id: '/settings_/markets',
-    path: '/settings/markets',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminSettingsTradingEngineRoute =
-  AuthenticatedAdminSettingsTradingEngineRouteImport.update({
-    id: '/settings_/trading-engine',
-    path: '/settings/trading-engine',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminSettingsTradingRulesRoute =
-  AuthenticatedAdminSettingsTradingRulesRouteImport.update({
-    id: '/settings_/trading-rules',
-    path: '/settings/trading-rules',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
 const AuthenticatedAdminSystemEmailsKindRoute =
   AuthenticatedAdminSystemEmailsKindRouteImport.update({
     id: '/system-emails_/$kind',
@@ -566,10 +538,6 @@ export interface FileRoutesByFullPath {
   '/admin/newsletter/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
   '/admin/pages/edit': typeof AuthenticatedAdminPagesEditRoute
   '/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
-  '/admin/settings/goals': typeof AuthenticatedAdminSettingsGoalsRoute
-  '/admin/settings/markets': typeof AuthenticatedAdminSettingsMarketsRoute
-  '/admin/settings/trading-engine': typeof AuthenticatedAdminSettingsTradingEngineRoute
-  '/admin/settings/trading-rules': typeof AuthenticatedAdminSettingsTradingRulesRoute
   '/admin/system-emails/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
@@ -643,10 +611,6 @@ export interface FileRoutesByTo {
   '/admin/newsletter/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
   '/admin/pages/edit': typeof AuthenticatedAdminPagesEditRoute
   '/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
-  '/admin/settings/goals': typeof AuthenticatedAdminSettingsGoalsRoute
-  '/admin/settings/markets': typeof AuthenticatedAdminSettingsMarketsRoute
-  '/admin/settings/trading-engine': typeof AuthenticatedAdminSettingsTradingEngineRoute
-  '/admin/settings/trading-rules': typeof AuthenticatedAdminSettingsTradingRulesRoute
   '/admin/system-emails/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
@@ -723,10 +687,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/newsletter_/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
   '/_authenticated/admin/pages_/edit': typeof AuthenticatedAdminPagesEditRoute
   '/_authenticated/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
-  '/_authenticated/admin/settings_/goals': typeof AuthenticatedAdminSettingsGoalsRoute
-  '/_authenticated/admin/settings_/markets': typeof AuthenticatedAdminSettingsMarketsRoute
-  '/_authenticated/admin/settings_/trading-engine': typeof AuthenticatedAdminSettingsTradingEngineRoute
-  '/_authenticated/admin/settings_/trading-rules': typeof AuthenticatedAdminSettingsTradingRulesRoute
   '/_authenticated/admin/system-emails_/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
   '/api/auth/google_/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
@@ -803,10 +763,6 @@ export interface FileRouteTypes {
     | '/admin/newsletter/$broadcastId'
     | '/admin/pages/edit'
     | '/admin/settings/$tab'
-    | '/admin/settings/goals'
-    | '/admin/settings/markets'
-    | '/admin/settings/trading-engine'
-    | '/admin/settings/trading-rules'
     | '/admin/system-emails/$kind'
     | '/api/auth/google/callback'
     | '/api/v1/media/resized'
@@ -880,10 +836,6 @@ export interface FileRouteTypes {
     | '/admin/newsletter/$broadcastId'
     | '/admin/pages/edit'
     | '/admin/settings/$tab'
-    | '/admin/settings/goals'
-    | '/admin/settings/markets'
-    | '/admin/settings/trading-engine'
-    | '/admin/settings/trading-rules'
     | '/admin/system-emails/$kind'
     | '/api/auth/google/callback'
     | '/api/v1/media/resized'
@@ -959,10 +911,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/newsletter_/$broadcastId'
     | '/_authenticated/admin/pages_/edit'
     | '/_authenticated/admin/settings/$tab'
-    | '/_authenticated/admin/settings_/goals'
-    | '/_authenticated/admin/settings_/markets'
-    | '/_authenticated/admin/settings_/trading-engine'
-    | '/_authenticated/admin/settings_/trading-rules'
     | '/_authenticated/admin/system-emails_/$kind'
     | '/api/auth/google_/callback'
     | '/api/v1/media/resized'
@@ -1475,34 +1423,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsTabRouteImport
       parentRoute: typeof AuthenticatedAdminSettingsRoute
     }
-    '/_authenticated/admin/settings_/goals': {
-      id: '/_authenticated/admin/settings_/goals'
-      path: '/settings/goals'
-      fullPath: '/admin/settings/goals'
-      preLoaderRoute: typeof AuthenticatedAdminSettingsGoalsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/settings_/markets': {
-      id: '/_authenticated/admin/settings_/markets'
-      path: '/settings/markets'
-      fullPath: '/admin/settings/markets'
-      preLoaderRoute: typeof AuthenticatedAdminSettingsMarketsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/settings_/trading-engine': {
-      id: '/_authenticated/admin/settings_/trading-engine'
-      path: '/settings/trading-engine'
-      fullPath: '/admin/settings/trading-engine'
-      preLoaderRoute: typeof AuthenticatedAdminSettingsTradingEngineRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/settings_/trading-rules': {
-      id: '/_authenticated/admin/settings_/trading-rules'
-      path: '/settings/trading-rules'
-      fullPath: '/admin/settings/trading-rules'
-      preLoaderRoute: typeof AuthenticatedAdminSettingsTradingRulesRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
     '/_authenticated/admin/system-emails_/$kind': {
       id: '/_authenticated/admin/system-emails_/$kind'
       path: '/system-emails/$kind'
@@ -1607,10 +1527,6 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminNewsletterBroadcastIdRoute: typeof AuthenticatedAdminNewsletterBroadcastIdRoute
   AuthenticatedAdminPagesEditRoute: typeof AuthenticatedAdminPagesEditRoute
-  AuthenticatedAdminSettingsGoalsRoute: typeof AuthenticatedAdminSettingsGoalsRoute
-  AuthenticatedAdminSettingsMarketsRoute: typeof AuthenticatedAdminSettingsMarketsRoute
-  AuthenticatedAdminSettingsTradingEngineRoute: typeof AuthenticatedAdminSettingsTradingEngineRoute
-  AuthenticatedAdminSettingsTradingRulesRoute: typeof AuthenticatedAdminSettingsTradingRulesRoute
   AuthenticatedAdminSystemEmailsKindRoute: typeof AuthenticatedAdminSystemEmailsKindRoute
 }
 
@@ -1641,13 +1557,6 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminNewsletterBroadcastIdRoute:
     AuthenticatedAdminNewsletterBroadcastIdRoute,
   AuthenticatedAdminPagesEditRoute: AuthenticatedAdminPagesEditRoute,
-  AuthenticatedAdminSettingsGoalsRoute: AuthenticatedAdminSettingsGoalsRoute,
-  AuthenticatedAdminSettingsMarketsRoute:
-    AuthenticatedAdminSettingsMarketsRoute,
-  AuthenticatedAdminSettingsTradingEngineRoute:
-    AuthenticatedAdminSettingsTradingEngineRoute,
-  AuthenticatedAdminSettingsTradingRulesRoute:
-    AuthenticatedAdminSettingsTradingRulesRoute,
   AuthenticatedAdminSystemEmailsKindRoute:
     AuthenticatedAdminSystemEmailsKindRoute,
 }

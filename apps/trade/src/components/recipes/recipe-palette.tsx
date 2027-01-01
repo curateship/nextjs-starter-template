@@ -53,7 +53,7 @@ export function RecipePalette({
             <section key={group.label} aria-labelledby={`recipe-palette-${group.label}`}>
               <h2
                 id={`recipe-palette-${group.label}`}
-                className="mb-2 px-[9px] text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                className="mb-2 px-[9px] text-xs font-semibold text-muted-foreground"
               >
                 {group.label}
               </h2>

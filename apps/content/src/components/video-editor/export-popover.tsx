@@ -68,6 +68,7 @@ export function ExportPopover({
   open,
   onOpenChange,
   children,
+  anchorClassName = "inline-flex",
   videoId,
   videoName,
   projectAspect,
@@ -87,6 +88,8 @@ export function ExportPopover({
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The Export button, which the popover hangs from and which opens and shuts it. */
+  /** The box round what it hangs from. */
+  anchorClassName?: string
   children: React.ReactNode
   videoId: string
   videoName: string
@@ -334,7 +337,7 @@ export function ExportPopover({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverAnchor ref={anchorRef} className="inline-flex">
+      <PopoverAnchor ref={anchorRef} className={anchorClassName}>
         {children}
       </PopoverAnchor>
       <PopoverContent

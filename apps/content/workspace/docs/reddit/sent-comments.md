@@ -75,11 +75,11 @@ took the link out of every saved left menu.
 
 Under the reply count, "2 to answer" says how many replies directly under the
 comment have no answer from the app. It shows only once a check has read the
-replies' words. [Answering replies](answering-replies.md) has the window the
-reply arrow opens.
+replies' words. [Answering replies](answering-replies.md) has how they are
+answered.
 
 An answer the app sent to a reply is not a row of its own. It shows under the
-reply it answers, in the comment's Replies window.
+reply it answers, on the comment's right panel.
 
 A comment a phone posted has no link at first, because the Reddit app does
 not show one. The reader browser finds it in the post's newest replies a
@@ -147,21 +147,20 @@ and then shown nowhere.
 - **Try again** puts the words back where they were written and sends
   nothing: a comment opens its post on the network's Commenting row with the words
   in the box and its account picked (`?post=&retry=`), and an answer opens its
-  comment's Replies window. A failed post of your own is on the project's
-  dashboard, where Try again opens New post with its words (`?newPost=`).
+  comment on the right. A failed post of your own is on the project's
+  page, where Try again opens New post with its words (`?newPost=`).
 - **Dismiss**, on a row or for ticked rows, takes it off the tab. The job stays,
   marked with `promo_jobs.dismissed_at`.
 
 The list is `listFailures` in `src/server/social/failures.ts`; the table is
-`src/components/social/comments/failed-table.tsx`.
+`src/components/social/comments/failed-list.tsx`.
 
 ## What rings the bell
 
 A new reply directly under a comment, a comment going from there to gone, and
 a comment that failed each ring the bell, once for each thing:
-[Promo's bell notices](../notices.md). A reply's notice opens the comment's
-Replies window (`?replies=<id>`); a removal's shows that one comment on its own
-(`?comment=<id>`), with "Show every comment" beside it. Replies and removals
+[Promo's bell notices](../notices.md). A reply's
+notice and a removal's open the comment on the right (`?open=<id>`). Replies and removals
 are only found by a check, and checks only run on a press, so their notices
 come after Check.
 
@@ -224,9 +223,8 @@ worked out per account.
   the app itself wrote, starting `https://www.reddit.com/`, is handed to the
   browser.
 - `src/server/social/comments.ts`: the list, and queueing checks.
-- `src/components/social/comments/comments-dashboard.tsx`: the tab, which
-  reads every list and keeps this project's rows.
-  `src/routes/_authenticated/admin/comments.tsx` only sends the old address on.
+- `src/components/social/comments/comments-lists.tsx`, `sent-list.tsx` and
+  `comment-record.tsx`: the list and the open comment.
 - The readings are five columns on `promo_comments`: `upvotes`, `reply_count`,
   `still_visible`, `checked_as` and `checked_at`, all null until the first
   reading.

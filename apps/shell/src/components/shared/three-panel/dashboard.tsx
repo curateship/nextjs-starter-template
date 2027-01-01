@@ -207,6 +207,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   rows,
   current = dash.section,
   onPick,
+  onRepick,
   add,
   addLabel,
   settings,
@@ -238,6 +239,8 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   current?: string
   /** Overview or a row was clicked, with the filters that row was left with. */
   onPick: (key: string, filters: Partial<Search>) => void
+  /** A click on the row already showing, such as back from something that took the list's place. Left out, it does nothing. */
+  onRepick?: (key: string) => void
   add: React.ReactNode
   addLabel: string
   /** The dashboard's own rows in the ⋮'s Settings tab. */
@@ -272,6 +275,9 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   const { section, read, widgets, menu, place, setRightSpot } = dash
   const changeSections = readOnly ? undefined : dash.changeSections
   const onOverview = section === "overview"
+  // A list can draw straight on the page, and can have no record beside it: a flow's builder, with its own panels.
+  const bareMiddle = onOverview || (place?.bare ?? false)
+  const hasRight = !onOverview && (place?.hasRight ?? true)
   const { openAt } = menu
   const manageWidgets = React.useCallback(() => openAt("widgets"), [openAt])
   const label = place?.rightLabel || recordLabel
@@ -284,6 +290,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
     hidden: read?.sections.hidden ?? [],
     order: read?.sections.order,
     onPick: (key) => onPick(key, key === "overview" ? {} : dash.recall(key)),
+    onRepick,
     onHide: changeSections && ((hidden) => changeSections({ hidden } as Partial<Read["sections"]>)),
     onReorder: changeSections && ((next) => changeSections({ order: next } as Partial<Read["sections"]>)),
   }
@@ -304,7 +311,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
       <RightCoverProvider value={read?.page.coverUrl ?? null}>
         <ManageWidgetsProvider value={manageWidgets}>
           <ThreePanels
-            layoutKey={onOverview ? layoutKeys.overview : layoutKeys.lists}
+            layoutKey={hasRight ? layoutKeys.lists : layoutKeys.overview}
             place={{
               key: placeKey,
               search: dash.search,
@@ -360,14 +367,15 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
             }}
             middle={{
               label: sectionLabel,
-              bare: onOverview,
+              bare: bareMiddle,
               content: (
                 // The container its tables measure, so their columns drop out as the middle narrows.
                 // A list's empty line wraps, so a phone never scrolls sideways to read it.
                 <div
                   className={cn(
                     "@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal",
-                    !onOverview && ["bg-card", middleGutterClassName]
+                    !bareMiddle && "bg-card",
+                    !onOverview && middleGutterClassName
                   )}
                 >
                   {!dash.showing ? null : !onOverview ? (
@@ -383,7 +391,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
               ),
             }}
             right={
-              onOverview
+              !hasRight
                 ? undefined
                 : {
                     label,
