@@ -1,48 +1,36 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { ChevronDownIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { MessageCircleIcon, PlusIcon } from "lucide-react"
 
-import { BinDialog } from "@/components/project/bin-dialog"
-import { NOBODY, NewTaskDialog, type NewTaskStart } from "@/components/project/new-task-dialog"
+import { PointAnchor } from "@/components/crm/point-anchor"
 import { ProjectActivity } from "@/components/project/project-activity"
 import { ProjectChat } from "@/components/project/project-chat"
 import { ProjectFiles } from "@/components/project/project-files"
-import { QuickNewTask } from "@/components/project/quick-new-task"
-import { ReasonDialog } from "@/components/project/reason-dialog"
+import { NOBODY, type NewTaskStart, QuickNewTask } from "@/components/project/quick-new-task"
 import { SaveViewDialog, SavedViewsControls } from "@/components/project/saved-views"
-import { DashboardTabButton, DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { ALL_LANE, NOBODY_LANE, TaskBoard, type BoardLane } from "@/components/project/task-board"
 import { TaskCalendar } from "@/components/project/task-calendar"
-import { DELETE_TASK_DETAIL, DELETE_TASK_QUESTION } from "@/components/project/task-body"
 import { TaskFilterPopover } from "@/components/project/task-filter-popover"
-import {
-  MembersFilterMenu,
-  TaskSearchBox,
-  TaskSelectButton,
-} from "@/components/project/task-header-controls"
+import { TaskSearchBox, TaskSelectButton } from "@/components/project/task-header-controls"
 import { TaskList } from "@/components/project/task-list"
 import { TaskRenameArea } from "@/components/project/task-rename"
-import { PointAnchor, TaskRightClickMenu } from "@/components/project/task-right-click"
+import { StuckView } from "@/components/project/task-questions"
+import { useTaskRowMenu } from "@/components/project/task-row-menu"
 import { TaskTimeline } from "@/components/project/task-timeline"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import { arrangedKeys } from "@/components/shared/table-columns"
+import { NoMatches } from "@/components/shared/three-panel/list-parts"
+import { MoreTabs } from "@/components/shared/three-panel/more-tabs"
+import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { loadProjectChatUnread } from "@/lib/api/project/chat"
 import { saveStatusOrder, type ProjectPage } from "@/lib/api/project/projects"
 import { saveTaskOrder } from "@/lib/api/project/sorting"
 import {
   assignProjectTask,
-  deleteProjectTask,
-  duplicateProjectTask,
   saveTask,
   setStatus,
   type NewTaskProject,
@@ -53,28 +41,46 @@ import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { rememberProject } from "@/lib/project/new-task-project"
-import { BOARD_GROUP_KEY, PROJECT_TASK_VIEW_KEY, taskFoldsKey, taskGroupingKey } from "@/lib/project/panel-keys"
+import { BOARD_GROUP_KEY, PROJECT_TASK_VIEW_KEY, shownDatesKey, taskFoldsKey, taskGroupingKey, taskSortKey } from "@/lib/project/panel-keys"
 import { todayKey } from "@/lib/project/dates"
 import { addDays } from "@/lib/project/days"
 import type { ListDrop } from "@/lib/project/list-drop"
 import { dropChange } from "@/lib/project/my-task-order"
-import { runsTheTeam, type TaskPriority, type TaskStatus, isOpenStatus } from "@/lib/project/rules"
+import { runsTheTeam, type TaskPriority, type TaskStatus } from "@/lib/project/rules"
 import { filterTasks, hasTaskFilters, NO_TASK_FILTERS, type TaskFilters } from "@/lib/project/task-filters"
 import { byPosition } from "@/lib/project/task-order"
 import { overDoingLimit } from "@/lib/project/doing-limit"
 import { TASK_GROUPINGS, canMoveInGroup, groupTasks, type TaskGrouping } from "@/lib/project/task-groups"
 import { placesAfterReorder } from "@/lib/project/task-order"
 import { useProjectLive } from "@/lib/project/use-project-live"
-import { useAfterDelete } from "@/lib/project/use-remembered-task"
+import { useTaskChange } from "@/lib/project/use-task-change"
 import { viewHasFilters } from "@/lib/project/saved-views"
 import { useShownTasks } from "@/lib/project/shown-changes"
-import { pickedWordsUnder, readRightClick, type RightClickTarget } from "@/lib/project/right-click"
+import type { RightClickTarget } from "@/lib/project/right-click"
 import { TASK_HEADER_BUTTONS, TASK_HEADER_EARLY, TASK_HEADER_NEW } from "@/lib/project/task-header-look"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 const VIEWS = ["list", "board", "calendar", "timeline", "activity", "files", "chat"] as const
 type View = (typeof VIEWS)[number]
+
+const VIEW_LABEL: Record<View, string> = {
+  list: "List",
+  board: "Board",
+  calendar: "Calendar",
+  timeline: "Timeline",
+  activity: "Activity",
+  files: "Files",
+  chat: "Chat",
+}
+/** How many of them are tabs when there is room. The rest are in the ⋮ after them. */
+const SHOWN_VIEWS = 4
+/**
+ * The tabs' order is one for the whole site (Shell look, part 26). It is kept
+ * with the site's look among its tables' arranged columns, where only an admin
+ * can save, so it needs no setting of its own. Never renamed.
+ */
+const VIEW_ORDER_NAME = "project-task-tabs"
 
 /** The header's New task, as opposed to a Board column's "+". */
 const HEADER_NEW_TASK = "header"
@@ -86,16 +92,6 @@ const GROUPS = ["status", "person"] as const
 const BOARD_GROUPINGS = ["none", "assignee"] as const satisfies readonly TaskGrouping[]
 const noGroups = () => []
 
-/** What a New task dropdown starts on: a Board column's or a List heading's. */
-type QuickStart = {
-  status?: TaskStatus
-  /** A member's id, or `NOBODY`. */
-  assignee?: string
-  priority?: TaskPriority
-  due?: string | null
-  tooltip?: string
-}
-
 /**
  * The task a List heading's "+" starts: one that lands under that heading
  * (Tyler, 19 Oct 2026: "a '+' icon for me to add a task that will slot into
@@ -103,7 +99,7 @@ type QuickStart = {
  * date; a new task can't be made Overdue or Earlier, and This week or Later
  * name no one day, so those headings have no "+".
  */
-function startInGroup(grouping: TaskGrouping, key: string): QuickStart | null {
+function startInGroup(grouping: TaskGrouping, key: string): NewTaskStart | null {
   const none = key === "none"
   switch (grouping) {
     case "status":
@@ -145,8 +141,8 @@ type PendingHandOver = {
  * nobody else can read it.
  *
  * The header, as Tyler drew it on 14 Oct 2026: underlined tabs (List first
- * since 19 Oct 2026), then search, Filter (which holds the due date since
- * 19 Oct 2026), Views, whose tasks show (moved here from the left panel), and New task. New task, and the "+" on each Board column,
+ * since 19 Oct 2026) and the ⋮ that holds and orders them all, then search, Filter (which holds the due date since
+ * 19 Oct 2026, and who a task is for since 1 Jan 2027), Views and New task. New task, and the "+" on each Board column,
  * open a dropdown rather than a window. A card's "..." duplicates or deletes it.
  */
 export function ProjectTasksPanel({
@@ -158,7 +154,6 @@ export function ProjectTasksPanel({
   openChat,
   onChatOpened,
   onRows,
-  onNoteRestored,
 }: {
   page: ProjectPage
   filters: TaskFilters
@@ -175,11 +170,9 @@ export function ProjectTasksPanel({
    * the first task on arrival.
    */
   onRows: (ids: string[]) => void
-  /** A note came back from the Bin, so the page loads its notes again. */
-  onNoteRestored: () => void
 }) {
   const router = useRouter()
-  const afterDelete = useAfterDelete()
+  const { changeOf } = useTaskChange()
   // List first, and where a new browser starts (Tyler, 19 Oct 2026).
   const [chosenView, setView] = useRememberedChoice<View>(PROJECT_TASK_VIEW_KEY, "list", VIEWS)
   // A "Just me" list has no Chat and no Files tab, since nobody else shares it.
@@ -207,15 +200,8 @@ export function ProjectTasksPanel({
   )
   // Which New task dropdown is open: the header's, or a Board column's by its key.
   const [quickOpen, setQuickOpen] = React.useState<string | null>(null)
-  // "More options": the full window, with what the dropdown held.
-  const [full, setFull] = React.useState<NewTaskStart | null>(null)
-  const [deleting, setDeleting] = React.useState<TaskCard | null>(null)
-  // A right-clicked task's menu, and where the last right-click on empty space opened New task.
-  const [taskMenu, setTaskMenu] = React.useState<{ x: number; y: number; task: TaskCard } | null>(null)
-  const [pointNew, setPointNew] = React.useState<{ x: number; y: number; start: QuickStart } | null>(null)
-  // Whether the right button went down on words already picked; read before a Mac picks the word under it.
-  const rightPress = React.useRef(false)
-  const [binOpen, setBinOpen] = React.useState(false)
+  // Where the last right-click on empty space opened New task.
+  const [pointNew, setPointNew] = React.useState<{ x: number; y: number; start: NewTaskStart } | null>(null)
   const [savingView, setSavingView] = React.useState(false)
   // The task waiting for its Stuck reason, and where the Board dropped it.
   const [stuck, setStuck] = React.useState<{ task: TaskCard; order?: string[] } | null>(null)
@@ -325,26 +311,24 @@ export function ProjectTasksPanel({
   async function changeStatus(
     task: TaskCard,
     status: TaskStatus,
-    stuckReason: string | null,
     order?: string[]
   ) {
-    if (task.status === status) return true
+    if (task.status === status) return
     const before = draft
     const places = order ? placesAfterReorder(tasks, order) : new Map<string, number>()
     setTasks((current) =>
       current.map((t) => ({
         ...t,
-        ...(t.id === task.id ? { status, stuckReason } : null),
+        ...(t.id === task.id ? { status, stuckReason: null } : null),
         ...(places.has(t.id) ? { position: places.get(t.id)! } : null),
       }))
     )
     const ok = await run(async () => {
-      await setStatus({ taskId: task.id, status, stuckReason })
+      await setStatus({ taskId: task.id, status, stuckReason: null })
       if (order) await saveTaskOrder(page.project.id, order)
     })
     if (!ok) setTasks(before)
     await router.invalidate()
-    return ok
   }
 
   /** A Board column dropped in a new place: shown at once, saved for everyone on the project, put back if refused. */
@@ -404,8 +388,21 @@ export function ProjectTasksPanel({
   function requestStatus(task: TaskCard, status: TaskStatus, order?: string[]) {
     // Stuck needs its reason first; every other move goes straight through.
     if (status === "stuck") setStuck({ task, order })
-    else void changeStatus(task, status, null, order)
+    else void changeStatus(task, status, order)
   }
+
+  const runtime = useOptionalShellRuntime()
+  const offered = VIEWS.filter((key) => hasChat || (key !== "files" && key !== "chat"))
+  const orderTabs = (order: View[]) =>
+    runtime?.onConfigChange({
+      ...runtime.config,
+      styling: {
+        ...runtime.config.styling,
+        tableColumns: { ...runtime.config.styling.tableColumns, [VIEW_ORDER_NAME]: { order, hidden: [] } },
+      },
+    })
+  const tabs = arrangedKeys(offered, runtime?.config.styling.tableColumns?.[VIEW_ORDER_NAME]?.order) as View[]
+  const newMessages = view === "chat" ? 0 : chatUnread
 
   const here = { screen: page.viewScreen, people, groups: TASK_GROUPINGS }
   const taskTab = view !== "activity" && view !== "files" && view !== "chat"
@@ -421,50 +418,30 @@ export function ProjectTasksPanel({
   function quickNewTask(
     key: string,
     children: React.ReactNode,
-    start?: QuickStart
+    start?: NewTaskStart,
+    tooltip?: string
   ) {
     return (
       <QuickNewTask
         projects={[thisProject]}
-        milestones={page.milestones}
         initialProjectId={page.project.id}
-        status={start?.status}
-        assignee={start?.assignee}
-        priority={start?.priority}
-        due={start?.due}
-        tooltip={start?.tooltip}
+        start={start}
+        tooltip={tooltip}
         align={key === HEADER_NEW_TASK ? "end" : "start"}
         open={quickOpen === key}
         onOpenChange={(open) => setQuickOpen(open ? key : null)}
-        onMoreOptions={(_projectId, draft) => setFull(draft)}
-        onCreated={rememberProject}
+        onCreated={(projectId, taskId) => {
+          rememberProject(projectId)
+          if (taskId) onOpenTask(taskId)
+        }}
       >
         {children}
       </QuickNewTask>
     )
   }
 
-  /** Duplicate from a card's menu: the copy opens beside the Board, as from the task's own cog. */
-  async function duplicate(task: TaskCard) {
-    let copyId = ""
-    const ok = await run(async () => {
-      copyId = (await duplicateProjectTask(task.id)).id
-    })
-    if (!ok) return
-    await router.invalidate()
-    onOpenTask(copyId)
-  }
-
-  async function remove(task: TaskCard) {
-    const ok = await run(() => deleteProjectTask(task.id))
-    if (!ok) return
-    setDeleting(null)
-    // A deleted task can't stay open beside the Board.
-    await afterDelete(task.id)
-  }
-
   /** What a right-click on empty space starts on: the Board column, Calendar day or List heading under the mouse. */
-  function startAt(target: Extract<RightClickTarget, { kind: "new" }>): QuickStart {
+  function startAt(target: Extract<RightClickTarget, { kind: "new" }>): NewTaskStart {
     return {
       ...(target.group ? startInGroup(grouping, target.group) : null),
       ...(target.status ? { status: target.status, assignee: laneAssignee(target.lane) } : null),
@@ -472,44 +449,25 @@ export function ProjectTasksPanel({
     }
   }
 
-  /**
-   * Right-click (Tyler, 22 Oct 2026): a task's Duplicate and Delete, or New
-   * task at the mouse on empty space. An archived project, a text box, a link
-   * or picked words keep the browser's own menu.
-   */
-  function rightClick(event: React.MouseEvent) {
-    const onPickedWords = rightPress.current
-    rightPress.current = false
-    // A dropdown opened from inside the tabs (a column's "+", a card's "...") is drawn
-    // elsewhere on the page but still passes its right-clicks up to here; it keeps the browser's.
-    if (readOnly || !(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
-    const target = readRightClick(event.target, onPickedWords)
-    if (!target) return
-    // The keyboard's menu key has no mouse position, so the menu opens under what has focus.
-    const box = event.target.getBoundingClientRect()
-    const at = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : { x: box.left, y: box.bottom }
-    // The word a Mac picks under the right button isn't the person's, so it doesn't stay picked.
-    if (!onPickedWords) window.getSelection()?.removeAllRanges()
-    if (target.kind === "task") {
-      const task = tasks.find((t) => t.id === target.taskId)
-      if (!task) return
-      event.preventDefault()
-      setQuickOpen(null)
-      setTaskMenu({ ...at, task })
-      return
-    }
-    event.preventDefault()
-    setTaskMenu(null)
-    setPointNew({ ...at, start: startAt(target) })
-    setQuickOpen(POINTER_NEW_TASK)
-  }
-
+  const [fileWords, setFileWords] = React.useState("")
   const [selectedSlot, setSelectedSlot] = React.useState<HTMLDivElement | null>(null)
   // A task is deleted by whoever made it, or by the site admin.
   const canDelete = (task: TaskCard) => task.createdByUserId === page.myUserId || runsTheTeam(page.myRole)
 
-  // Open tasks for the members dropdown, counted before any filter.
-  const openTasks = tasks.filter((task) => isOpenStatus(task.status))
+  const toggleMassSelect = (taskId: string | null) => {
+    setTickOnStart(massSelectOn ? null : taskId)
+    setMassSelectOn(!massSelectOn)
+  }
+  const rowMenu = useTaskRowMenu({
+    taskOf: (taskId) => tasks.find((task) => task.id === taskId),
+    readOnly,
+    canDelete,
+    massSelect: view === "list" && !readOnly ? { on: massSelectOn, onToggle: toggleMassSelect } : null,
+    onEmpty: (target, at) => {
+      setPointNew({ ...at, start: startAt(target) })
+      setQuickOpen(POINTER_NEW_TASK)
+    },
+  })
 
   // What the Group row shows on this tab, which a saved view keeps with the filters.
   const viewGroup: TaskGrouping | undefined =
@@ -537,28 +495,26 @@ export function ProjectTasksPanel({
           Settings > Styling's Divider lines, which is too faint to show against that grey. */}
       <DashboardCardHeader className="@container border-b-muted-foreground/10">
         <PanelReopenButton side="left" label="Show the project page" />
-        <DashboardTabs
+        <MoreTabs
+          id="project-task-tabs"
           value={view}
-          onValueChange={(value) => pickView(value as View)}
-          tabs={[
-            { value: "list", label: "List" },
-            { value: "board", label: "Board" },
-            { value: "calendar", label: "Calendar" },
-            { value: "timeline", label: "Timeline" },
-          ]}
-          after={
-            <MoreViews
-              view={view}
-              hasChat={hasChat}
-              chatUnread={view === "chat" ? 0 : chatUnread}
-              onPick={pickView}
-              onBin={readOnly ? null : () => setBinOpen(true)}
-            />
-          }
+          tabs={tabs.map((key) => ({ key, label: VIEW_LABEL[key] }))}
+          shown={SHOWN_VIEWS}
+          menuLabel="More for this project's tasks"
+          onPick={pickView}
+          onReorder={runtime && hasChat && runsTheTeam(page.myRole) ? orderTabs : undefined}
         />
+        {/* In the header itself, since Chat may be one of the lists that are not tabs. */}
+        {newMessages ? (
+          <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => pickView("chat")}>
+            <MessageCircleIcon className="size-4" />
+            {newMessages} new<span className="sr-only"> {newMessages === 1 ? "message" : "messages"} in Chat</span>
+          </Button>
+        ) : null}
         {/* Search and Select sit in the header itself, not in a ⋮ (Tyler, 16 Nov 2026:
             "move the mass select and search outside"), as on My dashboard. */}
         <div className={cn("ml-auto", TASK_HEADER_BUTTONS, TASK_HEADER_EARLY)}>
+          {view === "files" ? <TaskSearchBox narrow="early" what="files" value={fileWords} onChange={setFileWords} /> : null}
           {taskTab ? (
             <>
               {/* The List's "3 selected" button lands here, left of the search. */}
@@ -566,19 +522,14 @@ export function ProjectTasksPanel({
               <TaskSearchBox narrow="early" value={filters.q ?? ""} onChange={(q) => onFilters({ q: q || undefined })} />
               {/* Mass select is the List's, so only the List offers it. */}
               {view === "list" && !readOnly ? (
-                <TaskSelectButton
-                  narrow="early"
-                  on={massSelectOn}
-                  onToggle={() => {
-                    setTickOnStart(null)
-                    setMassSelectOn(!massSelectOn)
-                  }}
-                />
+                <TaskSelectButton narrow="early" on={massSelectOn} onToggle={() => toggleMassSelect(null)} />
               ) : null}
               <TaskFilterPopover
                 filters={filters}
                 onChange={onFilters}
-                        buttonVariant="ghost"
+                buttonVariant="ghost"
+                // A "Just me" list has one person, so there is nobody to pick.
+                people={page.project.personal ? undefined : people}
                 group={
                   view === "board"
                     ? // The Board keeps its status columns; Group only adds a row per person.
@@ -604,17 +555,6 @@ export function ProjectTasksPanel({
                 saveButton={false}
                 buttonVariant="ghost"
               />
-              {/* A "Just me" list has one person, so there is nobody to pick. */}
-              {page.project.personal ? null : (
-                <MembersFilterMenu
-                  members={assignees}
-                  myUserId={page.myUserId}
-                  openTotal={openTasks.length}
-                  openUnassigned={openTasks.filter((task) => !task.assignee).length}
-                  value={filters.person}
-                  onChange={(person) => onFilters({ person })}
-                />
-              )}
             </>
           ) : null}
           {readOnly
@@ -635,26 +575,29 @@ export function ProjectTasksPanel({
       ) : view === "activity" ? (
         <ProjectActivity projectId={page.project.id} onOpenTask={onOpenTask} />
       ) : view === "files" ? (
-        <ProjectFiles projectId={page.project.id} onOpenTask={onOpenTask} onOpenChat={() => setView("chat")} />
+        <ProjectFiles
+          key={page.project.id}
+          projectId={page.project.id}
+          words={fileWords}
+          onClearWords={() => setFileWords("")}
+          openTaskId={openTaskId}
+          onOpenTask={onOpenTask}
+          onOpenChat={() => setView("chat")}
+        />
       ) : (
         // List, Board, Calendar and Timeline, and the empty space under them, take a right-click.
-        <TaskRenameArea
-          readOnly={readOnly}
-          className="flex min-h-0 flex-1 flex-col"
-          onPointerDown={(event) => {
-            if (event.button === 2) rightPress.current = pickedWordsUnder(event.target)
-          }}
-          onContextMenu={rightClick}
-        >
+        <TaskRenameArea readOnly={readOnly} className="flex min-h-0 flex-1 flex-col" {...rowMenu.area}>
           {hasTaskFilters(filters) && filtered.length === 0 ? (
-            <div className="grid justify-items-start gap-2 p-4 text-sm text-muted-foreground">
-              <span>No tasks match {filters.q?.trim() ? `"${filters.q.trim()}"` : "these filters"}.</span>
-              <Button type="button" variant="outline" size="sm" onClick={() => onFilters({ ...NO_TASK_FILTERS, person: undefined })}>
-                Clear filters
-              </Button>
+            <div className="p-4 text-center text-sm text-muted-foreground">
+              <NoMatches
+                words={filters.q ?? ""}
+                noun="tasks"
+                onClear={() => onFilters(NO_TASK_FILTERS)}
+              />
             </div>
           ) : view === "calendar" ? (
             <TaskCalendar
+              datesKey={shownDatesKey(page.project.id)}
               tasks={filtered}
               milestones={page.milestones}
               openTaskId={openTaskId}
@@ -664,6 +607,7 @@ export function ProjectTasksPanel({
             />
           ) : view === "timeline" ? (
             <TaskTimeline
+              datesKey={shownDatesKey(page.project.id)}
               tasks={filtered}
               groups={grouped?.groups}
               groupsOf={grouped?.groupsOf ?? noGroups}
@@ -687,17 +631,9 @@ export function ProjectTasksPanel({
                 readOnly
                   ? undefined
                   : (key, status, laneId, button, label) =>
-                      quickNewTask(key, button, { status, tooltip: label, assignee: laneAssignee(laneId) })
+                      quickNewTask(key, button, { status, assignee: laneAssignee(laneId) }, label)
               }
-              cardActions={
-                readOnly
-                  ? undefined
-                  : {
-                      onDuplicate: (task) => void duplicate(task),
-                      onDelete: (task) => setDeleting(task),
-                      canDelete,
-                    }
-              }
+              onMenu={rowMenu.openAt}
               onHandOver={(task, personId, status, order) => {
                 // A move to Stuck in another row still needs its reason, so it is refused here.
                 if (status === "stuck" && task.status !== "stuck") {
@@ -712,6 +648,8 @@ export function ProjectTasksPanel({
             />
           ) : (
             <TaskList
+              name="project-tasks"
+              sortKey={taskSortKey(page.project.id)}
               tasks={filtered}
               readOnly={readOnly}
               busy={busy}
@@ -726,15 +664,8 @@ export function ProjectTasksPanel({
               canMove={(_from, to) => canMoveInGroup(grouping, to)}
               bulk={{ people, projects: page.otherProjects }}
               selectedSlot={selectedSlot}
-              massSelect={{
-                on: massSelectOn,
-                onToggle: () => {
-                  setTickOnStart(null)
-                  setMassSelectOn(!massSelectOn)
-                },
-                tick: tickOnStart,
-              }}
-              onDelete={(task) => setDeleting(task)}
+              massSelect={{ on: massSelectOn, tick: tickOnStart }}
+              onDelete={rowMenu.remove}
               canDelete={canDelete}
               myUserId={page.myUserId}
               addTask={
@@ -749,41 +680,10 @@ export function ProjectTasksPanel({
           )}
         </TaskRenameArea>
       )}
-      {taskMenu ? (
-        <TaskRightClickMenu
-          at={taskMenu}
-          task={taskMenu.task}
-          today={todayKey()}
-          onClose={() => setTaskMenu(null)}
-          canDelete={canDelete(taskMenu.task)}
-          onDuplicate={() => void duplicate(taskMenu.task)}
-          onDelete={() => setDeleting(taskMenu.task)}
-          massSelect={
-            view === "list" && !readOnly
-              ? {
-                  on: massSelectOn,
-                  onToggle: () => {
-                    setTickOnStart(massSelectOn ? null : taskMenu.task.id)
-                    setMassSelectOn(!massSelectOn)
-                  },
-                }
-              : undefined
-          }
-        />
-      ) : null}
+      {rowMenu.drawn}
       {pointNew && !readOnly
         ? quickNewTask(POINTER_NEW_TASK, <PointAnchor x={pointNew.x} y={pointNew.y} />, pointNew.start)
         : null}
-      <NewTaskDialog
-        projects={[thisProject]}
-        milestones={page.milestones}
-        initialProjectId={page.project.id}
-        start={full ?? undefined}
-        open={Boolean(full)}
-        onClose={() => setFull(null)}
-        onCreated={rememberProject}
-      />
-      <BinDialog projectId={page.project.id} open={binOpen} onClose={() => setBinOpen(false)} onNoteRestored={onNoteRestored} />
       <SaveViewDialog open={savingView} filters={viewToSave} here={here} onClose={() => setSavingView(false)} />
       <ConfirmDialog
         open={Boolean(handingOver)}
@@ -801,96 +701,29 @@ export function ProjectTasksPanel({
         loading={busy}
         onConfirm={() => (handingOver ? void handOver(handingOver) : undefined)}
       />
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => (open || busy ? undefined : setDeleting(null))}
-        title={DELETE_TASK_QUESTION}
-        description={deleting ? `"${deleting.title}". ${DELETE_TASK_DETAIL}` : DELETE_TASK_DETAIL}
-        confirmLabel="Delete task"
-        destructive
-        loading={busy}
-        onConfirm={() => (deleting ? void remove(deleting) : undefined)}
-      />
-      <ReasonDialog
-        open={Boolean(stuck)}
-        title="Why is it stuck?"
-        description={
-          stuck
-            ? `"${stuck.task.title}" moves to Stuck, and whoever handed it out is told.`
-            : ""
-        }
-        label="Reason"
-        confirmLabel="Mark Stuck"
-        busy={busy}
-        onClose={() => setStuck(null)}
-        onConfirm={async (reason) =>
-          stuck ? changeStatus(stuck.task, "stuck", reason, stuck.order) : false
-        }
-      />
+      {stuck ? (
+        <ViewDropdown
+          label="Why is it stuck?"
+          onClose={() => setStuck(null)}
+          view={(dropdown) => (
+            <StuckView
+              {...dropdown}
+              task={stuck.task}
+              // Dropped in a place of the Stuck column, it is saved there too.
+              change={(work, patch, asked) =>
+                changeOf(stuck.task.id)(
+                  async () => {
+                    await work()
+                    if (stuck.order) await saveTaskOrder(page.project.id, stuck.order)
+                  },
+                  patch,
+                  asked
+                )
+              }
+            />
+          )}
+        />
+      ) : null}
     </>
-  )
-}
-
-const MORE_VIEW_LABEL: Partial<Record<View, string>> = { activity: "Activity", files: "Files", chat: "Chat" }
-
-/**
- * Activity, Files and Chat, and the bin, behind More beside the four tabs,
- * as Tyler drew the page on 13 Oct 2026, and drawn as a tab since 14 Oct. While one of the three is showing,
- * the button wears its name. "3 new" on the project's chat shows on the
- * button and on Chat.
- */
-function MoreViews({
-  view,
-  hasChat,
-  chatUnread,
-  onPick,
-  onBin,
-}: {
-  view: View
-  hasChat: boolean
-  chatUnread: number
-  onPick: (view: View) => void
-  /** Null on an archived project. */
-  onBin: (() => void) | null
-}) {
-  const showing = MORE_VIEW_LABEL[view]
-  const unread =
-    chatUnread > 0 ? (
-      <Badge className="h-4 px-1.5">
-        {chatUnread} new<span className="sr-only"> {chatUnread === 1 ? "message" : "messages"}</span>
-      </Badge>
-    ) : null
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {/* Drawn as a fifth tab, marked while one of its views shows. */}
-        <DashboardTabButton active={Boolean(showing)}>
-          {showing ?? "More"}
-          {unread}
-          <ChevronDownIcon className="size-4" />
-        </DashboardTabButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-48">
-        <DropdownMenuItem onSelect={() => onPick("activity")}>Activity</DropdownMenuItem>
-        {hasChat ? (
-          <>
-            <DropdownMenuItem onSelect={() => onPick("files")}>Files</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onPick("chat")}>
-              Chat
-              {unread}
-            </DropdownMenuItem>
-          </>
-        ) : null}
-        {onBin ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onBin}>
-              <Trash2Icon className="size-4" />
-              Bin
-            </DropdownMenuItem>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }

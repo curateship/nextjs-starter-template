@@ -3,63 +3,52 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { ProjectNote } from "@/lib/api/project/project-notes"
 import { useProjectNotes, type ProjectNotesState } from "@/lib/project/use-project-notes"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const did = vi.hoisted(() => ({ steps: [] as string[] }))
+/** Each reading of the list, answered when the test says so. */
+const server = vi.hoisted(() => ({ reads: [] as ((titles: string[]) => void)[] }))
 vi.mock("@/lib/api/project/project-notes", () => ({
-  loadProjectNotes: async () => {
-    did.steps.push("load")
-    return { canWrite: true, notes: [] }
-  },
-  duplicateNote: async (id: string) => {
-    did.steps.push(`copy ${id}`)
-    return { id: "copy" }
-  },
+  loadProjectNotes: () =>
+    new Promise((answer) => {
+      server.reads.push((ids) => answer({ canWrite: true, notes: ids.map((id) => ({ id, title: id, body: "" })) }))
+    }),
   newProjectNote: async () => ({ id: "new" }),
-  deleteNote: async () => undefined,
-  moveNote: async () => undefined,
 }))
 
-describe("duplicating a project's note", () => {
+describe("a project's notes", () => {
   let root: ReturnType<typeof createRoot>
   let state!: ProjectNotesState
   function Notes() {
     state = useProjectNotes("p1")
     return null
   }
+  const shown = () => (state.loaded.state === "ready" ? state.loaded.list.notes.map((note) => note.id) : state.loaded.state)
 
   beforeEach(async () => {
+    server.reads = []
     root = createRoot(document.createElement("div"))
     await act(async () => root.render(<Notes />))
-    did.steps = []
   })
   afterEach(() => act(() => root.unmount()))
 
-  const duplicate = async () => {
-    let id: string | null = null
-    await act(async () => {
-      id = await state.duplicate({ id: "n1" } as ProjectNote)
-    })
-    return id
-  }
-
-  it("saves what was just typed, copies, then loads the list before handing the copy back to open", async () => {
-    state.saveOpen.current = async () => {
-      did.steps.push("save")
-      return true
-    }
-    expect(await duplicate()).toBe("copy")
-    expect(did.steps).toEqual(["save", "copy n1", "load"])
-    // Opened to read, not with the cursor in it as a new note is.
-    expect(state.justMade).toBeNull()
+  it("draws only the reading asked for last, whichever comes back first", async () => {
+    await act(async () => void state.reload())
+    await act(async () => server.reads[1](["newer"]))
+    await act(async () => server.reads[0](["older"]))
+    expect(shown()).toEqual(["newer"])
   })
 
-  it("makes no copy when those words could not be saved", async () => {
-    state.saveOpen.current = async () => false
-    expect(await duplicate()).toBeNull()
-    expect(did.steps).toEqual([])
+  it("hands a new note back to open only once the list holds it", async () => {
+    await act(async () => server.reads[0]([]))
+    let opened: string | null = null
+    await act(async () => void state.create().then((id) => (opened = id)))
+    expect(opened).toBeNull()
+    await act(async () => server.reads[1](["new"]))
+    expect(opened).toBe("new")
+    expect(shown()).toEqual(["new"])
+    // It opens with the cursor in it.
+    expect(state.justMade).toBe("new")
   })
 })

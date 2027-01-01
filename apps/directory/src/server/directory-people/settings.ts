@@ -6,7 +6,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { directoryPeopleSettings } from "@/server/directory-people/schema"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 
-/** Settings → Directory → People. A site with no row has the starting answers. */
+/** People's settings, in its left ⋮. A site with no row has the starting answers. */
 export async function readPeopleSettings(
   workspaceId: string,
   database: Pick<CustomShellDb, "select"> = db

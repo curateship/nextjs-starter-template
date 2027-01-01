@@ -2,7 +2,9 @@ import * as React from "react"
 import { LinkIcon } from "lucide-react"
 
 import { useLeaveWhenGone } from "@/components/directory/listings-dashboard/section-parts"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { PropertyBoxRow } from "@/components/shared/property-rows"
+import { FormCell } from "@/components/shared/table-cells"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { slugFromTitle, slugProblem } from "@/lib/directory/slugs"
@@ -200,5 +202,57 @@ export function PageAddressRow({
     >
       <AddressPartBox {...box} />
     </PropertyBoxRow>
+  )
+}
+
+/**
+ * A record's page address in its row (Tyler, 1 Jan 2027: "All tables col value
+ * should be editable"). What is wrong with it is said as it is typed, and one
+ * that is taken is refused by the server in words. Emptied, it is made from
+ * the title, as in the open record.
+ */
+export function AddressCell({
+  of,
+  slug,
+  title,
+  hint,
+  onSave,
+}: {
+  /** The record's name. */
+  of: string
+  slug: string
+  title: string
+  hint: string
+  onSave: (slug: string) => Promise<unknown>
+}) {
+  const wanted = (words: string) => words.trim() || slugFromTitle(title)
+  return (
+    <FormCell<{ words: string }>
+      label={`Page address of ${of}`}
+      value={{ words: slug }}
+      problem={({ words }) => slugProblem(wanted(words))}
+      onSave={({ words }) => onSave(wanted(words))}
+      box={({ words }, update) => {
+        const wrong = slugProblem(wanted(words))
+        return (
+          <div className="grid gap-2">
+            <FieldLabel htmlFor="address-cell" hint={hint}>
+              Page address
+            </FieldLabel>
+            <Input
+              id="address-cell"
+              autoFocus
+              value={words}
+              aria-invalid={Boolean(wrong) || undefined}
+              aria-describedby={wrong ? "address-cell-problem" : undefined}
+              onChange={(event) => update({ words: event.target.value })}
+            />
+            <BoxProblem id="address-cell" words={wrong ?? undefined} />
+          </div>
+        )
+      }}
+    >
+      {({ words }) => <span className="truncate">{wanted(words)}</span>}
+    </FormCell>
   )
 }

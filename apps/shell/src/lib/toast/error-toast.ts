@@ -39,6 +39,41 @@ export function showErrorToast(
   })
 }
 
+/** What was refused, by what it is: "Type of Harbour House". */
+const refusedChanges = new Map<string, string | number>()
+
+/**
+ * A value in a table that could not be changed. Each has a message of its own,
+ * so two refusals can both be read, and it stays until it is closed, until the
+ * same value is changed again, or until the page is left.
+ */
+export function showChangeError(what: string, message: string, again?: () => void) {
+  dismissChangeError(what)
+  const id = toast.error(message, {
+    duration: Infinity,
+    onDismiss: () => {
+      if (refusedChanges.get(what) === id) refusedChanges.delete(what)
+    },
+    action: again
+      ? {
+          label: "Try again",
+          onClick: () => {
+            dismissChangeError(what)
+            again()
+          },
+        }
+      : undefined,
+  })
+  refusedChanges.set(what, id)
+}
+
+export function dismissChangeError(what: string) {
+  const id = refusedChanges.get(what)
+  if (id === undefined) return
+  refusedChanges.delete(what)
+  toast.dismiss(id)
+}
+
 /** Raises the shared error toast from error state without drawing a second UI. */
 export function useErrorToast(
   message: React.ReactNode | null | undefined,
@@ -97,4 +132,10 @@ export function useDismissErrorToastOnNavigate() {
   React.useEffect(() => {
     return () => dismissErrorToast()
   }, [address])
+
+  // Opening another row changes the address too, and a refused value is still worth reading then.
+  const page = useRouterState({ select: (state) => state.location.pathname })
+  React.useEffect(() => {
+    return () => [...refusedChanges.keys()].forEach(dismissChangeError)
+  }, [page])
 }

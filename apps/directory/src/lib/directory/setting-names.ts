@@ -1,0 +1,72 @@
+/**
+ * The rows of each dashboard's ⋮ that an address can open, as `?setting=`
+ * (task polish/41). A name is what the row's `id` is, and it never changes once
+ * a link has used it. One that isn't here opens the dashboard as usual, and
+ * `settings` opens the ⋮ and no row.
+ */
+export const DASHBOARD_SETTINGS = {
+  listings: [
+    "settings",
+    "claims",
+    "time-zone",
+    "cached-pages",
+    "page",
+    "title",
+    "order",
+    "category-cards",
+    "map",
+    "town-search",
+    "neighbourhoods",
+    "messages",
+    "badges",
+    "deals-title",
+    "deals-box",
+    "awards-title",
+  ],
+  events: ["time-zone", "page", "title", "festivals-title", "sign-up-box"],
+  jobs: ["pay-shown", "page", "title", "sign-up-box"],
+  "real-estate": ["time-zone", "page", "title", "sign-up-box", "who-can-add", "fees", "payment-rate"],
+  people: ["page", "title", "cards", "suggestions", "messages", "badges", "sign-up-box"],
+  "city-tracker": ["time-zone", "page", "title", "cards", "city", "introductions", "sign-up-box"],
+  posts: [
+    "time-zone",
+    "page",
+    "title",
+    "cards",
+    "large-first",
+    "posts-on-top",
+    "cover-image",
+    "places",
+    "map",
+    "contentsOnPhone",
+    "readingLine",
+    "biggerText",
+    "share",
+    "nextPrevious",
+    "mostRead",
+    "sign-up-box",
+  ],
+  newsletters: [
+    "settings",
+    "time-zone",
+    "never-repeat",
+    "who",
+    "model",
+    "prompt-main",
+    "prompt-intro",
+    "prompt-subject",
+    "prompt-line",
+    "banned",
+    "cap",
+    "box-events",
+    "box-posts",
+    "box-tracker",
+    "box-deals",
+    "box-real-estate",
+    "box-jobs",
+    "box-people",
+    "box-footer",
+  ],
+} as const satisfies Record<string, readonly string[]>
+
+export type DashboardSetting<Name extends keyof typeof DASHBOARD_SETTINGS> = (typeof DASHBOARD_SETTINGS)[Name][number]

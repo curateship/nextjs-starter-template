@@ -92,6 +92,7 @@ export function fakeStripe() {
       const line = params.line_items?.[0]?.price_data
       const session = {
         id: `cs_test_${sessions.size + 1}`,
+        created: AT.getTime() / 1000,
         url: `https://pay.test/${sessions.size + 1}`,
         status: "open",
         payment_status: "unpaid",

@@ -2,33 +2,30 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { AlarmClockIcon, CheckCheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
 
-import { useAttentionActions } from "@/components/project/attention-actions"
-import { CatchUpDialog } from "@/components/project/catch-up-dialog"
-import { MyTaskRows } from "@/components/project/my-task-rows"
-import { DELETE_TASK_DETAIL, DELETE_TASK_QUESTION } from "@/components/project/task-body"
+import { PointAnchor } from "@/components/crm/point-anchor"
+import { CatchUp } from "@/components/project/catch-up"
+import { NeedsYou } from "@/components/project/needs-you"
 import { NewTaskWithProjectPicker, type NewTaskFrom } from "@/components/project/new-task-header"
-import { ReasonDialog } from "@/components/project/reason-dialog"
 import { SaveViewDialog, SavedViewsControls } from "@/components/project/saved-views"
 import { TaskBoard } from "@/components/project/task-board"
 import { TaskCalendar } from "@/components/project/task-calendar"
 import { TaskFilterPopover, type FilterProject } from "@/components/project/task-filter-popover"
 import { TaskList, type ProjectColumn } from "@/components/project/task-list"
 import { TaskRenameArea } from "@/components/project/task-rename"
-import { PointAnchor, TaskRightClickMenu } from "@/components/project/task-right-click"
+import { StuckView } from "@/components/project/task-questions"
+import { useTaskRowMenu } from "@/components/project/task-row-menu"
 import { TaskSearchBox, TaskSelectButton } from "@/components/project/task-header-controls"
 import { TASK_HEADER_BUTTONS, TASK_HEADER_EARLY, TASK_HEADER_NEW } from "@/lib/project/task-header-look"
 import { TaskTimeline } from "@/components/project/task-timeline"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import { NoMatches } from "@/components/shared/three-panel/list-parts"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import type { AdminAttention } from "@/lib/api/project/admin-dashboard"
 import type { SavedView } from "@/lib/api/project/finding"
 import {
-  acceptTasks,
-  deleteProjectTask,
-  duplicateProjectTask,
   saveMyTaskOrder,
   saveTask,
   setStatus,
@@ -37,13 +34,13 @@ import {
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
+import { acceptEach } from "@/lib/project/accept-tasks"
 import { clientChoices } from "@/lib/project/clients"
-import { ATTENTION_HEADINGS, ATTENTION_LABEL } from "@/lib/project/attention-headings"
 import { newTaskProjectId } from "@/lib/project/admin-projects"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import type { ListDrop } from "@/lib/project/list-drop"
 import { canMove, dropChange, inMyOrder, isMyHeading, takesDrops, type MyPlace } from "@/lib/project/my-task-order"
-import { MY_ATTENTION_FOLDS_KEY, MY_TASK_FOLDS_KEY, MY_TASK_GROUPING_KEY, MY_TASK_VIEW_KEY } from "@/lib/project/panel-keys"
+import { MY_ATTENTION_FOLDS_KEY, MY_TASK_FOLDS_KEY, MY_TASK_GROUPING_KEY, MY_TASK_VIEW_KEY, shownDatesKey } from "@/lib/project/panel-keys"
 import {
   isOpenStatus,
   isTaskPriority,
@@ -51,10 +48,10 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from "@/lib/project/rules"
-import { pickedWordsUnder, readRightClick, type RightClickTarget } from "@/lib/project/right-click"
+import type { RightClickTarget } from "@/lib/project/right-click"
 import { viewHasFilters } from "@/lib/project/saved-views"
 import { useShownTasks } from "@/lib/project/shown-changes"
-import { useAfterDelete } from "@/lib/project/use-remembered-task"
+import { useTaskChange } from "@/lib/project/use-task-change"
 import { MY_GROUPINGS, MY_GROUPING_LABEL, canMoveInGroup, groupMyTasks, type MyGrouping, type TaskGrouping } from "@/lib/project/task-groups"
 import {
   DUE_GROUPS,
@@ -68,13 +65,8 @@ import { useRememberedChoice } from "@/lib/remembered-choice"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-const MY_VIEWS = ["list", "board", "calendar", "timeline", "attention"] as const
+const MY_VIEWS = ["list", "attention", "board", "calendar", "timeline"] as const
 type MyView = (typeof MY_VIEWS)[number]
-
-/** The Need your attention tab's headings, top to bottom. */
-const ATTENTION_GROUPS = ATTENTION_HEADINGS.map((key) => ({ key, label: ATTENTION_LABEL[key] }))
-/** An employee's My dashboard has no Need your attention tab. */
-const NO_ATTENTION: AdminAttention = { tasks: [], heading: {}, asks: {}, handTo: {} }
 
 /**
  * What My tasks draws: an employee's own My dashboard, or the site admin's.
@@ -99,21 +91,11 @@ export type MyTasksSource = {
   /** Me, and which tasks I may delete: the ones I made, or every one for the site admin. */
   myUserId: string
   canDelete: (task: TaskCard) => boolean
-  /**
-   * The site admin's List is the project page's table (Tyler, 23 Oct 2026:
-   * "The tasks table have to look like the project's tasks table"), with a
-   * Project column whose chip moves the task, and no Assigned to
-   * ("remove the assigned to, steps and my team col").
-   */
-  table?: { project: ProjectColumn }
+  /** The Project column's chip, which moves the task for the site admin and only names the project for an employee. */
+  projectColumn: ProjectColumn
   /** The site admin's projects, for Filter's Project row, which their Projects blocks set too. */
   projects?: FilterProject[]
-  /**
-   * The site admin's Need your attention tab after Timeline (task "My
-   * dashboard/left-panel-blocks", Tyler, 6 Nov 2026: "it should be a tab
-   * here ... and show a real table"): every task across every team that
-   * needs them, under its heading.
-   */
+  /** The site admin's Needs you tab: every task across every team that waits on them. */
   attention?: AdminAttention
   /** Each project's team, whose people Hand to on that tab asks about. */
   projectTeams?: Record<string, string>
@@ -141,7 +123,7 @@ export function MyTasksPanel({
   onRows: (ids: string[]) => void
 }) {
   const router = useRouter()
-  const afterDelete = useAfterDelete()
+  const { changeOf } = useTaskChange()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   // A status or date changed on the Board, Calendar or Timeline shows at once
   // and is put back if the server refuses it.
@@ -168,18 +150,10 @@ export function MyTasksPanel({
   const snoozed = notDone.length - open.length
   const done = tasks.filter((task) => task.status === "done")
   const [rememberedView, setView] = useRememberedChoice<MyView>(MY_TASK_VIEW_KEY, "list", MY_VIEWS)
-  // Only the site admin has the attention tab; anyone else remembered on it lands on the List.
+  // Only the site admin has Needs you; anyone else remembered on it lands on the List.
   const view: MyView = rememberedView === "attention" && !source.attention ? "list" : rememberedView
-  const attention = useAttentionActions(
-    source.attention ?? NO_ATTENTION,
-    (projectId) => source.projectTeams?.[projectId]
-  )
-  const attentionTasks = useShownTasks((source.attention ?? NO_ATTENTION).tasks)
-  // The site admin's List and Need your attention are both the project page's table, so both
-  // have Select after the header's search box and the "3 selected" button before it.
+  // Both tables have Select after the header's search box and the "3 selected" button before it.
   const tableView = view === "list" || view === "attention"
-  // Every task in the tab has its heading, set by the server.
-  const attentionHeading = (source.attention ?? NO_ATTENTION).heading
   const [massSelectOn, setMassSelectOn] = React.useState(false)
   // The row whose right-click turned Mass select on, ticked as it starts.
   const [tickOnStart, setTickOnStart] = React.useState<string | null>(null)
@@ -187,13 +161,8 @@ export function MyTasksPanel({
   const [statusOrder, setStatusOrder] = useSyncedDraft(source.statusOrder)
   // The task waiting for its Stuck reason, from a Board drop.
   const [stuck, setStuck] = React.useState<TaskCard | null>(null)
-  // The task whose bin was pressed, waiting for the confirm.
-  const [deleting, setDeleting] = React.useState<TaskCard | null>(null)
-  // A right-click's menu on a task, or New task opened at the mouse.
-  const [taskMenu, setTaskMenu] = React.useState<{ x: number; y: number; task: TaskCard } | null>(null)
+  // New task opened at the mouse.
   const [pointNew, setPointNew] = React.useState<{ x: number; y: number; from: NewTaskFrom } | null>(null)
-  // Whether the right button went down on words already picked; read before a Mac picks the word under it.
-  const rightPress = React.useRef(false)
   const waitingTasks = open.filter((task) => task.waiting)
   const waiting = waitingTasks.length
   // The same tasks as the List's Overdue group, by my own day.
@@ -284,7 +253,7 @@ export function MyTasksPanel({
       case "status": {
         const status = drop.to as TaskStatus
         if (status === "stuck") return setStuck(task)
-        return void changeStatus(task, status, null)
+        return void changeStatus(task, status)
       }
       case "priority": {
         const priority = drop.to as TaskPriority
@@ -298,32 +267,18 @@ export function MyTasksPanel({
     }
   }
 
-  /** Each waiting task is accepted on its own; one that changed hands is refused alone. */
   async function acceptAll() {
-    let result = { accepted: [] as string[], refused: [] as { title: string; reason: string }[] }
-    const ok = await run(async () => {
-      result = await acceptTasks(waitingTasks.map((task) => task.id))
-    })
-    if (!ok) return
-    const accepted = `${result.accepted.length} accepted`
-    if (result.refused.length) {
-      const first = result.refused[0]
-      showErrorToast(
-        `${accepted}, ${result.refused.length} refused. ${first.title ? `"${first.title}": ` : ""}${first.reason}`
-      )
-    }
-    await router.invalidate()
+    if (await acceptEach(run, waitingTasks)) await router.invalidate()
   }
 
   /** A Board drop in another column: the same status change as on the task. */
-  async function changeStatus(task: TaskCard, status: TaskStatus, stuckReason: string | null) {
-    if (task.status === status) return true
+  async function changeStatus(task: TaskCard, status: TaskStatus) {
+    if (task.status === status) return
     const before = draft
-    setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, status, stuckReason } : t)))
-    const ok = await run(() => setStatus({ taskId: task.id, status, stuckReason }))
+    setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, status, stuckReason: null } : t)))
+    const ok = await run(() => setStatus({ taskId: task.id, status, stuckReason: null }))
     if (!ok) setTasks(before)
     await router.invalidate()
-    return ok
   }
 
   /**
@@ -375,7 +330,7 @@ export function MyTasksPanel({
   /**
    * What a right-click on empty space starts on, as on a project page: the
    * Board column's status, the Calendar day, or what the List heading's "+"
-   * starts with. The Need your attention tab's headings start nothing.
+   * starts with. The Needs you tab's headings start nothing.
    */
   function startAt(target: Extract<RightClickTarget, { kind: "new" }>): NewTaskFrom {
     const under = view === "list" && target.group ? startUnder(target.group) : null
@@ -384,52 +339,6 @@ export function MyTasksPanel({
       start: target.status ? { status: target.status } : target.due ? { due: target.due } : undefined,
       projectId: newTaskProject,
     }
-  }
-
-  /**
-   * A task's Duplicate and Delete, or New task at the mouse on empty space. A
-   * text box, a link or picked words keep the browser's own menu.
-   */
-  function rightClick(event: React.MouseEvent) {
-    const onPickedWords = rightPress.current
-    rightPress.current = false
-    if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
-    const target = readRightClick(event.target, onPickedWords)
-    if (!target) return
-    // The keyboard's menu key has no mouse position, so the menu opens under what has focus.
-    const box = event.target.getBoundingClientRect()
-    const at = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : { x: box.left, y: box.bottom }
-    if (!onPickedWords) window.getSelection()?.removeAllRanges()
-    event.preventDefault()
-    if (target.kind === "task") {
-      // The attention tab's rows are mostly other people's tasks, so they are looked up there.
-      const rows = view === "attention" ? attentionTasks : tasks
-      const task = rows.find((t) => t.id === target.taskId)
-      if (!task) return
-      setPointNew(null)
-      setTaskMenu({ ...at, task })
-      return
-    }
-    setTaskMenu(null)
-    setPointNew({ ...at, from: startAt(target) })
-  }
-
-  async function duplicate(task: TaskCard) {
-    let copyId = ""
-    const ok = await run(async () => {
-      copyId = (await duplicateProjectTask(task.id)).id
-    })
-    if (!ok) return
-    await router.invalidate()
-    onOpenTask(copyId)
-  }
-
-  /** A task put in the bin. */
-  async function remove(task: TaskCard) {
-    const ok = await run(() => deleteProjectTask(task.id))
-    if (!ok) return
-    setDeleting(null)
-    await afterDelete(task.id)
   }
 
   /** A Board column dropped in a new place: my own order, shown at once, put back if refused. */
@@ -459,16 +368,7 @@ export function MyTasksPanel({
   }
 
   const filtered = hasTaskFilters(filters)
-  // A button in the message itself, so nobody has to hunt for Filter and the
-  // search to get every task back (polish, Tyler, 6 Nov 2026).
-  const noMatch = (
-    <span className="grid justify-items-start gap-2">
-      <span>No tasks match {filters.q?.trim() ? `"${filters.q.trim()}"` : "these filters"}.</span>
-      <Button type="button" variant="outline" size="sm" onClick={() => onFilters(NO_TASK_FILTERS)}>
-        Clear filters
-      </Button>
-    </span>
-  )
+  const noMatch = <NoMatches words={filters.q ?? ""} noun="tasks" onClear={() => onFilters(NO_TASK_FILTERS)} />
   // The List: today's picks first, in my own order, then my open tasks under
   // when they are due, then Done. Under each heading the tasks I placed come
   // in my order and the rest after them by due date. A pick is listed once,
@@ -500,7 +400,7 @@ export function MyTasksPanel({
   // another project, so those groupings don't drag.
   const groupDrags = grouping === "status" || grouping === "priority" || grouping === "due"
   const onDrop =
-    filtered || busy || (regrouped && !groupDrags)
+    filtered || (regrouped && !groupDrags)
       ? undefined
       : regrouped
         ? (drop: ListDrop) => void dropGrouped(drop)
@@ -508,15 +408,41 @@ export function MyTasksPanel({
   const canMoveHere = regrouped
     ? (from: string, to: string) => from !== to && canMoveInGroup(grouping as TaskGrouping, to)
     : canMove
-  const rowIds = listRows.map((task) => task.id).join(",")
+  // The tables say their rows in the order they show; the other tabs open the List's first.
+  const rowIds = tableView ? null : listRows.map((task) => task.id).join(",")
   React.useEffect(() => {
-    onRows(rowIds ? rowIds.split(",") : [])
+    if (rowIds !== null) onRows(rowIds ? rowIds.split(",") : [])
   }, [rowIds, onRows])
   // The Board, Calendar and Timeline: every task of mine they can show, snoozed ones still hidden.
   const shown = filterTasks([...open, ...done], filters)
   const projects = [...new Map(shown.map((task) => [task.projectId, task.projectName])).entries()].map(
     ([key, label]) => ({ key, label })
   )
+
+  const massSelect = { on: massSelectOn, tick: tickOnStart }
+  const toggleMassSelect = (taskId: string | null) => {
+    setTickOnStart(massSelectOn ? null : taskId)
+    setMassSelectOn(!massSelectOn)
+  }
+  const rowMenu = useTaskRowMenu({
+    // Needs you lists mostly other people's tasks.
+    taskOf: (taskId) => (view === "attention" ? (source.attention?.tasks ?? []) : tasks).find((task) => task.id === taskId),
+    canDelete: source.canDelete,
+    massSelect: tableView ? { on: massSelectOn, onToggle: toggleMassSelect } : null,
+    onEmpty: (target, at) => setPointNew({ ...at, from: startAt(target) }),
+  })
+  const tableProps = {
+    bulk,
+    projectColumn: source.projectColumn,
+    myUserId: source.myUserId,
+    onOpenTask: (task: TaskCard) => onOpenTask(task.id),
+    openTaskId,
+    onRows,
+    onDelete: rowMenu.remove,
+    canDelete: source.canDelete,
+    massSelect,
+    selectedSlot,
+  }
 
   return (
     <>
@@ -534,37 +460,29 @@ export function MyTasksPanel({
           }}
           tabs={[
             { value: "list", label: "List" },
-            { value: "board", label: "Board" },
-            { value: "calendar", label: "Calendar" },
-            { value: "timeline", label: "Timeline" },
             ...(source.attention
               ? [
                   {
                     value: "attention",
-                    label: "Need your attention",
+                    label: "Needs you",
                     count: source.attention.tasks.length,
-                    ariaLabel: `Need your attention, ${source.attention.tasks.length}`,
+                    ariaLabel: `Needs you, ${source.attention.tasks.length}`,
                   },
                 ]
               : []),
+            { value: "board", label: "Board" },
+            { value: "calendar", label: "Calendar" },
+            { value: "timeline", label: "Timeline" },
           ]}
         />
         {/* Search and Select sit in the header itself, not in a ⋮ (Tyler, 16 Nov 2026:
             "move the mass select and search outside"), as on the CRM's header. */}
         <div className={cn("ml-auto", TASK_HEADER_BUTTONS, TASK_HEADER_EARLY)}>
-          {/* The site admin's List puts its "3 selected" button here, left of the search, as a project page does. */}
-          {tableView && source.table ? <div ref={setSelectedSlot} className="contents" /> : null}
+          {/* A table's "3 selected" button lands here, left of the search. */}
+          {tableView ? <div ref={setSelectedSlot} className="contents" /> : null}
           <TaskSearchBox narrow="early" value={filters.q ?? ""} onChange={(q) => onFilters({ q: q || undefined })} />
-          {/* Mass select is the site admin's table's own, so only their List offers it. */}
-          {tableView && source.table ? (
-            <TaskSelectButton
-              narrow="early"
-              on={massSelectOn}
-              onToggle={() => {
-                setTickOnStart(null)
-                setMassSelectOn(!massSelectOn)
-              }}
-            />
+          {tableView ? (
+            <TaskSelectButton narrow="early" on={massSelectOn} onToggle={() => toggleMassSelect(null)} />
           ) : null}
           <TaskFilterPopover
             filters={filters}
@@ -613,7 +531,8 @@ export function MyTasksPanel({
         </div>
         <PanelReopenButton side="right" label="Show the task" />
       </DashboardCardHeader>
-      {overdue && !filtered ? (
+      {/* An employee has no Needs you, so what waits on them is said here (Shell look, part 33). */}
+      {overdue && !filtered && !source.attention ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-destructive/10 px-4 py-2 text-destructive">
           <p className="flex items-center gap-2 text-sm">
             <AlarmClockIcon className="size-4 shrink-0" aria-hidden />
@@ -630,7 +549,7 @@ export function MyTasksPanel({
           </Button>
         </div>
       ) : null}
-      {waiting && !filtered ? (
+      {waiting && !filtered && !source.attention ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2">
           <p className="text-sm">
             {waiting === 1
@@ -643,7 +562,7 @@ export function MyTasksPanel({
           </Button>
         </div>
       ) : null}
-      <CatchUpDialog open={catchingUp} tasks={overdueTasks} onClose={() => setCatchingUp(false)} />
+      <CatchUp open={catchingUp} tasks={overdueTasks} onClose={() => setCatchingUp(false)} />
       <SaveViewDialog open={savingView} filters={filters} here={here} onClose={() => setSavingView(false)} />
       {snoozed ? (
         <p className="border-b px-4 py-2 text-sm text-muted-foreground">
@@ -652,25 +571,16 @@ export function MyTasksPanel({
             : `${snoozed} snoozed tasks are hidden until their day.`}
         </p>
       ) : null}
-      {/* Right-click (Tyler, 23 Oct 2026, as on the project page): a task's
-          Duplicate and Delete, or New task at the mouse on empty space. */}
-      <TaskRenameArea
-        readOnly={false}
-        className="flex min-h-0 flex-1 flex-col"
-        onPointerDown={(event) => {
-          if (event.button === 2) rightPress.current = pickedWordsUnder(event.target)
-        }}
-        onContextMenu={rightClick}
-      >
-        {view !== "list" && filtered && shown.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">{noMatch}</p>
+      <TaskRenameArea readOnly={false} className="flex min-h-0 flex-1 flex-col" {...rowMenu.area}>
+        {!tableView && filtered && shown.length === 0 ? (
+          <div className="p-4 text-center text-sm text-muted-foreground">{noMatch}</div>
         ) : view === "board" ? (
           <TaskBoard
             tasks={shown}
             openTaskId={openTaskId}
             readOnly={busy}
             onOpenTask={onOpenTask}
-            onMove={(task, status) => (status === "stuck" ? setStuck(task) : void changeStatus(task, status, null))}
+            onMove={(task, status) => (status === "stuck" ? setStuck(task) : void changeStatus(task, status))}
             onReorder={() => undefined}
             cardOrder="due"
             showProject
@@ -680,54 +590,33 @@ export function MyTasksPanel({
                 {() => button}
               </NewTaskWithProjectPicker>
             )}
-            cardActions={{
-              onDuplicate: (task) => void duplicate(task),
-              onDelete: (task) => setDeleting(task),
-              canDelete: source.canDelete,
-            }}
+            onMenu={rowMenu.openAt}
             // Archived tasks never come to My dashboard, so neither does their column.
             statusOrder={statusOrder.filter((status) => status !== "archived")}
             onStatusOrder={(next) => void changeStatusOrder([...next, "archived"])}
           />
         ) : view === "calendar" ? (
           <TaskCalendar
+            datesKey={shownDatesKey("mine")}
             tasks={shown}
             openTaskId={openTaskId}
             readOnly={busy}
             onOpenTask={onOpenTask}
             onDueDate={(task, dueDate) => void changeDates(task, { dueDate })}
           />
-        ) : view === "attention" && source.attention && source.table ? (
-          <TaskList
-            // Under each heading, the order its reader gives: the oldest ask, the soonest due, the longest stuck.
-            tasks={filterTasks(attentionTasks, filters).map((task, position) => ({ ...task, position }))}
-            readOnly={busy}
-            ordered
+        ) : view === "attention" && source.attention ? (
+          <NeedsYou
+            {...tableProps}
+            attention={source.attention}
+            filters={filters}
+            onClearFilters={() => onFilters(NO_TASK_FILTERS)}
+            teamOf={(projectId) => source.projectTeams?.[projectId]}
+            catchUp={overdueTasks}
             foldsKey={MY_ATTENTION_FOLDS_KEY}
-            onOpenTask={(task) => onOpenTask(task.id)}
-            openTaskId={openTaskId}
-            groups={ATTENTION_GROUPS}
-            groupsOf={(task) => [attentionHeading[task.id]]}
-            bulk={bulk}
-            showProject
-            projectColumn={source.table.project}
-            myUserId={source.myUserId}
-            onDelete={(task) => setDeleting(task)}
-            canDelete={source.canDelete}
-            rowActions={attention.actions}
-            massSelect={{
-              on: massSelectOn,
-              onToggle: () => {
-                setTickOnStart(null)
-                setMassSelectOn(!massSelectOn)
-              },
-              tick: tickOnStart,
-            }}
-            selectedSlot={selectedSlot}
-            emptyText={filtered ? noMatch : "Nothing needs you right now."}
           />
         ) : view === "timeline" ? (
           <TaskTimeline
+            datesKey={shownDatesKey("mine")}
             tasks={shown}
             groups={projects.length > 1 ? projects : undefined}
             groupsOf={(task) => [task.projectId]}
@@ -736,77 +625,28 @@ export function MyTasksPanel({
             onOpenTask={onOpenTask}
             onDates={(task, dates) => void changeDates(task, dates)}
           />
-        ) : source.table ? (
+        ) : (
           <TaskList
-            // The table's first sort keeps the List's own order, my order under each heading.
+            {...tableProps}
+            name="project-my-tasks"
+            // The table's own order is the List's: my order under each heading.
             tasks={listRows.map((task, position) => ({ ...task, position }))}
-            massSelect={{
-              on: massSelectOn,
-              onToggle: () => {
-                setTickOnStart(null)
-                setMassSelectOn(!massSelectOn)
-              },
-              tick: tickOnStart,
-            }}
-            readOnly={busy}
+            readOnly={false}
+            busy={busy}
             ordered
             onDrop={onDrop}
             canMove={canMoveHere}
             showsEmpty={takesDrops}
             foldsKey={regrouped ? `${MY_TASK_FOLDS_KEY}-${grouping}` : MY_TASK_FOLDS_KEY}
-            orderLabel="my order"
-            selectedSlot={selectedSlot}
-            onOpenTask={(task) => onOpenTask(task.id)}
-            openTaskId={openTaskId}
-            groups={listGroups ?? TABLE_GROUPS}
-            groupsOf={listGroupsOf ?? ((task) => [headingOf(task)])}
-            bulk={bulk}
-            showProject
-            projectColumn={source.table.project}
-            addTask={addUnder}
-            myUserId={source.myUserId}
-            onDelete={(task) => setDeleting(task)}
-            canDelete={source.canDelete}
-            emptyText={filtered ? noMatch : "Nothing assigned to you right now."}
-          />
-        ) : (
-          <MyTaskRows
-            openTaskId={openTaskId}
-            tasks={listRows}
-            bulk={bulk}
-            onDrop={onDrop}
-            onOpenTask={(task) => onOpenTask(task.id)}
             groups={listGroups ?? LIST_GROUPS}
             groupsOf={listGroupsOf ?? ((task) => [headingOf(task)])}
-            foldsKey={regrouped ? `${MY_TASK_FOLDS_KEY}-${grouping}` : MY_TASK_FOLDS_KEY}
+            showProject
             addTask={addUnder}
             emptyText={filtered ? noMatch : "Nothing assigned to you right now."}
           />
         )}
       </TaskRenameArea>
-      {taskMenu ? (
-        <TaskRightClickMenu
-          at={taskMenu}
-          task={taskMenu.task}
-          today={myDay}
-          onClose={() => setTaskMenu(null)}
-          canDelete={source.canDelete(taskMenu.task)}
-          onDuplicate={() => void duplicate(taskMenu.task)}
-          onDelete={() => setDeleting(taskMenu.task)}
-          // The site admin's List only, where Mass select is.
-          massSelect={
-            tableView && source.table
-              ? {
-                  on: massSelectOn,
-                  onToggle: () => {
-                    setTickOnStart(massSelectOn ? null : taskMenu.task.id)
-                    setMassSelectOn(!massSelectOn)
-                  },
-                }
-              : undefined
-          }
-        />
-      ) : null}
+      {rowMenu.drawn}
       {pointNew ? (
         <NewTaskWithProjectPicker
           key={`${pointNew.x}:${pointNew.y}`}
@@ -818,27 +658,13 @@ export function MyTasksPanel({
           {() => <PointAnchor x={pointNew.x} y={pointNew.y} />}
         </NewTaskWithProjectPicker>
       ) : null}
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => (open || busy ? undefined : setDeleting(null))}
-        title={DELETE_TASK_QUESTION}
-        description={deleting ? `"${deleting.title}". ${DELETE_TASK_DETAIL}` : DELETE_TASK_DETAIL}
-        confirmLabel="Delete task"
-        destructive
-        loading={busy}
-        onConfirm={() => (deleting ? void remove(deleting) : undefined)}
-      />
-      {attention.dialog}
-      <ReasonDialog
-        open={Boolean(stuck)}
-        title="Why is it stuck?"
-        description={stuck ? `"${stuck.title}" moves to Stuck, and whoever handed it out is told.` : ""}
-        label="Reason"
-        confirmLabel="Mark Stuck"
-        busy={busy}
-        onClose={() => setStuck(null)}
-        onConfirm={async (reason) => (stuck ? changeStatus(stuck, "stuck", reason) : false)}
-      />
+      {stuck ? (
+        <ViewDropdown
+          label="Why is it stuck?"
+          onClose={() => setStuck(null)}
+          view={(dropdown) => <StuckView {...dropdown} task={stuck} change={changeOf(stuck.id)} />}
+        />
+      ) : null}
     </>
   )
 }
@@ -847,9 +673,6 @@ const PICKED_GROUP = "picked"
 
 /** The List's groups: today's picks, then when the rest are due, then Done. */
 const LIST_GROUPS = [{ key: PICKED_GROUP, label: "Picked for today" }, ...DUE_GROUPS, { key: "done", label: "Done" }]
-/** The site admin's table has no picks for today. */
-const TABLE_GROUPS = LIST_GROUPS.filter((group) => group.key !== PICKED_GROUP)
-
 /** Soonest first; tasks with no date last, then by title. */
 function byDueDate(a: TaskCard, b: TaskCard) {
   return (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.title.localeCompare(b.title)

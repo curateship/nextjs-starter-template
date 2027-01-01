@@ -51,7 +51,6 @@ other seven dashboards, such as the left panel, the ⋮, saving and Needs you, i
   `listing-claims?request=` goes to Owner changes. A link to one request shows every
   status, so one already answered is still in the list. The admin emails in
   `src/server/directory/notify.ts` link straight to the lists.
-- **Event submissions stays where it was,** at `/admin/event-submissions`.
 
 ## Listings' tabs
 
@@ -125,7 +124,7 @@ other seven dashboards, such as the left panel, the ⋮, saving and Needs you, i
   (`real-estate-saves-and-alerts.md`).
 - **Duplicates** has no Select (`duplicate-listings.md`).
 - **Invitations** has a second kind, to post properties. A listing whose type is
-  ticked in Settings → Directory → Real estate offers "Invite to post properties". The
+  ticked under Who can add, in Real estate's left ⋮, offers "Invite to post properties". The
   email says how many properties are free. A listing can get each invitation once
   (`real-estate-posting.md`).
   - **It names who it goes to:** "joe@diner.com gets one email, asking them to claim
@@ -209,7 +208,7 @@ dot dropdown. I want to bring it out into the right panel."
   and the question says so.
 - **The header** has the name, its status and what the place is, such as "Portuguese ·
   Dovercourt Village": the primary category, then the category under the one
-  the site picked in Settings → Directory → Listing pages. A click on the name
+  the site picked as Neighbourhoods, in the left ⋮. A click on the name
   renames it, as the Name line does.
 - **Categories** shows the last one as a chip, then how many more there are,
   such as "Thornhill +3 more" (Tyler, 21 Dec 2026: "It should select the last
@@ -225,8 +224,8 @@ dot dropdown. I want to bring it out into the right panel."
 - **Map pin** reads Pinned, None or Not finished. It fills in from the street
   address when the listing saves (Tyler, 21 Dec 2026: "why not just have it add
   automatically from site address?").
-  - It needs the site's Google key in Settings → Directory → Search by town or
-    postal code, the one events use for theirs. Without it the box says so.
+  - It needs the key under Search by town, in the left ⋮, the one events use for
+    theirs. Without it the box says so, and the words open that row.
   - Changing the address moves the pin. An address is looked up once, and the
     Street address box saves when it is left, so half an address is never paid
     for. Approving a submission or an owner's change does the same.
@@ -313,7 +312,7 @@ widths than the browser did, and React refused to patch the difference.
    rows, and the first listing opens on the right.
 2. Change a listing's search description and wait a second. Changes reads
    Saved. Reload and the change is still there.
-3. Right-click a listing row. The menu shows Mass select, Duplicate and
+3. Right-click a listing row. The menu shows Select, Duplicate and
    Delete.
 4. Click Needs you. What waits shows with the longest wait first, orange from three
    days. A row opens on the right with its own Approve and Reject.

@@ -24,7 +24,7 @@ import {
 import { TopLeftNavigationSettings } from "@/components/settings/top-left-navigation-settings"
 import { StickyHeaderLeftNav } from "@/components/shell/sticky-header/sticky-header-left-nav"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { appSettingsMoved, appSettingsTabs } from "@/lib/app-options"
+import { appSettingsTabs } from "@/lib/app-options"
 import { createDefaultShellConfig } from "@/lib/custom-shell"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -70,20 +70,15 @@ describe("Settings rail", () => {
     const order = [">General settings<", ">Email<", ">Payments<", ">AI<", ">SEO<", ">Social<"].map((label) => html.indexOf(label))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
-    // The App settings card holds what this app added and nothing else, so
-    // what belongs in it depends on the app the test is running inside.
+    // The App settings card holds what this app added and nothing else, so it
+    // is there only in an app that added something.
     const ownRows = appSettingsTabs().filter(
       (tab) => !["member-navigation", "public-navigation", "public-styling", "public-seo", "public-social"].includes(tab.id)
     )
-    if (ownRows.length === 0 && appSettingsMoved()) {
-      // They are all in the app's dashboards, so there is no card.
+    if (ownRows.length === 0) {
       expect(html).not.toContain("App settings")
-    } else if (ownRows.length === 0) {
-      expect(html.indexOf(">Social<")).toBeLessThan(html.indexOf("App settings"))
-      expect(html).toContain("This app has no settings of its own.")
     } else {
       expect(html.indexOf(">Social<")).toBeLessThan(html.indexOf("App settings"))
-      expect(html).not.toContain("This app has no settings of its own.")
       for (const tab of ownRows) expect(html).toContain(`>${tab.label}<`)
     }
     // AI provider keys has its own AI row since 8 Oct 2026.

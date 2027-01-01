@@ -13,19 +13,18 @@ import { postLine, postStatus, PostNotices } from "@/components/posts/posts-dash
 import { PostPlaceCard } from "@/components/posts/posts-dashboard/post/post-place-card"
 import { PostWindow } from "@/components/posts/posts-dashboard/post/post-window"
 import { usePostForm } from "@/components/posts/posts-dashboard/post/use-post-form"
-import { ADDRESS_KEPT, publishQuestion, takeDownQuestion, type StageQuestion } from "@/components/posts/posts-dashboard/stage-questions"
+import { movePost, stageQuestion } from "@/components/posts/posts-dashboard/stage-questions"
 import { ActionQuestion } from "@/components/shared/action-question"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { DropdownView } from "@/components/shared/dropdown-view"
 import { PanelCard } from "@/components/shared/panel-card"
+import type { PickQuestion } from "@/components/shared/picked-value"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { NOT_SAVED_YET, type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
 import type { Category } from "@/lib/api/directory/categories"
 import {
-  changePostsStatus,
   getPostErrorMessage,
   markPostStillRight,
-  movePostToStage,
   type PostForEdit,
   type PostListRow,
   putPostUpdateUp,
@@ -37,7 +36,6 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { MAX_POST_TITLE, MAX_TEMPLATE_NAME } from "@/lib/posts/post-limits"
 import { markedPostUrl, postPreviewPath } from "@/lib/posts/post-paths"
 import type { PostStage } from "@/lib/posts/post-stages"
-import { showErrorToast } from "@/lib/toast/error-toast"
 
 /** What the actions need to know of a post. */
 export type ActionPost = Pick<PostListRow, "id" | "title" | "slug" | "stage" | "waiting">
@@ -48,6 +46,9 @@ type PostRecordProps = {
   /** What can be done to any post, the same from its row. */
   actionsOf: (post: ActionPost) => RecordAction[]
   onSaved: () => void
+  /** The line a click on the list's Missing column asked for, and that it is open now. */
+  startAt?: PostRow | null
+  onStarted?: () => void
 }
 
 /**
@@ -122,6 +123,8 @@ function PostSheet({
   work,
   actionsOf,
   onSaved,
+  startAt,
+  onStarted,
 }: PostRecordProps & { data: PostForEdit; stale: boolean; bigWindow: BigWindow }) {
   const router = useRouter()
   const navigate = useNavigate()
@@ -129,10 +132,21 @@ function PostSheet({
   const { post, draft, set, flush, published, waiting, listings, rememberListing, people, rememberPerson } = form
   const [run, running] = useAsyncAction(getPostErrorMessage)
   /** The Status line was moved into Published or out of it, which asks first. */
-  const [ask, setAsk] = React.useState<{ question: StageQuestion; go: () => Promise<unknown> } | null>(null)
+  const [ask, setAsk] = React.useState<{ question: PickQuestion; go: () => Promise<unknown> } | null>(null)
   const [openRow, setOpenRow] = React.useState<PostRow | null>(null)
   const rowState: PostRowState = (row) => ({ open: openRow === row, onOpenChange: (open) => setOpenRow(open ? row : null) })
   const locked = running || stale
+  // A gap clicked in the list opens its line here, once.
+  const [started, setStarted] = React.useState<PostRow | null>(null)
+  if (started !== (startAt ?? null)) {
+    setStarted(startAt ?? null)
+    if (startAt) setOpenRow(startAt)
+  }
+  React.useEffect(() => {
+    if (!startAt) return
+    if (startAt === "cover") document.getElementById("post-cover-photo")?.scrollIntoView({ block: "center" })
+    onStarted?.()
+  }, [startAt, onStarted])
   const handle = usePostEditor({ value: data.working.body, onChange: (body) => set({ body }), disabled: locked })
   const { big, setBig, windowHasWords, setWindowHasWords } = bigWindow
   useOpenForm(work.openForm, post.id, flush)
@@ -164,18 +178,10 @@ function PostSheet({
   const name = draft.title.trim() || "Untitled post"
 
   const moveTo = (to: PostStage) => {
-    if (to === "published") {
-      setAsk({ question: publishQuestion(name), go: () => changePostsStatus([post.id], "published") })
-    } else if (published) {
-      setAsk({
-        question: takeDownQuestion(name, to, waiting),
-        go: async () => {
-          const { keptAddress } = await changePostsStatus([post.id], "draft")
-          if (to !== "ready") await movePostToStage(post.id, to)
-          if (keptAddress.length) showErrorToast(ADDRESS_KEPT)
-        },
-      })
-    } else work.act(post.id, () => movePostToStage(post.id, to))
+    const question = stageQuestion({ title: name, stage: post.stage, waiting }, to)
+    const go = () => movePost(post, to)
+    if (question) setAsk({ question, go })
+    else work.act(post.id, go)
   }
 
   const preview = () => {
@@ -297,7 +303,7 @@ function PostSheet({
   const details = <PostDetails form={form} categories={categories} rowState={rowState} onStage={moveTo} />
   const cards = (
     <>
-      <PostCoverCard form={form} />
+      <PostCoverCard form={form} rowState={rowState} />
       <PostPlaceCard form={form} />
       <PostGoogleCard form={form} />
       <ListingCustomCards noun="post" sections={data.sections} values={draft.customValues} onChange={(customValues) => set({ customValues })} />
@@ -312,7 +318,7 @@ function PostSheet({
       }}
       title={ask?.question.title ?? ""}
       description={ask?.question.description ?? null}
-      confirmLabel={ask?.question.label ?? ""}
+      confirmLabel={ask?.question.confirmLabel ?? ""}
       destructive={false}
       loading={running}
       onConfirm={() => {

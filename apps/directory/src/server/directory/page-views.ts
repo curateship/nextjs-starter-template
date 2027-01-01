@@ -15,7 +15,8 @@ import { trafficDay } from "@/server/traffic"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function firstDayOf(days: number, at: Date) {
+/** The first of the last `days` days, today being one of them, as the daily counts write it. */
+export function firstDayOf(days: number, at: Date) {
   return trafficDay(new Date(at.getTime() - (days - 1) * DAY_MS))
 }
 

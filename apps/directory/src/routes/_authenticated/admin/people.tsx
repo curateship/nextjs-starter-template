@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { loadPeopleSection } from "@/components/directory-people/people-dashboard/load-section"
 import { PeopleDashboard } from "@/components/directory-people/people-dashboard/people-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/admin/people")({
   validateSearch: readPeopleDashboardSearch,
   // Everything except `open`: a record loads itself, so opening one never
   // reads the list underneath again.
-  loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
+  loaderDeps: ({ search: { open: _open, setting: _setting, ...rest } }) => rest,
   loader: ({ deps }) => loadPeopleSection(deps),
   head: async ({ match, matches }) => ({ meta: [await dashboardTitle("People", PEOPLE_SECTION_LABELS[peopleSectionOf(match.search)], matches)] }),
   component: AdminPeopleRoute,
@@ -40,5 +41,9 @@ export const Route = createFileRoute("/_authenticated/admin/people")({
 })
 
 function AdminPeopleRoute() {
-  return <PeopleDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+  return (
+    <SiteSettingsProvider>
+      <PeopleDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+    </SiteSettingsProvider>
+  )
 }

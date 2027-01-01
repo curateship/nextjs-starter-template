@@ -80,8 +80,8 @@ cost a month.
 
 - **It starts at** 20% down, 25 years, and the site's own rate. The visitor
   changes any of the three and the figure follows.
-- **The rate is one box in Settings → Directory → Real estate,** "Rate for the
-  payment estimate, in percent", such as 4.79. It saves when the box is left.
+- **The rate is Payment rate,** in Real estate's left ⋮, a percent such as
+  4.79. It saves when the box is left.
   With the box empty no page shows an estimate. A rate is from 0.01 to 30.
 - **Left out** on a rental, a building, and a property that has ended.
 - **The sum runs in the browser.** Nothing typed is sent or stored.
@@ -191,7 +191,7 @@ The local samples on Eat Drink Toronto:
   `http://eat-drink-toronto.localhost:3015/real-estate/semi-on-carlaw-avenue`
 - The Compare page, after ticking Compare on a few cards:
   `http://eat-drink-toronto.localhost:3015/real-estate/compare`
-- The rate box: `http://localhost:3015/admin/settings/directory`
+- The rate: `http://localhost:3015/admin/real-estate?setting=payment-rate`
 - The reports, with Needs you on the left:
   `http://localhost:3015/admin/real-estate` and
   `http://localhost:3015/admin/listings?section=reports&kind=property`

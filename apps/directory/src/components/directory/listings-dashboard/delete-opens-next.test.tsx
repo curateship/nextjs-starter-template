@@ -17,6 +17,7 @@ const { gone, remove, never } = vi.hoisted(() => {
   }
 })
 
+vi.mock("@/lib/api/directory/site-settings", async (original) => ({ ...(await original<object>()), loadSiteSettings: () => new Promise<never>(() => undefined) }))
 vi.mock("@/lib/api/directory/listings", async (original) => ({
   ...(await original<object>()),
   loadListingDeleteImpact: async () => ({}),
@@ -85,6 +86,7 @@ vi.mock("@/components/shared/three-panels", async (original) => ({
   ),
 }))
 
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { ListingsDashboard } from "@/components/directory/listings-dashboard/listings-dashboard"
 import type { ListingsLoaded } from "@/components/directory/listings-dashboard/load-section"
 import { EventsDashboard } from "@/components/events/events-dashboard/events-dashboard"
@@ -229,7 +231,7 @@ it.each([
     // The same as the real routes: opening a record does not read the list again.
     loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
     loader: async () => {
-      const loaded = { section: section ?? dashboard, page: page(list), categories: [], types: [], customSections: [], kinds: [] }
+      const loaded = { section: section ?? dashboard, page: page(list), categories: [], types: [], customSections: [], kinds: [], festivals: [], sections: [] }
       await new Promise((done) => setTimeout(done, 30))
       return loaded
     },
@@ -252,7 +254,9 @@ it.each([
   await act(async () =>
     root.render(
       <TooltipProvider>
-        <RouterProvider router={router as never} />
+        <SiteSettingsProvider>
+          <RouterProvider router={router as never} />
+        </SiteSettingsProvider>
       </TooltipProvider>
     )
   )

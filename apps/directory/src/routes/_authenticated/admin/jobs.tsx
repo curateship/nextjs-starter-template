@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { JobsDashboard } from "@/components/jobs/jobs-dashboard/jobs-dashboard"
 import { loadJobsSection } from "@/components/jobs/jobs-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/admin/jobs")({
   validateSearch: readJobsDashboardSearch,
   // Everything except `open`: a record loads itself, so opening one never
   // reads the list underneath again.
-  loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
+  loaderDeps: ({ search: { open: _open, setting: _setting, ...rest } }) => rest,
   loader: ({ deps }) => loadJobsSection(deps),
   head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Jobs", JOBS_SECTION_LABELS[jobsSectionOf(match.search)], matches)] }),
   component: AdminJobsRoute,
@@ -41,5 +42,9 @@ export const Route = createFileRoute("/_authenticated/admin/jobs")({
 })
 
 function AdminJobsRoute() {
-  return <JobsDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+  return (
+    <SiteSettingsProvider>
+      <JobsDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+    </SiteSettingsProvider>
+  )
 }

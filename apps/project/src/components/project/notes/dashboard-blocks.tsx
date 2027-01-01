@@ -1,14 +1,16 @@
 import * as React from "react"
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
-import { CalendarDaysIcon, ChartLineIcon, CheckIcon, ChevronDownIcon, FolderKanbanIcon, SunriseIcon } from "lucide-react"
+import { CalendarDaysIcon, ChartLineIcon, CheckIcon, ChevronDownIcon, FolderKanbanIcon, LayoutListIcon, Repeat2Icon, SunriseIcon } from "lucide-react"
 
 import { ProjectBlock, ProjectBlockButtons } from "@/components/project/admin-project-cards"
 import { DailyCard, type DailyNow } from "@/components/project/daily-card"
+import { DailySettingsDropdown } from "@/components/project/daily-settings"
 import { LookBack, RatingMonth, RatingTrend, type LookBackView } from "@/components/project/daily-look-back"
 import { InboxCard, type InboxPage } from "@/components/project/inbox-card"
 import { ADVANCED_BLOCK_FRAME, BlockLine, type BlockEditing } from "@/components/project/notes/note-block-drawings"
 import {
   BlockTabs,
+  FLAT_SECTIONS,
   ProjectBlockCard,
   QuietHeadingButtons,
   TILE_BODY,
@@ -20,8 +22,10 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { AdminDashboard } from "@/lib/api/project/admin-dashboard"
 import type { DailyCard as DailyCardData } from "@/lib/api/project/daily-card"
+import { DAILY_SETTINGS, type DailySetting } from "@/lib/project/daily-card"
 import { cn } from "@/lib/utils"
 import { editingOf } from "@/components/project/notes/block-editing"
+import { MyDailyCard, useMyBlocks } from "@/components/project/notes/my-blocks"
 
 /**
  * The blocks only the site admin's own page on My dashboard offers (task "My
@@ -226,6 +230,8 @@ export function DailyCardBlockView(props: NodeViewProps) {
 
 export function DailyCardDrawing({ editing }: { editing: BlockEditing }) {
   const blocks = useDashboardBlocks()
+  const mine = useMyBlocks()
+  if (mine) return <MyDailyCard mine={mine} editing={editing} />
   if (!blocks) return <NotHere editing={editing} label="Remove daily card" />
   return <DailyCardBlock daily={blocks.daily} now={blocks.now} editing={editing} />
 }
@@ -268,51 +274,63 @@ function LookBackViewMenu({ view, onPick }: { view: LookBackView; onPick: (view:
 export function DailyCardBlock({ daily, now, editing }: { daily: DailyCardData; now: DailyNow; editing: BlockEditing }) {
   const [tab, setTab] = React.useState<"today" | "history">("today")
   const [view, setView] = React.useState<LookBackView>("month")
+  const [setting, setSetting] = React.useState<DailySetting | null>(null)
   return (
-    <DailyCard
-      daily={daily}
-      now={now}
-      checkin={null}
-      frame={(body) => (
-        // The heading names the block; the card opens with its own greeting
-        // (Tyler, 12 Nov 2026: "rename the header to "Daily habits"", then
-        // "revamp daily card ui").
-        <ProjectBlockCard editing={editing} kind="daily-card" title="Daily habits" icon={<SunriseIcon className="size-4" />}>
-          {/* Today and History (Tyler, 13 Nov 2026: "Add 2 tabs here. First tab
-              "Today" second tab "History" move the "look back" block into the
-              history tab"), drawn as the Inbox block's tabs. History's Month,
-              Year and Search are a dropdown at the top of History itself: in the
-              header it pushed History out of sight in a narrow panel. */}
-          <BlockTabs
-            value={tab}
-            onValueChange={(value) => setTab(value as typeof tab)}
-            tabs={[
-              { value: "today", label: "Today" },
-              { value: "history", label: "History" },
+    <>
+      <DailyCard
+        daily={daily}
+        now={now}
+        checkin={null}
+        frame={(body) => (
+          // The heading names the block; the card opens with its own greeting
+          // (Tyler, 12 Nov 2026: "rename the header to "Daily habits"", then
+          // "revamp daily card ui").
+          <ProjectBlockCard
+            editing={editing}
+            kind="daily-card"
+            title="Daily habits"
+            icon={<SunriseIcon className="size-4" />}
+            menu={[
+              { label: DAILY_SETTINGS.habits, icon: <Repeat2Icon className="size-4" />, onSelect: () => setSetting("habits") },
+              { label: DAILY_SETTINGS.layout, icon: <LayoutListIcon className="size-4" />, onSelect: () => setSetting("layout") },
             ]}
-          />
-          {/* The sections sit straight on the white tile, with no grey box of their own
-              (Tyler, 9 Nov 2026: "remove this gray container"). Today stays mounted
-              under History, so its folds keep their place. */}
-          <div
-            className={cn(
-              "p-3 pt-2.5 [&_[data-daily-section]]:rounded-none [&_[data-daily-section]]:border-0 [&_[data-daily-section]]:bg-transparent [&_[data-daily-section]]:p-0",
-              tab !== "today" && "hidden"
-            )}
           >
-            {body}
-          </div>
-          {tab === "history" ? (
-            <>
-              <div className="-mb-3 flex px-1.5 pt-1.5">
-                <LookBackViewMenu view={view} onPick={setView} />
-              </div>
-              <LookBack view={view} />
-            </>
-          ) : null}
-        </ProjectBlockCard>
-      )}
-    />
+            {/* Today and History (Tyler, 13 Nov 2026: "Add 2 tabs here. First tab
+                "Today" second tab "History" move the "look back" block into the
+                history tab"), drawn as the Inbox block's tabs. History's Month,
+                Year and Search are a dropdown at the top of History itself: in the
+                header it pushed History out of sight in a narrow panel. */}
+            <BlockTabs
+              value={tab}
+              onValueChange={(value) => setTab(value as typeof tab)}
+              tabs={[
+                { value: "today", label: "Today" },
+                { value: "history", label: "History" },
+              ]}
+            />
+            {/* Today stays mounted under History, so its folds keep their place. */}
+            <div
+              className={cn(
+                "p-3 pt-2.5",
+                FLAT_SECTIONS,
+                tab !== "today" && "hidden"
+              )}
+            >
+              {body}
+            </div>
+            {tab === "history" ? (
+              <>
+                <div className="-mb-3 flex px-1.5 pt-1.5">
+                  <LookBackViewMenu view={view} onPick={setView} />
+                </div>
+                <LookBack view={view} />
+              </>
+            ) : null}
+          </ProjectBlockCard>
+        )}
+      />
+      {setting ? <DailySettingsDropdown shown={setting} daily={daily} onClose={() => setSetting(null)} /> : null}
+    </>
   )
 }
 
@@ -376,6 +394,8 @@ export function InboxBlockView(props: NodeViewProps) {
 
 export function InboxDrawing({ editing }: { editing: BlockEditing }) {
   const blocks = useDashboardBlocks()
-  if (!blocks) return <NotHere editing={editing} label="Remove inbox" />
-  return <InboxCard inbox={blocks.inbox} block={editing} />
+  const mine = useMyBlocks()
+  const inbox = (blocks ?? mine)?.inbox
+  if (!inbox) return <NotHere editing={editing} label="Remove inbox" />
+  return <InboxCard inbox={inbox} block={editing} />
 }

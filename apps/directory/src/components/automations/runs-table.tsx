@@ -61,21 +61,21 @@ export function RunsTable({
     // last, cut short with "…".
     { key: "run", label: "Run", sortable: false, column: "main", className: "!min-w-0" },
     ...(waiting
-      ? [{ key: "flow" as const, label: "Flow", sortable: false, column: "preview" as const, className: "hidden md:hidden @xl:table-cell" }]
+      ? [{ key: "flow" as const, label: "Flow", sortable: false, column: "meta" as const, width: 150 }]
       : []),
-    { key: "who", label: "Who", sortable: false, column: "preview", className: "hidden md:hidden @2xl:table-cell" },
+    { key: "who", label: "Who", sortable: false, column: "meta", width: 160, grows: true },
     ...(sequenceColumns
       ? [
-          { key: "progress" as const, label: "Progress", sortable: false, column: "meta" as const, className: "hidden md:hidden @lg:table-cell" },
-          { key: "status" as const, label: "Status", sortable: false, column: "meta" as const, className: "hidden md:hidden @md:table-cell" },
+          { key: "progress" as const, label: "Progress", sortable: false, column: "meta" as const, width: 130 },
+          { key: "status" as const, label: "Status", sortable: false, column: "meta" as const, width: 120 },
         ]
       : []),
     ...(waiting
       ? [
-          { key: "step" as const, label: "Step waiting", sortable: false, column: "preview" as const, className: "hidden md:hidden @4xl:table-cell" },
-          { key: "deadline" as const, label: "Deadline", sortable: false, column: "meta" as const, className: "hidden md:hidden @md:table-cell" },
+          { key: "step" as const, label: "Step waiting", sortable: false, column: "meta" as const, width: 160 },
+          { key: "deadline" as const, label: "Deadline", sortable: false, column: "meta" as const, width: 160 },
         ]
-      : [{ key: "steps" as const, label: "Steps", sortable: false, column: "meta" as const, className: "hidden md:hidden @md:table-cell" }]),
+      : [{ key: "steps" as const, label: "Steps", sortable: false, column: "meta" as const, width: 100 }]),
   ]
 
   return (
@@ -119,29 +119,29 @@ export function RunsTable({
               </span>
             </TableCell>
             {waiting ? (
-              <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+              <TableCell column="mutedMeta">
                 <span className="block max-w-56 truncate text-muted-foreground">{run.automation_name}</span>
               </TableCell>
             ) : null}
-            <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
+            <TableCell column="mutedMeta">
               <span className="block max-w-64 truncate text-muted-foreground">{runWho(run)}</span>
             </TableCell>
             {sequenceColumns ? sequenceCells(run.sequence) : null}
             {waiting ? (
               <>
-                <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
+                <TableCell column="mutedMeta">
                   <span className="block max-w-56 truncate text-muted-foreground">
                     {run.approval_step_name ?? "Approval"}
                   </span>
                 </TableCell>
-                <TableCell column="mutedMeta" className="hidden md:hidden @md:table-cell">
+                <TableCell column="mutedMeta">
                   <span className="whitespace-nowrap">
                     {run.approval_deadline_at ? formatDateTime(run.approval_deadline_at) : "None"}
                   </span>
                 </TableCell>
               </>
             ) : (
-              <TableCell column="mutedMeta" className="hidden md:hidden @md:table-cell">
+              <TableCell column="mutedMeta">
                 <span className="whitespace-nowrap tabular-nums">
                   {run.step_count} {plural(run.step_count, "step", "steps")}
                 </span>
@@ -162,17 +162,17 @@ function sequenceCells(sequence: AutomationRunItem["sequence"]) {
   if (!sequence) {
     return (
       <>
-        <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">-</TableCell>
-        <TableCell column="mutedMeta" className="hidden md:hidden @md:table-cell">-</TableCell>
+        <TableCell column="mutedMeta">-</TableCell>
+        <TableCell column="mutedMeta">-</TableCell>
       </>
     )
   }
   return (
     <>
-      <TableCell column="meta" className="hidden md:hidden @lg:table-cell">
+      <TableCell column="meta">
         <SequenceProgressBar sent={sequence.emails_sent} total={sequence.emails_total} />
       </TableCell>
-      <TableCell column="meta" className="hidden md:hidden @md:table-cell">
+      <TableCell column="meta">
         {sequence.status ? (
           <SequenceStatusBadge status={sequence.status} />
         ) : (

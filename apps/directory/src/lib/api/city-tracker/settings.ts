@@ -3,19 +3,11 @@ import { z } from "zod"
 
 import { TRACKER_CARD_STYLES, TRACKER_STATUSES } from "@/lib/city-tracker/tracker-fields"
 import { TRACKER_CITY_MAX, TRACKER_INTRO_MAX, type TrackerSettings, type TrackerSettingsPatch } from "@/lib/city-tracker/tracker-settings"
-import { readTrackerSettings, saveTrackerSettings } from "@/server/city-tracker/settings"
-import { adminGet, adminPost } from "@/server/guards"
+import { saveTrackerSettings } from "@/server/city-tracker/settings"
+import { adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
-/** Settings, Directory, City tracker (task city-tracker/01). Admin-only, and for the site the admin has open. */
-
-const loadFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .handler(async ({ context }): Promise<TrackerSettings> => readTrackerSettings(await workspaceIdForRequest(context.user.id)))
-
-export function loadTrackerSettings() {
-  return loadFn()
-}
+/** The City tracker dashboard's own settings, in its left ⋮ (task city-tracker/01). Admin-only, and for the site the admin has open. */
 
 const saveFn = createServerFn({ method: "POST" })
   .middleware([adminPost])

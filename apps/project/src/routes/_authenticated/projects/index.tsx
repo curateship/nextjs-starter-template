@@ -1,22 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { ArrangedProject } from "@/components/project/arranged-project"
 import { ProjectsDashboard } from "@/components/project/projects-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { ssrUnlessBare } from "@/lib/layout/dashboard-place"
 import { loadProject, loadProjectsDashboard } from "@/lib/api/project/projects"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { pageTitleHead } from "@/lib/project/page-title"
-import { readProjectsFilter, restoreProjectsFilter, type ProjectsFilter } from "@/lib/project/projects-filter"
-import { readId } from "@/lib/project/team-route"
+import { readProjectsFilter, readProjectsList, restoreProjectsFilter, type ProjectsFilter, type ProjectsList } from "@/lib/project/projects-filter"
+import { readId } from "@/lib/project/read-id"
 
-type ProjectsSearch = ProjectsFilter & {
-  /** The project whose settings window is open, from the row's cog. */
+type ProjectsSearch = ProjectsFilter & ProjectsList & {
+  /** The project whose settings are open, from its row. */
   settings?: string
 }
 
 function readSearch(search: Record<string, unknown>): ProjectsSearch {
   const settings = readId(search.settings)
-  return { ...readProjectsFilter(search), ...(settings ? { settings } : {}) }
+  const read = { ...readProjectsFilter(search), ...readProjectsList(search), settings }
+  return Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined))
 }
 
 /** The Projects dashboard: the projects I can see. */
@@ -46,16 +48,19 @@ function ProjectsRoute() {
   const { page, settings } = Route.useLoaderData()
   const search = Route.useSearch()
   return (
-    <ProjectsDashboard
-      page={page}
-      settings={settings}
-      filter={readProjectsFilter(search)}
-      onFilter={(patch) =>
-        void navigate({ search: (previous) => readSearch({ ...previous, ...patch }), replace: true })
-      }
-      onSettings={(projectId) =>
-        navigate({ search: (previous) => ({ ...previous, settings: projectId ?? undefined }), replace: true })
-      }
-    />
+    <ArrangedProject>
+      <ProjectsDashboard
+        page={page}
+        settings={settings}
+        filter={readProjectsFilter(search)}
+        list={readProjectsList(search)}
+        onFilter={(patch) =>
+          void navigate({ search: (previous) => readSearch({ ...previous, ...patch, page: undefined }), replace: true })
+        }
+        onSettings={(projectId) =>
+          navigate({ search: (previous) => ({ ...previous, settings: projectId ?? undefined }), replace: true })
+        }
+      />
+    </ArrangedProject>
   )
 }

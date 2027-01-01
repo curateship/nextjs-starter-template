@@ -129,7 +129,7 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
             key: "address",
             label: "Address",
             sortable: false,
-            className: "hidden md:hidden @2xl:table-cell",
+            width: 200,
             cellClassName: "max-w-60 truncate",
             cell: (pair) => pair.first.address || pair.second.address || <NoneCell />,
           },

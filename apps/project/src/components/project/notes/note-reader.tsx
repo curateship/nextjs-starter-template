@@ -8,12 +8,12 @@ import {
   InboxDrawing,
 } from "@/components/project/notes/dashboard-blocks"
 import {
-  AttentionDrawing,
   CheckinsDrawing,
   MembersDrawing,
   WeekDrawing,
   WorkloadDrawing,
 } from "@/components/project/notes/team-blocks"
+import { MyCheckinDrawing, MyTimeOffDrawing, MyWeekDrawing } from "@/components/project/notes/my-blocks"
 import { ProjectSectionsDrawing } from "@/components/project/notes/project-page-blocks"
 import type { SectionSettings } from "@/lib/project/project-sections"
 import { WrittenPageBody } from "@/components/pages/written-page-body"
@@ -65,62 +65,67 @@ function text(attr: unknown) {
   return typeof attr === "string" ? attr : null
 }
 
-function Block({ node }: { node: NoteNode }) {
+function Block({ node, editing }: { node: NoteNode; editing: BlockEditing }) {
   const attrs = node.attrs ?? {}
   const none = () => undefined
   switch (node.type) {
     case "noteImage":
-      return <ImageDrawing attrs={attrs as Partial<NoteImageAttrs>} editing={READING} onPick={none} />
+      return <ImageDrawing attrs={attrs as Partial<NoteImageAttrs>} editing={editing} onPick={none} />
     case "noteVideo":
-      return <VideoDrawing url={text(attrs.url)} editing={READING} onSet={none} />
+      return <VideoDrawing url={text(attrs.url)} editing={editing} onSet={none} />
     case "noteTask":
-      return <TaskCardDrawing taskId={text(attrs.taskId)} editing={READING} onPick={none} />
+      return <TaskCardDrawing taskId={text(attrs.taskId)} editing={editing} onPick={none} />
     case "noteFile":
-      return <FileDrawing fileId={text(attrs.fileId)} editing={READING} onPick={none} />
+      return <FileDrawing fileId={text(attrs.fileId)} editing={editing} onPick={none} />
     case "noteComments":
-      return <CommentsDrawing editing={READING} />
+      return <CommentsDrawing editing={editing} />
     case "noteRecord":
-      return <RecordDrawing editing={READING} />
+      return <RecordDrawing editing={editing} />
     case "noteWebPage":
-      return <WebPageDrawing url={text(attrs.url)} editing={READING} onSet={none} />
+      return <WebPageDrawing url={text(attrs.url)} editing={editing} onSet={none} />
     case "noteLinks":
-      return <LinksDrawing links={(Array.isArray(attrs.links) ? attrs.links : []) as NoteLink[]} editing={READING} onChange={none} />
+      return <LinksDrawing links={(Array.isArray(attrs.links) ? attrs.links : []) as NoteLink[]} editing={editing} onChange={none} />
     case "horizontalRule":
       return <hr className="border-t" />
     // The site admin's own page, read only while it's locked.
     case "noteProject":
-      return <ProjectDrawing projectId={text(attrs.projectId)} editing={READING} onPick={none} />
+      return <ProjectDrawing projectId={text(attrs.projectId)} editing={editing} onPick={none} />
     case "noteHabit":
-      return <DailyCardDrawing editing={READING} />
+      return <DailyCardDrawing editing={editing} />
     case "noteRatingMonth":
-      return <RatingMonthDrawing editing={READING} />
+      return <RatingMonthDrawing editing={editing} />
     case "noteRatingTrend":
-      return <RatingTrendDrawing editing={READING} />
+      return <RatingTrendDrawing editing={editing} />
     case "noteInbox":
-      return <InboxDrawing editing={READING} />
+      return <InboxDrawing editing={editing} />
+    // An employee's own page, read only while it's locked.
+    case "noteMyCheckin":
+      return <MyCheckinDrawing editing={editing} />
+    case "noteMyWeek":
+      return <MyWeekDrawing editing={editing} />
+    case "noteMyTimeOff":
+      return <MyTimeOffDrawing editing={editing} />
     // A team's page, as every member but the site admin reads it.
     case "noteTeamCheckins":
-      return <CheckinsDrawing editing={READING} />
+      return <CheckinsDrawing editing={editing} />
     case "noteTeamWorkload":
-      return <WorkloadDrawing editing={READING} />
-    case "noteTeamAttention":
-      return <AttentionDrawing editing={READING} />
+      return <WorkloadDrawing editing={editing} />
     case "noteTeamWeek":
-      return <WeekDrawing editing={READING} />
+      return <WeekDrawing editing={editing} />
     case "noteTeamMembers":
-      return <MembersDrawing editing={READING} />
+      return <MembersDrawing editing={editing} />
     // A project's page, as everyone but the site admin reads it: the only way to its Notes and Milestones.
     case "noteProjectSections":
-      return <ProjectSectionsDrawing editing={READING} settings={attrs as SectionSettings} />
+      return <ProjectSectionsDrawing editing={editing} settings={attrs as SectionSettings} />
     case "noteCallout":
       return (
-        <CalloutFrame kind={(attrs.kind as CalloutKind) ?? "note"} editing={READING}>
+        <CalloutFrame kind={(attrs.kind as CalloutKind) ?? "note"} editing={editing}>
           <NoteChildren nodes={node.content ?? []} />
         </CalloutFrame>
       )
     case "noteFold":
       return (
-        <FoldHeading id={String(attrs.id)} editing={READING}>
+        <FoldHeading id={String(attrs.id)} editing={editing}>
           <WrittenPageBody body={{ type: "doc", content: [{ type: "paragraph", content: node.content as WrittenPageNode[] }] }} />
         </FoldHeading>
       )
@@ -159,7 +164,15 @@ function Container({ node }: { node: NoteNode }) {
 }
 
 /** A run of children: words in one `WrittenPageBody`, each block in its own frame. */
-function NoteChildren({ nodes, hidden }: { nodes: NoteNode[]; hidden?: boolean[] }) {
+function NoteChildren({
+  nodes,
+  hidden,
+  editingOf,
+}: {
+  nodes: NoteNode[]
+  hidden?: boolean[]
+  editingOf?: (node: NoteNode) => BlockEditing
+}) {
   const parts: React.ReactNode[] = []
   let words: NoteNode[] = []
   const flush = () => {
@@ -177,7 +190,7 @@ function NoteChildren({ nodes, hidden }: { nodes: NoteNode[]; hidden?: boolean[]
     parts.push(
       BLOCK_TYPES.has(node.type) ? (
         <div key={index} data-note-block="" className={ADVANCED_ATOM_TYPES.has(node.type) ? ADVANCED_READER_FRAME : READER_FRAME}>
-          <Block node={node} />
+          <Block node={node} editing={editingOf?.(node) ?? READING} />
         </div>
       ) : (
         <Container key={index} node={node} />
@@ -188,10 +201,17 @@ function NoteChildren({ nodes, hidden }: { nodes: NoteNode[]; hidden?: boolean[]
   return <div className="grid gap-4">{parts}</div>
 }
 
-export function NoteReader({ body }: { body: NoteNode }) {
+export function NoteReader({
+  body,
+  editingOf,
+}: {
+  body: NoteNode
+  /** On a locked page its reader may change: what each of its own blocks can still do. */
+  editingOf?: (node: NoteNode) => BlockEditing
+}) {
   // A fold anywhere on the page redraws which blocks sit under a folded heading.
   useFoldsVersion()
   const nodes = body.content ?? []
   const hidden = hiddenByFolds(nodes, (node) => (node.type === "noteFold" ? String(node.attrs?.id) : null))
-  return <NoteChildren nodes={nodes} hidden={hidden} />
+  return <NoteChildren nodes={nodes} hidden={hidden} editingOf={editingOf} />
 }

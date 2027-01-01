@@ -8,7 +8,7 @@ import { NoteReader } from "@/components/project/notes/note-reader"
 import { NoteSetupProvider, type NoteSetup } from "@/components/project/notes/note-setup"
 import { useNoteBlocks } from "@/components/project/notes/use-note-blocks"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
-import { cleanDashboardBody, cleanNoteBody, cleanProjectPageBody, cleanTeamBody, type NoteNode } from "@/lib/project/note-blocks"
+import { cleanDashboardBody, cleanMyBody, cleanNoteBody, cleanProjectPageBody, cleanTeamBody, type NoteNode } from "@/lib/project/note-blocks"
 
 /**
  * The shell's editor with Project's "/" blocks (Project note blocks task):
@@ -38,6 +38,14 @@ const BLOCK_STYLES = `
   .page-rte .tiptap [data-note-atom] li { margin: 0; }
   .page-rte .tiptap [data-note-atom] p { margin: 0; }
 `
+
+/** Each page keeps the blocks only it may hold; every other note drops them. */
+const CLEANERS: Partial<Record<NoteSetup["where"], (value: unknown) => NoteNode>> = {
+  dashboard: cleanDashboardBody,
+  team: cleanTeamBody,
+  projectPage: cleanProjectPageBody,
+  me: cleanMyBody,
+}
 
 /** What a notes box wraps its editor and its drawing in: the blocks' setup and their look. */
 function NoteFrame({ setup, children }: { setup: NoteSetup; children: React.ReactNode }) {
@@ -97,17 +105,7 @@ export function NoteEditor({
           onChange={onChange}
           disabled={disabled}
           extensions={all}
-          // The site admin's own page keeps its dashboard blocks, and a team's page its
-          // team blocks, and a project's page its Milestones; every other note drops them.
-          clean={
-            setup.where === "dashboard"
-              ? cleanDashboardBody
-              : setup.where === "team"
-                ? cleanTeamBody
-                : setup.where === "projectPage"
-                  ? cleanProjectPageBody
-                  : cleanNoteBody
-          }
+          clean={CLEANERS[setup.where] ?? cleanNoteBody}
           placeholder={placeholder}
         />
       </div>
@@ -117,10 +115,18 @@ export function NoteEditor({
 }
 
 /** A note drawn for reading, blocks and all. */
-export function NoteView({ setup, body }: { setup: NoteSetup; body: NoteNode }) {
+export function NoteView({
+  setup,
+  body,
+  editingOf,
+}: {
+  setup: NoteSetup
+  body: NoteNode
+  editingOf?: React.ComponentProps<typeof NoteReader>["editingOf"]
+}) {
   return (
     <NoteFrame setup={setup}>
-      <NoteReader body={body} />
+      <NoteReader body={body} editingOf={editingOf} />
     </NoteFrame>
   )
 }

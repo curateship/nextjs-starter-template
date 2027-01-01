@@ -218,6 +218,9 @@ export const projectMilestones = pgTable("project_milestones", {
   name: text("name").notNull(),
   dueDate: date("due_date", { mode: "string" }),
   createdAt: createdAt(),
+  /** Set while it waits in the Bin. Its tasks keep their link, and every reader skips it. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  deletedByUserId: varchar("deleted_by_user_id", { length: 36 }).references(userRef, { onDelete: "set null" }),
 })
 
 /** Moments that belong to a project rather than a task, for its Activity tab. */
@@ -1014,6 +1017,24 @@ export const projectSiteAdminPrefs = pgTable("project_site_admin_prefs", {
    * the drawn sky, or null for none; and the pictures kept as tiles
    * (`drizzle/0180_project_admin_page_cover.sql`).
    */
+  coverUrl: text("cover_url").default("sky"),
+  coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+})
+
+/**
+ * An employee's own page at the left of My dashboard
+ * (`drizzle/0195_project_my_pages.sql`), which only they read and save
+ * (`server/project/my-page.ts`). `notes` is "" until they first change it, and
+ * then the page shows the cards that panel always had.
+ */
+export const projectMyPages = pgTable("project_my_pages", {
+  userId: varchar("user_id", { length: 36 })
+    .primaryKey()
+    .references(userRef, { onDelete: "cascade" }),
+  notes: text("notes").notNull().default(""),
+  notesLocked: boolean("notes_locked").notNull().default(false),
+  /** As the site admin's page keeps its cover. */
   coverUrl: text("cover_url").default("sky"),
   coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),

@@ -1,5 +1,6 @@
 import { createFileRoute, getRouteApi, redirect } from "@tanstack/react-router"
 
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { loadNewsletterSection } from "@/components/newsletters/dashboard/load-section"
 import { NewslettersDashboard } from "@/components/newsletters/dashboard/newsletters-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/admin/newsletters")({
   // Everything except the open record: it loads itself, so opening one never reads the list underneath again.
   // The address is read again, because the router keeps words `validateSearch` dropped, like `?tab=nothing`.
   loaderDeps: ({ search }) => {
-    const { open: _open, at: _at, ...rest } = readNewsletterSearch(search)
+    const { open: _open, setting: _setting, at: _at, ...rest } = readNewsletterSearch(search)
     return rest
   },
   loader: ({ deps }) => loadNewsletterSection(deps),
@@ -43,5 +44,9 @@ const authenticatedRoute = getRouteApi("/_authenticated")
 
 function AdminNewslettersRoute() {
   const { user } = authenticatedRoute.useLoaderData()
-  return <NewslettersDashboard loaded={Route.useLoaderData()} search={readNewsletterSearch(Route.useSearch())} myAddress={user.email} />
+  return (
+    <SiteSettingsProvider>
+      <NewslettersDashboard loaded={Route.useLoaderData()} search={readNewsletterSearch(Route.useSearch())} myAddress={user.email} />
+    </SiteSettingsProvider>
+  )
 }

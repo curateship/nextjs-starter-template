@@ -1,36 +1,78 @@
 import * as React from "react"
-import { FileIcon, ListTodoIcon, MessagesSquareIcon } from "lucide-react"
+import { DownloadIcon, ExternalLinkIcon, FileIcon, ListTodoIcon, MessagesSquareIcon } from "lucide-react"
 
-import { SmallPicture } from "@/components/project/task-files-card"
-import { TimeAgo } from "@/components/project/time-ago"
+import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
+import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { SmallPicture } from "@/components/project/small-picture"
+import { DashboardTablePagination } from "@/components/shared/dashboard-table"
+import { NoMatches } from "@/components/shared/three-panel/list-parts"
+import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { TableCell } from "@/components/ui/table"
 import { loadProjectFiles, type ProjectFile } from "@/lib/api/project/task-files"
+import { DEFAULT_DASHBOARD_ROWS_PER_PAGE } from "@/lib/custom-shell"
 import { formatFileSize } from "@/lib/format/format-bytes"
+import { formatDate } from "@/lib/format/format-time"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { taskFileHref } from "@/lib/project/files"
 import { useProjectLive } from "@/lib/project/use-project-live"
 
 type Loaded = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; files: ProjectFile[] }
 
+type FileSort = "name" | "task" | "by" | "size" | "date"
+/** The newest first, as the server lists them. */
+const USUAL = { sort: "date", direction: "desc" } as const
+
+const IN_CHAT = "The project's chat"
+const placeOf = (file: ProjectFile) => file.task?.title ?? IN_CHAT
+const adderOf = (file: ProjectFile) => file.uploadedBy?.name ?? "A former member"
+
+function compareFiles(sort: FileSort, a: ProjectFile, b: ProjectFile) {
+  if (sort === "name") return a.name.localeCompare(b.name)
+  if (sort === "task") return placeOf(a).localeCompare(placeOf(b))
+  if (sort === "by") return adderOf(a).localeCompare(adderOf(b))
+  if (sort === "size") return a.sizeBytes - b.sizeBytes
+  return a.createdAt.localeCompare(b.createdAt)
+}
+
+function download(file: ProjectFile) {
+  const link = document.createElement("a")
+  link.href = taskFileHref(file.id)
+  link.download = file.name
+  link.click()
+}
+
 /**
- * The project's Files tab: every file from its tasks and its own chat in one
- * list, newest first, so "where was that logo?" has one place to look. Each
- * name downloads the file, and the line under it opens the task it is on or
- * the project's chat. It follows changes live, the same as the Board.
- * See `workspace/docs/projects-and-tasks.md`, "The Files tab".
+ * The project's Files tab: every file from its tasks and its own chat in the
+ * shell's table, newest first, so "where was that logo?" has one place to
+ * look. A click on a row opens the task it is on, or the project's chat; its
+ * arrow downloads it, and its small picture opens it full size. The header's
+ * search looks through names, tasks and people. It follows changes live, the
+ * same as the Board. See `workspace/docs/projects-and-tasks.md`, "The Files tab".
  */
 export function ProjectFiles({
   projectId,
+  words,
+  onClearWords,
+  openTaskId,
   onOpenTask,
   onOpenChat,
 }: {
   projectId: string
+  /** What the header's search box holds. */
+  words: string
+  onClearWords: () => void
+  /** The task open on the right, whose files show as open. */
+  openTaskId: string | undefined
   onOpenTask: (taskId: string) => void
   onOpenChat: () => void
 }) {
   const [loaded, setLoaded] = React.useState<Loaded>({ state: "loading" })
+  const [{ sort, direction }, setSort] = React.useState<{ sort: FileSort; direction: "asc" | "desc" }>(USUAL)
+  const usualSize = useOptionalShellRuntime()?.config.dashboardRowsPerPage ?? DEFAULT_DASHBOARD_ROWS_PER_PAGE
+  const [size, setSize] = React.useState<number | null>(null)
+  const [menu, setMenu] = React.useState<{ file: ProjectFile; x: number; y: number } | null>(null)
 
   const reload = React.useCallback(async () => {
     try {
@@ -48,6 +90,18 @@ export function ProjectFiles({
   }, [reload])
   useProjectLive(projectId, () => true, () => void reload())
 
+  const asked = words.trim().toLowerCase()
+  // A new search or sort starts at its first page.
+  const listKey = `${asked}|${sort}|${direction}|${size}`
+  const [turned, setTurned] = React.useState({ listKey, page: 1 })
+  const files = loaded.state === "ready" ? loaded.files : null
+  const found = React.useMemo(() => {
+    const sign = direction === "asc" ? 1 : -1
+    return (files ?? [])
+      .filter((file) => !asked || [file.name, placeOf(file), adderOf(file)].some((text) => text.toLowerCase().includes(asked)))
+      .sort((a, b) => sign * compareFiles(sort, a, b))
+  }, [files, asked, sort, direction])
+
   if (loaded.state === "loading") return <LoadingRow label="Loading the files…" />
   if (loaded.state === "error") {
     return (
@@ -60,66 +114,112 @@ export function ProjectFiles({
       />
     )
   }
-  if (loaded.files.length === 0) {
-    return (
-      <p className="p-4 text-sm text-muted-foreground">
-        No files yet. Files added to a task, or sent in a chat, show here.
-      </p>
-    )
-  }
+
+  const pageSize = size ?? usualSize
+  const totalPages = Math.max(1, Math.ceil(found.length / pageSize))
+  const page = Math.min(turned.listKey === listKey ? turned.page : 1, totalPages)
+  const open = (file: ProjectFile) => (file.task ? onOpenTask(file.task.id) : onOpenChat())
+  const menuOf = (file: ProjectFile): RowMenuItem[] => [
+    {
+      label: file.task ? "Open its task" : "Open Chat",
+      icon: file.task ? <ListTodoIcon className="size-4" /> : <MessagesSquareIcon className="size-4" />,
+      onSelect: () => open(file),
+    },
+    ...(file.picture
+      ? [
+          {
+            label: "Open full size",
+            icon: <ExternalLinkIcon className="size-4" />,
+            onSelect: () => void window.open(taskFileHref(file.id, true), "_blank", "noreferrer"),
+          },
+        ]
+      : []),
+    { label: "Download", icon: <DownloadIcon className="size-4" />, onSelect: () => download(file) },
+  ]
+
   return (
-    <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
-      <ul className="grid gap-2 p-3" aria-label="Files">
-        {loaded.files.map((file) => (
-          <li key={file.id} className="flex min-w-0 items-center gap-3 rounded-lg border p-2">
-            {file.picture ? (
-              <a
-                href={taskFileHref(file.id, true)}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`Open ${file.name} full size`}
-                className="shrink-0"
-              >
-                <SmallPicture fileId={file.id} />
-              </a>
-            ) : (
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
-                <FileIcon className="size-4 text-muted-foreground" aria-hidden />
-              </span>
-            )}
-            <div className="grid min-w-0 flex-1 gap-0.5">
-              <a
-                href={taskFileHref(file.id)}
-                download={file.name}
-                className="truncate text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none"
-              >
-                {file.name}
-              </a>
-              <span className="truncate text-xs text-muted-foreground">
-                {formatFileSize(file.sizeBytes)} · {file.uploadedBy?.name ?? "A former member"} ·{" "}
-                <TimeAgo at={file.createdAt} />
-              </span>
-              <button
-                type="button"
-                onClick={() => (file.task ? onOpenTask(file.task.id) : onOpenChat())}
-                className="flex min-w-0 items-center gap-1 justify-self-start text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-none"
-              >
-                {file.task ? (
-                  <>
-                    <ListTodoIcon className="size-3 shrink-0" aria-hidden />
-                    <span className="truncate">{file.task.title}</span>
-                  </>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <CrmTable<FileSort>
+        name="project-files"
+        columns={[
+          { key: "name", label: "Name" },
+          { key: "task", label: "Task" },
+          { key: "by", label: "Added by", className: "hidden md:hidden @xl:table-cell" },
+          { key: "size", label: "Size", className: "hidden md:hidden @xl:table-cell" },
+          { key: "date", label: "Date" },
+        ]}
+        sort={sort}
+        direction={direction}
+        onSort={(column) =>
+          setSort(
+            column === sort
+              ? { sort, direction: direction === "asc" ? "desc" : "asc" }
+              : { sort: column, direction: column === "date" || column === "size" ? "desc" : "asc" }
+          )
+        }
+        usualSort={USUAL}
+        onSortReset={() => setSort(USUAL)}
+        listKey={`${listKey}|${page}`}
+        empty={
+          found.length ? undefined : asked ? (
+            <NoMatches words={words} noun="files" onClear={onClearWords} />
+          ) : (
+            "No files yet. Files added to a task, or sent in a chat, show here."
+          )
+        }
+      >
+        {found.slice((page - 1) * pageSize, page * pageSize).map((file) => (
+          <CrmTableRow
+            key={file.id}
+            open={file.task !== null && file.task.id === openTaskId}
+            label={file.name}
+            cog={false}
+            buttons={[{ label: `Download ${file.name}`, icon: <DownloadIcon className="size-4" />, onPress: () => download(file) }]}
+            onOpen={() => open(file)}
+            onRightClick={(x, y) => setMenu({ file, x, y })}
+          >
+            <MainCell
+              name={file.name}
+              lead={
+                file.picture ? (
+                  <a
+                    href={taskFileHref(file.id, true)}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Open ${file.name} full size`}
+                    className="shrink-0"
+                  >
+                    <SmallPicture fileId={file.id} className="size-7" />
+                  </a>
                 ) : (
-                  <>
-                    <MessagesSquareIcon className="size-3 shrink-0" aria-hidden />
-                    In the project's chat
-                  </>
-                )}
-              </button>
-            </div>
-          </li>
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted">
+                    <FileIcon className="size-4 text-muted-foreground" aria-hidden />
+                  </span>
+                )
+              }
+            />
+            <TableCell column="mutedMeta" className="max-w-48 truncate">{placeOf(file)}</TableCell>
+            <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">{adderOf(file)}</TableCell>
+            <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">{formatFileSize(file.sizeBytes)}</TableCell>
+            <TableCell column="mutedMeta">{formatDate(file.createdAt)}</TableCell>
+          </CrmTableRow>
         ))}
-      </ul>
-    </ScrollArea>
+      </CrmTable>
+      {found.length > pageSize || size ? (
+        <div className="border-t">
+          <DashboardTablePagination
+            page={page}
+            pageSize={pageSize}
+            total={found.length}
+            totalPages={totalPages}
+            onPageChange={(next) => setTurned({ listKey, page: next })}
+            onPageSizeChange={setSize}
+          />
+        </div>
+      ) : null}
+      {menu ? (
+        <CrmRowMenu at={menu} massSelect={null} items={menuOf(menu.file)} onClose={() => setMenu(null)} />
+      ) : null}
+    </div>
   )
 }

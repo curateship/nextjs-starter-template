@@ -44,10 +44,10 @@ export function EnquiriesSection({ data: { page }, search, counts, frame, onChan
         {
           key: "about",
           label: "Property",
-          className: "hidden md:hidden @lg:table-cell",
+          width: 140,
           cell: (row) => <PropertyCell about={row}>{askedAboutText(row)}</PropertyCell>,
         },
-        { key: "when", label: "Asked", className: "hidden md:hidden @2xl:table-cell", cell: (row) => formatDate(row.createdAt) },
+        { key: "when", label: "Asked", width: 120, cell: (row) => formatDate(row.createdAt) },
       ]}
       stages={{
         all: ENQUIRY_STAGES,
@@ -58,7 +58,7 @@ export function EnquiriesSection({ data: { page }, search, counts, frame, onChan
         filter: ENQUIRY_STAGES.find((each) => each === search.stage),
         change: saveEnquiriesStage,
       }}
-      narrowed={onlyProperty(search, page.property, (title) => `Only people who asked about ${title}.`)}
+      narrowed={onlyProperty(search, page.property)}
       remove={{ run: removeEnquiries, withIt: () => "" }}
       details={(row, stage) => (
         <>

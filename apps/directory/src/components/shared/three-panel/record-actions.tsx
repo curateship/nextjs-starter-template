@@ -4,12 +4,21 @@ import { ArrowDownIcon, ArrowUpIcon, CopyIcon, ExternalLinkIcon, EyeIcon, EyeOff
 
 import { ActionQuestion } from "@/components/shared/action-question"
 import type { RecordAction } from "@/components/shared/record-footer"
-import type { BulkChange } from "@/lib/bulk-change"
+import { askedChange } from "@/lib/asked-change"
+import { type BulkChange, RefusedChange } from "@/lib/bulk-change"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /** What is said when something typed can't be saved and the work can't go on without it. */
 export const NOT_SAVED_YET = "Your last changes are not saved yet. Fix what is in red first."
+
+/** What a changed record is now, for a row that no longer belongs in its list and so isn't read again. */
+export type RowNow = {
+  /** Said beside its name: "Draft". */
+  label?: string
+  /** The row's own fields that changed, so its cells and actions follow. */
+  fields?: Record<string, unknown>
+}
 
 /** The open record's fields, for work done to it from its row. */
 type OpenForm = { id: string; flush: () => Promise<boolean> }
@@ -24,15 +33,32 @@ export function useRecordWork({ describeError, refresh }: { describeError: (erro
   /** Goes up when the open record has to be read again. */
   const [version, setVersion] = React.useState(0)
   const [run, busy] = useAsyncAction(describeError)
-  const readAgain = async (ids: readonly string[]) => {
+  // The rows changed here, and what each is now, for a list that keeps them in their place (`useRecordsList`).
+  const [changed, setChanged] = React.useState<ReadonlyMap<string, RowNow>>(() => new Map())
+  const readAgain = async (ids: readonly string[], now?: RowNow) => {
+    setChanged((before) => {
+      const after = new Map(before)
+      for (const id of ids) {
+        const was = before.get(id)
+        after.set(id, { label: now?.label ?? was?.label, fields: { ...was?.fields, ...now?.fields } })
+      }
+      return after
+    })
     const about = openForm.current && ids.includes(openForm.current.id)
     await refresh()
     if (about) setVersion((count) => count + 1)
   }
-  const work = async <T,>(id: string, job: () => Promise<T>): Promise<T> => {
+  const work = async <T,>(id: string, job: () => Promise<T>, now?: RowNow): Promise<T> => {
+    const change = askedChange()
     if (openForm.current?.id === id && !(await openForm.current.flush())) throw new Error(NOT_SAVED_YET)
     const answer = await job()
-    await readAgain([id])
+    change?.onSaved?.()
+    try {
+      await readAgain([id], now)
+    } catch {
+      // It is saved, so it must not be called a failed change.
+      showErrorToast("That is saved, but the list could not be read again. Reload the page to see it.")
+    }
     return answer
   }
   /** The same for many at once. What the server did is the caller's to say (`useRecordsList`). */
@@ -46,14 +72,15 @@ export function useRecordWork({ describeError, refresh }: { describeError: (erro
     openForm,
     version,
     busy,
+    changed,
     refresh,
     readAgain,
     work,
     many,
     /** The same from a table's cell, which waits to hear that it is saved. */
-    saves: (id: string, job: () => Promise<unknown>) => run(() => work(id, job)),
+    saves: (id: string, job: () => Promise<unknown>, now?: RowNow) => run(() => work(id, job, now)),
     /** The same, with a refusal said in a toast. */
-    act: (id: string, job: () => Promise<unknown>) => void run(() => work(id, job)),
+    act: (id: string, job: () => Promise<unknown>, now?: RowNow) => void run(() => work(id, job, now)),
     run,
   }
 }
@@ -63,7 +90,7 @@ export type RecordWork = ReturnType<typeof useRecordWork>
 /** One record, changed by the call that changes many. A refusal is thrown, with its reason. */
 export async function changeOne(change: Promise<BulkChange>) {
   const [refusal] = (await change).kept
-  if (refusal) throw new Error(`It could not be changed: ${refusal.reason}.`)
+  if (refusal) throw new RefusedChange(refusal.reason)
 }
 
 /** The open record says how to save what is typed in it. */

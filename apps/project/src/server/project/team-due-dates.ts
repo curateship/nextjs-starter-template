@@ -135,7 +135,7 @@ async function loadDeadlines(visible: string[], first: string, last: string, dat
     .select({ id: projectMilestones.id, name: projectMilestones.name, dueDate: projectMilestones.dueDate, ...project })
     .from(projectMilestones)
     .innerJoin(projectProjects, eq(projectProjects.id, projectMilestones.projectId))
-    .where(and(shared, gte(projectMilestones.dueDate, first), lte(projectMilestones.dueDate, last), sql`not ${reached}`))
+    .where(and(shared, isNull(projectMilestones.deletedAt), gte(projectMilestones.dueDate, first), lte(projectMilestones.dueDate, last), sql`not ${reached}`))
   const projects = await database
     .select({ id: projectProjects.id, name: projectProjects.name, dueDate: projectProjects.dueDate, ...project })
     .from(projectProjects)

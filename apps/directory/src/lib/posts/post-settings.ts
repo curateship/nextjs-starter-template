@@ -1,6 +1,6 @@
 /**
- * How a site's posts look to readers, in Settings → Directory (task posts/01,
- * Parts 39, 49, 52, 53 and 62). Browser-safe: the settings card, the server
+ * How a site's posts look to readers, in the left ⋮ of Posts (task posts/01,
+ * Parts 39, 49, 52, 53 and 62). Browser-safe: the ⋮, the server
  * and the public pages all read these answers.
  */
 
@@ -12,7 +12,7 @@ export const POST_LOOK_LABELS: Record<PostLook, string> = {
   title: "Titles only",
 }
 
-/** The extras on a post's page, in the order the settings card lists them. */
+/** The extras on a post's page, in the order the ⋮ lists them. */
 export const POST_EXTRAS = [
   "places",
   "map",

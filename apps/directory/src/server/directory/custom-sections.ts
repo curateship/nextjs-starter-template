@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, sql, type SQLWrapper } from "drizzle-orm"
 
 import {
   cardRivals,
@@ -103,7 +103,7 @@ function answersOf(kind: CustomSectionKind) {
       return {
         table: siteEvents,
         values: siteEvents.customValues,
-        onSite: (workspaceId: string) => eq(siteEvents.workspaceId, workspaceId),
+        onSite: (workspaceId: string) => and(eq(siteEvents.workspaceId, workspaceId), isNull(siteEvents.seriesId)),
       }
     case "listing":
       return {
@@ -340,7 +340,13 @@ export async function reorderCustomSections(
   clearPublicDirectoryCache(workspaceId)
 }
 
-/** How many listings, events or jobs have filled anything in under this section. */
+/**
+ * True for a record with something filled in under this section. Blank answers
+ * are never stored, so the key being there is the question (`cleanCustomValues`).
+ */
+export const filledIn = (values: SQLWrapper, slug: string) => sql`jsonb_exists(${values}, ${slug})`
+
+/** How many listings, events or jobs have filled anything in under this section. A repeating event counts once, as its list shows it. */
 export async function customSectionUsage(
   workspaceId: string,
   slug: string,
@@ -354,9 +360,7 @@ export async function customSectionUsage(
     .where(
       and(
         answers.onSite(workspaceId),
-        // Blank answers are never stored, so the key being there *is* the
-        // question — see `cleanCustomValues`.
-        sql`jsonb_exists(${answers.values}, ${slug})`
+        filledIn(answers.values, slug)
       )
     )
   return row?.count ?? 0

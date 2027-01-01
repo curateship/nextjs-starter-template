@@ -432,12 +432,15 @@ save." Pomoder had built its admin settings as a page of its own,
   as tabs listed in `settings.tabs` in the app's `src/app/options.ts`. They show
   under App settings in the rail. The shell already offers this, so no shell
   edit is needed, and no app builds a separate settings page.
-- **An app with three-panel dashboards keeps its settings in their left ⋮**
-  (Tyler, 31 Dec 2026: "I want as little settings in settings as possible"). Each
-  old id goes in `settings.moved` with the address that now holds it, such as
-  `moved: { youtube: "/admin/projects?settings=youtube" }`, and
-  `/admin/settings/youtube` opens it, since notices and bookmarks hold the old
-  address. An id is in `tabs` or in `moved`, never both: the app refuses to start.
+- **A setting that is about one dashboard goes in that dashboard's left ⋮
+  instead** (Tyler, 31 Dec 2026: "I want as little settings in settings as
+  possible", then 1 Jan 2027: "Move settings in settings page into appropriate
+  3 dot dropdown settings"). `docs/shell/three-panel-pieces.md` says how. An app
+  whose Settings page moved there lists its old id in `settings.moved` in
+  `options.ts`, such as
+  `youtube: { to: "/admin/projects", search: { setting: "youtube" } }`, and the old
+  address opens the new place, since notices and bookmarks hold it. An id is in
+  `tabs` or in `moved`, never both: the app refuses to start.
 - **They auto-save like every other Settings tab**: no Save button, the header
   reports the save. `docs/shell/settings-saving.md` holds the timing, and the
   UI standard's Settings section holds the screen rules.

@@ -257,6 +257,7 @@ export function RequestsList<Row extends { id: string }>({
       sort={requests.sort}
       direction={requests.direction}
       onSort={(column) => requests.onSort(column as RequestSortColumn)}
+      usualSort={{ sort: "waited", direction: requests.answeredToo ? "desc" : "asc" }}
       bulk={ticked ? { actions: ticked } : null}
       pager={pager && total !== undefined ? { ...pager, total } : null}
     />

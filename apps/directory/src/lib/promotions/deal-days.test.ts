@@ -44,7 +44,10 @@ describe("the words for a deal's days", () => {
   it("say the admin's row", () => {
     expect(
       dealAdminDaysText({ startDate: "2026-10-03", endDate: "2026-10-12" })
-    ).toBe("Oct 3, 2026 to Oct 12, 2026")
+    ).toBe("Oct 3 to Oct 12, 2026")
+    expect(
+      dealAdminDaysText({ startDate: "2026-12-20", endDate: "2027-01-05" })
+    ).toBe("Dec 20, 2026 to Jan 5, 2027")
     expect(dealAdminDaysText({ startDate: "2026-10-03", endDate: null })).toBe(
       "From Oct 3, 2026"
     )

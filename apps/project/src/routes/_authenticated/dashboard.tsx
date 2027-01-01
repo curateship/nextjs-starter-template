@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { AdminDashboardScreen } from "@/components/project/admin-dashboard"
+import { ArrangedProject } from "@/components/project/arranged-project"
 import type { InboxPage } from "@/components/project/inbox-card"
 import { MyDashboardScreen, type MyDashboardSearch } from "@/components/project/my-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -61,7 +62,15 @@ function DashboardRoute() {
   if (admin) {
     // The admin's address has no check-in or check-out to open.
     const { checkin: _checkin, checkout: _checkout, ...adminSearch } = search
-    return <AdminDashboardScreen dashboard={admin} daily={daily} inbox={inbox} search={adminSearch} />
+    return (
+      <ArrangedProject>
+        <AdminDashboardScreen dashboard={admin} daily={daily} inbox={inbox} search={adminSearch} />
+      </ArrangedProject>
+    )
   }
-  return <MyDashboardScreen dashboard={dashboard} daily={daily} inbox={inbox} search={search} />
+  return (
+    <ArrangedProject>
+      <MyDashboardScreen dashboard={dashboard} daily={daily} inbox={inbox} search={search} />
+    </ArrangedProject>
+  )
 }

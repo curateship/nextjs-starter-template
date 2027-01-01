@@ -377,6 +377,7 @@ export function DashboardTablePagination({
           : `${firstRow ? `${firstRow.toLocaleString()}-${lastRow.toLocaleString()}` : "0"} of ${total.toLocaleString()}`
       }
       onPageSizeChange={onPageSizeChange}
+      onePage={!countsPending && totalPages === 1 && currentPage === 1}
       firstDisabled={countsPending || currentPage === 1}
       previousDisabled={countsPending || currentPage === 1}
       nextDisabled={countsPending || currentPage === totalPages || total === 0}
@@ -436,6 +437,7 @@ function DashboardTablePaginationFooter({
   pageSizeOptions,
   rangeText,
   onPageSizeChange,
+  onePage,
   firstDisabled,
   previousDisabled,
   nextDisabled,
@@ -449,6 +451,7 @@ function DashboardTablePaginationFooter({
   pageSizeOptions: number[]
   rangeText: string
   onPageSizeChange?: (pageSize: number) => void
+  onePage: boolean
   firstDisabled: boolean
   previousDisabled: boolean
   nextDisabled: boolean
@@ -496,36 +499,39 @@ function DashboardTablePaginationFooter({
         <span>{rangeText}</span>
       </div>
 
-      <div className="flex items-center gap-1">
-        <PageButton
-          label="Go to first page"
-          disabled={firstDisabled}
-          onClick={onFirst}
-        >
-          <ChevronsLeftIcon className="size-4" />
-        </PageButton>
-        <PageButton
-          label="Go to previous page"
-          disabled={previousDisabled}
-          onClick={onPrevious}
-        >
-          <ChevronLeftIcon className="size-4" />
-        </PageButton>
-        <PageButton
-          label="Go to next page"
-          disabled={nextDisabled}
-          onClick={onNext}
-        >
-          <ChevronRightIcon className="size-4" />
-        </PageButton>
-        <PageButton
-          label="Go to last page"
-          disabled={lastDisabled}
-          onClick={onLast}
-        >
-          <ChevronsRightIcon className="size-4" />
-        </PageButton>
-      </div>
+      {/* Only while there is somewhere to go (Tyler's polish pick, 1 Jan 2027). */}
+      {onePage ? null : (
+        <div className="flex items-center gap-1">
+          <PageButton
+            label="Go to first page"
+            disabled={firstDisabled}
+            onClick={onFirst}
+          >
+            <ChevronsLeftIcon className="size-4" />
+          </PageButton>
+          <PageButton
+            label="Go to previous page"
+            disabled={previousDisabled}
+            onClick={onPrevious}
+          >
+            <ChevronLeftIcon className="size-4" />
+          </PageButton>
+          <PageButton
+            label="Go to next page"
+            disabled={nextDisabled}
+            onClick={onNext}
+          >
+            <ChevronRightIcon className="size-4" />
+          </PageButton>
+          <PageButton
+            label="Go to last page"
+            disabled={lastDisabled}
+            onClick={onLast}
+          >
+            <ChevronsRightIcon className="size-4" />
+          </PageButton>
+        </div>
+      )}
     </div>
   )
 }

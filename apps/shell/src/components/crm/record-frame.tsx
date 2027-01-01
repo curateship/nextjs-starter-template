@@ -15,7 +15,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 /** What stands at the start of a record's header. */
-export type RecordAvatar = React.ReactNode | { picture: React.ReactNode }
+type RecordAvatar = React.ReactNode | { picture: React.ReactNode }
 
 const isPicture = (avatar: RecordAvatar): avatar is { picture: React.ReactNode } =>
   typeof avatar === "object" && avatar !== null && "picture" in avatar

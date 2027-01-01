@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, lt, sql } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, lt, sql } from "drizzle-orm"
 
 import { addDays, daysBetween, localNow, momentOf } from "@/lib/project/days"
 import { BIN_DAYS } from "@/lib/project/rules"
@@ -6,6 +6,7 @@ import { uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import type { ProjectDb } from "@/server/project/access"
 import { purgeTask } from "@/server/project/planning"
+import { purgeOldBinnedMilestones } from "@/server/project/milestones"
 import { purgeOldBinnedNotes } from "@/server/project/project-notes"
 import {
   projectMilestones,
@@ -159,19 +160,19 @@ export async function makeRepeatCopies(database: CustomShellDb = db, at = new Da
   }
 }
 
-/** The milestone, unless its date is already behind the copy's day (Tyler, 16 Oct 2026). */
+/** The milestone, unless it is in the Bin or its date is already behind the copy's day (Tyler, 16 Oct 2026). */
 async function milestoneStillAhead(tx: ProjectDb, milestoneId: string | null, day: string) {
   if (!milestoneId) return null
   const [milestone] = await tx
     .select({ dueDate: projectMilestones.dueDate })
     .from(projectMilestones)
-    .where(eq(projectMilestones.id, milestoneId))
+    .where(and(eq(projectMilestones.id, milestoneId), isNull(projectMilestones.deletedAt)))
   if (!milestone) return null
   return milestone.dueDate && milestone.dueDate < day ? null : milestoneId
 }
 
 /**
- * Deletes for good every task and note that has sat in a bin for more than
+ * Deletes for good every task, note and milestone that has sat in a bin for more than
  * 30 days, a task's files first. A task whose files storage won't remove
  * stays and is tried on the next pass.
  */
@@ -194,4 +195,5 @@ export async function emptyOldBins(
     }
   }
   await purgeOldBinnedNotes(cutoff, database)
+  await purgeOldBinnedMilestones(cutoff, database)
 }

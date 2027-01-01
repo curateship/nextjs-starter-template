@@ -17,10 +17,13 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
-import { ArchiveIcon, ArchiveRestoreIcon, ChevronDownIcon, ClockIcon, EllipsisIcon, GripVerticalIcon, PencilIcon, PlusIcon } from "lucide-react"
+import { ArchiveIcon, ArchiveRestoreIcon, ChevronDownIcon, ClockIcon, EllipsisVerticalIcon, GripVerticalIcon, PencilIcon, PlusIcon } from "lucide-react"
 
-import { PickRow } from "@/components/project/pick-rows"
+import { useSaveHours } from "@/components/project/my-settings"
 import { SaveLine } from "@/components/project/save-line"
+import { leaveOnEnter, SavedField, useSavedText, wholeNumber } from "@/components/project/settings-rows"
+import { ViewDropdown } from "@/components/shared/clicked-dropdown"
+import { DropdownView } from "@/components/shared/dropdown-view"
 import { ShellIconPicker } from "@/components/settings/shell-icon-picker"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -37,7 +40,6 @@ import {
   retireMyHabit,
   saveHabitOrder,
   saveMyHiddenSections,
-  saveMyHours,
   saveMySectionOrder,
   type DailyCard,
   type DailyHabit,
@@ -47,11 +49,12 @@ import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import {
   DAILY_LIMITS,
   DAILY_SECTION_LABEL,
+  DAILY_SETTINGS,
   DAY_PART_LABEL,
   DAY_PARTS,
-  hoursInOrder,
   WEEKDAY_SHORT,
   type DailySection,
+  type DailySetting,
   type DayHours,
   type DayPart,
 } from "@/lib/project/daily-card"
@@ -65,9 +68,39 @@ import { cn } from "@/lib/utils"
 
 const DASHBOARD_ROUTE_ID = "/_authenticated/dashboard"
 
+/**
+ * One of the Daily card's settings, in a dropdown from its block's ⋮ (Tyler,
+ * 1 Jan 2027: "Daily card settings should move to its own block dropdown").
+ * They were a toggle in My settings until then.
+ */
+export function DailySettingsDropdown({ shown, daily, onClose }: { shown: DailySetting; daily: DailyCard; onClose: () => void }) {
+  const close = () => {
+    // Leaving a field saves it, so closing first leaves the field being typed in.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    onClose()
+  }
+  return (
+    <ViewDropdown
+      label={DAILY_SETTINGS[shown]}
+      onClose={close}
+      view={({ back }) => (
+        <DropdownView
+          back={back}
+          title={DAILY_SETTINGS[shown]}
+          // Escape. A box that uses it itself, such as a new habit's name, keeps it.
+          onLeave={() => {
+            if (!document.activeElement?.closest("[data-own-escape]")) close()
+          }}
+        >
+          {shown === "habits" ? <DailyHabitsSetting daily={daily} /> : <DailySectionsSetting daily={daily} />}
+        </DropdownView>
+      )}
+    />
+  )
+}
+
 /** The Habits card's save sign, which every habit change reports to. */
 const HabitSave = React.createContext<(work: () => Promise<unknown>) => Promise<boolean>>(async () => false)
-const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
 
 function useReload() {
   const router = useRouter()
@@ -83,7 +116,7 @@ function useReload() {
  * (Tyler, 31 Oct 2026: "Add an eye icon to the sections ... for me to hide or
  * unhide a section"), also kept in the account.
  */
-export function DailySectionsSetting({ daily }: { daily: DailyCard }) {
+function DailySectionsSetting({ daily }: { daily: DailyCard }) {
   const reload = useReload()
   const [order, setOrder] = useSyncedDraft(daily.settings.sections)
   const [hidden, setHidden] = useSyncedDraft(daily.settings.hidden)
@@ -110,12 +143,9 @@ export function DailySectionsSetting({ daily }: { daily: DailyCard }) {
     else setHidden(before)
   }
   return (
-    // The grey group heading, as every list in these menus has (Tyler, 6 Nov 2026).
-    <section aria-label="Card layout" className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3">
-      <div className="flex items-center gap-2 px-0.5">
-        <h3 className="min-w-0 flex-1 text-sm font-medium text-muted-foreground">Card layout</h3>
-        <SaveLine state={state} className="empty:hidden" />
-      </div>
+    // No heading of its own: the dropdown it is in has its name.
+    <section aria-label="Card layout" className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <SaveLine state={state} className="justify-self-end empty:hidden" />
       <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void drop(event)}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           {/* Light grey, as every settings list is (Tyler, 6 Nov 2026: "The project app settings white bg needs to be change to light gray too"). */}
@@ -169,68 +199,6 @@ function SectionRow({ name, hidden, onToggle }: { name: DailySection; hidden: bo
   )
 }
 
-/**
- * When morning, afternoon and night start, each saved on leaving its box. The
- * employee's Your hours card and the site admin's Habits card both use it.
- */
-function useHours(hours: DayHours, track: (work: () => Promise<unknown>) => Promise<boolean>) {
-  const reload = useReload()
-  const [draft, setDraft] = useSyncedDraft(hours)
-  const [invalid, setInvalid] = React.useState<DayPart | null>(null)
-  async function commit(part: DayPart) {
-    if (draft[part] === hours[part]) return
-    if (!TIME.test(draft[part])) {
-      setInvalid(part)
-      showErrorToast("Pick a time like 09:00.")
-      return
-    }
-    if (!hoursInOrder(draft)) {
-      setInvalid(part)
-      showErrorToast("Morning has to start before afternoon, and afternoon before night.")
-      return
-    }
-    if (await track(() => saveMyHours(draft))) await reload()
-  }
-  return {
-    inputProps: (part: DayPart) => ({
-      type: "time",
-      value: draft[part],
-      "aria-invalid": invalid === part || undefined,
-      onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-        setDraft({ ...draft, [part]: event.target.value })
-        setInvalid(null)
-      },
-      onBlur: () => void commit(part),
-      onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === "Enter") event.currentTarget.blur()
-      },
-    }),
-  }
-}
-
-/**
- * An employee's own hours, a row in My settings → General: when their
- * morning, afternoon and night start. Three times, so the row opens a box.
- */
-export function DailyHoursRow({ hours }: { hours: DayHours }) {
-  const [state, track] = useSaveLine()
-  const { inputProps } = useHours(hours, track)
-  return (
-    <PickRow label="Your hours" value={DAY_PARTS.map((part) => clockLabel(hours[part])).join(" · ")}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">When your morning, afternoon and night start.</p>
-        <SaveLine state={state} className="empty:hidden" />
-      </div>
-      {DAY_PARTS.map((part) => (
-        <div key={part} className="grid gap-2">
-          <Label htmlFor={`daily-hours-${part}`}>{DAY_PART_LABEL[part]} starts</Label>
-          <Input id={`daily-hours-${part}`} {...inputProps(part)} />
-        </div>
-      ))}
-    </PickRow>
-  )
-}
-
 // --- Habits ---------------------------------------------------------------------
 
 /** Each part's habit ids in their order, as one string, so a new load replaces a drag's draft. */
@@ -247,20 +215,19 @@ function readOrderKey(key: string): Record<DayPart, string[]> {
 const PART_DROP = "part:"
 
 /**
- * Routine habits in My settings → Daily card (Tyler, 6 Nov 2026, from his
+ * Routine habits, from the Daily habits block's ⋮ (Tyler, 6 Nov 2026, from his
  * drawing): each part of the day with its starting hour on the right, its
  * habits in a bordered list, and "Add habit" as the list's last line. A habit
- * drags to a new place in its part or into another part; its ⋯ changes or
+ * drags to a new place in its part or into another part; its ⋮ changes or
  * retires it. Retired habits fold at the foot.
  */
-export function DailyHabitsSetting({ daily }: { daily: DailyCard }) {
+function DailyHabitsSetting({ daily }: { daily: DailyCard }) {
   const reload = useReload()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   const admin = daily.admin!
   const [adding, setAdding] = React.useState<DayPart | null>(null)
   const [editing, setEditing] = React.useState<string | null>(null)
   const [state, track] = useSaveLine()
-  const { inputProps } = useHours(daily.settings.hours, track)
   // The order shows at once on a drop and goes back if the save is refused.
   const [orderKey, setOrderKey] = useSyncedDraft(orderKeyOf(admin.habits))
   const order = readOrderKey(orderKey)
@@ -322,7 +289,7 @@ export function DailyHabitsSetting({ daily }: { daily: DailyCard }) {
   return (
     // No title or line of its own (Tyler, 6 Nov 2026: ""Routine habits / Drag habits to
     // reorder ..." remove this"): the parts' own headings say what it is.
-    <section aria-label="Routine habits" className="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 py-3">
+    <section aria-label="Routine habits" className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <SaveLine state={state} className="-mb-2 justify-self-end empty:hidden" />
       <HabitSave.Provider value={track}>
         {admin.habits.length === 0 && admin.retired.length === 0 ? (
@@ -347,7 +314,7 @@ export function DailyHabitsSetting({ daily }: { daily: DailyCard }) {
               <PartList
                 key={part}
                 part={part}
-                hours={inputProps(part)}
+                hours={daily.settings.hours}
                 habits={order[part].flatMap((id) => byId.get(id) ?? [])}
                 dragDisabled={busy}
                 editing={editing}
@@ -435,8 +402,8 @@ function PartList({
   onAdded,
 }: {
   part: DayPart
-  /** The box for when this part starts, the same hour as Your hours. */
-  hours: React.ComponentProps<typeof Input>
+  /** When each part starts, the same hours an employee's Your hours sets. */
+  hours: DayHours
   habits: DailyHabit[]
   dragDisabled: boolean
   editing: string | null
@@ -446,6 +413,8 @@ function PartList({
   onAdded: (habitId: string) => void
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `${PART_DROP}${part}` })
+  const { wrong, save } = useSaveHours(hours)
+  const { line, problem, box } = useSavedText({ saved: hours[part], wrong: wrong(part), onSave: save(part) })
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       {/* The grey group heading every list uses, and its hour right beside it (Tyler, 6 Nov
@@ -456,10 +425,18 @@ function PartList({
         <ClockIcon className="ml-1 size-3.5 shrink-0" aria-hidden />
         <Input
           aria-label={`${DAY_PART_LABEL[part]} starts`}
-          className="h-7 w-[5.5rem] rounded-md border-0 bg-transparent px-1 text-sm font-normal text-muted-foreground shadow-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-0 dark:bg-transparent [&::-webkit-calendar-picker-indicator]:hidden"
-          {...hours}
+          className="h-7 w-[5.5rem] rounded-md border-0 bg-transparent px-1 text-sm font-normal text-muted-foreground shadow-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-0 aria-invalid:text-destructive dark:bg-transparent [&::-webkit-calendar-picker-indicator]:hidden"
+          type="time"
+          {...box}
+          onKeyDown={leaveOnEnter}
         />
+        <SaveLine state={line} className="ml-auto" />
       </div>
+      {problem ? (
+        <p role="alert" className="px-0.5 text-sm text-destructive">
+          {problem}
+        </p>
+      ) : null}
       <SortableContext items={habits.map((habit) => habit.id)} strategy={verticalListSortingStrategy}>
         <ul
           ref={setNodeRef}
@@ -585,7 +562,7 @@ function HabitLine({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`${habit.name} options`} className="text-muted-foreground">
-              <EllipsisIcon className="size-4" />
+              <EllipsisVerticalIcon className="size-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -630,7 +607,6 @@ function NewHabit({ part, onAdded, onCancel }: { part: DayPart; onAdded: (habitI
     const trimmed = name.trim()
     if (!trimmed) {
       setInvalid(true)
-      showErrorToast("Name the habit.")
       return
     }
     setBusy(true)
@@ -645,8 +621,9 @@ function NewHabit({ part, onAdded, onCancel }: { part: DayPart; onAdded: (habitI
   }
 
   return (
-    // Escape here closes this box only, not My settings around it (`data-own-escape`).
-    <form data-own-escape="" className="flex items-center gap-2 px-3 py-2" onSubmit={(event) => void add(event)}>
+    // Escape here closes this box only, not the dropdown around it (`data-own-escape`).
+    <form data-own-escape="" className="grid gap-1 px-3 py-2" onSubmit={(event) => void add(event)}>
+      <div className="flex items-center gap-2">
       <Input
         aria-label={`New ${part} habit`}
         placeholder={`New ${part} habit`}
@@ -666,6 +643,12 @@ function NewHabit({ part, onAdded, onCancel }: { part: DayPart; onAdded: (habitI
       <Button type="submit" size="sm" disabled={busy}>
         Add
       </Button>
+      </div>
+      {invalid ? (
+        <p role="alert" className="text-sm text-destructive">
+          Name the habit.
+        </p>
+      ) : null}
     </form>
   )
 }
@@ -674,69 +657,38 @@ function NewHabit({ part, onAdded, onCancel }: { part: DayPart; onAdded: (habitI
  * A habit's name, part of the day, time, how many a day and which days. Each
  * saves itself like the rest of the window, so it has no Save or Cancel
  * (Tyler, 31 Oct 2026: "the save changes and then done makes no sense. its
- * not following modal standard"): a pick at once, the name and the count
- * when their box is left or Enter is pressed, the time when its box is left.
+ * not following modal standard"): a pick at once, and the name, the count and
+ * the time as every `SavedField` does.
  * Its icon is picked on its row; none picked is every day.
  */
 function HabitEditor({ habit }: { habit: DailyHabit }) {
   const reload = useReload()
   const track = React.useContext(HabitSave)
   const prefix = React.useId()
-  const [name, setName] = React.useState(habit.name)
-  const [nameInvalid, setNameInvalid] = React.useState(false)
   const [where, setWhere] = React.useState<DayPart>(habit.part)
-  const [target, setTarget] = React.useState(String(habit.target))
-  const [targetInvalid, setTargetInvalid] = React.useState(false)
   const [days, setDays] = React.useState<number[]>(habit.days)
-  const [atTime, setAtTime] = React.useState(habit.atTime ?? "")
   // What this form has sent so far, so a second change made before the first
   // comes back builds on it instead of putting the first back.
   const sent = React.useRef({ name: habit.name, part: habit.part, target: habit.target, days: habit.days, atTime: habit.atTime })
 
   /**
    * The habit with this change, saved; the change goes back if refused. The
-   * icon comes from the row, where it is picked.
+   * icon comes from the row, where it is picked. A pick says so on the
+   * Habits' own save sign, and a typed box beside its name.
    */
-  async function save(change: Partial<typeof sent.current>, undo: () => void) {
+  async function send(change: Partial<typeof sent.current>) {
     const before = sent.current
     sent.current = { ...before, ...change }
-    if (await track(() => changeHabit({ habitId: habit.id, icon: habit.icon, ...sent.current }))) {
-      await reload()
-      return
+    try {
+      await changeHabit({ habitId: habit.id, icon: habit.icon, ...sent.current })
+    } catch (error) {
+      sent.current = before
+      throw error
     }
-    sent.current = before
-    undo()
+    await reload()
   }
-
-  function saveName() {
-    const trimmed = name.trim()
-    if (trimmed === sent.current.name) return
-    if (!trimmed) {
-      setNameInvalid(true)
-      showErrorToast("Name the habit.")
-      return
-    }
-    void save({ name: trimmed }, () => setName(sent.current.name))
-  }
-
-  function saveTarget() {
-    const count = Number(target)
-    if (count === sent.current.target) return
-    if (!Number.isInteger(count) || count < 1 || count > DAILY_LIMITS.habitTarget) {
-      setTargetInvalid(true)
-      showErrorToast(`How many a day is a number from 1 to ${DAILY_LIMITS.habitTarget}.`)
-      return
-    }
-    void save({ target: count }, () => setTarget(String(sent.current.target)))
-  }
-
-  function saveTime() {
-    if ((atTime || null) === sent.current.atTime) return
-    if (atTime && !TIME.test(atTime)) {
-      showErrorToast("Pick a time like 09:00, or leave it empty.")
-      return
-    }
-    void save({ atTime: atTime || null }, () => setAtTime(sent.current.atTime ?? ""))
+  async function pick(change: Partial<typeof sent.current>, undo: () => void) {
+    if (!(await track(() => send(change)))) undo()
   }
 
   return (
@@ -746,21 +698,14 @@ function HabitEditor({ habit }: { habit: DailyHabit }) {
           ("move the days picker where it was"). Since 6 Nov 2026 it sits in My settings,
           too narrow for all three on one row, so the name has a row of its own. */}
       <div className="grid grid-cols-2 items-start gap-4">
-        <div className="col-span-2 grid gap-2">
-          <Label htmlFor={`${prefix}-name`}>Habit</Label>
-          <Input
+        <div className="col-span-2">
+          <SavedField
             id={`${prefix}-name`}
-            value={name}
+            label="Habit"
             maxLength={DAILY_LIMITS.habitName}
-            aria-invalid={nameInvalid || undefined}
-            onChange={(event) => {
-              setName(event.target.value)
-              setNameInvalid(false)
-            }}
-            onBlur={saveName}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") saveName()
-            }}
+            saved={habit.name}
+            wrong={(name) => (name ? null : "Name the habit.")}
+            onSave={(name) => send({ name })}
           />
         </div>
         <div className="grid gap-2">
@@ -770,7 +715,7 @@ function HabitEditor({ habit }: { habit: DailyHabit }) {
             onValueChange={(value) => {
               const next = value as DayPart
               setWhere(next)
-              void save({ part: next }, () => setWhere(sent.current.part))
+              void pick({ part: next }, () => setWhere(sent.current.part))
             }}
           >
             <SelectTrigger id={`${prefix}-part`}>
@@ -785,38 +730,26 @@ function HabitEditor({ habit }: { habit: DailyHabit }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${prefix}-time`}>At a time (optional)</Label>
-          <Input
-            id={`${prefix}-time`}
-            type="time"
-            value={atTime}
-            onChange={(event) => setAtTime(event.target.value)}
-            onBlur={saveTime}
-          />
-        </div>
+        <SavedField
+          id={`${prefix}-time`}
+          label="At a time (optional)"
+          type="time"
+          saved={habit.atTime ?? ""}
+          onSave={(time) => send({ atTime: time || null })}
+        />
       </div>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4">
-        <div className="grid gap-2">
-          <Label htmlFor={`${prefix}-target`}>How many a day</Label>
-          <Input
-            id={`${prefix}-target`}
-            type="number"
-            min={1}
-            max={DAILY_LIMITS.habitTarget}
-            className="w-24"
-            value={target}
-            aria-invalid={targetInvalid || undefined}
-            onChange={(event) => {
-              setTarget(event.target.value)
-              setTargetInvalid(false)
-            }}
-            onBlur={saveTarget}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") saveTarget()
-            }}
-          />
-        </div>
+        <SavedField
+          id={`${prefix}-target`}
+          label="How many a day"
+          type="number"
+          min={1}
+          max={DAILY_LIMITS.habitTarget}
+          className="w-24"
+          saved={String(habit.target)}
+          wrong={wholeNumber(DAILY_LIMITS.habitTarget)}
+          onSave={(count) => send({ target: Number(count) })}
+        />
         {/* A label like the others, not a legend, so it lines up with them
             (Tyler, 31 Oct 2026: "this is not aligned"). */}
         <div role="group" aria-labelledby={`${prefix}-days`} className="grid min-w-0 gap-2">
@@ -834,7 +767,7 @@ function HabitEditor({ habit }: { habit: DailyHabit }) {
                   onClick={() => {
                     const next = on ? days.filter((d) => d !== day) : [...days, day]
                     setDays(next)
-                    void save({ days: next }, () => setDays(sent.current.days))
+                    void pick({ days: next }, () => setDays(sent.current.days))
                   }}
                 >
                   {WEEKDAY_SHORT[day]}

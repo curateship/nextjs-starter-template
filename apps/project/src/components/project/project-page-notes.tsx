@@ -1,13 +1,17 @@
 import * as React from "react"
+import { useRouter } from "@tanstack/react-router"
 import type { Editor } from "@tiptap/core"
+import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 
 import { NoteEditor, NoteView } from "@/components/project/notes/note-editor"
-import { useNotesBoxSetup } from "@/components/project/notes/note-setup"
-import { saveAdminPage } from "@/lib/api/project/admin-dashboard"
+import type { BlockEditing } from "@/components/project/notes/note-block-drawings"
+import { useNotesBoxSetup, type NoteWhere } from "@/components/project/notes/note-setup"
+import { saveAdminPage, saveAdminPageLock } from "@/lib/api/project/admin-dashboard"
+import { saveMyPage, saveMyPageLock } from "@/lib/api/project/my-page"
 import { saveProject } from "@/lib/api/project/projects"
-import { saveTeamPage } from "@/lib/api/project/teams"
+import { saveTeamPage, saveTeamPageLock } from "@/lib/api/project/teams"
 import { getProjectErrorMessage } from "@/lib/project/errors"
-import { noteIsEmpty, type NoteNode } from "@/lib/project/note-blocks"
+import { noteIsEmpty, type NoteNode, type NoteRules } from "@/lib/project/note-blocks"
 import { notesForEditor, readTaskNotes, storedTaskNotes, taskNotesAreEmpty } from "@/lib/project/notes"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -75,6 +79,11 @@ function withoutEmptyEdges(body: NoteNode): NoteNode {
   return { ...body, content }
 }
 
+type PageWhere = Extract<NoteWhere, "project" | "projectPage" | "dashboard" | "team" | "me">
+
+/** Which page's own blocks are kept. */
+const rulesOf = (where: PageWhere): NoteRules => (where === "project" ? {} : { [where]: true })
+
 /** A pause in typing this long saves (UI standard, "Settings"). */
 const TYPING_SAVE_MS = 700
 
@@ -90,12 +99,24 @@ const TYPING_SAVE_MS = 700
  * Everyone else, and an archived project, reads it, and an empty page shows
  * nothing to them.
  */
-export function ProjectPageNotes({ projectId, notes, canWrite }: { projectId: string; notes: string; canWrite: boolean }) {
+export function ProjectPageNotes({
+  projectId,
+  notes,
+  locked,
+  canWrite,
+}: {
+  projectId: string
+  notes: string
+  /** Locked from the ⋮, it reads only, even for the site admin. */
+  locked: boolean
+  canWrite: boolean
+}) {
   const save = React.useCallback((next: NoteNode) => saveProject({ projectId, notes: next }), [projectId])
   return (
     <PageNoteEditor
       stored={notes}
-      canWrite={canWrite}
+      canWrite={canWrite && !locked}
+      unlock={canWrite && locked ? () => saveProject({ projectId, notesLocked: false }) : undefined}
       where="projectPage"
       placeholder="About this project. Type / for links, a checklist and more."
       onSave={save}
@@ -120,6 +141,7 @@ export function AdminPageNotes({ page, locked }: { page: string; locked: boolean
       stored={page}
       // Locked in My settings, it reads only, blocks and all (Tyler, 6 Nov 2026: "lock the notes option is missing").
       canWrite={!locked}
+      unlock={locked ? () => saveAdminPageLock(false) : undefined}
       where="dashboard"
       placeholder="Your page. Type / for projects, habits, links and more."
       onSave={saveAdminPage}
@@ -132,10 +154,31 @@ export function AdminPageNotes({ page, locked }: { page: string; locked: boolean
 }
 
 /**
+ * An employee's own page on My dashboard (Shell look, part 41), the same as the
+ * site admin's with an employee's blocks: their Daily card, check-in, My week,
+ * Time off and Inbox, drawn through `MyBlocksProvider`. Only they read or save
+ * it.
+ */
+export function MyPageNotes({ page, locked }: { page: string; locked: boolean }) {
+  return (
+    <PageNoteEditor
+      key={String(locked)}
+      stored={page}
+      canWrite={!locked}
+      unlock={locked ? () => saveMyPageLock(false) : undefined}
+      where="me"
+      placeholder="Your page. Type / for your week, links and more."
+      onSave={saveMyPage}
+      small
+    />
+  )
+}
+
+/**
  * A team's own page at the top of the Team dashboard's left panel, under its
  * cover (task "Team dashboard/admin-3-panel-design", Tyler, 7 Nov 2026). One
  * page that stays, with the "/" blocks a project's page has plus the team's
- * own: Check-ins, Workload, Attention, This week and Members, drawn from the
+ * own: Check-ins, Workload, This week and Members, drawn from the
  * dashboard through `TeamBlocksProvider`. Only the site admin writes it
  * ("Cover stays; you write", his pick); every member reads it, blocks and all.
  */
@@ -158,6 +201,7 @@ export function TeamPageNotes({
       key={String(locked)}
       stored={page}
       canWrite={canWrite && !locked}
+      unlock={canWrite && locked ? () => saveTeamPageLock(false, teamId) : undefined}
       where="team"
       placeholder="The team's page. Type / for check-ins, workload and more."
       onSave={save}
@@ -188,6 +232,48 @@ function lineAbove(event: React.MouseEvent<HTMLDivElement>) {
 }
 
 /**
+ * What a block on a locked page can still do for whoever may write there (Shell
+ * look, parts 28 and 65): Move up and Move down, which the server takes while
+ * the page stays locked, and Delete block, which asks, unlocks the page and
+ * saves it without the block. `shown` is the page as it is drawn, so a move
+ * swaps with the line or block seen beside it.
+ */
+function lockedEditing(
+  node: NoteNode,
+  whole: NoteNode,
+  shown: NoteNode,
+  save: (body: NoteNode) => Promise<void>,
+  unlock: () => Promise<unknown>,
+  say: (error: unknown) => void
+): BlockEditing {
+  const lines = shown.content ?? []
+  const withLines = (change: (content: NoteNode[]) => NoteNode[]) => ({ ...whole, content: change(whole.content ?? []) })
+  return {
+    editable: false,
+    remove: () => undefined,
+    moves: () =>
+      ([-1, 1] as const).flatMap((direction) => {
+        const other = lines[lines.indexOf(node) + direction]
+        if (!other) return []
+        return {
+          label: direction === -1 ? "Move up" : "Move down",
+          icon: direction === -1 ? <ArrowUpIcon className="size-4" /> : <ArrowDownIcon className="size-4" />,
+          onSelect: () =>
+            void save(withLines((content) => content.map((one) => (one === node ? other : one === other ? node : one)))),
+        }
+      }),
+    removeLocked: async () => {
+      try {
+        await unlock()
+      } catch (error) {
+        return say(error)
+      }
+      await save(withLines((content) => content.filter((one) => one !== node)))
+    },
+  }
+}
+
+/**
  * A page of the project's own, written in place with the "/" blocks a project
  * may hold: the project's page above, and each of its notes
  * (`project-notes-panel.tsx`). It saves 700ms after the last letter and when
@@ -203,6 +289,7 @@ export function PageNoteEditor({
   onSave,
   onSaved,
   saveNow,
+  unlock,
   startFocused = false,
   small = false,
   where = "project",
@@ -215,19 +302,22 @@ export function PageNoteEditor({
   onSaved?: (stored: string) => void
   /** Filled with a way to save at once what was just typed; it answers false when the save failed. */
   saveNow?: React.RefObject<(() => Promise<boolean>) | null>
+  /** Given on a locked page to whoever may unlock it, whose blocks then move and delete. */
+  unlock?: () => Promise<unknown>
   /** Puts the cursor in it as it opens, for a note just made. */
   startFocused?: boolean
   /** Writes at the panel's 14px instead of a page's 15px. */
   small?: boolean
   /**
    * A project's note, a project's own page, which keeps Milestones, the site
-   * admin's own page, which keeps the dashboard blocks, or a team's page,
-   * which keeps the team blocks.
+   * admin's own page, which keeps the dashboard blocks, a team's page, which
+   * keeps the team blocks, or an employee's own, which keeps theirs.
    */
-  where?: "project" | "projectPage" | "dashboard" | "team"
+  where?: PageWhere
 }) {
   const setup = useNotesBoxSetup(where)
-  const rules = { dashboard: where === "dashboard", team: where === "team", projectPage: where === "projectPage" }
+  const rules = rulesOf(where)
+  const router = useRouter()
   const [start] = React.useState(() => notesForEditor(readTaskNotes(stored, rules)))
   const saved = React.useRef(storedTaskNotes(start, rules))
   const draft = React.useRef<NoteNode | null>(null)
@@ -246,7 +336,7 @@ export function PageNoteEditor({
     const next = draft.current
     if (!next) return saving.current
     draft.current = null
-    const kept = storedTaskNotes(next, { dashboard: where === "dashboard", team: where === "team", projectPage: where === "projectPage" })
+    const kept = storedTaskNotes(next, rulesOf(where))
     if (kept === saved.current) return saving.current
     saved.current = kept
     saving.current = handlers.current.onSave(next).then(
@@ -286,10 +376,18 @@ export function PageNoteEditor({
   if (!canWrite) {
     const read = readTaskNotes(stored, rules)
     if (taskNotesAreEmpty(read)) return null
+    const whole = notesForEditor(read)
+    const shown = withoutEmptyEdges(whole)
+    const say = (error: unknown) => showErrorToast(getProjectErrorMessage(error))
+    const save = (body: NoteNode) => onSave(body).catch(say).then(() => router.invalidate())
     return (
       <div data-page-notes="">
         <style>{PAGE_BLOCK_STYLES}</style>
-        <NoteView setup={setup} body={withoutEmptyEdges(notesForEditor(read))} />
+        <NoteView
+          setup={setup}
+          body={shown}
+          editingOf={unlock ? (node) => lockedEditing(node, whole, shown, save, unlock, say) : undefined}
+        />
       </div>
     )
   }

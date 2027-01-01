@@ -12,6 +12,8 @@ import {
   findPerson,
   gapsOf,
   listPeople,
+  matchingPersonIds,
+  peopleFilterCounts,
   peopleStatusCounts,
   publishPerson,
   putPersonBack,
@@ -273,5 +275,20 @@ describe("copying and deleting", () => {
     expect(await deletePeople(world.beta, [id], world.database)).toEqual({ done: [], kept: [id] })
     expect(await deletePeople(world.alpha, [id], world.database)).toEqual({ done: [id], kept: [] })
     expect(await findPerson(world.alpha, id, world.database)).toBeNull()
+  })
+})
+
+describe("Select and Filter over every page", () => {
+  it("ticks this tab's people, and counts each role", async () => {
+    const places = [{ listingId: world.bistro.id }]
+    await addPerson(world, "Anna Lee", { roleIds: [world.chef], places })
+    await addPerson(world, "Ben Cho", { roleIds: [world.chef], places })
+    await addPerson(world, "Away Person", { site: world.beta })
+    await addPerson(world, "Draft Person", { status: "draft" })
+    const query = { tab: "published" as const }
+    const shown = (await listPeople(world.alpha, query, world.database)).people
+    expect((await matchingPersonIds(world.alpha, query, world.database)).sort()).toEqual(shown.map((person) => person.id).sort())
+    const counts = await peopleFilterCounts(world.alpha, query, world.database)
+    expect(counts.role[world.chef]).toBe((await listPeople(world.alpha, { ...query, roleId: world.chef }, world.database)).total)
   })
 })

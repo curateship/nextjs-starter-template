@@ -176,6 +176,19 @@ describe("Admin → Promotions", () => {
     expect(promotions.map((row) => row.id)).toEqual([busy.id, quiet.id])
   })
 
+  it("counts views over the days asked for, and sorts by them", async () => {
+    const DAY = 24 * 60 * 60 * 1000
+    const [recent, old] = [await createPromotion(siteId, userId, input(), database), await createPromotion(siteId, userId, input({ title: "Pasta night" }), database)]
+    await view(recent.id, "anna", new Date())
+    for (const person of ["anna", "ben"]) await view(old.id, person, new Date(Date.now() - 20 * DAY))
+    const shown = async (viewDays?: 7 | 30 | "all") =>
+      (await listPromotions(siteId, { sort: "views", viewDays }, database)).promotions.map((row) => [row.title, row.views])
+    const [first, second] = [(await listPromotions(siteId, { search: "pasta" }, database)).promotions[0]!.title, (await shown(7))[0]![0]]
+    expect(await shown()).toEqual([[first, 2], [second, 1]])
+    expect(await shown(7)).toEqual([[second, 1], [first, 0]])
+    expect(await shown(30)).toEqual([[first, 2], [second, 1]])
+  })
+
   it("never shows another site's numbers", async () => {
     const otherSite = (await insertWorkspace(database, { name: "Beta" })).id
     const otherListing = await createListing(

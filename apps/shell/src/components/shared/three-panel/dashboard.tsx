@@ -1,5 +1,5 @@
 import * as React from "react"
-import { getRouteApi, useRouter } from "@tanstack/react-router"
+import { getRouteApi, useNavigate, useRouter } from "@tanstack/react-router"
 
 import { useCrmFrame } from "@/components/crm/crm-frame"
 import { ListNoticeProvider } from "@/components/crm/crm-row"
@@ -195,6 +195,10 @@ export function useDashboard<Read extends DashboardRead, Search extends Record<s
  * - **Right:** the record open. The first row opens on arrival, and the
  *   dashboard goes back to where it was.
  *
+ * `?setting=` names one row of the ⋮'s Settings: the ⋮ opens at it, and closing
+ * it leaves the dashboard where it was. A dashboard takes only the names it has
+ * in its search reader, so an old one opens the dashboard as usual.
+ *
  * The frame stays while the row changes, so the left panel, its ⋮ and
  * anything typed there carry on across a switch. Every dashboard drawn here
  * shares one saved width for each side panel, unless it hands over `layoutKeys`.
@@ -281,6 +285,15 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
   const { openAt } = menu
   const manageWidgets = React.useCallback(() => openAt("widgets"), [openAt])
   const label = place?.rightLabel || recordLabel
+  const navigate = useNavigate()
+  const { setting } = dash.search
+  const asked =
+    typeof setting === "string"
+      ? {
+          setting,
+          onClosed: () => void navigate({ to: ".", search: ({ setting: _setting, ...rest }: Record<string, unknown>) => rest, replace: true }),
+        }
+      : null
   const dashboards: DashboardsBlockRows = {
     current,
     rows: [
@@ -362,6 +375,7 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
                   blocks={blocks}
                   readOnly={readOnly}
                   held={held}
+                  asked={asked}
                 />
               ),
             }}

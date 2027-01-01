@@ -1,57 +1,7 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
 
-import { ImageUpload } from "@/components/shared/image-upload"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { saveTeamPhoto, type TeamFigures, type TeamSummary } from "@/lib/api/project/teams"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { getProjectErrorMessage } from "@/lib/project/errors"
+import type { TeamFigures } from "@/lib/api/project/teams"
 import { cn } from "@/lib/utils"
-import { useTeamId } from "@/lib/project/team-scope"
-import { SKY_COVER } from "@/lib/notes/page-cover"
-
-/**
- * The team's cover in the Teams table's Team settings window, behind the
- * left panel's header on its dashboard. A picture the site admin uploaded to
- * the media library, changed or taken away here. The team has no avatar
- * (Tyler, 7 Nov 2026: "we need to remove avatar").
- */
-export function TeamPicturesCard({ team }: { team: Pick<TeamSummary, "photoUrl"> }) {
-  const teamId = useTeamId()
-  const router = useRouter()
-  const [run, busy] = useAsyncAction(getProjectErrorMessage)
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Cover photo</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {/* The drawn sky, picked on the team page's ⋮, is no picture here. */}
-        {team.photoUrl === SKY_COVER ? (
-          <p className="mb-2 text-sm text-muted-foreground">The cover is the sky now. A picture picked here takes its place.</p>
-        ) : null}
-        <ImageUpload
-          label="Cover photo"
-          showLabel={false}
-          value={team.photoUrl === SKY_COVER ? "" : (team.photoUrl ?? "")}
-          emptyLabel="Add a cover photo"
-          className="max-w-48"
-          disabled={busy}
-          onChange={(url) =>
-            void run(() => saveTeamPhoto(url, teamId)).then((ok) =>
-              ok ? router.invalidate() : undefined
-            )
-          }
-        />
-      </CardContent>
-    </Card>
-  )
-}
 
 function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`

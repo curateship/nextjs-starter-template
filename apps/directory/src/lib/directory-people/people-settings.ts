@@ -1,7 +1,7 @@
 import { readPersonCardStyle, type PersonCardStyle } from "@/lib/directory-people/person-fields"
 
 /**
- * How a site shows its people, in Settings → Directory → People (task
+ * How a site shows its people, in its dashboard's left ⋮ (task
  * people/01, Parts 20, 52, 54 and 56). Browser-safe: the settings card, the
  * server and the public pages read the same answers.
  */

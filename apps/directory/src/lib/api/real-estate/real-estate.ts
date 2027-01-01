@@ -2,8 +2,10 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { bulkIdsInput } from "@/lib/api/bulk-change-input"
+import { ALL_TAB, filledInput, oneTab, type OrAll } from "@/lib/directory/all-tab"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
+import { isValidDateString } from "@/lib/events/calendar-grid"
 import type { PropertyFeaturedState } from "@/lib/real-estate/real-estate-featured"
 import {
   DEALS,
@@ -39,6 +41,8 @@ import {
   endRealEstate,
   getRealEstateRecord,
   listRealEstate,
+  matchingRealEstateIds,
+  realEstateFilterCounts,
   reportedProperties,
   type ReportedProperty,
   markRealEstateEnded,
@@ -84,8 +88,9 @@ export type RealEstateListPage = {
 }
 
 export type RealEstateListInput = {
-  tab: RealEstateTab
+  tab: OrAll<RealEstateTab>
   kindId?: string
+  filled?: string
   deal?: Deal
   sort?: RealEstateSortColumn
   direction?: "asc" | "desc"
@@ -100,7 +105,8 @@ const loadListFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(
     z.object({
-      tab: z.enum(REAL_ESTATE_TABS),
+      tab: z.enum([...REAL_ESTATE_TABS, ALL_TAB]),
+      filled: filledInput,
       kindId: idInput.optional(),
       deal: z.enum(DEALS).optional(),
       sort: z.enum(REAL_ESTATE_SORT_COLUMNS).optional(),
@@ -115,11 +121,11 @@ const loadListFn = createServerFn({ method: "GET" })
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
-    const narrowed = { search: data.q, kindId: data.kindId, deal: data.deal }
+    const narrowed = { search: data.q, kindId: data.kindId, deal: data.deal, filled: data.filled }
     const [found, reports, tabCounts] = await Promise.all([
       listRealEstate(site, {
         ...narrowed,
-        tab: data.tab,
+        tab: oneTab(data.tab),
         viewDays: data.days,
         sort: data.sort,
         direction: data.direction,
@@ -136,6 +142,39 @@ const loadListFn = createServerFn({ method: "GET" })
 /** One page of one tab of the Properties list, with every tab's count. */
 export function loadRealEstateList(input: RealEstateListInput) {
   return loadListFn({ data: input })
+}
+
+const matchingInput = z.object({
+  tab: z.enum([...REAL_ESTATE_TABS, ALL_TAB]),
+  filled: filledInput,
+  kindId: idInput.optional(),
+  deal: z.enum(DEALS).optional(),
+  q: z.string().max(200).optional(),
+})
+type MatchingInput = z.input<typeof matchingInput>
+
+const matchingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data: { q, tab, ...data }, context }) =>
+    matchingRealEstateIds(await workspaceIdForRequest(context.user.id), { ...data, tab: oneTab(tab), search: q })
+  )
+
+/** Every property these find, over all the pages. */
+export function loadMatchingRealEstate(input: MatchingInput) {
+  return matchingFn({ data: input })
+}
+
+const filterCountsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(matchingInput)
+  .handler(async ({ data: { q, tab, ...data }, context }) =>
+    realEstateFilterCounts(await workspaceIdForRequest(context.user.id), { ...data, tab: oneTab(tab), search: q })
+  )
+
+/** How many properties on this tab each of Filter's choices would leave. */
+export function loadRealEstateFilterCounts(input: MatchingInput) {
+  return filterCountsFn({ data: input })
 }
 
 export type RealEstateForAdmin = RealEstateRecord & {
@@ -200,6 +239,7 @@ const createFn = createServerFn({ method: "POST" })
       deal: z.enum(DEALS),
       listingId: idInput.nullable(),
       listerName: z.string().max(REAL_ESTATE_LISTER_NAME_MAX).optional(),
+      kindId: idInput.nullable().optional(),
     })
   )
   .handler(async ({ data, context }) =>
@@ -210,7 +250,7 @@ const createFn = createServerFn({ method: "POST" })
   )
 
 /** A new draft: a title, for sale or for rent, and who listed it. */
-export function saveNewRealEstate(input: { title: string; deal: Deal; listingId: string | null; listerName?: string }) {
+export function saveNewRealEstate(input: { title: string; deal: Deal; listingId: string | null; listerName?: string; kindId?: string | null }) {
   return createFn({ data: input })
 }
 
@@ -220,6 +260,7 @@ const patchInput = z
     slug: z.string().max(160),
     listingId: idInput.nullable(),
     listerName: z.string().max(REAL_ESTATE_LISTER_NAME_MAX),
+    endsOn: z.string().refine(isValidDateString, "Pick a day from the calendar."),
   })
   .partial()
 

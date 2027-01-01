@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, ne, sql } from "drizzle-orm"
+import { and, count, eq, inArray, ne, or, sql } from "drizzle-orm"
 import type Stripe from "stripe"
 
 import { plural } from "@/lib/format/plural"
@@ -273,12 +273,17 @@ export type PostingPayment =
   /** Not one of this app's payments for a property, or not for one that can still go up. */
   | { outcome: "refused" }
 
-type PaidSession = Pick<Stripe.Checkout.Session, "id" | "metadata" | "payment_status" | "amount_total" | "currency">
+type PaidSession = Pick<Stripe.Checkout.Session, "id" | "created" | "metadata" | "payment_status" | "amount_total" | "currency">
 
 /**
  * A finished payment: puts the property up for its days, or adds another
  * stretch to one that was ending. Safe to call any number of times for one
  * payment, from the poster coming back and from Stripe's own message.
+ *
+ * More days are added to the end the poster was shown. If an admin has moved
+ * that day since, they are added to the day it has now, so nobody pays and
+ * gets nothing. Such a payment counts only while nothing was paid after its
+ * page was opened, which is what stops an old one being counted again.
  */
 export async function activatePostingSession(
   session: PaidSession,
@@ -303,11 +308,17 @@ export async function activatePostingSession(
   if (metadata.purpose === "keep") {
     const from = new Date(metadata.endsAt ?? "")
     if (Number.isNaN(from.getTime())) return { outcome: "refused" }
+    const asShown = sql`${siteRealEstate.endsAt} = ${from.toISOString()}::timestamptz`
+    const movedSince = and(
+      sql`${siteRealEstate.paidSessionId} is distinct from ${session.id}`,
+      sql`(${siteRealEstate.paidAt} is null or ${siteRealEstate.paidAt} < ${new Date(session.created * 1000).toISOString()}::timestamptz)`
+    )
     const [kept] = await database
       .update(siteRealEstate)
       .set({
         status: "active",
-        endsAt: new Date(from.getTime() + days),
+        // In seconds, since a day is an hour shorter or longer when the clocks change.
+        endsAt: sql`${siteRealEstate.endsAt} + make_interval(secs => ${days / 1000})`,
         endedAt: null,
         endReason: null,
         showAsEnded: false,
@@ -318,7 +329,7 @@ export async function activatePostingSession(
       .where(
         and(
           here,
-          sql`${siteRealEstate.endsAt} = ${from.toISOString()}::timestamptz`,
+          or(asShown, movedSince),
           sql`(${siteRealEstate.status} = 'active' or (${siteRealEstate.status} = 'ended' and ${siteRealEstate.endReason} = 'expired'))`
         )
       )

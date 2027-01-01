@@ -44,15 +44,15 @@ two kinds of people, both ordinary shell accounts signing in on the one
   which team every page showed, and an agent's browser check once left it on
   an empty team, so every project seemed gone.
 - **The Teams dashboard** (`/teams`, "Teams" in the site admin's left menu;
-  an employee's link stays "Team", their own team at `/team`) lists every
-  team by name: People, Projects (open, then archived), Check-in time and
-  zone, and Actions with a cog and a bin. New team sits in its header. A row
-  opens that team's own dashboard at `/teams/<id>`, whose ⋮ holds its
-  Members (see Team settings below). The cog opens the team's settings window, the same
-  one its dashboard opens, kept in the address (`/teams?settings=<id>`) so
-  each change made in it shows straight away. The site admin landing on `/team`
-  goes to `/teams`. A site admin's own space for their "Just me" list is never
-  listed here.
+  an employee's link stays "Team", their own team at `/team`) is the shell's
+  list since 1 Jan 2027: People, Projects (open, then archived), Check-in time
+  and zone, Checked in today, Stuck and Overdue. The table's ⋮ shows, hides and
+  moves columns. The search words, the sort and the page are in the address. A
+  row opens that team's own dashboard at `/teams/<id>`. Its right-click has
+  Settings and Delete. Settings opens the team's ⋮ rows over the table, Members
+  among them, kept in the address (`/teams?settings=<id>`). The site admin
+  landing on `/team` goes to `/teams`. A site admin's own space for their "Just
+  me" list is never listed here.
 - **Every team's morning on the Teams dashboard** (Tyler, 20 Oct 2026: three
   columns rather than a page of their own). "Checked in today" reads "5 of 6",
   counted the way the team's own calendar counts today; "Not yet" before the
@@ -73,7 +73,7 @@ two kinds of people, both ordinary shell accounts signing in on the one
   (`inTeam` in `src/server/project/access.ts`, `TeamScope` in
   `src/lib/project/team-scope.tsx`). Two tabs on two teams never mix.
   Employees have one team and send nothing.
-- **Deleting a team.** The bin asks "Delete Beta?" and the team goes for good
+- **Deleting a team.** Delete asks "Delete Beta?" and the team goes for good
   with everything left in it: archived projects and their tasks, "Just me"
   lists, check-ins, meetings, days off and saved views. It is refused while
   anyone is on the team or a shared project is still open: the window says "Sample team can't be deleted yet",
@@ -193,17 +193,16 @@ One link to paste in a message, instead of inviting people one by one.
 For when someone leaves or goes away, so their work isn't left with nobody.
 
 - **"Hand over all their tasks"** is in each person's page, and in the
-  remove-member window ("Hand over their tasks first"), for the site admin.
-  Pick who receives them. Closing the window with a person picked or a note
-  written asks first.
+  question before removing someone ("Hand over their tasks first"), for the site
+  admin. Pick who receives them. Clicking beside it with a person picked or a
+  note written asks first.
 - **Every task of theirs that isn't Done** goes to the receiver, who has to
   accept each one, as with any hand-over. Each writes its history line.
 - **One notice**, "Anna gave you 9 tasks", opens the receiver's My dashboard,
   rather than nine.
 - **Projects the receiver isn't on.** Those tasks are left with nobody
-  assigned ("Nobody (was Ben)") and listed in the window with the reason,
-  "isn't on the project" or "isn't on these projects". The window keeps the
-  person's name while it closes. The
+  assigned ("Nobody (was Ben)") and listed there with the reason,
+  "isn't on the project" or "isn't on these projects". The
   receiver is never added to a project (Tyler's choice, 10 Oct 2026).
 - **Left alone:** tasks in archived projects and "Just me" tasks.
 
@@ -224,9 +223,7 @@ shows at a time, under Tasks, Team and Task tabs.
   does, and carries on behind the open task's header on the right. It is
   picked in Team settings' Page group, Cover photo: the shell's tiles of
   None, Sky, the pictures the team has had and + (since 9 Nov 2026; saved
-  in `photo_url` and `cover_images`, migration 0173). The Teams table's
-  settings window keeps its one Cover photo picture, which says so while the
-  cover is the sky. There is no avatar and no "Created"
+  in `photo_url` and `cover_images`, migration 0173). There is no avatar and no "Created"
   line ("Dont show create data for the left panel. Remove team avatar").
   Under it is **the team's page**, one page of notes and "/" blocks that
   stays, which only the site admin writes ("Cover stays; you write", his
@@ -259,7 +256,7 @@ shows at a time, under Tasks, Team and Task tabs.
     grey heading per kind over its tasks as one-line rows, how long in the
     pill.
   The check-in schedule is set and read in Team settings.
-- **Middle: Tasks, Calendar and Activity tabs** (Tyler, 7 Nov 2026: "Middle
+- **Middle: Tasks, Needs you, Calendar and Activity tabs** (Tyler, 7 Nov 2026: "Middle
   panel should now show all the tasks from the team. So tasks, calender,
   activity"). The tab is remembered in this browser. The team's announcement
   is a thin bar under the header on every tab (below).
@@ -276,6 +273,9 @@ shows at a time, under Tasks, Team and Task tabs.
     corners, and under 672px the search is a magnifying glass. With Mass select on, a row
     dragged under another status, priority or due date takes it. Each
     person's views are kept under the team (`team-tasks:<team id>`).
+  - **Needs you** (site admin only, since 1 Jan 2027): this team's tasks that
+    need them, under the reasons, drawn as the Tasks table. See
+    [My dashboard](my-dashboard.md#the-needs-you-tab).
   - **Calendar:** the header has the view dropdown with a filter mark
     reading "Month" (Month or Week, and the Due dates switch), the megaphone
     while no announcement is up, and New meeting. Inside the tab, at its top,
@@ -283,7 +283,7 @@ shows at a time, under Tasks, Team and Task tabs.
     this … inside calender tab"), then a month, or a week, of the team's
     check-ins and meetings. Under it sit the picked day's **Meetings** (the
     whole row lights on hover and opens the meeting; "+ Add" opens New
-    meeting on that day, Join opens its video link, the cog changes it) and,
+    meeting on that day, Join opens its video link) and,
     with Due dates on, **Due this day**. The Month or Week choice is
     remembered in this browser. See [Meetings](meetings.md) and
     [History](history.md#past-days-on-the-team-dashboard).
@@ -292,8 +292,9 @@ shows at a time, under Tasks, Team and Task tabs.
   7 Nov 2026: "Right panel now shows task detail like project and my
   dashboard with blocks etc"). On arrival it shows the task last open on
   this team's dashboard, or the Tasks tab's first row. A task opened from the
-  calendar, Activity, a check-in or a block opens here too. It replaced the
-  task window this page had since 10 Oct 2026, and the day panel whose tabs
+  calendar, Activity, a check-in or a block opens here too, and so do a
+  meeting and a teammate opened from Members, since 1 Jan 2027. One thing
+  shows at a time. It replaced the task window this page had since 10 Oct 2026, and the day panel whose tabs
   are now blocks.
 
 ### Check-ins
@@ -357,13 +358,13 @@ Friday", pinned at the top of the Team dashboard's middle panel.
   importance, so the colour is never the only sign. The words stay their
   usual colour. One posted before 7 Nov 2026 reads as Info.
 - **The site admin posts it.** The megaphone in the Calendar tab's header
-  opens a window with one box, up to 500 characters, Importance (Info
+  opens a dropdown with one box, up to 500 characters, Importance (Info
   first), and Post announcement.
-  While one is up, "Post a new one" in its "..." menu opens the same window.
+  While one is up, "Post a new one" in its "..." menu opens the same one.
 - **Everyone else on the team gets "Maya posted an announcement"** in the
   bell, with the start of it under the heading. It opens the Team dashboard.
 - **One at a time.** A new one replaces the old one and rings the bell again.
-  Take down, in the "..." menu, removes it for everyone after a window asks
+  Take down, in the "..." menu, removes it for everyone after asking
   "Take the announcement down?".
 - **Each person can hide it for themselves** with the X. It stays hidden for
   them until the next one is posted, which shows again.
@@ -383,7 +384,7 @@ Friday", pinned at the top of the Team dashboard's middle panel.
   (`hidden_announcement_id`), in `drizzle/0109_project_chat_and_talking.sql`.
   Who has seen each one is `project_announcement_views`, one row per person
   per announcement, in `drizzle/0113_project_nine_features.sql`.
-  Rules in `src/server/project/announcements.ts`, the card and window in
+  Rules in `src/server/project/announcements.ts`, the bar and its dropdown in
   `src/components/project/team-announcement.tsx`.
 
 ### The cover
@@ -391,7 +392,7 @@ Friday", pinned at the top of the Team dashboard's middle panel.
 - **The cover** is the team's photo (`photo_url`), lying faintly behind the
   left panel's header and the top of the team's page, fading into the panel.
   With none there is no cover at all, and the header keeps its line.
-- **The site admin changes it in Team settings**, under General: Cover photo
+- **The site admin changes it in Team settings:** Cover photo
   opens the shared media library to upload or pick a picture (Tyler's
   choice, 11 Oct 2026), cropped wide, or takes it away.
 - **The server only takes a picture the person uploaded themselves**, so
@@ -428,7 +429,7 @@ Tyler chose what each counts on 11 Oct 2026.
 
 ### Trends
 
-"Trends, last 12 weeks", under the four figures, opens a window with two
+"Trends, last 12 weeks", under the four figures, opens a dropdown with two
 small bar charts, week by week, Monday to Sunday, this week so far on the
 right:
 
@@ -443,7 +444,7 @@ right:
   30"). A week with no work days reads "No work days". A screen reader gets
   the same numbers as a table.
 - **Where it lives:** `loadTeamTrends` in `src/server/project/team-figures.ts`,
-  the window `src/components/project/team-trends-dialog.tsx`, drawn with the
+  `src/components/project/team-trends.tsx`, drawn with the
   shell's shared chart card and chart parts.
 
 ### Check-in notes on the Check-ins block
@@ -498,53 +499,42 @@ So a blocker gets help where it was written, not in a side chat.
 Team settings are the ⋮ at the right of the Team dashboard's left panel
 header, the tabbed ⋮ of grouped rows the project page and My settings use
 (Tyler, 7 Nov 2026: "the teams settings is not following the skill"). Only
-the site admin sees it: Team settings are theirs alone. It opens on General
-every time, and every field saves itself: a pick at once, a typed value when
-it is left. A refused save says why. It is 24rem wide, the width its four
-tab names need (measured 23 Dec 2026: at 22.7rem "Joining" was cut off).
+the site admin sees it: Team settings are theirs alone. Since 1 Jan 2027 it has
+two tabs, Settings and Members, in the shell's look (see
+[The left ⋮ menus](settings-menus.md)). It had four before.
 
-- **General:** Team (Name, Cover photo), then Schedule (Time zone, opening
-  straight onto the zones with a search box; Check-in time; Work days, each
-  a tick, at least one), then **Lock blocks** in the tab's footer (below).
-- **Members:** everyone on the team, with Invite people, Resend and Remove
-  (see Members, in Team settings below).
-- **Check-ins:** Check-in box names: one row per box everyone fills in at
-  their morning check-in, named by its usual word (Yesterday, Today,
-  Blocker) with the team's own word on the right, or "Not renamed" (Tyler,
-  7 Nov 2026, of rows that read "Box 1": "wht are these for?"). A row opens
-  a box to type the new word, such as "Wins" or "Focus"; empty keeps the
-  usual word, and the last still marks someone Blocked (see
-  [The morning check-in](morning-check-in.md#the-teams-own-words-for-the-boxes)).
-  Then Holidays: each a row with its day, name and bin, and "+ Add holiday"
-  as the last line, which opens a day and a name (see
-  [Team holidays](morning-check-in.md#team-holidays)).
-- **Joining:** Starter tasks, up to 10 titles each new member gets as "Just
-  me" tasks, each with its ×, and "+ Add starter task" as the last line. The
-  site admin sees whether they're done in each person's Just me list on
-  Projects. Then the Join link (below).
-- **Lock blocks** makes the team's page read only, blocks and all, even
-  for the site admin, until **Unlock blocks** (Tyler, 7 Nov 2026: "the
-  lock blocks button is missing"), the shell's `LockRow` in the General
-  tab's footer, as on My dashboard. The menu is 20.4rem wide, as the shell's
-  left panel ⋮ is. The server refuses a save while it is locked
-  (`project_teams.notes_locked`, `drizzle/0159_project_team_page_lock.sql`).
-- **The Teams dashboard's cog** still opens the same settings as a window,
-  as the Projects table does for a project, kept in the address
-  (`/teams?settings=<id>`). It ends with Done, and the top of the window says
-  Saving…, then Saved or Not saved (see
-  [Fields that save themselves](fields-that-save-themselves.md)).
-- Tyler first asked for these in Settings → App settings, then chose a
-  window (16 Oct 2026), then the ⋮ (7 Nov 2026). The Tags card went with tags
-  on 6 Nov 2026.
+- **Settings:** Name, Cover photo, Time zone, Check-in time and Work days (at
+  least one), then four toggles, then **Lock blocks** at the foot.
+  - **Check-in box names:** one row per box everyone fills in at their morning
+    check-in, named by its usual word (Yesterday, Today, Blocker) with the
+    team's own word on the right, or "Not renamed" (Tyler, 7 Nov 2026, of rows
+    that read "Box 1": "wht are these for?"). Empty keeps the usual word, and
+    the last still marks someone Blocked (see
+    [The morning check-in](morning-check-in.md#the-teams-own-words-for-the-boxes)).
+  - **Holidays:** each a row with its day, name and ×, and Add holiday as the
+    last line (see [Team holidays](morning-check-in.md#team-holidays)).
+  - **Starter tasks:** up to 10 titles each new member gets as "Just me" tasks.
+    The site admin sees whether they're done in each person's Just me list on
+    Projects.
+  - **Join link** (below).
+- **Members:** everyone on the team, with Invite people at the foot (see
+  Members, in Team settings below).
+- **Lock blocks** makes the team's page read only, even for the site admin,
+  until **Unlock blocks** (Tyler, 7 Nov 2026: "the lock blocks button is
+  missing"). Blocks still move while it is locked. The server refuses any other
+  change (`project_teams.notes_locked`,
+  `drizzle/0159_project_team_page_lock.sql`).
+- Tyler first asked for these in Settings → App settings, then chose a window
+  (16 Oct 2026), then the ⋮ (7 Nov 2026). The Tags card went with tags on 6 Nov
+  2026.
 
 ### A teammate's page
 
-Clicking anyone on the Team dashboard's member list, their name in Team
-settings' Members tab, or the name or photo on their chat message opens their page as
-a window. Tyler asked for the chat on 13 Oct 2026. In a chat inside a task's
-window (opened from the Team dashboard) the name stays plain, since a window
-never opens on top of another. It answers "what's Ben on this
-week?" in one click.
+Clicking anyone in the Team dashboard's Members block opens their page in the
+right panel, since 1 Jan 2027. Their name in Team settings' Members tab, or the
+name or photo on a chat message, opens the same page in a dropdown, because
+there may be no right panel there. It was a window before. It answers "what's
+Ben on this week?" in one click.
 
 - **Open tasks:** theirs that aren't Done, soonest due first and undated
   last, each with its project, due date and status. Only shared projects I
@@ -553,7 +543,7 @@ week?" in one click.
 - **Time off** that hasn't ended yet. The site admin can add and remove it
   here; everyone else reads the dates.
 - **Job title.** The site admin changes it here. "Hand over all their tasks"
-  closes the window and opens the hand-over (see
+  is at the foot (see
   [Handing over all of someone's tasks](#handing-over-all-of-someones-tasks)).
 - **Never a way for teammates to watch someone** (Tyler, 13 Oct 2026). To a
   teammate it shows only what the app already shows elsewhere.
@@ -566,8 +556,7 @@ week?" in one click.
 - **Where it lives:** `loadTeammate` and `loadTeamMember` in
   `src/server/project/teammate.ts`, the chat's way in through
   `src/components/project/person-pages.tsx`,
-  and the window in `src/components/project/member-dialog.tsx`, which used
-  to hold only the role.
+  and the page in `src/components/project/person-record.tsx`.
 
 ### Members, in Team settings
 
@@ -579,7 +568,7 @@ table, search, tick boxes and removing several people at once went with it,
 and both addresses now say the page does not exist.
 
 - **Where it is:** the Members tab of Team settings (the ⋮ beside the team's
-  name), second after General. Only the site admin sees Team settings, so
+  name). Only the site admin sees Team settings, so
   only the site admin sees the tab. An employee sees who is on the team in
   the Members block.
 - **Everyone on the team**, one row each, drawn as Project settings' Members
@@ -593,18 +582,18 @@ and both addresses now say the page does not exist.
   first" in the question. One person at a time.
 - **Invite people** sits under the list, and shows with nobody on the team
   too, under "Nobody on the team yet."
-- **A window opened from the tab leaves the menu on Members** when it shuts,
-  so several people can be removed one after another.
+- **What opens from the tab leaves the menu on Members** when it shuts, so
+  several people can be removed one after another.
 - **`?settings=members` on a team's dashboard** opens Team settings at
   Members. The "joined the team through the link" notice uses it, and so
-  does "Remove its 3 people in Members" in the window that says a team can't
-  be deleted yet. Shutting the menu takes it off the address. While it is
+  does "Remove its 3 people in Members" in the message that says a team
+  can't be deleted yet. Shutting the menu takes it off the address. While it is
   on the address, the task the dashboard opens on arrival doesn't take the
   keyboard, because a menu that loses the keyboard shuts. Below 1280px wide,
   where one panel shows at a time, the dashboard opens on the team's panel
   so the menu is in view. For an employee, who has no Team settings, the
   word does nothing.
-- **Where it lives:** `src/components/project/team-members-list.tsx`, drawn
+- **Where it lives:** `src/components/project/team-members.tsx`, drawn
   by `team-menu.tsx`; the address word in `src/lib/project/team-route.ts`.
 
 ## Where it lives
@@ -636,9 +625,8 @@ and both addresses now say the page does not exist.
 - **Who may do what:** `src/server/project/access.ts` (`findMembership`,
   `requireSiteAdmin`, `requireProjectSettings`).
 - **Screens:** `src/components/project/team-dashboard.tsx`,
-  `src/components/project/team-settings-dialog.tsx` with the check-in cards
-  in `team-checkin-settings.tsx`,
-  `src/components/project/team-members-list.tsx`,
+  `src/components/project/team-settings.tsx`,
+  `src/components/project/team-members.tsx`,
   `src/components/project/team-start.tsx`,
   `src/components/project/teams-dashboard.tsx` and the join page
   `src/routes/join.$token.tsx`.

@@ -2,6 +2,7 @@ import * as React from "react"
 import { AwardIcon, EyeIcon, EyeOffIcon } from "lucide-react"
 
 import { EmptyRecord } from "@/components/crm/record-frame"
+import { DayTimeBox } from "@/components/directory/day-time-row"
 import { NewAwardDropdown } from "@/components/directory/listings-dashboard/new-award-dropdown"
 import {
   type ActionAward,
@@ -14,10 +15,10 @@ import {
 import type { SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { deleteBulk } from "@/components/directory/record-bulk"
 import { ActionQuestion } from "@/components/shared/action-question"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { oneName } from "@/components/shared/rename-box"
 import { StatusLabel } from "@/components/shared/status-label"
+import { FormCell } from "@/components/shared/table-cells"
 import { makeRecordCache, NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { ListTabs } from "@/components/shared/three-panel/list-tabs"
 import {
@@ -34,18 +35,20 @@ import {
   type AwardSummary,
   changeAwardsStatus,
   getAwardErrorMessage,
+  loadAwardFilterCounts,
   loadAwardForEdit,
   loadAwardOpeningEmails,
+  loadMatchingAwards,
   removeAwards,
   saveAward,
   saveNewAward,
 } from "@/lib/api/directory/awards"
 import type { Category } from "@/lib/api/directory/categories"
-import { AWARD_SORT_COLUMNS, type AwardSortColumn, awardSortDirection, MAX_AWARD_TITLE } from "@/lib/directory/awards"
+import { AWARD_SORT_COLUMNS, type AwardSortColumn, awardSortDirection, type AwardStatus, awardWhenProblem, MAX_AWARD_TITLE } from "@/lib/directory/awards"
 import { copyName } from "@/lib/directory/copy-name"
 import { type ListingsSearch, statusIn } from "@/lib/directory/listings-dashboard-search"
-import { shortDayWithYear } from "@/lib/events/event-time"
-import { formatDate } from "@/lib/format/format-time"
+import { formatDate, formatUtcDate } from "@/lib/format/format-time"
+import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 const NOUN = { one: "award", many: "awards" }
@@ -101,6 +104,7 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
     describeError: getAwardErrorMessage,
   })
   const { ticked, these } = list
+  const found = { search: search.q, status }
   const narrowed = Boolean(q.trim() || status)
   // An award keeps its questions' ballots, and those change under Listings and Categories.
   React.useEffect(() => () => awardCache.forget(), [])
@@ -159,18 +163,20 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
       rows={rows}
       tabs={<ListTabs value="votes" />}
       search={{ value: q, label: "Search awards by name or address" }}
-      filter={
-        <FilterPopover contentClassName="w-60" count={status ? 1 : 0} onClear={() => setListSearch(NO_FILTERS)} save={null}>
-          <FilterChoice
-            id="awards-status"
-            label="Status"
-            value={status}
-            all="All statuses"
-            options={AWARD_STATUS_OPTIONS}
-            onPick={(next) => setListSearch({ status: next, page: undefined })}
-          />
-        </FilterPopover>
-      }
+      filters={{
+        filters: [
+          {
+            id: "status",
+            label: "Status",
+            all: "All statuses",
+            value: status,
+            options: AWARD_STATUS_OPTIONS,
+            onPick: (next) => setListSearch({ status: next as AwardStatus | undefined, page: undefined }),
+          },
+        ],
+        onClear: () => setListSearch(NO_FILTERS),
+        counts: () => loadAwardFilterCounts(found),
+      }}
       primary={
         <NewAwardDropdown
           onCreated={async (id) => {
@@ -182,26 +188,72 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
       main={{
         key: "title",
         label: "Award",
-        cell: (award) => ({ name: award.title, narrow: awardStatusWord(award), line: `/awards/${award.slug}` }),
+        cell: (award) => ({
+          name: award.title,
+          line: `${award.resultsAt ? "Closed" : "Closes"} ${formatUtcDate(award.closesDate)}`,
+          lineFor: "closes",
+        }),
       }}
       columns={[
         {
           key: "status",
           label: "Status",
-          className: "hidden md:hidden @lg:table-cell",
-          cell: (award) => <StatusLabel tone={awardTone(award)}>{awardStatusWord(award)}</StatusLabel>,
+          width: 130,
+          narrow: true,
+          change: (award) => ({
+            label: `Status of ${award.title}`,
+            value: award.status,
+            options: AWARD_STATUS_OPTIONS,
+            ask: (next) =>
+              next === "published"
+                ? { title: `Publish ${award.title}?`, description: <WhoIsEmailed id={award.id} />, confirmLabel: "Publish" }
+                : award.stage === "open"
+                  ? { title: `Unpublish ${award.title}?`, description: UNPUBLISH_OPEN, confirmLabel: "Unpublish", destructive: true }
+                  : null,
+            onPick: (next) => work.saves(award.id, () => changeOne(changeAwardsStatus([award.id], next as AwardStatus))),
+            children: (shown) => {
+              const now = { ...award, status: shown as AwardStatus }
+              return <StatusLabel tone={awardTone(now)}>{awardStatusWord(now)}</StatusLabel>
+            },
+          }),
         },
         {
           key: "questions",
           label: "Questions",
           sortable: false,
-          className: "hidden md:hidden @xl:table-cell",
+          width: 110,
           cellClassName: "tabular-nums",
           cell: (award) => award.questions,
         },
-        { key: "opens", label: "Opens", className: "hidden md:hidden @lg:table-cell", cell: (award) => shortDayWithYear(award.opensDate, data.today) },
-        { key: "updated", label: "Updated", className: "hidden md:hidden @3xl:table-cell", cell: (award) => formatDate(award.updatedAt) },
+        {
+          key: "opens",
+          label: "Opens",
+          width: 130,
+          cell: (award) =>
+            hasStarted(award) ? (
+              formatUtcDate(award.opensDate)
+            ) : (
+              <AwardDayCell award={award} end="opens" onSave={(job) => work.saves(award.id, job)} />
+            ),
+          why: (award) => (hasStarted(award) ? "Voting has started, so the opening time is fixed." : null),
+        },
+        {
+          key: "closes",
+          label: "Closes",
+          width: 130,
+          sortable: false,
+          startsHidden: true,
+          cell: (award) =>
+            award.resultsAt ? (
+              formatUtcDate(award.closesDate)
+            ) : (
+              <AwardDayCell award={award} end="closes" onSave={(job) => work.saves(award.id, job)} />
+            ),
+          why: (award) => (award.resultsAt ? "The results are in, so the time it closed stays as it is." : null),
+        },
+        { key: "updated", label: "Updated", width: 120, cell: (award) => formatDate(award.updatedAt) },
       ]}
+      rename={(award) => oneName(award.title, MAX_AWARD_TITLE, (title) => work.saves(award.id, () => saveAward({ id: award.id, title })))}
       sort={sort}
       direction={direction}
       onSort={toggleSort}
@@ -215,7 +267,7 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
             title: `Publish ${these}?`,
             description: whoIsEmailed(ticked),
             confirmLabel: `Publish ${these}`,
-            job: () => list.changeMany(ticked, () => changeAwardsStatus(ticked, "published")),
+            job: () => list.changeMany(ticked, (ids) => changeAwardsStatus(ids, "published")),
           }),
           list.ask({
             tick: "unpublish",
@@ -225,7 +277,7 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
             description:
               "Each goes back to a draft, and its page stops opening. Where voting is open, vote links people have not opened yet stop working. Votes already counted stay.",
             confirmLabel: `Unpublish ${these}`,
-            job: () => list.changeMany(ticked, () => changeAwardsStatus(ticked, "draft")),
+            job: () => list.changeMany(ticked, (ids) => changeAwardsStatus(ids, "draft")),
           }),
           deleteBulk(
             list,
@@ -233,6 +285,7 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
             () => removeAwards(ticked)
           ),
         ],
+        matching: () => loadMatchingAwards(found),
       }}
       empty={
         narrowed ? (
@@ -279,4 +332,58 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
       ),
     },
   })
+}
+
+/** Once voting has opened on a published award, the day it opened is fixed. */
+const hasStarted = (award: AwardSummary) => award.status === "published" && award.stage !== "upcoming"
+
+/** What publishing one award does, with the count of who hears about it, read as the question opens. */
+function WhoIsEmailed({ id }: { id: string }) {
+  const read = useLoad(() => loadAwardOpeningEmails([id]), getAwardErrorMessage, { keys: [id] })
+  const owners = read.data
+  const emailed =
+    owners === undefined || owners === null
+      ? read.error
+        ? "The owners of its listings can be emailed when voting opens."
+        : "Counting who is emailed…"
+      : !owners
+        ? "No owner is emailed about it."
+        : `${owners === 1 ? "1 owner gets" : `${owners.toLocaleString("en-US")} owners get`} an email when voting opens, or in the next minute if it is already open.`
+  return <>Visitors can see it at once. {emailed}</>
+}
+
+/** The day and time voting opens or closes. One that would end voting now is refused, with how to do that. */
+function AwardDayCell({
+  award,
+  end,
+  onSave,
+}: {
+  award: AwardSummary
+  end: "opens" | "closes"
+  onSave: (job: () => Promise<unknown>) => Promise<unknown>
+}) {
+  const label = end === "opens" ? "Opens" : "Closes"
+  const patch = ({ date, time }: { date: string; time: string }) =>
+    end === "opens" ? { opensDate: date, opensTime: time } : { closesDate: date, closesTime: time }
+  return (
+    <FormCell
+      label={`${label} of ${award.title}`}
+      value={end === "opens" ? { date: award.opensDate, time: award.opensTime } : { date: award.closesDate, time: award.closesTime }}
+      problem={(draft) => awardWhenProblem({ ...award, ...patch(draft) })}
+      onSave={(draft) => onSave(() => saveAward({ id: award.id, ...patch(draft) }))}
+      box={({ date, time }, update) => (
+        <DayTimeBox
+          id="award-cell"
+          label={label}
+          date={date}
+          time={time}
+          problem={awardWhenProblem({ ...award, ...patch({ date, time }) }) ?? undefined}
+          onDate={(next) => update({ date: next })}
+          onTime={(next) => update({ time: next })}
+        />
+      )}
+    >
+      {({ date }) => formatUtcDate(date)}
+    </FormCell>
+  )
 }

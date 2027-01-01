@@ -1,82 +1,64 @@
 import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
-import { CopyIcon, FlagIcon, ListChecksIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import { CalendarIcon, FlagIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
-import { Chip, CrmTable, CrmTableRow, Dot, MainCell } from "@/components/crm/crm-table"
-import { PickDayRow, PickGroup, PickRow } from "@/components/project/pick-rows"
-import { PointAnchor } from "@/components/project/project-notes-panel"
-import { SideRecord, SideRecordMenu } from "@/components/project/side-record"
-import { TaskSelectButton } from "@/components/project/task-header-controls"
-import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { PanelCard, PanelCardFooter } from "@/components/shared/panel-card"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { focusRingInset } from "@/lib/layout/focus-ring"
-import { CardDropdownTitle } from "@/components/project/card-dropdown"
-import { DueDayPicker } from "@/components/project/due-day-picker"
-import { SaveLine } from "@/components/project/save-line"
-import { TaskSearchBox } from "@/components/project/task-header-controls"
+import { Chip, Dot } from "@/components/crm/crm-table"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { useBlankSpaceMenu } from "@/components/project/blank-space-menu"
+import { DayChoices } from "@/components/project/due-day-picker"
+import { NewMilestone, NewMilestoneAt } from "@/components/project/new-milestone"
+import { DayLine } from "@/components/project/record-lines"
+import { RenameArea, RowNameField } from "@/components/project/rename-area"
 import { StatusDot } from "@/components/project/task-bits"
-import { StatusCellMenu } from "@/components/project/task-cell-menus"
-import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { DayCellMenu, StatusCellMenu } from "@/components/project/task-cell-menus"
+import { FilterRow } from "@/components/project/task-filter-popover"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import { FilterPopover } from "@/components/shared/filter-popover"
+import { PanelCard, PanelCardFooter } from "@/components/shared/panel-card"
+import { PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { NoneCell } from "@/components/shared/table-cells"
+import { NO_MATCH_LINE, NoMatches, PrefetchMark } from "@/components/shared/three-panel/list-parts"
+import { duplicateAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { type ListColumn, RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Meter } from "@/components/ui/meter"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { TableCell, type TableSortDirection } from "@/components/ui/table"
-import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { addMilestone, removeMilestone, saveMilestone, saveTaskMilestone, type Milestone } from "@/lib/api/project/projects"
-import { createProjectTask } from "@/lib/api/project/tasks"
-import type { TaskCard } from "@/lib/api/project/tasks"
+import { createProjectTask, type TaskCard } from "@/lib/api/project/tasks"
+import { changeOneAtATime } from "@/lib/bulk-change"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
+import { focusRingInset } from "@/lib/layout/focus-ring"
+import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 import { todayKey } from "@/lib/project/dates"
 import { dayLabel } from "@/lib/project/days"
 import { getProjectErrorMessage } from "@/lib/project/errors"
-import { milestoneOverdue } from "@/lib/project/milestones"
-import { LIMITS, TASK_STATUS_LABEL } from "@/lib/project/rules"
+import { MILESTONE_STANDING_LABEL, MILESTONE_STANDINGS, type MilestoneStanding, milestoneStanding } from "@/lib/project/milestones"
+import { projectOpenMilestoneKey } from "@/lib/project/panel-keys"
+import type { SectionFrame, SectionSearch } from "@/lib/project/project-sections"
+import { BIN_DAYS, LIMITS, TASK_STATUS_LABEL } from "@/lib/project/rules"
 import { byPosition } from "@/lib/project/task-order"
-import { TASK_HEADER_BUTTONS } from "@/lib/project/task-header-look"
-import { useSaveLine } from "@/lib/project/use-save-line"
+import { useKeptRow } from "@/lib/project/use-kept-row"
+import { useListPage } from "@/lib/project/use-list-page"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-/**
- * A project's milestones, the Milestones dashboard on its page (Tyler, 16 Nov
- * 2026: "remove the notes and milestone block and instead create a dashboards
- * for it"): the list in the middle, soonest first, and the open milestone on
- * the right with its name and date, its tasks, and Delete. They were a block
- * on the project's page from 9 Nov 2026 ("make milestone a block") and a card
- * at the foot of its left panel before that.
- *
- * Each says how many of its tasks are done and turns red with "Overdue" once
- * its date passes with tasks open. Tasks join one from their Plan card.
- * Anyone on the project may add, change or delete one, until it's archived.
- */
-
 type MilestoneSort = "date" | "name" | "status" | "progress"
-
-const MILESTONE_COLUMNS: TableHeaderColumn<MilestoneSort>[] = [
-  { key: "name", label: "Milestone", column: "main", className: "min-w-40" },
-  { key: "status", label: "Status", column: "preview" },
-  { key: "progress", label: "Tasks done", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-  { key: "date", label: "Date", column: "meta" },
-]
+const SORTS = ["date", "name", "status", "progress"] as const
+const USUAL = { sort: "date", direction: "asc" } as const
 
 /** Soonest first and the ones with no date last, as the server lists them. */
-function compareMilestones(sort: MilestoneSort, a: Milestone, b: Milestone) {
+function compareMilestones(sort: MilestoneSort, a: Milestone, b: Milestone, today: string) {
   if (sort === "name") return a.name.localeCompare(b.name)
-  if (sort === "status") return STATE_ORDER.indexOf(milestoneState(a, todayKey()).label) - STATE_ORDER.indexOf(milestoneState(b, todayKey()).label)
+  if (sort === "status") {
+    return MILESTONE_STANDINGS.indexOf(milestoneStanding(a, today)) - MILESTONE_STANDINGS.indexOf(milestoneStanding(b, today))
+  }
   if (sort === "progress") return (a.total ? a.done / a.total : -1) - (b.total ? b.done / b.total : -1)
   if (a.dueDate === b.dueDate) return 0
   if (!a.dueDate) return 1
@@ -84,584 +66,520 @@ function compareMilestones(sort: MilestoneSort, a: Milestone, b: Milestone) {
   return a.dueDate.localeCompare(b.dueDate)
 }
 
-/** Status sorts most urgent first. */
-const STATE_ORDER = ["Overdue", "Open", "No tasks yet", "Done"]
-
-/** Where a milestone stands: its dot and its word. */
-function milestoneState(milestone: Milestone, today: string) {
-  if (milestoneOverdue(milestone, today)) return { dot: "bg-red-500", label: "Overdue" }
-  if (milestone.total === 0) return { dot: "bg-muted-foreground/40", label: "No tasks yet" }
-  if (milestone.done === milestone.total) return { dot: "bg-green-600", label: "Done" }
-  return { dot: "bg-amber-500", label: "Open" }
+const STANDING_DOT: Record<MilestoneStanding, string> = {
+  overdue: "bg-red-500",
+  open: "bg-amber-500",
+  empty: "bg-muted-foreground/40",
+  done: "bg-green-600",
 }
 
 /**
- * The Milestones dashboard's middle: the section's name, a search box and New
- * milestone, then the milestones as a table, the shell's `CrmTable` as the
- * CRM's and Admin's lists are (Tyler, 16 Nov 2026: "add proper table to both
- * notes and milestones"). Each row is its dot (red overdue, amber open, green
- * done, grey with no tasks), the name, how many tasks are done with a bar, the
- * date, and a bin that asks first. Soonest first until a heading sorts them.
+ * A project's milestones, the Milestones dashboard on its page (Tyler, 16 Nov
+ * 2026: "remove the notes and milestone block and instead create a dashboards
+ * for it"): the list in the middle, soonest first, and the open milestone on
+ * the right with its date, its tasks and its footer, drawn with the shell's
+ * own list and record since 1 Jan 2027. See `workspace/docs/milestones.md`.
+ *
+ * Each says how many of its tasks are done and turns red with "Overdue" once
+ * its date passes with tasks open. Finished ones are hidden until Filter shows
+ * them. Anyone on the project may add, change or delete one, until it's
+ * archived.
  */
-export function ProjectMilestonesMiddle({
+export function ProjectMilestonesSection({
   projectId,
   milestones,
-  openId,
+  tasks,
   readOnly,
-  onOpen,
+  newTaskAssignee,
+  search,
+  frame,
 }: {
   projectId: string
   milestones: Milestone[]
-  /** The milestone on the right. */
-  openId: string | undefined
+  /** The project's tasks; the open milestone's own are picked out here. */
+  tasks: TaskCard[]
   readOnly: boolean
-  onOpen: (milestoneId: string) => void
+  /** Who a task made here is handed to: me when I'm on the project, as New task does. */
+  newTaskAssignee: string | null
+  search: SectionSearch
+  frame: SectionFrame
 }) {
-  const [query, setQuery] = React.useState("")
-  const [sort, setSort] = React.useState<MilestoneSort>("date")
-  const [direction, setDirection] = React.useState<TableSortDirection>("asc")
-  const [deleting, setDeleting] = React.useState<Milestone[]>([])
-  const [menu, setMenu] = React.useState<{ milestone: Milestone; at: { x: number; y: number } } | null>(null)
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
-  const duplicate = useDuplicateMilestone(projectId, onOpen)
+  const router = useRouter()
+  const setListSearch = useListSearchNavigate()
   const today = todayKey()
-  const words = query.trim().toLowerCase()
-  const sign = direction === "asc" ? 1 : -1
-  const shown = (words ? milestones.filter((milestone) => milestone.name.toLowerCase().includes(words)) : milestones)
-    .slice()
-    .sort((a, b) => sign * compareMilestones(sort, a, b))
-  const shownIds = shown.map((milestone) => milestone.id)
-  // Ticks on rows the search has hidden stay out of a delete.
-  const ticked = shown.filter((milestone) => selection.selected.has(milestone.id))
+  const sort: MilestoneSort = SORTS.find((column) => column === search.sort) ?? USUAL.sort
+  const direction = search.direction ?? "asc"
+  const toggleSort = useListSort<MilestoneSort>({ sort, direction })
+  const q = search.q ?? ""
+  const { standing } = search
 
-  function toggleSort(column: MilestoneSort) {
-    if (sort === column) setDirection(direction === "asc" ? "desc" : "asc")
-    else {
-      setSort(column)
-      setDirection("asc")
-    }
+  const found = React.useMemo(() => {
+    const words = q.trim().toLowerCase()
+    const sign = direction === "asc" ? 1 : -1
+    return milestones
+      .filter((milestone) => {
+        if (words && !milestone.name.toLowerCase().includes(words)) return false
+        const stands = milestoneStanding(milestone, today)
+        return standing === "all" || (standing ? stands === standing : stands !== "done")
+      })
+      .sort((a, b) => sign * compareMilestones(sort, a, b, today))
+  }, [milestones, q, standing, sort, direction, today])
+  const { rows, pager } = useListPage(found, search)
+
+  const allIds = React.useMemo(() => milestones.map((milestone) => milestone.id), [milestones])
+  const { openId, settled } = useKeptRow(projectOpenMilestoneKey(projectId), search.open, allIds)
+  const open = milestones.find((milestone) => milestone.id === openId)
+  const work = useRecordWork({ describeError: getProjectErrorMessage, refresh: () => router.invalidate() })
+  const filterKey = `${q}|${standing}`
+  const list = useRecordsList({
+    noun: { one: "milestone", many: "milestones" },
+    rows,
+    shownIds: settled ? undefined : [],
+    openId,
+    filterKey,
+    listKey: `${filterKey}|${sort}|${direction}|${pager?.page}`,
+    work,
+    describeError: getProjectErrorMessage,
+  })
+
+  const [deleting, setDeleting] = React.useState<Milestone[]>([])
+  const [newOpen, setNewOpen] = React.useState(false)
+  const [pointNew, setPointNew] = React.useState<{ at: { x: number; y: number }; open: boolean } | null>(null)
+  const blank = useBlankSpaceMenu(
+    readOnly ? null : { label: "New milestone", icon: <PlusIcon className="size-4" />, onSelect: (at) => setPointNew({ at, open: true }) }
+  )
+
+  const save = (milestone: Milestone, change: Partial<Pick<Milestone, "name" | "dueDate">>) =>
+    work.saves(milestone.id, () => saveMilestone({ milestoneId: milestone.id, name: milestone.name, dueDate: milestone.dueDate, ...change }))
+
+  /**
+   * A new milestone named "<name> (copy)" on the same date. Its tasks stay with
+   * the first, since a task counts toward one milestone at most.
+   */
+  const copyOf = (milestone: Milestone) => {
+    const suffix = " (copy)"
+    const name = milestone.name.slice(0, LIMITS.milestoneName - suffix.length) + suffix
+    return addMilestone({ projectId, name, dueDate: milestone.dueDate })
   }
 
-  return (
-    // Its own container, so columns drop out as the middle narrows, as the CRM's tables do.
-    <div className="@container flex h-full min-h-0 flex-col">
-      <DashboardCardHeader className="@container">
-        <MiddleHeading icon={FlagIcon} label="Milestones" />
-        <div className={cn("ml-auto", TASK_HEADER_BUTTONS)}>
-          {ticked.length ? (
-            <SelectedMenu
-              count={ticked.length}
-              onClear={selection.clear}
-              pages={{}}
-              main={(controls) => (
-                <SelectedMenuRow
-                  className="text-destructive"
-                  onClick={() => {
-                    controls.close()
-                    setDeleting(ticked)
-                  }}
+  /** Everything that can be done to a milestone: its row, its right-click and its footer all read this. */
+  const actionsOf = (milestone: Milestone): RecordAction[] =>
+    readOnly
+      ? []
+      : [
+          duplicateAction(
+            () =>
+              void work.run(async () => {
+                const { id } = await copyOf(milestone)
+                await work.refresh()
+                list.open(id)
+              })
+          ),
+          { tick: "delete", label: "Delete", icon: Trash2Icon, destructive: true, act: () => setDeleting([milestone]) },
+        ]
+
+  const ticked = list.ticked.flatMap((id) => milestones.find((milestone) => milestone.id === id) ?? [])
+  const tickedOf = (id: string) => ticked.find((milestone) => milestone.id === id)!
+  const clearFilters = () => setListSearch({ q: undefined, standing: "all", page: undefined })
+  const hiddenDone = !standing && milestones.some((milestone) => milestoneStanding(milestone, today) === "done")
+
+  const columns: ListColumn<Milestone, MilestoneSort>[] = [
+    {
+      key: "status",
+      label: "Status",
+      column: "preview",
+      cell: (milestone) => {
+        const stands = milestoneStanding(milestone, today)
+        return (
+          <Chip muted className={cn(stands === "overdue" && "text-destructive")}>
+            {MILESTONE_STANDING_LABEL[stands]}
+          </Chip>
+        )
+      },
+    },
+    {
+      key: "progress",
+      label: "Tasks done",
+      column: "preview",
+      className: "hidden md:hidden @xl:table-cell",
+      cell: (milestone) => (
+        <span className="flex items-center gap-2">
+          <span aria-hidden className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
+            <span
+              className={cn("block h-full rounded-full", milestoneStanding(milestone, today) === "overdue" ? "bg-red-500" : "bg-green-600")}
+              style={{ width: `${milestone.total ? Math.round((milestone.done / milestone.total) * 100) : 0}%` }}
+            />
+          </span>
+          <span className="tabular-nums">{milestone.total ? `${milestone.done} of ${milestone.total}` : "None yet"}</span>
+        </span>
+      ),
+    },
+    {
+      key: "date",
+      label: "Date",
+      cell: (milestone) => {
+        const day = milestone.dueDate ? (
+          <span className={cn(milestoneStanding(milestone, today) === "overdue" && "text-destructive")}>{dayLabel(milestone.dueDate)}</span>
+        ) : (
+          <NoneCell />
+        )
+        return readOnly ? (
+          day
+        ) : (
+          <DayCellMenu
+            label={`Date of ${milestone.name}: ${milestone.dueDate ? dayLabel(milestone.dueDate) : "none"}. Change it`}
+            day={milestone.dueDate}
+            clearLabel="Clear the milestone's date"
+            disabled={work.busy}
+            onPick={(dueDate) => void save(milestone, { dueDate })}
+          >
+            {day}
+          </DayCellMenu>
+        )
+      },
+    },
+  ]
+
+  const middle = (
+    <RenameArea
+      readOnly={readOnly}
+      noun="milestone"
+      className="flex min-h-0 flex-1 flex-col"
+      onContextMenu={blank.onContextMenu}
+      onSave={(id, name) => save(milestones.find((milestone) => milestone.id === id)!, { name })}
+    >
+      <RecordsList<Milestone, MilestoneSort>
+        name="project-milestones"
+        list={list}
+        rows={rows}
+        heading={{ icon: FlagIcon, label: "Milestones" }}
+        search={{ value: q, label: "Search milestones by name" }}
+        filter={
+          <FilterPopover
+            contentClassName="w-72"
+            // The finished ones it hides at first count too, so the button never looks empty while rows are missing.
+            count={standing === "all" ? 0 : standing || hiddenDone ? 1 : 0}
+            onClear={() => setListSearch({ standing: "all", page: undefined })}
+            save={null}
+          >
+            <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3">
+              <FilterRow id="milestones-filter-status" label="Status">
+                <Select
+                  value={standing ?? "unfinished"}
+                  onValueChange={(value) => setListSearch({ standing: value === "unfinished" ? undefined : value, page: undefined })}
                 >
-                  <Trash2Icon className="size-4" />
-                  Delete
-                </SelectedMenuRow>
-              )}
-            />
-          ) : null}
-          {/* The header has room for "Search milestones" whole: only New milestone's word drops. */}
-          <TaskSearchBox value={query} onChange={setQuery} what="milestones" boxClassName="sm:w-44 lg:w-48" />
-          {readOnly ? null : (
-            <TaskSelectButton
-              on={massSelect}
-              onToggle={() => {
-                if (massSelect) selection.clear()
-                setMassSelect(!massSelect)
-              }}
-            />
-          )}
-          {readOnly ? null : <NewMilestoneButton projectId={projectId} onAdded={onOpen} />}
-        </div>
-        <PanelReopenButton side="right" label="Show the milestone" />
-      </DashboardCardHeader>
-      <CrmTable<MilestoneSort>
-        columns={MILESTONE_COLUMNS}
+                  <SelectTrigger id="milestones-filter-status" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unfinished">Not done</SelectItem>
+                    <SelectItem value="all">All milestones</SelectItem>
+                    {(["open", "overdue", "empty", "done"] as const).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {MILESTONE_STANDING_LABEL[value]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterRow>
+            </div>
+          </FilterPopover>
+        }
+        primary={readOnly ? null : <NewMilestone projectId={projectId} onCreated={list.open} open={newOpen} onOpenChange={setNewOpen} />}
+        main={{
+          label: "Milestone",
+          key: "name",
+          cell: (milestone) => {
+            const stands = milestoneStanding(milestone, today)
+            return {
+              name: milestone.name,
+              lead: <Dot className={STANDING_DOT[stands]} label={MILESTONE_STANDING_LABEL[stands]} />,
+              children: (
+                <>
+                  <RowNameField id={milestone.id} name={milestone.name} maxLength={LIMITS.milestoneName} />
+                  <PrefetchMark id={milestone.id} />
+                </>
+              ),
+            }
+          },
+        }}
+        columns={columns}
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        select={
-          massSelect
-            ? {
-                noun: "milestones",
-                checked: selection.selectAllState(shownIds),
-                disabled: shownIds.length === 0,
-                onToggle: () => selection.toggleVisible(shownIds),
+        usualSort={USUAL}
+        actions={actionsOf}
+        bulk={
+          readOnly
+            ? null
+            : {
+                picks: [
+                  {
+                    tick: "date",
+                    label: "Change date",
+                    icon: CalendarIcon,
+                    view: ({ back, onLeave, onClose }) => (
+                      <DropdownView title="Change date" back={back} onLeave={onLeave} flush>
+                        <DayChoices
+                          value={null}
+                          onPick={(dueDate) => {
+                            onClose()
+                            list.change(() =>
+                              changeOneAtATime(
+                                list.ticked,
+                                (id) => saveMilestone({ milestoneId: id, name: tickedOf(id).name, dueDate }),
+                                getProjectErrorMessage
+                              )
+                            )
+                          }}
+                        />
+                      </DropdownView>
+                    ),
+                  },
+                ],
+                actions: [
+                  duplicateAction(() => list.change(() => changeOneAtATime(list.ticked, (id) => copyOf(tickedOf(id)), getProjectErrorMessage))),
+                  { tick: "delete", label: "Delete", icon: Trash2Icon, destructive: true, act: () => setDeleting(ticked) },
+                ],
               }
-            : null
         }
         empty={
-          shown.length > 0 ? null : words ? (
-            <span className="grid justify-items-center gap-2">
-              {`No milestone matches "${query.trim()}".`}
-              <Button type="button" variant="outline" size="sm" onClick={() => setQuery("")}>
-                Clear search
-              </Button>
-            </span>
+          milestones.length ? (
+            <NoMatches words={q} noun="milestones" onClear={clearFilters} />
           ) : (
             "No milestones. Add one for each date a set of tasks must be finished by."
           )
         }
-      >
-        {shown.map((milestone) => {
-          const state = milestoneState(milestone, today)
-          const overdue = milestoneOverdue(milestone, today)
-          return (
-            <CrmTableRow
-              key={milestone.id}
-              open={milestone.id === openId}
-              label={milestone.name}
-              onOpen={() => onOpen(milestone.id)}
-              tick={{
-                shown: massSelect,
-                ticked: selection.selected.has(milestone.id),
-                onToggle: () => selection.toggle(milestone.id),
-              }}
-              onDelete={readOnly ? undefined : () => setDeleting([milestone])}
-              onRightClick={readOnly ? undefined : (x, y) => setMenu({ milestone, at: { x, y } })}
-            >
-              <MainCell name={milestone.name} lead={<Dot className={state.dot} label={state.label} />} />
-              <TableCell column="preview">
-                <Chip muted className={cn(overdue && "text-destructive")}>{state.label}</Chip>
-              </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-                <span className="flex items-center gap-2">
-                  <span aria-hidden className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
-                    <span
-                      className={cn("block h-full rounded-full", overdue ? "bg-red-500" : "bg-green-600")}
-                      style={{ width: `${milestone.total ? Math.round((milestone.done / milestone.total) * 100) : 0}%` }}
-                    />
-                  </span>
-                  <span className="text-xs text-muted-foreground tabular-nums sm:text-sm">
-                    {milestone.total ? `${milestone.done} of ${milestone.total}` : "None yet"}
-                  </span>
-                </span>
-              </TableCell>
-              <TableCell column="mutedMeta" className={cn(overdue && "text-destructive sm:text-destructive")}>
-                {milestone.dueDate ? dayLabel(milestone.dueDate) : "No date"}
-              </TableCell>
-            </CrmTableRow>
-          )
-        })}
-      </CrmTable>
-      {menu ? (
-        // Not modal, so a right-click on another milestone moves the menu there in one go, as on Notes.
-        <DropdownMenu open onOpenChange={(next) => (next ? undefined : setMenu(null))} modal={false}>
-          <DropdownMenuTrigger asChild>
-            <PointAnchor x={menu.at.x} y={menu.at.y} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-44" onCloseAutoFocus={(event) => event.preventDefault()}>
-            {/* Mass select at the top, as the task List's right-click has it; turning it on ticks this milestone. */}
-            <DropdownMenuItem
-              onSelect={() => {
-                if (massSelect) selection.clear()
-                else if (!selection.selected.has(menu.milestone.id)) selection.toggle(menu.milestone.id)
-                setMassSelect(!massSelect)
-              }}
-            >
-              <ListChecksIcon className="size-4" />
-              {massSelect ? "Hide select" : "Mass select"}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => duplicate(menu.milestone)}>
-              <CopyIcon className="size-4" />
-              Duplicate
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={() => setDeleting([menu.milestone])}>
-              <Trash2Icon className="size-4" />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        pager={pager}
+      />
+      {blank.drawn}
+      {pointNew ? (
+        <NewMilestoneAt
+          at={pointNew.at}
+          projectId={projectId}
+          onCreated={list.open}
+          open={pointNew.open}
+          onOpenChange={(next) => setPointNew({ ...pointNew, open: next })}
+        />
       ) : null}
-      <DeleteMilestoneDialog
+      <DeleteMilestones
         milestones={deleting}
-        onDone={(deleted) => {
-          setDeleting([])
-          if (deleted) selection.clear()
+        busy={work.busy}
+        onCancel={() => setDeleting([])}
+        onDelete={async () => {
+          const ids = deleting.map((milestone) => milestone.id)
+          const ok = await work.run(() =>
+            list.changeMany(ids, () => changeOneAtATime(ids, removeMilestone, getProjectErrorMessage), {
+              leave: true,
+              could: "could not be deleted",
+            })
+          )
+          if (ok) setDeleting([])
         }}
       />
-    </div>
+    </RenameArea>
   )
+
+  return frame({
+    middle,
+    showRightFor: list.showRightFor,
+    right: open ? (
+      <OpenMilestone
+        key={open.id}
+        projectId={projectId}
+        milestone={open}
+        milestones={milestones}
+        tasks={tasks}
+        readOnly={readOnly}
+        newTaskAssignee={newTaskAssignee}
+        actions={actionsOf(open)}
+        onSave={(change) => save(open, change)}
+      />
+    ) : (
+      <EmptyRecord
+        title="Milestone"
+        icon={<FlagIcon />}
+        hideLabel="Hide the milestone"
+        line={
+          milestones.length
+            ? NO_MATCH_LINE
+            : readOnly
+              ? "This project has no milestones."
+              : "No milestones yet. Click New milestone for each date a set of tasks must be finished by."
+        }
+      />
+    ),
+  })
 }
 
-/**
- * Duplicate: a new milestone named "<name> (copy)" on the same date, then
- * opened. Its tasks stay with the first, since a task counts toward one
- * milestone at most.
- */
-function useDuplicateMilestone(projectId: string, onOpen: (milestoneId: string) => void) {
-  const router = useRouter()
-  const [run] = useAsyncAction(getProjectErrorMessage)
-  return (milestone: Milestone) =>
-    void (async () => {
-      const suffix = " (copy)"
-      const name = milestone.name.slice(0, LIMITS.milestoneName - suffix.length) + suffix
-      let id = ""
-      const ok = await run(async () => {
-        id = (await addMilestone({ projectId, name, dueDate: milestone.dueDate })).id
-      })
-      if (!ok) return
-      await router.invalidate()
-      onOpen(id)
-    })()
-}
-
-/**
- * Delete milestone, asked first, from a row's bin, its right-click menu, the
- * open milestone's ⋮, or the ticked rows' "N selected" menu. `onDone` hears
- * whether any went.
- */
-function DeleteMilestoneDialog({
+/** Delete, asked first, for one milestone or the ticked ones. */
+function DeleteMilestones({
   milestones,
-  onDone,
+  busy,
+  onCancel,
+  onDelete,
 }: {
   milestones: Milestone[]
-  onDone: (deleted: boolean) => void
+  busy: boolean
+  onCancel: () => void
+  onDelete: () => Promise<void>
 }) {
-  const router = useRouter()
-  const [run, busy] = useAsyncAction(getProjectErrorMessage)
   const one = milestones.length === 1 ? milestones[0] : null
   return (
     <ConfirmDialog
       open={milestones.length > 0}
-      onOpenChange={(open) => (open ? undefined : onDone(false))}
+      onOpenChange={(open) => (open ? undefined : onCancel())}
       title={one ? `Delete "${one.name}"?` : `Delete ${milestones.length} milestones?`}
       description={
         one
-          ? "Its tasks stay where they are and count toward no milestone."
-          : "Their tasks stay where they are and count toward no milestone."
+          ? `It waits in the project's Bin for ${BIN_DAYS} days and comes back with its tasks. Until then they count toward no milestone.`
+          : `They wait in the project's Bin for ${BIN_DAYS} days and come back with their tasks. Until then those count toward no milestone.`
       }
       confirmLabel={one ? "Delete milestone" : `Delete ${milestones.length} milestones`}
       destructive
       loading={busy}
-      onConfirm={async () => {
-        // One at a time; a refusal stops there, and the list shows what went.
-        const ok = await run(async () => {
-          for (const milestone of milestones) await removeMilestone(milestone.id)
-        })
-        if (ok) onDone(true)
-        await router.invalidate()
-      }}
+      onConfirm={() => void onDelete()}
     />
-  )
-}
-
-function MilestoneMeter({ milestone, overdue }: { milestone: Milestone; overdue: boolean }) {
-  return (
-    <Meter
-      value={milestone.done}
-      max={milestone.total}
-      size="sm"
-      tone={overdue ? "critical" : "positive"}
-      label={`${milestone.name}: tasks done`}
-      valueText={`${milestone.done} of ${milestone.total} tasks done`}
-    />
-  )
-}
-
-/** New milestone in the middle's header: a name and a date in a dropdown, then the new one opens. */
-function NewMilestoneButton({ projectId, onAdded }: { projectId: string; onAdded: (milestoneId: string) => void }) {
-  const [open, setOpen] = React.useState(false)
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button type="button" aria-label="New milestone" className="@max-3xl:size-8 @max-3xl:px-0">
-          <PlusIcon className="size-4" />
-          <span className="@max-3xl:hidden">New milestone</span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={10} className="w-[min(20rem,calc(100vw-2rem))] gap-4 p-4">
-        <NewMilestoneForm
-          projectId={projectId}
-          onDone={(id) => {
-            setOpen(false)
-            if (id) onAdded(id)
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function NewMilestoneForm({ projectId, onDone }: { projectId: string; onDone: (milestoneId: string | null) => void }) {
-  const router = useRouter()
-  const [name, setName] = React.useState("")
-  const [dueDate, setDueDate] = React.useState<string | null>(null)
-  const [invalid, setInvalid] = React.useState(false)
-  const [run, saving] = useAsyncAction(getProjectErrorMessage)
-
-  async function save() {
-    if (!name.trim()) {
-      setInvalid(true)
-      showErrorToast("Give the milestone a name.")
-      return
-    }
-    let id: string | null = null
-    const ok = await run(async () => {
-      id = (await addMilestone({ projectId, name: name.trim(), dueDate })).id
-    })
-    if (!ok) return
-    await router.invalidate()
-    onDone(id)
-  }
-
-  return (
-    <form
-      className="grid gap-4"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void save()
-      }}
-    >
-      <CardDropdownTitle>New milestone</CardDropdownTitle>
-      <div className="grid gap-2">
-        <Label htmlFor="milestone-name">Name</Label>
-        <Input
-          id="milestone-name"
-          value={name}
-          maxLength={LIMITS.milestoneName}
-          placeholder="Design signed off"
-          aria-invalid={invalid || undefined}
-          onChange={(event) => {
-            setName(event.target.value)
-            setInvalid(false)
-          }}
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="milestone-date">Date</Label>
-        <DueDayPicker id="milestone-date" value={dueDate} placeholder="No date" clearLabel="Clear the milestone's date" onChange={setDueDate} />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Put tasks in it with Add task on the milestone, or with Milestone in a task's ⋮ menu.
-      </p>
-      <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => onDone(null)} disabled={saving}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? <Loader2Icon className="size-4 animate-spin" /> : null}
-          Add
-        </Button>
-      </div>
-    </form>
   )
 }
 
 /**
- * The Milestones dashboard's right panel, drawn as the open task's is
- * (`SideRecord`; Tyler, 16 Nov 2026: "still not following ui standards"):
- * the milestone's name in the header, then its ⋮, the task menu's own look,
- * with Name and Date as rows of a grey group that save themselves and Delete
- * milestone in red under a line ("there needs to be a 3 dotted dropdown for
- * these options to go in there"). The body is the bar and the milestone's
- * tasks as a grey group of rows, each opening on the Tasks dashboard. The
- * footer has where it stands on the left and Add task on the right, as the
- * task's footer has its status and Completed ("there should be an "Add task"
- * button to add tasks to this milestone or connect an existing task to it").
- * It is never empty: with none open it shows the first, and with none at all
- * it says how to add one.
+ * The open milestone: its date in Details, then its tasks, each opening on the
+ * Tasks dashboard, with Add task (Tyler, 16 Nov 2026: "there should be an "Add
+ * task" button to add tasks to this milestone or connect an existing task to
+ * it"). Where it stands is the table's Status column (same day: "put the
+ * status on the table instead"); the dot after the name says only that it is
+ * overdue. A click on the name renames it.
  */
-export function ProjectMilestoneSide({
+function OpenMilestone({
   projectId,
   milestone,
   milestones,
   tasks,
   readOnly,
   newTaskAssignee,
+  actions,
+  onSave,
 }: {
   projectId: string
-  milestone: Milestone | undefined
+  milestone: Milestone
   /** All of the project's, so a task in another one can say which. */
   milestones: Milestone[]
-  /** The project's tasks; the milestone's own are picked out here. */
   tasks: TaskCard[]
   readOnly: boolean
-  /** Who a task made here is handed to: me when I'm on the project, as New task does. */
   newTaskAssignee: string | null
+  actions: RecordAction[]
+  onSave: (change: Partial<Pick<Milestone, "name" | "dueDate">>) => Promise<boolean>
 }) {
-  const router = useRouter()
-  const [, track] = useSaveLine()
-  if (!milestone) {
-    return (
-      <SideRecord icon={<FlagIcon className="size-4" />} title="Milestone" hideLabel="Hide the milestone">
-        <p className="text-sm text-muted-foreground">
-          {readOnly
-            ? "This project has no milestones."
-            : "No milestones yet. Click New milestone for each date a set of tasks must be finished by."}
-        </p>
-      </SideRecord>
-    )
-  }
-  const overdue = milestoneOverdue(milestone, todayKey())
+  const overdue = milestoneStanding(milestone) === "overdue"
   const own = tasks.filter((task) => task.milestoneId === milestone.id).sort(byPosition)
   return (
-    <SideRecord
-      key={milestone.id}
-      icon={<FlagIcon className="size-4" />}
+    <RecordFrame
+      avatar={<FlagIcon />}
       title={milestone.name}
-      rename={
+      hideLabel="Hide the milestone"
+      onRename={
         readOnly
           ? undefined
-          : {
-              label: "Milestone name",
-              maxLength: LIMITS.milestoneName,
-              empty: "Give the milestone a name.",
-              onSave: (name) =>
-                void track(() => saveMilestone({ milestoneId: milestone.id, name, dueDate: milestone.dueDate })).then(
-                  (saved) => (saved ? router.invalidate() : undefined)
-                ),
+          : async (name) => {
+              if (name.length > LIMITS.milestoneName) {
+                showErrorToast(`A milestone's name can be ${LIMITS.milestoneName} letters at most.`)
+                throw new Error("too long")
+              }
+              if (!(await onSave({ name }))) throw new Error("refused")
             }
       }
-      menu={readOnly ? null : <MilestoneMenu milestone={milestone} />}
-      hideLabel="Hide the milestone"
-    >
-      {/* Its tasks on a card, as Promo's open item has its own. Where it stands is the
-          table's Status column (Tyler, 16 Nov 2026: "remove ... and put the status on the table instead"). */}
-      <PanelCard
-        storageId="project-milestone-tasks"
-        title="Tasks"
-        meta={milestone.total ? `${milestone.done} of ${milestone.total} done` : String(own.length)}
-      >
-        <MilestoneMeter milestone={milestone} overdue={overdue} />
-        {own.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No tasks yet. Add one, or connect one the project already has.</p>
-        ) : (
-          <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)] gap-0.5" aria-label={`Tasks in ${milestone.name}`}>
-            {own.map((task) => (
-              <li key={task.id} className="flex min-w-0 items-center gap-1 rounded-md pr-1 hover:bg-muted">
-                {/* The title opens the task on the Tasks dashboard, beside the list. */}
-                <Link
-                  to="/projects/$projectId"
-                  params={{ projectId }}
-                  search={{ task: task.id }}
-                  className={cn(TASK_ROW, focusRingInset, "hover:bg-transparent")}
-                >
-                  <StatusDot status={task.status} />
-                  <span className={cn("min-w-0 flex-1 truncate", task.status === "done" && "text-muted-foreground line-through")}>
-                    {task.title}
-                  </span>
-                </Link>
-                {/* The status changes here, as in the List's Status column (Tyler, 16 Nov 2026:
-                    "this should be a dropdown to change status"); Stuck asks why first. */}
-                <span className="shrink-0 text-xs">
-                  {readOnly ? (
-                    <span className="text-muted-foreground">{TASK_STATUS_LABEL[task.status]}</span>
-                  ) : (
-                    <StatusCellMenu task={task} look="badge" />
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {readOnly ? null : (
-          <PanelCardFooter>
-            <AddTaskButton
-              projectId={projectId}
-              milestone={milestone}
-              milestones={milestones}
-              allTasks={tasks}
-              assignee={newTaskAssignee}
+      body={
+        <>
+          {overdue ? (
+            <RecordNotice>
+              Overdue. It was due {dayLabel(milestone.dueDate!)}, and {milestone.total - milestone.done} of its tasks{" "}
+              {milestone.total - milestone.done === 1 ? "is" : "are"} still open.
+            </RecordNotice>
+          ) : null}
+          <RecordDetails storageId="project-milestone-details">
+            <PropertyRows>
+              <DayLine
+                icon={<CalendarIcon />}
+                label="Date"
+                day={milestone.dueDate}
+                tone={overdue ? "wrong" : undefined}
+                clearLabel="Clear the milestone's date"
+                readOnly={readOnly}
+                onPick={(dueDate) => void onSave({ dueDate })}
+              />
+            </PropertyRows>
+          </RecordDetails>
+          <PanelCard
+            storageId="project-milestone-tasks"
+            title="Tasks"
+            meta={milestone.total ? `${milestone.done} of ${milestone.total} done` : String(own.length)}
+          >
+            <Meter
+              value={milestone.done}
+              max={milestone.total}
+              size="sm"
+              tone={overdue ? "critical" : "positive"}
+              label={`${milestone.name}: tasks done`}
+              valueText={`${milestone.done} of ${milestone.total} tasks done`}
             />
-          </PanelCardFooter>
-        )}
-      </PanelCard>
-    </SideRecord>
+            {own.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No tasks yet. Add one, or connect one the project already has.</p>
+            ) : (
+              <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)] gap-0.5" aria-label={`Tasks in ${milestone.name}`}>
+                {own.map((task) => (
+                  <li key={task.id} className="flex min-w-0 items-center gap-1 rounded-md pr-1 hover:bg-muted">
+                    {/* The title opens the task on the Tasks dashboard, beside the list. */}
+                    <Link
+                      to="/projects/$projectId"
+                      params={{ projectId }}
+                      search={{ task: task.id }}
+                      className={cn(TASK_ROW, focusRingInset, "hover:bg-transparent")}
+                    >
+                      <StatusDot status={task.status} />
+                      <span className={cn("min-w-0 flex-1 truncate", task.status === "done" && "text-muted-foreground line-through")}>
+                        {task.title}
+                      </span>
+                    </Link>
+                    {/* The status changes here, as in the List's Status column (Tyler, 16 Nov 2026:
+                        "this should be a dropdown to change status"); Stuck asks why first. */}
+                    <span className="shrink-0 text-xs">
+                      {readOnly ? (
+                        <span className="text-muted-foreground">{TASK_STATUS_LABEL[task.status]}</span>
+                      ) : (
+                        <StatusCellMenu task={task} look="badge" />
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {readOnly ? null : (
+              <PanelCardFooter>
+                <AddTaskButton
+                  projectId={projectId}
+                  milestone={milestone}
+                  milestones={milestones}
+                  allTasks={tasks}
+                  assignee={newTaskAssignee}
+                />
+              </PanelCardFooter>
+            )}
+          </PanelCard>
+        </>
+      }
+      footer={
+        actions.length ? <RecordFooter kind="project-milestone" defaults={[]} label="More for this milestone" actions={actions} /> : undefined
+      }
+    />
   )
 }
 
 /** A task in the milestone's Tasks card, or in Add task's list: its dot, title and status. */
 const TASK_ROW = "flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
 
-/** The ⋮ in the right panel's header: Name and Date, then Delete milestone. */
-function MilestoneMenu({ milestone }: { milestone: Milestone }) {
-  const router = useRouter()
-  const [open, setOpen] = React.useState(false)
-  // Follows the saved name, so a rename in the header never gets saved back over.
-  const [name, setName] = useSyncedDraft(milestone.name)
-  const [invalid, setInvalid] = React.useState(false)
-  const [saveState, track] = useSaveLine()
-  const [deleting, setDeleting] = React.useState(false)
-
-  async function save(next: { name: string; dueDate: string | null }) {
-    if (await track(() => saveMilestone({ milestoneId: milestone.id, ...next }))) await router.invalidate()
-  }
-
-  function saveName() {
-    const trimmed = name.trim()
-    if (trimmed === milestone.name) return
-    if (!trimmed) {
-      setInvalid(true)
-      showErrorToast("Give the milestone a name.")
-      return
-    }
-    void save({ name: trimmed, dueDate: milestone.dueDate })
-  }
-
-  return (
-    <>
-      <SideRecordMenu
-        label="Milestone menu"
-        open={open}
-        onOpenChange={setOpen}
-        groups={
-          <PickGroup title="Milestone" after={<SaveLine state={saveState} className="px-0.5" />}>
-            <PickRow label="Name" value={milestone.name}>
-              <div className="grid gap-2">
-                <Label htmlFor={`milestone-name-${milestone.id}`}>Name</Label>
-                <Input
-                  id={`milestone-name-${milestone.id}`}
-                  value={name}
-                  maxLength={LIMITS.milestoneName}
-                  aria-invalid={invalid || undefined}
-                  onChange={(event) => {
-                    setName(event.target.value)
-                    setInvalid(false)
-                  }}
-                  onBlur={saveName}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur()
-                  }}
-                />
-              </div>
-            </PickRow>
-            <PickDayRow
-              label="Date"
-              empty={!milestone.dueDate}
-              value={milestone.dueDate ? dayLabel(milestone.dueDate) : "None"}
-              day={milestone.dueDate}
-              clearLabel="Clear the milestone's date"
-              onPick={(dueDate) => void save({ name: milestone.name, dueDate })}
-            />
-          </PickGroup>
-        }
-        remove={{
-          label: "Delete milestone",
-          icon: <Trash2Icon className="size-4" />,
-          onSelect: () => {
-            setOpen(false)
-            setDeleting(true)
-          },
-        }}
-      />
-      <DeleteMilestoneDialog milestones={deleting ? [milestone] : []} onDone={() => setDeleting(false)} />
-    </>
-  )
-}
-
 /**
- * Add task, the footer's main button, as the task's footer has Completed. It
- * opens a box of two plain parts: New task, whose title makes the task in the
+ * Add task, at the foot of the Tasks card. It opens a box of two plain parts: New task, whose title makes the task in the
  * project counted toward this milestone, and Connect a task, the project's
  * other tasks found by title, one click moving a task here. A task in another
  * milestone names it, since a task counts toward one at most.
@@ -682,6 +600,7 @@ function AddTaskButton({
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
   const [title, setTitle] = React.useState("")
+  const [untitled, setUntitled] = React.useState(false)
   const [query, setQuery] = React.useState("")
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   const nameOf = new Map(milestones.map((other) => [other.id, other.name]))
@@ -694,7 +613,7 @@ function AddTaskButton({
 
   async function addNew() {
     if (!title.trim()) {
-      showErrorToast("Give the task a title.")
+      setUntitled(true)
       return
     }
     const ok = await run(() =>
@@ -734,13 +653,22 @@ function AddTaskButton({
               value={title}
               maxLength={LIMITS.taskTitle}
               placeholder="Task title"
-              onChange={(event) => setTitle(event.target.value)}
+              aria-invalid={untitled || undefined}
+              onChange={(event) => {
+                setTitle(event.target.value)
+                setUntitled(false)
+              }}
             />
             <Button type="submit" disabled={busy}>
               {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
               Add
             </Button>
           </form>
+          {untitled ? (
+            <p role="alert" className="text-sm text-destructive">
+              Give the task a title.
+            </p>
+          ) : null}
         </section>
         <section className="grid min-w-0 gap-2" aria-label="Connect a task">
           <h3 className="px-0.5 text-sm font-medium text-muted-foreground">Connect a task</h3>

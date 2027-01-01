@@ -16,7 +16,9 @@ import {
   Undo2Icon,
   UsersIcon,
 } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
 
+import { useSiteSettings } from "@/components/directory/dashboard-settings/site-settings"
 import { BroadcastStatusPanel } from "@/components/broadcasts/broadcast-status-panel"
 import { SaveTemplateView } from "@/components/broadcasts/save-template-view"
 import { SendBroadcastDialog } from "@/components/broadcasts/send-broadcast-dialog"
@@ -52,14 +54,19 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const NO_CHANGES: (PlaceChange & { stamp: string })[] = []
-const NOBODY = "Add who is writing and a mailing address in Settings → Newsletters first."
 
 /** What every open newsletter and template reads once: the shell's own blocks as this site starts them, and what the site offers. */
 export function useNewsletterEditorReads() {
   const defaults = useLoad(loadBroadcastBlockDefaults, getBroadcastErrorMessage, { remember: "newsletter-block-defaults" })
   const choices = useLoad(loadNewsletterEditor, getNewsletterErrorMessage, { remember: "newsletter-editor-choices" })
   const entries = React.useMemo(() => newsletterBlockEntries(choices.data?.open ?? []), [choices.data])
-  return { blockDefaults: defaults.data ?? {}, choices: choices.data, choicesError: choices.error, readChoices: choices.retry, entries }
+  // As the ⋮ has them now, so an answer just given there counts at once.
+  const live = useSiteSettings().data?.newsletters
+  const current = React.useMemo(
+    () => choices.data && (live ? { ...choices.data, businessName: live.businessName, address: live.address, banned: live.banned, model: live.model } : choices.data),
+    [choices.data, live]
+  )
+  return { blockDefaults: defaults.data ?? {}, choices: current, choicesError: choices.error, readChoices: choices.retry, entries }
 }
 
 const WRITTEN_BY: Record<NewsletterDetails["writtenBy"], string> = {
@@ -131,6 +138,7 @@ function OpenDraft({
 }) {
   const { broadcast, fields, change, saveNow, adopt, editable } = useOpenBroadcast(initial, onListChanged)
   useOpenForm(openForm, initial.id, saveNow)
+  const navigate = useNavigate()
   const { blockDefaults, choices, choicesError, readChoices, entries } = useNewsletterEditorReads()
   const segments = useLoad(loadSegmentChoices, getBroadcastErrorMessage, { remember: "newsletter-segments" })
   const [run] = useAsyncAction(getNewsletterErrorMessage)
@@ -208,7 +216,12 @@ function OpenDraft({
       if (choicesError) readChoices()
       return showErrorToast(choicesError ?? "Still reading who is writing. Try again in a moment.")
     }
-    if (!whoIsWriting(who)) return showErrorToast(NOBODY)
+    if (!whoIsWriting(who)) {
+      return showErrorToast("Add who is writing and a mailing address first.", {
+        label: "Open it",
+        onClick: () => void navigate({ to: "/admin/newsletters", search: (now) => ({ ...now, setting: "who" }) }),
+      })
+    }
     const marked = unknownNames(fields.blocks)
     if (marked.length) return showErrorToast(`${marked[0].words} matches nothing on the site. Link it, remove it or click "It's fine" under To check first.`)
     const problem = footerProblem(fields.blocks)

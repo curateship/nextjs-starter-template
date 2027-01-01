@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   loadFeaturedAdmin: vi.fn(),
   said: vi.fn(),
 }))
+vi.mock("@/lib/api/directory/site-settings", () => ({ loadSiteSettings: () => new Promise<never>(() => undefined) }))
 vi.mock("@/lib/api/directory/listings", () => ({ ...api, getListingErrorMessage: String }))
 vi.mock("@/lib/api/events/events", () => ({ ...api, getEventErrorMessage: String }))
 vi.mock("@/lib/api/directory/featured", () => ({ ...api, getFeaturedErrorMessage: String }))
@@ -29,6 +30,7 @@ import type * as React from "react"
 import { FeaturedPlanView } from "@/components/directory/listings-dashboard/featured-plans"
 import { NewListingDropdown } from "@/components/directory/listings-dashboard/new-listing-dropdown"
 import { NewEventDropdown } from "@/components/events/events-dashboard/new-event-dropdown"
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 /** Windows that say what is wrong under the box and put the cursor there (task polish/38, Parts 16 and 18). */
@@ -53,7 +55,7 @@ afterEach(async () => {
   document.body.innerHTML = ""
 })
 
-const draw = (node: React.ReactNode) => act(async () => root.render(<TooltipProvider>{node}</TooltipProvider>))
+const draw = (node: React.ReactNode) => act(async () => root.render(<TooltipProvider><SiteSettingsProvider>{node}</SiteSettingsProvider></TooltipProvider>))
 const box = (id: string) => document.getElementById(id) as HTMLInputElement
 const type = (id: string, value: string) =>
   act(async () => {
@@ -85,7 +87,7 @@ describe("a New … window", () => {
     expect(problem("new-listing-title")).toBeNull()
     await type("new-listing-title", "Cafe Uno")
     await click("Create listing")
-    expect(api.saveNewListing).toHaveBeenCalledWith({ title: "Cafe Uno", slug: undefined })
+    expect(api.saveNewListing).toHaveBeenCalledWith({ title: "Cafe Uno", slug: undefined, typeId: null, categoryId: null })
   })
 
   it("marks an event's title, day and time, and goes to the first one wrong", async () => {

@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import type { PageWords } from "@/lib/directory/page-words"
+import { pageWordsFor } from "@/server/directory/settings"
 
 import {
   isValidDateString,
@@ -131,6 +133,8 @@ export type ListedLine =
 
 type EventsPageCommon = {
   site: PublicSite
+  /** The page's title, and a line under it when its admin wrote one. */
+  words: PageWords
   /** "Eastern Time": the zone every time on the page is in. */
   zone: string
   /** "2026-09-23", the site's today. */
@@ -142,7 +146,7 @@ type EventsPageCommon = {
    */
   calendarFeedUrl: string | null
   /**
-   * Whether the site has a Map display key, so Map is offered beside List and
+   * Whether the site has a key for the map, so Map is offered beside List and
    * Month. An address that asks for the map still opens it without one.
    */
   hasMap: boolean
@@ -245,13 +249,14 @@ const readEventsPageFn = createServerFn({ method: "GET" })
     if (!open) return null
     const { site } = open
 
-    const [timeZone, categories, suggestVisibility, festivalsAccess, mapKey] =
+    const [timeZone, categories, suggestVisibility, festivalsAccess, mapKey, words] =
       await Promise.all([
         siteTimeZone(site.id),
         readEventCategories(site.id),
         readPageVisibility(site.id, "/add-event"),
         festivalsAccessFor(site.id, someoneIsSignedIn),
         directoryMapDisplayKey(site.id),
+        pageWordsFor(site, "events"),
       ])
     const at = new Date()
     const now = wallClockAt(timeZone, at)
@@ -261,6 +266,7 @@ const readEventsPageFn = createServerFn({ method: "GET" })
     const onlyCategory = category ? { categoryId: category.id } : {}
     const common: EventsPageCommon = {
       site: { name: site.name, url: site.url },
+      words,
       zone: timeZoneLabel(timeZone),
       today: now.slice(0, 10),
       calendarFeedUrl:

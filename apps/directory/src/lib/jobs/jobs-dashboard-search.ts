@@ -1,3 +1,5 @@
+import { ALL_TAB, type OrAll, readFilled } from "@/lib/directory/all-tab"
+import { DASHBOARD_SETTINGS, type DashboardSetting } from "@/lib/directory/setting-names"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { type ListingViewRange, readListingViewRange } from "@/lib/directory/listing-sort"
 import { VISITOR_SORT_COLUMNS, type VisitorSortColumn } from "@/lib/directory/visitor-sort"
@@ -30,12 +32,16 @@ export const JOBS_SECTION_LABELS: Record<JobsSection, string> = {
 }
 
 export type JobsSearch = {
+  /** The row of the left ⋮ an address opens (`lib/directory/setting-names.ts`), then leaves it. */
+  setting?: DashboardSetting<"jobs">
   section?: Exclude<JobsSection, "jobs">
   /** The record open on the right. */
   open?: string
   q?: string
   /** Jobs: Open (the default), Waiting, Closed or Draft. */
-  tab?: Exclude<JobTab, "open">
+  tab?: OrAll<Exclude<JobTab, "open">>
+  /** Only the records with something filled in under this section of custom fields. */
+  filled?: string
   /** Jobs: one kind, picked in the Kinds block or the Filter. */
   kind?: string
   /** The column of the row showing: Applications has its own. */
@@ -55,21 +61,25 @@ export type JobsSearch = {
 export const JOBS_PLACE_KEY = "directory-jobs-place"
 
 /** What each row keeps between visits (`useDashboard`). */
-export const JOBS_FILTERS = ["tab", "kind", "stage", "days", "sort", "direction", "size"] as const satisfies readonly (keyof JobsSearch)[]
+export const JOBS_FILTERS = ["tab", "filled", "kind", "stage", "days", "sort", "direction", "size"] as const satisfies readonly (keyof JobsSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
 /** The address read safely: anything unknown falls back to the default. */
 export function readJobsDashboardSearch(search: Record<string, unknown>): JobsSearch {
   const out: JobsSearch = {}
+  const setting = readOneOf(search.setting, DASHBOARD_SETTINGS.jobs)
+  if (setting) out.setting = setting
   const section = readOneOf(search.section, JOBS_SECTIONS)
   if (section && section !== "jobs") out.section = section
   const { open } = readOpenSearch(search)
   if (open && ID.test(open)) out.open = open
   const q = readSearchText(search.q)
   if (q) out.q = q
-  const tab = readOneOf(search.tab, JOB_TABS)
+  const tab = readOneOf(search.tab, [...JOB_TABS, ALL_TAB])
   if (tab && tab !== "open") out.tab = tab
+  const filled = readFilled(search.filled)
+  if (filled) out.filled = filled
   if (typeof search.kind === "string" && ID.test(search.kind)) out.kind = search.kind
   const sort = readOneOf(search.sort, section === "applications" ? VISITOR_SORT_COLUMNS : JOB_SORT_COLUMNS)
   if (sort) out.sort = sort

@@ -322,8 +322,8 @@ describe("a dashboard's dates", () => {
 
 describe("the list a time zone is picked from", () => {
   it("says the zone in words after its place, and never the same words twice", () => {
-    expect(zoneChoiceText("America/Toronto")).toBe("America/Toronto, Eastern Time")
-    expect(zoneChoiceText("America/New_York")).toBe("America/New York, Eastern Time")
+    expect(zoneChoiceText("America/Toronto")).toBe("Toronto, Eastern Time")
+    expect(zoneChoiceText("America/New_York")).toBe("New York, Eastern Time")
     expect(zoneChoiceText("UTC").match(/UTC/g)?.length).toBe(1)
   })
 })

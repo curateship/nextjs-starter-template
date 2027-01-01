@@ -1,3 +1,5 @@
+import { ALL_TAB, type OrAll, readFilled } from "@/lib/directory/all-tab"
+import { DASHBOARD_SETTINGS, type DashboardSetting } from "@/lib/directory/setting-names"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { readListingViewRange, type ListingViewRange } from "@/lib/directory/listing-sort"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
@@ -32,12 +34,16 @@ export const POSTS_SECTION_LABELS: Record<PostsSection, string> = {
 }
 
 export type PostsSearch = {
+  /** The row of the left ⋮ an address opens (`lib/directory/setting-names.ts`), then leaves it. */
+  setting?: DashboardSetting<"posts">
   section?: Exclude<PostsSection, "posts">
   /** The record open on the right. */
   open?: string
   q?: string
   /** Posts: Published (the default), Needs you, Ready, Writing or Idea. */
-  tab?: Exclude<PostTab, "published">
+  tab?: OrAll<Exclude<PostTab, "published">>
+  /** Only the records with something filled in under this section of custom fields. */
+  filled?: string
   kind?: string
   category?: string
   series?: string
@@ -55,7 +61,7 @@ export type PostsSearch = {
 export const POSTS_PLACE_KEY = "directory-posts-place"
 
 /** What each row keeps between visits (`useDashboard`). */
-export const POSTS_FILTERS = ["tab", "kind", "category", "show", "days", "sort", "direction", "size"] as const satisfies readonly (keyof PostsSearch)[]
+export const POSTS_FILTERS = ["tab", "filled", "kind", "category", "show", "days", "sort", "direction", "size"] as const satisfies readonly (keyof PostsSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -66,6 +72,8 @@ function readId(value: unknown): string | undefined {
 /** The address read safely: anything unknown falls back to the default. */
 export function readPostsDashboardSearch(search: Record<string, unknown>): PostsSearch {
   const out: PostsSearch = {}
+  const setting = readOneOf(search.setting, DASHBOARD_SETTINGS.posts)
+  if (setting) out.setting = setting
   const section = readOneOf(search.section, POSTS_SECTIONS)
   if (section && section !== "posts") out.section = section
   const open = readId(readOpenSearch(search).open)
@@ -73,15 +81,19 @@ export function readPostsDashboardSearch(search: Record<string, unknown>): Posts
   const q = readSearchText(search.q)
   if (q) out.q = q
   // The old list had a status filter. Its drafts start at Writing now.
-  const tab = readOneOf(search.tab, POST_TABS) ?? (search.status === "draft" ? "writing" : undefined)
+  const tab = readOneOf(search.tab, [...POST_TABS, ALL_TAB]) ?? (search.status === "draft" ? "writing" : undefined)
   if (tab && tab !== "published") out.tab = tab
+  const filled = readFilled(search.filled)
+  if (filled) out.filled = filled
   for (const key of ["kind", "category", "series"] as const) {
     const id = readId(search[key])
     if (id) out[key] = id
   }
   const show = readOneOf(search.show, POST_SHOWS)
   if (show) out.show = show
-  const sort = readOneOf(search.sort, section === "series" ? SERIES_SORT_COLUMNS : POST_SORT_COLUMNS)
+  // Sorting by what needs somebody was the Status heading's until 1 Jan 2027. Missing has it now.
+  const asked = search.sort === "status" ? "missing" : search.sort
+  const sort = readOneOf(asked, section === "series" ? SERIES_SORT_COLUMNS : POST_SORT_COLUMNS)
   if (sort) out.sort = sort
   const direction = readDirection(search.direction)
   if (direction) out.direction = direction

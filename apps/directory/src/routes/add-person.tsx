@@ -11,8 +11,7 @@ import { directoryDescription, directoryHead, directoryTitle } from "@/lib/direc
 
 /**
  * The public form for suggesting a person (task people/01, Part 52). It needs
- * this page on, the People page on, and the switch in Settings → Directory →
- * People. The endpoint behind the form checks all three again.
+ * this page on, the People page on, and Suggestions in the left ⋮ of People. The endpoint behind the form checks all three again.
  */
 export const Route = createFileRoute("/add-person")({
   loader: async () => {

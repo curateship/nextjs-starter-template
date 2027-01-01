@@ -34,9 +34,10 @@ piece reaches every dashboard.
 | The open record | `RecordFrame`, `RecordDetails`, `PanelCard` | `crm/record-frame.tsx`, `shared/` |
 | Tabs in its Details, or in a second block | `tabs` on `RecordDetails`, `RecordTabs` | `shared/record-tabs.tsx` |
 | The dot after its name | `status` on `RecordFrame`, `RecordNotice` | `shared/record-status.tsx` |
-| Its fields | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
+| Its fields, which fit the narrowest panel by themselves | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
 | Its buttons and ⋮ | `RecordFooter` | `shared/record-footer.tsx` |
-| A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `BoxCell`, `LinkCell`, `NoneCell` | `shared/table-cells.tsx` |
+| A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `FormCell`, `BoxCell`, `LinkCell`, `NoneCell`, `MissingCell` | `shared/table-cells.tsx` |
+| A setting in the left ⋮ | `MenuSwitchRow`, `MenuChoiceRow`, `MenuBoxRow`, `MenuActionRow`, `SettingView` | `shared/notes/menu-views.tsx`, `setting-view.tsx` |
 | Things sent in that wait for an answer | `useRequests`, `RequestsList`, `RequestRecord` | `requests-list.tsx` |
 | The note that goes with an answer | `useKeptNotes`, `NoteBackCard`, `answerActions` | `request-answer.tsx` |
 | Somebody who used a form on the site | `VisitorRecord`, `emailAction` | `visitor-record.tsx`, `email-them.tsx` |
@@ -57,6 +58,10 @@ piece reaches every dashboard.
   any toggle of its own (`settingsToggles`), and Lock blocks at the foot. Widgets, always
   the last tab, holds Overview's layout. A dashboard's own `tabs` go between the two.
 - **Each row has an icon.** `icon` can't be left out of a menu row.
+- **A setting's row says its answer** beside its name. On or off flips right there, one short
+  box drops under the row, and several boxes about one thing open a view (`SettingView`).
+- **`?setting=` in the address opens one row,** through `MenuViewsContext`. An app's page that left
+  Settings forwards there with `settings.moved` in its `options.ts`.
 - **A form in it has the same toggles.** `MenuBand` with `form` gives boxes more room than
   rows need, and `openWhen` opens a folded one that holds a wrong box.
 - **Nothing in it leaves it** (Tyler, 31 Dec 2026: "Never put direct redirect links in this
@@ -136,6 +141,10 @@ piece reaches every dashboard.
   the dashboard keeps the folds itself and passes them (`folds`). It then hands
   `useRecordsList` the rows in sight (`shownIds`, from `shownRowIds`), so a folded row
   is never the one that opens first. A list with `repeats` tells `shownRowIds` so too.
+  `useRememberedFolds` (`lib/hooks/use-remembered-folds.ts`) keeps them in the browser.
+- **A column that holds a value** is given `change` or a cell of its own, and `why` for a row
+  whose value can't change. `narrow` marks the one that stands under the name on a phone.
+- **The line under a name** goes while the column that says the same shows (`lineFor`).
 - **Something beside the table** (`around`), such as the month over Dating's dates. It is
   handed the table and draws it, so a handle between the two can be dragged.
 
@@ -187,7 +196,6 @@ Each is off unless the list asks, so a dashboard that doesn't is unchanged.
   - `picture` is for a card whose picture does something of its own, such as play a video.
 - **A way in (`onEnter`).** One click opens the record on the right. A double click, a click
   on the row already open, or Enter on it goes to the record's own page.
-  - The row has no cog then, since a click does the same.
   - While Select is on, a click only ticks.
   - With the right panel shut, a click opens the panel first.
 - **More icons on a row (`rowIcons`).** Copy stands before the bin as it is. A list names

@@ -40,8 +40,7 @@ on how many rows a page has.
 The shell also takes kinds of row from an app, through
 `pages.frontPageRowKinds` and its server half `pages.frontPageRowReaders`, and
 CMS registers five: listings, category cards, upcoming events, current deals and
-latest posts. That is the whole of the old Settings → Directory → Home page
-builder, which is gone along with its table. `workspace/docs/home-page-rows.md`
+latest posts. That is the whole of CMS's old Home page builder, which is gone along with its table. `workspace/docs/home-page-rows.md`
 says what the five hold and what fills them.
 
 A site's `/` is the shell's front page now. This app still claims that address
@@ -451,7 +450,7 @@ the shell's copy.
 **What arrived.**
 
 - **Contacts and Segments are one three-column dashboard**, with CSV import,
-  notes on a contact, Filter, New and mass select, and the old contacts page,
+  notes on a contact, Filter, New and Select, and the old contacts page,
   segments page and contact window deleted.
 - **App roles.** An app can add its own kinds of account beside admin and
   member. Directory declares none yet, so every account works as before.

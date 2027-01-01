@@ -1,8 +1,9 @@
 import * as React from "react"
-import { PlusIcon } from "lucide-react"
+import { PlusIcon, SmilePlusIcon } from "lucide-react"
 
 import { MediaPicker } from "@/components/media/media-picker"
-import { PickRow } from "@/components/shared/notes/pick-rows"
+import { DropdownView } from "@/components/shared/dropdown-view"
+import { MenuViewRow } from "@/components/shared/notes/menu-views"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
@@ -80,7 +81,14 @@ export function AvatarRow({
   const [picking, setPicking] = React.useState(false)
   const value = !url ? "None" : isVideoAvatar(url) ? "Video" : "Picture"
   return (
-    <PickRow label="Avatar" value={value} empty={!url} disabled={busy}>
+    <MenuViewRow
+      id="avatar"
+      icon={<SmilePlusIcon />}
+      label="Avatar"
+      value={value}
+      empty={!url}
+      view={(leave) => (
+        <DropdownView title="Avatar" onLeave={leave}>
       <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Avatar">
         <AvatarTile label="None" picked={!url} disabled={busy} onPick={() => url && onSet("")}>
           <span className="text-xs text-muted-foreground">None</span>
@@ -113,7 +121,9 @@ export function AvatarRow({
           if (next !== url) onSet(next)
         }}
       />
-    </PickRow>
+        </DropdownView>
+      )}
+    />
   )
 }
 

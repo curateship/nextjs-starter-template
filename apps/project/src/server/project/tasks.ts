@@ -67,7 +67,7 @@ import {
   projectTeamMembers,
 } from "@/server/project/schema"
 import { customShellUsers } from "@/server/schema"
-import { listMilestones, type Milestone } from "@/server/project/milestones"
+import { listMilestones, requireProjectMilestone, type Milestone } from "@/server/project/milestones"
 import { withOwnFiles } from "@/server/project/note-blocks"
 
 /**
@@ -168,9 +168,15 @@ export async function listTaskCards(
       assignerName: assigner.name,
       returnerName: returner.name,
       reviewerName: reviewer.name,
+      // Null for a milestone in the Bin: the task keeps its link, and counts toward none meanwhile.
+      milestoneId: projectMilestones.id,
     })
     .from(projectTasks)
     .innerJoin(projectProjects, eq(projectProjects.id, projectTasks.projectId))
+    .leftJoin(
+      projectMilestones,
+      and(eq(projectMilestones.id, projectTasks.milestoneId), isNull(projectMilestones.deletedAt))
+    )
     .leftJoin(assignee, eq(assignee.id, projectTasks.assigneeUserId))
     .leftJoin(assigner, eq(assigner.id, projectTasks.assignedByUserId))
     .leftJoin(returner, eq(returner.id, projectTasks.handedBackByUserId))
@@ -235,7 +241,7 @@ export async function listTaskCards(
       commentCount: commentRows.find((c) => c.taskId === task.id)?.total ?? 0,
       unread: 0,
       pickedDays: pickedRows.find((p) => p.taskId === task.id)?.days ?? 0,
-      milestoneId: task.milestoneId,
+      milestoneId: row.milestoneId,
       position: task.position,
       completedAt: task.completedAt?.toISOString() ?? null,
       notesText: taskNotesText(task.notes),
@@ -346,10 +352,12 @@ export type TaskDetail = {
 /** The columns of an ask for more time, emptied. */
 const NO_TIME_ASK = { moreTimeDay: null, moreTimeReason: null, moreTimeByUserId: null, moreTimeAskedAt: null }
 
+/** `read: false` leaves its chat's "new" mark alone, for a task loaded before anyone has opened it. */
 export async function loadTaskDetail(
   userId: string,
   taskId: string,
-  database = db
+  database = db,
+  { read = true }: { read?: boolean } = {}
 ): Promise<TaskDetail> {
   const { membership, project, task } = await requireTaskAccess(userId, taskId, database, {
     allowArchived: true,
@@ -368,8 +376,8 @@ export async function loadTaskDetail(
   const [card] = await listTaskCards(eq(projectTasks.id, taskId), database)
   const archived = Boolean(project.archivedAt)
   const viewer = { userId, role: membership.role }
-  // Loading the task is reading its chat, so its "new" mark clears.
-  await markTaskRead(userId, taskId, database)
+  // Opening the task is reading its chat, so its "new" mark clears.
+  if (read) await markTaskRead(userId, taskId, database)
   const visible = await visibleProjectIds(membership, database)
   const [follow] = await database
     .select({ userId: projectTaskFollowers.userId })
@@ -426,7 +434,7 @@ export async function loadTaskDetail(
     canAskForReview: canAskForReview(task, userId),
     canReview: canReview(task, membership.role, userId),
     thanked: await hasThanked(userId, taskId, database),
-    milestoneId: task.milestoneId,
+    milestoneId: card.milestoneId,
     milestones: await listMilestones(project.id, database),
     link: taskLinkFor(task, { userId, siteAdmin: membership.siteAdmin }),
     canSetLink: membership.siteAdmin && !archived,
@@ -524,12 +532,7 @@ export async function createTask(
       milestoneId: input.milestoneId ?? null,
     }
     if (task.milestoneId) {
-      const [milestone] = await tx
-        .select({ id: projectMilestones.id })
-        .from(projectMilestones)
-        .where(and(eq(projectMilestones.id, task.milestoneId), eq(projectMilestones.projectId, input.projectId)))
-        .limit(1)
-      if (!milestone) throw new Error(PROJECT_ERRORS.milestoneNotFound)
+      await requireProjectMilestone(input.projectId, task.milestoneId, tx)
     }
     await tx.insert(projectTasks).values(task)
     await recordTaskEvent(tx, { taskId: task.id, kind: "created", actorUserId: actor.id })

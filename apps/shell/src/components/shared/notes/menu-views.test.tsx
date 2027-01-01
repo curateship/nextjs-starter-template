@@ -3,8 +3,9 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { MenuChoiceRow } from "@/components/shared/notes/menu-views"
+import { MenuBand, MenuBoxRow, MenuChoiceRow, MenuSwitchRow, MenuViewRow } from "@/components/shared/notes/menu-views"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { collapseStorageKey } from "@/lib/remembered-choice"
 
 /** A ⋮'s row with a few choices (Tyler, 1 Jan 2027: "does not need open its own panel"). */
 
@@ -64,4 +65,57 @@ it("picks on one click and keeps the ⋮ open, and the choice it has saves nothi
 it("has its i after the name, as a button of its own", () => {
   const tip = document.querySelector('[aria-label="About Getting around"]')!
   expect(tip.closest('[data-menu-row="around"]')).toBeNull()
+})
+
+/** An address can name one row: the ⋮ opens at it, out of a folded toggle too (Tyler's polish picks, 1 Jan 2027). */
+const frames = () => act(async () => void (await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))))))
+const onChange = vi.fn()
+
+async function openAsked(asked: string, onAnswered: () => void) {
+  localStorage.setItem(collapseStorageKey.settingsCard("asked-band"), "closed")
+  const content = (
+    <MenuBand storageId="asked-band" icon={<i />} title="Listing pages">
+      <MenuSwitchRow id="badges" icon={<i />} label="Badges" tip="Owners can share a badge." on={false} onChange={onChange} />
+      <MenuBoxRow id="city" icon={<i />} label="City" value="Toronto">
+        <input aria-label="City name" />
+      </MenuBoxRow>
+      <MenuViewRow id="map" icon={<i />} label="Map" value="Needs a key" missing view={() => <p>The map view</p>} />
+    </MenuBand>
+  )
+  await act(async () =>
+    root.render(<TabbedMenu key="asked" label="More" flat open asked={asked} onAnswered={onAnswered} tabs={[{ value: "settings", label: "Settings", content }]} />)
+  )
+  await frames()
+}
+
+it("opens a folded toggle at the view an address asked for", async () => {
+  const answered = vi.fn()
+  await openAsked("map", answered)
+  expect(answered).toHaveBeenCalledTimes(1)
+  expect(document.body.textContent).toContain("The map view")
+})
+
+it("opens the box of a row asked for, and puts the keyboard on one that is on or off", async () => {
+  await openAsked("city", () => {})
+  expect(document.querySelector('[aria-label="City name"]')).not.toBeNull()
+  await act(async () => root.render(null))
+  await openAsked("badges", () => {})
+  expect(document.activeElement?.getAttribute("data-menu-row")).toBe("badges")
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+it("leaves everything folded for a name that is no row", async () => {
+  const answered = vi.fn()
+  await openAsked("gone", answered)
+  expect(answered).not.toHaveBeenCalled()
+  expect(document.querySelector('[data-menu-row="map"]')!.closest(".hidden")).not.toBeNull()
+})
+
+it("flips an on or off row with one click and says so", async () => {
+  await openAsked("badges", () => {})
+  const row = document.querySelector<HTMLElement>('[data-menu-row="badges"]')!
+  expect(row.textContent).toContain("Off")
+  expect(row.getAttribute("aria-checked")).toBe("false")
+  await act(async () => row.click())
+  expect(onChange).toHaveBeenCalledWith(true)
 })

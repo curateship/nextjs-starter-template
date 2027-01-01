@@ -17,7 +17,7 @@ export async function readProjectPlan(tx: ProjectDb, source: ProjectRow): Promis
   const milestones = await tx
     .select({ id: projectMilestones.id, name: projectMilestones.name })
     .from(projectMilestones)
-    .where(eq(projectMilestones.projectId, source.id))
+    .where(and(eq(projectMilestones.projectId, source.id), isNull(projectMilestones.deletedAt)))
     .orderBy(asc(projectMilestones.dueDate), asc(projectMilestones.createdAt))
   const tasks = await tx
     .select()

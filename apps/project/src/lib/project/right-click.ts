@@ -2,11 +2,13 @@ import type { TaskStatus } from "@/lib/project/rules"
 
 /**
  * Right-click on the project page's task tabs (Tyler, 22 Oct 2026, Misc 3):
- * on a task it opens Duplicate and Delete, and on empty space it opens New
+ * on a task it opens the task's own actions, and on empty space it opens New
  * task where the mouse is. The tabs mark what sits under the mouse with data
  * attributes, so this reads the page instead of every tab passing handlers up:
  *
- * - `data-task-id` on a List row, Board card, Calendar chip and Timeline row.
+ * - `data-task-id` on a Board card, Calendar chip and Timeline row. A List row is
+ *   the shell's, which takes no mark of its own, so it is found by the one in
+ *   its name's cell (`PrefetchMark`).
  * - `data-new-status` and `data-new-lane` on a Board column.
  * - `data-new-due` on a Calendar day of the month shown.
  * - `data-new-group` on a List heading.
@@ -32,11 +34,20 @@ export function pickedWordsUnder(target: EventTarget | null) {
   return false
 }
 
+/** The row, card, chip or bar that holds `target`, and the task it is. */
+export function taskUnder(target: Element): { element: HTMLElement; taskId: string } | null {
+  const marked = target.closest<HTMLElement>("[data-task-id]")
+  if (marked?.dataset.taskId) return { element: marked, taskId: marked.dataset.taskId }
+  const row = target.closest<HTMLElement>("tr[data-list-row]")
+  const taskId = row?.querySelector<HTMLElement>("[data-prefetch]")?.dataset.prefetch
+  return row && taskId ? { element: row, taskId } : null
+}
+
 /** What the right-click landed on; null keeps the browser's own menu. */
 export function readRightClick(target: EventTarget | null, onPickedWords = false): RightClickTarget | null {
   if (!(target instanceof Element) || onPickedWords || target.closest(BROWSER_MENU)) return null
-  const task = target.closest<HTMLElement>("[data-task-id]")
-  if (task?.dataset.taskId) return { kind: "task", taskId: task.dataset.taskId }
+  const task = taskUnder(target)
+  if (task) return { kind: "task", taskId: task.taskId }
   const column = target.closest<HTMLElement>("[data-new-status]")
   const day = target.closest<HTMLElement>("[data-new-due]")
   const heading = target.closest<HTMLElement>("[data-new-group]")

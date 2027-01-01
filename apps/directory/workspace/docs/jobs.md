@@ -47,7 +47,7 @@ jobs are not built yet. They are Release 2 in the same task file.
 
 - **Pay reads** "$18 to $22 an hour, plus tips". It is by the hour, the day or
   the year.
-- **"Pay must be shown"** is a switch in Settings → Directory → Jobs, on to
+- **Pay shown** is a row in the left ⋮ of the Jobs dashboard, on to
   start with. While it is on, nobody can send, publish or approve a job without
   pay, and an open job cannot have its pay taken off.
 - **Switching it on** leaves the jobs that are already open alone.

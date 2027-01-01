@@ -9,16 +9,14 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { browserTimeZone } from "@/lib/project/days"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { LIMITS } from "@/lib/project/rules"
-import { showErrorToast } from "@/lib/toast/error-toast"
 
 const subscribeNever = () => () => {}
 
 /**
- * Starts a team: its name and time zone, shared by the "Start a team" card
- * and the Teams dashboard's New team window. The site admin runs it without
- * being on it.
+ * Starts the first team, on the "Start a team" card: its name and time zone.
+ * The site admin runs it without being on it.
  */
-export function useCreateTeam(onDone?: () => void) {
+export function useCreateTeam() {
   const router = useRouter()
   const [name, setName] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
@@ -34,14 +32,12 @@ export function useCreateTeam(onDone?: () => void) {
     event?.preventDefault()
     if (!name.trim()) {
       setInvalid(true)
-      showErrorToast("Give the team a name.")
       return
     }
     const ok = await run(() => createProjectTeam({ name, timeZone }))
     if (!ok) return
     setName("")
     await router.invalidate()
-    onDone?.()
   }
 
   const fields = (
@@ -59,6 +55,11 @@ export function useCreateTeam(onDone?: () => void) {
             setInvalid(false)
           }}
         />
+        {invalid ? (
+          <p role="alert" className="text-sm text-destructive">
+            Give the team a name.
+          </p>
+        ) : null}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="team-time-zone">Time zone</Label>
@@ -67,6 +68,6 @@ export function useCreateTeam(onDone?: () => void) {
     </>
   )
 
-  return { fields, create, busy, dirty: Boolean(name.trim()) }
+  return { fields, create, busy }
 }
 

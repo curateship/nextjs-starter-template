@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { ArrangedProject } from "@/components/project/arranged-project"
 import { TeamDashboardScreen } from "@/components/project/team-dashboard"
 import { TeamRouteError } from "@/components/project/project-route-error"
 import { PROJECT_ERRORS } from "@/lib/project/errors"
@@ -27,14 +28,16 @@ function TeamRoute() {
   const { data, checkins, meetings, figures, tasks } = Route.useLoaderData()
   return (
     <TeamScope teamId={teamId}>
-      <TeamDashboardScreen
-        data={data}
-        checkins={checkins}
-        meetings={meetings}
-        figures={figures}
-        tasks={tasks}
-        search={Route.useSearch()}
-      />
+      <ArrangedProject>
+        <TeamDashboardScreen
+          data={data}
+          checkins={checkins}
+          meetings={meetings}
+          figures={figures}
+          tasks={tasks}
+          search={Route.useSearch()}
+        />
+      </ArrangedProject>
     </TeamScope>
   )
 }

@@ -76,14 +76,17 @@ dashboards is in `shared-dashboards.md`, and `newsletters.md` holds the rules.
 - **Keep out** holds until "Allow in newsletters".
 - **The open record says which one is set.** The lists show no mark.
 
-## Settings → Newsletters
+## Its settings
 
-Four cards, and every answer saves itself:
+In the left ⋮ (`dashboard-settings.md`), and every answer saves itself:
 
-- **The AI:** the model, the four prompts with Try it, the banned words and the
-  monthly cap (`newsletter-drafts-and-the-ai.md`).
+- **Time zone,** which is the whole site's.
 - **Never repeat:** how many newsletters a place is left out of, from 0 to 12.
-- **Who is writing:** the business name and the mailing address.
+- **Who is writing:** the business name and the mailing address. Review and send,
+  To check and Needs you open this row when it is empty.
+- **The AI:** the model, the four prompts with Try it, the banned words and the
+  monthly cap (`newsletter-drafts-and-the-ai.md`). A prompt opens a box wider than
+  the ⋮, so the words have room.
 - **Sign-up boxes:** one switch, heading and line for each place a box shows
   (`post-pages.md`).
 

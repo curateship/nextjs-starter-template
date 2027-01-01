@@ -28,10 +28,10 @@ export const Route = createFileRoute("/real-estate")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {}
-    const { name } = loaderData.site
+    const { site, words } = loaderData
     return directoryHead(
-      directoryTitle(loaderData.deal === "rent" ? "Real estate for rent" : "Real estate", name),
-      directoryDescription(`Places for sale and for rent on ${name}.`)
+      directoryTitle(loaderData.deal === "rent" ? `${words.title} for rent` : words.title, site.name),
+      directoryDescription(words.intro)
     )
   },
   component: RealEstateRoute,
@@ -56,9 +56,9 @@ function RealEstateRoute() {
       data={data}
       search={search}
       path="/real-estate"
-      title="Real estate"
-      intro={`Places for sale and for rent on ${data.site.name}.`}
-      crumbs={<DirectoryBreadcrumbs inBand crumbs={[{ label: data.site.name, home: true }, { label: "Real estate" }]} />}
+      title={data.words.title}
+      intro={data.words.intro}
+      crumbs={<DirectoryBreadcrumbs inBand crumbs={[{ label: data.site.name, home: true }, { label: data.words.title }]} />}
       ListLink={ListLink}
       onSearch={(next) => void navigate({ search: next })}
     />

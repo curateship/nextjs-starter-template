@@ -1,21 +1,21 @@
 import * as React from "react"
-import { useParams } from "@tanstack/react-router"
+import { useNavigate, useParams, useRouter } from "@tanstack/react-router"
 import { Loader2Icon, PlusIcon } from "lucide-react"
 
-import { NewTaskDialog, type NewTaskStart } from "@/components/project/new-task-dialog"
-import { QuickNewTask } from "@/components/project/quick-new-task"
+import { type NewTaskStart, QuickNewTask } from "@/components/project/quick-new-task"
 import { Button } from "@/components/ui/button"
 import type { AppHeaderActionProps } from "@/lib/app-options"
 import { loadNewTaskProjects, type NewTaskProject } from "@/lib/api/project/tasks"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useTaskAddress } from "@/lib/hooks/use-task-address"
 import { getProjectErrorMessage } from "@/lib/project/errors"
-import type { TaskPriority, TaskStatus } from "@/lib/project/rules"
 import { lastProject, rememberProject } from "@/lib/project/new-task-project"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * New task in the signed-in header, on every page, so a task is written down
- * the moment it is thought of. The page under it stays as it is.
+ * the moment it is thought of. On a dashboard with a task panel the new task opens
+ * there; any other page stays as it is.
  */
 export default function NewTaskHeader(_props: AppHeaderActionProps) {
   return (
@@ -32,14 +32,13 @@ export default function NewTaskHeader(_props: AppHeaderActionProps) {
 
 /** Where a New task starts: a heading's, a column's or a day's own values, and a project. */
 export type NewTaskFrom = {
-  start?: { status?: TaskStatus; due?: string | null; priority?: TaskPriority }
+  start?: NewTaskStart
   projectId?: string
 }
 
 /**
  * The New task dropdown with a Project picker, for wherever no one project is
- * in view: the signed-in header and My dashboard. "More options" opens the
- * full window. On a project's page it starts on that project; elsewhere, or on
+ * in view: the signed-in header and My dashboard. On a project's page it starts on that project; elsewhere, or on
  * an archived project, on the last project used (remembered in this browser).
  * The projects load on each opening, so one made a moment ago is offered.
  */
@@ -52,6 +51,7 @@ export function NewTaskWithProjectPicker({
   projectId,
   teamId,
   tooltip,
+  onCreated,
 }: NewTaskFrom & {
   align: "start" | "end"
   /** The button, told while the projects load. */
@@ -67,14 +67,14 @@ export function NewTaskWithProjectPicker({
   teamId?: string
   /** The hover hint for an icon-only button, such as a Board column's "+". */
   tooltip?: string
+  /** Told of the new task in place of opening it, as for a line of a meeting's notes. */
+  onCreated?: (taskId: string) => void
 }) {
   const here = useParams({ strict: false }).projectId
   const [projects, setProjects] = React.useState<NewTaskProject[] | null>(null)
   const [open, setOpen] = React.useState(false)
-  const [full, setFull] = React.useState<{ projectId: string; start: NewTaskStart } | null>(null)
-  // The dropdown shuts as the full window opens, which isn't yet the end of it.
-  const openingFull = React.useRef(false)
   const [run, loading] = useAsyncAction(getProjectErrorMessage)
+  const openMade = useOpenMadeTask()
 
   async function start() {
     let found: NewTaskProject[] = []
@@ -116,45 +116,43 @@ export function NewTaskWithProjectPicker({
     ""
 
   return (
-    <>
-      <QuickNewTask
-        projects={projects ?? []}
-        initialProjectId={initial}
-        status={startsAs?.status}
-        due={startsAs?.due}
-        priority={startsAs?.priority}
-        open={open}
-        onOpenChange={(next) => {
-          if (next) void start()
-          else {
-            setOpen(false)
-            if (!openingFull.current) onClosed?.()
-          }
-        }}
-        onMoreOptions={(projectId, draft) => {
-          openingFull.current = true
-          setFull({ projectId, start: draft })
-        }}
-        onCreated={rememberProject}
-        align={align}
-        tooltip={tooltip}
-      >
-        {children(loading)}
-      </QuickNewTask>
-      {projects ? (
-        <NewTaskDialog
-          projects={projects}
-            initialProjectId={full?.projectId ?? initial}
-          start={full?.start}
-          open={Boolean(full)}
-          onClose={() => {
-            openingFull.current = false
-            setFull(null)
-            onClosed?.()
-          }}
-          onCreated={rememberProject}
-        />
-      ) : null}
-    </>
+    <QuickNewTask
+      projects={projects ?? []}
+      initialProjectId={initial}
+      start={startsAs}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) void start()
+        else {
+          setOpen(false)
+          onClosed?.()
+        }
+      }}
+      onCreated={(madeIn, taskId) => {
+        rememberProject(madeIn)
+        if (taskId) (onCreated ?? ((id) => openMade(madeIn, id)))(taskId)
+      }}
+      align={align}
+      tooltip={tooltip}
+    >
+      {children(loading)}
+    </QuickNewTask>
   )
+}
+
+/** Opens a task just made on the right of the dashboard on screen, where it has a task panel. */
+function useOpenMadeTask() {
+  const router = useRouter()
+  const navigate = useNavigate()
+  const taskAddress = useTaskAddress()
+  return (projectId: string, taskId: string) => {
+    const { pathname, search } = router.state.location
+    const onProject = pathname === `/projects/${projectId}`
+    if (onProject && (search as { section?: string }).section) {
+      // Made from its Notes or Milestones, so the page goes to Tasks.
+      void navigate({ to: "/projects/$projectId", params: { projectId }, search: { task: taskId } })
+    } else if (onProject || /^\/(dashboard|team|teams\/[^/]+)\/?$/.test(pathname)) {
+      taskAddress.open(taskId)
+    }
+  }
 }

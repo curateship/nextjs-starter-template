@@ -16,6 +16,7 @@ import {
   TRACKER_KIND_NAME_MAX,
   type TrackerKind,
 } from "@/lib/city-tracker/tracker-fields"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 
 const TYPES: SiteTypes<TrackerKind> = {
   key: "place-types",
@@ -33,7 +34,7 @@ const TYPES: SiteTypes<TrackerKind> = {
     label: "Places",
     icon: Building2Icon,
     of: (type) => type.placeCount,
-    link: (type) => ({ to: "/admin/city-tracker", search: { kind: type.id } }),
+    link: (type) => ({ to: "/admin/city-tracker", search: { tab: ALL_TAB, kind: type.id } }),
   },
   page: {
     under: "/city-tracker/kind/",

@@ -10,8 +10,7 @@ and saved.
 
 ## Where it is
 
-The changes are rows of the "Mass select" menu, with Delete last. They work once a row
-is ticked, and Shift with a click ticks every row in between. The words they use, and the questions they ask, are in
+The changes are in the "N selected" button that shows once Select is on and a row is ticked, with Delete last. Shift with a click ticks every row in between. The words they use, and the questions they ask, are in
 `src/components/directory/record-bulk.tsx`, one copy for every list.
 
 ## What each screen offers
@@ -78,10 +77,10 @@ nothing happened. A failure leaves the question up to be pressed again.
 
 Setting a category is a page of the same menu that says everything at once, with no
 question after it. It holds the category, and whether the categories they have now stay
-or go. Its button names the count: "Set 40 listings".
+or go. Its heading says how many, and its button says "Set the category".
 
 Setting a type lists the site's types and None. A click on one asks "Set 40 listings to
-Restaurant?" first. A listing has one type, so the new one always replaces the old.
+Restaurant?" first, with "Set the type" on the button. A listing has one type, so the new one always replaces the old.
 
 ## Add or replace
 

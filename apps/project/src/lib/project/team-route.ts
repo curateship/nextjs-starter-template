@@ -3,6 +3,7 @@ import { loadMeetings } from "@/lib/api/project/meetings"
 import { loadFigures, loadTeamDashboardPage, loadTeamTaskList } from "@/lib/api/project/teams"
 import { readTaskFilters, type TaskFilters } from "@/lib/project/task-filters"
 import { isRealDay } from "@/lib/project/days"
+import { readId } from "@/lib/project/read-id"
 
 export type TeamSearch = TaskFilters & {
   /** "YYYY-MM" shown in the calendar. Left out, the current month. */
@@ -14,6 +15,14 @@ export type TeamSearch = TaskFilters & {
   day?: string
   /** The task open in the right panel. */
   task?: string
+  /**
+   * A meeting, or a teammate, open there in the task's place (Shell look, parts
+   * 51 and 52). The task stays in the address under them. `at` is which of a
+   * repeating meeting's dates, as the moment it starts.
+   */
+  meeting?: string
+  at?: string
+  teammate?: string
   /**
    * A client's name, or "No client": the calendar's due dates, Workload and
    * the Tasks tab show only that client's projects (Features 16 Oct, part 9).
@@ -27,13 +36,8 @@ export type TeamSearch = TaskFilters & {
   settings?: "members"
 }
 
+const MOMENT = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
-const ID = /^[\w-]{1,36}$/
-
-/** A record id from the address, or undefined when it isn't one. */
-export function readId(value: unknown) {
-  return typeof value === "string" && ID.test(value) ? value : undefined
-}
 
 /**
  * The Team dashboard's address, shared by an employee's `/team` and the site
@@ -46,6 +50,10 @@ export function readTeamSearch(search: Record<string, unknown>): TeamSearch {
   if (typeof search.day === "string" && isRealDay(search.day)) result.day = search.day
   const task = readId(search.task)
   if (task) result.task = task
+  const meeting = readId(search.meeting)
+  const teammate = readId(search.teammate)
+  if (meeting && typeof search.at === "string" && MOMENT.test(search.at)) Object.assign(result, { meeting, at: search.at })
+  else if (teammate) result.teammate = teammate
   if (search.settings === "members") result.settings = "members"
   return result
 }

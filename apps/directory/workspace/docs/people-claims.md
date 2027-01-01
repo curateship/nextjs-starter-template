@@ -7,8 +7,8 @@ and suggestion.
 
 ## "Is this you?"
 
-- **It is on every page nobody looks after,** while claims are on in Settings →
-  Directory → Claims. Somebody who passed away has none. Somebody retired or
+- **It is on every page nobody looks after,** while Claims is on in
+  Listings' left ⋮. Somebody who passed away has none. Somebody retired or
   moved away does.
 - **It needs an account and a proven email.** The site sends a link to the
   address they type. That address is shown to the admin and never on the page.
@@ -50,7 +50,7 @@ My listings has a "Your page" card.
 ## Suggest a person
 
 `/add-person`. It needs the Suggest a person page on in Settings → Public pages,
-and the switch in Settings → Directory → People.
+and Suggestions on in People's left ⋮.
 
 - **A visitor's suggestion becomes a draft** for the admin to finish. The sender
   hears it was accepted.
@@ -82,7 +82,7 @@ People, ⋮ after the tabs, Invitations.
 
 ## Messages
 
-- **Off until an admin turns it on,** in Settings → Directory → People. It shows
+- **Off until an admin turns it on,** as Messages in People's left ⋮. It shows
   only on a page somebody looks after.
 - **The person can turn it off** on My listings. It counts at once.
 - **The limits, the human check and the 30 days** are Message the owner's
@@ -102,7 +102,7 @@ People, ⋮ after the tabs, Invitations.
 
 ## The badge
 
-- **Off until an admin turns it on,** in Settings → Directory → People.
+- **Off until an admin turns it on,** as Badges in People's left ⋮.
 - **Somebody copies it from My listings,** light or dark. It shows the photo, or
   initials on the main role's colour, the name and the site's name, and links to
   the page (`embeddable-listing-badge.md`).

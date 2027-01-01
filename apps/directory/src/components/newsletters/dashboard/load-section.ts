@@ -8,7 +8,9 @@ import {
   newsletterSectionOf,
   NEWSLETTER_SORT_COLUMNS,
   SUBSCRIBER_SORT_COLUMNS,
+  TEMPLATE_SORT_COLUMNS,
   type NewsletterSearch,
+  type TemplateSortColumn,
 } from "@/lib/newsletters/dashboard-search"
 import { readOneOf } from "@/lib/nav/list-search"
 
@@ -43,6 +45,13 @@ export const subscriberSort = (search: NewsletterSearch) => {
   return { sort, direction: search.direction ?? subscriberSortDirection(sort) }
 }
 export const subscriberSortDirection = (sort: (typeof SUBSCRIBER_SORT_COLUMNS)[number]) => (sort === "joined" ? "desc" : "asc")
+
+/** The main template first, then by name, until a heading is clicked. */
+export const templateSort = (search: NewsletterSearch) => {
+  const sort = readOneOf(search.sort, TEMPLATE_SORT_COLUMNS) ?? "name"
+  return { sort, direction: search.direction ?? templateSortDirection(sort) }
+}
+export const templateSortDirection = (sort: TemplateSortColumn) => (sort === "name" ? "asc" : "desc")
 
 export const pageOf = (search: NewsletterSearch) => ({ page: search.page ?? 1, size: search.size ?? DEFAULT_DASHBOARD_ROWS_PER_PAGE })
 

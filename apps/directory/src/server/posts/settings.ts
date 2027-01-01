@@ -6,7 +6,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { postSettings } from "@/server/posts/schema"
 
-/** Settings → Directory's posts cards. A site with no row has the starting answers. */
+/** How posts look, in the left ⋮ of Posts. A site with no row has the starting answers. */
 export async function readPostSettings(
   workspaceId: string,
   database: Pick<CustomShellDb, "select"> = db

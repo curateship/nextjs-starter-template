@@ -6,8 +6,9 @@ they all draw, and the sign-up box. `posts.md` holds Tyler's rules.
 
 ## The settings
 
-Settings → Directory has two cards (`src/components/posts/post-settings-cards.tsx`).
-Each choice saves itself. A site that never opened them has the starting answers.
+They are two toggles in the left ⋮ of Posts
+(`src/components/directory/dashboard-settings/posts-settings.tsx`). Each choice
+saves itself. A site that never opened them has the starting answers.
 
 - **Posts page:** its name, one line under the name, how posts look, whether the
   first one is large, and whether posts go above the places on a category page.
@@ -45,7 +46,7 @@ list is in a card on the right.
 - **The cover** is a wide strip, taller, or the full width of the page, and on a
   phone the full width one runs to both edges of the screen. A cover video plays
   in its place.
-- **The cover can be turned off** in Settings. It leaves this page only. Cards,
+- **The cover can be turned off** with Cover image in the left ⋮ of Posts. It leaves this page only. Cards,
   home page rows and shared links still draw it.
 - **Under the title:** the kind, the published date, "Updated" or "Checked" with
   its day, the minutes to read, and the categories. "Updated" comes from Update
@@ -86,8 +87,8 @@ list is in a card on the right.
   a series.
 - **Most read beside a post:** up to five from the last 7 days, on a wide screen.
   With fewer than three there is no card.
-- **Sign-up box at the end:** see below. Its switch is "End of every post" in
-  Settings → Newsletters, not on this card (moved 30 Dec 2026).
+- **Sign-up box at the end:** see below. Its switch is Sign-up box, in
+  the left ⋮ of Posts and of Newsletters.
 
 ### The Edit button
 
@@ -163,14 +164,15 @@ Every post page ends with three more posts, drawn as photo cards.
 - **Where else:** the City tracker, Events, Deals, Real estate, Jobs and People
   pages, the foot of every public page, and the home page as a row
   (`home-page-rows.md`). Not on a role's page or a neighbourhood's page.
-- **One switch for each place,** with its heading and the line under it, in
-  Settings → Newsletters → Sign-up boxes. The home page's box is only its row.
+- **One switch for each place,** with its heading and the line under it, under
+  Sign-up boxes in the left ⋮ of Newsletters. Each page's own dashboard has its
+  box too, and it is the same answer. The home page's box is only its row.
 - **Never two on a page.** The footer leaves its own out when the page above it
   has one.
 - **The line under the heading** is built from the main newsletter template's
   blocks, such as "Events, openings and closings, new places and deals." It starts
-  "Every week:" while an automation that writes the newsletter is on. A line typed
-  in Settings wins.
+  "Every week:" while an automation that writes the newsletter is on. A line typed for
+  that place wins.
 - **How somebody joins:** they type an email, get a message, and click its link.
   Only the click puts them in CRM → Subscribers, with the tag "Newsletter" and the
   box they came from. Tags they had are kept.

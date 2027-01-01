@@ -9,7 +9,6 @@ import {
   PropertyCell,
   PropertyRow,
 } from "@/components/real-estate/real-estate-dashboard/sections/message-parts"
-import { FilterChoice } from "@/components/shared/filter-choice"
 import { PropertyDate, PropertyFact } from "@/components/shared/property-rows"
 import { EmailRow, KeptUntilRow } from "@/components/shared/three-panel/visitor-record"
 import { getRealEstateErrorMessage } from "@/lib/api/real-estate/real-estate"
@@ -46,30 +45,25 @@ export function ViewingsSection({ data: { page }, search, counts, frame, onChang
       about={(row) => row.when}
       subject={(row) => `Viewing of ${row.propertyTitle}`}
       columns={[
-        { key: "when", label: "When", className: "hidden md:hidden @lg:table-cell", cell: (row) => row.when },
+        { key: "when", label: "When", width: 120, cell: (row) => row.when },
         {
           key: "about",
           label: "Property",
-          className: "hidden md:hidden @xl:table-cell",
+          width: 140,
           cell: (row) => <PropertyCell about={row}>{row.propertyTitle}</PropertyCell>,
         },
-        { key: "booked", label: "Booked", className: "hidden md:hidden @2xl:table-cell", cell: (row) => formatDate(row.bookedAt) },
+        { key: "booked", label: "Booked", width: 140, cell: (row) => formatDate(row.bookedAt) },
       ]}
       filter={{
-        on: passed,
+        id: "when",
+        label: "When",
+        all: "To come",
+        value: passed ? "passed" : undefined,
+        options: [{ value: "passed", label: "Passed" }],
+        onPick: (when) => setListSearch({ when, page: undefined }),
         clear: { when: undefined },
-        control: (
-          <FilterChoice
-            id="viewings-when"
-            label="When"
-            value={passed ? "passed" : undefined}
-            all="To come"
-            options={[{ value: "passed", label: "Passed" }]}
-            onPick={(when) => setListSearch({ when, page: undefined })}
-          />
-        ),
       }}
-      narrowed={onlyProperty(search, page.property, (title) => `Only viewings of ${title}.`)}
+      narrowed={onlyProperty(search, page.property)}
       details={(row) => (
         <>
           <PropertyFact icon={<CalendarClockIcon />} label="When" value={row.passed ? `${row.when}, passed` : row.when} />

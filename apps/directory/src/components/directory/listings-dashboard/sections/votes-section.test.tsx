@@ -365,7 +365,7 @@ it("says how many owners are emailed before Select publishes, and which stayed a
   api.loadAwardOpeningEmails.mockResolvedValue(4)
   api.changeAwardsStatus.mockResolvedValue({ done: ["r1"], same: [], kept: [{ id: "r2", reason: "it has no question with a category" }] })
   await open(record(), [row("r1", "draft"), row("r2", "draft")])
-  await act(async () => document.querySelector<HTMLElement>("[aria-label='Mass select']")!.click())
+  await act(async () => document.querySelector<HTMLElement>("[aria-label='Select']")!.click())
   for (const box of document.querySelectorAll<HTMLElement>("tbody [data-slot=checkbox]")) await act(async () => box.click())
   await click("2 selected")
   await click("Publish")

@@ -5,7 +5,6 @@ import { reportStanding } from "@/components/directory/listings-dashboard/record
 import { RequestSection } from "@/components/directory/listings-dashboard/request-section"
 import type { SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { RowThumbnail } from "@/components/directory/row-thumbnail"
-import { FilterChoice } from "@/components/shared/filter-choice"
 import { closeListingReport, getListingReportErrorMessage, type ListingReportsPage } from "@/lib/api/directory/reports"
 import { REPORT_KIND_LABELS, REPORT_KINDS, REPORT_REASON_LABELS } from "@/lib/directory/report-reasons"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
@@ -39,22 +38,21 @@ export function ReportsSection({ data, ...section }: SectionProps<ListingReports
           key: "about",
           label: "About",
           sortable: false,
-          className: "hidden md:hidden @xl:table-cell",
+          width: 140,
           cell: (row) => REPORT_KIND_LABELS[row.kind],
         },
       ]}
       search="Search reports by title or what was said"
-      filtersOn={kind ? 1 : 0}
-      filters={
-        <FilterChoice
-          id="reports-kind"
-          label="About"
-          all="All pages"
-          value={kind}
-          options={REPORT_KINDS.map((value) => ({ value, label: REPORT_KIND_LABELS[value] }))}
-          onPick={(next) => setListSearch({ kind: next, page: undefined })}
-        />
-      }
+      filters={[
+        {
+          id: "kind",
+          label: "About",
+          all: "All pages",
+          value: kind,
+          options: REPORT_KINDS.map((value) => ({ value, label: REPORT_KIND_LABELS[value] })),
+          onPick: (next) => setListSearch({ kind: next, page: undefined }),
+        },
+      ]}
       ticked={[
         {
           label: "Mark fixed",

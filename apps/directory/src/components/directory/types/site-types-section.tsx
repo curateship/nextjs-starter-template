@@ -108,6 +108,7 @@ export function SiteTypesSection<Row extends SiteType>({
       key: "count",
       label: counted.label,
       sortable: false,
+      width: 110,
       cellClassName: "tabular-nums",
       cell: (row) => {
         const count = counted.of(row).toLocaleString("en-US")
@@ -124,7 +125,7 @@ export function SiteTypesSection<Row extends SiteType>({
       key: "color",
       label: "Colour",
       sortable: false,
-      className: "hidden md:hidden @lg:table-cell",
+      width: 140,
       cell: (row) => (
         <ChoiceCell<ListingTypeColor>
           label={`Colour of ${row.name}`}
@@ -142,7 +143,7 @@ export function SiteTypesSection<Row extends SiteType>({
             key: "cards",
             label: "Cards",
             sortable: false,
-            className: "hidden md:hidden @xl:table-cell",
+            width: 140,
             cell: (row: Row) => (
               <ChoiceCell<string>
                 label={`Cards of ${row.name}`}

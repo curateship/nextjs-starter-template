@@ -7,10 +7,8 @@ import {
   UsersIcon,
 } from "lucide-react"
 
-import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import type { EventsLoaded, EventsSectionProps } from "@/components/events/events-dashboard/load-section"
-import { FilterPopover } from "@/components/shared/filter-popover"
 import { PropertyButton, PropertyDate, PropertyFact } from "@/components/shared/property-rows"
 import type { RecordAction } from "@/components/shared/record-footer"
 import { STATUS_DOT, StatusLabel } from "@/components/shared/status-label"
@@ -20,7 +18,6 @@ import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-p
 import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
 import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { AnswerRow, EmailRow, VisitorRecord } from "@/components/shared/three-panel/visitor-record"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { SignUpRow } from "@/lib/api/events/events-dashboard"
 import { getSignUpErrorMessage, removeEventSignUp } from "@/lib/api/events/sign-ups"
 import { wallClockWithYear } from "@/lib/events/event-time"
@@ -109,29 +106,19 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
       rows={rows}
       heading={{ icon: UsersIcon, label: "Sign-ups" }}
       search={{ value: q, label: "Search sign-ups by name, email or event" }}
-      filter={
-        <FilterPopover
-          contentClassName="w-60"
-          count={who === "coming" ? 0 : 1}
-          onClear={() => setListSearch({ who: undefined, page: undefined })}
-          save={null}
-        >
-          <FilterRow id="sign-ups-who" label="Show">
-            <Select value={who} onValueChange={(value) => setListSearch({ who: value === "coming" ? undefined : value, page: undefined })}>
-              <SelectTrigger id="sign-ups-who" className="h-8 w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SIGN_UP_FILTERS.map((each) => (
-                  <SelectItem key={each} value={each}>
-                    {SIGN_UP_FILTER_LABELS[each]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterRow>
-        </FilterPopover>
-      }
+      filters={{
+        filters: [
+          {
+            id: "who",
+            label: "Show",
+            all: SIGN_UP_FILTER_LABELS.coming,
+            value: who === "coming" ? undefined : who,
+            options: SIGN_UP_FILTERS.filter((each) => each !== "coming").map((each) => ({ value: each, label: SIGN_UP_FILTER_LABELS[each] })),
+            onPick: (next) => setListSearch({ who: next, page: undefined }),
+          },
+        ],
+        onClear: () => setListSearch({ who: undefined, page: undefined }),
+      }}
       main={{
         key: "person",
         label: "Person",
@@ -146,24 +133,26 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
         {
           key: "event",
           label: "Event",
-          className: "hidden md:hidden @lg:table-cell",
+          width: 180,
           cell: (row) => (
             <LinkCell to="/admin/events" search={eventLink(row)}>
-              {`${row.eventTitle}, ${wallClockWithYear(row.eventStart, page.today)}`}
+              {row.eventTitle}
             </LinkCell>
           ),
         },
+        { key: "day", label: "Starts", width: 150, cell: (row) => wallClockWithYear(row.eventStart, page.today) },
         {
           key: "status",
           label: "Status",
-          className: "hidden md:hidden @xl:table-cell",
+          width: 130,
           cell: (row) => <StatusLabel tone={statusTone(row)}>{statusWords(row)}</StatusLabel>,
         },
-        { key: "when", label: "Signed up", className: "hidden md:hidden @2xl:table-cell", cell: (row) => formatDate(row.createdAt) },
+        { key: "when", label: "Signed up", width: 120, cell: (row) => formatDate(row.createdAt) },
       ]}
       sort={sort}
       direction={direction}
       onSort={toggleSort}
+      usualSort={{ sort: "when", direction: "desc" }}
       actions={actionsOf}
       bulk={{
         actions: [

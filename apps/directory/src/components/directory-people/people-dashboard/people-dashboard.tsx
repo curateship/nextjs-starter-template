@@ -2,6 +2,8 @@ import type * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { COVER_EVERYWHERE, usePageOffNotice } from "@/components/directory/dashboard-extras"
+import { PeopleSettingRows, PeopleToggles } from "@/components/directory/dashboard-settings/small-settings"
+import { allTab } from "@/components/directory/filled-filter"
 import { FeaturedPlans } from "@/components/directory/listings-dashboard/featured-plans"
 import { FieldsSection } from "@/components/directory/listings-dashboard/sections/fields-section"
 import type { PeopleLoaded } from "@/components/directory-people/people-dashboard/load-section"
@@ -95,15 +97,24 @@ export function PeopleDashboard({ loaded, search }: { loaded: PeopleLoaded; sear
       onPick={(row, filters) => goTo({ ...peopleSectionSearch(row as PeopleSection), ...filters })}
       add={<NewPersonDropdown left />}
       addLabel="New person"
-      settingsToggles={<FeaturedPlans kinds={["person"]} onSaved={() => void dash.onChanged()} />}
+      settings={<PeopleSettingRows />}
+      settingsToggles={
+        <>
+          <FeaturedPlans kinds={["person"]} onSaved={() => void dash.onChanged()} />
+          <PeopleToggles />
+        </>
+      }
       listTabs={{
         name: "People",
         shown: PEOPLE_TABS_SHOWN,
-        tabs: ALL_PEOPLE_TABS.map((tab) => ({
-          key: tab,
-          label: isPeopleList(tab) ? PEOPLE_SECTION_LABELS[tab] : PEOPLE_TAB_LABELS[tab],
-          count: read?.tabs[tab],
-        })),
+        tabs: [
+          ...ALL_PEOPLE_TABS.map((tab) => ({
+            key: tab,
+            label: isPeopleList(tab) ? PEOPLE_SECTION_LABELS[tab] : PEOPLE_TAB_LABELS[tab],
+            count: read?.tabs[tab],
+          })),
+          ...allTab(search.tab),
+        ],
         onPick: (tab) => goTo(peopleTabSearch(tab as AnyPeopleTab, section === "people" ? search.q : undefined)),
       }}
       offer={PEOPLE_WIDGET_OFFER}
@@ -111,7 +122,7 @@ export function PeopleDashboard({ loaded, search }: { loaded: PeopleLoaded; sear
       appBlocks={BLOCKS}
       overview={(layout, onChange) => <PeopleOverview layout={layout} onChange={onChange} />}
       recordLabel="Person"
-      notice={usePageOffNotice("/people", "People", loaded)}
+      notice={usePageOffNotice("/people", "People")}
     >
       {middle}
     </ThreePanelDashboard>

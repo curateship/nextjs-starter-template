@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { pacedProject, projectDueLine } from "@/lib/project/admin-project-cards"
 import type { TaskStatus } from "@/lib/project/rules"
@@ -33,6 +33,10 @@ describe("a Projects block's pace", () => {
 })
 
 describe("a project's due line", () => {
+  // A date in another year shows its year, so the clock stays in 2026.
+  beforeEach(() => void vi.useFakeTimers({ now: new Date("2026-10-29T12:00:00Z") }))
+  afterEach(() => void vi.useRealTimers())
+
   it("counts days left on the site admin's own today", () => {
     expect(projectDueLine("2026-11-20", "2026-10-29")).toEqual({ text: "Due Nov 20 · 22 days left", overdue: false })
     expect(projectDueLine("2026-10-30", "2026-10-29")).toEqual({ text: "Due tomorrow", overdue: false })

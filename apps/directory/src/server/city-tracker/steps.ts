@@ -143,6 +143,16 @@ function standingAfter(from: TrackerStanding, change: StandingChange, today: str
   return next
 }
 
+/** Why this change can't be made to this place, in words, or null. */
+export function standingProblem(from: TrackerStanding, change: StandingChange, today: string): string | null {
+  try {
+    standingAfter(from, change, today)
+    return null
+  } catch (error) {
+    return (error as Error).message
+  }
+}
+
 const standingColumns = (standing: TrackerStanding) => ({
   status: standing.status,
   stage: standing.stage,

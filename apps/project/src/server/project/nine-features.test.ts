@@ -119,6 +119,14 @@ describe("unread marks", () => {
     expect(await unreadOn(anna)).toBe(1)
   })
 
+  it("keeps the mark on a task loaded before it is opened, and clears it once it is", async () => {
+    await say(ben, "Started on it")
+    await loadTaskDetail(anna.id, taskId, database, { read: false })
+    expect(await unreadOn(anna)).toBe(1)
+    await loadTaskDetail(anna.id, taskId, database)
+    expect(await unreadOn(anna)).toBe(0)
+  })
+
   it("leaves out deleted messages", async () => {
     const { id } = await say(ben, "Oops, wrong task")
     expect(await unreadOn(anna)).toBe(1)

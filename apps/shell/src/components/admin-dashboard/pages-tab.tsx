@@ -170,9 +170,9 @@ export function PagesTab({
 
   const columns: TableHeaderColumn<PageSort>[] = [
     { key: "page", label: "Page", column: "main", className: "min-w-40" },
-    { key: "address", label: "Address", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
-    { key: "status", label: "Shown to", column: "preview", className: "hidden md:hidden @xl:table-cell" },
-    { key: "visits", label: `Visits, ${loaded.visitDays} days`, column: "meta" },
+    { key: "address", label: "Address", column: "meta", width: 190 },
+    { key: "status", label: "Shown to", column: "meta", width: 130 },
+    { key: "visits", label: `Visits, ${loaded.visitDays} days`, column: "meta", width: 140 },
   ]
 
   return frame({
@@ -263,10 +263,10 @@ export function PagesTab({
                   ) : null}
                 </span>
               </TableCell>
-              <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
+              <TableCell column="mutedMeta">
                 <span className="block max-w-48 truncate">{row.path}</span>
               </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+              <TableCell column="mutedMeta">
                 {row.canSwitchOff ? (
                   <ChoiceCell
                     label={`${row.name} is shown to: ${PAGE_VISIBILITY_LABELS[row.visibility]}`}

@@ -1,7 +1,8 @@
 import * as React from "react"
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, HourglassIcon } from "lucide-react"
 
-import { TaskNameField, useIsRenaming } from "@/components/project/task-rename"
+import { useIsRenaming } from "@/components/project/rename-area"
+import { TaskNameField } from "@/components/project/task-rename"
 import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -12,6 +13,7 @@ import { todayKey } from "@/lib/project/dates"
 import { addDays, dayLabel, dayRangeLabel, daysBetween, weekdayOf } from "@/lib/project/days"
 import { TASK_STATUS_LABEL, type TaskStatus } from "@/lib/project/rules"
 import { byPosition } from "@/lib/project/task-order"
+import { useKeptDates } from "@/lib/project/use-kept-dates"
 import { cn } from "@/lib/utils"
 
 /** One day's width, and how many days show at once: six weeks. */
@@ -69,8 +71,11 @@ export function TaskTimeline({
   readOnly,
   onOpenTask,
   onDates,
+  datesKey,
 }: {
   tasks: TaskCard[]
+  /** Which list this is, for the weeks it reopens on (`shownDatesKey`). */
+  datesKey: string
   /** The groups from Filter's Group row, or My dashboard's projects; left out, one plain list. */
   groups?: TimelineGroup[]
   /** Which groups a task is under. */
@@ -83,7 +88,7 @@ export function TaskTimeline({
   onDates: (task: TaskCard, dates: { startDate?: string | null; dueDate?: string | null }) => void
 }) {
   const [today] = React.useState(() => todayKey())
-  const [first, setFirst] = React.useState(() => mondayOf(addDays(today, -7)))
+  const [first, setFirst] = useKeptDates(`${datesKey}-timeline`, today, mondayOf(addDays(today, -7)))
   const [drag, setDrag] = React.useState<Drag | null>(null)
   // The bar held down while nothing can be dragged, so only its click opens the task.
   // After a drag the page is read only while it saves, and that click must not.

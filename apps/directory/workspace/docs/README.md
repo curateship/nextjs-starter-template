@@ -48,6 +48,11 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `public-forms.md`: how the public forms behave alike: the spinner on
   Send, a box's message drawn in the gap under it, the caps, windows that
   start empty, and what to do when a claim's email was lost.
+- `values-in-tables.md`: which values each table can change, and the counts that open
+  their list.
+- `dashboard-settings.md`: every row in each dashboard's left ⋮, the public pages'
+  own titles and intros, the address that opens one row, and where the three old
+  pages under Settings went.
 - `missing-pages.md`: what a wrong address under Events, Jobs, Deals, Real
   estate or the Directory says, and where a page's browser tab gets the name
   after the dot.
@@ -55,8 +60,8 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   import brought in, the rule that hides them, and the one-off command that
   takes them out of the saved listings (owed on live).
 - `directory-page-layout.md` — how the browse page, a category page and a
-  listing are laid out, which card in Settings → Directory holds each page's
-  settings, the search band and the Filters panel above the listings,
+  listing are laid out, where each page's
+  settings are, the search band and the Filters panel above the listings,
   the site's own fields as filters, the Open now chip and the clock it reads, what ticking two boxes means, what a
   day with two services stores, where neighbourhood labels come from, and how the "Also nearby" row
   at the foot of a listing page is filled.
@@ -178,7 +183,7 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   a plan an agent pays for, the top of one neighbourhood, Featured
   properties, and why a spot ends.
 - `real-estate-posting.md`: who posts properties and what they pay: the
-  Settings card, an agent's properties on My listings with what Ontario asks,
+  settings, an agent's properties on My listings with what Ontario asks,
   the Post a property form, the confirm link, the private link, approving and
   paying, the unpaid return, the emails, and the invitation to post
   properties.

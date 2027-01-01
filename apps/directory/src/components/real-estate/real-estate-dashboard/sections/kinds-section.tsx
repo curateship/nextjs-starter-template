@@ -13,6 +13,7 @@ import {
   saveRealEstateKind,
   saveRealEstateKindOrder,
 } from "@/lib/api/real-estate/kinds"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import { REAL_ESTATE_KIND_NAME_MAX } from "@/lib/real-estate/real-estate-kinds"
 
 const TYPES: SiteTypes<RealEstateKind> = {
@@ -27,7 +28,7 @@ const TYPES: SiteTypes<RealEstateKind> = {
     label: "Properties",
     icon: HouseIcon,
     of: (type) => type.propertyCount,
-    link: (type) => ({ to: "/admin/real-estate", search: { kind: type.id } }),
+    link: (type) => ({ to: "/admin/real-estate", search: { tab: ALL_TAB, kind: type.id } }),
   },
   api: {
     load: loadRealEstateKinds,

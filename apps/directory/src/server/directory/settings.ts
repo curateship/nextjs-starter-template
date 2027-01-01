@@ -13,11 +13,13 @@ import {
   isDirectoryDefaultSort,
   type DirectoryDefaultSort,
 } from "@/lib/directory/public-search"
+import { cleanPageWords, shownPageWords, type PageWords, type WordedPage } from "@/lib/directory/page-words"
+import { STARTING_BROWSE_TITLE, STARTING_CLAIM_WORDS } from "@/lib/directory/setting-words"
 import { now } from "@/server/auth/security"
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
 import { db, type CustomShellDb } from "@/server/db"
 import { checkedPickedCategoryIds } from "@/server/directory/category-cards"
-import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
+import { cachedPublicDirectoryRead, clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { categories, directorySettings } from "@/server/directory/schema"
 
 /**
@@ -89,14 +91,10 @@ export type DirectorySettings = {
 export const DIRECTORY_SETTING_DEFAULTS: DirectorySettings = {
   claimsEnabled: true,
   badgesEnabled: false,
-  claimButtonLabel: "Is this your business?",
-  claimPendingMessage:
-    "Thanks, we have your request. We check each one by hand and will email you when it is done.",
-  claimApprovedMessage:
-    "You look after this listing. Open My listings to suggest a change.",
+  ...STARTING_CLAIM_WORDS,
   pageSize: 12,
   defaultSort: "order",
-  browseTitle: "Directory",
+  browseTitle: STARTING_BROWSE_TITLE,
   browseIntro: "",
   featuredFirst: true,
   // Off, so a site that already exists gains no map button by this shipping.
@@ -237,6 +235,43 @@ export async function directoryGeocodingKeyStatus(
     // new key replaces the unreadable value.
     return null
   }
+}
+
+/** Whose key search by town has: this site's own, and one set on the server that stands in when there is none. */
+export async function directoryGeocodingKeySources(
+  workspaceId: string,
+  database: CustomShellDb = db
+): Promise<{ own: boolean; server: boolean }> {
+  const [row] = await database
+    .select({ key: directorySettings.geocodingApiKeyEncrypted })
+    .from(directorySettings)
+    .where(eq(directorySettings.workspaceId, workspaceId))
+    .limit(1)
+  return { own: Boolean(row?.key), server: Boolean(process.env.GOOGLE_MAPS_GEOCODING_API_KEY) }
+}
+
+/** Takes this site's own key out. One set on the server keeps the search working. */
+export async function removeDirectoryGeocodingKey(
+  workspaceId: string,
+  database: CustomShellDb = db
+) {
+  await database
+    .update(directorySettings)
+    .set({ geocodingApiKeyEncrypted: null, updatedAt: now() })
+    .where(eq(directorySettings.workspaceId, workspaceId))
+  clearPublicDirectoryCache(workspaceId)
+}
+
+/** Takes the map's key out, and with it every public map. */
+export async function removeDirectoryMapDisplayKey(
+  workspaceId: string,
+  database: CustomShellDb = db
+) {
+  await database
+    .update(directorySettings)
+    .set({ mapDisplayKeyEncrypted: null, updatedAt: now() })
+    .where(eq(directorySettings.workspaceId, workspaceId))
+  clearPublicDirectoryCache(workspaceId)
 }
 
 export async function saveDirectoryGeocodingKey(
@@ -765,4 +800,53 @@ export async function saveDirectoryJobPayRequired(
       set: { jobPayRequired, updatedAt: at },
     })
   return { jobPayRequired }
+}
+
+/** Every title and intro as typed, an empty one where the starting words stand. */
+export async function readTypedPageWords(
+  workspaceId: string,
+  database: Pick<CustomShellDb, "select"> = db
+): Promise<Record<WordedPage, PageWords>> {
+  const [row] = await database
+    .select({ pageWords: directorySettings.pageWords })
+    .from(directorySettings)
+    .where(eq(directorySettings.workspaceId, workspaceId))
+    .limit(1)
+  return cleanPageWords(row?.pageWords)
+}
+
+/** One page's title and intro, as a visitor reads them. */
+export async function pageWordsFor(
+  site: { id: string; name: string },
+  page: WordedPage,
+  database: CustomShellDb = db
+): Promise<PageWords> {
+  return cachedPublicDirectoryRead(site.id, "page-words", { page, name: site.name }, async () =>
+    shownPageWords(page, (await readTypedPageWords(site.id, database))[page], site.name)
+  )
+}
+
+/** Saves one page's words and leaves the other pages' alone. */
+export async function savePageWords(
+  workspaceId: string,
+  page: WordedPage,
+  words: PageWords,
+  database: CustomShellDb = db
+): Promise<PageWords> {
+  const saved = await database.transaction(async (tx) => {
+    const at = now()
+    await tx.insert(directorySettings).values({ workspaceId, createdAt: at, updatedAt: at }).onConflictDoNothing()
+    const [row] = await tx
+      .select({ pageWords: directorySettings.pageWords })
+      .from(directorySettings)
+      .where(eq(directorySettings.workspaceId, workspaceId))
+      .for("update")
+    const next = cleanPageWords({ ...cleanPageWords(row?.pageWords), [page]: words })
+    // Only the pages with words of their own are kept.
+    const typed = Object.fromEntries(Object.entries(next).filter(([, each]) => each.title || each.intro))
+    await tx.update(directorySettings).set({ pageWords: typed, updatedAt: at }).where(eq(directorySettings.workspaceId, workspaceId))
+    return next[page]
+  })
+  clearPublicDirectoryCache(workspaceId)
+  return saved
 }
