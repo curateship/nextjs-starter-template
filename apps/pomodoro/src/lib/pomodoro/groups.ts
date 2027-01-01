@@ -90,7 +90,7 @@ export type GroupEventKind = (typeof GROUP_EVENT_KINDS)[number]
 export const GROUP_EVENTS_KEPT = 50
 
 export function groupEventLine(kind: string, name: string | null) {
-  const who = name ?? "Somebody"
+  const who = name ?? "Someone"
   switch (kind as GroupEventKind) {
     case "joined":
       return `${who} joined.`
@@ -109,7 +109,7 @@ export function groupEventLine(kind: string, name: string | null) {
     case "paused":
       return "The invite link was paused."
     case "unpaused":
-      return "The invite link was switched back on."
+      return "The invite link was turned back on."
     case "handed_over":
       return `The group was handed to ${who}.`
     default:
@@ -162,7 +162,7 @@ export function groupErrorMessage(cause: unknown) {
   if (code.includes("TEAM_HANDLE_SHAPE"))
     return "A page address is 3 to 30 characters: lowercase letters, digits, hyphens and underscores, and not a word the app keeps for itself."
   if (code.includes("TEAM_HANDLE_NEEDED"))
-    return "Pick an address for the page before switching it on."
+    return "Pick an address for the page before you turn it on."
   if (code.includes("TEAM_HANDLE_TAKEN"))
     return "Another group already has that address. Pick another one."
   if (code.includes("UPGRADE_REQUIRED:teamPage"))

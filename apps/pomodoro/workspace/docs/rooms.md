@@ -186,8 +186,8 @@ room"".
   countdown of a minute or more is listed under Starting soon. It shows
   three at most, the soonest ("Only 3 starting in.. shows"); any other room
   counting down stays under Open to join, its card saying "starting in".
-  Open to join shows six cards and a Load more button that adds six each
-  press. Both on `/rooms` and on the front page (`OpenRoomsSection` in
+  Open to join shows six cards and a Show more button that adds six each
+  click. Both on `/rooms` and on the front page (`OpenRoomsSection` in
   `src/components/pomodoro/open-rooms.tsx`).
 - **The lists stay current on their own.** While the Rooms tab is on screen,
   the open rooms and the booked ones are read again every minute, and once
@@ -538,8 +538,8 @@ Under the clock, the card for the room you are in (Tyler, 10 Oct 2026):
 - **A cog after Close room** opens Room settings, for the host only: the
   Countdown before a focus (see "Starting in" below) and People in the room,
   from 2 to 50 or No limit (`rooms.max_people`, migration 0151). Each saves
-  the moment it is picked. The admin's site-wide limit on Settings → App
-  settings → Rooms still applies and the lower of the two wins; the host
+  the moment it is picked. The admin's site-wide limit, in Flowfly's left ⋮,
+  still applies and the lower of the two wins; the host
   always gets back into their own room, and lowering it takes nobody out.
 
 ## Starting in

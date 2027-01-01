@@ -1,6 +1,7 @@
 import * as React from "react"
 import { CheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
 
+import { SHARE_MESSAGES } from "@/lib/pomodoro/shared-media"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -96,7 +97,7 @@ function useMediaAdd(item: Item) {
           : text.includes("ROOM_PAIR_REJECTED: ")
             ? text.slice(text.indexOf("ROOM_PAIR_REJECTED: ") + 20)
             : text.includes("SHARED_MEDIA_LOCKED")
-              ? "Shared sounds and backgrounds are not part of your plan."
+              ? SHARE_MESSAGES.SHARED_MEDIA_LOCKED
               : `${item.label} could not be added. Try again.`
   }
 
@@ -361,15 +362,15 @@ export function MediaRoomNote({ thing }: { thing: "sound" | "theme" }) {
   const { room, held } = useRoomMedia()
   const { authenticated } = useProductAuth()
   // A sound plays on a click; a theme plays while the pointer is over it.
-  const how = thing === "sound" ? "Press a sound to hear it" : "Hover over a background to see it play"
-  const howLower = thing === "sound" ? "press one to hear it" : "hover over one to see it play"
+  const how = thing === "sound" ? "Click a sound to hear it" : "Hover over a background to see it play"
+  const howLower = thing === "sound" ? "click one to hear it" : "hover over one to see it play"
   const text = room
     ? room.role === "host"
-      ? `You are hosting ${room.name}. ${how}, then press + to add it. "Add to this room" changes it for everyone in the room.`
+      ? `You are hosting ${room.name}. ${how}, then click + to add it. "Add to this room" changes it for everyone in the room.`
       : `The host picked this room's sound and background. You can still ${howLower}, and your own room comes back when you leave ${room.name}.`
     : authenticated
-      ? `${how}. Nothing changes until you press + and add it to your personal room.`
-      : `${how}, then press + to use it for this visit. Log in to keep one in a personal room of your own.`
+      ? `${how}. Nothing changes until you click + and add it to your personal room.`
+      : `${how}, then click + to use it for this visit. Log in to keep one in a personal room of your own.`
   // A Pro pick the personal room keeps while the plan has no Pro (payments
   // task 05). It is saved, not lost, so the line says it comes back.
   const heldName = thing === "sound" ? held.sound : held.background

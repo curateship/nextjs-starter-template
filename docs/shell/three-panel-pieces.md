@@ -55,6 +55,8 @@ piece reaches every dashboard.
   has "Use on every dashboard", then the dashboard's own rows (`settings`) and
   any toggle of its own (`settingsToggles`), and Lock blocks at the foot. Widgets, always
   the last tab, holds Overview's layout. A dashboard's own `tabs` go between the two.
+- **The ⋮ is never taller than the room on screen.** Its list scrolls, and the tabs and
+  the row at its foot, such as Lock blocks, stay put.
 - **Each row has an icon.** `icon` can't be left out of a menu row.
 - **A form in it has the same toggles.** `MenuBand` with `form` gives boxes more room than
   rows need, and `openWhen` opens a folded one that holds a wrong box.
@@ -86,6 +88,8 @@ piece reaches every dashboard.
 - **Tabs that don't fit** go into a ⋮ after them. That ⋮ lists every tab, and
   dragging one above the line makes it a tab, for the whole site. A tab from below
   the line is drawn while it shows, so the header still says where you are.
+  A dashboard whose left rows each have tabs of their own, such as Flowfly, keeps one
+  order for each row.
 - **The search box says "Search"** when its whole words don't fit.
 - **The ⋮ at the end of the headings** hides, shows and drags columns (Tyler,
   31 Dec 2026: "Every table should have a 3 dot dropdown here to hide/unhide and

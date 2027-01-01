@@ -91,7 +91,7 @@ async function processPixabayImport(job: LinkImportJob): Promise<"done" | "again
   if (!key) {
     await failLinkImport(
       job,
-      "No readable Pixabay API key is saved. Add it in Settings → Pixabay, then import the link again."
+      "No readable Pixabay API key is saved. Add it in Flowfly's left ⋮, on Pixabay key, then import the link again."
     )
     return "done"
   }
@@ -104,7 +104,7 @@ async function processPixabayImport(job: LinkImportJob): Promise<"done" | "again
       if (!rendition) {
         await failLinkImport(
           job,
-          `Pixabay's film is over ${formatBytes(CATALOG_FILM_LIMIT_BYTES)} in every size it offers.`
+          `Pixabay's video is over ${formatBytes(CATALOG_FILM_LIMIT_BYTES)} in every size it offers.`
         )
         return "done"
       }
@@ -137,7 +137,7 @@ async function processPixabayImport(job: LinkImportJob): Promise<"done" | "again
     if (error instanceof PixabayKeyRefusedError) {
       await failLinkImport(
         job,
-        "The Pixabay API key was refused. Check it in Settings → Pixabay."
+        "The Pixabay API key was refused. Check it in Flowfly's left ⋮, on Pixabay key."
       )
       return "done"
     }

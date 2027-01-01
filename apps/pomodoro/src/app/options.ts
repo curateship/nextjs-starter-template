@@ -35,7 +35,6 @@ import * as React from "react"
 
 import { defineCatchAllPage, type AppNoticeDetail, type AppOptions } from "@/lib/app-options"
 import { loadWrittenPageForPomoder, type WrittenPageData } from "@/lib/pomodoro/written-page"
-import { POMODORO_SETTINGS_TABS } from "@/lib/pomodoro/app-settings"
 import { pomodoroLandingPage } from "@/components/pomodoro/landing-page"
 import {
   POMODORO_ROW_HINTS,
@@ -51,8 +50,11 @@ import {
 
 /**
  * The written page's frame, loaded when such a page is first opened. Through
- * `import.meta.glob` for the same reason as `settingsTab` below: the
- * background worker's build must not follow it into the product shell.
+ * `import.meta.glob` rather than `import()`, because the background worker's
+ * esbuild build follows a plain `import()` into the product shell, on through
+ * the shell's layout to the image cropper, whose stylesheet Node cannot load:
+ * the worker died on boot on 10 Oct 2026. esbuild leaves `import.meta.glob`
+ * alone, and the worker never opens a page.
  */
 const WrittenPage = React.lazy(() =>
   import.meta.glob<{ default: React.ComponentType<{ data: WrittenPageData }> }>(
@@ -255,70 +257,6 @@ export const appOptions: AppOptions = {
         })),
     })),
   },
-  settings: {
-    /**
-     * Pomoder's own settings, under App settings in the Settings rail. Tyler,
-     * 9 Oct 2026: "This settings page should be here and it has to be auto
-     * save." Each tab loads its own settings and saves every change by itself.
-     */
-    tabs: [
-      {
-        id: POMODORO_SETTINGS_TABS.safety,
-        label: "Emergency switches",
-        panel: () => settingsTab("SafetySettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.media,
-        label: "Backgrounds and sounds",
-        panel: () => settingsTab("MediaSettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.seasons,
-        label: "Seasons",
-        panel: () => settingsTab("SeasonsSettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.breaks,
-        label: "Breaks",
-        panel: () => settingsTab("BreaksSettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.newAccounts,
-        label: "New accounts",
-        panel: () => settingsTab("NewAccountsSettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.notionTimer,
-        label: "Notion timer",
-        panel: () => settingsTab("NotionTimerSettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.aiGeneration,
-        label: "AI generation",
-        panel: () => settingsTab("AiGenerationSettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.rooms,
-        label: "Rooms",
-        panel: () => settingsTab("RoomsSettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.chat,
-        label: "Room chat",
-        panel: () => settingsTab("ChatSettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.pixabay,
-        label: "Pixabay",
-        panel: () => settingsTab("PixabaySettingsTab"),
-      },
-      {
-        id: POMODORO_SETTINGS_TABS.madeUpMembers,
-        label: "Made-up members",
-        panel: () => settingsTab("MadeUpMembersSettingsTab"),
-      },
-    ],
-  },
   notifications: {
     categories: POMODORO_NOTICE_CATEGORIES,
     /**
@@ -356,25 +294,4 @@ export const appOptions: AppOptions = {
       )
     },
   },
-}
-
-type SettingsTabs = typeof import("@/components/pomodoro/admin-settings-tabs")
-
-/**
- * A pointer to one of Pomoder's Settings tabs, never the component: this file
- * is read on the server, and the tab's module builds server functions as it
- * loads. See `AppSettingsTab` in `src/lib/settings-tab.ts`.
- *
- * Loaded through `import.meta.glob` rather than `import()`, called only when
- * a tab opens. Vite splits it into its own chunk the same either way, but the
- * background worker's esbuild build follows a plain `import()` into the tabs,
- * on through the shell's layout to the image cropper, whose stylesheet Node
- * cannot load: the worker died on boot on 10 Oct 2026. esbuild leaves
- * `import.meta.glob` alone, and the worker never opens a Settings tab.
- */
-function settingsTab(name: keyof SettingsTabs) {
-  const tabs = import.meta.glob<SettingsTabs>("/src/components/pomodoro/admin-settings-tabs.tsx")
-  return tabs["/src/components/pomodoro/admin-settings-tabs.tsx"]().then((module) => ({
-    default: module[name],
-  }))
 }

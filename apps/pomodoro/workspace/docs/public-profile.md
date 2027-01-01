@@ -232,7 +232,7 @@ hand cannot put a bad address on a page. Every link opens in a new tab with
 
 ## Year in review
 
-`/u/<handle>/<year>` sums one year: hours, sessions, tasks ticked, best
+`/u/<handle>/<year>` sums one year: hours, sessions, tasks done, best
 streak, busiest month, and the badges earned that year. Its figures use the
 profile header's labels and units ("Hours focused" with "h", "Sessions",
 "Best streak" with "days"). It rides on the hours
@@ -336,7 +336,7 @@ operator's hide notice sits above the four cards.
 
 **The address and Open my page follow what is saved, not what is typed.** Once
 the saved row is published with a handle, the card shows the full address
-(`https://<this site>/u/sarah`), a Copy address button and Open my page. Copy
+(`https://<this site>/u/sarah`), a Copy link button and Open my page. Copy
 says "Copied" for two seconds; if the browser refuses the clipboard, the
 address is written out to copy by hand. While the switch or the handle on the
 card differs from what is saved, the card says "Save to publish your page."
@@ -347,15 +347,14 @@ was not live yet (`public-profile-settings-panel.tsx`, `PageAddress`).
 
 An admin fixes a profile from Flowfly → Members → Profiles (admin task 06). The
 list shows every profile with a handle: the name, the address, whether the
-page is public, switched off or hidden, whether they are on the leaderboard,
-and how many people follow them. The cog opens a window with three fields and
-one switch.
+page is public, turned off or hidden, whether they are on the leaderboard,
+and how many people follow them. A row opens the person on the right, and the
+three fields are lines in their Profile card.
 
 - **The handle, the display name and the bio** can be corrected. The handle
   goes through the same checks as the owner's own save: its shape, the
   reserved list, and "Somebody already has that handle."
-- **A new handle breaks old links.** The window says so as soon as the handle
-  differs: the old `/u/<handle>` stops answering the moment it is saved,
+- **A new handle breaks old links.** The "i" on the line says so: the old `/u/<handle>` stops answering the moment it is saved,
   including any link the owner already shared.
 - **The owner is told in the bell**, naming what changed: "The Flowfly team
   changed your public profile: address, bio." It never says which admin.

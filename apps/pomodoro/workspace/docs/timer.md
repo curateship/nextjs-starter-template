@@ -223,7 +223,7 @@ used to do. Zen mode still shows the name.
 - **The countdown runs in the browser** on a 250ms tick against a wall-clock
   end moment, so a throttled background tab still shows the right time
   (`src/lib/pomodoro/timer.ts`).
-- **The pencil in the Today box edits the goal**, as a stepper in a
+- **The cog in the Today box edits the goal**, as a stepper in a
   popover: one tap a session, 1 to 20, saved the moment it moves. It never
   touches the countdown, so it works while the timer runs, and Settings >
   Timer edits the same number. `setDailyGoal` in

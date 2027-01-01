@@ -7,6 +7,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { InlineError } from "@/components/ui/inline-error"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -499,9 +500,7 @@ export function UploadWindow({
                 ) : null}
 
                 {notice ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {notice}
-                  </p>
+                  <InlineError>{notice}</InlineError>
                 ) : null}
               </DialogBody>
               <DialogFooter>
@@ -666,9 +665,7 @@ function FileRow({
             onChange={(tagText) => onChange({ tagText, tagsEdited: true })}
           />
           {problem ? (
-            <p id={problemId} className="text-sm text-destructive">
-              {problem}
-            </p>
+            <InlineError id={problemId}>{problem}</InlineError>
           ) : null}
           <ShareFields
             shared={row.shared}

@@ -5,7 +5,6 @@ import { createErrorMessage } from "../error-message"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   listAdminProfiles,
-  loadAdminProfile,
   saveAdminProfile,
   type AdminProfile,
   type AdminProfileRow,
@@ -46,29 +45,22 @@ const querySchema = z.object({
   sort: z.enum(PROFILE_SORT_COLUMNS).default("updated"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
 })
 export type ProfilesQuery = z.input<typeof querySchema>
 
-const listFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(querySchema)
-  .handler(({ data }) => listAdminProfiles(data))
-
 const loadPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(querySchema.omit({ pageSize: true }))
+  .inputValidator(querySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminProfiles({ ...data, pageSize }), pageSize }
   })
 
 const userIdSchema = z.string().trim().min(1).max(36)
-
-const loadOneFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(z.object({ userId: userIdSchema }))
-  .handler(({ data }) => loadAdminProfile(data.userId))
 
 const saveFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
@@ -82,9 +74,7 @@ const saveFn = createServerFn({ method: "POST" })
   )
   .handler(({ data, context }) => saveAdminProfile({ ...data, actorUserId: context.user.id }))
 
-export const listPomodoroProfiles = (data: ProfilesQuery) => listFn({ data })
-export const loadPomodoroProfilesPage = (data: Omit<ProfilesQuery, "pageSize">) => loadPageFn({ data })
-export const loadPomodoroAdminProfile = (userId: string) => loadOneFn({ data: { userId } })
+export const loadPomodoroProfilesPage = (data: ProfilesQuery) => loadPageFn({ data })
 export const savePomodoroAdminProfile = (data: {
   userId: string
   handle: string

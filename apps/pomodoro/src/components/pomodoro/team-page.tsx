@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 
 import { FlagIcon } from "lucide-react"
 
+import { EmptyLine } from "@/components/pomodoro/empty-line"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GroupReportDialog } from "@/components/pomodoro/group-report-dialog"
@@ -12,7 +13,7 @@ import { PanelCard } from "@/components/pomodoro/panel-card"
 import type { readTeamPage } from "@/lib/api/pomodoro/teams"
 import { plural } from "@/lib/format/plural"
 import { contentColumn } from "@/lib/pomodoro/content-column"
-import { formatFocusDuration } from "@/lib/pomodoro/focus-history"
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 import {
   LEADERBOARD_WINDOWS,
   LEADERBOARD_WINDOW_LABELS,
@@ -107,7 +108,7 @@ export function TeamPage({ team }: { team: TeamPageView }) {
                 {LEADERBOARD_WINDOW_LABELS[window]}
               </dt>
               <dd className="text-3xl font-bold tracking-tight">
-                {formatFocusDuration(
+                {formatFocusTime(
                   team.boards[window].reduce(
                     (sum, row) => sum + row.focusSeconds,
                     0
@@ -137,9 +138,9 @@ export function TeamPage({ team }: { team: TeamPageView }) {
         }
       >
         {board.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">
-            Nobody in this team shows their hours on their own public page yet.
-          </p>
+          <EmptyLine>
+            Nobody in this group shows their hours on their own public page yet.
+          </EmptyLine>
         ) : (
           <div className="flex flex-col gap-2">
             <LeaderboardRows leaders={board} />
@@ -152,7 +153,7 @@ export function TeamPage({ team }: { team: TeamPageView }) {
       </PanelCard>
 
       {team.quiet.length > 0 || team.unnamedCount > 0 ? (
-        <PanelCard label="Also in the team">
+        <PanelCard label="Also in the group">
           {team.quiet.length > 0 ? (
             <ul className="flex flex-col gap-2">
               {team.quiet.map((member) => (

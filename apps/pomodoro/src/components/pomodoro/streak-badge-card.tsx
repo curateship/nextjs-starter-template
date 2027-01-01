@@ -1,6 +1,8 @@
 import * as React from "react"
-import { CheckIcon, CopyIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
+import { Loader2Icon, RefreshCwIcon } from "lucide-react"
 
+import { FieldLabel } from "@/components/ui/field-label"
+import { CopyLinkButton } from "@/components/pomodoro/copy-link-button"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -21,7 +23,7 @@ import { cn } from "@/lib/utils"
 /**
  * The streak badge's controls, on Settings → Profile.
  *
- * Off until switched on, and the address only exists while it is on. The
+ * Off until turned on, and the address only exists while it is on. The
  * switch is the whole model: on writes a new secret address, off clears it
  * and the old address stops working. "New link" is the same pair in one
  * press, for a link that has been shared somewhere it should not have been.
@@ -35,10 +37,6 @@ export default function StreakBadgeCard() {
   // Bumped by Try again, which runs the same read once more.
   const [attempt, setAttempt] = React.useState(0)
   const [busy, setBusy] = React.useState(false)
-  // When the address was last copied, or 0. A moment rather than a yes/no
-  // so a second press restarts the two seconds instead of being ignored.
-  const [copiedAt, setCopiedAt] = React.useState(0)
-  const copied = copiedAt > 0
 
   React.useEffect(() => {
     let live = true
@@ -56,14 +54,6 @@ export default function StreakBadgeCard() {
     }
   }, [attempt])
 
-  // "Copied" goes back to "Copy" after two seconds, so the next press can be
-  // seen to have worked. The timer goes with the card if it unmounts first.
-  React.useEffect(() => {
-    if (!copiedAt) return
-    const timer = window.setTimeout(() => setCopiedAt(0), 2000)
-    return () => window.clearTimeout(timer)
-  }, [copiedAt])
-
   const badgeUrl = token
     ? `${typeof window === "undefined" ? "" : window.location.origin}/badge/streak/${token}.svg`
     : ""
@@ -74,7 +64,6 @@ export default function StreakBadgeCard() {
 
   const change = async (next: "on" | "off") => {
     setBusy(true)
-    setCopiedAt(0)
     try {
       const result =
         next === "on"
@@ -84,22 +73,11 @@ export default function StreakBadgeCard() {
     } catch {
       showErrorToast(
         next === "on"
-          ? "The streak badge could not be switched on."
-          : "The streak badge could not be switched off."
+          ? "The streak badge could not be turned on. Try again."
+          : "The streak badge could not be turned off. Try again."
       )
     } finally {
       setBusy(false)
-    }
-  }
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(badgeUrl)
-      setCopiedAt(Date.now())
-    } catch {
-      // A blocked clipboard is not a failure worth a toast: the address is on
-      // screen and selectable, so it can still be copied by hand.
-      setCopiedAt(0)
     }
   }
 
@@ -133,10 +111,10 @@ export default function StreakBadgeCard() {
         title={
           asking === "new"
             ? "Make a new badge address?"
-            : "Switch the streak badge off?"
+            : "Turn the streak badge off?"
         }
         description="The old address stops working everywhere you've put it, so the badge on your blog or Notion page goes blank until you paste the new one in."
-        confirmLabel={asking === "new" ? "Make a new address" : "Switch it off"}
+        confirmLabel={asking === "new" ? "Make a new address" : "Turn it off"}
         onConfirm={async () => {
           await change(asking === "new" ? "on" : "off")
           setAsking(null)
@@ -155,17 +133,13 @@ export default function StreakBadgeCard() {
               next ? void change("on") : setAsking("off")
             }
           />
-          <Label htmlFor="streak-badge">
+          <FieldLabel
+            htmlFor="streak-badge"
+            hint="Gives you a small image you can put on a blog or a Notion page. It shows your current streak and your display name, and nothing else about your account. Anyone with the address can see it, so treat it like a link to an unlisted page. Turning this off, or asking for a new link, stops the old one working."
+          >
             Publish my streak at a secret address
-          </Label>
+          </FieldLabel>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Gives you a small image you can put on a blog or a Notion page. It
-          shows your current streak and your public display name, and nothing
-          else about your account. Anyone with the address can see it, so treat
-          it like a link to an unlisted page. Switching this off, or asking for
-          a new link, stops the old one working.
-        </p>
 
         {token ? (
           <>
@@ -179,14 +153,8 @@ export default function StreakBadgeCard() {
                   value={badgeUrl}
                   onFocus={(event) => event.currentTarget.select()}
                 />
-                <Button variant="outline" onClick={() => void copy()}>
-                  {copied ? (
-                    <CheckIcon aria-hidden="true" />
-                  ) : (
-                    <CopyIcon aria-hidden="true" />
-                  )}
-                  {copied ? "Copied" : "Copy"}
-                </Button>
+                {/* Keyed by the address so a new link never reads Copied. */}
+                <CopyLinkButton key={badgeUrl} link={badgeUrl} />
                 <Button
                   variant="outline"
                   disabled={busy}
@@ -236,7 +204,7 @@ function BadgePreview({ src }: { src: string }) {
     return (
       <InlineError>
         Your badge could not be drawn just now. The address above has not
-        changed, so press New link only if this keeps happening.
+        changed, so click New link only if this keeps happening.
       </InlineError>
     )
   }

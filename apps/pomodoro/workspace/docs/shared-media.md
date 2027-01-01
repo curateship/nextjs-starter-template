@@ -32,14 +32,14 @@ The Share tick is in the upload window and in the cog's window on My uploads.
   `share_confirmed_at`.
 - **A file already shared does not ask again** when only its name or tags
   change.
-- **The daily limit** is 10 files in 24 hours by default, set on Settings → App
-  settings → Emergency switches, Sharing. Past it the server says "You can share
+- **The daily limit** is 10 files in 24 hours by default, set as Shares a day in
+  Flowfly's left ⋮. Past it the server says "You can share
   10 files a day. Try again tomorrow." Unsharing never counts, and unsharing
   and sharing one file again counts once. A re-share also keeps the file's
   first share time and its announcement, so switching Share off and on never
   lifts it back to the top of "Shared by members" or tells followers again.
-- **A member's first shared file waits for an admin** while "Check each
-  member's first shared file" is on (on by default, same card). The card says
+- **A member's first shared file waits for an admin** while Check
+  first shares is on (on by default, same place). The card says
   "Waiting for a check". Once an admin approves one, that member's later shares
   go straight out. An admin's own shares never wait.
 - **A file's public address never carries the member's own file name.** New
@@ -201,13 +201,13 @@ same menu plus "Delete the file". Each press writes one row to
   minute, like the live figures, so visits cost no queries.
 - **Add to catalogue** copies the file into the catalogue as a Draft credited
   "@sarah", with its page as the source and a licence note saying the member
-  confirmed the right to share. It opens the background or sound window. The
+  confirmed the right to share. The new item opens on the right. The
   catalogue's worker still holds sounds to 2 to 5 minutes, so a short loop is
   refused there with the usual sentence.
-- **Made-up members share free files.** Settings → App settings → Made-up
-  members has "Give them files to share": Pixabay links, one per line, each
+- **Made-up members share free files.** Made-up members in Flowfly's
+  left ⋮ has "Give them files to share": Pixabay links, one per line, each
   given to the made-up member holding the fewest files and shared at once. Only
-  Pixabay pictures and films are taken. Nothing happens until an admin presses
+  Pixabay pictures and videos are taken. Nothing happens until an admin clicks
   the button. The made-up mark shows on their names in Member uploads, as on
   every admin list.
 
@@ -229,8 +229,8 @@ same menu plus "Delete the file". Each press writes one row to
 - Components: `shared-media-card.tsx`, `shared-media-browser.tsx`,
   `profile-shared-panel.tsx`, `shared-file-page.tsx`, `share-fields.tsx`,
   `media-credit-line.tsx`, `report-shared-file-dialog.tsx`,
-  `copyright-page.tsx`, `featured-shared-file.tsx` and
-  `admin-share-actions.tsx`.
+  `copyright-page.tsx`, `featured-shared-file.tsx` and the
+  admin's `flowfly/share-actions.tsx`.
 - Migrations: 0138 (the sharing columns, saved files, adds, weekly notes, the
   profile switch and file reports), 0147 (made-up members' imports) and 0148
   (the two new report kinds).

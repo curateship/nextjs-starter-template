@@ -1,5 +1,7 @@
 import * as React from "react"
 
+import { SettingsLink } from "@/components/pomodoro/settings-link"
+import { EmptyLine } from "@/components/pomodoro/empty-line"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -19,7 +21,7 @@ import {
 import { browserTimezone } from "@/lib/pomodoro/timer"
 import { dismissErrorToast } from "@/lib/toast/error-toast"
 import { TextLink } from "@/components/pomodoro/text-link"
-import { SignInButton } from "@/components/pomodoro/sign-in-button"
+import { SignInButtons } from "@/components/pomodoro/sign-in-button"
 import { contentColumn } from "@/lib/pomodoro/content-column"
 import { pillTabsList, pillTabsTrigger } from "@/lib/pomodoro/pill-tabs"
 
@@ -152,11 +154,9 @@ export function LeaderboardPage({
             ) : (
               <>
                 {board.youAreHidden === "switched-off"
-              ? "You are not on this board. Switch it on in "
+              ? "You are not on this board. Turn it on in "
                   : "You are not on this board yet. Pick a display name in "}
-                <TextLink to="/settings" search={{ tab: "profile" }}>
-                  Settings
-                </TextLink>{" "}
+                <SettingsLink tab="profile" />{" "}
                 to take your place.
               </>
             )}
@@ -165,14 +165,12 @@ export function LeaderboardPage({
         {!authenticated ? (
           <div className="flex flex-col items-start gap-2 py-2">
             <p className="text-sm text-muted-foreground">
-              Log in and opt in from{" "}
-              <TextLink to="/settings" search={{ tab: "profile" }}>
-                Settings
-              </TextLink>{" "}
+              Log in and turn it on in{" "}
+              <SettingsLink tab="profile" />{" "}
               to see the ranking and take your place on it. Only chosen
               display names ever show.
             </p>
-            <SignInButton variant="default" />
+            <SignInButtons />
           </div>
         ) : error ? (
           <ErrorRow
@@ -186,7 +184,7 @@ export function LeaderboardPage({
         ) : !board ? (
           <LoadingRow label="Loading the leaderboard…" />
         ) : board.leaders.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">
+          <EmptyLine>
             {scope === "following" ? (
               FOLLOWING_EMPTY_MESSAGE
             ) : authenticated && board.youAreHidden === "taken-off" ? (
@@ -195,15 +193,13 @@ export function LeaderboardPage({
               "You're not shown on the leaderboard."
             ) : (
               <>
-                Nobody has opted in yet. Turn on &quot;Show me on the
+                Nobody is on the leaderboard yet. Turn on &quot;Show me on the
                 leaderboard&quot; in{" "}
-                <TextLink to="/settings" search={{ tab: "profile" }}>
-                  Settings
-                </TextLink>{" "}
+                <SettingsLink tab="profile" />{" "}
                 and pick a display name to be first.
               </>
             )}
-          </p>
+          </EmptyLine>
         ) : (
           <div className="flex flex-col">
             <LeaderboardRows leaders={board.leaders} />

@@ -1,8 +1,8 @@
 import * as React from "react"
-import { SearchIcon } from "lucide-react"
 
+import { PageSearch } from "@/components/pomodoro/page-search"
+import { EmptyLine } from "@/components/pomodoro/empty-line"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { LoadingRow } from "@/components/ui/loading-row"
 import {
@@ -119,34 +119,27 @@ export function SharedMediaBrowser({
     setQuery((current) => ({ ...current, page: 0, ...next }))
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex scroll-mt-20 flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-64">
-          <SearchIcon
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={searchText}
-            maxLength={80}
-            aria-label={`Search shared ${noun}s by name or tag`}
-            placeholder="Search names and tags"
-            className="pl-8"
-            onChange={(event) => {
-              const value = event.target.value
-              setSearchText(value)
-              // Asked once typing pauses, not on every key.
-              if (searchTimer.current) clearTimeout(searchTimer.current)
-              searchTimer.current = setTimeout(() => change({ search: value }), 300)
-            }}
-          />
-        </div>
+        <PageSearch
+          label={`Search shared ${noun}s by name or tag`}
+          className="w-full sm:w-72"
+          value={searchText}
+          maxLength={80}
+          placeholder="Search names and tags"
+          onChange={(event) => {
+            const value = event.target.value
+            setSearchText(value)
+            // Asked once typing pauses, not on every key.
+            if (searchTimer.current) clearTimeout(searchTimer.current)
+            searchTimer.current = setTimeout(() => change({ search: value }), 300)
+          }}
+        />
         <Select
           value={query.sort}
           onValueChange={(value) => change({ sort: value as SharedSort })}
         >
-          <SelectTrigger aria-label="Sort" className="w-auto">
+          <SelectTrigger aria-label="Sort" className="h-12! w-auto rounded-full px-4">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -166,13 +159,13 @@ export function SharedMediaBrowser({
       ) : !page ? (
         <LoadingRow label={`Loading shared ${noun}s…`} />
       ) : page.items.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
+        <EmptyLine>
           {query.search || tag
             ? `No shared ${noun}s match that.`
             : scope === "saved"
-              ? `Nothing saved yet. Press the heart on a shared ${noun} to keep it here.`
+              ? `Nothing saved yet. Click the heart on a shared ${noun} to keep it here.`
               : `Nobody has shared a ${noun} yet.`}
-        </p>
+        </EmptyLine>
       ) : (
         <div
           className={

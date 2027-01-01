@@ -32,12 +32,12 @@ in a new tab. Tyler picked it on 7 Nov 2026.
 
 Tyler, 7 Nov 2026: "Add enable and disable notion timer in settings".
 
-- **The switch is Settings → App settings → Notion timer**, "Show the timer
-  inside Notion", at `/admin/settings/pomodoro-notion-timer`. It saves the
-  moment it is flipped, like every Pomoder setting.
+- **It is the Notion timer row in Flowfly's left ⋮**
+  (`/admin/flowfly?settings=pomodoro-notion-timer`). It saves the moment it
+  changes, like every Flowfly setting.
 - **It starts on**, because the embed shipped working.
 - **Off, every Notion page holding it shows one line**, "This timer is
-  switched off for now.", and an "Open Flowfly" link to the full site. Nothing
+  turned off for now.", and an "Open Flowfly" link to the full site. Nothing
   else on the site changes.
 - **Flipping it reaches a Notion page on its next load.** A page already open
   keeps what it had, and the setting itself is held for five seconds on the

@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { pomodoroAuditLogs, pomodoroTags, pomodoroTaskTags } from "@/server/pomodoro/schema"
 import { customShellUsers as users } from "@/server/schema"
 import type { TagSortColumn } from "@/lib/pomodoro/admin-lists"
@@ -29,6 +30,8 @@ export async function listAdminTags(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
 }): Promise<{ rows: AdminTagRow[]; total: number }> {
   const filters: SQL[] = []
   if (query.user) filters.push(eq(pomodoroTags.userId, query.user))
@@ -38,7 +41,7 @@ export async function listAdminTags(query: {
     const match = or(ilike(pomodoroTags.name, pattern), ilike(users.name, pattern), ilike(users.email, pattern))
     if (match) filters.push(match)
   }
-  const where = filters.length ? and(...filters) : undefined
+  const where = query.id ? onlyRow(pomodoroTags.id, query.id) : and(...filters)
   const taskCount = sql<number>`(
     select count(*) from ${pomodoroTaskTags}
     where ${pomodoroTaskTags.tagId} = ${pomodoroTags.id})::int`

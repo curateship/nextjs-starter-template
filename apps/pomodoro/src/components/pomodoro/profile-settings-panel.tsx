@@ -165,7 +165,7 @@ export default function ProfileSettingsPanel() {
                 htmlFor="profile-display-name"
                 hint="The name other people see on the leaderboard, in rooms and on your public page. Leave it empty and your public page shows your handle instead, but the leaderboard leaves you off."
               >
-                Public display name
+                Display name
               </FieldLabel>
               <Input
                 id="profile-display-name"

@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm"
 
 import { db } from "@/server/db"
+import { emptiesLast, onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { writeNotices } from "@/server/pomodoro/notices"
 import { localDateFor } from "@/server/pomodoro/productivity"
 import {
@@ -98,6 +99,8 @@ export async function listAdminProjects(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
 }) {
   const filters: SQL[] = []
   const search = query.search.trim()
@@ -116,9 +119,8 @@ export async function listAdminProjects(query: {
   if (query.visibility !== "all") filters.push(eq(pomodoroProjects.isPublic, query.visibility === "public"))
   if (query.target === "target") filters.push(isNotNull(pomodoroProjects.targetHours))
   if (query.target === "none") filters.push(isNull(pomodoroProjects.targetHours))
-  const where = and(...filters)
+  const where = query.id ? onlyRow(pomodoroProjects.id, query.id) : and(...filters)
 
-  const direction = query.direction === "asc" ? asc : desc
   // Sorting by tasks or hours works the count out for every project the
   // filters let through; every other sort works it out for the page only.
   const sortColumn = {
@@ -126,6 +128,10 @@ export async function listAdminProjects(query: {
     owner: users.name,
     tasks: projectTaskCount,
     hours: projectFocusSeconds,
+    // By the day, so 10 a week stands over 20 a month.
+    target: sql`${pomodoroProjects.targetHours} / case ${pomodoroProjects.targetPeriod} when 'week' then 7.0 else 30.0 end`,
+    state: sql`${pomodoroProjects.archivedAt} is not null`,
+    public: pomodoroProjects.isPublic,
     created: pomodoroProjects.createdAt,
   }[query.sort]
 
@@ -136,7 +142,7 @@ export async function listAdminProjects(query: {
       .innerJoin(users, eq(users.id, pomodoroProjects.userId))
       .leftJoin(pomodoroProfiles, eq(pomodoroProfiles.userId, pomodoroProjects.userId))
       .where(where)
-      .orderBy(direction(sortColumn), asc(pomodoroProjects.id))
+      .orderBy(emptiesLast(sortColumn, query.direction), asc(pomodoroProjects.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db

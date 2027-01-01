@@ -110,7 +110,7 @@ export function roomPhaseName(room: Room, counting: boolean) {
 export function roomActionErrorMessage(cause: unknown) {
   return cause instanceof Error && cause.message.includes("ROOM_HOST_REQUIRED")
     ? "Only the host can control the room."
-    : "The room could not be updated."
+    : "The room could not be updated. Try again."
 }
 
 /** The round outline buttons inside the ring, matching the timer's. */

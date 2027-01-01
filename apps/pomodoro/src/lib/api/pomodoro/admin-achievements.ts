@@ -26,20 +26,18 @@ const querySchema = z.object({
   sort: z.enum(ACHIEVEMENT_SORT_COLUMNS).default("earned"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
 })
 export type AchievementsQuery = z.input<typeof querySchema>
 
-const listFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(querySchema)
-  .handler(({ data }) => listAdminAchievements(data))
-
 const loadPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(querySchema.omit({ pageSize: true }))
+  .inputValidator(querySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminAchievements({ ...data, pageSize }), pageSize }
   })
 
@@ -48,6 +46,5 @@ const revokeFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ ids: z.array(z.string().uuid()).min(1).max(ADMIN_PAGE_SIZE_MAX) }))
   .handler(({ data, context }) => revokeAchievements({ ids: data.ids, actorUserId: context.user.id }))
 
-export const listPomodoroAchievements = (data: AchievementsQuery) => listFn({ data })
-export const loadPomodoroAchievementsPage = (data: Omit<AchievementsQuery, "pageSize">) => loadPageFn({ data })
+export const loadPomodoroAchievementsPage = (data: AchievementsQuery) => loadPageFn({ data })
 export const revokePomodoroAchievements = (ids: string[]) => revokeFn({ data: { ids } })

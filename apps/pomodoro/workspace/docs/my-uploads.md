@@ -98,7 +98,7 @@ them says "Your files are kept. They come back with Pro." The space line reads
 
 The bin icon on a card's corner moves that file to the bin. A tick box on the
 picture's other corner, shown on hover, once any card is ticked, and always on
-a phone, lets several go at once: "2 files ticked", Move to bin, Tick all,
+a phone, lets several go at once: "2 files ticked", Move to the bin, Tick all,
 Clear. Either way it is one request. The files leave the list and nothing
 pops up; only a move where no file went says so, in the error toast.
 

@@ -34,7 +34,7 @@ export const Route = createFileRoute("/_pomodoro/u/$handle_/files/$mediaId")({
   head: ({ loaderData }) => {
     if (!loaderData) return {}
     const { file, owner } = loaderData.data
-    const title = `${file.name} ${creditLabel({ handle: owner.handle })}`
+    const title = `${file.name} ${creditLabel({ handle: owner.handle })} - Flowfly`
     const description =
       file.purpose === "sound"
         ? `A focus sound ${owner.name} shared on Flowfly.`

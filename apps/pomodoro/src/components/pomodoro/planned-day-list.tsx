@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { EmptyLine } from "@/components/pomodoro/empty-line"
 import { SettingsWindow } from "@/components/pomodoro/settings-window"
 import {
   TaskStepList,
@@ -62,11 +63,11 @@ export function PlannedDayList({
           />
         ) : null}
         {!day.loading && !day.failed && !shown.length ? (
-          <p className="px-3 py-2 text-sm text-muted-foreground">
+          <EmptyLine>
             {tagFilter
-              ? `Nothing on ${dayName} is tagged ${tagFilter}.`
+              ? `Nothing on ${dayName} is tagged #${tagFilter}.`
               : `Nothing planned for ${dayName} yet. Add a task below and it will be on your list that morning.`}
-          </p>
+          </EmptyLine>
         ) : null}
         {shown.map((task) => (
           <PlannedTaskRow
@@ -146,6 +147,7 @@ function PlannedTaskRow({
         onToggle={() => setStepsOpen((open) => !open)}
       />
       <SettingsWindow
+        title="Edit task"
         label={`Edit ${task.title}`}
         open={editing}
         onOpenChange={onEditingChange}

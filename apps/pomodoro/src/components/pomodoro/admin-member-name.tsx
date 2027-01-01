@@ -1,8 +1,11 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { loadSimulatedMemberIds } from "@/lib/api/pomodoro/admin-simulated"
+import { initialsFor } from "@/lib/crm/inbox-time"
 import { cn } from "@/lib/utils"
 
 /**
@@ -90,43 +93,42 @@ export function useIsMadeUp(id: string | null | undefined) {
 /** The mark itself, beside a made-up account's name. */
 function MadeUpMark() {
   return (
-    <Badge variant="outline" title="A made-up member. Real members never see this mark.">
-      Made up
-    </Badge>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge variant="outline">Made up</Badge>
+      </TooltipTrigger>
+      <TooltipContent>Real members never see this mark.</TooltipContent>
+    </Tooltip>
   )
 }
 
-/** The name, drawn as the button that opens the member on the right (`?member=`). */
+/**
+ * Somebody in a table or a record: their initials and their name, which opens
+ * them on the right (`?member=`). Pointing at the name says their email.
+ */
 export function MemberName({
   id,
   name,
-  title = name,
+  email,
   className,
 }: {
   id: string | null | undefined
   name: string
-  /** The hover text, when the email says more than the name. */
-  title?: string
+  email?: string | null
   className?: string
 }) {
   const openMember = useMemberWindowLink()
   const madeUp = useIsMadeUp(id)
+  const face = (
+    <Avatar aria-hidden className="size-5">
+      <AvatarFallback className="text-[0.5rem] font-medium">{initialsFor(name, email ?? "")}</AvatarFallback>
+    </Avatar>
+  )
   // An account deleted since leaves nobody to open; the name stays as text.
-  if (!id)
-    return (
-      <span className={cn("block max-w-96 truncate", className)} title={title}>
-        {name}
-      </span>
-    )
-  const button = (
+  const words = id ? (
     <button
       type="button"
-      className={cn(
-        "block max-w-96 truncate text-left font-medium hover:underline",
-        madeUp && "min-w-0",
-        className
-      )}
-      title={title}
+      className="min-w-0 cursor-pointer truncate rounded-sm text-left outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
       onClick={(event) => {
         // A name inside a clickable row opens the person, not the row.
         event.stopPropagation()
@@ -135,12 +137,21 @@ export function MemberName({
     >
       {name}
     </button>
+  ) : (
+    <span className="truncate">{name}</span>
   )
-  if (!madeUp) return button
   return (
-    <span className="flex max-w-96 min-w-0 items-center gap-1.5">
-      {button}
-      <MadeUpMark />
+    <span className={cn("flex max-w-56 min-w-0 items-center gap-1.5", className)}>
+      {face}
+      {email ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{words}</TooltipTrigger>
+          <TooltipContent>{email}</TooltipContent>
+        </Tooltip>
+      ) : (
+        words
+      )}
+      {madeUp ? <MadeUpMark /> : null}
     </span>
   )
 }

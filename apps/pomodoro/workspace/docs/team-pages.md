@@ -70,12 +70,12 @@ which comes back on "Keep the old address".
   A page that is off saves without asking, since no link to it is out yet.
 - **Show this group on a public page.** Saves the moment it moves. Switching
   it on with no address, or a bad one, says why and stays off.
-- **A free owner** sees the Pro sentence and a See plans button instead of
-  the two controls. They can still switch an old page off.
+- **A free owner** sees the Pro sentence and a See Pro plans button instead of
+  the two controls. They can still turn an old page off.
 - **An owner whose Pro lapses** keeps the address and the switch, and the
   page answers 404 until they are on Pro again. The card says so.
 - **Every other member** sees a Public page panel on Groups with the address
-  and the rule above, so nobody is in a public team without knowing it.
+  and the rule above, so nobody is in a public group without knowing it.
 - **The invite page** says the group has a public page before anybody presses
   Join.
 

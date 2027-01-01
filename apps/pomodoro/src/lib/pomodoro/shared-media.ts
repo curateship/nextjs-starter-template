@@ -92,10 +92,10 @@ export const SHARE_MESSAGES = {
   SHARE_NOT_CONFIRMED:
     "Tick that you made this or have the right to share it, then try again.",
   SHARE_TAKEN_DOWN:
-    "An admin took this file off sharing, so it cannot be shared again.",
+    "The Flowfly team took this file off sharing, so it cannot be shared again.",
   SHARED_MEDIA_NOT_FOUND: "That file is no longer shared.",
   SHARED_MEDIA_LOCKED:
-    "Shared sounds and backgrounds are not part of your plan.",
+    "Shared sounds and backgrounds are not part of your plan. Upgrade to use them.",
 } as const
 
 /** The daily-limit sentence from a thrown error, or null for anything else. */
@@ -117,6 +117,14 @@ export const MEDIA_PAGE_VIEWS: { id: MediaPageView; label: string; signedIn?: bo
   { id: "everyone", label: "Shared by members" },
   { id: "saved", label: "Saved", signedIn: true },
 ]
+
+/**
+ * The view in a page's address, `?show=everyone` or `?show=saved`. The
+ * catalogue is left off, and anything unknown falls back to it.
+ */
+export function mediaViewSearch(search: Record<string, unknown>): { show?: SharedScope } {
+  return { show: search.show === "everyone" || search.show === "saved" ? search.show : undefined }
+}
 
 /** A shared file as the sound player and the Add menu take it. */
 export function sharedSound(item: SharedMediaItem): SoundReference {

@@ -1,6 +1,6 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
 
+import { BusyLabel } from "@/components/pomodoro/busy-label"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -172,10 +172,9 @@ export function CopyrightPage() {
                 </div>
                 <div>
                   <Button type="submit">
-                    {sending ? (
-                      <Loader2Icon className="animate-spin" aria-hidden="true" />
-                    ) : null}
-                    Send
+                    <BusyLabel busy={sending} doing="Sending…">
+                      Send
+                    </BusyLabel>
                   </Button>
                 </div>
               </fieldset>

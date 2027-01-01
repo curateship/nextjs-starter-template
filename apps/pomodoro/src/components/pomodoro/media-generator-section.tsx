@@ -9,6 +9,10 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 
+import { InlineError } from "@/components/ui/inline-error"
+import { PRO_PERKS } from "@/lib/pomodoro/pro"
+import { UPLOAD_STATE_WORDS } from "@/lib/pomodoro/upload-labels"
+import { CharactersLeft } from "@/components/pomodoro/characters-left"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -205,7 +209,7 @@ export function MediaGeneratorSection({
       : loadFailed
         ? "Your AI credits could not be loaded, so Generate waits until they are."
       : !allowed
-        ? "AI generation is a Pro perk. Upgrade to make your own."
+        ? PRO_PERKS.aiCredits.lockedReason
         : !ready
           ? copy.notSwitchedOn
           : !hasCredit
@@ -399,14 +403,10 @@ export function MediaGeneratorSection({
             }}
           />
         ) : error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
+          <InlineError>{error}</InlineError>
         ) : null}
         {tooShort ? (
-          <p id={tooShortId} role="alert" className="text-sm text-destructive">
-            Describe it in a few more words.
-          </p>
+          <InlineError id={tooShortId}>Describe it in a few more words.</InlineError>
         ) : null}
 
         {panel && panel.generations.length ? (
@@ -457,6 +457,7 @@ export function MediaGeneratorSection({
           reason={blockedReason}
         />
       </form>
+      <CharactersLeft value={prompt} max={PROMPT_MAX_LENGTH} className="px-6 pb-3" />
     </section>
   )
 }
@@ -478,7 +479,7 @@ function SubmitButton({
       ) : (
         <SparklesIcon className="size-4" aria-hidden="true" />
       )}
-      Generate
+      {busy ? "Sending…" : "Generate"}
     </Button>
   )
 
@@ -494,10 +495,10 @@ function SubmitButton({
 }
 
 const STATUS_WORDS: Record<string, string> = {
-  queued: "Waiting its turn",
-  running: "Making it…",
-  ready: "Done",
-  failed: "Did not work",
+  queued: UPLOAD_STATE_WORDS.queued,
+  running: UPLOAD_STATE_WORDS.working,
+  ready: UPLOAD_STATE_WORDS.ready,
+  failed: UPLOAD_STATE_WORDS.failed,
 }
 
 /**

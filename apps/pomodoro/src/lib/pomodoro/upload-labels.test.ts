@@ -79,7 +79,7 @@ describe("uploadedMessage", () => {
 
   it("counts the files ahead and turns them into a rough wait", () => {
     expect(uploadedMessage("video", 0)).toBe(
-      "Your clip is being prepared. Nothing is ahead of it, so it should be ready in under a minute. The bell will tell you."
+      "Your video is being prepared. Nothing is ahead of it, so it should be ready in under a minute. The bell will tell you."
     )
     expect(uploadedMessage("video", 1)).toContain("1 file is ahead of it")
     expect(uploadedMessage("audio", 2)).toBe(

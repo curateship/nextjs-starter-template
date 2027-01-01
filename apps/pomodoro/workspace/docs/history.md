@@ -1,9 +1,8 @@
-# Focus history
+# Stats
 
 The report page at `/history`. The left menu and the browser tab call it
 Stats (Tyler, 17 Oct 2026), and so does every sentence that sends a member
-to it. The address stays `/history`, so old links keep working, and the
-heading on the page still reads "Focus history".
+to it. The address stays `/history`, so old links keep working.
 
 It covers five ranges: Today, 7 days, 30 days, 12 months and this year.
 Today is the first tab and the one the page opens on (Tyler, 19 Oct 2026).
@@ -54,7 +53,7 @@ The per-project rows are described in [Projects](projects.md), the badges in
 Today is the one day in the profile's timezone, from midnight to now.
 
 - **The dates under the title name the day once**, as "Oct 19", not
-  "Oct 19 – Oct 19".
+  "Oct 19 to Oct 19".
 - **Sessions reads "Today" under it** instead of the today line, which would
   only repeat the Focus time and Sessions figures beside it.
 - **When you focus takes the place of By day.** By day would be a single bar,
@@ -185,10 +184,10 @@ project". The bar is drawn against the longest row, and never shorter than
 4% of it, so a row with a few minutes still shows a sliver. The spoken value
 is always the real time.
 
-## A project's target in By project
+## A project's goal in By project
 
 A project with an hours target ([Projects](projects.md)) gets a second, muted
-bar under its row and a line such as "Target: 4h of 10h this week". The target
+bar under its row and a line such as "Goal: 4h of 10h this week". The goal
 always reads its own week or month, whichever range tab is picked, which is
 why the line names the period. A targeted project with no focus in the chosen
 range has no row in By project, so it shows no target line here either; the

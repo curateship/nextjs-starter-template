@@ -83,7 +83,10 @@ export const getPomodoroAdminErrorMessage = createErrorMessage(
 const pageSchema = {
   search: z.string().trim().max(120).default(""),
   page: z.number().int().min(1).max(10_000).default(1),
-  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25),
+  /** Left out, the site's own number of rows. */
+  pageSize: z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional(),
+  /** Only this row, for an open record that isn't on the page showing. */
+  id: z.string().trim().min(1).max(64).optional(),
   direction: z.enum(["asc", "desc"]).default("desc"),
 }
 
@@ -94,6 +97,8 @@ const taskQuerySchema = z.object({
   ...pageSchema,
   status: z.enum(TASK_STATUS_FILTERS).default("all"),
   userId: userIdSchema,
+  /** One project's tasks. */
+  projectId: z.string().uuid().optional(),
   sort: z.enum(TASK_SORT_COLUMNS).default("created"),
 })
 
@@ -138,36 +143,6 @@ export type PomodoroReportQuery = z.input<typeof reportQuerySchema>
 export type PomodoroRoomRepeatQuery = z.input<typeof roomRepeatQuerySchema>
 export type PomodoroTaskRepeatQuery = z.input<typeof taskRepeatQuerySchema>
 
-const listTasksFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(taskQuerySchema)
-  .handler(({ data }) => listAdminTasks(data))
-
-const listSessionsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(sessionQuerySchema)
-  .handler(({ data }) => listAdminSessions(data))
-
-const listRoomsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(roomQuerySchema)
-  .handler(({ data }) => listAdminRooms(data))
-
-const listReportsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(reportQuerySchema)
-  .handler(({ data }) => listAdminReports(data))
-
-const listRoomRepeatsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(roomRepeatQuerySchema)
-  .handler(({ data }) => listAdminRoomRepeats(data))
-
-const listTaskRepeatsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(taskRepeatQuerySchema)
-  .handler(({ data }) => listAdminTaskRepeats(data))
-
 /**
  * The first page of each list, for the route loader.
  *
@@ -178,49 +153,49 @@ const listTaskRepeatsFn = createServerFn({ method: "GET" })
  */
 const loadTasksPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(taskQuerySchema.omit({ pageSize: true }))
+  .inputValidator(taskQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminTasks({ ...data, pageSize }), pageSize }
   })
 
 const loadSessionsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(sessionQuerySchema.omit({ pageSize: true }))
+  .inputValidator(sessionQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminSessions({ ...data, pageSize }), pageSize }
   })
 
 const loadRoomsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(roomQuerySchema.omit({ pageSize: true }))
+  .inputValidator(roomQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminRooms({ ...data, pageSize }), pageSize }
   })
 
 const loadReportsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(reportQuerySchema.omit({ pageSize: true }))
+  .inputValidator(reportQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminReports({ ...data, pageSize }), pageSize }
   })
 
 const loadRoomRepeatsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(roomRepeatQuerySchema.omit({ pageSize: true }))
+  .inputValidator(roomRepeatQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminRoomRepeats({ ...data, pageSize }), pageSize }
   })
 
 const loadTaskRepeatsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(taskRepeatQuerySchema.omit({ pageSize: true }))
+  .inputValidator(taskRepeatQuerySchema)
   .handler(async ({ data }) => {
-    const pageSize = await readDashboardRowsPerPage()
+    const pageSize = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminTaskRepeats({ ...data, pageSize }), pageSize }
   })
 
@@ -348,31 +323,21 @@ const deleteTaskRepeatsFn = createServerFn({ method: "POST" })
     deleteAdminTaskRepeats({ repeatIds: data.ids, actorUserId: context.user.id })
   )
 
-
-export const listPomodoroTasks = (data: PomodoroTaskQuery) =>
-  listTasksFn({ data })
 export const loadPomodoroTasksPage = (
-  data: Omit<PomodoroTaskQuery, "pageSize">
+  data: PomodoroTaskQuery
 ) => loadTasksPageFn({ data })
 
-export const listPomodoroSessions = (data: PomodoroSessionQuery) =>
-  listSessionsFn({ data })
 export const loadPomodoroSessionsPage = (
-  data: Omit<PomodoroSessionQuery, "pageSize">
+  data: PomodoroSessionQuery
 ) => loadSessionsPageFn({ data })
 
-export const listPomodoroRooms = (data: PomodoroRoomQuery) =>
-  listRoomsFn({ data })
 export const loadPomodoroRoomsPage = (
-  data: Omit<PomodoroRoomQuery, "pageSize">
+  data: PomodoroRoomQuery
 ) => loadRoomsPageFn({ data })
 
-export const listPomodoroReports = (data: PomodoroReportQuery) =>
-  listReportsFn({ data })
 export const loadPomodoroReportsPage = (
-  data: Omit<PomodoroReportQuery, "pageSize">
+  data: PomodoroReportQuery
 ) => loadReportsPageFn({ data })
-
 
 export const reviewPomodoroReports = (
   reportIds: string[],
@@ -382,18 +347,13 @@ export const reviewPomodoroReports = (
 export const hidePomodoroProfiles = (reportIds: string[], hidden: boolean) =>
   hideProfilesFn({ data: { reportIds, hidden } })
 
-export const listPomodoroRoomRepeats = (data: PomodoroRoomRepeatQuery) =>
-  listRoomRepeatsFn({ data })
 export const loadPomodoroRoomRepeatsPage = (
-  data: Omit<PomodoroRoomRepeatQuery, "pageSize">
+  data: PomodoroRoomRepeatQuery
 ) => loadRoomRepeatsPageFn({ data })
 
-export const listPomodoroTaskRepeats = (data: PomodoroTaskRepeatQuery) =>
-  listTaskRepeatsFn({ data })
 export const loadPomodoroTaskRepeatsPage = (
-  data: Omit<PomodoroTaskRepeatQuery, "pageSize">
+  data: PomodoroTaskRepeatQuery
 ) => loadTaskRepeatsPageFn({ data })
-
 
 export const previewPomodoroRoomDeletion = (ids: string[]) =>
   previewRoomDeletionFn({ data: { ids } })

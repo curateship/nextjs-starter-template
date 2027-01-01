@@ -139,7 +139,7 @@ export function AccountMenu({
           <DropdownMenuItem asChild>
             <Link to="/plans">
               <SparklesIcon />
-              Upgrade to Pro
+              See Pro plans
             </Link>
           </DropdownMenuItem>
         ) : null}

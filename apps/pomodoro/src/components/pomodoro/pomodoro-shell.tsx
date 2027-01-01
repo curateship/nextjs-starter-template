@@ -527,7 +527,9 @@ export function PomodoroShell({
                     default size is the 32px the rulebook asks for; only the
                     colours are the app's. */}
                 <Button asChild className={cn(accentButtonClass, "max-md:hidden")}>
-                  <Link to="/register">Sign up</Link>
+                  <Link to="/register" search={loginSearch}>
+                    Sign up
+                  </Link>
                 </Button>
                 {/* On a phone, Log in alone as the orange button. Tyler,
                     10 Oct 2026: "in mobile. dont show login and register.

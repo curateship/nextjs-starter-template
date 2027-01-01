@@ -94,7 +94,7 @@ export async function processNextCatalogFile() {
     await failCatalogFile({
       id: job.id,
       sourcePath,
-      reason: "That file is not a sound or a film.",
+      reason: "That file is not a sound or a video.",
       retry: false,
     })
   } catch (error) {
@@ -129,7 +129,7 @@ async function retakeNextThemeStill() {
     const object = await getFromR2(theme.filePath)
     const body = object.Body
     if (!body || typeof body.transformToByteArray !== "function")
-      throw new Error("The film could not be read back.")
+      throw new Error("The video could not be read back.")
     const frame = await extractMiddleFrame(await body.transformToByteArray())
     const path = `${MIDDLE_STILL_PREFIX}${randomUUID()}.jpg`
     await uploadToR2(path, frame, "image/jpeg")

@@ -171,7 +171,7 @@ export function UploadBinView() {
       {error ? (
         <ErrorRow message={error} onRetry={() => setReloads((count) => count + 1)} />
       ) : !library ? (
-        <LoadingRow label="Loading the bin" />
+        <LoadingRow label="Loading your bin…" />
       ) : files.length ? (
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {files.map((file) => (

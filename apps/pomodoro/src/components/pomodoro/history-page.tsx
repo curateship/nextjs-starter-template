@@ -9,6 +9,10 @@ import {
 } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
 
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { PageButtons } from "@/components/pomodoro/page-buttons"
+import { EmptyLine } from "@/components/pomodoro/empty-line"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Hint } from "@/components/pomodoro/hint"
 import { AchievementsCard } from "@/components/pomodoro/achievements-card"
@@ -48,8 +52,6 @@ import {
   loadFocusWeekReview,
 } from "@/lib/api/pomodoro/history"
 import {
-  formatFocusDuration,
-  formatFocusSpan,
   isLongRangeReport,
   reportRangeLabels,
   reportRanges,
@@ -63,7 +65,7 @@ import { targetProgressLabel } from "@/lib/pomodoro/project-targets"
 import { browserTimezone } from "@/lib/pomodoro/timer"
 import { dismissErrorToast } from "@/lib/toast/error-toast"
 import { TextLink } from "@/components/pomodoro/text-link"
-import { SignInButton } from "@/components/pomodoro/sign-in-button"
+import { SignInButtons } from "@/components/pomodoro/sign-in-button"
 import { contentColumn } from "@/lib/pomodoro/content-column"
 import { pillTabsList, pillTabsTrigger } from "@/lib/pomodoro/pill-tabs"
 
@@ -151,7 +153,7 @@ function DayTable({
                   ? formatLongDay(day.localDate)
                   : day.localDate}
               </th>
-              <td>{formatFocusDuration(day.focusSeconds)}</td>
+              <td>{formatFocusTime(day.focusSeconds)}</td>
               <td>{day.focusSessions}</td>
             </tr>
           ))}
@@ -270,11 +272,9 @@ function barValue(seconds: number, maxSeconds: number) {
   return Math.max(seconds, maxSeconds * 0.04)
 }
 
-/** "9am", "12pm", "11pm" — the plainest name for an hour of the day. */
+/** "9 AM", "12 PM": an hour of the day, written like every other clock time. */
 function hourLabel(hour: number) {
-  if (hour === 0) return "12am"
-  if (hour === 12) return "12pm"
-  return hour < 12 ? `${hour}am` : `${hour - 12}pm`
+  return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`
 }
 
 const hourConfig = {
@@ -357,7 +357,7 @@ function HourOfDayPanel({ hours }: { hours: FocusHistoryResult["hours"] }) {
                   <tr key={hour.hour}>
                     <th scope="row">{hour.label}</th>
                     <td>{hour.sessions}</td>
-                    <td>{formatFocusDuration(hour.focusSeconds)}</td>
+                    <td>{formatFocusTime(hour.focusSeconds)}</td>
                   </tr>
                 ))}
             </tbody>
@@ -472,25 +472,17 @@ function ThisWeekPanel({
       label="This week"
       note={
         review
-          ? `${formatShortDay(review.weekStart)} – ${formatShortDay(review.endDate)}`
+          ? `${formatShortDay(review.weekStart)} to ${formatShortDay(review.endDate)}`
           : undefined
       }
     >
-      {loading ? (
-        <span
-          role="status"
-          className="flex items-center gap-1 text-sm text-muted-foreground"
-        >
-          <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
-          Loading…
-        </span>
-      ) : null}
+      {loading ? <LoadingRow label="Loading your week…" /> : null}
       {error ? <ErrorRow message={error} onRetry={onRetry} /> : null}
       {review ? (
         <>
           <div className="flex flex-col gap-1">
             <strong className="text-4xl font-bold tracking-tight">
-              {formatFocusSpan(review.thisWeekSeconds)}
+              {formatFocusTime(review.thisWeekSeconds)}
             </strong>
             <WeekChange review={review} long />
           </div>
@@ -499,7 +491,7 @@ function ThisWeekPanel({
               label="Best day"
               value={
                 review.bestDay
-                  ? `${formatLongDay(review.bestDay.localDate)} · ${formatFocusDuration(review.bestDay.focusSeconds)}`
+                  ? `${formatLongDay(review.bestDay.localDate)} · ${formatFocusTime(review.bestDay.focusSeconds)}`
                   : "No focus yet"
               }
             />
@@ -507,7 +499,7 @@ function ThisWeekPanel({
               label="Most time on"
               value={
                 review.topProject
-                  ? `${review.topProject.name ?? "No project"} · ${formatFocusDuration(review.topProject.focusSeconds)}`
+                  ? `${review.topProject.name ?? "No project"} · ${formatFocusTime(review.topProject.focusSeconds)}`
                   : "No focus yet"
               }
             />
@@ -582,7 +574,7 @@ function WorkSplitPanel({
   return (
     <PanelCard
       label="Top tasks"
-      note={`${tasksCompleted} ${tasksCompleted === 1 ? "task" : "tasks"} completed`}
+      note={`${tasksCompleted} ${tasksCompleted === 1 ? "task" : "tasks"} done`}
     >
       {topTasks.length ? (
         <ul className="flex flex-col gap-4">
@@ -662,7 +654,7 @@ function SplitRow({
           {name ?? fallback}
         </span>
         <small className="shrink-0 font-mono text-xs text-muted-foreground">
-          {formatFocusDuration(seconds)} · {sessions}{" "}
+          {formatFocusTime(seconds)} · {sessions}{" "}
           {sessions === 1 ? "session" : "sessions"}
         </small>
       </div>
@@ -670,7 +662,7 @@ function SplitRow({
         label={`Focus time on ${name ?? fallback.toLowerCase()}`}
         value={barValue(seconds, maxSeconds)}
         max={maxSeconds}
-        valueText={`${formatFocusDuration(seconds)} of ${formatFocusDuration(maxSeconds)}, ${most}`}
+        valueText={`${formatFocusTime(seconds)} of ${formatFocusTime(maxSeconds)}, ${most}`}
       />
       {children}
     </li>
@@ -678,7 +670,7 @@ function SplitRow({
 }
 
 /**
- * The project's own target, under its share of the range. The target reads
+ * The project's own goal, under its share of the range. The goal reads
  * its own week or month whatever range is picked, so the line names the
  * period, and the bar is the muted one so it never reads as the range's.
  */
@@ -700,13 +692,13 @@ function ProjectTargetLine({
       <Meter
         size="sm"
         tone="muted"
-        label={`${name} against its target`}
+        label={`${name} against its goal`}
         value={progress.focusSeconds}
         max={progress.targetHours * 3_600}
         valueText={label}
       />
       <small className="font-mono text-[10px] text-muted-foreground">
-        Target: {label}
+        Goal: {label}
       </small>
     </>
   )
@@ -739,7 +731,7 @@ function SessionsCard({
     <PanelCard
       label={
         tagName
-          ? `Completed sessions · ${sessions.totalRows} tagged ${tagName} · ${formatFocusDuration(sessions.totalSeconds)}`
+          ? `Completed sessions · ${sessions.totalRows} tagged #${tagName} · ${formatFocusTime(sessions.totalSeconds)}`
           : `Completed sessions · ${sessions.totalRows}`
       }
       aside={
@@ -752,7 +744,7 @@ function SessionsCard({
             >
               <SelectTrigger
                 size="default"
-                className="rounded-full text-xs"
+                className={cn("rounded-full text-sm", tagName && "border-[color:var(--p-accent)] text-foreground")}
                 aria-label="Show sessions on tasks with this tag"
               >
                 <SelectValue />
@@ -807,14 +799,13 @@ function SessionsCard({
                     </TableCell>
                   </Hint>
                   <TableCell className="font-mono">
-                    {formatFocusDuration(session.plannedSeconds)}
+                    {formatFocusTime(session.plannedSeconds)}
                   </TableCell>
                   <TableCell className="font-mono">
-                    {formatFocusDuration(session.accumulatedSeconds)}
+                    {formatFocusTime(session.accumulatedSeconds)}
                   </TableCell>
-                  {/* An unnoted session shows an em dash rather than words,
-                      so a column of notes reads as notes and the gaps stay
-                      quiet. The line is capped at 120 characters when it is
+                  {/* An unnoted session shows a grey None, so a column of notes
+                      reads as notes and the gaps stay quiet. The line is capped at 120 characters when it is
                       written, and clamped here so one long note cannot set
                       the width of every row. The clamp is tighter on a phone
                       because this table already scrolls sideways there, and
@@ -827,7 +818,7 @@ function SessionsCard({
                           : "text-muted-foreground"
                       }
                     >
-                      {session.note ?? "-"}
+                      {session.note ?? "None"}
                     </TableCell>
                   </Hint>
                 </TableRow>
@@ -835,35 +826,13 @@ function SessionsCard({
             </TableBody>
           </Table>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <EmptyLine>
             {tagName
-              ? `No completed focus in this range was on a task tagged ${tagName}.`
+              ? `No completed focus in this range was on a task tagged #${tagName}.`
               : "No completed focus sessions in this range yet."}
-          </p>
+          </EmptyLine>
         )}
-        {pageCount > 1 ? (
-          <footer className="flex items-center justify-between">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={loading || page === 0}
-              onClick={() => onPage(page - 1)}
-            >
-              Previous
-            </Button>
-            <span className="text-xs text-muted-foreground">
-              Page {Math.min(page + 1, pageCount)} of {pageCount}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={loading || page + 1 >= pageCount}
-              onClick={() => onPage(page + 1)}
-            >
-              Next
-            </Button>
-          </footer>
-        ) : null}
+        <PageButtons page={page} pages={pageCount} label="Pages of sessions" busy={loading} onPage={onPage} />
     </PanelCard>
   )
 }
@@ -909,7 +878,7 @@ export function HistoryPage({
         if (requestRef.current !== requestId) return
         if (cause instanceof Error && cause.message.includes("PRO_REQUIRED"))
           setLongRangeUnlocked(false)
-        else setError("Your focus history could not be loaded.")
+        else setError("Your stats could not be loaded.")
       })
       .finally(() => {
         if (requestRef.current === requestId) setLoading(false)
@@ -958,13 +927,13 @@ export function HistoryPage({
       ? fillDays(report.startDate, report.endDate, report.days)
       : []
   const today = report?.endDate ?? ""
-  // Today is one day: the dates name it once rather than "Oct 19 – Oct 19",
+  // Today is one day: the dates name it once rather than "Oct 19 to Oct 19",
   // and By day, which would be one bar, gives its place to When you focus.
   const todayOnly = report?.range === "today"
   const rangeSummary =
     report && !rangeLocked
-      ? `${todayOnly ? formatShortDay(report.endDate) : `${formatShortDay(report.startDate)} – ${formatShortDay(report.endDate)}`} · today updates as you complete sessions`
-      : "Only completed focus sessions count - breaks and cancelled timers never do."
+      ? `${todayOnly ? formatShortDay(report.endDate) : `${formatShortDay(report.startDate)} to ${formatShortDay(report.endDate)}`} · today updates as you complete sessions`
+      : "Only completed focus sessions count. Breaks and cancelled timers never do."
   const empty =
     Boolean(report) &&
     !rangeLocked &&
@@ -975,24 +944,19 @@ export function HistoryPage({
     return (
       <div className={`${contentColumn} flex flex-col gap-6 py-8`}>
         <header className="flex flex-col gap-2">
-          <h2 className="title-halo text-4xl font-bold tracking-tight">Focus history</h2>
+          <h2 className="title-halo text-4xl font-bold tracking-tight">Stats</h2>
           <p className="title-halo text-muted-foreground">
             Your private record of completed focus sessions.
           </p>
         </header>
         <Card>
           <CardContent className="flex flex-col items-start gap-3 py-8">
-            <h3 className="text-lg font-bold">Log in to see your history</h3>
+            <h3 className="text-lg font-bold">Log in to see your stats</h3>
             <p className="text-sm text-muted-foreground">
               Log in and every focus is kept for you, which is what this page
               is built from. Your reports are private. Only you can see them.
             </p>
-            <div className="flex gap-2">
-              <SignInButton size="default" variant="default" />
-              <Button asChild variant="outline">
-                <Link to="/register">Sign up</Link>
-              </Button>
-            </div>
+            <SignInButtons />
           </CardContent>
         </Card>
       </div>
@@ -1006,18 +970,12 @@ export function HistoryPage({
       <div className={`${contentColumn} flex flex-col gap-6 py-8`}>
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="title-halo flex flex-col gap-2">
-            <h2 className="text-4xl font-bold tracking-tight">Focus history</h2>
+            <h2 className="text-4xl font-bold tracking-tight">Stats</h2>
             <p className="text-muted-foreground">{rangeSummary}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {loading ? (
-              <span
-                role="status"
-                className="flex items-center gap-1 text-xs text-muted-foreground"
-              >
-                <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
-                Loading…
-              </span>
+              <LoadingRow label="Loading your stats…" className="py-0" />
             ) : null}
             <Tabs
               value={range}
@@ -1117,7 +1075,7 @@ export function HistoryPage({
             >
               <StripFigure
                 label="Focus time"
-                value={formatFocusDuration(report.totals.focusSeconds)}
+                value={formatFocusTime(report.totals.focusSeconds)}
                 hint={reportRangeLabels[report.range]}
               />
               <StripFigure
@@ -1127,7 +1085,7 @@ export function HistoryPage({
                 hint={
                   todayOnly
                     ? reportRangeLabels.today
-                    : `${formatFocusDuration(todayRow?.focusSeconds ?? 0)} today · ${todayRow?.focusSessions ?? 0} ${(todayRow?.focusSessions ?? 0) === 1 ? "session" : "sessions"}`
+                    : `${formatFocusTime(todayRow?.focusSeconds ?? 0)} today · ${todayRow?.focusSessions ?? 0} ${(todayRow?.focusSessions ?? 0) === 1 ? "session" : "sessions"}`
                 }
               />
               <StripFigure

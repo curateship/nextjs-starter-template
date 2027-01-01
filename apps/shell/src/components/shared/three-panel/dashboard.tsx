@@ -301,7 +301,14 @@ export function ThreePanelDashboard<Read extends DashboardRead, Search extends R
           listTabs.tabs.map((tab) => tab.key),
           read?.sections.tabs
         ).flatMap((key) => listTabs.tabs.find((tab) => tab.key === key) ?? []),
-        onReorder: changeSections && ((next) => changeSections({ tabs: next } as Partial<Read["sections"]>)),
+        // A dashboard can have tabs under more than one row, all kept in one
+        // list, so a drag in one keeps the order of the others.
+        onReorder:
+          changeSections &&
+          ((next) =>
+            changeSections({
+              tabs: [...(read?.sections.tabs ?? []).filter((key) => !next.includes(key)), ...next],
+            } as Partial<Read["sections"]>)),
       }
     : null
 

@@ -227,21 +227,13 @@ export function RoomCardAction({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3 px-3">
-      <span className="mr-auto min-w-0 truncate text-[13px] text-[rgba(var(--p-text-rgb),0.6)]">
+    // The buttons drop under a note they leave too little room for.
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3">
+      <span className="mr-auto min-w-40 flex-1 truncate text-[13px] text-[rgba(var(--p-text-rgb),0.6)]">
         {note}
       </span>
       {children}
     </div>
-  )
-}
-
-/** What a group shows when it holds no rooms. */
-export function RoomGroupEmpty({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="col-span-full m-0 rounded-[20px] border border-dashed p-10 text-center text-[var(--p-text-subtle)]">
-      {children}
-    </p>
   )
 }
 
@@ -260,7 +252,7 @@ export function RoomGroupHeading({
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-      <h3 className="mr-auto font-mono text-xs font-normal uppercase tracking-[0.2em]">
+      <h3 className="mr-auto font-mono text-[11px] font-normal uppercase tracking-[0.2em]">
         {title}
       </h3>
       <span className="font-mono text-xs text-[var(--p-text-subtle)]">

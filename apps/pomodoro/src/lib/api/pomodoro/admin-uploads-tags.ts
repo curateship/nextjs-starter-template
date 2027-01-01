@@ -45,6 +45,7 @@ export const getMemberFilesErrorMessage = createErrorMessage(
   {
     R2_NOT_CONFIGURED: "File storage is not set up, so the files cannot be deleted. Set it up in Settings → Storage.",
     SHARED_MEDIA_NOT_FOUND: "That file is no longer shared.",
+    UPLOAD_KEPT: "That file is already gone, or kept by the site.",
     UPLOAD_NOT_READY: "That file could not be read from storage. Try again.",
     INVALID_FILE_CONTENT: "That file could not be copied into the catalogue.",
     FILE_TOO_LARGE: "That file is too big for the catalogue.",
@@ -59,7 +60,10 @@ function asStorageError(error: unknown): never {
 }
 
 const page = z.number().int().min(1).max(10_000).default(1)
-const pageSize = z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).default(25)
+/** Left out, the site's own number of rows. */
+const pageSize = z.number().int().min(5).max(ADMIN_PAGE_SIZE_MAX).optional()
+/** Only this row, for an open record that isn't on the page showing. */
+const id = z.string().trim().min(1).max(64).optional()
 const search = z.string().trim().max(120).default("")
 const direction = z.enum(["asc", "desc"]).default("desc")
 const user = z.string().trim().min(1).max(36).optional()
@@ -79,19 +83,15 @@ const uploadQuerySchema = z.object({
   direction,
   page,
   pageSize,
+  id,
 })
 export type UploadQuery = z.input<typeof uploadQuerySchema>
 
-const listUploadsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(uploadQuerySchema)
-  .handler(({ data }) => listAdminUploads(data))
-
 const loadUploadsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(uploadQuerySchema.omit({ pageSize: true }))
+  .inputValidator(uploadQuerySchema)
   .handler(async ({ data }) => {
-    const rows = await readDashboardRowsPerPage()
+    const rows = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminUploads({ ...data, pageSize: rows }), pageSize: rows }
   })
 
@@ -172,19 +172,15 @@ const generationQuerySchema = z.object({
   direction,
   page,
   pageSize,
+  id,
 })
 export type GenerationQuery = z.input<typeof generationQuerySchema>
 
-const listGenerationsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(generationQuerySchema)
-  .handler(({ data }) => listAdminGenerations(data))
-
 const loadGenerationsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(generationQuerySchema.omit({ pageSize: true }))
+  .inputValidator(generationQuerySchema)
   .handler(async ({ data }) => {
-    const rows = await readDashboardRowsPerPage()
+    const rows = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminGenerations({ ...data, pageSize: rows }), pageSize: rows }
   })
 
@@ -206,19 +202,15 @@ const tagQuerySchema = z.object({
   direction,
   page,
   pageSize,
+  id,
 })
 export type TagQuery = z.input<typeof tagQuerySchema>
 
-const listTagsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(tagQuerySchema)
-  .handler(({ data }) => listAdminTags(data))
-
 const loadTagsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(tagQuerySchema.omit({ pageSize: true }))
+  .inputValidator(tagQuerySchema)
   .handler(async ({ data }) => {
-    const rows = await readDashboardRowsPerPage()
+    const rows = data.pageSize ?? (await readDashboardRowsPerPage())
     return { list: await listAdminTags({ ...data, pageSize: rows }), pageSize: rows }
   })
 
@@ -227,13 +219,10 @@ const deleteTagsFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ ids: uuids }))
   .handler(({ data, context }) => deleteAdminTags({ tagIds: data.ids, actorUserId: context.user.id }))
 
-export const listPomodoroUploads = (data: UploadQuery) => listUploadsFn({ data })
-export const loadPomodoroUploadsPage = (data: Omit<UploadQuery, "pageSize">) => loadUploadsPageFn({ data })
+export const loadPomodoroUploadsPage = (data: UploadQuery) => loadUploadsPageFn({ data })
 export const deletePomodoroUploads = (ids: string[]) => deleteUploadsFn({ data: { ids } })
-export const listPomodoroGenerations = (data: GenerationQuery) => listGenerationsFn({ data })
-export const loadPomodoroGenerationsPage = (data: Omit<GenerationQuery, "pageSize">) =>
+export const loadPomodoroGenerationsPage = (data: GenerationQuery) =>
   loadGenerationsPageFn({ data })
 export const deletePomodoroGenerationFiles = (ids: string[]) => deleteGenerationFilesFn({ data: { ids } })
-export const listPomodoroTags = (data: TagQuery) => listTagsFn({ data })
-export const loadPomodoroTagsPage = (data: Omit<TagQuery, "pageSize">) => loadTagsPageFn({ data })
+export const loadPomodoroTagsPage = (data: TagQuery) => loadTagsPageFn({ data })
 export const deletePomodoroTags = (ids: string[]) => deleteTagsFn({ data: { ids } })

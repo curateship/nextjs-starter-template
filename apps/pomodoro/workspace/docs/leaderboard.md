@@ -105,9 +105,9 @@ sends nothing when you are in the hundred or not listed at all.
 ## When you are not on it
 
 A signed-in member missing from the global board sees one line above the
-ranking that says why, with Settings as a link to the Profile tab:
+ranking that says why, with Settings as a link to the tab it is on:
 
-- **The switch is off:** "You are not on this board. Switch it on in Settings
+- **The switch is off:** "You are not on this board. Turn it on in Settings
   to take your place." A new account starts with the switch on, so this is
   someone who switched it off.
 - **The switch is on but there is no display name:** "You are not on this
@@ -126,7 +126,7 @@ An admin can take somebody off the board from the member's ⋮ on Flowfly
 ("Take off the leaderboard", then "Put back on the leaderboard"), for a leader
 whose hours look made up. The admin's own Leaderboard list went on 13 Nov 2026
 (Tyler: "we dont need the focus and leaderboard tab"); the member record's
-Account card says "Taken off by an admin" while they are off. Tyler's case: someone showing 23 hours
+Account tab says "Taken off by an admin" while they are off. Tyler's case: someone showing 23 hours
 a day. Taken off means:
 
 - **Gone from the global board and every focus group's board**, from the next
@@ -139,7 +139,7 @@ a day. Taken off means:
   it, so putting them back restores exactly what they chose.
 - **They are told where they look.** Settings → Profile says "You're not shown
   on the leaderboard." under the switch, and the leaderboard page says the
-  same line in place of the "switch it on" one. Nothing goes to the bell, and
+  same line in place of the "turn it on" one. Nothing goes to the bell, and
   neither line names the admin.
 - **It lasts until an admin puts them back.** There is no end date.
 - **Made-up members are never taken off, they are trimmed.** Once a real

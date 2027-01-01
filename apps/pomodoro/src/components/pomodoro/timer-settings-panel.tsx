@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Switch } from "@/components/ui/switch"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   loadProductivity,
   updatePreferences,
@@ -172,7 +171,7 @@ export default function TimerSettingsPanel() {
       void reloadPomodoroData()
       setEdited(new Set())
     } catch {
-      showErrorToast("The focus rhythm could not be saved.")
+      showErrorToast("The focus rhythm could not be saved. Try again.")
     } finally {
       setSaving(false)
     }
@@ -280,15 +279,14 @@ export default function TimerSettingsPanel() {
             </>
           ) : null}
           <div className="grid gap-2">
-            {/* This checkbox is the one place notification permission is
+            {/* This switch is the one place notification permission is
                 asked for; the click also unlocks the chime's audio context. */}
             <div className="flex items-center gap-2">
-              <Checkbox
+              <Switch
                 id="timer-completion-alerts"
                 checked={player.state.completionAlerts}
                 aria-describedby="completion-alert-help"
-                onCheckedChange={(checked) => {
-                  const enabled = checked === true
+                onCheckedChange={(enabled) => {
                   player.setCompletionAlerts(enabled)
                   if (!enabled) {
                     setAlertHelp(DEFAULT_ALERT_HELP)

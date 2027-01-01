@@ -88,22 +88,19 @@ export function scheduleProblemMessage(
 export function formatRoomStart(startsAt: Date, timezone: string) {
   const options: Intl.DateTimeFormatOptions = {
     weekday: "long",
+    month: "short",
     day: "numeric",
-    month: "long",
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
   }
+  // Some browsers put a narrow space before PM, which an email can draw as a box.
+  const words = (timeZone: string) =>
+    new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(startsAt).replace(/\u202f/g, " ")
   try {
-    return new Intl.DateTimeFormat("en-GB", {
-      ...options,
-      timeZone: timezone,
-    }).format(startsAt)
+    return words(timezone)
   } catch {
-    return new Intl.DateTimeFormat("en-GB", {
-      ...options,
-      timeZone: "UTC",
-    }).format(startsAt)
+    return words("UTC")
   }
 }
 

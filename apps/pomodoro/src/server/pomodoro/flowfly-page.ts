@@ -11,7 +11,7 @@ import {
   FLOWFLY_WIDGET_IDS,
   withFlowflySectionsBlock,
 } from "@/lib/pomodoro/flowfly-page"
-import { FLOWFLY_LIST_SECTIONS, type FlowflyListSection } from "@/lib/pomodoro/flowfly-search"
+import { ALL_FLOWFLY_TABS, FLOWFLY_LIST_SECTIONS, type FlowflyListSection, type FlowflyTab } from "@/lib/pomodoro/flowfly-search"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { pomodoroAdminPages } from "@/server/pomodoro/schema"
@@ -47,7 +47,12 @@ function pageOf(row: Awaited<ReturnType<typeof pageRow>>): StoredPage {
 }
 
 /** The Dashboards block's sections left out, and the order they were dragged into. Overview is never in either. */
-export type FlowflySections = { hidden: FlowflyListSection[]; order: FlowflyListSection[] }
+export type FlowflySections = {
+  hidden: FlowflyListSection[]
+  order: FlowflyListSection[]
+  /** The tabs of every section in the order they were dragged into, all in one list. */
+  tabs: FlowflyTab[]
+}
 
 async function upsertPage(
   userId: string,
@@ -88,13 +93,18 @@ export async function setFlowflyPageCover(
   await upsertPage(userId, cover, database)
 }
 
-function readSections(value: unknown): FlowflyListSection[] {
+/** The known names in a saved list, each once. */
+function known<Name extends string>(value: unknown, names: readonly Name[]): Name[] {
   if (!Array.isArray(value)) return []
-  return [
-    ...new Set(
-      value.filter((section): section is FlowflyListSection => (FLOWFLY_LIST_SECTIONS as readonly unknown[]).includes(section))
-    ),
-  ]
+  return [...new Set(value.filter((name): name is Name => (names as readonly unknown[]).includes(name)))]
+}
+
+function readSections(saved: { hidden?: unknown; order?: unknown; tabs?: unknown } | undefined): FlowflySections {
+  return {
+    hidden: known(saved?.hidden, FLOWFLY_LIST_SECTIONS),
+    order: known(saved?.order, FLOWFLY_LIST_SECTIONS),
+    tabs: known(saved?.tabs, ALL_FLOWFLY_TABS),
+  }
 }
 
 /** The page and the Dashboards block's sections from one read of the admin's row, as the dashboard opens. */
@@ -102,12 +112,12 @@ export async function getFlowflyPageAndSections(userId: string, database: Pick<C
   const row = await pageRow(userId, database)
   return {
     page: pageOf(row),
-    sections: { hidden: readSections(row?.sections.hidden), order: readSections(row?.sections.order) },
+    sections: readSections(row?.sections),
   }
 }
 
 export async function saveFlowflySections(userId: string, sections: FlowflySections, database: CustomShellDb = db) {
-  await upsertPage(userId, { sections: { hidden: readSections(sections.hidden), order: readSections(sections.order) } }, database)
+  await upsertPage(userId, { sections: readSections(sections) }, database)
 }
 
 /** Overview's layout as stored, or the starting one. */

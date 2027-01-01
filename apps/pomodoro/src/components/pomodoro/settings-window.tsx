@@ -17,12 +17,15 @@ import {
  * the form inside closes it on Save only once the change has landed.
  */
 export function SettingsWindow({
+  title,
   label,
   open,
   onOpenChange,
   children,
 }: {
-  /** "Edit Billing run": the button's name and the window's. */
+  /** "Edit task" or "Edit project", along the window's top. */
+  title: string
+  /** "Edit Billing run": the button's name and the window's, for a screen reader. */
   label: string
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -43,6 +46,7 @@ export function SettingsWindow({
         aria-label={label}
         className="w-80 max-w-[calc(100vw-2rem)] gap-4 p-4"
       >
+        <strong className="text-sm font-semibold">{title}</strong>
         {children}
       </PopoverContent>
     </Popover>

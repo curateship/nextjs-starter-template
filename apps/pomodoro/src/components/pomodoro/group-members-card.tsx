@@ -1,7 +1,10 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { MoreHorizontalIcon } from "lucide-react"
+import { MoreVerticalIcon } from "lucide-react"
 
+import { SettingsLink } from "@/components/pomodoro/settings-link"
+import { NameTag } from "@/components/pomodoro/name-tag"
+import { InitialsAvatar } from "@/components/pomodoro/initials-avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -190,15 +193,16 @@ export function GroupMembersList({
       {members.failed ? (
         <ErrorRow message="The members could not be loaded." onRetry={members.retry} />
       ) : members.value === null ? (
-        <LoadingRow label="Loading the members" />
+        <LoadingRow label="Loading the members…" />
       ) : (
         <div className="flex flex-col gap-1">
           {members.value.map((member) => (
-            <div key={member.membershipId} className="flex min-h-10 items-center gap-2 text-sm">
+            <div key={member.membershipId} className="flex min-h-10 items-center gap-3 text-sm">
+              <InitialsAvatar name={member.name ?? "?"} className="size-8 shrink-0 text-xs" />
               <span className="flex min-w-0 flex-1 flex-col">
-                {/* The name is cut short on its own, so "owner" and "you"
+                {/* The name is cut short on its own, so "Owner" and "You"
                     beside it always show. */}
-                <span className="flex min-w-0 items-baseline gap-2">
+                <span className="flex min-w-0 items-center gap-2">
                   {member.name && member.handle ? (
                     <Link
                       to="/u/$handle"
@@ -213,10 +217,10 @@ export function GroupMembersList({
                     </span>
                   )}
                   {member.isOwner ? (
-                    <small className="shrink-0 text-muted-foreground">owner</small>
+                    <NameTag>Owner</NameTag>
                   ) : null}
-                  {member.isYou && !member.isOwner ? (
-                    <small className="shrink-0 text-muted-foreground">you</small>
+                  {member.isYou ? (
+                    <NameTag>You</NameTag>
                   ) : null}
                 </span>
                 <small className="text-xs text-muted-foreground">
@@ -232,7 +236,7 @@ export function GroupMembersList({
                       disabled={busy}
                       aria-label={`Choices for ${memberName(member)}`}
                     >
-                      <MoreHorizontalIcon aria-hidden="true" />
+                      <MoreVerticalIcon aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
@@ -252,8 +256,8 @@ export function GroupMembersList({
           ))}
           {members.value.some((member) => member.name === null) ? (
             <p className="pt-2 text-xs text-muted-foreground">
-              Somebody with no display name is in the group but not on its
-              board. They pick one in Settings.
+              Someone with no display name is in the group but not on its
+              board. They pick one in <SettingsLink tab="profile" />.
             </p>
           ) : null}
         </div>
@@ -267,6 +271,7 @@ export function GroupMembersList({
           ) : (
             requests.value?.map((request: Request) => (
               <div key={request.requestId} className="flex flex-wrap items-center gap-2 text-sm">
+                <InitialsAvatar name={request.name} className="size-8 shrink-0 text-xs" />
                 <span className="min-w-0 flex-1 truncate">
                   {request.name}
                   <small className="ml-2 text-xs text-muted-foreground">
@@ -315,6 +320,7 @@ export function GroupMembersList({
           ) : (
             keptOut.value?.map((person: KeptOut) => (
               <div key={person.banId} className="flex items-center gap-2 text-sm">
+                <InitialsAvatar name={person.name} className="size-8 shrink-0 text-xs" />
                 <span className="min-w-0 flex-1 truncate">{person.name}</span>
                 <Button
                   size="sm"

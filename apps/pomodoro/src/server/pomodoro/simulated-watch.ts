@@ -1,8 +1,9 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm"
 
 import { planSimulatedDay, shiftDate } from "@/lib/pomodoro/simulated-days"
-import type { SimulatedSort, SimulatedTab } from "@/lib/pomodoro/admin-lists"
+import type { LineSortColumn, SimulatedSort, SimulatedTab } from "@/lib/pomodoro/admin-lists"
 import { db } from "@/server/db"
+import { emptiesLast, onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { loadAppSettings } from "@/server/pomodoro/app-settings"
 import { localDateFor } from "@/server/pomodoro/productivity"
 import {
@@ -67,6 +68,8 @@ export async function listSimulatedWatch(query: {
   direction: "asc" | "desc"
   page: number
   pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
   now?: Date
 }) {
   const now = query.now ?? new Date()
@@ -82,9 +85,15 @@ export async function listSimulatedWatch(query: {
   if (query.tab === "paused") filters.push(isNotNull(pomodoroSimulatedAccounts.pausedAt))
   if (query.tab === "today")
     filters.push(sql`(${figures.todaySeconds} > 0 or ${figures.linesToday} > 0 or ${figures.roomName} is not null)`)
-  const where = filters.length ? and(...filters) : undefined
-  const order = query.direction === "asc" ? asc : desc
-  const sortColumn = { name, hours: figures.todaySeconds, lines: figures.linesToday }[query.sort]
+  const where = query.id ? onlyRow(pomodoroSimulatedAccounts.userId, query.id) : and(...filters)
+  const sortColumn = {
+    name,
+    where: sql`${pomodoroSimulatedAccounts.habits} ->> 'timezone'`,
+    hours: figures.todaySeconds,
+    room: figures.roomName,
+    lines: figures.linesToday,
+    paused: sql`${pomodoroSimulatedAccounts.pausedAt} is null`,
+  }[query.sort]
 
   const base = () =>
     db
@@ -102,7 +111,7 @@ export async function listSimulatedWatch(query: {
   const [rows, [total]] = await Promise.all([
     base()
       .where(where)
-      .orderBy(order(sortColumn), asc(pomodoroSimulatedAccounts.userId))
+      .orderBy(emptiesLast(sortColumn, query.direction), asc(pomodoroSimulatedAccounts.userId))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db
@@ -155,17 +164,29 @@ export async function readSimulatedSummary(now = new Date()) {
   }
 }
 
-export type SimulatedSummary = Awaited<ReturnType<typeof readSimulatedSummary>>
-
 /** Every line, newest first, with the brief that made it, so a bad line is traced to its setting. */
-export async function listSimulatedLines(query: { page: number; pageSize: number }) {
+export async function listSimulatedLines(query: {
+  sort: LineSortColumn
+  direction: "asc" | "desc"
+  page: number
+  pageSize: number
+  id?: string
+}) {
+  const name = sql<string>`coalesce(${pomodoroProfiles.publicDisplayName}, ${users.name})`
+  const order = query.direction === "asc" ? asc : desc
+  const sortColumn = {
+    line: sql`lower(${pomodoroSimulatedLines.body})`,
+    who: name,
+    when: pomodoroSimulatedLines.createdAt,
+    cost: pomodoroSimulatedLines.costCents,
+  }[query.sort]
   const [rows, [total]] = await Promise.all([
     db
       .select({
         id: pomodoroSimulatedLines.id,
         createdAt: pomodoroSimulatedLines.createdAt,
         userId: pomodoroSimulatedLines.userId,
-        name: sql<string>`coalesce(${pomodoroProfiles.publicDisplayName}, ${users.name})`,
+        name,
         roomName: rooms.name,
         kind: pomodoroSimulatedLines.kind,
         source: pomodoroSimulatedLines.source,
@@ -180,7 +201,8 @@ export async function listSimulatedLines(query: { page: number; pageSize: number
       .innerJoin(users, eq(users.id, pomodoroSimulatedLines.userId))
       .leftJoin(pomodoroProfiles, eq(pomodoroProfiles.userId, pomodoroSimulatedLines.userId))
       .leftJoin(rooms, eq(rooms.id, pomodoroSimulatedLines.roomId))
-      .orderBy(desc(pomodoroSimulatedLines.createdAt), desc(pomodoroSimulatedLines.id))
+      .where(query.id ? onlyRow(pomodoroSimulatedLines.id, query.id) : undefined)
+      .orderBy(order(sortColumn), desc(pomodoroSimulatedLines.createdAt), desc(pomodoroSimulatedLines.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db.select({ total: count() }).from(pomodoroSimulatedLines),

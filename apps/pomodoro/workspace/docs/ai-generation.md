@@ -1,4 +1,4 @@
-# AI backgrounds and soundscapes
+# AI backgrounds and sounds
 
 A Pro member types what they want and gets it a minute or two later: an animated
 background from Google's Veo, or an ambient loop from ElevenLabs. Five
@@ -10,12 +10,14 @@ Tyler, 15 Nov 2026: "I want to hide the ai features for pro users because this
 feature is not ready to go live but it will eventually. I just want to hide it
 for now. Can you add a setting to hides it from pricing and dashboards."
 
-The switch is Settings → App settings → AI generation, "Show AI backgrounds
-and soundscapes" (`ai.generation` in `src/lib/pomodoro/app-settings.ts`). It
-starts off. Off, nobody sees the feature, admins included, so switching it on
+On screen an AI sound is a "sound", like every other (Polish 6, part 64, 1 Jan
+2027). The stored kind stays `soundscape`, and so do the notices already sent.
+
+It is the AI generation row in Flowfly's left ⋮ (`ai.generation` in `src/lib/pomodoro/app-settings.ts`). It
+starts off. Off, nobody sees the feature, admins included, so turning it on
 is also how an admin tries it out:
 
-- **The plans page** (`/plans`) drops "AI soundscapes, 20 a month" and "AI
+- **The plans page** (`/plans`) drops "AI sounds, 20 a month" and "AI
   backgrounds, 5 a month" from the Pro cards. The headline line, the line
   after paying and the page's link preview say "Pro adds every sound and
   background, hosting rooms, your own uploads and your full history." That is
@@ -28,8 +30,8 @@ is also how an admin tries it out:
   made with AI". A `?prompt=` link still loads the page and the words leave
   the address, with nothing to scroll to.
 - **The server refuses as well as hides.** A generation request from a tab
-  left open, or sent by hand, is refused with "AI generation is not switched
-  on yet." and takes no credit. A 5-background or 20-soundscape pack cannot be
+  left open, or sent by hand, is refused with "AI generation is not turned
+  on yet." and takes no credit. A 5-background or 20-sound pack cannot be
   bought, so nobody pays for credits they cannot use. 10 GB more space is still
   for sale.
 

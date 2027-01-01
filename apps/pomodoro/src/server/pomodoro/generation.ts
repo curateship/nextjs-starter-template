@@ -659,7 +659,7 @@ function lookNotice(job: PomodoroGeneration) {
     recipientUserId: job.userId,
     kind: "media_ready" as const,
     message: mediaReadyMessage("AI look"),
-    detail: `${promptPreview(job.prompt)} Press Use both on My uploads.`,
+    detail: `${promptPreview(job.prompt)} Click Use both on My uploads.`,
     href: MEDIA_PAGE.background,
   }
 }
@@ -670,7 +670,7 @@ function lookNotice(job: PomodoroGeneration) {
  */
 function generationNotice(job: PomodoroGeneration, ready: boolean) {
   const kind = job.kind as GenerationKind
-  const file = kind === "background" ? "AI background" : "AI soundscape"
+  const file = kind === "background" ? "AI background" : "AI sound"
   return {
     recipientUserId: job.userId,
     kind: ready ? ("media_ready" as const) : ("media_failed" as const),

@@ -34,8 +34,8 @@ export type SoundPlayerEvent =
   | { type: "resolve-label"; label: string }
 
 export const MEDIA_UNAVAILABLE_NOTICE = "That sound is no longer available, so playback stopped."
-export const PLAYBACK_BLOCKED_NOTICE = "Your browser paused the sound. Press play to resume."
-export const PLAYBACK_FAILED_NOTICE = "This sound could not be loaded. Press play to try again."
+export const PLAYBACK_BLOCKED_NOTICE = "Your browser paused the sound. Click play to resume."
+export const PLAYBACK_FAILED_NOTICE = "This sound could not be loaded. Click play to try again."
 
 export const initialSoundPlayerState: SoundPlayerState = {
   selected: null,

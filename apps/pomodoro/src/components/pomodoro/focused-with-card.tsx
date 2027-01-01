@@ -2,15 +2,16 @@ import * as React from "react"
 
 import { Link } from "@tanstack/react-router"
 
+import { SettingsLink } from "@/components/pomodoro/settings-link"
+import { EmptyLine } from "@/components/pomodoro/empty-line"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { PanelCard } from "@/components/pomodoro/panel-card"
 import { InitialsAvatar } from "@/components/pomodoro/initials-avatar"
 import { loadFocusedWith } from "@/lib/api/pomodoro/leaderboard"
-import { formatFocusDuration } from "@/lib/pomodoro/focus-history"
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 import { dismissErrorToast } from "@/lib/toast/error-toast"
-import { TextLink } from "@/components/pomodoro/text-link"
 
 type FocusedWith = Awaited<ReturnType<typeof loadFocusedWith>>
 
@@ -56,14 +57,12 @@ export function FocusedWithCard() {
       ) : !result ? (
         <LoadingRow label="Loading the people you focus with…" />
       ) : !result.optedIn ? (
-        <p className="py-2 text-sm text-muted-foreground">
+        <EmptyLine>
           Turn on &quot;Show me on the leaderboard&quot; in{" "}
-          <TextLink to="/settings" search={{ tab: "profile" }}>
-            Settings
-          </TextLink>{" "}
+          <SettingsLink tab="profile" />{" "}
           and pick a display name to see who you share rooms with. Only people who did
           the same are named, and they see you the same way.
-        </p>
+        </EmptyLine>
       ) : result.people.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 py-2 text-center">
           {/* Three empty seats, overlapping, for the people not met yet. */}
@@ -80,7 +79,7 @@ export function FocusedWithCard() {
             leaderboard and they show up here.
           </p>
           <Button asChild variant="outline" className="rounded-full">
-            <Link to="/rooms">Browse focus rooms</Link>
+            <Link to="/rooms">Browse rooms</Link>
           </Button>
         </div>
       ) : (
@@ -93,7 +92,7 @@ export function FocusedWithCard() {
               <InitialsAvatar name={person.name} className="size-7" />
               <span className="mr-auto truncate">{person.name}</span>
               <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                {formatFocusDuration(person.seconds)}
+                {formatFocusTime(person.seconds)}
               </span>
             </li>
           ))}

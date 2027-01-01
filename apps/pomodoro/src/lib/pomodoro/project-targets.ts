@@ -1,5 +1,5 @@
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 import {
-  formatFocusSpan,
   shiftLocalDate,
   startOfWeek,
 } from "@/lib/pomodoro/focus-history"
@@ -51,5 +51,5 @@ export function targetProgressLabel(
   targetHours: number,
   period: TargetPeriod
 ) {
-  return `${formatFocusSpan(focusSeconds)} of ${targetHours}h ${currentPeriodLabels[period]}`
+  return `${formatFocusTime(focusSeconds)} of ${targetHours}h ${currentPeriodLabels[period]}`
 }

@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Loader2Icon, PlusIcon } from "lucide-react"
 
+import { SignInButtons } from "@/components/pomodoro/sign-in-button"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -156,7 +157,10 @@ export function RoomColumns({
               </Tooltip>
             </>
           ) : (
-            <p>Log in to host your own room.</p>
+            <>
+              <p>Log in to host your own room.</p>
+              <SignInButtons />
+            </>
           )}
         </EmptyRoomColumn>
       )}

@@ -387,7 +387,8 @@ export function AnnouncementsTab({
         <CrmTable<AnnouncementSortColumn>
           name="announcements"
           listKey={listKey}
-          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+          usualSort={{ sort: "starts", direction: "desc" }}
+          onSortReset={() => setListSearch({ sort: undefined, direction: undefined, page: undefined })}
           columns={columns}
           sort={sort}
           direction={direction}

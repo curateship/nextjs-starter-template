@@ -262,15 +262,15 @@ Name label while it waits.
 - **The file name is passed as quoted data**, and the prompt says never to
   follow instructions inside it. The answer only fills the member's own form,
   and is checked against the same rules as typed tags.
-- **An admin can switch it off** in Settings → App settings → Backgrounds and
-  sounds, Member uploads (`uploads.aiLabels`, on by default). Forty calls per
+- **An admin can turn it off** with AI names and tags in Flowfly's left ⋮
+  (`uploads.aiLabels`, on by default). Forty calls per
   member per ten minutes at most.
 
 ### From a Pixabay link
 
 On Backgrounds the upload window has two tabs, "From your device" and "From a
 Pixabay link" (task 06, part 8). The second takes Pixabay photo,
-illustration and film links, one per line, up to ten at once, and each
+illustration and video links, one per line, up to ten at once, and each
 becomes the member's own upload.
 
 - **The same worker and key as the admin's import.** Each link is a row in
@@ -296,7 +296,7 @@ becomes the member's own upload.
   Pixabay tab for the same reason. A vector is refused too.
 - **Ten links a day per member** by default, counted over the last 24 hours,
   because every import spends the site's one Pixabay key. An admin changes
-  it in Settings → App settings → Backgrounds and sounds, Member uploads
+  it with Pixabay links a day in Flowfly's left ⋮
   (`uploads.pixabayDailyLimit`). A link past the limit is refused on its own
   line: "Line 3 is over today's limit of 10."
 - **The window lists the member's last ten imports** with how each went

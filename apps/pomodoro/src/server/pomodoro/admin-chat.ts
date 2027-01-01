@@ -14,7 +14,9 @@ import {
 } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
+import type { SafetySortColumn } from "@/lib/pomodoro/admin-lists"
 import { db } from "@/server/db"
+import { onlyRow } from "@/server/pomodoro/admin-list-sql"
 import { dropMessageNotices, writeNotices } from "@/server/pomodoro/notices"
 import { runningSuspension } from "@/server/pomodoro/room-access"
 import {
@@ -183,9 +185,24 @@ export async function messageLiveRooms({ body, actorUserId }: { body: string; ac
 
 const bannedBy = alias(users, "banned_by")
 
-export async function listRoomBans(query: { search: string; page: number; pageSize: number }) {
+type SafetyPage = {
+  search: string
+  sort: SafetySortColumn
+  direction: "asc" | "desc"
+  page: number
+  pageSize: number
+  /** Only this row, for an open record that isn't on the page showing. */
+  id?: string
+}
+
+export async function listRoomBans(query: SafetyPage) {
   const search = query.search.trim()
-  const where = search
+  const order = query.direction === "asc" ? asc : desc
+  const sortColumn =
+    query.sort === "who" ? users.name : query.sort === "room" ? rooms.name : query.sort === "by" ? bannedBy.name : roomBans.createdAt
+  const where = query.id
+    ? onlyRow(roomBans.id, query.id)
+    : search
     ? or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`), ilike(rooms.name, `%${search}%`))
     : undefined
   const [rows, [totalRow]] = await Promise.all([
@@ -204,7 +221,7 @@ export async function listRoomBans(query: { search: string; page: number; pageSi
       .innerJoin(rooms, eq(rooms.id, roomBans.roomId))
       .innerJoin(bannedBy, eq(bannedBy.id, roomBans.bannedByUserId))
       .where(where)
-      .orderBy(desc(roomBans.createdAt), asc(roomBans.id))
+      .orderBy(order(sortColumn), desc(roomBans.createdAt), asc(roomBans.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db
@@ -229,19 +246,30 @@ export async function liftRoomBans({ banIds, actorUserId }: { banIds: string[]; 
   })
 }
 
-export async function listHiddenProfiles(query: { search: string; page: number; pageSize: number }) {
+export async function listHiddenProfiles(query: SafetyPage) {
   const filters: SQL[] = [isNotNull(pomodoroProfiles.hiddenAt)]
   const search = query.search.trim()
   if (search) {
     const match = or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`), ilike(pomodoroProfiles.handle, `%${search}%`))
     if (match) filters.push(match)
   }
-  const where = and(...filters)
+  const where = query.id
+    ? and(isNotNull(pomodoroProfiles.hiddenAt), onlyRow(pomodoroProfiles.userId, query.id))
+    : and(...filters)
   // The latest profile report about them, which is what hid it.
   const lastReport = sql<string | null>`(
     select ${roomReports.reason} from ${roomReports}
     where ${roomReports.profileUserId} = ${pomodoroProfiles.userId} and ${roomReports.kind} = 'profile'
     order by ${roomReports.createdAt} desc limit 1)`
+  const order = query.direction === "asc" ? asc : desc
+  const sortColumn =
+    query.sort === "who"
+      ? users.name
+      : query.sort === "handle"
+        ? pomodoroProfiles.handle
+        : query.sort === "reason"
+          ? lastReport
+          : pomodoroProfiles.hiddenAt
   const [rows, [totalRow]] = await Promise.all([
     db
       .select({
@@ -255,7 +283,7 @@ export async function listHiddenProfiles(query: { search: string; page: number; 
       .from(pomodoroProfiles)
       .innerJoin(users, eq(users.id, pomodoroProfiles.userId))
       .where(where)
-      .orderBy(desc(pomodoroProfiles.hiddenAt), asc(pomodoroProfiles.userId))
+      .orderBy(order(sortColumn), desc(pomodoroProfiles.hiddenAt), asc(pomodoroProfiles.userId))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db.select({ total: count() }).from(pomodoroProfiles).innerJoin(users, eq(users.id, pomodoroProfiles.userId)).where(where),
@@ -290,7 +318,7 @@ export async function showHiddenProfiles({ userIds, actorUserId }: { userIds: st
 
 const suspendedBy = alias(users, "suspended_by")
 
-export async function listSuspensions(query: { search: string; page: number; pageSize: number; now?: Date }) {
+export async function listSuspensions(query: SafetyPage & { now?: Date }) {
   const filters: SQL[] = []
   const running = runningSuspension(query.now ?? new Date())
   if (running) filters.push(running)
@@ -299,7 +327,18 @@ export async function listSuspensions(query: { search: string; page: number; pag
     const match = or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`))
     if (match) filters.push(match)
   }
-  const where = and(...filters)
+  const where = query.id ? and(running, onlyRow(pomodoroSuspensions.id, query.id)) : and(...filters)
+  const order = query.direction === "asc" ? asc : desc
+  const sortColumn =
+    query.sort === "who"
+      ? users.name
+      : query.sort === "reason"
+        ? pomodoroSuspensions.reason
+        : query.sort === "by"
+          ? suspendedBy.name
+          : query.sort === "ends"
+            ? pomodoroSuspensions.endsAt
+            : pomodoroSuspensions.createdAt
   const [rows, [totalRow]] = await Promise.all([
     db
       .select({
@@ -316,7 +355,7 @@ export async function listSuspensions(query: { search: string; page: number; pag
       .innerJoin(users, eq(users.id, pomodoroSuspensions.userId))
       .leftJoin(suspendedBy, eq(suspendedBy.id, pomodoroSuspensions.createdByUserId))
       .where(where)
-      .orderBy(desc(pomodoroSuspensions.createdAt), asc(pomodoroSuspensions.id))
+      .orderBy(order(sortColumn), desc(pomodoroSuspensions.createdAt), asc(pomodoroSuspensions.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db.select({ total: count() }).from(pomodoroSuspensions).innerJoin(users, eq(users.id, pomodoroSuspensions.userId)).where(where),

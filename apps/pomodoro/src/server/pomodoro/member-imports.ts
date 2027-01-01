@@ -223,7 +223,7 @@ export async function processNextMemberImport() {
 
 async function importOne(job: PomodoroMemberImport) {
   const key = await readPixabayKey().catch(() => null)
-  if (!key) throw new ImportRefusal("Importing from Pixabay is not switched on right now.")
+  if (!key) throw new ImportRefusal("Importing from Pixabay is not turned on right now.")
 
   let bytes: Uint8Array
   let credit: { user: string; pageURL: string; tags: string }
@@ -234,7 +234,7 @@ async function importOne(job: PomodoroMemberImport) {
       const rendition = pickPixabayRendition(video, limitBytes)
       if (!rendition)
         throw new ImportRefusal(
-          `Pixabay's film is over ${formatBytes(limitBytes)} in every size it offers.`
+          `Pixabay's video is over ${formatBytes(limitBytes)} in every size it offers.`
         )
       bytes = await downloadPixabayFile(rendition.url, limitBytes)
       credit = video
@@ -254,7 +254,7 @@ async function importOne(job: PomodoroMemberImport) {
   }
 
   const detected = detectUploadType(bytes)
-  if (!detected) throw new ImportRefusal("Pixabay sent a file that is not a picture or a film.")
+  if (!detected) throw new ImportRefusal("Pixabay sent a file that is not a picture or a video.")
   try {
     validatePomodoroUpload({
       bytes,

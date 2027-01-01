@@ -1,5 +1,6 @@
 // Client-safe focus-history contract shared by the History page and the
 // server report module. Keep this file free of server imports.
+import { formatFocusTime } from "@/lib/pomodoro/focus-time"
 
 export const reportRanges = ["today", "7d", "30d", "12m", "year"] as const
 
@@ -55,12 +56,6 @@ export function resolveReportRange(range: ReportRange, todayLocalDate: string) {
   }
 }
 
-export function formatFocusDuration(totalSeconds: number) {
-  const hours = Math.floor(totalSeconds / 3_600)
-  const minutes = Math.floor((totalSeconds % 3_600) / 60)
-  return hours > 0 ? `${hours}h ${String(minutes).padStart(2, "0")}m` : `${minutes}m`
-}
-
 /**
  * The Monday of the week a local date falls in. The week runs Monday to
  * Sunday, the same first day the History heatmap's rows already start on, so
@@ -71,19 +66,6 @@ export function startOfWeek(localDate: string) {
   const weekday = new Date(`${localDate}T00:00:00Z`).getUTCDay()
   if (Number.isNaN(weekday)) throw new Error("INVALID_LOCAL_DATE")
   return shiftLocalDate(localDate, -((weekday + 6) % 7))
-}
-
-/**
- * A span of focus in hours and minutes, with the zero part left out: "2h 10m",
- * "2h", "10m". `formatFocusDuration` always prints the minutes because its
- * numbers sit in columns that have to line up. This one goes inside a
- * sentence, where "2h 00m more than last week" reads wrong.
- */
-export function formatFocusSpan(totalSeconds: number) {
-  const hours = Math.floor(totalSeconds / 3_600)
-  const minutes = Math.floor((totalSeconds % 3_600) / 60)
-  if (!hours) return `${minutes}m`
-  return minutes ? `${hours}h ${minutes}m` : `${hours}h`
 }
 
 /**
@@ -106,6 +88,6 @@ export function weekComparison(
   if (difference === 0) return { change: "same", span: "" }
   return {
     change: difference > 0 ? "more" : "less",
-    span: formatFocusSpan(Math.abs(difference)),
+    span: formatFocusTime(Math.abs(difference)),
   }
 }

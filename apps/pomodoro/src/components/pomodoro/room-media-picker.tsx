@@ -197,8 +197,8 @@ export function RoomMediaField({
         aria-invalid={invalid}
         aria-label={
           choice
-            ? `${noun}: ${choice.label}. Press to change it`
-            : `${noun}: none picked. Press to pick one`
+            ? `${noun}: ${choice.label}. Click to change it`
+            : `${noun}: none picked. Click to pick one`
         }
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']"
@@ -296,7 +296,7 @@ export function RoomMediaPicker({
                       ? `${choice.label}, a Pro ${kind}. See the plans`
                       : kind === "sound" && choice.sound
                         ? soundPlaying
-                          ? `${choice.label}, picked and playing. Press to stop it`
+                          ? `${choice.label}, picked and playing. Click to stop it`
                           : `Pick ${choice.label} and hear it`
                         : `Pick ${choice.label}`
                   }
@@ -343,7 +343,7 @@ export function RoomMediaPicker({
                             !choice.locked &&
                               choice.sound &&
                               !previewing &&
-                              "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                              "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                           )}
                         >
                           {choice.locked ? (

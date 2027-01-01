@@ -29,12 +29,27 @@ export const TASK_SORT_COLUMNS = [
 ] as const
 export type TaskSortColumn = (typeof TASK_SORT_COLUMNS)[number]
 
-/** A task's standing, and how strongly to draw it, on Tasks and in the project window. */
-export const TASK_STATUS_LOOK: Record<string, { label: string; variant: "default" | "secondary" | "outline" }> = {
-  active: { label: "Active", variant: "default" },
-  completed: { label: "Done", variant: "secondary" },
-  carried: { label: "Carried over", variant: "outline" },
-  abandoned: { label: "Abandoned", variant: "outline" },
+/** A task's standing, as Flowfly words it. */
+export const TASK_STATUS_LABELS: Record<string, string> = {
+  active: "Active",
+  completed: "Done",
+  carried: "Carried over",
+  abandoned: "Abandoned",
+}
+
+/** What kind of timer run it was, as Flowfly words it. */
+export const SESSION_MODE_LABELS: Record<string, string> = {
+  focus: "Focus",
+  short: "Short break",
+  long: "Long break",
+}
+
+/** How a timer run stands, as Flowfly words it. */
+export const SESSION_STATUS_LABELS: Record<string, string> = {
+  running: "Running",
+  paused: "Paused",
+  completed: "Finished",
+  cancelled: "Cancelled",
 }
 
 export const SESSION_MODE_FILTERS = ["all", "focus", "short", "long"] as const
@@ -56,6 +71,10 @@ export type SessionSortColumn = (typeof SESSION_SORT_COLUMNS)[number]
 
 export const ROOM_PHASE_FILTERS = [
   "all",
+  /** Every room that isn't closed, which is what Rooms starts on. */
+  "open",
+  /** Open, and not booked for later: Overview's Rooms live now. */
+  "live",
   "waiting",
   "focus",
   "short",
@@ -74,8 +93,11 @@ export type RoomSortColumn = (typeof ROOM_SORT_COLUMNS)[number]
 
 export const REPORT_STATUSES = ["pending", "resolved", "dismissed"] as const
 export type ReportStatus = (typeof REPORT_STATUSES)[number]
+/** Work for an admin says "Needs you" (Tyler's polish pick, 1 Jan 2027). */
+export const REPORT_STATUS_LABELS: Record<string, string> = { pending: "Needs you", resolved: "Resolved", dismissed: "Dismissed" }
 export const REPORT_STATUS_FILTERS = ["all", ...REPORT_STATUSES] as const
 export const REPORT_SORT_COLUMNS = [
+  "context",
   "room",
   "reporter",
   "status",
@@ -100,6 +122,12 @@ export const INVITE_STATUS_FILTERS = [
   "failed",
   "cancelled",
 ] as const
+export const INVITE_STATUS_LABELS: Record<string, string> = {
+  queued: "Waiting to send",
+  sent: "Sent",
+  failed: "Failed",
+  cancelled: "Cancelled",
+}
 export const INVITE_SORT_COLUMNS = ["room", "email", "status", "created"] as const
 export type InviteSortColumn = (typeof INVITE_SORT_COLUMNS)[number]
 
@@ -123,15 +151,21 @@ export function readUserFilter(value: unknown) {
 /** Bans and hidden profiles (admin task 05): one page, three tabs. */
 export const SAFETY_TABS = ["bans", "hidden", "suspensions"] as const
 export type SafetyTab = (typeof SAFETY_TABS)[number]
+/** Needs you: what waits for an admin, the longest wait first. */
+export const NEED_SORT_COLUMNS = ["what", "who", "since"] as const
+export type NeedSortColumn = (typeof NEED_SORT_COLUMNS)[number]
+/** Every heading the three kinds have between them. One a kind hasn't got sorts it by when. */
+export const SAFETY_SORT_COLUMNS = ["who", "room", "handle", "reason", "by", "ends", "created"] as const
+export type SafetySortColumn = (typeof SAFETY_SORT_COLUMNS)[number]
 
 /** Public profiles: every profile with a handle. */
 export const PROFILE_VISIBILITY_FILTERS = ["all", "public", "private", "hidden"] as const
-export const PROFILE_SORT_COLUMNS = ["name", "handle", "followers", "focus", "updated"] as const
+export const PROFILE_SORT_COLUMNS = ["name", "handle", "focus", "page", "board", "followers", "updated"] as const
 export type ProfileSortColumn = (typeof PROFILE_SORT_COLUMNS)[number]
 
 /** Member uploads: every background and sound a member uploaded or generated. */
 export const UPLOAD_PURPOSE_FILTERS = ["all", "background", "sound"] as const
-export const UPLOAD_SORT_COLUMNS = ["owner", "size", "created"] as const
+export const UPLOAD_SORT_COLUMNS = ["file", "owner", "size", "used", "sharing", "created"] as const
 export type UploadSortColumn = (typeof UPLOAD_SORT_COLUMNS)[number]
 
 /** Member task tags. */
@@ -141,14 +175,15 @@ export type TagSortColumn = (typeof TAG_SORT_COLUMNS)[number]
 
 /** Follows and cheers: one page, two tabs. */
 export const FOLLOW_TABS = ["follows", "cheers"] as const
-export type FollowTab = (typeof FOLLOW_TABS)[number]
 /** "most" orders follows by how many the follower has, biggest first. */
-export const FOLLOW_SORT_COLUMNS = ["created", "most"] as const
+export const FOLLOW_SORT_COLUMNS = ["from", "to", "most", "cheer", "created"] as const
 export type FollowSortColumn = (typeof FOLLOW_SORT_COLUMNS)[number]
 
 /** Blocks: every block, or the most blocked accounts with their count. */
 export const BLOCK_TABS = ["blocks", "most"] as const
-export type BlockTab = (typeof BLOCK_TABS)[number]
+/** "count" and "last" are Most blocked's own. */
+export const BLOCK_SORT_COLUMNS = ["blocker", "blocked", "created", "count", "last"] as const
+export type BlockSortColumn = (typeof BLOCK_SORT_COLUMNS)[number]
 
 /** Achievements: who earned which badge. The badge filter is checked by id. */
 export const ACHIEVEMENT_SORT_COLUMNS = ["person", "badge", "earned"] as const
@@ -161,7 +196,7 @@ export type GroupSortColumn = (typeof GROUP_SORT_COLUMNS)[number]
 /** AI generations. */
 export const GENERATION_KIND_FILTERS = ["all", "background", "soundscape"] as const
 export const GENERATION_STATUS_FILTERS = ["all", "queued", "running", "ready", "failed"] as const
-export const GENERATION_SORT_COLUMNS = ["person", "status", "created"] as const
+export const GENERATION_SORT_COLUMNS = ["prompt", "person", "status", "created"] as const
 export type GenerationSortColumn = (typeof GENERATION_SORT_COLUMNS)[number]
 
 // ---------------------------------------------------------------------------
@@ -171,7 +206,7 @@ export type GenerationSortColumn = (typeof GENERATION_SORT_COLUMNS)[number]
 export const PROJECT_STATE_FILTERS = ["all", "live", "archived"] as const
 export const PROJECT_VISIBILITY_FILTERS = ["all", "public", "private"] as const
 export const PROJECT_TARGET_FILTERS = ["all", "target", "none"] as const
-export const PROJECT_SORT_COLUMNS = ["name", "owner", "tasks", "hours", "created"] as const
+export const PROJECT_SORT_COLUMNS = ["name", "owner", "tasks", "hours", "target", "state", "public", "created"] as const
 export type ProjectSortColumn = (typeof PROJECT_SORT_COLUMNS)[number]
 
 // ---------------------------------------------------------------------------
@@ -180,5 +215,12 @@ export type ProjectSortColumn = (typeof PROJECT_SORT_COLUMNS)[number]
 
 export const SIMULATED_TABS = ["today", "paused", "all"] as const
 export type SimulatedTab = (typeof SIMULATED_TABS)[number]
-export const SIMULATED_SORT_COLUMNS = ["name", "hours", "lines"] as const
+export const SIMULATED_SORT_COLUMNS = ["name", "where", "hours", "room", "lines", "paused"] as const
 export type SimulatedSort = (typeof SIMULATED_SORT_COLUMNS)[number]
+/** The schedule is 24 hours and the room presets a handful, so both are sorted where they are drawn. */
+export const SCHEDULE_SORT_COLUMNS = ["hour", "focusing", "rooms"] as const
+export type ScheduleSortColumn = (typeof SCHEDULE_SORT_COLUMNS)[number]
+export const PRESET_SORT_COLUMNS = ["name", "focus", "short", "long", "auto", "sound", "background"] as const
+export type PresetSortColumn = (typeof PRESET_SORT_COLUMNS)[number]
+export const LINE_SORT_COLUMNS = ["line", "who", "when", "cost"] as const
+export type LineSortColumn = (typeof LINE_SORT_COLUMNS)[number]

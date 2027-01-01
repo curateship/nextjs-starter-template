@@ -18,7 +18,7 @@ export const getPurchaseErrorMessage = createErrorMessage(
   {
     BILLING_DISABLED: "Buying more is not open yet.",
     BILLING_NOT_CONFIGURED: "Buying more is not open yet.",
-    PRO_REQUIRED: "Buying more is for Pro members. Get Pro first.",
+    PRO_REQUIRED: "Buying more is for Pro members. See the Pro plans first.",
     CHECKOUT_FAILED: "Stripe's checkout could not be opened. Please try again.",
     PURCHASE_NOT_FOUND: "That purchase could not be found.",
     RATE_LIMITED: "That is a lot of tries at once. Please wait a few minutes.",

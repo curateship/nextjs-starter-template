@@ -88,7 +88,7 @@ describe("closing rooms", () => {
       .where(and(eq(roomMemberships.roomId, room.id), isNull(roomMemberships.leftAt)))
     expect(inside).toEqual([])
     expect(await noticesFor(host)).toContainEqual({
-      message: "An admin closed your room deep-work.",
+      message: "The Flowfly team closed your room deep-work.",
       kind: "room_changed",
     })
     // Closing again is skipped, not written twice.
@@ -126,7 +126,7 @@ describe("editing and featuring", () => {
     const [after] = await db.select().from(rooms).where(eq(rooms.id, room.id))
     expect(after).toMatchObject({ name: "Quiet corner", focusMinutes: 50 })
     expect(after.featuredAt).not.toBeNull()
-    expect((await noticesFor(host))[0].message).toBe("An admin changed your room Quiet corner.")
+    expect((await noticesFor(host))[0].message).toBe("The Flowfly team changed your room Quiet corner.")
   })
 
   it("puts featured rooms first on Browse rooms", async () => {

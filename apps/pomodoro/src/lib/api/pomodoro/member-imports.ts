@@ -24,7 +24,7 @@ export const getMemberImportErrorMessage = createErrorMessage(
     PRO_REQUIRED: "Importing from Pixabay is a Pro perk, like uploading.",
     STORAGE_QUOTA_EXCEEDED:
       "Your space is full. Delete something you no longer use, then import.",
-    PIXABAY_IMPORTS_OFF: "Importing from Pixabay is not switched on yet.",
+    PIXABAY_IMPORTS_OFF: "Importing from Pixabay is not turned on yet.",
     RATE_LIMITED:
       "That is a lot of imports at once. Please wait a few minutes and try again.",
   },

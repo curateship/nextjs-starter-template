@@ -1,45 +1,57 @@
 # Admin settings
 
-Pomoder's own admin settings are eleven tabs under Settings → App settings, in
-the rail on `/admin/settings`: Emergency switches, Backgrounds and sounds, Seasons,
-Breaks, New accounts, Notion timer, AI generation, Rooms, Room chat, Pixabay and Made-up members. Each lives at
-`/admin/settings/pomodoro-<name>` (the ids are `POMODORO_SETTINGS_TABS` in
-`src/lib/pomodoro/app-settings.ts`), is listed in `settings.tabs` in
-`src/app/options.ts`, and is drawn by `admin-settings-tabs.tsx`. Every save
-writes one `pomodoro_audit_logs` row with the resource `settings`.
+Flowfly's own settings are in the left ⋮ at `/admin/flowfly`, under Settings.
+Until 1 Jan 2027 they were eleven pages under Settings → App settings. Tyler, 31
+Dec 2026: "move settings from settings page into 3 panels dashboard 3 dot
+dropdown where appropriiate. I want as little settings in settings as possible
+but prefferbly everything". The Settings page now holds only the shell's.
 
-**Tyler's rule, 9 Oct 2026: "This settings page should be here and it has to
-be auto save."** "Here" is the App settings card in the Settings rail. Until
-that day the settings were a page of their own, `/admin/pomodoro-settings`, with
-a Save button on every card. Tyler, the same day: "/admin/pomodoro-settings dont
-need that route anymore", so the page and its route were deleted with no
-redirect, and the "Pomoder settings" link under Settings in the left menu was
-removed. The rule for every app is in `docs/shell/shell-and-apps.md`, "Where an
-app's own Settings screen goes", and the UI standard's Settings section.
+| In the ⋮ | Holds |
+| --- | --- |
+| Rows | Pause new rooms, Pause all chat, Break background, Break message, Notion timer, AI generation, Pixabay key |
+| Seasons, Made-up members | A view each, with a back arrow |
+| Backgrounds and sounds | Shuffle, Default sound, Default background |
+| Uploads and sharing | Check first shares, Shares a day, AI names and tags, Pixabay links a day |
+| Rooms | Limit room size, People in a room, Weekly rooms a host, Invites a room |
+| Room chat | Blocked words, A message with one, Messages a minute |
+| New accounts | Focus, Short break, Long break, Long break after, Daily goal |
 
-## How a tab saves
+- **A simple field changes on its row** or in a small box under it. Only the two
+  with a lot in them open a view (Tyler: "Simple fields in the 3 dot dropdown
+  does not need open its own panel. Those are reserved for settings with a lot of
+  options"). Three or more that belong together fold under a heading.
+- **Labels are short, and the longer explanation is behind an "i"**, on the row
+  or in its box.
+- **A link can open one:** `/admin/flowfly?settings=pomodoro-seasons`. The ids are
+  `POMODORO_SETTINGS_TABS` in `src/lib/pomodoro/app-settings.ts`, the same ones
+  the old pages had.
+- **The old addresses, `/admin/settings/pomodoro-<name>`, open the shell's
+  General settings for now.** Sending them to the right setting needs
+  `settings.moved` in `src/app/options.ts`, a shell change that workspace 29
+  built and that has not reached `develop`. When it has, add each id there.
 
-- **There is no Save button.** A switch or a pick saves the moment it changes.
-  Typing saves 700ms after the last key, and at once when the field is left or
-  Enter is pressed. Leaving the tab mid-typing still saves what was typed.
+The code is `src/components/pomodoro/flowfly/`: `flowfly-settings.tsx` (the
+rows and groups), `seasons-settings.tsx`, `made-up-settings.tsx`,
+`setting-rows.tsx` (the kinds of row) and `app-setting-saves.ts` (reading and
+saving). Every save writes one `pomodoro_audit_logs` row with the resource
+`settings`.
+
+## How a setting saves
+
+- **There is no Save button** (Tyler, 9 Oct 2026: "it has to be auto save"). A
+  pick saves the moment it changes. Typing saves 700ms after the last key, and
+  at once when the box closes or Enter is pressed.
 - **The page header says where the save stands**: Saving…, Saved, or Not saved
-  with the reason. A refused save also says why in the error toast, and what was
-  typed stays on screen.
-- **A value that fails its check is not sent.** A season with no name, or two
-  seasons sharing a day, reads "Not saved." under the list and in the header
-  until it is fixed. So does a blocked word over 40 letters or a list over 300.
-- **Clicking between the tabs shows no loading row.** The first Pomoder tab
-  opened after a page load reads the settings and the Pixabay key's status
-  once, with a loading row, and holds them (`held` in
-  `admin-settings-tabs.tsx`). Every later open draws from that at once, the
-  way the shell's own tabs draw from the record the shell layout holds. Each
-  edit goes into the held copy before its save is sent and comes back out if
-  the save is refused, so leaving a tab mid-edit and coming straight back
-  still shows the edit. A later open also reads the server again quietly, but
-  takes only the list of backgrounds and sounds from it, so a background made Live on
-  another page reaches the pickers. A setting changed by another admin shows
-  after a reload, the same as the shell's own settings.
-- **Only removing the Pixabay key asks first.**
+  with the reason. A refused save also says why in the error toast and the row
+  goes back to what is stored.
+- **A value that fails its check is not sent.** A season with no name, two
+  seasons sharing a day, a blocked word over 40 letters or a list over 300 reads
+  "Not saved." under the box, and what was typed stays there until it is fixed.
+- **The settings are read once and held**, so closing and opening the ⋮ shows no
+  loading line, and every row that reads one setting changes together. A setting
+  another admin changed shows after a reload.
+- **Only two things ask first:** removing the Pixabay key and removing all
+  made-up members.
 
 The settings live in `pomodoro_settings` (migration 0124), one row per setting,
 each checked against its shape in `src/lib/pomodoro/app-settings.ts` on every read
@@ -48,7 +60,7 @@ nothing changes until an admin saves. The server holds them for five seconds.
 
 ## Backgrounds and sounds
 
-- **Shuffle for guests and for members who haven't picked their own.** Tyler,
+- **Shuffle** is for guests, and for members who haven't picked their own. Tyler,
   8 Oct 2026. On, they get shuffle for both, from free items for a guest. Off,
   they get the defaults below. It starts on: Tyler, 9 Oct 2026, "shuffle is on
   automatically for all users until they choose a song or theme." A site where
@@ -60,27 +72,27 @@ nothing changes until an admin saves. The server holds them for five seconds.
 - **The default background is also the fallback** for anybody whose background was made a
   Draft or deleted. Lofi girl stays the last fallback, because its files ship
   with the app.
-- **Suggest a name and tags with AI**, on the Member uploads card. On, the
+- **AI names and tags**, under Uploads and sharing. On, the
   upload window asks Claude Haiku 4.5 for a name and two or three tags from
   each file's name. It starts on and needs the Anthropic key in Settings → AI.
   Off, the window keeps the file name and no tags. See [Your own backgrounds and
   sounds](own-media-uploads.md#ai-fills-in-the-name).
-- **Pixabay links one member may import a day**, on the same card, 10 to
-  start. Members paste Pixabay picture and film links in the upload window,
+- **Pixabay links a day**, for one member, in the same group, 10 to
+  start. Members paste Pixabay picture and video links in the upload window,
   and every import spends the site's one Pixabay key. Counted over the last
   24 hours. See "From a Pixabay link" in [Your own backgrounds and
   sounds](own-media-uploads.md).
 
 ## Notion timer
 
-One switch, "Show the timer inside Notion", on by default (Tyler, 7 Nov 2026:
+One row, on by default (Tyler, 7 Nov 2026:
 "Add enable and disable notion timer in settings"). Off, `/embed/timer` shows
-"This timer is switched off for now." in place of the timer. See [The timer
+that the timer is turned off, in place of the timer. See [The timer
 inside Notion](embed-timer.md#switching-it-off).
 
 ## AI generation
 
-One switch, "Show AI backgrounds and soundscapes". **It starts off**, unlike
+One row. **It starts off**, unlike
 every other setting here, which starts as the app already behaved. Tyler, 15
 Nov 2026: "I want to hide the ai features for pro users because this feature
 is not ready to go live but it will eventually. I just want to hide it for
@@ -90,7 +102,7 @@ soundscapes](ai-generation.md#hidden-until-it-goes-live).
 ## Seasons
 
 A sound and background that replace the defaults between two dates, such as a
-snow background through December. Two seasons may not share a day, and the page says which
+snow background through December. Each folds under its own name. Two seasons may not share a day, and the view says which
 two clash. Members who picked their own are not touched. Today is the server's
 UTC day, near enough for a season measured in weeks.
 
@@ -107,13 +119,14 @@ break is on. Both start empty, which changes nothing. See
 
 ## Rooms
 
-People in one room (off means no limit), weekly rooms per host (5) and
-invitations per room (20). See [Rooms in the admin](rooms-admin.md).
+Limit room size (off means no limit), then people in a room, weekly rooms a host
+(5) and invites a room (20). See [Rooms in the admin](rooms-admin.md).
 
-## Room chat and the emergency switches
+## Room chat and the two pauses
 
-Blocked words (held or starred), chat speed (20 a minute), Pause new rooms and
-Pause all chat. See [Admin safety tools](admin-safety-tools.md).
+Blocked words (held or starred), messages a minute (20), Pause new rooms and
+Pause all chat. While either pause is on, a line over every Flowfly list says so,
+and its link opens the ⋮ on them. See [Admin safety tools](admin-safety-tools.md).
 
 ## New accounts
 
@@ -129,14 +142,14 @@ comes from the code rather than the page's data.
 ## Pixabay
 
 The API key "Import from Pixabay" uses on the Backgrounds page to copy pictures and
-films (see [Backgrounds and sounds in the admin](catalog-admin.md)). A free key
+videos (see [Backgrounds and sounds in the admin](catalog-admin.md)). A free key
 comes with a Pixabay account at pixabay.com/api/docs. Music links need no key,
 because nothing is fetched for a sound.
 
 - **The key never reaches the browser.** It is one `pomodoro_settings` row,
   `pixabay.apiKey`, scrambled with the shell's secret encryption before it is
-  stored, and kept off the list of settings the other tabs load, which goes to
-  the browser whole (`src/server/pomodoro/pixabay-key.ts`). The Pixabay tab
+  stored, and kept off the list of settings the other rows load, which goes to
+  the browser whole (`src/server/pomodoro/pixabay-key.ts`). The Pixabay row
   asks the server on its own and hears back only whether a key is saved and
   its last four characters. Anything that ever exports or lists
   `pomodoro_settings` rows must leave this one out.
@@ -152,12 +165,13 @@ because nothing is fetched for a sound.
 ## Made-up members
 
 How many made-up members there should be, the most hours any of them focuses
-in a day (in quarter hours), a switch that pauses them, one switch per
-behaviour (`simulated.switches`), the "Keep real members above" and "Fade
+in a day (in quarter hours), a pause for all of them, one row per
+behaviour (`simulated.switches`), the "Real members above" and "Fade
 after" hours (`simulated.realFirst`), the soonest and latest seconds before a
 made-up member visits a real room (`simulated.realRoomVisit`, 10 and 60 to
 start; the soonest may not be later than the latest), plus the Make them now and Remove all
-buttons. The voice card holds the daily chat cap (`simulated.chatCap`).
+buttons. How they sound holds the daily chat limit, in dollars on screen and in
+cents where it is stored (`simulated.chatCap`).
 Flipping the pause writes a `simulated_pause` audit row with the resource
 `simulated` instead of a `settings` one. Everything else about them is in
 [Made-up members](made-up-members.md).
