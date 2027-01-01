@@ -4,7 +4,6 @@ import { z } from "zod"
 import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overview-widgets"
 import { DATING_WIDGET_IDS, type DatingSections } from "@/lib/dating/dating-page"
 import { datingErrorMessage } from "@/lib/dating/errors"
-import { LEAD_TABS } from "@/lib/dating/leads"
 import { PAGE_MAX_LENGTH, type StoredPage } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import { requestMember } from "@/server/dating/members"
@@ -88,7 +87,8 @@ const saveWidgetsFn = createServerFn({ method: "POST" })
     inWords(async () => saveDatingWidgets(await requestMember(context.user.id), data))
   )
 
-const sectionList = z.array(z.enum(LEAD_TABS)).max(LEAD_TABS.length)
+// Cleaned by `readSectionList`, so a page open since before a row went can still save.
+const sectionList = z.array(z.string().max(20)).max(20)
 
 const saveHiddenFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -139,9 +139,9 @@ export function saveDatingWidgetLayout(layout: WidgetLayout) {
 }
 
 export function saveDatingHiddenSectionList(hidden: string[]) {
-  return saveHiddenFn({ data: { hidden: hidden as (typeof LEAD_TABS)[number][] } })
+  return saveHiddenFn({ data: { hidden } })
 }
 
 export function saveDatingSectionOrderList(order: string[]) {
-  return saveOrderFn({ data: { order: order as (typeof LEAD_TABS)[number][] } })
+  return saveOrderFn({ data: { order } })
 }

@@ -2,25 +2,27 @@ import * as React from "react"
 import { ArrowDownIcon, BanIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import { markNotOver } from "@/lib/api/dating/chats"
+import { refreshConversation, type MatchDetail } from "@/lib/api/dating/dashboard"
+import { letAiStartNow, moveLeadBack, sayItsThem } from "@/lib/api/dating/moves"
 import { addressWords } from "@/lib/dating/chat-address"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { asksHowItWent } from "@/lib/dating/leads"
+import { appName, isChatApp, WALK_WORDS, type ChatApp } from "@/lib/dating/options"
 import { photoOfMessage } from "@/lib/dating/photo-to-send"
 import type { Unsent } from "@/lib/dating/unsent-words"
-import { appName, isChatApp, WALK_WORDS, type ChatApp } from "@/lib/dating/options"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-import { BlockDialog } from "./block-dialog"
-import { OutcomeForm } from "./chat-cards"
-import { Notice } from "./chat-notice"
-import type { LeadActions } from "./lead-panel"
-import { LeadQuestions, type OtherLead, type Stranger } from "./lead-questions"
-import { MessageBubble, type Message, type MessageActions } from "./message-bubble"
+import { LeadCard } from "./chat-notice"
+import { OutcomeForm } from "./date-views"
+import { blockAction } from "./lead-actions"
+import { LeadQuestions, type ChatAsks } from "./lead-questions"
+import { MessageBubble, type Message } from "./message-bubble"
 import { DatingPicture } from "./picture"
-import { chatDayWords, comingWords, whenWords } from "./words"
+import { useDating } from "./use-dating"
+import { chatDayWords, comingWords, whenSaid } from "./words"
 
 export type ChatView = MatchDetail["chats"][number]
 
@@ -39,25 +41,22 @@ export function datingChatOf(match: MatchDetail): ChatView | undefined {
 export function LeadChat({
   match,
   chat,
-  strangers,
-  others,
-  busy,
-  actions,
+  asks,
+  onUndo,
   onPutBack,
   jumpTo = null,
 }: {
   match: MatchDetail
   chat: ChatView
-  /** The new numbers that may be this lead, and the other leads one may be. */
-  strangers: Stranger[]
-  others: OtherLead[]
-  busy: string | null
-  actions: Omit<LeadActions, "undoSend"> & MessageActions
+  asks: ChatAsks
+  /** Undo or Cancel on a message that has not gone. */
+  onUndo: (batchId: string) => void
   /** A message that did not go, back in this chat's reply box. */
   onPutBack: (back: Unsent) => void
   /** The message a search found, which the chat opens at. */
   jumpTo?: string | null
 }) {
+  const { busy, act, openPicture } = useDating()
   const section = React.useRef<HTMLElement | null>(null)
   const messages = match.messages.filter((message) => message.chatId === chat.id)
   const last = messages[messages.length - 1]
@@ -104,15 +103,16 @@ export function LeadChat({
   const own = datingChatOf(match)
   // The moves, in the dating app's chat where they happened, and first in the chat app's own.
   const moves = chat.id === null ? match.chats.filter((other) => other.id !== null && other.startedAt) : own && chat.startedAt ? [chat] : []
+  const back = () => void act(`back:${match.id}`, () => moveLeadBack(match.id)).then((ok) => ok && asks.moved())
   const canGoBack = Boolean(own?.open) && match.chats.some((other) => other.id !== null && other.open)
   const movedLine = (move: ChatView) => (
     <p key={`move:${move.id}`} className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-muted-foreground">
       <span>
-        Moved to {move.app === "text" ? "texting" : appName(move.app)} {whenWords(move.startedAt)}
+        Moved to {move.app === "text" ? "texting" : appName(move.app)} {whenSaid(move.startedAt)}
       </span>
       {canGoBack && move.open && own ? (
-        <Button type="button" variant="outline" size="xs" disabled={busy === "back"} onClick={actions.backOnDatingApp}>
-          {busy === "back" ? <Loader2Icon className="animate-spin" /> : null}
+        <Button type="button" variant="outline" size="xs" disabled={busy === `back:${match.id}`} onClick={back}>
+          {busy === `back:${match.id}` ? <Loader2Icon className="animate-spin" /> : null}
           Back on {appName(own.app)}
         </Button>
       ) : null}
@@ -150,16 +150,15 @@ export function LeadChat({
     rows.push(
       <MessageBubble
         key={message.id}
+        match={match}
         message={message}
         app={chat.app}
-        theirName={match.theirName}
-        sample={match.sample}
-        busy={busy}
         lastOfBatch={message.batchId === null || messages[index + 1]?.batchId !== message.batchId}
         canPutBack={chat.open}
         marked={message.id === jumpTo}
-        actions={actions}
-        onOpenPhoto={(id) => actions.openPicture({ id, title: message.direction === "out" ? "A photo you sent" : `${match.theirName}'s photos`, set: messages.flatMap((each) => (each.photoId ? [each.photoId] : [])) })}
+        start={asks.start}
+        onUndo={onUndo}
+        onOpenPhoto={(id) => openPicture({ id, title: message.direction === "out" ? "A photo you sent" : `${match.theirName}'s photos`, set: messages.flatMap((each) => (each.photoId ? [each.photoId] : [])) })}
         onPutBack={() => void putBack(message)}
       />
     )
@@ -173,8 +172,8 @@ export function LeadChat({
           <p className="text-sm text-muted-foreground">{chat.id === null ? "No messages yet." : `No messages on ${appName(chat.app)} yet.`}</p>
           {/* Not on a chat that is gone from the app: there is nothing left to read. */}
           {chat.open ? (
-            <Button type="button" variant="outline" size="sm" disabled={busy === "refresh"} onClick={actions.refresh}>
-              {busy === "refresh" ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+            <Button type="button" variant="outline" size="sm" disabled={busy === `refresh:${match.id}`} onClick={() => !match.sample && void act(`refresh:${match.id}`, () => refreshConversation(match.id, chat.id))}>
+              {busy === `refresh:${match.id}` ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
               Read the chat again
             </Button>
           ) : null}
@@ -183,38 +182,38 @@ export function LeadChat({
       {rows}
       <ChatEnd match={match} chat={chat} />
       {chat.waitsForAccept ? (
-        <Notice words={`Waiting for them to accept. ${appName(chat.app)} puts a first message from somebody they don't follow under Requests, where ${match.theirName} may not see it.`} />
+        <LeadCard words={`Waiting for them to accept. ${appName(chat.app)} puts a first message from somebody they don't follow under Requests, where ${match.theirName} may not see it.`} />
       ) : null}
       {chat.quietUntil && chat.open ? (
-        <Notice
+        <LeadCard
           words={`You answered on your own phone, so the AI writes nothing here until ${comingWords(chat.quietUntil).replace(/^at /, "")}.`}
-          actions={[{ label: "Start now", busy: busy === "start-now", onClick: actions.startNow }]}
+          actions={[{ label: "Start now", busy: busy === "start-now", onClick: () => void act("start-now", () => letAiStartNow(match.id)) }]}
         />
       ) : null}
       {asksHowItWent(match) ? (
-        <div className="grid gap-3 rounded-md border bg-background px-3 py-3">
-          <p className="text-center text-sm font-medium">How did your date go?</p>
-          <OutcomeForm match={match} busy={busy} onOutcome={actions.outcome} />
-        </div>
+        <LeadCard title="How did your date go?">
+          <OutcomeForm match={match} />
+        </LeadCard>
       ) : null}
       {match.endedAt && !match.gone && !match.chats.some((each) => each.blocked) ? (
-        <Notice
-          words={`The AI read this chat as over ${whenWords(match.endedAt)}${match.endedLine ? `, from "${match.endedLine}"` : ""}. It writes nothing here. Unmatching stays yours.`}
-          actions={[{ label: "Not over", busy: busy === "not-over", onClick: actions.notOver }]}
+        <LeadCard
+          words={
+            match.endedByMember
+              ? `You marked this as over ${whenSaid(match.endedAt)}. The AI writes nothing here. Unmatching stays yours.`
+              : `The AI read this chat as over ${whenSaid(match.endedAt)}${match.endedLine ? `, from "${match.endedLine}"` : ""}. It writes nothing here. Unmatching stays yours.`
+          }
+          actions={[{ label: "Not over", busy: busy === `not-over:${match.id}`, onClick: () => void act(`not-over:${match.id}`, () => markNotOver(match.id)) }]}
         />
       ) : null}
       {match.movedToTextAt && !match.gone ? (
         // Moved the old way, before 24 Dec 2026. Either button lets the AI write again.
-        <Notice
-          words={`Moved to text ${whenWords(match.movedToTextAt)}. The AI writes nothing here.`}
-          actions={[
-            ...(own?.open ? [{ label: `Back on ${appName(own.app)}`, busy: busy === "back", onClick: actions.backOnDatingApp }] : []),
-            { label: "Move to", onClick: actions.moveTo },
-          ]}
+        <LeadCard
+          words={`Moved to text ${whenSaid(match.movedToTextAt)}. The AI writes nothing here.`}
+          actions={[...(own?.open ? [{ label: `Back on ${appName(own.app)}`, busy: busy === `back:${match.id}`, onClick: back }] : []), { label: "Move to", onClick: asks.move }]}
         />
       ) : null}
-      <ScamCheck match={match} chat={chat} busy={busy} actions={actions} />
-      <LeadQuestions match={match} strangers={strangers} others={others} busy={busy} actions={actions} />
+      <ScamCheck match={match} chat={chat} asks={asks} />
+      <LeadQuestions match={match} asks={asks} />
       {match.pending.length ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2Icon className="size-4 animate-spin" />
@@ -245,15 +244,15 @@ function ChatEnd({ match, chat }: { match: MatchDetail; chat: ChatView }) {
     chat.id === null
       ? match.unmatchedAt
         ? match.unmatchedBy === "them"
-          ? `${match.theirName} unmatched you: ${onApp} showed them gone by ${whenWords(match.unmatchedAt)}.`
-          : `You unmatched ${match.theirName} ${whenWords(match.unmatchedAt)}.`
+          ? `${match.theirName} unmatched you: ${onApp} showed them gone by ${whenSaid(match.unmatchedAt)}.`
+          : `You unmatched ${match.theirName} ${whenSaid(match.unmatchedAt)}.`
         : ""
       : chat.blocked
         ? `You blocked ${match.theirName} on ${onApp}.`
         : chat.unreachable
           ? `Nobody is on ${onApp} with ${addressWords(chat.app as ChatApp, chat.address)}.`
           : chat.leftAt
-            ? `The chat went back to ${appName(match.app)} ${whenWords(chat.leftAt)}.`
+            ? `The chat went back to ${appName(match.app)} ${whenSaid(chat.leftAt)}.`
             : ""
   return words ? <p className="text-center text-sm text-muted-foreground">{words}</p> : null
 }
@@ -265,20 +264,32 @@ function ChatEnd({ match, chat }: { match: MatchDetail; chat: ChatView }) {
  * compares faces. It warns, and stops nothing. It's them closes it, until the
  * app shows somebody else (part 6 of "features/13").
  */
-function ScamCheck({ match, chat, busy, actions }: { match: MatchDetail; chat: ChatView; busy: string | null; actions: Pick<LeadActions, "openPicture" | "itsThem" | "block"> }) {
-  const [blocking, setBlocking] = React.useState(false)
+function ScamCheck({ match, chat, asks }: { match: MatchDetail; chat: ChatView; asks: ChatAsks }) {
+  const dating = useDating()
   if (!match.moveWarnings.length || !isChatApp(chat.app) || !chat.open) return null
   const card = match.profile?.photoIds.length ? match.profile.photoIds : match.photoId ? [match.photoId] : []
   const photos = [...(chat.shownPhotoId ? [chat.shownPhotoId] : []), ...card.slice(0, 3)]
   const { app } = chat
+  const block = blockAction(dating, { name: match.theirName, app, matchId: match.id, sample: match.sample })
+  // With who each chat app showed them as, so what the phone reads after this is asked about again.
+  const itsThem = () =>
+    !match.sample &&
+    void dating.act("its-them", () =>
+      sayItsThem(
+        match.id,
+        match.chats.flatMap(({ id, address, shownName, shownPhotoId }) => (id ? [{ chatId: id, address, shownName, shownPhotoId }] : []))
+      )
+    )
   return (
-    <div className="grid min-w-0 gap-2 rounded-md border border-amber-500/50 bg-background px-3 py-3 text-sm">
-      <p className="font-medium">Is this really {match.theirName}?</p>
-      {match.moveWarnings.map((line) => (
-        <p key={line} className="leading-relaxed wrap-anywhere text-muted-foreground">
-          {line}
-        </p>
-      ))}
+    <LeadCard
+      warns
+      title={`Is this really ${match.theirName}?`}
+      words={match.moveWarnings.join(" ")}
+      actions={[
+        { label: "It's them", busy: dating.busy === "its-them", onClick: itsThem },
+        { label: block.label, icon: <BanIcon />, destructive: true, onClick: () => asks.start(block) },
+      ]}
+    >
       {chat.shownPhotoId ? (
         <>
           <div className="flex flex-wrap gap-1.5">
@@ -287,7 +298,7 @@ function ScamCheck({ match, chat, busy, actions }: { match: MatchDetail; chat: C
                 key={`${id}:${index}`}
                 type="button"
                 className={cn("grid gap-0.5 rounded-md text-left text-xs text-muted-foreground", focusRing)}
-                onClick={() => actions.openPicture({ id, title: index === 0 ? `Their photo on ${appName(app)}` : `${match.theirName}'s card`, set: photos })}
+                onClick={() => dating.openPicture({ id, title: index === 0 ? `Their photo on ${appName(app)}` : `${match.theirName}'s card`, set: photos })}
               >
                 <DatingPicture pictureId={id} alt="" className="h-20 w-16 rounded-md border" />
                 {index === 0 ? appName(app) : "Card"}
@@ -302,17 +313,7 @@ function ScamCheck({ match, chat, busy, actions }: { match: MatchDetail; chat: C
         </>
       ) : null}
       <p className="text-xs text-muted-foreground">The AI goes on writing until you block them.</p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" disabled={busy === "its-them"} onClick={actions.itsThem}>
-          {busy === "its-them" ? <Loader2Icon className="animate-spin" /> : null}
-          It's them
-        </Button>
-        <Button type="button" variant="destructive" size="sm" onClick={() => setBlocking(true)}>
-          <BanIcon /> Block on {appName(app)}
-        </Button>
-      </div>
-      <BlockDialog name={match.theirName} app={app} sample={match.sample} open={blocking} loading={busy === "block"} onClose={() => setBlocking(false)} onBlock={() => actions.block(app)} />
-    </div>
+    </LeadCard>
   )
 }
 

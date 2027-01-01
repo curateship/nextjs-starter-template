@@ -1,6 +1,7 @@
 import { Loader2Icon, Undo2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { plural } from "@/lib/format/plural"
 import { cn } from "@/lib/utils"
 
 import { useSecondsLeft } from "./use-seconds-left"
@@ -27,7 +28,7 @@ export function SendingLine({ sent, busy, className, onUndo }: { sent: SentJustN
   const undoing = busy === `undo:${sent.batchId}`
   return (
     <div className={cn("flex shrink-0 items-center gap-2 bg-muted/50 px-4 py-2 text-sm", className)}>
-      <span className="min-w-0 flex-1 truncate tabular-nums">{sent.to ? `Sending to ${sent.to.name} in ${seconds}` : `Sending ${sent.count === 1 ? "1 draft" : `${sent.count} drafts`} in ${seconds}`}</span>
+      <span className="min-w-0 flex-1 truncate tabular-nums">{sent.to ? `Sending to ${sent.to.name} in ${seconds}` : `Sending ${sent.count} ${plural(sent.count, "draft")} in ${seconds}`}</span>
       <Button type="button" variant="outline" size="sm" disabled={undoing} onClick={onUndo}>
         {undoing ? <Loader2Icon className="animate-spin" /> : <Undo2Icon />}
         Undo

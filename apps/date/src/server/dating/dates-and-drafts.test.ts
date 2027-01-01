@@ -10,7 +10,7 @@ vi.mock("@/server/media/storage", () => ({
 
 import { neverWordIn } from "@/lib/dating/never-words"
 import { openerLean } from "@/lib/dating/opener-lean"
-import { leadGroupCounts } from "@/lib/dating/leads"
+import { needsYouCount } from "@/lib/dating/leads"
 import type { OpenerStyle } from "@/lib/dating/options"
 import { DEFAULT_DATING_YOU } from "@/lib/dating/settings"
 import { claimNextWalk } from "@/server/tinder/jobs"
@@ -355,7 +355,7 @@ describe("dates, drafts and lead marks", () => {
       const off = await lead(id)
       expect(off).toMatchObject({ waiting: null, status: "chatting" })
       expect(off.laterUntil?.toISOString()).toBe("2099-01-02T07:00:00.000Z")
-      expect(leadGroupCounts([off])).toMatchObject({ waiting: 0, chatting: 1 })
+      expect(needsYouCount([off])).toBe(0)
       t.clock = new Date("2099-01-02T07:00:00Z")
       expect(await needsOf(id)).toBe("draft")
       await putLeadOff(t.account, records, true, t.db, t.clock)

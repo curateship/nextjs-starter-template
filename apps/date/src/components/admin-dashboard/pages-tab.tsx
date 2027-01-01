@@ -207,7 +207,11 @@ export function PagesTab({
       <div className="@container flex min-h-0 flex-1 flex-col">
         <CrmTable<PageSort>
           name="pages"
-          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
+          usualSort={{ sort: "visits", direction: "desc" }}
+          onSortReset={() => {
+            setSort("visits")
+            setDirection("desc")
+          }}
           columns={columns}
           sort={sort}
           direction={direction}

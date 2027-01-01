@@ -37,7 +37,7 @@ const SAMPLE_WORDS = "This is a sample, so nothing was sent to a phone."
 
 /* ------------------------------ The chat apps ------------------------------ */
 
-/** Set up a chat app: it runs on the phone the dating apps run on, or on none until one is picked in the Phone panel. It has a chat app's own Rules, and writes to nobody until its test passed. */
+/** Set up a chat app: it runs on the phone the dating apps run on, or on none until one is picked under Phone and profile. It has a chat app's own Rules, and writes to nobody until its test passed. */
 export async function setUpChatApp(member: DatingMember, app: ChatApp, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<ChatAccount> {
   const [phone] = await db
     .select({ id: datePhones.id })
@@ -65,7 +65,7 @@ export async function setUpChatApp(member: DatingMember, app: ChatApp, db: Custo
  */
 export async function testChatApp(member: DatingMember, app: ChatApp, typed: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   const account = await ownApp(member, app, db)
-  if (!account.phoneId) throw new Error(`${appName(app)} has no phone. Pick one in the Phone panel.`)
+  if (!account.phoneId) throw new Error(`${appName(app)} has no phone. Pick one under Phone and profile.`)
   const { giveAddress } = await readDatingRules(account.id, db)
   const address = checkedAddress(app, typed.trim() || account.testAddress || giveAddress)
   const [phone] = await db.select().from(datePhones).where(eq(datePhones.id, account.phoneId)).limit(1)
@@ -132,6 +132,7 @@ async function startChat(match: MatchRow, account: ChatAccount, address: string,
         movedToTextAt: null,
         endedAt: null,
         endedLine: "",
+        endedBy: null,
         wantsMoveAt: null,
         stayHereAt: null,
         moveSuggestedAt: match.moveSuggestedAt ?? now,
@@ -279,10 +280,11 @@ export async function startNow(member: DatingMember, matchId: string, db: Custom
  * member, so setting one up never writes to everybody from before.
  *
  * A number whose country can't be told goes to the member, who types it whole.
+ * A yes the member set by hand moves nobody.
  */
 export async function moveAfterYes(match: MatchRow, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<boolean> {
   const { dateAcceptedAt } = match
-  if (match.sample || !dateAcceptedAt || match.dateOutcome || match.stayHereAt || match.wantsMoveAt || match.movedToTextAt || match.unmatchedAt || match.endedAt) return false
+  if (match.sample || !dateAcceptedAt || match.yesByHand || match.dateOutcome || match.stayHereAt || match.wantsMoveAt || match.movedToTextAt || match.unmatchedAt || match.endedAt) return false
   if (!match.theirNumber && !Object.keys(match.theirUsernames).length) return false
   if ((await chatsOf([match.id], db)).size) return false
   const ready = (await readyChatApps(match, db)).filter((account) => (account.testedAt as Date) <= dateAcceptedAt)
@@ -379,7 +381,7 @@ export async function blockInChatApp(member: DatingMember, matchId: string, app:
   const chat = (await chatsOf([match.id], db)).get(match.id)?.find((each) => each.app === app)
   if (!chat) throw new Error(`${match.theirName} has no chat on ${appName(app)}.`)
   const account = await ownApp(member, app, db)
-  if (!account.phoneId) throw new Error(`${appName(app)} has no phone. Pick one in the Phone panel.`)
+  if (!account.phoneId) throw new Error(`${appName(app)} has no phone. Pick one under Phone and profile.`)
   await queueWalk({ userId: member.userId, accountId: account.id, phoneId: account.phoneId, kind: "block", input: { matchId: match.id, chatId: chat.id }, askedBy: "member" }, db, now)
   // Nothing more goes to them, whether the phone gets to it now, in an hour or not at all. AI drafts are switched off for good, because a block that failed must not let the AI write to them again.
   const why = `You clicked Block on ${appName(app)}, so it was not sent.`

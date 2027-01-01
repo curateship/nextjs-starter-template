@@ -121,7 +121,7 @@ async function setAppBreak(account: AppAccount, on: boolean, db: CustomShellDb, 
   try {
     await queueWalk({ userId: account.userId, accountId: account.id, phoneId: account.phoneId, kind: "set-break", input: { on }, askedBy: "member" }, db, now)
   } catch (error) {
-    // Paused all the same on Date's side: the Phone panel shows the break as not set.
+    // Paused all the same on Date's side: Phone and profile shows the break as not set.
     console.error(`Facebook Dating's break could not be put on phone ${account.phoneId}'s list`, error)
   }
 }

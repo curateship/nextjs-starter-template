@@ -10,6 +10,7 @@ import {
   deleteChatPhoto,
   deleteFact,
   dismissDraft,
+  markOver,
   restoreDraft,
   restoreFact,
   restoreJoke,
@@ -23,6 +24,7 @@ import {
   type DeadMatch,
 } from "@/server/dating/chats"
 import { catchMeUp, tryYourVoice, whatDidTheyMean, type VoiceAnswer, type VoiceLine } from "@/server/dating/chat-help"
+import { setDateWithYes } from "@/server/dating/date-with-yes"
 import { setDateOutcome, yesLetsMeet } from "@/server/dating/dates"
 import { calendarConnection, disconnectCalendar, syncDateEvent, type CalendarConnection } from "@/server/dating/google-calendar"
 import { requestMember } from "@/server/dating/members"
@@ -217,11 +219,12 @@ export function saveMatchNote(matchId: string, note: string) {
 
 const chatStateFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ change: z.enum(["ai-on", "ai-off", "not-over"]) }))
+  .inputValidator(matchInput.extend({ change: z.enum(["ai-on", "ai-off", "over", "not-over"]) }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
       if (data.change === "ai-on" || data.change === "ai-off") await setAiDrafts(member, data.matchId, data.change === "ai-on")
+      else if (data.change === "over") await markOver(member, data.matchId)
       else await setNotOver(member, data.matchId)
     })
   )
@@ -251,18 +254,24 @@ export function bringDraftBack(matchId: string) {
   return restoreFn({ data: { matchId } })
 }
 
-/** "Not over": the AI drafts in this chat again. */
+/** Over, in the member's own words: the AI writes nothing more there. */
+export function markLeadOver(matchId: string) {
+  return chatStateFn({ data: { matchId, change: "over" } })
+}
+
+/** Not over: the AI writes there again. */
 export function markNotOver(matchId: string) {
   return chatStateFn({ data: { matchId, change: "not-over" } })
 }
 
 const planFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ dateAt: z.string().datetime({ offset: true }).nullable(), place: z.string().max(300), map: z.string().max(1_000) }))
+  .inputValidator(matchInput.extend({ dateAt: z.string().datetime({ offset: true }).nullable(), place: z.string().max(300), map: z.string().max(1_000), withYes: z.boolean().default(false) }))
   .handler(async ({ data, context }): Promise<{ googleWords: string }> =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
-      await setDatePlan(member, data.matchId, { dateAt: data.dateAt ? new Date(data.dateAt) : null, place: data.place, map: data.map })
+      const plan = { dateAt: data.dateAt ? new Date(data.dateAt) : null, place: data.place, map: data.map }
+      await (data.withYes ? setDateWithYes : setDatePlan)(member, data.matchId, plan)
       // The date is saved in Date whatever Google says; a Google failure is said, not thrown.
       try {
         const done = await syncDateEvent(member, data.matchId)
@@ -273,9 +282,9 @@ const planFn = createServerFn({ method: "POST" })
     })
   )
 
-/** Sets or clears the date's time, place and map link, and brings its Google Calendar event into line. */
-export function saveDatePlan(matchId: string, dateAt: Date | null, place: string, map = "") {
-  return planFn({ data: { matchId, dateAt: dateAt ? dateAt.toISOString() : null, place, map } })
+/** Sets or clears the date's time, place and map link, and brings its Google Calendar event into line. `withYes` saves the yes as well, when the chat has none or the last date is over. */
+export function saveDatePlan(matchId: string, dateAt: Date | null, place: string, map = "", withYes = false) {
+  return planFn({ data: { matchId, dateAt: dateAt ? dateAt.toISOString() : null, place, map, withYes } })
 }
 
 const outcomeFn = createServerFn({ method: "POST" })

@@ -36,7 +36,7 @@ export function stopOf(account: AppAccount): AppStop | null {
     : null
 }
 
-/** One chat app the member set up, as the Chat apps tab and the Phone panel show it. */
+/** One chat app the member set up, as the Chat apps toggle in Settings and Phone and profile show it. */
 export type ChatAppView = {
   app: ChatApp
   paused: boolean
@@ -213,12 +213,14 @@ export async function leadChatFacts(
       // Once its dating app was deleted, or for a lead added by hand, the lead is a chat app's own row.
       const outlived = theirs.some((chat) => chat.accountId === match.accountId)
       const lastAt = ownAt ?? (theirs.length ? match.matchedAt : (match.lastMessageAt ?? match.matchedAt))
-      const own = outlived && !ownAt ? [] : [{ chatId: null, app, at: lastAt, open: !outlived && !match.unmatchedAt }]
+      const own = outlived && !ownAt ? [] : [{ chatId: null, app, at: lastAt, open: !outlived && !match.unmatchedAt, address: "", canBlock: false }]
       const elsewhere = theirs.map((chat) => ({
         chatId: chat.id,
         app: chat.app as AnyApp,
         at: new Date(Math.max(at(chat.id)?.getTime() ?? 0, chat.startedAt.getTime())),
         open: !chat.leftAt && !chat.unreachableAt && !chat.blockedAt,
+        address: chat.address,
+        canBlock: !chat.unreachableAt && !chat.blockedAt,
       }))
       const gate = gates.get(match.id)
       return [
@@ -250,5 +252,5 @@ export function isUnreachable(chats: Array<{ startedAt: Date; unreachableAt: Dat
 
 /** "Move them over?" (part 11): a yes from a lead the AI never scored, so it does not suggest the move itself. */
 export function asksToMove(match: MatchRow, chats: number, score: number | null): boolean {
-  return score === null && chats === 0 && match.dateAcceptedAt !== null && !match.dateOutcome && !match.unmatchedAt && !match.movedToTextAt && !match.moveSuggestedAt && !match.stayHereAt && !match.wantsMoveAt
+  return score === null && chats === 0 && match.dateAcceptedAt !== null && !match.yesByHand && !match.dateOutcome && !match.unmatchedAt && !match.movedToTextAt && !match.moveSuggestedAt && !match.stayHereAt && !match.wantsMoveAt
 }

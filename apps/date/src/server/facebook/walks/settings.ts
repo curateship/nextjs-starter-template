@@ -79,7 +79,7 @@ function breakSwitch(screen: ScreenRead): ScreenNode | null {
 /**
  * Turns Facebook Dating's break on or off (Tyler, 22 Oct 2026: "Yes, both
  * ways"), then reads the switch back. A switch that reads wrong after the tap
- * fails the walk with words, so the Phone panel says the profile may still be
+ * fails the walk with words, so Phone and profile says the profile may still be
  * hidden or showing.
  */
 export async function setFacebookBreak(ctx: WalkContext, kit: WalkKit, input: Record<string, unknown>): Promise<Record<string, unknown>> {

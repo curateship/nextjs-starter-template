@@ -64,7 +64,7 @@ export function hourWords(hour: number, minutes = 0): string {
   return `${hour % 12 || 12}:${String(minutes).padStart(2, "0")} ${hour % 24 < 12 ? "AM" : "PM"}`
 }
 
-/** "Mon 5 Jan" for a day such as "2099-01-05". */
+/** "Mon, Jan 5" for a day such as "2099-01-05". */
 export function dayWords(day: string): string {
-  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(",", "")
+  return new Intl.DateTimeFormat("en-US", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`))
 }

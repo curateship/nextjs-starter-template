@@ -44,6 +44,9 @@ piece reaches every dashboard.
 - **Header:** the button that hides the panel, the dashboard's name, a + that adds a
   record, and the ⋮. When the name and the + don't both fit, the + becomes the first
   row of the ⋮.
+- **The left page on the first paint** (`seed`): a route that reads the page itself hands it
+  to `useDashboard`, so the panel is drawn whole at once, also for somebody who was never
+  here. It is read again behind it. Without it, the panel shows the last visit's copy.
 - **The ⋮ is the same everywhere.** Its Settings tab holds the cover photo, whose view also
   has "Use on every dashboard", then the dashboard's own rows (`settings`) and
   any toggle of its own (`settingsToggles`), and Lock blocks at the foot. Widgets, always
@@ -75,6 +78,10 @@ piece reaches every dashboard.
   - A column with no room keeps its tick and says "Needs more room".
   - A row must draw one cell for each column, in the same order. In development the
     console says when one doesn't.
+- **The × after a sorted heading's arrow** clears the sort (Tyler, 1 Jan 2027: "There is no
+  way to clear the sorting to go back to the default view"). It shows only while the list is
+  out of its usual order, which each list names in `usualSort`. A list that sorts and leaves
+  it out has no ×, so a merge has to add it to an app's own lists.
 - **A row's icons, its right-click menu and the record's footer** take the same list
   of actions, so they never offer different things. On a phone the icons hide,
   and the actions are in the open record's ⋮.
@@ -85,6 +92,19 @@ piece reaches every dashboard.
   names each one with its reason. After Delete, the row below opens.
 - **A search or filter that finds nothing** says so, with Clear filters, in the list
   and in the right panel.
+- **Headings that stay folded.** A folded heading opens again on the next visit, unless
+  the dashboard keeps the folds itself and passes them (`folds`). It then hands
+  `useRecordsList` the rows in sight (`shownIds`, from `shownRowIds`), so a folded row
+  is never the one that opens first.
+- **Something beside the table** (`around`), such as the month over Dating's dates. It is
+  handed the table and draws it, so a handle between the two can be dragged.
+
+## The open record's header
+
+- **What it starts with** (`avatar`): initials in a circle, an icon with none, or the
+  person's own picture at the same 32px (`{ picture }`).
+- **Tabs** (`tabs`) are a row of their own under the header, for a record with more than
+  one page. The body is the page picked. Without them there is no row.
 
 ## New
 
@@ -116,6 +136,8 @@ piece reaches every dashboard.
 
 ## Overview
 
+- **How a widget counts is behind an "i"** after its title, never a line under its figures.
+  It is the `tip` of the widget in the dashboard's list (`WidgetChoice`).
 - **A number card is a button** that opens the list it counts. Without a list behind
   it, it isn't one.
 - **"See all" stays in sight** while a widget's rows scroll.

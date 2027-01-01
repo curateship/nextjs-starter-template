@@ -59,7 +59,7 @@ export const datePhones = pgTable(
     chatAppVersions: jsonb("chat_app_versions").$type<Partial<Record<ChatApp, string>>>().notNull().default({}),
     smsPackage: varchar("sms_package", { length: 120 }).notNull().default(""),
     can: jsonb("can").$type<PhoneSkill[]>().notNull().default([]),
-    /** The "Date is in control" switch in the dashboard's Phone panel. Off, the phone is handed nothing. */
+    /** The "Date is in control" switch under Phone and profile on the dashboard. Off, the phone is handed nothing. */
     inControl: boolean("in_control").notNull().default(true),
     /** The same switch on the phone itself, as it last reported. */
     phoneSwitchOn: boolean("phone_switch_on").notNull().default(true),
@@ -70,7 +70,7 @@ export const datePhones = pgTable(
 )
 
 /**
- * A six-digit code shown once in the dashboard's Phone panel. Only its hash is kept. It
+ * A six-digit code shown once under Phone and profile on the dashboard. Only its hash is kept. It
  * works once, for ten minutes, and pairs the phone named here, or a new phone
  * when none is named, for the app named here.
  */
@@ -110,7 +110,7 @@ export const datePhoneNonces = pgTable(
 
 /**
  * One plain action for one phone. A walk writes these one step at a time and
- * waits on each; the dashboard's Phone panel's picture button writes one on its own.
+ * waits on each; the dashboard's picture button writes one on its own.
  *
  * `screenshot` holds the phone's picture of the screen as it came in, only
  * until whoever asked has used it. Kept pictures go to R2 and are listed in
