@@ -286,3 +286,25 @@ it("leaves / alone in a box, a note and an open window", async () => {
     open.remove()
   }
 })
+
+it("offers a pasted wallet's own page, and asks no exchange about it", async () => {
+  const address = `0x${"Ab".repeat(20)}`
+  await act(async () => root.render(<MarketSearchHeader role="admin" />))
+  await type(` ${address} `)
+  await act(async () => vi.advanceTimersByTimeAsync(250))
+  expect(rows()).toEqual([["Open 0xabab…abab in Copy trade"]])
+  await act(async () => {
+    field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
+  })
+  expect(navigate).toHaveBeenLastCalledWith({ href: `/copy-trade?view=traders&open=${address.toLowerCase()}&full=1` })
+
+  await act(async () => root.render(<MarketSearchHeader role="member" />))
+  await type(address)
+  await act(async () => vi.advanceTimersByTimeAsync(250))
+  expect(rows()).toEqual([["Check this wallet"]])
+  await act(async () => {
+    host.querySelector('[role="option"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+  })
+  expect(navigate).toHaveBeenLastCalledWith({ href: `/tools/wallet-checker?wallet=${address.toLowerCase()}` })
+  expect(searchAllMarkets).not.toHaveBeenCalled()
+})

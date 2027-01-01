@@ -16,6 +16,9 @@ import {
   sweepWaitMs,
 } from "@/server/trade/live-fills"
 import {
+  tradeCopies,
+  tradeCopyFills,
+  tradeCopyOrders,
   tradeGridOrderRungs,
   tradeLiveFills,
   tradeLiveTriggers,
@@ -31,9 +34,6 @@ const protocolMocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/server/trade/notices", () => ({ writeTradeNotice: vi.fn() }))
-// Copying has its own suite. Here it is only a door that fresh fills pass
-// through, so the counts of this file's own reads stay this file's.
-vi.mock("@/server/trade/copy-engine", () => ({ copyFreshLiveFills: vi.fn() }))
 vi.mock("@/server/trade/engine-errors", () => ({ recordEngineError: vi.fn() }))
 // Only the two order-facing doors are replaced. The rest of the registry
 // comes through as itself, because `pricesEverySale` is asked here for what
@@ -282,9 +282,7 @@ describe("how often a wallet's history is read", () => {
 })
 
 describe("live fill storage", () => {
-  it("hands copying the new fills once, and nothing when the same fills come again", async () => {
-    const { copyFreshLiveFills } = await import("@/server/trade/copy-engine")
-    vi.mocked(copyFreshLiveFills).mockClear()
+  it("counts a real fill towards the copy whose order made it, once, and with no fee", async () => {
     const user = await insertUser(database)
     const wallet: TradeWallet = {
       id: crypto.randomUUID(),
@@ -322,11 +320,33 @@ describe("live fill storage", () => {
       dir: "Open Long",
       liquidation: false,
     }
-    await recordLiveFills(user.id, wallet, [fill])
-    await recordLiveFills(user.id, wallet, [fill])
+    const trader = `0x${"a".repeat(40)}`
+    await database.insert(tradeCopies).values({
+      id: "copy",
+      copierUserId: user.id,
+      copierWalletId: wallet.id,
+      traderAddress: trader,
+      protocol: "hyperliquid",
+      dollarsPerTrade: 200,
+      maxOpenUsd: 1_000,
+      maxLeverage: 5,
+      priceAllowance: 0.01,
+      status: "active",
+    })
+    await database.insert(tradeCopyOrders).values({
+      userId: user.id,
+      walletId: wallet.id,
+      orderId: fill.orderId,
+      copyId: "copy",
+      marketKey: "hyperliquid:mainnet:ETH",
+    })
+    const byHand = { ...fill, fillId: "own-fill", orderId: "own-order" }
+    await recordLiveFills(user.id, wallet, [fill, byHand])
+    await recordLiveFills(user.id, wallet, [fill, byHand])
 
-    expect(copyFreshLiveFills).toHaveBeenCalledTimes(1)
-    expect(copyFreshLiveFills).toHaveBeenCalledWith(user.id, wallet, [fill])
+    expect(await database.select().from(tradeCopyFills)).toMatchObject([
+      { fillId: "copy-fill", copyId: "copy", real: true, notionalUsd: 100, traderAddress: trader, feeUsd: 0, traderShareUsd: 0 },
+    ])
   })
 
   it("continues announcing other orders when one notice fails", async () => {
@@ -1277,7 +1297,8 @@ describe("live fill storage", () => {
       },
     ])
 
-    expect(select).toHaveBeenCalledTimes(1)
+    // The triggers once, and one look for orders a copy sent.
+    expect(select).toHaveBeenCalledTimes(2)
     expect(
       vi.mocked(writeTradeNotice).mock.calls.map(([notice]) => notice.soundKind)
     ).toEqual(["fill", "stop", "fill", "stop"])
@@ -1375,7 +1396,8 @@ describe("live fill storage", () => {
       }))
     )
 
-    expect(select).toHaveBeenCalledTimes(2)
+    // The triggers in two reads, and one look for orders a copy sent.
+    expect(select).toHaveBeenCalledTimes(3)
     expect(writeTradeNotice).toHaveBeenCalledTimes(count * 2)
   })
 

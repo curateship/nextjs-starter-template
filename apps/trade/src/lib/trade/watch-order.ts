@@ -221,10 +221,18 @@ const watchPlanSchema = z.object({
   startedAt: z.number().default(0),
   /**
    * The copy that placed this, when a copy of another trader did. Every order
-   * it sends is written down against the copy, so its fills read "Copied from
-   * @sam" and get a fee row. Absent on everything placed by hand.
+   * it sends is written down against the copy, so its fills read "Copied from"
+   * and count towards what the copy made. Absent on everything placed by hand.
    */
   copyId: z.string().max(36).nullish(),
+  /**
+   * The trader's trade this answers, on a copy of a Hyperliquid address. `px`
+   * is null when the order answers no trade of theirs, as when the copy is
+   * stopped. Absent on everything placed by hand.
+   */
+  traderTrade: z
+    .object({ at: z.number(), px: z.number().positive().nullable() })
+    .nullish(),
   /**
    * The most a copy's opening order has seen held while it chased. The
    * position dropping below it means something else sold, and the copy stops

@@ -45,7 +45,7 @@ import type { TradeWallet } from "@/lib/trade/wallets"
 import { writeTradeNotice } from "@/server/trade/notices"
 import { scrubSecrets } from "@/server/protocols/scrub"
 import { OVERRODE_PREFIX, overrodeNames } from "@/lib/trade/trading-rules"
-import { stampCopiedTrades } from "@/server/trade/copy-ledger"
+import { recordFreshCopiedFills, stampCopiedTrades } from "@/server/trade/copy-ledger"
 import {
   db,
   lockWalletForPlan,
@@ -254,7 +254,7 @@ export async function sweepLiveFills(
  * exchange that pushes fills this keeps the push open and asks for nothing;
  * on one that has to be asked, it asks on the same clock the sweep does.
  */
-export async function hearWalletFills(
+async function hearWalletFills(
   userId: string,
   wallet: TradeWallet,
   credential: () => string | null,
@@ -438,15 +438,8 @@ export async function recordLiveFills(
     // because that notice waits for the money too. KuCoin is the venue that
     // does this: its sales carry no profit, only its closed positions do.
     await announceFills(userId, wallet, [...fresh, ...inserted.enriched])
-    // Copying hears the same fresh fills: a copier's fill gets its fee row,
-    // and a trader's fill is copied and told to followers. Only the process
-    // whose insert went in gets here, so a fill pushed to both the website
-    // and the engine is copied once. Loaded on use, because copying places
-    // orders and the order code already reads this file.
-    if (fresh.length > 0) {
-      const { copyFreshLiveFills } = await import("@/server/trade/copy-engine")
-      await copyFreshLiveFills(userId, wallet, fresh)
-    }
+    // The ones a copy's order made count towards what that copy made.
+    if (fresh.length > 0) await recordFreshCopiedFills(userId, wallet, fresh)
   } catch (error) {
     recordEngineError("live-fills", "trade_live_fills write failed", error)
   }

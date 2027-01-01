@@ -1,3 +1,6 @@
+import { traderHref } from "@/lib/copy-trade/copy-trade-search"
+import { shortAddress } from "@/lib/copy-trade/trader-names"
+import { readWalletAddress } from "@/lib/free-tools/wallet-checker"
 import type { MarketRow, ProtocolId } from "@/lib/protocols/contracts"
 
 /**
@@ -36,6 +39,21 @@ export type MarketSearchAnswer = {
   more: number
   /** Exchanges that would not answer, by their printed names. */
   unavailable: string[]
+}
+
+/**
+ * What a pasted Hyperliquid wallet address opens: the wallet in Copy trade for
+ * an admin, and the wallet checker for anybody else. Null for other words.
+ */
+export function walletSearchHit(
+  typed: string,
+  role: string
+): { label: string; href: string } | null {
+  const address = readWalletAddress(typed)
+  if (!address) return null
+  return role === "admin"
+    ? { label: `Open ${shortAddress(address)} in Copy trade`, href: traderHref(address) }
+    : { label: "Check this wallet", href: `/tools/wallet-checker?wallet=${address}` }
 }
 
 /** A match waiting to be ordered: the hit plus what it is ordered by. */

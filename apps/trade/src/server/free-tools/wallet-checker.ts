@@ -1,5 +1,3 @@
-import { and, eq, isNull, ne, or, sql } from "drizzle-orm"
-
 import {
   buildWalletReport,
   readWalletAddress,
@@ -12,7 +10,6 @@ import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { db, type CustomShellDb } from "@/server/db"
 import { readPublicWalletActivity } from "@/server/protocols/hyperliquid/public-wallet"
 import { pricesEverySale } from "@/server/protocols/registry"
-import { tradePublicProfiles, tradeRecordWallets } from "@/server/trade/schema"
 
 /**
  * The server half of the wallet checker (`/tools/wallet-checker`): asking
@@ -70,42 +67,6 @@ const reading = new Map<string, Promise<WalletCheckReport>>()
 /** Drops every kept answer. The tests use it; nothing else does. */
 export function forgetWalletChecks(): void {
   kept.clear()
-}
-
-/**
- * The handle of the public Trade profile this address belongs to, or null.
- *
- * A wallet counts only while its member has not deleted it, its last
- * ownership check did not fail, and the profile is switched on and not hidden
- * by an admin — the same conditions that decide whether `/t/<handle>` answers
- * at all.
- */
-async function profileHandleFor(
-  address: string,
-  database: CustomShellDb
-): Promise<string | null> {
-  const [row] = await database
-    .select({ handle: tradePublicProfiles.handle })
-    .from(tradeRecordWallets)
-    .innerJoin(
-      tradePublicProfiles,
-      eq(tradePublicProfiles.userId, tradeRecordWallets.userId)
-    )
-    .where(
-      and(
-        eq(tradeRecordWallets.protocol, PROTOCOL),
-        sql`lower(${tradeRecordWallets.address}) = ${address}`,
-        isNull(tradeRecordWallets.removedAt),
-        or(
-          isNull(tradeRecordWallets.proof),
-          ne(tradeRecordWallets.proof, "failed")
-        ),
-        eq(tradePublicProfiles.enabled, true),
-        isNull(tradePublicProfiles.hiddenAt)
-      )
-    )
-    .limit(1)
-  return row?.handle ?? null
 }
 
 /**
@@ -193,7 +154,6 @@ async function loadReport(
     fills: activity.fills,
     capped: activity.capped,
     openPositions: activity.openPositions,
-    profileHandle: await profileHandleFor(address, database),
     profitPerSale: pricesEverySale(PROTOCOL),
     now,
   })

@@ -1,43 +1,26 @@
 import { PGlite } from "@electric-sql/pglite"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { WalletOrderFill } from "@/lib/protocols/contracts"
 import type { WatchPlan } from "@/lib/trade/watch-order"
 import type { CustomShellDb } from "@/server/db"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import {
   tradeCopies,
+  tradeCopyFills,
   tradeCopyLegs,
   tradeCopyNotes,
   tradeCopyOrders,
-  tradePublicProfiles,
   tradeSmartLadders,
   tradeWallets,
 } from "@/server/trade/schema"
 
-/** What the trader's exchange account holds after the trade, by market. */
-let traderHeld: Array<{ marketKey: string; szi: number; leverage: number }> = []
 /** What the copier's practice wallet holds, by market. */
 let copierHeld = new Map<string, { szi: number; entryPx: number }>()
 let mark = 180
 
 const openPartClose = vi.fn()
 const writeTradeNotice = vi.fn()
-
-vi.mock("@/server/trade/live-orders", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  liveHeldPositions: async () =>
-    traderHeld.map((one) => ({
-      marketKey: one.marketKey,
-      held: {
-        marketId: one.marketKey.split(":")[2],
-        szi: one.szi,
-        leverage: one.leverage,
-        entryPx: 180,
-      },
-    })),
-}))
 
 vi.mock("@/server/trade/paper", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -73,51 +56,43 @@ vi.mock("@/server/protocols/registry", async (importOriginal) => ({
   }),
 }))
 
-vi.mock("@/server/trade/public-profiles", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  loadPublicProfileView: async () => ({ onLeaderboard: true }),
-}))
-
-const { copyFreshLiveFills } = await import("@/server/trade/copy-engine")
+const { actOnMove } = await import("@/server/trade/copy-engine")
 const { recordCopiedFills } = await import("@/server/trade/copy-ledger")
-const { loadMyCopiers, saveCopyConfig } = await import(
-  "@/server/trade/copy-trading"
-)
-const { findWallet } = await import("@/server/trade/wallets")
 
 const SOL = "hyperliquid:mainnet:SOL"
+const SAM = "0x1234567890abcdef1234567890abcdef12345678"
 
 let client: PGlite
 let database: CustomShellDb
-let trader: string
 let copier: string
 let copyId: string
 
-function fill(
-  side: "buy" | "sell",
-  sz: number,
-  dir: string,
-  extra: Partial<WalletOrderFill> = {}
-): WalletOrderFill {
-  return {
-    fillId: `f-${Math.random()}`,
-    orderId: `o-${Math.random()}`,
-    marketId: "SOL",
-    side,
-    px: 180,
-    sz,
-    at: Date.now(),
-    closedPnl: 0,
-    fee: 0,
-    dir,
-    liquidation: false,
-    ...extra,
-  }
-}
-
-async function traderTrades(fills: WalletOrderFill[]) {
-  const wallet = await findWallet(trader, "trader-wallet")
-  await copyFreshLiveFills(trader, wallet!, fills)
+/** Sam goes from holding one amount of SOL to another in a single order. */
+async function samGoes(
+  from: number,
+  to: number,
+  { px = 180, leverage = 3 }: { px?: number; leverage?: number } = {}
+) {
+  const [copy] = await database
+    .select()
+    .from(tradeCopies)
+    .where(eq(tradeCopies.id, copyId))
+  await actOnMove(
+    copy,
+    "Sam",
+    SOL,
+    {
+      delta: to - from,
+      px,
+      heldBefore: from,
+      heldAfter: to,
+      dir: to > from ? "Open Long" : "Close Long",
+      from: Date.now(),
+      at: Date.now(),
+      orderKeys: [`o-${Math.random()}`],
+    },
+    to === 0 ? "out" : leverage
+  )
 }
 
 async function copyWatches(): Promise<WatchPlan[]> {
@@ -136,11 +111,33 @@ async function notes(): Promise<string[]> {
   return rows.map((row) => row.note)
 }
 
+/** The copy bought 1.11 SOL when Sam bought 27.7, and still holds it. */
+async function alreadyCopied() {
+  await database.insert(tradeCopyLegs).values({ copyId, marketKey: SOL, traderSz: 27.7 })
+  await database.insert(tradeCopyFills).values({
+    copierUserId: copier,
+    walletId: "copier-wallet",
+    fillId: "bought",
+    copyId,
+    protocol: "hyperliquid",
+    real: false,
+    marketKey: SOL,
+    side: "buy",
+    notionalUsd: 200,
+    px: 180,
+    sz: 1.11,
+    at: Date.now(),
+  })
+  copierHeld = new Map([[SOL, { szi: 1.11, entryPx: 180 }]])
+}
+
+const legs = () =>
+  database.select().from(tradeCopyLegs).where(eq(tradeCopyLegs.copyId, copyId))
+
 beforeEach(async () => {
   const testDb = await createTestDatabase()
   client = testDb.client
   database = testDb.db
-  traderHeld = []
   copierHeld = new Map()
   mark = 180
   openPartClose.mockReset()
@@ -148,43 +145,22 @@ beforeEach(async () => {
   writeTradeNotice.mockReset()
   writeTradeNotice.mockResolvedValue(undefined)
 
-  trader = (await insertUser(database)).id
   copier = (await insertUser(database)).id
-  await database.insert(tradePublicProfiles).values({
-    userId: trader,
-    handle: "sam",
-    displayName: "Sam",
-    enabled: true,
-    allowCopying: true,
+  await database.insert(tradeWallets).values({
+    userId: copier,
+    id: "copier-wallet",
+    label: "Practice",
+    kind: "paper",
+    protocol: "hyperliquid",
+    network: "mainnet",
+    startingBalance: 10_000,
   })
-  await database.insert(tradeWallets).values([
-    {
-      userId: trader,
-      id: "trader-wallet",
-      label: "Sam real",
-      kind: "live",
-      protocol: "hyperliquid",
-      network: "mainnet",
-      startingBalance: 5_000,
-      address: "0x1234567890abcdef1234567890abcdef12345678",
-    },
-    {
-      userId: copier,
-      id: "copier-wallet",
-      label: "Practice",
-      kind: "paper",
-      protocol: "hyperliquid",
-      network: "mainnet",
-      startingBalance: 10_000,
-    },
-  ])
   copyId = "copy-1"
   await database.insert(tradeCopies).values({
     id: copyId,
     copierUserId: copier,
     copierWalletId: "copier-wallet",
-    traderUserId: trader,
-    traderWalletId: "trader-wallet",
+    traderAddress: SAM,
     protocol: "hyperliquid",
     dollarsPerTrade: 200,
     maxOpenUsd: 1_000,
@@ -204,8 +180,7 @@ afterEach(async () => {
 describe("a practice wallet copying a real trader", () => {
   it("places the same trade, scaled to the copier's dollars per trade", async () => {
     // Sam buys 27.7 SOL at $180, about $5,000, at 3x. Alex copies with $200.
-    traderHeld = [{ marketKey: SOL, szi: 27.7, leverage: 3 }]
-    await traderTrades([fill("buy", 27.7, "Open Long")])
+    await samGoes(0, 27.7)
 
     const [plan] = await copyWatches()
     expect(plan).toMatchObject({
@@ -219,22 +194,15 @@ describe("a practice wallet copying a real trader", () => {
       chaseGiveUp: 0.01,
       triggerPx: 180,
       phase: "taking",
+      traderTrade: { px: 180 },
     })
-    const [leg] = await database
-      .select()
-      .from(tradeCopyLegs)
-      .where(eq(tradeCopyLegs.copyId, copyId))
-    expect(leg).toMatchObject({ marketKey: SOL, traderSz: 27.7 })
+    expect(await legs()).toMatchObject([{ marketKey: SOL, traderSz: 27.7 }])
   })
 
   it("closes the same share when the trader closes part", async () => {
-    await database
-      .insert(tradeCopyLegs)
-      .values({ copyId, marketKey: SOL, traderSz: 27.7 })
-    copierHeld = new Map([[SOL, { szi: 1.11, entryPx: 180 }]])
+    await alreadyCopied()
     // Sam sells 11.08 of 27.7 SOL: 40 out of every 100.
-    traderHeld = [{ marketKey: SOL, szi: 16.62, leverage: 3 }]
-    await traderTrades([fill("sell", 11.08, "Close Long", { px: 198 })])
+    await samGoes(27.7, 16.62, { px: 198 })
 
     expect(openPartClose).toHaveBeenCalledTimes(1)
     const [userId, wallet, input] = openPartClose.mock.calls[0]
@@ -246,27 +214,19 @@ describe("a practice wallet copying a real trader", () => {
   })
 
   it("closes all of it when the trader's stop sells everything", async () => {
-    await database
-      .insert(tradeCopyLegs)
-      .values({ copyId, marketKey: SOL, traderSz: 27.7 })
-    copierHeld = new Map([[SOL, { szi: 1.11, entryPx: 180 }]])
-    traderHeld = []
-    await traderTrades([fill("sell", 27.7, "Close Long", { px: 170 })])
+    await alreadyCopied()
+    await samGoes(27.7, 0, { px: 170 })
 
     expect(openPartClose.mock.calls[0][2]).toMatchObject({
       size: { unit: "all" },
       how: "limit",
     })
-    const legs = await database
-      .select()
-      .from(tradeCopyLegs)
-      .where(eq(tradeCopyLegs.copyId, copyId))
-    expect(legs).toEqual([])
+    // Kept at nothing until the copy's own coins are gone; see `finishLeaving`.
+    expect(await legs()).toMatchObject([{ traderSz: 0 }])
   })
 
   it("calls off its own unfinished buying, paused or not, when the trader closes", async () => {
-    traderHeld = [{ marketKey: SOL, szi: 27.7, leverage: 3 }]
-    await traderTrades([fill("buy", 27.7, "Open Long")])
+    await samGoes(0, 27.7)
     // The chase was refused five times in a row and paused itself.
     const [row] = await database
       .select()
@@ -279,8 +239,7 @@ describe("a practice wallet copying a real trader", () => {
       })
       .where(eq(tradeSmartLadders.id, row.id))
 
-    traderHeld = []
-    await traderTrades([fill("sell", 27.7, "Close Long")])
+    await samGoes(27.7, 0)
 
     const [plan] = await copyWatches()
     expect(plan).toMatchObject({ phase: "stopping", paused: false })
@@ -293,29 +252,20 @@ describe("a practice wallet copying a real trader", () => {
       .update(tradeCopies)
       .set({ maxOpenUsd: 300 })
       .where(eq(tradeCopies.id, copyId))
-    await database
-      .insert(tradeCopyLegs)
-      .values({ copyId, marketKey: SOL, traderSz: 27.7 })
-    copierHeld = new Map([[SOL, { szi: 1.11, entryPx: 180 }]])
-    traderHeld = [{ marketKey: SOL, szi: 37.7, leverage: 3 }]
-    await traderTrades([fill("buy", 10, "Open Long")])
+    await alreadyCopied()
+    await samGoes(27.7, 37.7)
 
     expect(await copyWatches()).toEqual([])
     expect(await notes()).toEqual([
       "This copy would bring your copied positions to $400, above your $300 limit.",
     ])
     // The trader's size is still followed, so a later sale measures right.
-    const [leg] = await database
-      .select()
-      .from(tradeCopyLegs)
-      .where(eq(tradeCopyLegs.copyId, copyId))
-    expect(leg.traderSz).toBe(37.7)
+    expect(await legs()).toMatchObject([{ traderSz: 37.7 }])
   })
 
   it("skips a copy when the price already moved past the allowance", async () => {
     mark = 183
-    traderHeld = [{ marketKey: SOL, szi: 27.7, leverage: 3 }]
-    await traderTrades([fill("buy", 27.7, "Open Long")])
+    await samGoes(0, 27.7)
 
     expect(await copyWatches()).toEqual([])
     expect(await notes()).toEqual([
@@ -324,39 +274,47 @@ describe("a practice wallet copying a real trader", () => {
   })
 
   it("skips a trader's leverage above what the copier accepts", async () => {
-    traderHeld = [{ marketKey: SOL, szi: 27.7, leverage: 10 }]
-    await traderTrades([fill("buy", 27.7, "Open Long")])
+    await samGoes(0, 27.7, { leverage: 10 })
 
     expect(await copyWatches()).toEqual([])
-    expect(await notes()).toEqual(["@sam used 10x, above the 5x you accept."])
+    expect(await notes()).toEqual(["Sam used 10x, above the 5x you accept."])
   })
 
-  it("pauses without closing anything when the trader's profile goes private", async () => {
+  it("pauses without closing anything once the copy lost its limit", async () => {
     await database
-      .update(tradePublicProfiles)
-      .set({ enabled: false })
-      .where(eq(tradePublicProfiles.userId, trader))
+      .update(tradeCopies)
+      .set({ lossLimitUsd: 50 })
+      .where(eq(tradeCopies.id, copyId))
+    await database
+      .insert(tradeCopyOrders)
+      .values({ userId: copier, walletId: "copier-wallet", orderId: "lost", copyId, marketKey: SOL })
+    await recordCopiedFills(
+      database,
+      copier,
+      { id: "copier-wallet", kind: "paper", protocol: "hyperliquid" },
+      [{ fillId: "l", orderId: "lost", marketKey: SOL, side: "sell", px: 130, sz: 1, closedPnl: -49.9, fee: 0.1, at: Date.now() }]
+    )
     copierHeld = new Map([[SOL, { szi: 1.11, entryPx: 180 }]])
-    traderHeld = []
-    await traderTrades([fill("sell", 27.7, "Close Long")])
+    await samGoes(27.7, 0)
 
     const [copy] = await database
       .select()
       .from(tradeCopies)
       .where(eq(tradeCopies.id, copyId))
-    expect(copy).toMatchObject({ status: "paused", pausedReason: "trader-private" })
+    expect(copy).toMatchObject({ status: "paused", pausedReason: "loss-limit" })
     expect(openPartClose).not.toHaveBeenCalled()
     expect(writeTradeNotice).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: copier,
-        title: "Copying @sam paused",
+        title: "Copying Sam paused",
+        href: expect.stringContaining(copyId),
       })
     )
   })
 })
 
-describe("the fee record", () => {
-  it("writes one row per copied fill, and the rows add up to what the trader is owed", async () => {
+describe("the record of copied fills", () => {
+  it("writes one row per copied fill, real money or practice, and charges nothing", async () => {
     await database.insert(tradeWallets).values({
       userId: copier,
       id: "copier-real",
@@ -375,7 +333,6 @@ describe("the fee record", () => {
     const real = { id: "copier-real", kind: "live" as const, protocol: "hyperliquid" as const }
     const practice = { id: "copier-wallet", kind: "paper" as const, protocol: "hyperliquid" as const }
     const base = { marketKey: SOL, closedPnl: 0, fee: 0, at: Date.now() }
-    // $200 in at $180 and $219.80 out at $198: the task's worked example.
     await recordCopiedFills(database, copier, real, [
       { ...base, fillId: "a", orderId: "open", side: "buy", px: 180, sz: 200 / 180 },
       { ...base, fillId: "b", orderId: "close", side: "sell", px: 198, sz: 200 / 180, closedPnl: 20 },
@@ -390,51 +347,16 @@ describe("the fee record", () => {
       { ...base, fillId: "p", orderId: "practice", side: "buy", px: 180, sz: 1 },
     ])
 
-    const mine = await loadMyCopiers(trader)
-    // Trade collects $0.20 + $0.22 = $0.42; half of it is the trader's.
-    expect(mine?.owedUsd).toBeCloseTo((200 + 220) * 0.001 * 0.5, 6)
-    expect(mine?.paidUsd).toBe(0)
-  })
-})
-
-describe("the admin's fee and switch", () => {
-  it("keeps real money switched off when a page left open saves a new fee", async () => {
-    const { loadCopyConfig } = await import("@/server/trade/copy-ledger")
-    await saveCopyConfig({ feeRate: 0.001, traderShare: 0.5, realMoney: true })
-    await saveCopyConfig({ feeRate: 0.001, traderShare: 0.5, realMoney: false })
-    await saveCopyConfig({ feeRate: 0.0005, traderShare: 0.4 })
-    expect(await loadCopyConfig()).toEqual({
-      feeRate: 0.0005,
-      traderShare: 0.4,
-      realMoney: false,
-    })
-
-    // And the other way: a new fee does not switch it off either.
-    await saveCopyConfig({ feeRate: 0.0005, traderShare: 0.4, realMoney: true })
-    await saveCopyConfig({ feeRate: 0.0002, traderShare: 0.4 })
-    expect((await loadCopyConfig()).realMoney).toBe(true)
-  })
-})
-
-describe("the builder fee a copied order carries", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
-  it("is Trade's address at 0.1% once the address is set, and nothing before", async () => {
-    const { copyBuilderFee, forgetCopyConfig } = await import(
-      "@/server/trade/copy-ledger"
-    )
-    forgetCopyConfig()
-    vi.stubEnv("TRADE_BUILDER_ADDRESS", "")
-    expect(await copyBuilderFee()).toBeNull()
-    vi.stubEnv(
-      "TRADE_BUILDER_ADDRESS",
-      "0x9999999999999999999999999999999999999999"
-    )
-    expect(await copyBuilderFee()).toEqual({
-      address: "0x9999999999999999999999999999999999999999",
-      tenthsBps: 100,
-    })
+    const rows = await database
+      .select()
+      .from(tradeCopyFills)
+      .where(and(eq(tradeCopyFills.copierUserId, copier), eq(tradeCopyFills.copyId, copyId)))
+      .orderBy(tradeCopyFills.fillId)
+    expect(rows.map((row) => [row.fillId, row.real, row.feeUsd, row.traderShareUsd])).toEqual([
+      ["a", true, 0, 0],
+      ["b", true, 0, 0],
+      ["p", false, 0, 0],
+    ])
+    expect(rows[1]).toMatchObject({ traderAddress: SAM, traderUserId: null, closedPnl: 20 })
   })
 })

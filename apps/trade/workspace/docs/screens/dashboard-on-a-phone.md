@@ -109,7 +109,7 @@ A panel the width of the phone less a small gutter each side, top to bottom:
    real buttons, so each still opens its own panel. The line never wraps: when
    the buttons are wider than the phone it slides sideways and fades out under
    the right edge, the same as the pins.
-3. **Hide profit and loss, Public profile and Following**, the cog's own rows.
+3. **Hide profit and loss**, the cog's own row.
 4. **Colour mode**, last.
 
 The market search is not in here. Tyler's drawing leaves it out, and its field

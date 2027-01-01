@@ -1,6 +1,5 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
-import { ArrowRightIcon, Loader2Icon } from "lucide-react"
+import { Loader2Icon } from "lucide-react"
 
 import { FreeToolSignUpCard } from "@/components/free-tools/sign-up-card"
 import { Button } from "@/components/ui/button"
@@ -19,7 +18,6 @@ import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { formatSignedUsd } from "@/lib/trade/format"
-import { shortAddress } from "@/lib/trade/public-profile/profile"
 
 /**
  * `/tools/wallet-checker`: what any Hyperliquid wallet really made and lost,
@@ -29,8 +27,15 @@ import { shortAddress } from "@/lib/trade/public-profile/profile"
  * asks the exchange once and keeps that answer for ten minutes, so the same
  * address pressed again costs the exchange nothing.
  */
-export function WalletChecker({ signedIn }: { signedIn: boolean }) {
-  const [typed, setTyped] = React.useState("")
+export function WalletChecker({
+  signedIn,
+  wallet = "",
+}: {
+  signedIn: boolean
+  /** An address to start with in the box. Checking it still waits for Check. */
+  wallet?: string
+}) {
+  const [typed, setTyped] = React.useState(wallet)
   const [problem, setProblem] = React.useState<string | null>(null)
   const [checking, setChecking] = React.useState(false)
   const [report, setReport] = React.useState<WalletCheckReport | null>(null)
@@ -171,7 +176,7 @@ function Answer({ report }: { report: WalletCheckReport }) {
     <Card size="sm">
       <CardHeader>
         <CardTitle className="font-mono">
-          {shortAddress(report.address)}
+          {`${report.address.slice(0, 4)}…${report.address.slice(-3)}`}
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -231,7 +236,6 @@ function Answer({ report }: { report: WalletCheckReport }) {
             exchange, or hold coins without ever having traded them here.
           </p>
         )}
-        <ProfileLine handle={report.profileHandle} />
       </CardContent>
     </Card>
   )
@@ -272,31 +276,6 @@ function HistoryNote({ report }: { report: WalletCheckReport }) {
         : ""}
       Read {day(report.readAt)} and kept for {kept} minutes, so checking
       the same wallet again shows the same answer.
-    </p>
-  )
-}
-
-/** The link to the wallet's Trade profile, or the invitation to make one. */
-function ProfileLine({ handle }: { handle: string | null }) {
-  if (!handle) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        This wallet is not on a Trade profile. If it is yours, put your record
-        on Trade and let anybody check the numbers themselves.
-      </p>
-    )
-  }
-  return (
-    <p className="text-sm">
-      This wallet is on a Trade profile:{" "}
-      <Link
-        to="/t/$handle"
-        params={{ handle }}
-        className="inline-flex items-center gap-1 font-medium underline underline-offset-4"
-      >
-        @{handle}
-        <ArrowRightIcon className="size-3.5" />
-      </Link>
     </p>
   )
 }

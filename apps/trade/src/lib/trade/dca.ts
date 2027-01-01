@@ -509,11 +509,16 @@ export function dcaAllocationPcts(
   return weights.map((weight) => (maxPositionPct * weight) / total)
 }
 
-/** Sizes go only as fine as the market allows, and never round up into more risk. */
+/**
+ * Sizes go only as fine as the market allows, and never round up into more risk.
+ *
+ * A computer holds 1.15 * 100 as 114.99999999999999. The allowance keeps that
+ * 1.15, and is far too small to turn a size that is short of a step into one.
+ */
 export function floorSize(sz: number, sizeDecimals: number | null): number {
   if (!Number.isFinite(sz) || sz <= 0) return 0
   const factor = 10 ** Math.max(0, sizeDecimals ?? 0)
-  return Math.floor(sz * factor) / factor
+  return Math.floor(sz * factor * (1 + 1e-12) + 1e-9) / factor
 }
 
 type DcaPlannedRung = {

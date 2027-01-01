@@ -5,10 +5,12 @@ import { readWorkspacePageOverrides } from "@/server/content/pages"
 import { listConverterPagePaths } from "@/server/free-tools/price-converter"
 import { fillWhatIfHistory } from "@/server/free-tools/what-if"
 import { backtestTick } from "@/server/trade/backtest/worker"
+import { TRADER_VIEWS_KIND } from "@/lib/copy-trade/scans"
+import { keepTradersFresh } from "@/server/trade/copy-trade/reader"
+import { traderViewsScreen } from "@/server/trade/copy-trade/view-screen"
 import { refreshCandleStore } from "@/server/trade/candle-refresh"
 import { watchTrendLines } from "@/server/trade/trend-line-watch"
 import { monitorTradingEngine } from "@/server/trade/engine-health"
-import { listSearchableProfilePaths } from "@/server/trade/public-profiles"
 import {
   ensureLadderLoop,
   LADDER_WORKER_NAME,
@@ -35,25 +37,21 @@ import {
  * door nobody is told about.
  */
 export const appServerOptions: AppServerOptions = {
+  savedViews: {
+    // Copy trade's Traders table. A trader scan is one of its views.
+    screens: { [TRADER_VIEWS_KIND]: traderViewsScreen },
+  },
   sitemap: {
     /**
-     * Public trader profiles whose member ticked "Let search engines list
-     * me", and the price converter's page for each busy coin. Each set
-     * follows the switch of the page it hangs off (Traders, Price
-     * converter), the same way it is served, so switching that page off
-     * takes its rows out of the sitemap too.
+     * The price converter's page for each busy coin. It follows the switch of
+     * the Price converter page, the same way it is served, so switching that
+     * page off takes its rows out of the sitemap too.
      */
     extraEntries: async (workspaceId) => {
       const overrides = await readWorkspacePageOverrides(workspaceId)
-      const open = (path: string) => {
-        const page = pageForPath(path)
-        return page ? pageVisibility(overrides, page) === "everyone" : false
-      }
-      const [profiles, coins] = await Promise.all([
-        open("/traders") ? listSearchableProfilePaths() : [],
-        open("/tools/convert") ? listConverterPagePaths() : [],
-      ])
-      return [...profiles, ...coins]
+      const page = pageForPath("/tools/convert")
+      const open = page && pageVisibility(overrides, page) === "everyone"
+      return open ? await listConverterPagePaths() : []
     },
   },
   background: {
@@ -96,6 +94,16 @@ export const appServerOptions: AppServerOptions = {
          * waited on, so a slow download cannot hold up this loop.
          */
         tick: () => fillWhatIfHistory(),
+      },
+      {
+        name: "copy-trade-traders",
+        /**
+         * Reads the file behind Hyperliquid's leaderboard once an hour and
+         * the wallets on Copy trade's list every night. It runs beside this
+         * loop rather than in it, and takes at most a quarter of what
+         * Hyperliquid lets this server ask.
+         */
+        tick: () => keepTradersFresh(),
       },
       {
         name: "trading-engine-health",

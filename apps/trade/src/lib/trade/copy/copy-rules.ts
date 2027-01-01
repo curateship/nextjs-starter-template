@@ -2,38 +2,17 @@ import type { ProtocolId } from "@/lib/protocols/contracts"
 import { formatPrice, formatWholeUsd } from "@/lib/trade/format"
 
 /**
- * Following and copying a trader, in the app's own words. Browser-safe: the
- * limits, the shapes, the checks on what a copier types, and the one decision
- * every trader trade goes through. The server (`@/server/trade/copy-*.ts`)
- * reads and writes the rows and places the orders.
+ * Copying a trader, in the app's own words. Browser-safe: the limits, the
+ * shapes, the checks on what a copier types, and the one decision every trader
+ * trade goes through. The server (`@/server/trade/copy-*.ts`) reads and writes
+ * the rows and places the orders.
  *
- * `workspace/docs/social/copy-a-trader.md` is the plain-words version.
+ * `workspace/docs/copy-trade/copying.md` is the plain-words version.
  */
-
-/** Tyler, 25 Sep 2026: 0.1% of each copied trade, half of it to the trader. */
-export const COPY_FEE_RATE_DEFAULT = 0.001
-export const COPY_TRADER_SHARE_DEFAULT = 0.5
-
-/**
- * The most Hyperliquid lets an app add to a perp order: 0.1%. Its builder fee
- * is counted in tenths of a basis point, so 0.1% is 100.
- */
-export const HYPERLIQUID_MAX_BUILDER_FEE = 0.001
-
-/** A fee rate in Hyperliquid's own unit, tenths of a basis point. */
-export function builderFeeTenthsBps(rate: number): number {
-  return Math.round(rate * 100_000)
-}
-
-/** A rate as Hyperliquid's approval wants it written: "0.1%". */
-export function builderFeePercent(rate: number): string {
-  return `${Number((rate * 100).toFixed(4))}%`
-}
 
 /**
  * The exchanges real money may copy on. Tyler, 25 Sep 2026: Hyperliquid only,
- * because it tells Trade about a trade within seconds and lets Trade add its
- * fee. Every other exchange can be copied with a practice wallet.
+ * because it tells Trade about a trade within seconds.
  */
 export const REAL_MONEY_COPY_PROTOCOLS: readonly ProtocolId[] = ["hyperliquid"]
 
@@ -60,16 +39,25 @@ export const COPY_MAX_SHARE_OF_DAILY_VOLUME = 0.01
  */
 export const COPY_MAX_LATE_MS = 5 * 60_000
 
-/** "Sold within five minutes of their copiers buying" on the profile. */
-export const SOLD_INTO_COPIERS_MS = 5 * 60_000
-
 export const COPY_DOLLARS_MIN = 10
 export const COPY_DOLLARS_MAX = 100_000
 export const COPY_COINS_MAX = 50
 
+/** Which of the trader's trades are copied. */
+export const COPY_SIDES = ["both", "long", "short"] as const
+export type CopySide = (typeof COPY_SIDES)[number]
+export const COPY_SIDE_LABELS: Record<CopySide, string> = {
+  both: "Longs and shorts",
+  long: "Longs only",
+  short: "Shorts only",
+}
+
+/** The most a copy can ask a trader to have put in before it copies them. */
+const COPY_MIN_TRADER_USD_MAX = 100_000_000
+
 /** What a copier chooses in the Copy window. */
 export type CopySettings = {
-  /** One of the copier's own wallets on the trader's exchange. */
+  /** One of the copier's own Hyperliquid wallets. */
   walletId: string
   dollarsPerTrade: number
   /** The most money in copied positions at once. */
@@ -78,6 +66,12 @@ export type CopySettings = {
   maxLeverage: number
   /** Market ids to copy, or null for every coin. */
   coins: string[] | null
+  /** Market ids to leave out. Only one of the two lists is filled in. */
+  coinsOut?: string[] | null
+  /** Longs, shorts or both. Both when absent. */
+  side?: CopySide
+  /** The least the trader must have put in, or null for any size. */
+  minTraderUsd?: number | null
   /** How far the price may move past the trader's, as a share of it. */
   priceAllowance: number
   /** Copying pauses once copied trades have lost this many dollars. */
@@ -137,6 +131,36 @@ export function copySettingsProblem(
       }
     }
   }
+  if (settings.coinsOut) {
+    if (settings.coins !== null) {
+      return {
+        field: "coinsOut",
+        message: "List coins to copy or coins to leave out, not both.",
+      }
+    }
+    if (settings.coinsOut.length === 0) {
+      return {
+        field: "coinsOut",
+        message: "Pick at least one coin to leave out, or copy every coin.",
+      }
+    }
+    if (settings.coinsOut.length > COPY_COINS_MAX) {
+      return {
+        field: "coinsOut",
+        message: `A copy can leave out up to ${COPY_COINS_MAX} coins.`,
+      }
+    }
+  }
+  const least = settings.minTraderUsd ?? null
+  if (
+    least !== null &&
+    (!Number.isFinite(least) || least <= 0 || least > COPY_MIN_TRADER_USD_MAX)
+  ) {
+    return {
+      field: "minTraderUsd",
+      message: `The least a trader puts in must be between $1 and ${formatWholeUsd(COPY_MIN_TRADER_USD_MAX)}, or left empty.`,
+    }
+  }
   if (
     !Number.isFinite(settings.priceAllowance) ||
     settings.priceAllowance <= 0 ||
@@ -165,27 +189,6 @@ export function allowanceWords(allowance: number): string {
   return `$${dollars} in every $100`
 }
 
-// ----- The fee --------------------------------------------------------------
-
-export type CopyFee = { feeUsd: number; traderShareUsd: number }
-
-/**
- * Trade's fee on one copied fill, and the trader's share of it. A practice
- * fill is free: nothing real changed hands, so nothing is owed.
- */
-export function copyFee(input: {
-  notionalUsd: number
-  real: boolean
-  feeRate: number
-  traderShare: number
-}): CopyFee {
-  if (!input.real || !(input.notionalUsd > 0) || !(input.feeRate > 0)) {
-    return { feeUsd: 0, traderShareUsd: 0 }
-  }
-  const feeUsd = input.notionalUsd * input.feeRate
-  return { feeUsd, traderShareUsd: feeUsd * input.traderShare }
-}
-
 // ----- What one trader trade means for one copy -----------------------------
 
 /** Below this many coins a position is the exchange's rounding, not a holding. */
@@ -196,7 +199,14 @@ const DUST = 1e-9
  * the copy acted on it. Signed coins, long positive. A leg exists only for a
  * position the trader opened while the copy was running.
  */
-export type CopyLeg = { traderSz: number }
+export type CopyLeg = {
+  traderSz: number
+  /**
+   * The trader is in, and has not put in the copy's smallest amount yet, so
+   * the copier holds nothing of it. The add that reaches it opens the copy.
+   */
+  waiting?: boolean
+}
 
 /** The trader's trade on one market, all its fills together. */
 export type TraderMove = {
@@ -204,6 +214,11 @@ export type TraderMove = {
   delta: number
   /** Size-weighted price of the trade. */
   px: number
+  /**
+   * What the trader held before the trade, signed, when the exchange's own
+   * record of it says so. Absent when it has to be worked out.
+   */
+  heldBefore?: number
   /**
    * What the trader holds after the trade, signed, read from the exchange.
    * Null when the read failed.
@@ -213,7 +228,7 @@ export type TraderMove = {
   dir: string
 }
 
-export type CopyDecision =
+type CopyDecision =
   /** Open or add: the copier puts one trade's dollars in on this side. */
   | { kind: "open"; side: "buy" | "sell"; leg: CopyLeg; adding: boolean }
   /**
@@ -250,7 +265,9 @@ export function decideCopy(
 ): CopyDecision {
   if (Math.abs(move.delta) <= DUST) return { kind: "ignore" }
   const before =
-    move.heldAfter !== null
+    move.heldBefore !== undefined
+      ? move.heldBefore
+      : move.heldAfter !== null
       ? move.heldAfter - move.delta
       : leg !== null
         ? leg.traderSz
@@ -282,7 +299,7 @@ export function decideCopy(
   }
   // The same side and bigger is an add.
   if (sign(after) === sign(before) && Math.abs(after) > Math.abs(before)) {
-    return { kind: "open", side, leg: { traderSz: after }, adding: true }
+    return { kind: "open", side, leg: { traderSz: after }, adding: !leg.waiting }
   }
   if (sign(after) === 0) return { kind: "reduce", share: 1, leg: null }
   if (sign(after) !== sign(before)) {
@@ -296,6 +313,46 @@ export function decideCopy(
   }
 }
 
+// ----- What the copier's own choices rule out ---------------------------------
+
+/** One of the trader's trades, as far as the copier's choices look at it. */
+type TradeToCopy = {
+  marketId: string
+  /** The side of the position, whichever way this piece of it traded. */
+  direction: "long" | "short"
+  /** Dollars the trader has in the position after this trade. */
+  traderUsd: number
+}
+
+const listed = (list: readonly string[], marketId: string) =>
+  list.some((coin) => coin.toLowerCase() === marketId.toLowerCase())
+
+/**
+ * Why the copier's own choices leave this trade out, or null. The engine asks
+ * it before every copy, and "If you had copied" asks it of the past, so both
+ * answer the same.
+ */
+export function skipByChoice(
+  choices: Pick<CopySettings, "coins" | "coinsOut" | "side" | "minTraderUsd">,
+  trade: TradeToCopy
+): CopySkip | null {
+  if (choices.coins !== null && !listed(choices.coins, trade.marketId)) {
+    return { kind: "not-on-list" }
+  }
+  if (choices.coinsOut && listed(choices.coinsOut, trade.marketId)) {
+    return { kind: "left-out" }
+  }
+  const side = choices.side ?? "both"
+  if (side !== "both" && side !== trade.direction) {
+    return { kind: "side", direction: trade.direction }
+  }
+  const least = choices.minTraderUsd ?? null
+  if (least !== null && trade.traderUsd < least) {
+    return { kind: "small-trade", traderUsd: trade.traderUsd, minTraderUsd: least }
+  }
+  return null
+}
+
 // ----- Why a copy was skipped, in plain words ---------------------------------
 
 export type CopySkip =
@@ -303,12 +360,23 @@ export type CopySkip =
   | { kind: "turned" }
   | { kind: "late"; minutes: number }
   | { kind: "not-on-list" }
+  | { kind: "left-out" }
+  | { kind: "side"; direction: "long" | "short" }
+  | { kind: "small-trade"; traderUsd: number; minTraderUsd: number }
+  | { kind: "hosted-market" }
   | { kind: "thin-market"; volumeUsd: number }
   | { kind: "market-share"; copiedUsd: number; volumeUsd: number }
   | { kind: "leverage"; traderLeverage: number; maxLeverage: number }
+  | { kind: "leverage-unknown" }
+  | { kind: "trader-out" }
   | { kind: "price-moved"; traderPx: number; nowPx: number; allowance: number }
   | { kind: "cap"; wouldBeUsd: number; maxOpenUsd: number }
+  | { kind: "budget"; wouldBeUsd: number; budgetUsd: number }
   | { kind: "own-position" }
+  | { kind: "other-copy"; otherTrader: string }
+  | { kind: "still-opening" }
+  | { kind: "still-closing" }
+  | { kind: "still-selling" }
   | { kind: "copier-closed" }
   | { kind: "too-small"; detail: string }
   | { kind: "no-price" }
@@ -332,20 +400,42 @@ export function copySkipWords(
       return `Trade heard about ${trader}'s ${coin} trade ${skip.minutes} minutes after it happened, too late to copy.`
     case "not-on-list":
       return `${coin} is not on your list of coins to copy.`
+    case "left-out":
+      return `${coin} is on your list of coins to leave out.`
+    case "side":
+      return `This was a ${skip.direction}, and you copy ${skip.direction === "long" ? "shorts" : "longs"} only.`
+    case "small-trade":
+      return `${trader} had put ${formatWholeUsd(skip.traderUsd)} into ${coin}. You copy trades of ${formatWholeUsd(skip.minTraderUsd)} or more, so the copy starts if they add enough.`
+    case "hosted-market":
+      return `${coin} is on a market another group hosts on Hyperliquid. Copies are made on the main market only.`
     case "thin-market":
       return `${coin} traded ${formatWholeUsd(skip.volumeUsd)} in the last day. Copying needs a market that trades at least ${formatWholeUsd(COPY_MIN_DAILY_VOLUME_USD)} a day.`
     case "market-share":
       return `Copies of ${coin} already came to ${formatWholeUsd(skip.copiedUsd)} today. Copies may be at most $1 in every $100 ${coin} trades, which is ${formatWholeUsd(skip.volumeUsd * COPY_MAX_SHARE_OF_DAILY_VOLUME)}.`
     case "leverage":
       return `${trader} used ${skip.traderLeverage}x, above the ${skip.maxLeverage}x you accept.`
+    case "leverage-unknown":
+      return `Trade could not read how much leverage ${trader} used on ${coin}, so the copy did not start.`
+    case "trader-out":
+      return `${trader} had already closed ${coin} by the time Trade looked, so there was nothing left to copy.`
     case "price-moved":
       return `${coin} moved from ${formatPrice(skip.traderPx)} to ${formatPrice(skip.nowPx)} before the copy could start, more than the ${allowanceWords(skip.allowance)} you allow.`
     case "cap":
       return `This copy would bring your copied positions to ${formatWholeUsd(skip.wouldBeUsd)}, above your ${formatWholeUsd(skip.maxOpenUsd)} limit.`
+    case "budget":
+      return `This copy would bring the money in all your copies to ${formatWholeUsd(skip.wouldBeUsd)}, above the ${formatWholeUsd(skip.budgetUsd)} you allow.`
+    case "other-copy":
+      return `Your copy of ${skip.otherTrader} already has ${coin}, and the first trader keeps the coin.`
+    case "still-opening":
+      return `Your copy of this ${coin} position is still buying, so ${trader}'s add is not copied.`
+    case "still-closing":
+      return `Your copy of the last ${coin} trade was still closing, so ${trader}'s new one is not copied.`
+    case "still-selling":
+      return `Your copy was still selling part of its ${coin}, so ${trader}'s add is not copied.`
     case "own-position":
       return `Your wallet already holds ${coin} or has an order working on it, and a copy never mixes with your own trades.`
     case "copier-closed":
-      return `You already closed your copy of this ${coin} position, so ${trader}'s add is not copied.`
+      return `Your copy holds none of this ${coin} position any more, so ${trader}'s add is not copied.`
     case "too-small":
       return skip.detail
     case "no-price":
@@ -365,8 +455,13 @@ export type CopyPauseReason =
   | "loss-limit"
   | "real-money-off"
   | "wallet-gone"
+  | "you-paused"
 
-/** Why a copy paused, as the notice and the Following page say it. */
+/**
+ * Why a copy paused, as the notice and Copying say it. Nothing pauses for the
+ * first three any more: they were about a member copied, and old rows still
+ * carry them.
+ */
 export function copyPauseWords(reason: CopyPauseReason, trader: string): string {
   switch (reason) {
     case "trader-private":
@@ -383,92 +478,12 @@ export function copyPauseWords(reason: CopyPauseReason, trader: string): string 
       return "Copying with real money is switched off. Practice wallets can still copy."
     case "wallet-gone":
       return "The wallet the copies went in was removed or switched off."
+    case "you-paused":
+      return "You paused it."
   }
 }
 
 // ----- What the screens show ------------------------------------------------
-
-/** One row of the Following page. */
-export type FollowingRow = {
-  handle: string
-  displayName: string
-  picture: string | null
-  /** Dollars made in the last 30 days, or null when the profile is not public. */
-  made30d: number | null
-  followedAt: number
-  copy: CopyRow | null
-}
-
-/** A copy as its copier sees it. */
-export type CopyRow = {
-  id: string
-  status: CopyStatus
-  /** The sentence behind a pause, or null. */
-  pausedWords: string | null
-  settings: CopySettings
-  walletLabel: string
-  walletKind: "paper" | "live"
-  /** The trader's wallet being copied, as the profile names it. */
-  traderVenue: string
-  /** What copied trades have made or lost since the copy began, after every fee. */
-  madeUsd: number
-}
-
-/** `notCopyable` on a member's own profile. */
-export const OWN_PROFILE = "This is your own profile."
-
-/** What a signed-in visitor's buttons on a profile need. */
-export type ViewerRelation = {
-  signedIn: true
-  following: boolean
-  copy: CopyRow | null
-  /** Accepted the one-time "this is not advice" screen. */
-  consented: boolean
-  /** Null when this profile can be copied; otherwise the sentence why not. */
-  notCopyable: string | null
-  /** The trader's wallets a copy can follow, as the profile names them. */
-  traderWallets: { id: string; venue: string; protocol: ProtocolId }[]
-  /** The visitor's own wallets, for the Copy window. */
-  myWallets: {
-    id: string
-    label: string
-    kind: "paper" | "live"
-    protocol: ProtocolId
-    /** Null when this wallet may copy; otherwise the sentence why not. */
-    refusal: string | null
-    /** A real Hyperliquid wallet still needs its main wallet to approve the fee. */
-    needsFeeApproval: boolean
-    address: string | null
-  }[]
-  feeRate: number
-  /** Trade's address for Hyperliquid's builder fee, or null when not set. */
-  builderAddress: string | null
-}
-
-/** The trader's own Copiers section. Never who the copiers are. */
-export type MyCopiers = {
-  allowCopying: boolean
-  payoutAddress: string | null
-  followers: number
-  copiers: number
-  /** The most money the active copies may hold at once, added up. */
-  copyingUsd: number
-  owedUsd: number
-  paidUsd: number
-}
-
-/** What the public profile adds about copying. */
-export type PublicCopyFigures = {
-  copyable: boolean
-  followers: number
-  copiers: number
-  /** Real-money copiers' copied trades, last 30 days, after every fee. */
-  copiersMade30d: number
-  copiedTrades30d: number
-  /** The trader's sales in 30 days, and how many came soon after copiers bought. */
-  sales30d: number
-  soldIntoCopiers30d: number
-}
 
 /** A copy that did not happen, as the copier's Journal lists it. */
 export type CopyNote = {
@@ -476,6 +491,8 @@ export type CopyNote = {
   walletId: string
   marketKey: string
   traderHandle: string
+  /** The Hyperliquid address copied, or null once the copy is gone. */
+  traderAddress: string | null
   note: string
   at: number
 }

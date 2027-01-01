@@ -16,5 +16,8 @@ two coins there can share a ticker. The tab shortens it, `CbyTNf…pump ·
 Solana · Trade`, instead of spending 44 characters saying nothing. The page
 itself still shows the real ticker, which it has the market row for.
 
+Copy trade says Copy trade. An opened trader comes first, such as `0x85ec…2052 ·
+Copy trade`, and an opened copy reads `Copy of 0x85ec…2052 · Copy trade`.
+
 The titles belong to the app's route files. The shell's title list and its
 fallback stay untouched.

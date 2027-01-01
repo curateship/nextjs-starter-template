@@ -2,7 +2,7 @@ import * as React from "react"
 import type { Editor, Extensions } from "@tiptap/core"
 import { TextSelection } from "@tiptap/pm/state"
 
-import { BLOCK_NODE_NAMES, BLOCK_NODES, BLOCKS, EmptyLineAboveBlock, matchingBlocks, type BlockKey } from "@/components/trade/notes/note-block-nodes"
+import { ADMIN_BLOCKS, BLOCK_NODE_NAMES, BLOCK_NODES, BLOCKS, EmptyLineAboveBlock, matchingBlocks, type BlockKey } from "@/components/trade/notes/note-block-nodes"
 import { PROTOCOLS_BLOCK_NODE } from "@/lib/trade/trade-pages"
 import { newFoldId } from "@/lib/trade/note-blocks"
 import { dismissSlash, noteSlashExtension, type SlashBridge, type SlashMatch } from "@/components/trade/notes/note-slash"
@@ -40,6 +40,7 @@ const ATOMS: Partial<Record<BlockKey, string>> = {
   dcaTrades: "noteDcaTrades",
   scanner: "noteScanner",
   folders: "noteFolders",
+  copies: "noteCopies",
 }
 
 /**
@@ -53,6 +54,7 @@ const ONE_PER_NOTE: Partial<Record<BlockKey, string>> = {
   dcaTrades: "noteDcaTrades",
   scanner: "noteScanner",
   folders: "noteFolders",
+  copies: "noteCopies",
 }
 
 function hasNode(editor: Editor, type: string) {
@@ -117,10 +119,11 @@ function place(editor: Editor, match: SlashMatch, key: BlockKey) {
 /**
  * The "/" blocks for one page: the pieces to hand the shell's editor, and the
  * state `NoteBlocksMenu` draws the list from. The extensions are made once,
- * since the shell's editor asks for the same ones every render. Both of the
- * dashboard's pages offer every block.
+ * since the shell's editor asks for the same ones every render. The list leaves
+ * out `ADMIN_BLOCKS` for a member. The editor knows them all the same, so a
+ * page written by somebody who was an admin still opens whole.
  */
-export function useNoteBlocks() {
+export function useNoteBlocks(admin: boolean) {
   const [relay] = React.useState(() => new SlashRelay())
   const [keys] = React.useState(() => BLOCKS.map((block) => block.key))
   const [extensions] = React.useState<Extensions>(() => {
@@ -135,7 +138,7 @@ export function useNoteBlocks() {
   })
   const [open, setOpen] = React.useState<OpenSlash | null>(null)
   const [active, setActive] = React.useState(0)
-  const items = open ? matchingBlocks(open.match.query).filter((block) => keys.includes(block.key)) : []
+  const items = open ? matchingBlocks(open.match.query).filter((block) => admin || !ADMIN_BLOCKS.has(block.key)) : []
 
   function choose(key: BlockKey) {
     if (!open) return

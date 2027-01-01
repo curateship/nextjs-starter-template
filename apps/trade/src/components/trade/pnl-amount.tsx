@@ -4,9 +4,9 @@ import { useHiddenPnlClass } from "@/lib/trade/hide-pnl"
 import { cn } from "@/lib/utils"
 
 /**
- * True inside a public page. The Hide P&L switch is about somebody's own
- * screen, and a public profile's figures are published on purpose, so they
- * are never blurred there, even for a signed-in visitor with the switch on.
+ * True around somebody else's figures. The Hide P&L switch is about a person's
+ * own money, and what a Hyperliquid trader made is public, so it is never
+ * blurred, even with the switch on.
  */
 const PublicFigures = React.createContext(false)
 

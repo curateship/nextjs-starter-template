@@ -5,6 +5,7 @@ import { TaskItem, TaskList } from "@tiptap/extension-list"
 import { ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react"
 import {
   ChevronsDownUpIcon,
+  CopyIcon,
   FolderIcon,
   GlobeIcon,
   Grid2x2Icon,
@@ -31,6 +32,7 @@ import {
 } from "@/components/trade/notes/note-block-views"
 import { NoteFolds } from "@/components/trade/notes/note-folds"
 import {
+  CopiesBlockView,
   DcaTradesBlockView,
   FoldersBlockView,
   GridTradesBlockView,
@@ -66,6 +68,7 @@ export type BlockKey =
   | "dcaTrades"
   | "scanner"
   | "folders"
+  | "copies"
 
 /**
  * The "/" list's two groups, as Project's. Basic blocks are what the writer
@@ -96,7 +99,11 @@ export const BLOCKS: { key: BlockKey; label: string; icon: LucideIcon; group: Bl
   { key: "dcaTrades", label: "DCA trades", icon: LayersIcon, group: "advanced" },
   { key: "scanner", label: "Scanner", icon: RadarIcon, group: "advanced" },
   { key: "folders", label: "Folders", icon: FolderIcon, group: "advanced" },
+  { key: "copies", label: "Copies", icon: CopyIcon, group: "advanced" },
 ]
+
+/** Blocks only an admin is offered. Copy trade opens for admins alone. */
+export const ADMIN_BLOCKS: ReadonlySet<BlockKey> = new Set(["copies"])
 
 /** The blocks whose name starts with what was typed after the "/". */
 export function matchingBlocks(query: string) {
@@ -263,6 +270,7 @@ export const BLOCK_NODES: Extensions = [
   blockNode("noteDcaTrades", {}, DcaTradesBlockView),
   blockNode("noteScanner", {}, ScannerBlockView),
   blockNode("noteFolders", {}, FoldersBlockView),
+  blockNode("noteCopies", {}, CopiesBlockView),
   // The Protocols block is fixed, as Admin's Dashboards block is (8 Nov
   // 2026): never offered in the "/" list, never deleted, only moved.
   keepOnPage(blockNode(PROTOCOLS_BLOCK_NODE, {}, ProtocolsBlockView)),
@@ -289,6 +297,7 @@ export const BLOCK_NODE_NAMES: Record<BlockKey, readonly string[]> = {
   dcaTrades: ["noteDcaTrades"],
   scanner: ["noteScanner"],
   folders: ["noteFolders"],
+  copies: ["noteCopies"],
   checklist: ["taskList", "taskItem"],
   callout: ["noteCallout"],
   fold: ["noteFold", "tradeNoteFolds"],

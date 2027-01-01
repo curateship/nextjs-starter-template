@@ -96,6 +96,7 @@ export function SavingDocument({
   locked = false,
   className,
   flushRef,
+  admin = false,
 }: {
   /** The page's document as JSON text, or "". Read once, when it first shows. */
   value: string
@@ -113,6 +114,8 @@ export function SavingDocument({
    */
   locked?: boolean
   className?: string
+  /** Offers the blocks only an admin can use. */
+  admin?: boolean
 }) {
   const readOnly = locked
   const [start] = React.useState(() => readPageBody(value))
@@ -120,7 +123,7 @@ export function SavingDocument({
   // locked and unlocked) sends nothing.
   const saved = React.useRef(JSON.stringify(start))
   const draft = React.useRef<NoteNode | null>(null)
-  const blocks = useNoteBlocks()
+  const blocks = useNoteBlocks(admin)
   const timer = React.useRef(0)
   const saveRef = React.useRef(onSave)
   React.useEffect(() => {

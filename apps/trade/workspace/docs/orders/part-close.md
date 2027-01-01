@@ -62,7 +62,9 @@ open. It also stays open while the close is being sent.
 The window shows dollars and coins side by side, but the price it showed them
 at is a second or two old by the time the press lands. Dollars become coins on
 the server, against the price the exchange is quoting then, and the result is
-rounded down to the market's own size step.
+rounded down to the market's own size step. A size that is whole steps already
+keeps all of them. Until 31 Dec 2026 about 5 in 100 two-decimal sizes lost their
+last step, so 1.15 coins closed as 1.14 and left a piece too small to sell.
 
 **More than the position holds is capped, not refused.** A window saying "sell
 $95.57, all of it" is quoting an old price, and if the coin has dropped since,

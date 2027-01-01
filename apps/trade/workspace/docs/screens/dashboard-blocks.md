@@ -239,6 +239,10 @@ at most.
   underneath, so moving or deleting blocks around it works as before. The old
   "Hide on empty" in View options did this for the three panels until 7 Nov
   2026.
+- **Copies, for admins only** (31 Dec 2026): each copy that runs or is paused in
+  Copy trade, with a dot for how it is doing and today's result in percent. A
+  row opens that copy. "/" offers it to an admin and never to a member, and no
+  page starts with it.
 - **No Alerts block.** Alerts are a tab of the page's ⋮ since 8 Nov 2026
   (Tyler: "Put the alerts archive here and remove the alert block. We already
   have these alert in the notification tray so I dont think we need the

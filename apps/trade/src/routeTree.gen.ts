@@ -27,19 +27,17 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SignInLinkRouteImport } from './routes/sign-in-link'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ToolsRouteImport } from './routes/tools'
-import { Route as TradersRouteImport } from './routes/traders'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedBotsRouteImport } from './routes/_authenticated/bots'
 import { Route as AuthenticatedChangelogRouteImport } from './routes/_authenticated/changelog'
-import { Route as AuthenticatedFollowingRouteImport } from './routes/_authenticated/following'
+import { Route as AuthenticatedCopyTradeRouteImport } from './routes/_authenticated/copy-trade'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedTradeRouteImport } from './routes/_authenticated/trade'
 import { Route as AuthenticatedWorkspacesRouteImport } from './routes/_authenticated/workspaces'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
-import { Route as THandleRouteImport } from './routes/t.$handle'
 import { Route as ToolsCompoundGrowthRouteImport } from './routes/tools_.compound-growth'
 import { Route as ToolsConvertRouteImport } from './routes/tools_.convert'
 import { Route as ToolsFeeComparisonRouteImport } from './routes/tools_.fee-comparison'
@@ -52,7 +50,6 @@ import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authe
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin/announcements'
 import { Route as AuthenticatedAdminAutomationsRouteImport } from './routes/_authenticated/admin/automations'
 import { Route as AuthenticatedAdminContactsRouteImport } from './routes/_authenticated/admin/contacts'
-import { Route as AuthenticatedAdminCopyTradingRouteImport } from './routes/_authenticated/admin/copy-trading'
 import { Route as AuthenticatedAdminCrmRouteImport } from './routes/_authenticated/admin/crm'
 import { Route as AuthenticatedAdminDashboardRouteImport } from './routes/_authenticated/admin/dashboard'
 import { Route as AuthenticatedAdminDevOutboxRouteImport } from './routes/_authenticated/admin/dev-outbox'
@@ -63,7 +60,6 @@ import { Route as AuthenticatedAdminNewsletterRouteImport } from './routes/_auth
 import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin/notifications'
 import { Route as AuthenticatedAdminPagesRouteImport } from './routes/_authenticated/admin/pages'
 import { Route as AuthenticatedAdminPlansRouteImport } from './routes/_authenticated/admin/plans'
-import { Route as AuthenticatedAdminProfilesRouteImport } from './routes/_authenticated/admin/profiles'
 import { Route as AuthenticatedAdminReferralsRouteImport } from './routes/_authenticated/admin/referrals'
 import { Route as AuthenticatedAdminSegmentsRouteImport } from './routes/_authenticated/admin/segments'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
@@ -74,7 +70,6 @@ import { Route as AuthenticatedChangelogWhatsNewRouteImport } from './routes/_au
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
-import { Route as TShareImageHandleRouteImport } from './routes/t.share-image.$handle'
 import { Route as ToolsConvertPairRouteImport } from './routes/tools_.convert_.$pair'
 import { Route as AuthenticatedAccountBillingSuccessRouteImport } from './routes/_authenticated/account/billing_.success'
 import { Route as AuthenticatedAdminNewsletterBroadcastIdRouteImport } from './routes/_authenticated/admin/newsletter_.$broadcastId'
@@ -181,11 +176,6 @@ const ToolsRoute = ToolsRouteImport.update({
   path: '/tools',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TradersRoute = TradersRouteImport.update({
-  id: '/traders',
-  path: '/traders',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
   id: '/unsubscribe',
   path: '/unsubscribe',
@@ -216,9 +206,9 @@ const AuthenticatedChangelogRoute = AuthenticatedChangelogRouteImport.update({
   path: '/changelog',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedFollowingRoute = AuthenticatedFollowingRouteImport.update({
-  id: '/following',
-  path: '/following',
+const AuthenticatedCopyTradeRoute = AuthenticatedCopyTradeRouteImport.update({
+  id: '/copy-trade',
+  path: '/copy-trade',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
@@ -239,11 +229,6 @@ const AuthenticatedWorkspacesRoute = AuthenticatedWorkspacesRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const THandleRoute = THandleRouteImport.update({
-  id: '/t/$handle',
-  path: '/t/$handle',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsCompoundGrowthRoute = ToolsCompoundGrowthRouteImport.update({
@@ -311,12 +296,6 @@ const AuthenticatedAdminContactsRoute =
     path: '/contacts',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminCopyTradingRoute =
-  AuthenticatedAdminCopyTradingRouteImport.update({
-    id: '/copy-trading',
-    path: '/copy-trading',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
 const AuthenticatedAdminCrmRoute = AuthenticatedAdminCrmRouteImport.update({
   id: '/crm',
   path: '/crm',
@@ -373,12 +352,6 @@ const AuthenticatedAdminPlansRoute = AuthenticatedAdminPlansRouteImport.update({
   path: '/plans',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AuthenticatedAdminProfilesRoute =
-  AuthenticatedAdminProfilesRouteImport.update({
-    id: '/profiles',
-    path: '/profiles',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
 const AuthenticatedAdminReferralsRoute =
   AuthenticatedAdminReferralsRouteImport.update({
     id: '/referrals',
@@ -433,11 +406,6 @@ const ApiWebhooksResendRoute = ApiWebhooksResendRouteImport.update({
 const ApiWebhooksStripeRoute = ApiWebhooksStripeRouteImport.update({
   id: '/api/webhooks/stripe',
   path: '/api/webhooks/stripe',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TShareImageHandleRoute = TShareImageHandleRouteImport.update({
-  id: '/t/share-image/$handle',
-  path: '/t/share-image/$handle',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsConvertPairRoute = ToolsConvertPairRouteImport.update({
@@ -550,19 +518,17 @@ export interface FileRoutesByFullPath {
   '/sign-in-link': typeof SignInLinkRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tools': typeof ToolsRoute
-  '/traders': typeof TradersRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRouteWithChildren
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/bots': typeof AuthenticatedBotsRoute
   '/changelog': typeof AuthenticatedChangelogRoute
-  '/following': typeof AuthenticatedFollowingRoute
+  '/copy-trade': typeof AuthenticatedCopyTradeRoute
   '/home': typeof AuthenticatedHomeRoute
   '/trade': typeof AuthenticatedTradeRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/health': typeof ApiHealthRoute
-  '/t/$handle': typeof THandleRoute
   '/tools/compound-growth': typeof ToolsCompoundGrowthRoute
   '/tools/convert': typeof ToolsConvertRoute
   '/tools/fee-comparison': typeof ToolsFeeComparisonRoute
@@ -574,7 +540,6 @@ export interface FileRoutesByFullPath {
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/admin/automations': typeof AuthenticatedAdminAutomationsRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
-  '/admin/copy-trading': typeof AuthenticatedAdminCopyTradingRoute
   '/admin/crm': typeof AuthenticatedAdminCrmRoute
   '/admin/dashboard': typeof AuthenticatedAdminDashboardRoute
   '/admin/dev-outbox': typeof AuthenticatedAdminDevOutboxRoute
@@ -585,7 +550,6 @@ export interface FileRoutesByFullPath {
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/admin/pages': typeof AuthenticatedAdminPagesRoute
   '/admin/plans': typeof AuthenticatedAdminPlansRoute
-  '/admin/profiles': typeof AuthenticatedAdminProfilesRoute
   '/admin/referrals': typeof AuthenticatedAdminReferralsRoute
   '/admin/segments': typeof AuthenticatedAdminSegmentsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRouteWithChildren
@@ -596,7 +560,6 @@ export interface FileRoutesByFullPath {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
-  '/t/share-image/$handle': typeof TShareImageHandleRoute
   '/tools/convert/$pair': typeof ToolsConvertPairRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/account/billing/success': typeof AuthenticatedAccountBillingSuccessRoute
@@ -633,18 +596,16 @@ export interface FileRoutesByTo {
   '/sign-in-link': typeof SignInLinkRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tools': typeof ToolsRoute
-  '/traders': typeof TradersRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRouteWithChildren
   '/bots': typeof AuthenticatedBotsRoute
   '/changelog': typeof AuthenticatedChangelogRoute
-  '/following': typeof AuthenticatedFollowingRoute
+  '/copy-trade': typeof AuthenticatedCopyTradeRoute
   '/home': typeof AuthenticatedHomeRoute
   '/trade': typeof AuthenticatedTradeRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/health': typeof ApiHealthRoute
-  '/t/$handle': typeof THandleRoute
   '/tools/compound-growth': typeof ToolsCompoundGrowthRoute
   '/tools/convert': typeof ToolsConvertRoute
   '/tools/fee-comparison': typeof ToolsFeeComparisonRoute
@@ -656,7 +617,6 @@ export interface FileRoutesByTo {
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/admin/automations': typeof AuthenticatedAdminAutomationsRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
-  '/admin/copy-trading': typeof AuthenticatedAdminCopyTradingRoute
   '/admin/crm': typeof AuthenticatedAdminCrmRoute
   '/admin/dashboard': typeof AuthenticatedAdminDashboardRoute
   '/admin/dev-outbox': typeof AuthenticatedAdminDevOutboxRoute
@@ -667,7 +627,6 @@ export interface FileRoutesByTo {
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/admin/pages': typeof AuthenticatedAdminPagesRoute
   '/admin/plans': typeof AuthenticatedAdminPlansRoute
-  '/admin/profiles': typeof AuthenticatedAdminProfilesRoute
   '/admin/referrals': typeof AuthenticatedAdminReferralsRoute
   '/admin/segments': typeof AuthenticatedAdminSegmentsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRouteWithChildren
@@ -678,7 +637,6 @@ export interface FileRoutesByTo {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
-  '/t/share-image/$handle': typeof TShareImageHandleRoute
   '/tools/convert/$pair': typeof ToolsConvertPairRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/account/billing/success': typeof AuthenticatedAccountBillingSuccessRoute
@@ -717,19 +675,17 @@ export interface FileRoutesById {
   '/sign-in-link': typeof SignInLinkRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tools': typeof ToolsRoute
-  '/traders': typeof TradersRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/account': typeof AuthenticatedAccountRouteWithChildren
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/bots': typeof AuthenticatedBotsRoute
   '/_authenticated/changelog': typeof AuthenticatedChangelogRoute
-  '/_authenticated/following': typeof AuthenticatedFollowingRoute
+  '/_authenticated/copy-trade': typeof AuthenticatedCopyTradeRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/trade': typeof AuthenticatedTradeRoute
   '/_authenticated/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/health': typeof ApiHealthRoute
-  '/t/$handle': typeof THandleRoute
   '/tools_/compound-growth': typeof ToolsCompoundGrowthRoute
   '/tools_/convert': typeof ToolsConvertRoute
   '/tools_/fee-comparison': typeof ToolsFeeComparisonRoute
@@ -741,7 +697,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/_authenticated/admin/automations': typeof AuthenticatedAdminAutomationsRoute
   '/_authenticated/admin/contacts': typeof AuthenticatedAdminContactsRoute
-  '/_authenticated/admin/copy-trading': typeof AuthenticatedAdminCopyTradingRoute
   '/_authenticated/admin/crm': typeof AuthenticatedAdminCrmRoute
   '/_authenticated/admin/dashboard': typeof AuthenticatedAdminDashboardRoute
   '/_authenticated/admin/dev-outbox': typeof AuthenticatedAdminDevOutboxRoute
@@ -752,7 +707,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/_authenticated/admin/pages': typeof AuthenticatedAdminPagesRoute
   '/_authenticated/admin/plans': typeof AuthenticatedAdminPlansRoute
-  '/_authenticated/admin/profiles': typeof AuthenticatedAdminProfilesRoute
   '/_authenticated/admin/referrals': typeof AuthenticatedAdminReferralsRoute
   '/_authenticated/admin/segments': typeof AuthenticatedAdminSegmentsRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRouteWithChildren
@@ -763,7 +717,6 @@ export interface FileRoutesById {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
-  '/t/share-image/$handle': typeof TShareImageHandleRoute
   '/tools_/convert_/$pair': typeof ToolsConvertPairRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/account/billing_/success': typeof AuthenticatedAccountBillingSuccessRoute
@@ -802,19 +755,17 @@ export interface FileRouteTypes {
     | '/sign-in-link'
     | '/sitemap.xml'
     | '/tools'
-    | '/traders'
     | '/unsubscribe'
     | '/verify-email'
     | '/account'
     | '/admin'
     | '/bots'
     | '/changelog'
-    | '/following'
+    | '/copy-trade'
     | '/home'
     | '/trade'
     | '/workspaces'
     | '/api/health'
-    | '/t/$handle'
     | '/tools/compound-growth'
     | '/tools/convert'
     | '/tools/fee-comparison'
@@ -826,7 +777,6 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/automations'
     | '/admin/contacts'
-    | '/admin/copy-trading'
     | '/admin/crm'
     | '/admin/dashboard'
     | '/admin/dev-outbox'
@@ -837,7 +787,6 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/pages'
     | '/admin/plans'
-    | '/admin/profiles'
     | '/admin/referrals'
     | '/admin/segments'
     | '/admin/settings'
@@ -848,7 +797,6 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
-    | '/t/share-image/$handle'
     | '/tools/convert/$pair'
     | '/admin/'
     | '/account/billing/success'
@@ -885,18 +833,16 @@ export interface FileRouteTypes {
     | '/sign-in-link'
     | '/sitemap.xml'
     | '/tools'
-    | '/traders'
     | '/unsubscribe'
     | '/verify-email'
     | '/account'
     | '/bots'
     | '/changelog'
-    | '/following'
+    | '/copy-trade'
     | '/home'
     | '/trade'
     | '/workspaces'
     | '/api/health'
-    | '/t/$handle'
     | '/tools/compound-growth'
     | '/tools/convert'
     | '/tools/fee-comparison'
@@ -908,7 +854,6 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/automations'
     | '/admin/contacts'
-    | '/admin/copy-trading'
     | '/admin/crm'
     | '/admin/dashboard'
     | '/admin/dev-outbox'
@@ -919,7 +864,6 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/pages'
     | '/admin/plans'
-    | '/admin/profiles'
     | '/admin/referrals'
     | '/admin/segments'
     | '/admin/settings'
@@ -930,7 +874,6 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
-    | '/t/share-image/$handle'
     | '/tools/convert/$pair'
     | '/admin'
     | '/account/billing/success'
@@ -968,19 +911,17 @@ export interface FileRouteTypes {
     | '/sign-in-link'
     | '/sitemap.xml'
     | '/tools'
-    | '/traders'
     | '/unsubscribe'
     | '/verify-email'
     | '/_authenticated/account'
     | '/_authenticated/admin'
     | '/_authenticated/bots'
     | '/_authenticated/changelog'
-    | '/_authenticated/following'
+    | '/_authenticated/copy-trade'
     | '/_authenticated/home'
     | '/_authenticated/trade'
     | '/_authenticated/workspaces'
     | '/api/health'
-    | '/t/$handle'
     | '/tools_/compound-growth'
     | '/tools_/convert'
     | '/tools_/fee-comparison'
@@ -992,7 +933,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/announcements'
     | '/_authenticated/admin/automations'
     | '/_authenticated/admin/contacts'
-    | '/_authenticated/admin/copy-trading'
     | '/_authenticated/admin/crm'
     | '/_authenticated/admin/dashboard'
     | '/_authenticated/admin/dev-outbox'
@@ -1003,7 +943,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/notifications'
     | '/_authenticated/admin/pages'
     | '/_authenticated/admin/plans'
-    | '/_authenticated/admin/profiles'
     | '/_authenticated/admin/referrals'
     | '/_authenticated/admin/segments'
     | '/_authenticated/admin/settings'
@@ -1014,7 +953,6 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
-    | '/t/share-image/$handle'
     | '/tools_/convert_/$pair'
     | '/_authenticated/admin/'
     | '/_authenticated/account/billing_/success'
@@ -1053,11 +991,9 @@ export interface RootRouteChildren {
   SignInLinkRoute: typeof SignInLinkRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ToolsRoute: typeof ToolsRoute
-  TradersRoute: typeof TradersRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   ApiHealthRoute: typeof ApiHealthRoute
-  THandleRoute: typeof THandleRoute
   ToolsCompoundGrowthRoute: typeof ToolsCompoundGrowthRoute
   ToolsConvertRoute: typeof ToolsConvertRoute
   ToolsFeeComparisonRoute: typeof ToolsFeeComparisonRoute
@@ -1066,7 +1002,6 @@ export interface RootRouteChildren {
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
   ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
-  TShareImageHandleRoute: typeof TShareImageHandleRoute
   ToolsConvertPairRoute: typeof ToolsConvertPairRoute
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
   ApiV1MediaResizedRoute: typeof ApiV1MediaResizedRoute
@@ -1204,13 +1139,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/traders': {
-      id: '/traders'
-      path: '/traders'
-      fullPath: '/traders'
-      preLoaderRoute: typeof TradersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/unsubscribe': {
       id: '/unsubscribe'
       path: '/unsubscribe'
@@ -1253,11 +1181,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChangelogRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/following': {
-      id: '/_authenticated/following'
-      path: '/following'
-      fullPath: '/following'
-      preLoaderRoute: typeof AuthenticatedFollowingRouteImport
+    '/_authenticated/copy-trade': {
+      id: '/_authenticated/copy-trade'
+      path: '/copy-trade'
+      fullPath: '/copy-trade'
+      preLoaderRoute: typeof AuthenticatedCopyTradeRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/home': {
@@ -1286,13 +1214,6 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/t/$handle': {
-      id: '/t/$handle'
-      path: '/t/$handle'
-      fullPath: '/t/$handle'
-      preLoaderRoute: typeof THandleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools_/compound-growth': {
@@ -1379,13 +1300,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminContactsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/copy-trading': {
-      id: '/_authenticated/admin/copy-trading'
-      path: '/copy-trading'
-      fullPath: '/admin/copy-trading'
-      preLoaderRoute: typeof AuthenticatedAdminCopyTradingRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
     '/_authenticated/admin/crm': {
       id: '/_authenticated/admin/crm'
       path: '/crm'
@@ -1456,13 +1370,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPlansRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/profiles': {
-      id: '/_authenticated/admin/profiles'
-      path: '/profiles'
-      fullPath: '/admin/profiles'
-      preLoaderRoute: typeof AuthenticatedAdminProfilesRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
     '/_authenticated/admin/referrals': {
       id: '/_authenticated/admin/referrals'
       path: '/referrals'
@@ -1531,13 +1438,6 @@ declare module '@tanstack/react-router' {
       path: '/api/webhooks/stripe'
       fullPath: '/api/webhooks/stripe'
       preLoaderRoute: typeof ApiWebhooksStripeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/t/share-image/$handle': {
-      id: '/t/share-image/$handle'
-      path: '/t/share-image/$handle'
-      fullPath: '/t/share-image/$handle'
-      preLoaderRoute: typeof TShareImageHandleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools_/convert_/$pair': {
@@ -1688,7 +1588,6 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAnnouncementsRoute: typeof AuthenticatedAdminAnnouncementsRoute
   AuthenticatedAdminAutomationsRoute: typeof AuthenticatedAdminAutomationsRoute
   AuthenticatedAdminContactsRoute: typeof AuthenticatedAdminContactsRoute
-  AuthenticatedAdminCopyTradingRoute: typeof AuthenticatedAdminCopyTradingRoute
   AuthenticatedAdminCrmRoute: typeof AuthenticatedAdminCrmRoute
   AuthenticatedAdminDashboardRoute: typeof AuthenticatedAdminDashboardRoute
   AuthenticatedAdminDevOutboxRoute: typeof AuthenticatedAdminDevOutboxRoute
@@ -1699,7 +1598,6 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminNotificationsRoute: typeof AuthenticatedAdminNotificationsRoute
   AuthenticatedAdminPagesRoute: typeof AuthenticatedAdminPagesRoute
   AuthenticatedAdminPlansRoute: typeof AuthenticatedAdminPlansRoute
-  AuthenticatedAdminProfilesRoute: typeof AuthenticatedAdminProfilesRoute
   AuthenticatedAdminReferralsRoute: typeof AuthenticatedAdminReferralsRoute
   AuthenticatedAdminSegmentsRoute: typeof AuthenticatedAdminSegmentsRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRouteWithChildren
@@ -1723,7 +1621,6 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAnnouncementsRoute: AuthenticatedAdminAnnouncementsRoute,
   AuthenticatedAdminAutomationsRoute: AuthenticatedAdminAutomationsRoute,
   AuthenticatedAdminContactsRoute: AuthenticatedAdminContactsRoute,
-  AuthenticatedAdminCopyTradingRoute: AuthenticatedAdminCopyTradingRoute,
   AuthenticatedAdminCrmRoute: AuthenticatedAdminCrmRoute,
   AuthenticatedAdminDashboardRoute: AuthenticatedAdminDashboardRoute,
   AuthenticatedAdminDevOutboxRoute: AuthenticatedAdminDevOutboxRoute,
@@ -1734,7 +1631,6 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminNotificationsRoute: AuthenticatedAdminNotificationsRoute,
   AuthenticatedAdminPagesRoute: AuthenticatedAdminPagesRoute,
   AuthenticatedAdminPlansRoute: AuthenticatedAdminPlansRoute,
-  AuthenticatedAdminProfilesRoute: AuthenticatedAdminProfilesRoute,
   AuthenticatedAdminReferralsRoute: AuthenticatedAdminReferralsRoute,
   AuthenticatedAdminSegmentsRoute: AuthenticatedAdminSegmentsRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRouteWithChildren,
@@ -1764,7 +1660,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedBotsRoute: typeof AuthenticatedBotsRoute
   AuthenticatedChangelogRoute: typeof AuthenticatedChangelogRoute
-  AuthenticatedFollowingRoute: typeof AuthenticatedFollowingRoute
+  AuthenticatedCopyTradeRoute: typeof AuthenticatedCopyTradeRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedTradeRoute: typeof AuthenticatedTradeRoute
   AuthenticatedWorkspacesRoute: typeof AuthenticatedWorkspacesRoute
@@ -1776,7 +1672,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedBotsRoute: AuthenticatedBotsRoute,
   AuthenticatedChangelogRoute: AuthenticatedChangelogRoute,
-  AuthenticatedFollowingRoute: AuthenticatedFollowingRoute,
+  AuthenticatedCopyTradeRoute: AuthenticatedCopyTradeRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedTradeRoute: AuthenticatedTradeRoute,
   AuthenticatedWorkspacesRoute: AuthenticatedWorkspacesRoute,
@@ -1806,11 +1702,9 @@ const rootRouteChildren: RootRouteChildren = {
   SignInLinkRoute: SignInLinkRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ToolsRoute: ToolsRoute,
-  TradersRoute: TradersRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   ApiHealthRoute: ApiHealthRoute,
-  THandleRoute: THandleRoute,
   ToolsCompoundGrowthRoute: ToolsCompoundGrowthRoute,
   ToolsConvertRoute: ToolsConvertRoute,
   ToolsFeeComparisonRoute: ToolsFeeComparisonRoute,
@@ -1819,7 +1713,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
   ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
-  TShareImageHandleRoute: TShareImageHandleRoute,
   ToolsConvertPairRoute: ToolsConvertPairRoute,
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
   ApiV1MediaResizedRoute: ApiV1MediaResizedRoute,

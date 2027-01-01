@@ -638,6 +638,26 @@ describe("rounding a size to the market's step", () => {
     expect(floorSize(1.999, 3)).toBe(1.999)
   })
 
+  it("keeps the last step of a size that is whole steps already", () => {
+    // 1.15 * 100 is 114.99999999999999, and 1.14 left a piece too small to sell.
+    expect(floorSize(1.15, 2)).toBe(1.15)
+    expect(floorSize(0.29, 2)).toBe(0.29)
+    expect(floorSize(51.91 - 25.96, 2)).toBe(25.95)
+    const lost: number[] = []
+    for (const decimals of [1, 2, 3, 4, 5]) {
+      for (const from of [1, 1_000_000_000]) {
+        for (let step = from; step < from + 5_000; step += 1) {
+          const sz = Number((step / 10 ** decimals).toFixed(decimals))
+          if (floorSize(sz, decimals) !== sz) lost.push(sz)
+        }
+      }
+    }
+    expect(lost).toEqual([])
+    // A size that really is short of the step still goes down.
+    expect(floorSize(1.1499999, 2)).toBe(1.14)
+    expect(floorSize(0.00999, 2)).toBe(0)
+  })
+
   it("treats a market with no stated step as whole coins", () => {
     // Not "any precision". A null step is the exchange not saying, and buying
     // 1.9 of something that only trades in whole units is an order it would

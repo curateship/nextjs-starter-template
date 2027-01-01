@@ -3,6 +3,7 @@ import { getRouteApi } from "@tanstack/react-router"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
 import type { DashboardBootstrap } from "@/lib/api/trade/dashboard"
+import { CopiesBlock } from "@/components/copy-trade/copies-block"
 import { WalletMenu } from "@/components/trade/wallet-menu"
 import {
   allowed,
@@ -191,6 +192,8 @@ const OVERVIEW_PANEL_IDS: readonly string[] = ["blocks", "chart"]
 const WORKSPACE_PANEL_IDS: readonly string[] = ["blocks", "chart", "details"]
 const NO_SLOTS: readonly HTMLElement[] = []
 const NO_HIDDEN_BLOCKS: ReadonlySet<string> = new Set()
+/** A page keeps its Copies block when its writer stops being an admin. It only stops showing. */
+const MEMBER_HIDDEN_BLOCKS: ReadonlySet<string> = new Set(["copies"])
 
 /** The middle panel's tabs, in the order they sit. */
 const MIDDLE_TABS: readonly ActivityTab[] = [
@@ -365,6 +368,7 @@ export function TradeWorkspace({
   // layout it is going to keep instead of painting the phone version and
   // rebuilding itself a beat later.
   const { user } = authenticatedRoute.useLoaderData()
+  const isAdmin = user.role === "admin"
   const desktop = useWideScreen()
   // Under 1280px the chart fills the screen and the bar along the bottom
   // slides a panel up over it: Left panel, Positions, Browse and Right
@@ -1004,6 +1008,11 @@ export function TradeWorkspace({
     }
   }, [])
 
+  const hiddenBlocks = React.useMemo(() => {
+    const empty = hideEmptyBlocks ? emptyBlocks : NO_HIDDEN_BLOCKS
+    return isAdmin ? empty : new Set([...empty, ...MEMBER_HIDDEN_BLOCKS])
+  }, [emptyBlocks, hideEmptyBlocks, isAdmin])
+
   // Grids and DCA ladders are two blocks, fed the same read.
   const smartOrderPanel = (kind: SmartOrdersPanelKind) => (
     <SmartOrdersPanel
@@ -1081,7 +1090,8 @@ export function TradeWorkspace({
     ),
     protocols: protocolsBlock({ onPicked: closeNarrowPanel }),
     protocolsMenu,
-    hidden: hideEmptyBlocks ? emptyBlocks : NO_HIDDEN_BLOCKS,
+    copies: isAdmin ? <CopiesBlock /> : null,
+    hidden: hiddenBlocks,
     folders: (
       <MarketFoldersMenu
         panelRows={panelRows}
@@ -1167,7 +1177,7 @@ export function TradeWorkspace({
         {/* A side panel's body, so the first block follows Settings ->
             Styling -> Panel cards -> Opacity, as on the shell's dashboards. */}
         <div data-side-panel-body="" className={cn(PANEL_GUTTER, "pt-0")}>
-          <TradePageBody page={page} />
+          <TradePageBody page={page} admin={isAdmin} />
         </div>
       </ScrollArea>
     </WorkspacePanel>

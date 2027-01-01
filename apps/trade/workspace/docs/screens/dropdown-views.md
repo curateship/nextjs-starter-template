@@ -42,9 +42,9 @@ card").
 - Deleting something for good, and the other "are you sure?" questions, as the
   UI standard says. Two were moved into their dropdowns because Tyler picked
   them on 30 Dec 2026: emptying a wallet (`../wallets/flatten-wallet.md`) and
-  stopping a copy (`../social/copy-a-trader.md`).
-- A trading rule, the Public profile settings and the first copy of a trader.
-- Switching real-money copying on in Admin, Copy trading.
+  stopping a copy (`../copy-trade/copying.md`).
+- A trading rule.
+- Switching real-money copying on in Settings, Copy trade.
 
 ## Code
 

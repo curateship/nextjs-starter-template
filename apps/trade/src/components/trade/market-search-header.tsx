@@ -16,6 +16,7 @@ import { searchAllMarkets } from "@/lib/api/trade/market-search"
 import type { AppHeaderActionProps } from "@/lib/app-options"
 import {
   LEAST_SEARCH_LETTERS,
+  walletSearchHit,
   type MarketSearchAnswer,
 } from "@/lib/trade/market-search"
 import { typingTarget } from "@/lib/trade/typing-target"
@@ -44,9 +45,10 @@ const nothingYet: SearchState = {
  *
  * The request waits 250ms after the last keystroke, and only the newest reply
  * is kept: typing "sol" costs one search rather than three, and a slow answer
- * for "so" can never overwrite the list for "sol".
+ * for "so" can never overwrite the list for "sol". `markets` is off for a
+ * wallet's address, which no exchange lists.
  */
-function useMarketSearch(typed: string) {
+function useMarketSearch(typed: string, markets: boolean) {
   const asked = typed.trim()
   const [state, setState] = React.useState<SearchState>(nothingYet)
   const newest = React.useRef(0)
@@ -68,10 +70,10 @@ function useMarketSearch(typed: string) {
     // Too few letters to search for. The results already in hand belong to
     // longer words, and `stale` below is what keeps them off the screen —
     // clearing them here would be a second render for nothing.
-    if (asked.length < LEAST_SEARCH_LETTERS) return
+    if (!markets || asked.length < LEAST_SEARCH_LETTERS) return
     const timer = window.setTimeout(() => void run(asked), SETTLE_MS)
     return () => window.clearTimeout(timer)
-  }, [asked, run])
+  }, [asked, markets, run])
 
   return {
     ...state,
@@ -82,7 +84,7 @@ function useMarketSearch(typed: string) {
   }
 }
 
-function MarketSearchHeaderContent() {
+function MarketSearchHeaderContent({ role }: { role: string }) {
   // Below `lg`, phones included, this is a magnifier in the header row that
   // opens the results with a field of their own on top.
   const [typed, setTyped] = React.useState("")
@@ -98,7 +100,8 @@ function MarketSearchHeaderContent() {
   const panelFieldRef = React.useRef<HTMLInputElement>(null)
   const boxRef = React.useRef<HTMLDivElement>(null)
   const listId = React.useId()
-  const { answer, busy, failed, stale, retry } = useMarketSearch(typed)
+  const wallet = walletSearchHit(typed, role)
+  const { answer, busy, failed, stale, retry } = useMarketSearch(typed, wallet === null)
   const hits = answer?.hits ?? []
   const asked = typed.trim()
   const highlighted = chosen.inList === answer ? chosen.index : 0
@@ -160,12 +163,17 @@ function MarketSearchHeaderContent() {
       return
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (hits.length === 0) return
+      if (wallet || hits.length === 0) return
       event.preventDefault()
       const next = highlighted + (event.key === "ArrowDown" ? 1 : -1)
       setHighlighted(
         next < 0 ? hits.length - 1 : next >= hits.length ? 0 : next
       )
+      return
+    }
+    if (event.key === "Enter" && wallet) {
+      event.preventDefault()
+      openMarket(wallet.href)
       return
     }
     if (event.key === "Enter") {
@@ -196,6 +204,27 @@ function MarketSearchHeaderContent() {
         <p className="p-4 text-sm text-muted-foreground">
           Type at least {LEAST_SEARCH_LETTERS} letters of a ticker.
         </p>
+      )
+    }
+    if (wallet) {
+      return (
+        <ul id={listId} role="listbox" aria-label="Wallet found" className="p-1">
+          <li role="presentation">
+            <a
+              role="option"
+              aria-selected
+              href={wallet.href}
+              className="flex items-center gap-3 rounded-md bg-accent px-3 py-2 text-sm font-semibold"
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return setOpen(false)
+                event.preventDefault()
+                openMarket(wallet.href)
+              }}
+            >
+              <span className="truncate">{wallet.label}</span>
+            </a>
+          </li>
+        </ul>
       )
     }
     if (failed) {
@@ -283,9 +312,11 @@ function MarketSearchHeaderContent() {
   // beats both a silent list that does not match the field and a panel that
   // blanks on every keystroke.
   const searching =
+    wallet === null &&
     asked.length >= LEAST_SEARCH_LETTERS && (busy || stale) && !failed
 
   const footnote =
+    wallet === null &&
     answer && (answer.more > 0 || answer.unavailable.length > 0)
       ? [
           answer.more > 0
@@ -395,6 +426,6 @@ function MarketSearchHeaderContent() {
   )
 }
 
-export default function MarketSearchHeader(_props: AppHeaderActionProps) {
-  return <MarketSearchHeaderContent />
+export default function MarketSearchHeader({ role }: AppHeaderActionProps) {
+  return <MarketSearchHeaderContent role={role} />
 }

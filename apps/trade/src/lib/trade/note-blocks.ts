@@ -41,6 +41,7 @@ export const NOTE_BLOCK_TYPES = [
   "noteDcaTrades",
   "noteScanner",
   "noteFolders",
+  "noteCopies",
   // The fixed Protocols block, which picks what the middle shows (8 Nov 2026).
   "noteProtocols",
 ] as const
@@ -162,6 +163,7 @@ const BLOCK_CLEANERS: Record<NoteBlockType, (attrs: Record<string, unknown>) => 
   noteDcaTrades: () => ({}),
   noteScanner: () => ({}),
   noteFolders: () => ({}),
+  noteCopies: () => ({}),
   noteProtocols: () => ({}),
 }
 

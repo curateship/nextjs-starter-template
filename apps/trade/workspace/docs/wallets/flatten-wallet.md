@@ -57,7 +57,7 @@ stops the other three. What did not start is named and its row stays on screen.
 **The question opens inside the wallet dropdown, under a back arrow, not in a
 confirm window.** Tyler picked this on 30 Dec 2026. It is one of two exceptions
 to the UI standard's rule that a destructive action asks in the shared confirm
-window. The other is in `../social/copy-a-trader.md`.
+window. The other is in `../copy-trade/copying.md`.
 
 What the window guarded still holds:
 

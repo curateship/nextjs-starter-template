@@ -5,7 +5,7 @@ import {
   windowStart,
   type PublicFigures,
   type RecordFillMoney,
-} from "@/lib/trade/public-profile/figures"
+} from "@/lib/free-tools/wallet-figures"
 import { moneyForWalletFill } from "@/lib/trade/wallets"
 
 /**
@@ -90,8 +90,6 @@ export type WalletCheckReport = {
   worstTrade: WorstTrade | null
   /** Positions open right now on Hyperliquid's main perps market. */
   openPositions: number
-  /** The handle of the public Trade profile this wallet belongs to, or null. */
-  profileHandle: string | null
   /** When the server asked the exchange. A kept copy carries the first time. */
   readAt: number
 }
@@ -123,8 +121,6 @@ export type WalletCheckRead = {
   /** The exchange gave all it will for one question, so older fills exist. */
   capped: boolean
   openPositions: number
-  /** The public Trade profile this wallet belongs to, or null. */
-  profileHandle: string | null
   /** Whether the exchange states what each individual sale made. */
   profitPerSale: boolean
   now: number
@@ -136,9 +132,7 @@ export type WalletCheckRead = {
  * **The same counting as the month grid.** A fill's money is the exchange's own
  * `closedPnl` less the fee it charged (`moneyForWalletFill`), trades are the
  * Journal's flat-to-flat trades (`buildLiveTrades`), and the windows are
- * `publicFigures`, the function a public trader profile already uses. A
- * wallet that is on a Trade profile therefore shows the same numbers in both
- * places.
+ * `publicFigures`.
  *
  * The one thing this cannot match is a grid's own pricing. A member's grid
  * sale is priced from the grid that made it, which only that member's account
@@ -199,7 +193,6 @@ export function buildWalletReport(read: WalletCheckRead): WalletCheckReport {
     ),
     worstTrade: worstTradeOf(trades),
     openPositions: read.openPositions,
-    profileHandle: read.profileHandle,
     readAt: read.now,
   }
 }

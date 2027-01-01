@@ -63,7 +63,6 @@ import {
   tradeWallets,
 } from "@/server/trade/schema"
 import { recordEngineError } from "@/server/trade/engine-errors"
-import { copyBuilderFee } from "@/server/trade/copy-ledger"
 
 /**
  * Real orders, app side. The protocol adapter signs; this file owns
@@ -354,11 +353,6 @@ export async function placeLiveOrder(
     /** An id the exchange can use to recover this exact order after a lost reply. */
     clientOrderId?: string | null
     /**
-     * A copy of another trader sent this, so it carries Trade's fee where the
-     * exchange has one. Never set for an order somebody placed by hand.
-     */
-    copied?: boolean
-    /**
      * The price this order was FIRST placed at, kept by its order id for
      * slippage (`order-aims.ts`). Required, with no default, so a re-place
      * can never quietly record its own price: a chase passes the price of
@@ -531,7 +525,6 @@ export async function placeLiveOrder(
       slPx: input.slPx,
       slippage: slippageFraction(quickPrefs?.slippagePct),
       clientOrderId: input.clientOrderId,
-      builder: input.copied ? await copyBuilderFee() : null,
     })
     dropEngineExchangeReads(row)
     console.log(

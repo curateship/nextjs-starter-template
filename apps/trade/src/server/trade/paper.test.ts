@@ -22,6 +22,7 @@ import {
   updatePaperOrder,
 } from "@/server/trade/paper"
 import {
+  tradeCopyFills,
   tradePaperJournal,
   tradePaperOrders,
   tradePaperPositions,
@@ -436,6 +437,35 @@ describe("settling against the price right now", () => {
       expect(exit?.closedPnl).toBeCloseTo(-5, 10)
     }
   )
+
+  it("says who a trade was copied from, and nothing on one placed by hand", async () => {
+    await openLong()
+    const [bought] = await journal()
+    const trader = `0x${"a".repeat(40)}`
+    await database.insert(tradeCopyFills).values({
+      copierUserId: userId,
+      walletId: wallet.id,
+      fillId: bought.id,
+      copyId: "copy",
+      traderAddress: trader,
+      protocol: "hyperliquid",
+      real: false,
+      marketKey: BTC,
+      side: "buy",
+      notionalUsd: 100,
+      closedPnl: 0,
+      exchangeFee: 0,
+      feeUsd: 0,
+      traderShareUsd: 0,
+      at: Date.now(),
+    })
+    await closePaperPosition(userId, wallet, BTC)
+    await openLong()
+    await closePaperPosition(userId, wallet, BTC)
+
+    const { trades } = await loadPaperPortfolio(userId, [wallet])
+    expect(trades.map((trade) => trade.copiedAddress).sort()).toEqual([trader, undefined])
+  })
 
   it("takes a profit at the target price even when price has run past it", async () => {
     await openLong()

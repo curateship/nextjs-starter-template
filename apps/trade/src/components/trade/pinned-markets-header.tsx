@@ -21,7 +21,6 @@ import { usePinnedMarkets } from "@/lib/trade/use-pinned-markets"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
 import { useHidePnlSync } from "@/lib/trade/use-hide-pnl-sync"
-import { PublicProfileDialogHost } from "@/components/social/public-profile-setting"
 
 export default function PinnedMarketsHeader({
   fallback,
@@ -81,9 +80,6 @@ export default function PinnedMarketsHeader({
   */
   return (
     <>
-      {/* The settings cog's Public profile window, drawn here because the
-          cog's panel closes as the window opens. See the component. */}
-      <PublicProfileDialogHost />
       {fallback}
       {pins.length && !phone ? (
         <PinnedMarketChips className="mr-2 ml-auto max-w-full min-w-0" />

@@ -13,6 +13,16 @@ export const botsPanelKey = {
 } as const
 
 /**
+ * The Copy trade dashboard's, kept the same way: the page | the list or an
+ * open record | the record on the right. Overview has two panels of its own.
+ */
+export const copyTradePanelKey = {
+  dashboard: "trade-copy-trade-horizontal-1",
+  twoPanels: "trade-copy-trade-two-panels-horizontal-1",
+  place: "trade-copy-trade-place",
+} as const
+
+/**
  * The Trade dashboard's left page | the middle | the trade details, kept in
  * this browser under `sidePanelWidthsKey`, with the left and right widths
  * from Settings → Styling → Side panels on the end (Overview has no right

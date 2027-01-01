@@ -60,6 +60,13 @@ The daily-volume cutoff in Settings does not apply here. That cutoff keeps a
 browsing list readable. Somebody typing a ticker has already named the market
 they want, and hiding it would read as the exchange not listing it.
 
+## A pasted wallet address
+
+A Hyperliquid address, 0x and 40 letters and numbers, is a wallet and not a
+market. The panel then shows one row and asks no exchange anything. An admin
+gets "Open 0x85ec…2052 in Copy trade". Anybody else gets "Check this wallet",
+which opens the wallet checker with the address filled in.
+
 ## When an exchange will not answer
 
 The rows from the exchanges that did answer are shown, and the bottom of the

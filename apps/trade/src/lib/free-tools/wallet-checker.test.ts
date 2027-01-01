@@ -10,7 +10,7 @@ import {
 import type { WalletOrderFill } from "@/lib/protocols/contracts"
 import { bucketDays } from "@/lib/trade/pnl/day-buckets"
 import { dayStart } from "@/lib/trade/pnl/periods"
-import { publicFigures, windowStart } from "@/lib/trade/public-profile/figures"
+import { publicFigures, windowStart } from "@/lib/free-tools/wallet-figures"
 
 const ADDRESS = "0x3f0000000000000000000000000000000000ea91"
 // Noon in Toronto on 24 Sep 2026.
@@ -93,7 +93,6 @@ function read(over: Partial<WalletCheckRead> = {}): WalletCheckRead {
     fills: [],
     capped: false,
     openPositions: 0,
-    profileHandle: null,
     profitPerSale: true,
     now: NOW,
     ...over,
@@ -197,12 +196,11 @@ describe("history the exchange cut short", () => {
 })
 
 describe("what the report carries through", () => {
-  it("keeps the open positions, the profile handle and the read time", () => {
+  it("keeps the open positions and the read time", () => {
     const report = buildWalletReport(
-      read({ openPositions: 2, profileHandle: "sam" })
+      read({ openPositions: 2 })
     )
     expect(report.openPositions).toBe(2)
-    expect(report.profileHandle).toBe("sam")
     expect(report.readAt).toBe(NOW)
     expect(report.address).toBe(ADDRESS)
   })

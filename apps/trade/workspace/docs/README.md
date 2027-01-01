@@ -122,21 +122,24 @@ screen: anything not written there has not been agreed yet.
 - `browser-tab-titles.md` — how each Trade screen names its browser tab, and
   how chart tabs include their market and exchange.
 
-## social/ — what other people see
+## copy-trade/ — the Copy trade dashboard
 
-- `public-profiles.md` — the public trader page at `/t/<handle>` and the
-  `/traders` leaderboard: every real wallet counts and none can leave, the
-  permanent record binning and deleting cannot touch, the ownership check
-  and what "checked by Trade" means, how far back each exchange goes, the
-  figures and the leaderboard minimums.
+- `dashboard.md` — `/copy-trade`, for admins: Tyler's rules in his words,
+  Overview, Traders and Copying, one trader's panel and chart, and the ways in
+  from the header search, the left menu and the Trade dashboard.
+- `the-list-of-traders.md` — which Hyperliquid wallets are read and ranked, what
+  counts as a trade, TWAP orders, the warning signs, and what reading costs.
+- `copying.md` — copying a Hyperliquid address: how a trade is heard, what a
+  copy does about it, every skip and pause, stopping, the settings, what was
+  measured, and what is left of public profiles and member copying, which were
+  removed on 31 Dec 2026.
+
+## Social, removed
+
 - Social, the screens for following X creators (`/social`, `/social/manage`
   and `/social/<handle>`), was removed on 9 Nov 2026 along with its four docs.
   Migration 0240 deleted its saved creators and posts, and the P&L page's
   saved AI scores, in the release after the code went.
-- `copy-a-trader.md` — following and copying a trader: who can be copied, how
-  a trade is heard and copied, every skip and pause rule, the 0.1% fee and the
-  trader's half, the fee on each exchange with its source, the fee record and
-  how traders are paid.
 
 ## free-tools/ — the free public tools
 

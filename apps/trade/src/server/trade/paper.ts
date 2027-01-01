@@ -10,6 +10,7 @@ import {
   type ProtocolId,
   type WalletAccountFigures,
 } from "@/lib/protocols/contracts"
+import { floorSize } from "@/lib/trade/dca"
 import {
   capReduceOnly,
   defaultPaperCosts,
@@ -989,6 +990,7 @@ export async function loadPaperPortfolio(
     await stampGridFills(userId, paperIds, fills.map(toTradeFill))
   )
   const trades = buildLiveTrades(tradeFills, NO_TRIGGERS)
+  await stampCopiedTrades(userId, paperIds, trades)
   return {
     positions: positions.sort((a, b) => a.marketKey.localeCompare(b.marketKey)),
     orders: orders.sort((a, b) => a.createdAt - b.createdAt),
@@ -1064,13 +1066,6 @@ async function markOf(wallet: TradeWallet, marketKey: string): Promise<number> {
   return mark
 }
 
-/** Sizes go only as fine as the market allows, and never round up into more risk. */
-function roundSize(sz: number, sizeDecimals: number | null): number {
-  if (!Number.isFinite(sz) || sz <= 0) return 0
-  const factor = 10 ** Math.max(0, sizeDecimals ?? 0)
-  return Math.floor(sz * factor) / factor
-}
-
 export async function placePaperOrder(
   userId: string,
   wallet: TradeWallet,
@@ -1118,7 +1113,7 @@ export async function placePaperOrder(
     rules.sizeDecimals,
     rules.priceTick
   )
-  const sz = roundSize(input.sz, rules.sizeDecimals)
+  const sz = floorSize(input.sz, rules.sizeDecimals)
   if (!(px > 0)) throw new Error("PAPER_PRICE")
   if (!(sz > 0)) throw new Error("PAPER_SIZE")
   if (input.marketOnly && input.restingOnly) throw new Error("PAPER_ORDER_KIND")
@@ -1308,7 +1303,7 @@ export async function updatePaperOrder(
   if (!rules) throw new Error("PAPER_MARKET")
   const protocol = getProtocol(wallet.protocol)
 
-  const sz = roundSize(input.sz, rules.sizeDecimals)
+  const sz = floorSize(input.sz, rules.sizeDecimals)
   if (!(sz > 0) || order.px * sz < MIN_ORDER_VALUE_USD) {
     throw new Error("PAPER_SIZE")
   }
@@ -1437,7 +1432,7 @@ export async function setPaperBrackets(
       sz:
         target.sz === null
           ? null
-          : roundSize(target.sz, rules?.sizeDecimals ?? null),
+          : floorSize(target.sz, rules?.sizeDecimals ?? null),
       orderId: null,
     }))
     .sort((left, right) => (left.px ?? 0) - (right.px ?? 0))

@@ -48,7 +48,7 @@ import {
   PositionsTable,
   TradesTable,
 } from "@/components/trade/positions-table"
-import { useCopyNotes } from "@/components/social/use-copy-notes"
+import { useCopyNotes } from "@/components/trade/use-copy-notes"
 import type { Trading } from "@/components/trade/use-trading"
 import {
   DashboardCardHeader,

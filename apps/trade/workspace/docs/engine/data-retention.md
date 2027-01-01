@@ -3,7 +3,7 @@
 Trade keeps account settings, current trading state and trading records for as
 long as the account exists. The automatic sweep never deletes them.
 
-The 30 trading tables follow these rules:
+The trading tables follow these rules:
 
 | Tables | Rule |
 | --- | --- |
@@ -11,6 +11,12 @@ The 30 trading tables follow these rules:
 | `trade_wallets`, `trade_paper_positions`, `trade_paper_orders`, `trade_paper_state`, `trade_worker_controls`, `trade_worker_heartbeats` | Current state. Keep while the account or worker exists. |
 | `trade_live_journal`, `trade_live_fills`, `trade_live_triggers`, `trade_paper_journal`, `trade_smart_ladders`, `trade_backtest_groups`, `trade_backtests`, `trade_engine_outages`, `trade_flow_runs`, `trade_flow_run_orders`, `trade_wallet_nonces`, `trade_notice_links` | Trading and operating records. Keep while the account exists. |
 | `trade_candles`, `trade_candle_coverage`, `trade_candle_gaps`, `trade_funding_rates`, `trade_funding_coverage`, `trade_funding_gaps` | Exchange caches. Keep ten years, then remove in capped batches. |
+| `trade_trader_days` | Copy trade's record of what a trader banked each day. **Keep for good.** Hyperliquid forgets a busy wallet's old trades, so a deleted day can never be read again. |
+| `trade_trader_moves` | What followed traders opened and closed. Keep 31 days, removed once an hour by the engine. |
+| `trade_trader_listings`, `trade_trader_records`, `trade_trader_trades`, `trade_trader_heard` | Copy trade's copy of what Hyperliquid says about traders. Keep. A row is replaced when its wallet is read again. |
+| `trade_trader_marks`, `trade_trader_folders`, `trade_trader_scans`, `trade_trader_hidden`, `trade_copy_trade_pages`, `trade_copy_trade_settings` | Copy trade's settings, notes and folders. Keep. |
+| `trade_copies`, `trade_copy_fills`, `trade_copy_orders`, `trade_copy_notes` | What was copied and what it made. Keep while the account exists. |
+| `trade_public_profiles`, `trade_public_handle_holds`, `trade_public_reports`, `trade_record_wallets`, `trade_record_fills`, `trade_follows`, `trade_copy_payouts`, `trade_copy_fee_approvals` | Left from public profiles, removed 31 Dec 2026. Nothing reads them. **Ask Tyler before dropping them**: see `../copy-trade/copying.md`. |
 | `trade_candle_splits` | The stock splits the candle store folded into its rows. Keep; a split older than the rows is still the reason they read as they do. |
 
 Candles, candle coverage, candle gaps, funding rates, funding coverage and
