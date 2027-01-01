@@ -1,5 +1,9 @@
 import * as React from "react"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { announce } from "@/lib/announce"
+import { askedChange } from "@/lib/asked-change"
+import { RefusedChange } from "@/lib/bulk-change"
+import { isLostConnection } from "@/lib/lost-connection"
+import { dismissChangeError, dismissErrorToast, showChangeError, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * The shape every button that calls the server takes: clear the last failure,
@@ -17,19 +21,31 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  *
  * `run` returns true when the work succeeded, for the callers that need to
  * close a dialog only on success.
+ *
+ * Work a table's cell asks for (`asked-change.ts`) has a message that names the
+ * value and whose it is, and a screen reader hears "Saved".
  */
 export function useAsyncAction(describeError: (error: unknown) => string) {
   const [busy, setBusy] = React.useState(false)
 
   const run = React.useCallback(
     async (work: () => Promise<unknown>) => {
-      dismissErrorToast()
+      const change = askedChange()
+      if (change) dismissChangeError(change.what)
+      else dismissErrorToast()
       setBusy(true)
       try {
         await work()
+        if (change) announce("Saved")
         return true
       } catch (error) {
-        showErrorToast(describeError(error))
+        const lost = isLostConnection(error)
+        if (!change) showErrorToast(lost ? "No connection. Check it and try again." : describeError(error))
+        else if (lost) showChangeError(change.what, `No connection. ${change.what} was not changed.`, change.again)
+        else {
+          const why = error instanceof RefusedChange ? `: ${error.reason}.` : `. ${describeError(error)}`
+          showChangeError(change.what, `${change.what} was not changed${why}`)
+        }
         return false
       } finally {
         setBusy(false)

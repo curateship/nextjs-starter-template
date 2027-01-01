@@ -35,3 +35,23 @@ describe("Featured events in the address", () => {
     expect(readEventsDashboardSearch({ section: "featured", sort: "views" })).toEqual({ section: "featured" })
   })
 })
+
+describe("Needs you in the address", () => {
+  it("keeps which answers show and how it is sorted, and no other list's", () => {
+    expect(readEventsDashboardSearch({ section: "needs", status: "approved", sort: "waited", q: "jazz" })).toEqual({
+      section: "needs",
+      status: "approved",
+      sort: "waited",
+      q: "jazz",
+    })
+    expect(readEventsDashboardSearch({ section: "needs", status: "draft", sort: "views" })).toEqual({ section: "needs" })
+    expect(readEventsDashboardSearch({ section: "festivals", status: "approved" })).toEqual({ section: "festivals" })
+  })
+})
+
+describe("the tab with every event in the address", () => {
+  it("keeps it, with the section of fields it is narrowed to", () => {
+    expect(readEventsDashboardSearch({ tab: "all", filled: "good_to_know" })).toEqual({ tab: "all", filled: "good_to_know" })
+    expect(readEventsDashboardSearch({ tab: "everything", filled: 4 })).toEqual({})
+  })
+})

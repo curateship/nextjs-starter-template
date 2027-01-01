@@ -225,7 +225,7 @@ function banPictureKey(banId: string): string {
 /**
  * Copies the last step picture of the action that found the ban to a key of
  * its own (part 10). The tidy-up deletes step pictures after the days set in
- * Settings → Phones and never looks here, so the proof stays for an appeal.
+ * The ⋮ of Anti Detect, under Phones and never looks here, so the proof stays for an appeal.
  * The copy stays encrypted with the server's key, as the step picture was.
  * Returns '' when there was no picture or it could not be copied.
  */
@@ -277,7 +277,7 @@ async function brakeIfCrackdown(userId: string, app: string, db: CustomShellDb, 
       kind: "app_brake",
       targetId: app,
       message: `Two ${name} bans in a day. Every ${name} account is paused.`,
-      detail: `Every ${name} account is paused, on phones and in browsers. Their waiting jobs wait and are not failed, and the other apps keep running. Click Release ${name} in Waiting on you, on the Anti Detect dashboard's Overview, or in Settings → Phones once you have looked.`,
+      detail: `Every ${name} account is paused, on phones and in browsers. Their waiting jobs wait and are not failed, and the other apps keep running. Click Release ${name} in Waiting on you, on the Anti Detect dashboard's Overview, or in the ⋮ of Anti Detect, under Phones once you have looked.`,
       href: "/admin/anti-detect?section=overview",
     },
     db,

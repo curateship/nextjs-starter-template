@@ -623,7 +623,7 @@ never runs again.
 
 ## With the key, or without one
 
-A tally reads with the YouTube key when one is saved in Settings → YouTube
+A tally reads with the YouTube key when one is saved in the ⋮ of Projects, under YouTube,
 and today's units cover the read. Otherwise it reads without one, through
 yt-dlp: when no key is saved, when today's units would not cover it, and when
 YouTube itself says the day's allowance is used up (`UnitsShort` in
@@ -792,7 +792,7 @@ yearly because that number makes no sense").
   table, rather than missing (Tyler, 29 Nov 2026: "i dont know ... why some
   months are not shown", then "so fix it"). It sorts among the others by
   month, and at the foot of any other sort. The line above the chart says a
-  YouTube key in Settings → YouTube finds every month at once.
+  YouTube key in the ⋮ of Projects, under YouTube, finds every month at once.
   `countingMonths` in `month-finder.ts`.
 - **The finder reads a few, not all** ("a channel does not need to read all
   1600 videos. It just needs to read each month individually"). A tab lists

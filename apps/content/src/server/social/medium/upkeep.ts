@@ -17,7 +17,7 @@ import { queueDueMediumWarmUps } from "./warm-up"
  * or deletes old rows; the browser program does the reading and visiting.
  *
  * - Every five minutes: each switched-on Medium keyword is searched again
- *   once its last search is the hours set in Settings → Behaviour old, while
+ *   once its last search is the hours set in the ⋮ of Projects, under Behaviour old, while
  *   the reader is awake (part 7), and a time is picked for each warming
  *   account's daily visit (part 3).
  * - Every ten minutes: sent responses and published articles whose last

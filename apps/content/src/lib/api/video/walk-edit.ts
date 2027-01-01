@@ -10,7 +10,7 @@ export type { WalkScanState }
 /**
  * The walk editing settings (`workspace/docs/smooth-cuts.md`,
  * `workspace/docs/review-list.md`): read by the editor and the export, and
- * saved on Settings → YouTube.
+ * saved in the ⋮ of Projects, under Walk editing.
  */
 
 const loadSettingsFn = createServerFn({ method: "GET" })

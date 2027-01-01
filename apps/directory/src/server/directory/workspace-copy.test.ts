@@ -13,6 +13,7 @@ import {
   directorySettingsFor,
   saveDirectoryBrowseCategories,
   saveDirectoryNeighbourhoodCategory,
+  savePageWords,
 } from "@/server/directory/settings"
 import {
   categoriesForListing,
@@ -22,6 +23,7 @@ import {
   setListingCategories,
   updateListing,
 } from "@/server/directory/listings"
+import { directorySettings } from "@/server/directory/schema"
 import {
   customShellPageBlocks,
   customShellWrittenPages,
@@ -267,6 +269,49 @@ describe("copying CMS site content", () => {
     expect(own).toMatchObject({ name: "Restaurant", color: "red", listingCount: source.length })
     expect(own!.id).not.toBe(type.id)
     expect((await listListingTypes(sourceId, database))[0]!.listingCount).toBe(source.length)
+  })
+
+  it("carries every directory setting and the pages' words, and neither Google key", async () => {
+    const { ownerId, sourceId, sourceRows } = await seedSourceSite()
+    await database
+      .insert(directorySettings)
+      .values({ workspaceId: sourceId, createdAt: now(), updatedAt: now() })
+      .onConflictDoNothing()
+    await database
+      .update(directorySettings)
+      .set({
+        claimsEnabled: false,
+        badgesEnabled: true,
+        browseTitle: "Places in Alpha",
+        pageSize: 12,
+        featuredFirst: false,
+        timeZone: "America/Vancouver",
+        jobPayRequired: false,
+        ownerMessagesEnabled: true,
+        neighbourhoodCategoryId: sourceRows.parentId,
+        geocodingApiKeyEncrypted: "town-key",
+        mapDisplayKeyEncrypted: "map-key",
+      })
+      .where(eq(directorySettings.workspaceId, sourceId))
+    await savePageWords(sourceId, "jobs", { title: "Work in Alpha", intro: "" }, database)
+
+    const copied = await copyUserWorkspace(ownerId, sourceId, "Gamma with settings", {}, database)
+    const [own] = await database.select().from(directorySettings).where(eq(directorySettings.workspaceId, copied.id))
+    expect(own).toMatchObject({
+      claimsEnabled: false,
+      badgesEnabled: true,
+      browseTitle: "Places in Alpha",
+      pageSize: 12,
+      featuredFirst: false,
+      timeZone: "America/Vancouver",
+      jobPayRequired: false,
+      ownerMessagesEnabled: true,
+      geocodingApiKeyEncrypted: null,
+      mapDisplayKeyEncrypted: null,
+    })
+    const food = (await listCategories(copied.id, database)).find((category) => category.name === "Food")!
+    expect(own!.neighbourhoodCategoryId).toBe(food.id)
+    expect(own!.pageWords).toMatchObject({ jobs: { title: "Work in Alpha" } })
   })
 
   it("carries who may post properties and what one costs, with the copy's own Types ticked", async () => {

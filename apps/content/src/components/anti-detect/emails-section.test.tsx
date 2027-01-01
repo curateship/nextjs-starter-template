@@ -234,7 +234,7 @@ describe("the Emails section", () => {
   it("lists banned emails still holding accounts in use on Overview, and the free ones", async () => {
     const data = { profiles: { profiles: [] }, proxies: [], phones: { racks: [], phones: [] }, bans: { bans: [], sellers: [], unknown: [], brakes: [] }, projects: [], accounts: [], emails: PAGE } as unknown as AntiDetectData
     await draw(
-      <AntiDetectOverview data={data} reach={null} projectId="" layout={{ top: { columns: 1, spots: ["emails-tied-to-bans"] }, bottom: { columns: 0, spots: [] } }} onChange={() => {}} />
+      <AntiDetectOverview data={data} reach={null} projectId="" layout={{ top: { columns: 1, spots: ["emails-tied-to-bans"] }, bottom: { columns: 0, spots: [] } }} onChange={() => {}} onNewRack={() => {}} />
     )
     const words = container.textContent ?? ""
     expect(words).toContain("sam@gmail.com")

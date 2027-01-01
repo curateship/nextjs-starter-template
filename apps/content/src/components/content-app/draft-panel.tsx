@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CircleDotIcon, DownloadIcon, LanguagesIcon, Loader2Icon, MapIcon, UploadIcon } from "lucide-react"
+import { DownloadIcon, LanguagesIcon, Loader2Icon, MapIcon, UploadIcon } from "lucide-react"
 
 import { cardSeen, EditorCaption, ItemStatusCard } from "@/components/archive/archive-item-panel"
 import { CaptionsCard, copyStatus, ItemPreview, ItemTextLines, ShapeTabs, useArchiveItem } from "@/components/archive/archive-item-parts"
@@ -13,13 +13,13 @@ import type { DraftActions } from "@/components/content-app/draft-actions"
 import { CarouselDraftCards } from "@/components/content-app/draft-details/carousel-draft-cards"
 import { DraftCard, DraftPlaceProvider } from "@/components/content-app/draft-details/draft-card"
 import { CardsError, DraftFrame } from "@/components/content-app/draft-details/draft-frame"
-import { CarouselLines, MoveToLine, ThumbnailLines, VideoLines } from "@/components/content-app/draft-details/draft-lines"
+import { CarouselLines, MoveToLine, NameAndStatusLines, ThumbnailLines, VideoLines } from "@/components/content-app/draft-details/draft-lines"
 import { useReadAgainWhile, WAITING_RECHECK_MS, type DraftLinkedPanel, type DraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { RouteTab } from "@/components/content-app/draft-details/route-tab"
-import { hasLanguages, LanguagesList, VideoDraftCards } from "@/components/content-app/draft-details/video-draft-cards"
+import { hasLanguages, hasOrigin, LanguagesList, OriginLines, otherCopies, VideoDraftCards, WentOutLines } from "@/components/content-app/draft-details/video-draft-cards"
 import { downloadThumbnail } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useShareLinkActions } from "@/components/content-app/share-link-actions"
-import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyRows } from "@/components/shared/property-rows"
 import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
@@ -34,7 +34,7 @@ import type { ArchiveCard } from "@/lib/api/archive/items"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
 import { shapeRatio } from "@/lib/content-app/card-shape"
-import { archiveCopyArriving, standingWords, type VideoDraftDetails } from "@/lib/content-app/draft-details"
+import { archiveCopyArriving, standingWords, type DraftArchiveCopy, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import { videoFrameRate } from "@/lib/video/footage-frame-rate"
@@ -122,6 +122,12 @@ function usePostingCopy(draft: ContentDraft, copy: PostingCopy | undefined, work
   }
 }
 
+/** Where it went out, as a tab of Details: each posting copy but the one whose status is already in the panel's own card. */
+function wentOutTab(wentOut: DraftArchiveCopy[], postedCopyId: string | null) {
+  const others = otherCopies(wentOut, postedCopyId ?? undefined)
+  return others.length ? { key: "went-out", name: "Went out", lines: <WentOutLines wentOut={others} /> } : null
+}
+
 /** What only a posting copy has: the caption it was exported with, and its captions per network. */
 function CopyCards({ copy }: { copy: ReturnType<typeof usePostingCopy> }) {
   if (!copy.item) return null
@@ -194,17 +200,28 @@ function VideoPanel({ projectId, draft, actions, work, onShowDraft, copy: postin
                 live={null}
                 spend={shown.spend}
                 onChanged={details.retry}
-                postedCopyId={copy.itemId ?? undefined}
                 copy={copy.item ?? undefined}
                 status={copy.status}
                 after={
-                  <RecordDetails storageId="content-draft-details">
-                    <PropertyRows>
-                      <VideoLines details={shown} />
-                      {copy.item ? <ItemTextLines item={copy.item} patch={copy.patch} /> : null}
-                      <MoveToLine projectId={projectId} busy={actions.busyId === draft.id} move={(target) => actions.move(draft, target)} />
-                    </PropertyRows>
-                  </RecordDetails>
+                  <RecordDetails
+                    storageId="content-draft-details"
+                    tabs={[
+                      {
+                        key: "general",
+                        name: "General",
+                        lines: (
+                          <PropertyRows>
+                            <NameAndStatusLines draft={draft} actions={actions} status={standing} />
+                            <VideoLines details={shown} />
+                            {copy.item ? <ItemTextLines item={copy.item} patch={copy.patch} /> : null}
+                            <MoveToLine projectId={projectId} busy={actions.busyId === draft.id} move={(target) => actions.move(draft, target)} />
+                          </PropertyRows>
+                        ),
+                      },
+                      hasOrigin(shown) ? { key: "came-from", name: "Came from", lines: <OriginLines details={shown} /> } : null,
+                      wentOutTab(shown.wentOut, copy.itemId),
+                    ]}
+                  />
                 }
               />
               {hasLanguages(shown) ? (
@@ -297,7 +314,7 @@ function CarouselPanel({ projectId, draft, actions, work, copy: posting }: Panel
   const shown = details.data?.id === draft.id ? details.data : null
   const copy = usePostingCopy(draft, posting, work)
   const error = details.error ?? copy.error
-  const standing = shown && !copy.item ? standingWords(shown.exports, shown.wentOut, false) : null
+  const standing = shown ? standingWords(shown.exports, shown.wentOut, false) : null
   return (
     <DraftFrame
       draft={draft}
@@ -311,15 +328,25 @@ function CarouselPanel({ projectId, draft, actions, work, copy: posting }: Panel
           </div>
           {shown ? (
             <>
-              <RecordDetails storageId="content-draft-details">
-                <PropertyRows>
-                  <CarouselLines details={shown} />
-                  {standing ? <PropertyFact icon={<CircleDotIcon />} label="Status" value={standing} /> : null}
-                  {copy.item ? <ItemTextLines item={copy.item} patch={copy.patch} /> : null}
-                </PropertyRows>
-              </RecordDetails>
+              <RecordDetails
+                storageId="content-draft-details"
+                tabs={[
+                  {
+                    key: "general",
+                    name: "General",
+                    lines: (
+                      <PropertyRows>
+                        <NameAndStatusLines draft={draft} actions={actions} status={standing} />
+                        <CarouselLines details={shown} />
+                        {copy.item ? <ItemTextLines item={copy.item} patch={copy.patch} /> : null}
+                      </PropertyRows>
+                    ),
+                  },
+                  wentOutTab(shown.wentOut, copy.itemId),
+                ]}
+              />
               {copy.item && copy.status ? <ItemStatusCard item={copy.item} status={copy.status} /> : null}
-              <CarouselDraftCards details={shown} onChanged={details.retry} postedCopyId={copy.itemId ?? undefined} />
+              <CarouselDraftCards details={shown} onChanged={details.retry} />
               <CopyCards copy={copy} />
             </>
           ) : null}
@@ -377,6 +404,7 @@ function ThumbnailPanel({ draft, actions }: PanelProps<"thumbnail">) {
           </div>
           <RecordDetails storageId="content-draft-details">
             <PropertyRows>
+              <NameAndStatusLines draft={draft} actions={actions} />
               <ThumbnailLines draft={draft} />
             </PropertyRows>
           </RecordDetails>

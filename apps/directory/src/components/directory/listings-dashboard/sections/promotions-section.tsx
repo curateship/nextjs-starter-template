@@ -3,7 +3,9 @@ import { StoreIcon, TagIcon } from "lucide-react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { EmptyRecord } from "@/components/crm/record-frame"
+import { viewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
 import { RowThumbnail } from "@/components/directory/row-thumbnail"
+import { DealDaysCell, saveDealParts } from "@/components/directory/listings-dashboard/deal-days-cell"
 import { NewDealDropdown } from "@/components/directory/listings-dashboard/new-deal-dropdown"
 import {
   type ActionDeal,
@@ -13,13 +15,11 @@ import {
   type DealStatus,
 } from "@/components/directory/listings-dashboard/records/deal-record"
 import type { SectionProps } from "@/components/directory/listings-dashboard/section-parts"
-import { deleteBulk, publishBulk } from "@/components/directory/record-bulk"
+import { deleteBulk, publishAsks, publishBulk } from "@/components/directory/record-bulk"
 import { useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
-import { FilterChoice } from "@/components/shared/filter-choice"
-import { FilterPopover } from "@/components/shared/filter-popover"
 import type { RecordAction } from "@/components/shared/record-footer"
+import { oneName } from "@/components/shared/rename-box"
 import { StatusLabel } from "@/components/shared/status-label"
-import { ChoiceCell } from "@/components/shared/table-cells"
 import { makeRecordCache, NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { ListTabs } from "@/components/shared/three-panel/list-tabs"
 import {
@@ -35,6 +35,8 @@ import {
   changePromotions,
   copyPromotion,
   getPromotionErrorMessage,
+  loadMatchingPromotions,
+  loadPromotionFilterCounts,
   loadPromotionForEdit,
   type PromotionsPage,
   type PromotionSummary,
@@ -43,6 +45,7 @@ import {
 import { type ListingsSearch, statusIn } from "@/lib/directory/listings-dashboard-search"
 import { formatDate } from "@/lib/format/format-time"
 import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
+import { MAX_PROMOTION_TITLE } from "@/lib/promotions/deal-limits"
 import { dealAdminDaysText } from "@/lib/promotions/deal-days"
 import { dealStage } from "@/lib/promotions/deal-times"
 import {
@@ -58,7 +61,7 @@ const NOUN = { one: "deal", many: "deals" }
 const dealCache = makeRecordCache((id: string) => loadPromotionForEdit(id))
 
 /** What Clear empties. */
-const NO_FILTERS = { status: undefined, page: undefined } satisfies ListingsSearch
+const NO_FILTERS = { status: undefined, days: undefined, page: undefined } satisfies ListingsSearch
 
 /**
  * The Deals tab: the site's deals, each at one listing (Tyler, 18 Nov 2026:
@@ -77,7 +80,8 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
   const newsletters = useNewsletterPicks("deals")
   const rows = data.promotions
   const openId = search.open
-  const filterKey = [q, status].join("|")
+  const viewDays = search.days ?? "all"
+  const filterKey = [q, status, viewDays].join("|")
   const work = useRecordWork({
     describeError: getPromotionErrorMessage,
     refresh: () => {
@@ -95,6 +99,7 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
     describeError: getPromotionErrorMessage,
   })
   const { ticked } = list
+  const found = { search: search.q, status }
   const narrowed = Boolean(q.trim() || status)
   // A deal keeps its listing's title and status, and those change under Listings.
   React.useEffect(() => () => dealCache.forget(), [])
@@ -138,18 +143,21 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
       rows={rows}
       tabs={<ListTabs value="promotions" />}
       search={{ value: q, label: "Search deals by title, listing or code" }}
-      filter={
-        <FilterPopover contentClassName="w-60" count={status ? 1 : 0} onClear={() => setListSearch(NO_FILTERS)} save={null}>
-          <FilterChoice
-            id="deals-status"
-            label="Status"
-            value={status}
-            all="All statuses"
-            options={DEAL_STATUS_OPTIONS}
-            onPick={(next) => setListSearch({ status: next, page: undefined })}
-          />
-        </FilterPopover>
-      }
+      filters={{
+        filters: [
+          {
+            id: "status",
+            label: "Status",
+            all: "All statuses",
+            value: status,
+            options: DEAL_STATUS_OPTIONS,
+            onPick: (next) => setListSearch({ status: next as DealStatus | undefined, page: undefined }),
+          },
+          viewsFilter("days", viewDays === "all" ? undefined : viewDays, (days) => setListSearch({ days, page: undefined })),
+        ],
+        onClear: () => setListSearch(NO_FILTERS),
+        counts: () => loadPromotionFilterCounts(found),
+      }}
       primary={
         <NewDealDropdown
           onCreated={async (id) => {
@@ -172,28 +180,32 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
         {
           key: "status",
           label: "Status",
-          className: "hidden md:hidden @lg:table-cell",
-          cell: (deal) => (
-            <ChoiceCell
-              label={`Status of ${deal.title}`}
-              value={deal.status}
-              options={DEAL_STATUS_OPTIONS}
-              onPick={(next) => work.saves(deal.id, () => setStatus(deal.id, next))}
-            >
-              {(shown) => <DealStatusLabel deal={{ ...deal, status: shown }} now={data.now} />}
-            </ChoiceCell>
-          ),
+          width: 150,
+          change: (deal) => ({
+            label: `Status of ${deal.title}`,
+            value: deal.status,
+            options: DEAL_STATUS_OPTIONS,
+            ask: publishAsks(
+              deal.title,
+              `It goes live at once. People who follow ${deal.listingTitle} can be emailed about it up to an hour later.`
+            ),
+            onPick: (next) => work.saves(deal.id, () => setStatus(deal.id, next as DealStatus)),
+            children: (shown) => <DealStatusLabel deal={{ ...deal, status: shown as DealStatus }} now={data.now} />,
+          }),
         },
-        { key: "start", label: "Days", className: "hidden md:hidden @xl:table-cell", cell: dealAdminDaysText },
+        { key: "start", label: "Days", width: 170, cell: (deal) => <DealDaysCell deal={deal} onSave={(job) => work.saves(deal.id, job)} /> },
         {
           key: "views",
-          label: "Views",
-          className: "hidden md:hidden @3xl:table-cell",
+          label: viewsHeading(viewDays),
+          width: 110,
           cellClassName: "tabular-nums",
           cell: (deal) => deal.views.toLocaleString(),
         },
-        { key: "updated", label: "Updated", className: "hidden md:hidden @4xl:table-cell", cell: (deal) => formatDate(deal.updatedAt) },
+        { key: "updated", label: "Updated", width: 120, cell: (deal) => formatDate(deal.updatedAt) },
       ]}
+      rename={(deal) =>
+        oneName(deal.title, MAX_PROMOTION_TITLE, (title) => work.saves(deal.id, () => saveDealParts(deal.id, { title })))
+      }
       sort={sort}
       direction={direction}
       onSort={toggleSort}
@@ -201,9 +213,10 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
       bulk={{
         picks: [newsletters.pick(ticked)],
         actions: [
-          ...publishBulk(list, (next) => changePromotions(ticked, { kind: "status", status: next })),
+          ...publishBulk(list, (ids, next) => changePromotions(ids, { kind: "status", status: next }), "Each goes live at once. People who follow its listing can be emailed about it up to an hour later."),
           deleteBulk(list, "They go for good, and their pages stop existing. The listings they are at stay.", () => removePromotions(ticked)),
         ],
+        matching: () => loadMatchingPromotions(found),
       }}
       empty={
         narrowed ? (

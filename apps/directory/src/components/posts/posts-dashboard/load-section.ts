@@ -1,6 +1,6 @@
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
-import { loadCustomSectionRows, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
+import { type CustomSection, loadCustomSectionRows, loadCustomSections, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
 import { loadPostsPage, type PostsPage } from "@/lib/api/posts/posts"
 import { loadPostKinds, loadPostTemplates, loadSeriesPage, type SeriesPage } from "@/lib/api/posts/setup"
 import { readOneOf } from "@/lib/nav/list-search"
@@ -19,7 +19,7 @@ export type PostChoices = { categories: Category[]; kinds: PostKind[]; series: {
  */
 export type PostsLoaded =
   | { section: "overview" }
-  | ({ section: "posts"; page: PostsPage } & PostChoices)
+  | ({ section: "posts"; page: PostsPage; sections: CustomSection[] } & PostChoices)
   | { section: "series"; page: SeriesPage }
   | { section: "kinds"; kinds: PostKind[] }
   | { section: "templates"; templates: PostTemplate[] }
@@ -68,13 +68,14 @@ export async function loadPostsSection(search: PostsSearch): Promise<PostsLoaded
       return { section, page }
     }
     case "posts": {
-      const [page, choices] = await Promise.all([
+      const [page, choices, sections] = await Promise.all([
         loadPostsPage({
           search: search.q,
           categoryId: search.category,
           kindId: search.kind,
           seriesId: search.series,
           show: search.show,
+          filled: search.filled,
           tab: search.tab ?? "published",
           sort: readOneOf(search.sort, POST_SORT_COLUMNS),
           direction: search.direction,
@@ -83,8 +84,9 @@ export async function loadPostsSection(search: PostsSearch): Promise<PostsLoaded
           limit: search.size,
         }),
         loadChoices(),
+        loadCustomSections("post"),
       ])
-      return { section, page, ...choices }
+      return { section, page, sections, ...choices }
     }
   }
 }

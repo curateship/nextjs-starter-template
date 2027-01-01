@@ -35,6 +35,7 @@ vi.mock("@/components/social/accounts/account-record", () => ({
   ),
   accountName: (row: { handle: string }) => row.handle || "New account",
   pausedWords: (paused: string | null) => (paused ? "Paused" : null),
+  standingWords: () => "Ready",
 }))
 vi.mock("@/components/social/accounts/add-account-dialog", () => ({ AddAccountDialog: () => null }))
 vi.mock("@/components/social/accounts/help-posts", () => ({ HelpPosts: () => null, HELP_POSTS_WIDTH: "32rem" }))

@@ -8,7 +8,7 @@ import { formatAiEstimate } from "@/lib/video/ai-estimates"
  * `apps/video/src/lib/video/ai-choices.ts`, which are Video's own files.
  *
  * Gemini still watches every video for the breakdown, whoever writes.
- * Client-safe: the settings tab draws this list.
+ * Client-safe: its row in the ⋮ draws this list.
  */
 
 export const WRITERS = [

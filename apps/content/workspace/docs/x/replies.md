@@ -53,7 +53,7 @@ one reply:
   "Node.js" are words, not links.
 - **Warm-up.** Nothing before day 8, counted from when X says the account
   joined, or from when Promo first saw it signed in.
-- **Pace.** A young account, under the young days in Settings → Behaviour,
+- **Pace.** A young account, under the young days in the ⋮ of Projects, under Behaviour,
   sends at most the replies a day and an hour under X there, 100 and 10 to
   begin with. Replies, quotes, answers and posts of its own all count, and so
   do ones waiting to go. Each post of a thread counts as one, so a thread of
@@ -78,7 +78,7 @@ It never likes, reposts or follows inside the visit.
 
 - **Follow back** (part 44): an account with it switched on follows the person
   it replied to, as a job of its own afterwards. At most the follows a day in
-  Settings → Behaviour, 5 to begin with. One over the number is dropped, not
+  the ⋮ of Projects, under Behaviour, 5 to begin with. One over the number is dropped, not
   held for tomorrow, because too many follows is one of the surest ways to get
   locked.
 - **On a phone**, the X app doesn't show where a reply landed, so a search

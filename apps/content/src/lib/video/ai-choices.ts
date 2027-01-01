@@ -70,7 +70,7 @@ export const aiDefaultsSchema = z
     // The picture size the last AI shot was made at, so the next one starts
     // on it. Saved when the shot is asked for.
     videoQuality: z.enum(VIDEO_QUALITY_IDS).optional(),
-    // Which company new AI shots start on, set on Settings → AI video.
+    // Which company new AI shots start on, set in the ⋮ of Projects, under AI video.
     // Picking another in a panel is for that shot only.
     videoModel: z.enum(VIDEO_COMPANIES).optional(),
     // What a new Wan or Seedance shot starts with, set on the same tab.

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { uuid } from "@/server/auth/security"
 import { promoProfiles } from "@/server/browser/schema"
-import { addAccount, saveAccount, setAccountRunsOn } from "@/server/social/accounts"
+import { addAccount, setAccountRunsOn } from "@/server/social/accounts"
 import { listRedditAccounts } from "@/server/social/account-list"
 import { promoAccounts } from "@/server/social/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
@@ -117,7 +117,7 @@ describe("phones as records", () => {
   it("refuses another person's phone", async () => {
     const stranger = (await insertUser(db, { role: "admin" })).id
     const theirs = await createPhone(stranger, PHONE, await rackOf(stranger), db)
-    await expect(saveAccount(userId, { profileId: null, phoneId: theirs, voiceId: null }, db)).rejects.toThrow(
+    await expect(addAccount(userId, { profileId: null, phoneId: theirs, voiceId: null }, db)).rejects.toThrow(
       "That phone does not exist."
     )
     expect(await deletePhones(userId, [theirs], db)).toEqual({ done: [], skipped: [theirs] })

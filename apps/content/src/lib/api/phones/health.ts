@@ -31,8 +31,8 @@ export type { IcloudState, PhoneEventView, PhoneReading, SelfTestKindPage, SelfT
 export const getPhoneHealthErrorMessage = passReaderWritten(createErrorMessage(
   {
     "does not exist": "That is not there any more. Refresh the list.",
-    "Pick a self-test iPhone": "Pick a self-test iPhone in Settings → Phones first.",
-    "Pick a self-test phone": "Pick a self-test phone in Settings → Phones first.",
+    "Pick a self-test iPhone": "Pick a self-test iPhone first, in the ⋮ of Anti Detect, under Phones.",
+    "Pick a self-test phone": "Pick a self-test phone first, in the ⋮ of Anti Detect, under Phones.",
     "already being tried": "That app is already being tried on the test phone.",
     "is not on the Android test phone": "That app is not on the Android test phone.",
     "is not on the iPhone test phone": "That app is not on the iPhone test phone.",

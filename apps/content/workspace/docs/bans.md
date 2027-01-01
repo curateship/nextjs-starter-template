@@ -38,8 +38,8 @@ ban, and accounts in trouble slow down before they are lost. The task is
 - **An account's source** is made or bought, the seller and the price.
 - **A suspended Reddit reading counts as a ban everywhere.**
 
-"Half pace" means half of every hourly and daily limit in Settings →
-Behaviour, never under one, and half as many automatic actions a day. It
+"Half pace" means half of every hourly and daily limit in the ⋮ of Projects,
+under Behaviour, never under one, and half as many automatic actions a day. It
 never queues a post: nothing posts without a person pressing Post.
 
 On screen the word "burned" is never used. A phone reads "Banned on:
@@ -78,7 +78,7 @@ Instagram twice".
   the proxy (a Wi-Fi phone's or the profile's), the SIM's number and carrier,
   the email and its address ([Emails](account-emails.md)), and the project.
   The proxy's quality then is kept too: its grade, kind, fraud score, network
-  and failing checks, shown on the ban as "The proxy then"
+  and failing checks, shown in the ban's Details, on a tab named Proxy when there are more than two lines
   ([A proxy's quality](browser/proxy-quality.md)).
   A later move, a new proxy, a new SIM or a new email never changes what the
   ban was on.
@@ -192,8 +192,8 @@ Instagram twice".
   Instagram bans in a day. Every Instagram account is paused." Their jobs
   wait and are not failed, like a held phone's, and Post says why. Other
   apps keep running. Release is in Waiting on you, on the Anti Detect
-  dashboard's Overview, and in Settings →
-  Phones; nothing restarts by itself. The brake is its own record, never an
+  dashboard's Overview, and in the ⋮ of Anti Detect,
+  under Phones; nothing restarts by itself. The brake is its own record, never an
   account's pause, so Release never resumes an account a person paused.
 
 ## Records and dashboards (parts 12 to 18)
@@ -239,7 +239,7 @@ Instagram twice".
 ## Keeping accounts alive (parts 19 to 24)
 
 - **Instagram and TikTok warm up for 7 days,** counted from when the account
-  was added to Promo, a number in Settings → Behaviour, and the account reads
+  was added to Promo, a number in the ⋮ of Projects, under Behaviour, and the account reads
   Warming up on the Projects dashboard's Accounts until then. Post is refused with the
   day it ends. Once a day inside waking hours the phone opens the app,
   scrolls the feed for a few minutes and likes a few posts by pressing each
@@ -251,7 +251,7 @@ Instagram twice".
   shadowbanned", "Half pace until 10 Nov" after "Let it run again", or "Half
   pace: an account on the same phone was banned" for 2 days after a ban on
   its phone, proxy or SIM. While slowed, every Post check applies half of
-  the limits in Settings → Behaviour whatever the account's age, X follows
+  the limits in the ⋮ of Projects, under Behaviour, whatever the account's age, X follows
   half as many a day, LinkedIn sends half as many requests a week, the
   Instagram and TikTok warm-up likes half as many posts, and the Reddit,
   Medium, X and LinkedIn warm-up visits come every other day. A clear shadowban

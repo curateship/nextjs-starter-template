@@ -44,14 +44,15 @@ export function ApplicationsSection({ data: { page }, search, frame, onChanged }
         {
           key: "about",
           label: "Job",
-          className: "hidden md:hidden @lg:table-cell",
+          width: 140,
           cell: (row) => (
             <LinkCell to="/admin/jobs" search={jobSearch(row)}>
-              {jobText(row)}
+              {row.jobTitle}
             </LinkCell>
           ),
         },
-        { key: "when", label: "Applied", className: "hidden md:hidden @2xl:table-cell", cell: (row) => formatDate(row.createdAt) },
+        { key: "place", label: "Place", width: 140, cell: (row) => row.placeName },
+        { key: "when", label: "Applied", width: 120, cell: (row) => formatDate(row.createdAt) },
       ]}
       stages={{
         all: STAGES,
@@ -68,7 +69,7 @@ export function ApplicationsSection({ data: { page }, search, frame, onChanged }
         },
       }}
       narrowed={
-        search.job ? { words: `Only people who applied to ${page.job?.title ?? "a job that is gone"}.`, clear: { job: undefined } } : null
+        search.job ? { label: "Job", title: page.job?.title ?? "No longer there", clear: { job: undefined } } : null
       }
       remove={{
         run: removeApplications,

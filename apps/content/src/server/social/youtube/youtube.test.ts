@@ -63,8 +63,8 @@ const TARGET = { host: "127.0.0.1", port: 1, token: "t" }
 /**
  * YouTube's server side (`workspace/tasks/YouTube/01-youtube-features.md`):
  * the checks on Post, the upload tried once, the daily reading with its
- * comments, the three titles and templates, the number in Settings →
- * Behaviour, and comments answered without links. The browser and the phone
+ * comments, the three titles and templates, the number in the ⋮ of Projects,
+ * under Behaviour, and comments answered without links. The browser and the phone
  * are stand-ins; their own steps are tested in
  * `docker/browser/test_youtube.py` and `rack/test_promo_rack.py`.
  */

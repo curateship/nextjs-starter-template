@@ -1,6 +1,7 @@
 import * as React from "react"
 import {
   BellIcon,
+  CircleDotIcon,
   ClockIcon,
   FolderIcon,
   ListIcon,
@@ -142,7 +143,7 @@ export function CommentingKeywordsList({
   const q = search.q ?? ""
   const words = q.trim().toLowerCase()
   // Every heading sorts, A to Z first and again to turn round (Tyler, 1 Dec 2026: "Every table header should be sortable").
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<KeywordColumn>("content-commenting-keywords", COLUMNS, { sort: "keyword", direction: "asc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<KeywordColumn>("content-commenting-keywords", COLUMNS, { sort: "keyword", direction: "asc" }, directionFor)
   const status = (row: CommentingKeyword) => keywordStatus(row, stalled)
   const rows = sortRows(
     words ? keywords.filter((row) => `${row.title} ${row.projectName} ${row.where ?? ""}`.toLowerCase().includes(words)) : keywords,
@@ -250,7 +251,8 @@ export function CommentingKeywordsList({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("keyword", "asc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         bulk={{
           actions: [
@@ -345,6 +347,7 @@ function KeywordRecord({
           {keyword.running && stalled ? <RecordNotice>Its search waits for the browser program, which is not running.</RecordNotice> : null}
           <RecordDetails storageId="content-commenting-keyword">
             <PropertyRows>
+              <PropertyFact icon={<CircleDotIcon />} label="Status" value={<StatusLabel tone={status.tone}>{status.label}</StatusLabel>} />
               <PropertyFact icon={<FolderIcon />} label="Project" value={keyword.projectName} />
               <PropertyFact icon={<TagIcon />} label="Kind" value={keyword.kind} />
               {keyword.where ? <PropertyFact icon={<SearchIcon />} label="Where" value={keyword.where} /> : null}

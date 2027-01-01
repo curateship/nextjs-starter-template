@@ -267,6 +267,41 @@ function questionCount() {
   )`.mapWith(Number)
 }
 
+/** Which awards a list shows: this site's, narrowed by the search and the filters. */
+function awardListWhere(siteId: string, options: { search?: string; status?: AwardStatus }): SQL | undefined {
+  const search = options.search?.trim()
+  const pattern = search ? `%${search}%` : null
+  return and(
+    eq(directoryAwards.workspaceId, siteId),
+    pattern ? or(ilike(directoryAwards.title, pattern), ilike(directoryAwards.slug, pattern)) : undefined,
+    options.status ? eq(directoryAwards.status, options.status) : undefined
+  )
+}
+
+/** Every award the search and the filters find, over all the pages, for Select. */
+export async function matchingAwardIds(
+  siteId: string,
+  query: { search?: string; status?: AwardStatus },
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const rows = await database.select({ id: directoryAwards.id }).from(directoryAwards).where(awardListWhere(siteId, query))
+  return rows.map((row) => row.id)
+}
+
+/** How many awards each of Filter's choices would leave. */
+export async function awardFilterCounts(
+  siteId: string,
+  query: { search?: string },
+  database: CustomShellDb = db
+): Promise<Record<"status", Record<string, number>>> {
+  const rows = await database
+    .select({ status: directoryAwards.status, total: count() })
+    .from(directoryAwards)
+    .where(awardListWhere(siteId, { search: query.search }))
+    .groupBy(directoryAwards.status)
+  return { status: Object.fromEntries(rows.map((row) => [row.status, row.total])) }
+}
+
 export async function listAwards(
   siteId: string,
   options: {
@@ -282,15 +317,7 @@ export async function listAwards(
 ): Promise<{ awards: AwardSummary[]; total: number; today: string }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
   const offset = Math.max(options.offset ?? 0, 0)
-  const search = options.search?.trim()
-
-  const filters: (SQL | undefined)[] = [eq(directoryAwards.workspaceId, siteId)]
-  if (search) {
-    const pattern = `%${search}%`
-    filters.push(or(ilike(directoryAwards.title, pattern), ilike(directoryAwards.slug, pattern)))
-  }
-  if (options.status) filters.push(eq(directoryAwards.status, options.status))
-  const where = and(...filters)
+  const where = awardListWhere(siteId, options)
 
   const sort = AWARD_SORT_COLUMNS.includes(options.sort ?? "updated") ? (options.sort ?? "updated") : "updated"
   const column = {

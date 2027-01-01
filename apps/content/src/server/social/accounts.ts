@@ -1,6 +1,5 @@
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm"
 
-import type { AccountImportance } from "@/lib/social/importance"
 import { aNetwork, handleWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { uuid } from "@/server/auth/security"
 import { refuseEmailFor, setAccountEmail } from "@/server/account-emails/emails"
@@ -37,47 +36,8 @@ import { profileReadsInstagram } from "@/server/content-app/ig-research/readers"
  * Voices dashboard. There can be any number of accounts, one per
  * profile, listed on the Reddit accounts dashboard (`account-list.ts`) and
  * grouped into projects (`projects.ts`).
- *
- * Settings → Reddit account still edits one of them: the oldest account in
- * use. Which account a comment goes out from is picked on the Projects
- * dashboard, per comment.
+ * Which account a comment goes out from is picked per comment.
  */
-
-export type AccountView = {
-  id: string
-  handle: string
-  karma: number | null
-  /** When Reddit made the account, or null when never read. */
-  redditCreatedAt: Date | null
-  lastPostedAt: Date | null
-  /** Null when none was picked, or the one picked was deleted. */
-  profile: { id: string; name: string } | null
-  /** The phone it runs on instead, or null. Never set beside a profile. */
-  phone: { id: string; name: string } | null
-  /** The voice it drafts with. Null when none was picked, or it was deleted. */
-  voice: { id: string; name: string } | null
-  importance: AccountImportance
-}
-
-/** The oldest account in use, the one Settings → Reddit account edits, or null when there is none. */
-export async function readAccount(
-  userId: string,
-  db: CustomShellDb = defaultDb
-): Promise<AccountView | null> {
-  const account = await readAccountRow(userId, db)
-  if (!account) return null
-  return {
-    id: account.id,
-    handle: account.handle,
-    karma: account.karma,
-    redditCreatedAt: account.redditCreatedAt,
-    lastPostedAt: account.lastPostedAt,
-    profile: account.profile,
-    phone: account.phone,
-    voice: account.voiceRef,
-    importance: account.importance,
-  }
-}
 
 export type SaveAccountInput = {
   /** The browser profile the account signs in inside, or null for none. */
@@ -86,44 +46,6 @@ export type SaveAccountInput = {
   phoneId: string | null
   /** The voice it drafts with, or null to draft plainly. */
   voiceId: string | null
-}
-
-/**
- * Creates or updates the oldest account in use: which browser profile and
- * which voice. Settings → Reddit account's one form.
- */
-export async function saveAccount(
-  userId: string,
-  input: SaveAccountInput,
-  db: CustomShellDb = defaultDb
-): Promise<AccountView> {
-  const existing = await readAccount(userId, db)
-  await checkPicks(userId, input, existing?.id ?? null, db)
-
-  // Set by hand, so a move to a phone that was waiting is off.
-  const fields = { profileId: input.profileId, phoneId: input.phoneId, voiceId: input.voiceId, movingToPhoneId: null }
-
-  const id = existing?.id ?? uuid()
-  if (existing) {
-    await db
-      .update(promoAccounts)
-      .set({ ...fields, updatedAt: new Date() })
-      .where(and(eq(promoAccounts.id, existing.id), eq(promoAccounts.userId, userId)))
-  } else {
-    await db.insert(promoAccounts).values({ id, userId, platform: "reddit", ...fields })
-    await recordAccountEvent(userId, id, "added", input.phoneId ? "Added on a phone." : "Added on a browser profile.", db)
-  }
-  await notePhoneMove(
-    userId,
-    { id, handle: existing?.handle ?? "", importance: existing?.importance ?? "throwaway" },
-    existing?.phone?.id ?? null,
-    input.phoneId,
-    db
-  )
-
-  const saved = await readAccount(userId, db)
-  if (!saved) throw new Error("The account could not be read back after saving.")
-  return saved
 }
 
 /**
@@ -303,7 +225,7 @@ async function checkPicks(
     if (!phone) throw new Error("That phone does not exist.")
     if (await isTestPhone(input.phoneId, db)) {
       throw new Error(
-        `The phone ${phone.name} is the self-test phone, which carries only its test account. Pick another phone, or change the self-test phone in Settings → Phones.`
+        `The phone ${phone.name} is the self-test phone, which carries only its test account. Pick another phone, or change the self-test phone in the ⋮ of Anti Detect, under Phones.`
       )
     }
     const [taken] = await db
@@ -352,7 +274,7 @@ async function checkPicks(
     if (!profile) throw new Error("That browser profile does not exist.")
     if ((await readBehaviour(userId, db)).readerProfileId === input.profileId) {
       throw new Error(
-        `The profile ${profile.name} is the reader browser, which stays signed in to nobody. Pick another profile, or change the reader in Settings → Behaviour.`
+        `The profile ${profile.name} is the reader browser, which stays signed in to nobody. Pick another profile, or change the reader in the ⋮ of Projects, under Behaviour.`
       )
     }
     const [searcher] = await db
@@ -362,7 +284,7 @@ async function checkPicks(
       .limit(1)
     if (searcher) {
       throw new Error(
-        `The profile ${profile.name} is an X search account, which only ever reads. Pick another profile, or take it off under X in Settings → Behaviour.`
+        `The profile ${profile.name} is an X search account, which only ever reads. Pick another profile, or take it off in the ⋮ of Projects, under Behaviour, then X.`
       )
     }
     const [linkedinSearcher] = await db
@@ -372,12 +294,12 @@ async function checkPicks(
       .limit(1)
     if (linkedinSearcher) {
       throw new Error(
-        `The profile ${profile.name} is a LinkedIn search account, which only ever reads. Pick another profile, or take it off under LinkedIn in Settings → Behaviour.`
+        `The profile ${profile.name} is a LinkedIn search account, which only ever reads. Pick another profile, or take it off in the ⋮ of Projects, under Behaviour, then LinkedIn.`
       )
     }
     if (await profileReadsInstagram(input.profileId, db)) {
       throw new Error(
-        `The profile ${profile.name} is an Instagram reading account, which only ever reads. Pick another profile, or take it off under Instagram in Settings → Behaviour.`
+        `The profile ${profile.name} is an Instagram reading account, which only ever reads. Pick another profile, or take it off in the ⋮ of Projects, under Behaviour, then Instagram.`
       )
     }
 
@@ -439,41 +361,6 @@ export async function accountsByProfile(
     out.set(row.profileId, list)
   }
   return out
-}
-
-async function readAccountRow(userId: string, db: CustomShellDb) {
-  const [row] = await db
-    .select({
-      account: promoAccounts,
-      profileName: promoProfiles.name,
-      phoneName: promoPhones.name,
-      voiceName: promoVoices.name,
-    })
-    .from(promoAccounts)
-    .leftJoin(promoProfiles, eq(promoProfiles.id, promoAccounts.profileId))
-    .leftJoin(promoPhones, eq(promoPhones.id, promoAccounts.phoneId))
-    .leftJoin(promoVoices, eq(promoVoices.id, promoAccounts.voiceId))
-    .where(
-      and(
-        eq(promoAccounts.userId, userId),
-        eq(promoAccounts.platform, "reddit"),
-        isNull(promoAccounts.retiredAt)
-      )
-    )
-    .orderBy(asc(promoAccounts.createdAt), asc(promoAccounts.id))
-    .limit(1)
-  if (!row) return null
-  const { account, profileName, phoneName, voiceName } = row
-  return {
-    ...account,
-    profile:
-      account.profileId && profileName !== null
-        ? { id: account.profileId, name: profileName }
-        : null,
-    phone: account.phoneId && phoneName !== null ? { id: account.phoneId, name: phoneName } : null,
-    voiceRef:
-      account.voiceId && voiceName !== null ? { id: account.voiceId, name: voiceName } : null,
-  }
 }
 
 /** Whether a job of this kind for this profile is already waiting or running. */

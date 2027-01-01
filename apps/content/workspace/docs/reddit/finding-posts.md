@@ -25,7 +25,7 @@ One engine does the reading and the posting, rather than two.
 
 **The account never searches.** Keyword searches, subreddit watches, reading a
 post's replies and reading a subreddit's rules all run in the reader browser, a
-profile signed in to nobody, picked in Settings → Behaviour. With no reader
+profile signed in to nobody, picked in the ⋮ of Projects, under Behaviour. With no reader
 picked, Run and Read the replies are refused at once and say to pick one; they
 never fall back to the account's own browser. An account that searches the
 same words dozens of times a day looks like a bot, however good its
@@ -58,7 +58,7 @@ day. Tyler picked this on 12 Oct 2026 and set the gap: "4h is fine". The best
 post to answer is a fresh one with few replies, and a keyword pressed once in
 the morning misses everything posted after it.
 
-- **How often:** Settings → Behaviour, "Search every keyword every this many
+- **How often:** the ⋮ of Projects, under Behaviour, "Search every keyword every this many
   hours", 4 to begin with. 0 means a keyword searches only when its button is
   pressed. The field saves itself.
 - **Only while the reader is awake,** on the reader browser's own clock, and
@@ -224,7 +224,7 @@ keyword on every run. So there is a blocked list.
 - **Names are compared without case**, as Reddit compares them, so r/NoSleep
   and r/nosleep are one entry.
 
-The list is on Settings → Reddit account, under "Subreddits you never see",
+The list is in the ⋮ of Projects, under Subreddits you never see,
 where a subreddit can be typed in before it has turned up, and where each one
 says how many posts it is hiding and comes back off with Unblock.
 
@@ -424,7 +424,7 @@ shell's ticker takes a pass over them (`tidyOldFinds` in
 - **A post with any comment against it is never touched**, sent or failed. That
   record is the point of the app. Nor is a skipped post with drafts, because
   deleting the post would take its drafts with it.
-- **One number, on Settings → Reddit account**, under "Tidying up old posts":
+- **One number, in the ⋮ of Projects**, under Tidying up old posts:
   days unseen before a skipped post goes. 30 to begin with. 0 switches the
   tidy-up off entirely, and nothing is deleted or cleared. It saves itself.
 - **500 of each a pass**, oldest first, so a backlog never holds up the other

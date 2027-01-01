@@ -93,10 +93,10 @@ export function ToCheck({ blocks, changes, banned, who, withoutAi, bytes, writin
       <CheckLine key="long" title={`Too long for Gmail by ${Math.ceil(over / 1000)} KB`} line="Gmail hides the end of it behind a link. Show fewer places, or take a block out." />
     ) : null,
     who && !whoIsWriting(who) ? (
-      <CheckLine key="who" title="Nobody is named as the sender" line="Add who is writing and a mailing address in Settings → Newsletters first.">
+      <CheckLine key="who" title="Nobody is named as the sender" line="Add who is writing and a mailing address first.">
         <Button asChild variant="outline" size="sm">
-          <Link to="/admin/settings/$tab" params={{ tab: "newsletters" }}>
-            Open Settings
+          <Link to="/admin/newsletters" search={(now) => ({ ...now, setting: "who" })}>
+            Open Who is writing
           </Link>
         </Button>
       </CheckLine>

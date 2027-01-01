@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 // The inspector's file reaches the AI tools' server code through its imports;
 // only the panel is drawn here, so the router and the server are stubs.
 vi.mock("@tanstack/react-router", () => ({
+  getRouteApi: () => ({ useLoaderData: () => ({}) }),
   useMatch: () => ({ loaderData: { user: { id: "user-1" } } }),
   useNavigate: () => () => undefined,
   useRouter: () => ({ invalidate: () => undefined }),

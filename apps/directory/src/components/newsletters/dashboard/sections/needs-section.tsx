@@ -2,7 +2,7 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { ClipboardCheckIcon } from "lucide-react"
 
-import { Chip, Dot } from "@/components/crm/crm-table"
+import { Dot } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { DraftRecord } from "@/components/newsletters/dashboard/draft-record"
 import type { NewsletterLoaded, NewsletterSectionProps } from "@/components/newsletters/dashboard/load-section"
@@ -66,7 +66,7 @@ export function NeedsSection({
   const template = listed || (openId !== undefined && templateId === openId)
 
   const open = (need: NewsletterNeed) => {
-    if (need.kind === "who") return void navigate({ to: "/admin/settings/$tab", params: { tab: "newsletters" } })
+    if (need.kind === "who") return void navigate({ to: "/admin/newsletters", search: (now) => ({ ...now, setting: "who" }) })
     setClicked(need.id)
     void navigate({
       to: "/admin/newsletters",
@@ -89,11 +89,11 @@ export function NeedsSection({
       primary={<WriteDraftDropdown onStarted={(job) => void onStarted(job)} />}
       main={{
         key: "what",
-        label: "What",
+        label: "Name",
         sortable: false,
-        cell: (need) => ({ name: need.title, line: need.line, lead: <Dot className="bg-amber-500" /> }),
+        cell: (need) => ({ name: need.title || "No subject", line: need.line, lead: <Dot className="bg-amber-500" /> }),
       }}
-      columns={[{ key: "kind", label: "Kind", sortable: false, cell: (need) => <Chip muted>{KINDS[need.kind]}</Chip> }]}
+      columns={[{ key: "kind", label: "What", sortable: false, width: 150, cell: (need) => KINDS[need.kind] }]}
       sort="what"
       direction="asc"
       onSort={() => undefined}

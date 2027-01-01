@@ -396,6 +396,13 @@ type SettingsOptions = {
    * file rather than carrying the component; the reason is on the type.
    */
   tabs?: readonly AppSettingsTab[]
+  /**
+   * Where the app's own rows live now that left Settings, by the id each had:
+   * `{ youtube: "/admin/projects?settings=youtube" }`. Their old addresses,
+   * `/admin/settings/<id>`, go there, since notices and bookmarks hold them.
+   * An id the shell uses, or one that is still a tab, is refused out loud.
+   */
+  moved?: Readonly<Record<string, `/${string}`>>
 }
 
 /** What an app calls a workspace, singular and plural, in lower case. */
@@ -1349,8 +1356,24 @@ export function appSettingsTabs(
     }
     seen.add(tab.id)
   }
+  for (const id of Object.keys(options.settings?.moved ?? {})) {
+    if (seen.has(id) || shellIds.includes(id)) {
+      throw new Error(`The Settings tab "${id}" is still there, so its address can't go somewhere else.`)
+    }
+  }
 
   return tabs
+}
+
+/** Whether the app's own settings left the Settings page for its dashboards. */
+export function appSettingsMoved(options: AppOptions = appOptions): boolean {
+  return Object.keys(options.settings?.moved ?? {}).length > 0
+}
+
+/** Where a Settings row of the app's own lives now, or null when it never moved. */
+export function movedAppSettingsTab(id: string, options: AppOptions = appOptions): string | null {
+  const moved = options.settings?.moved ?? {}
+  return Object.hasOwn(moved, id) ? moved[id] : null
 }
 
 /**

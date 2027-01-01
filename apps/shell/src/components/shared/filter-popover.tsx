@@ -4,6 +4,7 @@ import type * as React from "react"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 
 /**
@@ -51,18 +52,23 @@ export function FilterPopover({
           {count ? <span className="text-muted-foreground">{count}</span> : null}
         </DashboardToolbarButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className={cn("grid w-80 gap-3 p-3", contentClassName)}>
-        {children}
-        {count || save ? (
-          <div className="grid auto-cols-fr grid-flow-col gap-2">
-            {count ? (
-              <Button type="button" variant="outline" onClick={onClear}>
-                Clear
-              </Button>
+      <PopoverContent align="end" className={cn("w-80 gap-0 p-0", contentClassName)}>
+        {/* It scrolls on a short screen. The height goes on the scrolling box itself, never its root. */}
+        <ScrollArea className="min-h-0" viewportClassName="max-h-(--radix-popover-content-available-height)">
+          <div className="grid gap-3 p-3">
+            {children}
+            {count || save ? (
+              <div className="grid auto-cols-fr grid-flow-col gap-2">
+                {count ? (
+                  <Button type="button" variant="outline" onClick={onClear}>
+                    Clear
+                  </Button>
+                ) : null}
+                {save}
+              </div>
             ) : null}
-            {save}
           </div>
-        ) : null}
+        </ScrollArea>
       </PopoverContent>
     </Popover>
   )

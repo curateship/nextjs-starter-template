@@ -114,7 +114,7 @@ export function SentList({
   const setListSearch = useListSearchNavigate()
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<SortColumn>("content-comments-sent", COLUMNS, { sort: "sent", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<SortColumn>("content-comments-sent", COLUMNS, { sort: "sent", direction: "desc" }, directionFor)
   const removals = React.useMemo(() => removalsBySubreddit(rows), [rows])
   const found = sortRows(
     rows.filter((row) => !needle || `${row.postTitle}\n${row.subreddit}\n${row.text}\n${row.account.handle}`.toLowerCase().includes(needle)),
@@ -229,7 +229,8 @@ export function SentList({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("sent", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={(row) => commentActions(row, work, guest)}
         bulk={{
           actions: [

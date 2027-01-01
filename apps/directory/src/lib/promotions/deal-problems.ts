@@ -19,6 +19,18 @@ export type DealProblems = {
   claimLimit?: string
 }
 
+/** What is wrong with its days and times alone. */
+export function dealDayProblems(fields: Pick<DealContentFields, "startDate" | "endDate" | "times">): Pick<DealProblems, "startDate" | "endDate" | "times"> {
+  const problems: DealProblems = {}
+  if (!fields.startDate) problems.startDate = "Pick the first day of the deal."
+  if (fields.startDate && fields.endDate && fields.endDate < fields.startDate) {
+    problems.endDate = "The deal ends before it starts. Pick a later end day."
+  }
+  const day = halfFilledDay(fields.times)
+  if (day) problems.times = { day, words: `${LISTING_WEEKDAY_LABELS[day]} needs both a start and an end time.` }
+  return problems
+}
+
 export function dealProblems(fields: DealContentFields): DealProblems {
   const problems: DealProblems = {}
   if (!fields.title.trim()) problems.title = "Give the deal a title."
@@ -27,12 +39,7 @@ export function dealProblems(fields: DealContentFields): DealProblems {
     const type = fields.dealType as "money_off" | "percent_off"
     problems.amount = refusal(() => readDealAmount(type, fields.amount))
   } else if (!fields.headline.trim()) problems.headline = "Type the few words a card shows in big type."
-  if (!fields.startDate) problems.startDate = "Pick the first day of the deal."
-  if (fields.startDate && fields.endDate && fields.endDate < fields.startDate) {
-    problems.endDate = "The deal ends before it starts. Pick a later end day."
-  }
-  const day = halfFilledDay(fields.times)
-  if (day) problems.times = { day, words: `${LISTING_WEEKDAY_LABELS[day]} needs both a start and an end time.` }
+  Object.assign(problems, dealDayProblems(fields))
   if (fields.takesClaims) problems.claimLimit = refusal(() => readClaimLimit(fields.claimLimit))
   return problems
 }

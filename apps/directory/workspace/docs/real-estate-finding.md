@@ -88,20 +88,20 @@ lit while an alert for exactly that view exists.
 ## The map
 
 - **Cards and Map** is a switch on the Real estate page, shown only while the
-  site's Map is on in Settings → Directory and a Map display key is saved.
+  Map in Listings' left ⋮ is on and has its key.
 - **Each marker is the property's price,** written short: $949K, $1.4M,
   $2,400. A click opens a small card that links to the property.
 - **The map draws up to 100 properties** that match the filters. Past that it
   says "Showing 100 of 240 properties on the map", and it says how many have
   no place on the map yet.
-- **No Map display key is saved locally or on live,** so the map has not been
+- **No key for the map is saved locally or on live,** so the map has not been
   opened in a browser. Its markers are covered by tests only.
 
 ## Neighbourhoods
 
 - **A property's neighbourhood is one of the site's neighbourhood
-  categories,** the children of the category picked in Settings → Directory →
-  Neighbourhoods. A site with none picked has no Neighbourhood box anywhere.
+  categories,** the children of the category picked under Neighbourhoods, in
+  Listings' left ⋮. A site with none picked has no Neighbourhood box anywhere.
 - **It fills itself in from the street address** when the map knows the area,
   and only while the property has none. A neighbourhood somebody picked is
   never changed.

@@ -89,7 +89,7 @@ starts at "Not known", because most places added open have been for years.
 
 ## Settings
 
-Settings → Directory → City tracker holds the card style for mixed lists, the
-city's name for the year page, and an introduction for each status page. The
-newsletter box's switch moved to Settings → Newsletters on 30 Dec 2026. Each answer saves by itself, so changing one never touches another
-that is still being typed.
+They are in the left ⋮ (`dashboard-settings.md`): Cards for mixed lists, City for
+the year page, Introductions for the status pages, the page's title and intro,
+and its sign-up box. An introduction that is emptied shows its starting words
+again.

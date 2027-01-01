@@ -1,13 +1,15 @@
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
-import { loadCustomSectionRows, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
+import { type CustomSection, loadCustomSectionRows, loadCustomSections, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
 import { spotsAsked } from "@/lib/api/directory/featured-spots-input"
 import { loadEventsPage, type EventsPage } from "@/lib/api/events/events"
 import { loadFeaturedEventsPage, loadSignUpsPage } from "@/lib/api/events/events-dashboard"
-import { loadFestivalsPage, type FestivalsPage } from "@/lib/api/events/festivals"
+import { loadEventSubmissionsPage, type EventSubmissionsPage } from "@/lib/api/events/submissions"
+import { type FestivalChoice, loadFestivalChoices, loadFestivalsPage, type FestivalsPage } from "@/lib/api/events/festivals"
+import { requestSortOf } from "@/lib/directory/request-sort"
 import { EVENT_SORT_COLUMNS } from "@/lib/events/event-sort"
-import { eventsSectionOf, SIGN_UP_SORT_COLUMNS, type EventsSearch } from "@/lib/events/events-dashboard-search"
-import { FESTIVAL_SORT_COLUMNS } from "@/lib/events/festivals"
+import { eventsSectionOf, SUGGESTION_STATUSES, SIGN_UP_SORT_COLUMNS, type EventsSearch } from "@/lib/events/events-dashboard-search"
+import { FESTIVAL_SORT_COLUMNS, FESTIVAL_STATUSES } from "@/lib/events/festivals"
 import { readOneOf } from "@/lib/nav/list-search"
 
 /**
@@ -17,7 +19,8 @@ import { readOneOf } from "@/lib/nav/list-search"
  */
 export type EventsLoaded =
   | { section: "overview" }
-  | { section: "events"; page: EventsPage; categories: Category[] }
+  | { section: "events"; page: EventsPage; categories: Category[]; festivals: FestivalChoice[]; sections: CustomSection[] }
+  | { section: "needs"; page: EventSubmissionsPage }
   | { section: "festivals"; page: FestivalsPage }
   | { section: "signups"; page: Awaited<ReturnType<typeof loadSignUpsPage>> }
   | { section: "featured"; page: Awaited<ReturnType<typeof loadFeaturedEventsPage>> }
@@ -39,9 +42,20 @@ export async function loadEventsSection(search: EventsSearch): Promise<EventsLoa
   if (section === "festivals") {
     const page = await loadFestivalsPage({
       search: search.q,
-      status: search.status,
+      status: readOneOf(search.status, FESTIVAL_STATUSES),
       sort: readOneOf(search.sort, FESTIVAL_SORT_COLUMNS),
       direction: search.direction,
+      page: search.page,
+      limit: search.size,
+    })
+    return { section, page }
+  }
+  if (section === "needs") {
+    const status = readOneOf(search.status, SUGGESTION_STATUSES)
+    const page = await loadEventSubmissionsPage({
+      status: status ?? "pending",
+      search: search.q,
+      ...requestSortOf(search, status !== undefined),
       page: search.page,
       limit: search.size,
     })
@@ -58,11 +72,14 @@ export async function loadEventsSection(search: EventsSearch): Promise<EventsLoa
     return { section, page }
   }
   if (section === "featured") return { section, page: await loadFeaturedEventsPage(spotsAsked(search)) }
-  const [page, categories] = await Promise.all([
+  const [page, categories, festivals, sections] = await Promise.all([
     loadEventsPage({
       search: search.q,
       tab: search.tab ?? "upcoming",
       categoryId: search.category,
+      festivalId: search.festival,
+      visibility: search.visibility,
+      filled: search.filled,
       sort: readOneOf(search.sort, EVENT_SORT_COLUMNS),
       direction: search.direction,
       days: search.days,
@@ -70,6 +87,8 @@ export async function loadEventsSection(search: EventsSearch): Promise<EventsLoa
       limit: search.size,
     }),
     loadCategories(),
+    loadFestivalChoices(),
+    loadCustomSections("event"),
   ])
-  return { section, page, categories }
+  return { section, page, categories, festivals, sections }
 }

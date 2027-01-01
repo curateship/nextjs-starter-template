@@ -394,7 +394,7 @@ export const promoProfileEvents = pgTable(
 )
 
 /**
- * Settings → Proxies, one row with id "default": the limits a proxy's grade
+ * The ⋮ of Anti Detect, under Proxies, one row with id "default": the limits a proxy's grade
  * is held to, which kinds and grades each network takes, and this month's
  * IPQualityScore lookups. The key itself is `video_settings.ipqs_key`, beside
  * the other scrambled keys.

@@ -1,15 +1,14 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { Trash2Icon } from "lucide-react"
 
-import { textLinkClassName } from "@/components/content-app/text-link"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Hint } from "@/components/social/hint"
+import { NetworkIcon } from "@/components/social/network-icon"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Label } from "@/components/ui/label"
+import { FieldLabel, InfoTip } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -81,7 +80,7 @@ const NUMBERS: Array<{ key: LinkedinBehaviourNumber; label: string; hint: string
 ]
 
 /**
- * Settings → Behaviour, under LinkedIn: the search accounts, LinkedIn's own
+ * The ⋮ of Projects, under Behaviour, under LinkedIn: the search accounts, LinkedIn's own
  * numbers and its workday hours (`workspace/tasks/LinkedIn/01-linkedin-features.md`,
  * parts 3, 7, 27 and 39).
  *
@@ -190,11 +189,12 @@ export function LinkedinBehaviourCard({
   const free = profiles.filter((profile) => !searchers.some((searcher) => searcher.profileId === profile.id))
 
   return (
-    <CollapsibleSettingsCard
+    <MenuBand
+      form
       storageId="promo-behaviour-linkedin"
+      icon={<NetworkIcon network="linkedin" />}
       title="LinkedIn"
-      description="The search accounts that read LinkedIn for every project, LinkedIn's own numbers and its workday hours."
-      contentClassName="grid gap-4"
+      tip="The search accounts that read LinkedIn for every project, LinkedIn's own numbers and its workday hours."
     >
       {error ? (
         <ErrorRow message={`LinkedIn's settings could not be read. ${error}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
@@ -231,7 +231,12 @@ export function LinkedinBehaviourCard({
             )}
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="promo-linkedin-add-searcher">Add a search account</Label>
+            <FieldLabel
+              htmlFor="promo-linkedin-add-searcher"
+              hint="LinkedIn shows almost nothing to a visitor who is not signed in, so it is read by a browser profile signed in to a spare LinkedIn account that only ever reads. It is never offered as an account that comments or posts. Profiles that hold an account, and the reader, are not offered, and one that searches X is refused. With two or more, each read goes to the one with the most views left. One LinkedIn has stopped for the day is skipped until tomorrow."
+            >
+              Add a search account
+            </FieldLabel>
             <Select
               value=""
               disabled={busy}
@@ -239,7 +244,7 @@ export function LinkedinBehaviourCard({
                 void searcherChange({ change: "add", profileId })
               }}
             >
-              <SelectTrigger id="promo-linkedin-add-searcher" className="w-full sm:w-fit sm:min-w-64">
+              <SelectTrigger id="promo-linkedin-add-searcher" className="w-full">
                 <SelectValue placeholder={free.length ? "Pick a browser profile" : "No free browser profile"} />
               </SelectTrigger>
               <SelectContent>
@@ -255,15 +260,7 @@ export function LinkedinBehaviourCard({
               </SelectContent>
             </Select>
           </div>
-          <p className="text-sm text-muted-foreground">
-            LinkedIn shows almost nothing to a visitor who is not signed in, so LinkedIn is read by a browser profile signed in to a spare LinkedIn
-            account that only ever reads. It is never offered as an account that comments or posts. Profiles that hold an account, and the reader, are not
-            offered, and one that searches X is refused. Make a new one, with a proxy of its own, on the{" "}
-            <Link to="/admin/anti-detect" search={{ section: "profiles" }} className={textLinkClassName}>
-              Anti Detect dashboard&apos;s Profiles
-            </Link>
-            , and sign it in to LinkedIn there. With two or more, each read goes to the one with the most views left. A search account LinkedIn has stopped for the day is skipped until tomorrow.
-          </p>
+          <p className="text-sm text-muted-foreground">Make a profile with a proxy of its own in Anti Detect, and sign it in to LinkedIn there.</p>
           {NUMBERS.map((number) => (
             <NumberField
               key={number.key}
@@ -273,21 +270,20 @@ export function LinkedinBehaviourCard({
               value={view.settings[number.key]}
               min={LINKEDIN_BEHAVIOUR_RANGES[number.key].min}
               max={LINKEDIN_BEHAVIOUR_RANGES[number.key].max}
-              inputClassName="w-full sm:w-32"
+              inputClassName="w-full"
               onChange={(value) => change({ [number.key]: value })}
               onCommit={() => void save(view.settings)}
             />
           ))}
-          <p className="text-sm text-muted-foreground">
-            A young LinkedIn account may send {view.settings.commentsPerDay} a day. Each search account sees up to {view.settings.viewsPerDay} posts a day,
-            and each LinkedIn account sends up to {view.settings.connectsPerWeek} connection requests a week.
-          </p>
           <div className="grid gap-1">
-            <p className="text-sm font-medium">Workday hours</p>
-            <p className="text-sm text-muted-foreground">
-              {WORKDAY_WORDS}. LinkedIn accounts comment, post, connect and read their own pages only then, in place of the waking hours above. Anything
-              clicked outside them waits for the next workday morning.
+            <p className="flex items-center gap-1.5 text-sm font-medium">
+              Workday hours
+              <InfoTip
+                about="Workday hours"
+                tip="LinkedIn accounts comment, post, connect and read their own pages only then, in place of the waking hours above. Anything clicked outside them waits for the next workday morning."
+              />
             </p>
+            <p className="text-sm text-muted-foreground">{WORKDAY_WORDS}.</p>
           </div>
         </>
       )}
@@ -306,6 +302,6 @@ export function LinkedinBehaviourCard({
             : undefined
         }
       />
-    </CollapsibleSettingsCard>
+    </MenuBand>
   )
 }

@@ -2,6 +2,7 @@ import { and, eq, lt, sql } from "drizzle-orm"
 
 import { allRules, type NetworkRule } from "@/lib/browser/proxy-rules"
 import { DEFAULT_LIMITS, type QualityLimits } from "@/lib/browser/proxy-quality"
+import { settingHref } from "@/lib/content-app/app-settings"
 import { isNetwork, type Network } from "@/lib/social/networks"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { PROXY_KINDS } from "@/lib/social/options"
@@ -12,7 +13,7 @@ import { ringBell } from "@/server/social/notices"
 import { promoProxies, promoProxySettings } from "./schema"
 
 /**
- * Settings → Proxies (`workspace/docs/browser/proxy-quality.md`): the limits
+ * The ⋮ of Anti Detect, under Proxies (`workspace/docs/browser/proxy-quality.md`): the limits
  * the grade is held to, each network's rule, and this month's IPQualityScore
  * lookups. One row, "default", made on its first save.
  */
@@ -121,7 +122,7 @@ async function ringLookupsWarning(used: number, cap: number, month: string, db: 
         targetId: month,
         message: `${NOTICE_HEADINGS.ipqs_lookups} ${used} of ${cap}`,
         detail: `${used} of this month's ${cap} IPQualityScore lookups are used. When they run out, proxies are checked against the free spam lists only until next month.`,
-        href: "/admin/settings/proxies",
+        href: settingHref("proxies"),
       },
       db,
       now

@@ -166,9 +166,9 @@ async function markAsked(kind: PhoneKind, db: CustomShellDb, now: Date): Promise
     .where(eq(promoPhoneSettings.id, "default"))
 }
 
-/** "Pick a self-test iPhone in Settings → Phones first." */
+/** "Pick a self-test iPhone first, in the ⋮ of Anti Detect, under Phones." */
 function noTestPhone(kind: PhoneKind): Error {
-  return new Error(`Pick a self-test ${kind === "iphone" ? "iPhone" : "phone"} in Settings → Phones first.`)
+  return new Error(`Pick a self-test ${kind === "iphone" ? "iPhone" : "phone"} first, in the ⋮ of Anti Detect, under Phones.`)
 }
 
 /**

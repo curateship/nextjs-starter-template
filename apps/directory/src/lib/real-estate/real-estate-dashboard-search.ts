@@ -1,3 +1,5 @@
+import { ALL_TAB, type OrAll, readFilled } from "@/lib/directory/all-tab"
+import { DASHBOARD_SETTINGS, type DashboardSetting } from "@/lib/directory/setting-names"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { SPOT_FILTERS, SPOT_SORTS, type SpotFilter, type SpotSort } from "@/lib/directory/featured-spots"
 import { VISITOR_SORT_COLUMNS, type VisitorSortColumn } from "@/lib/directory/visitor-sort"
@@ -69,12 +71,16 @@ export const REAL_ESTATE_SECTION_LABELS: Record<RealEstateSection, string> = {
 }
 
 export type RealEstateSearch = {
+  /** The row of the left ⋮ an address opens (`lib/directory/setting-names.ts`), then leaves it. */
+  setting?: DashboardSetting<"real-estate">
   section?: Exclude<RealEstateSection, "properties">
   /** The record open on the right. */
   open?: string
   q?: string
   /** Properties: Active (the default), Needs you, Ended or Draft. */
-  tab?: Exclude<RealEstateTab, "active">
+  tab?: OrAll<Exclude<RealEstateTab, "active">>
+  /** Only the records with something filled in under this section of custom fields. */
+  filled?: string
   /** Properties: one kind, picked in the Kinds block or the Filter. */
   kind?: string
   /** Properties: only those for sale, or only those for rent. */
@@ -100,7 +106,7 @@ export type RealEstateSearch = {
 export const REAL_ESTATE_PLACE_KEY = "directory-real-estate-place"
 
 /** What each row keeps between visits (`useDashboard`). */
-export const REAL_ESTATE_FILTERS = ["tab", "kind", "deal", "stage", "when", "spots", "days", "sort", "direction", "size"] as const satisfies readonly (keyof RealEstateSearch)[]
+export const REAL_ESTATE_FILTERS = ["tab", "filled", "kind", "deal", "stage", "when", "spots", "days", "sort", "direction", "size"] as const satisfies readonly (keyof RealEstateSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -110,14 +116,18 @@ const PEOPLE_STAGES: readonly string[] = [...new Set<string>([...ENQUIRY_STAGES,
 /** The address read safely: anything unknown falls back to the default. */
 export function readRealEstateDashboardSearch(search: Record<string, unknown>): RealEstateSearch {
   const out: RealEstateSearch = {}
+  const setting = readOneOf(search.setting, DASHBOARD_SETTINGS["real-estate"])
+  if (setting) out.setting = setting
   const section = readOneOf(search.section, REAL_ESTATE_SECTIONS)
   if (section && section !== "properties") out.section = section
   const { open } = readOpenSearch(search)
   if (open && ID.test(open)) out.open = open
   const q = readSearchText(search.q)
   if (q) out.q = q
-  const tab = readOneOf(search.tab, REAL_ESTATE_TABS)
+  const tab = readOneOf(search.tab, [...REAL_ESTATE_TABS, ALL_TAB])
   if (tab && tab !== "active") out.tab = tab
+  const filled = readFilled(search.filled)
+  if (filled) out.filled = filled
   if (typeof search.kind === "string" && ID.test(search.kind)) out.kind = search.kind
   const deal = readOneOf(search.deal, DEALS)
   if (deal) out.deal = deal

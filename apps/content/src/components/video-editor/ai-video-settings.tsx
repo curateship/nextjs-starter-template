@@ -1,10 +1,9 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
+import { KeyRoundIcon, Loader2Icon, VideoIcon, WalletIcon } from "lucide-react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { Button } from "@/components/ui/button"
-import { CardGroup } from "@/components/ui/card"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -64,7 +63,7 @@ function hold(next: AiVideoSettings) {
 }
 
 /**
- * Settings → AI video: the Wan and Seedance keys, which company new AI shots
+ * AI video in the ⋮ of Projects: the Wan and Seedance keys, which company new AI shots
  * start on, what a Wan or Seedance shot starts with, and this month's AI
  * shots by company (`workspace/docs/wan-and-seedance.md`). Everything saves
  * by itself.
@@ -134,7 +133,7 @@ export default function AiVideoSettingsPanel() {
 
   if (loadError) {
     return (
-      <CardGroup>
+      <>
         <ErrorRow
           message={loadError}
           onRetry={() => {
@@ -142,19 +141,19 @@ export default function AiVideoSettingsPanel() {
             setReloads((count) => count + 1)
           }}
         />
-      </CardGroup>
+      </>
     )
   }
   if (!settings) {
     return (
-      <CardGroup>
-        <LoadingRow label="Loading the AI video settings" />
-      </CardGroup>
+      <>
+        <LoadingRow label="Reading the AI video settings" />
+      </>
     )
   }
 
   return (
-    <CardGroup>
+    <>
       {(["wan", "seedance"] as const).map((company) => (
         <KeyCard
           key={company}
@@ -164,10 +163,12 @@ export default function AiVideoSettingsPanel() {
         />
       ))}
 
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="video-ai-video-starts"
+        icon={<VideoIcon />}
         title="New AI shots"
-        description="Which company a new shot in the AI clip panel or Make it move starts on, and what a Wan or Seedance shot starts with. Any shot can still be switched before it is made."
+        tip="Which company a new shot in the AI clip panel or Make it move starts on, and what a Wan or Seedance shot starts with. Any shot can still be switched before it is made."
       >
         <div className="grid gap-6">
           <div className="grid gap-2">
@@ -176,7 +177,7 @@ export default function AiVideoSettingsPanel() {
               value={settings.company}
               onValueChange={(value) => pickCompany(value as VideoCompany)}
             >
-              <SelectTrigger id="ai-video-company" className="sm:w-72">
+              <SelectTrigger id="ai-video-company" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -207,12 +208,14 @@ export default function AiVideoSettingsPanel() {
             />
           ))}
         </div>
-      </CollapsibleSettingsCard>
+      </MenuBand>
 
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="video-ai-video-spend"
+        icon={<WalletIcon />}
         title="This month"
-        description="AI shot pieces that arrived this month for the whole app, and what they cost. A shot longer than 8 seconds is several pieces. Failed pieces cost nothing."
+        tip="AI shot pieces that arrived this month for the whole app, and what they cost. A shot longer than 8 seconds is several pieces. Failed pieces cost nothing."
       >
         <ul className="grid gap-2 text-sm">
           {VIDEO_COMPANIES.map((company) => {
@@ -229,8 +232,8 @@ export default function AiVideoSettingsPanel() {
             )
           })}
         </ul>
-      </CollapsibleSettingsCard>
-    </CardGroup>
+      </MenuBand>
+    </>
   )
 }
 
@@ -330,10 +333,12 @@ function KeyCard({
   const inputId = `ai-video-${company}-key`
 
   return (
-    <CollapsibleSettingsCard
+    <MenuBand
+      form
       storageId={`video-ai-video-${company}-key`}
+      icon={<KeyRoundIcon />}
       title={name}
-      description={KEY_HELP[company]}
+      tip={KEY_HELP[company]}
     >
       <div className="grid gap-4">
         <div className="grid gap-2">
@@ -352,10 +357,9 @@ function KeyCard({
                   : `Not set. ${name} shots need one.`}
             </span>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="grid gap-2">
             <Input
               id={inputId}
-              className="sm:flex-1"
               type="password"
               autoComplete="off"
               maxLength={300}
@@ -377,7 +381,7 @@ function KeyCard({
                 if (event.key === "Enter") flushSave()
               }}
             />
-            <div className="flex shrink-0 gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -414,7 +418,7 @@ function KeyCard({
             Region
           </FieldLabel>
           <Select value={status.region} onValueChange={(value) => void changeRegion(value)}>
-            <SelectTrigger id={`ai-video-${company}-region`} className="sm:w-72">
+            <SelectTrigger id={`ai-video-${company}-region`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -439,7 +443,7 @@ function KeyCard({
         loading={running === "remove"}
         onConfirm={remove}
       />
-    </CollapsibleSettingsCard>
+    </MenuBand>
   )
 }
 
@@ -460,14 +464,14 @@ function StartFields({
   return (
     <div className="grid gap-4">
       <p className="text-sm font-medium">{model.label}</p>
-      <div className="flex flex-col gap-4 sm:flex-row">
+      <div className="grid gap-3">
         <div className="grid gap-2">
           <Label htmlFor={`${idPrefix}-size`}>Size</Label>
           <Select
             value={start.size}
             onValueChange={(value) => onChange({ ...start, size: value as VideoStart["size"] })}
           >
-            <SelectTrigger id={`${idPrefix}-size`} className="sm:w-56">
+            <SelectTrigger id={`${idPrefix}-size`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -487,7 +491,7 @@ function StartFields({
               onChange({ ...start, length: Number(value) as VideoStart["length"] })
             }
           >
-            <SelectTrigger id={`${idPrefix}-length`} className="sm:w-40">
+            <SelectTrigger id={`${idPrefix}-length`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

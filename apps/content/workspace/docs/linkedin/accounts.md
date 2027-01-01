@@ -60,8 +60,8 @@ Tyler, 22 Oct 2026: "Weekdays, 8am to 6pm", on the account's own clock, which
 is the clock its browser or phone shows. A LinkedIn account does nothing of
 its own outside them, reads included: comments, posts, connects and accepts
 wait for the next weekday morning, and the line under Post says when. This
-replaces the waking hours in Settings → Behaviour for LinkedIn. He picked
-these fixed hours over a setting, so Settings → Behaviour shows them as a
+replaces the waking hours in the ⋮ of Projects, under Behaviour, for LinkedIn. He picked
+these fixed hours over a setting, so the ⋮ of Projects, under Behaviour, shows them as a
 line, not as a field.
 
 ## Premium

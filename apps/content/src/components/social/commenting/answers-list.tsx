@@ -78,7 +78,7 @@ export function AnswersList<Box extends object>({
 }) {
   const everyProject = useEveryProject()
   const setListSearch = useListSearchNavigate()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>(name, COLUMNS, { sort: "when", direction: "desc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>(name, COLUMNS, { sort: "when", direction: "desc" }, directionFor)
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
   const found = sortRows(
@@ -140,7 +140,8 @@ export function AnswersList<Box extends object>({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("when", "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={[]}
         // Answered one at a time, in words.

@@ -146,6 +146,8 @@ separate choices.
 
 - **Left menu links** is the default, and what every install showed before the
   choice existed. It is the active sidebar section's link and its children.
+  The one marked is the closest link the page is under, so a page with no link
+  of its own, such as one project, keeps Projects marked.
 - **Breadcrumb** shows where you are, built from the sidebar: the sidebar link
   you are under, then its child link, then the record's name on a page that
   shows one record (for example Automations › Welcome email). Every step but

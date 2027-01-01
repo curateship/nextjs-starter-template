@@ -590,8 +590,14 @@ export async function featuredAdminOverview(
     ],
   }[sort]
 
-  const [plans, rows, [countRow], [activeRow], revenueRows] = await Promise.all([
+  const [plans, [newest], rows, [countRow], [activeRow], revenueRows] = await Promise.all([
     listFeaturedPlans(workspaceId, {}, database),
+    database
+      .select({ currency: directoryFeaturedPlans.currency })
+      .from(directoryFeaturedPlans)
+      .where(eq(directoryFeaturedPlans.workspaceId, workspaceId))
+      .orderBy(desc(directoryFeaturedPlans.createdAt))
+      .limit(1),
     database
       .select({
         id: directoryFeaturedEntitlements.id,
@@ -700,6 +706,8 @@ export async function featuredAdminOverview(
   }
   return {
     plans,
+    /** The currency of the plan made last, which the next one starts with. */
+    lastCurrency: newest?.currency ?? null,
     entitlements: rows as FeaturedEntitlement[],
     entitlementsTotal: countRow?.total ?? 0,
     activeCount: activeRow?.active ?? 0,

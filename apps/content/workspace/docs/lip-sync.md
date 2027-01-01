@@ -25,7 +25,7 @@ voice over it: a language copy, a voiceover, or a voice line made again.
 
 ## What is refused before anything is sent
 
-- No Sync Labs key: "Add a Sync Labs key in Settings → Lip sync first".
+- No Sync Labs key: "Add a Sync Labs key first, in the ⋮ of Projects, under Lip sync".
 - No sound clip over the clip.
 - A clip or voice at a speed other than 1x.
 - A clip longer than 5 minutes (split it first) or shorter than 1 second.
@@ -62,8 +62,8 @@ Seedance and AI music.
 
 ## The key
 
-Settings → Lip sync holds the Sync Labs key, pasted and scrambled like the
-Pexels key (the two tabs share `api-key-card.tsx`). "Test this key" asks Sync
+The ⋮ of Projects, under Lip sync, holds the Sync Labs key, pasted and scrambled like the
+Pexels key (the two rows share `app-settings/api-key.tsx`). "Test this key" asks Sync
 which models the key can use, which costs nothing.
 
 No real clip has been matched yet. The first one costs real money, so it waits

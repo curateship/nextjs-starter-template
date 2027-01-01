@@ -12,7 +12,7 @@ import { createErrorMessage, describeAuthError } from "../error-message"
 export type { ProxySettings, SavedKeyStatus }
 
 /**
- * Settings → Proxies (`workspace/docs/browser/proxy-quality.md`): the
+ * The ⋮ of Anti Detect, under Proxies (`workspace/docs/browser/proxy-quality.md`): the
  * IPQualityScore key, this month's lookups, the quality limits and each
  * network's proxy rule. Admin only.
  */

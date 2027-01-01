@@ -48,7 +48,7 @@ export function PhoneJobsPanel({
   const [attempt, setAttempt] = React.useState(0)
   const [busy, setBusy] = React.useState(false)
   // Every heading sorts, newest first to begin with (Tyler, 1 Dec 2026: "Every table header should be sortable").
-  const { sort, direction, toggleSort } = useRememberedTableSort<JobColumn>("content-phone-jobs", JOB_COLUMNS, { sort: "when", direction: "desc" }, (column) => (column === "when" ? "desc" : "asc"))
+  const { sort, direction, toggleSort, clearSort } = useRememberedTableSort<JobColumn>("content-phone-jobs", JOB_COLUMNS, { sort: "when", direction: "desc" }, (column) => (column === "when" ? "desc" : "asc"))
 
   const read = React.useCallback(
     () =>
@@ -144,6 +144,7 @@ export function PhoneJobsPanel({
           sort={sort}
           direction={direction}
           onSort={toggleSort}
+          onClearSort={clearSort}
           trailing={
             <TableHead column="meta" className="w-12">
               <span className="sr-only">Actions</span>

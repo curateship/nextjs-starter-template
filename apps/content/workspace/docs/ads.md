@@ -220,7 +220,7 @@ placed yet."
   one. It turns every ad from the same shelf ad into the one you pick, in its
   place and mode. A different length moves the video after a pause ad. Until 26
   Dec 2026 it had a line of its own in this card.
-- **Too many ads:** past the limit set in Settings, a red box under the bar says
+- **Too many ads:** past the limit set under Ads, a red box under the bar says
   "Too many ads. Settings allows 15 out of every 100 seconds, and this video has
   27." The last number is rounded up, so a video just over the limit never reads
   as the limit itself.
@@ -269,7 +269,7 @@ YouTube's help page says you type a start time for each ad break, which is why
 each row has its own copy button: https://support.google.com/youtube/answer/6175006.
 How Studio wants a time typed has not been seen in a signed-in Studio.
 
-## Settings → App settings → Ads
+## The ⋮ of Projects, under Ads
 
 One set of rules for the install, saved as you type (`ad-settings.tsx`,
 `video_settings.ad_rules`). Tyler: "I set them in settings".

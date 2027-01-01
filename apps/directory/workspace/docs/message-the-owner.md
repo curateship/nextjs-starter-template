@@ -7,8 +7,8 @@ email address is never shown.
 
 ## When the line shows
 
-- **The site has it switched on.** Settings → Directory → Listing pages → "Let
-  visitors message owners". It is off on every site until an admin turns it on.
+- **The site has it switched on.** Messages, in the left ⋮ of
+  Listings. It is off on every site until an admin turns it on.
 - **The listing has an approved claim.** A listing with no owner, or with only
   a pending claim, shows nothing. So does a draft, and another site's listing.
 - **The directory is open to the visitor.** A directory switched off, or kept
@@ -56,7 +56,7 @@ time, and whether the email to the owner was sent or failed.
 
 A person who looks after their own page can get messages the same way: the same
 three boxes, limits, human check and 30 days, and rows in the same table with the
-person in place of the listing. Its switch is in Settings → Directory → People,
+person in place of the listing. Its switch is Messages in People's left ⋮,
 and they can turn it off for their own page (`people-claims.md`).
 
 There is no admin screen for these rows yet. Questions from "Ask about this
@@ -80,8 +80,7 @@ job" are kept in the same table, with the job in place of the listing
 
 ## How to check it
 
-1. Switch it on: http://localhost:3015/admin/settings/directory, open
-   "Listing pages", turn on "Let visitors message owners".
+1. Open http://localhost:3015/admin/listings?setting=messages and click Messages.
 2. Open http://eat-drink-toronto.localhost:3015/directory/43-down. Its card has
    "Message the owner" above "Claimed".
 3. Open http://eat-drink-toronto.localhost:3015/directory/archeo. Nobody owns

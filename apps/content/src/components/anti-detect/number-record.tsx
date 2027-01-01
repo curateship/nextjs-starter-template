@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { AppWindowIcon, BanIcon, CalendarIcon, GlobeIcon, MessageSquareIcon, ReceiptIcon, ShapesIcon, SmartphoneIcon, StoreIcon, UsersIcon, WalletIcon } from "lucide-react"
+import { AppWindowIcon, BanIcon, CalendarIcon, GlobeIcon, MessageSquareIcon, ShapesIcon, SmartphoneIcon, StoreIcon, UsersIcon, WalletIcon } from "lucide-react"
 
 import { editedWhen } from "@/lib/content-app/edited-when"
 import { textLinkClassName } from "@/components/content-app/text-link"
@@ -43,6 +43,23 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
   const status = numberStatus(number)
   const apps = number.apps.map((app) => NUMBER_APP_LABELS[app]).join(", ")
 
+  const renews = number.kind === "rented" && number.endsAt !== null
+  const cost = (
+    <>
+      <PropertyFact icon={<WalletIcon />} label={number.kind === "rented" ? "Paid so far" : "Cost"} value={dollars(number.costCents)} />
+      {renews && number.endsAt ? (
+        <PropertyFact icon={<CalendarIcon />} label={number.status === "active" ? "Renews" : "Ends"} value={formatDate(number.endsAt)} />
+      ) : null}
+      <PropertyFact icon={<CalendarIcon />} label="Bought" value={formatDate(number.createdAt)} />
+      <DetailNote>
+        Paid from your {NUMBER_SERVICE_NAMES[number.service]} balance.{" "}
+        <a href={NUMBER_TOP_UP_URLS[number.service]} target="_blank" rel="noreferrer" className={textLinkClassName}>
+          Top up
+        </a>
+      </DetailNote>
+    </>
+  )
+
   return (
     <RecordFrame
       avatar={<SmartphoneIcon aria-hidden />}
@@ -57,31 +74,43 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
               {`Banned on ${banned}. A new account of an app it was banned on is refused on this number. Every other account on it went at half pace for 2 days after each ban.`}
             </RecordNotice>
           ) : null}
-          <RecordDetails storageId="anti-detect-number-details">
-            <PropertyRows>
-              <PropertyFact icon={<SmartphoneIcon />} label="State" value={NUMBER_STATUS_LABELS[number.status]} />
-              <PropertyFact
-                icon={<MessageSquareIcon />}
-                label="Last code"
-                tone={number.lastCode ? "plain" : "empty"}
-                value={
-                  number.lastCode ? (
-                    <span className="flex items-center gap-1">
-                      {`${number.lastCode}${number.lastCodeAt ? `, ${editedWhen(number.lastCodeAt)}` : ""}`}
-                      <CopyIconButton text={number.lastCode} label="Copy the code" failed="This browser would not copy. Select the code and copy it by hand." />
-                    </span>
-                  ) : (
-                    "None yet"
-                  )
-                }
-              />
-              <PropertyFact icon={<AppWindowIcon />} label="Bought for" value={apps || "None"} tone={apps ? "plain" : "empty"} />
-              <PropertyFact icon={<GlobeIcon />} label="Country" value={countryName(number.country)} />
-              <PropertyFact icon={<StoreIcon />} label="Service" value={NUMBER_SERVICE_NAMES[number.service]} />
-              <PropertyFact icon={<ShapesIcon />} label="Kind" value={NUMBER_KIND_LABELS[number.kind]} />
-              <PropertyFact icon={<BanIcon />} label="Banned on" value={banned || "None"} tone={banned ? "plain" : "empty"} />
-            </PropertyRows>
-          </RecordDetails>
+          <RecordDetails
+            storageId="anti-detect-number-details"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyFact icon={<SmartphoneIcon />} label="State" value={NUMBER_STATUS_LABELS[number.status]} />
+                    <PropertyFact
+                      icon={<MessageSquareIcon />}
+                      label="Last code"
+                      tone={number.lastCode ? "plain" : "empty"}
+                      value={
+                        number.lastCode ? (
+                          <span className="flex items-center gap-1">
+                            {`${number.lastCode}${number.lastCodeAt ? `, ${editedWhen(number.lastCodeAt)}` : ""}`}
+                            <CopyIconButton text={number.lastCode} label="Copy the code" failed="This browser would not copy. Select the code and copy it by hand." />
+                          </span>
+                        ) : (
+                          "None yet"
+                        )
+                      }
+                    />
+                    <PropertyFact icon={<AppWindowIcon />} label="Bought for" value={apps || "None"} tone={apps ? "plain" : "empty"} />
+                    <PropertyFact icon={<GlobeIcon />} label="Country" value={countryName(number.country)} />
+                    <PropertyFact icon={<StoreIcon />} label="Service" value={NUMBER_SERVICE_NAMES[number.service]} />
+                    <PropertyFact icon={<ShapesIcon />} label="Kind" value={NUMBER_KIND_LABELS[number.kind]} />
+                    <PropertyFact icon={<BanIcon />} label="Banned on" value={banned || "None"} tone={banned ? "plain" : "empty"} />
+                    {/* One or two lines never make a tab, so only a number that renews has one. */}
+                    {renews ? null : cost}
+                  </PropertyRows>
+                ),
+              },
+              renews && { key: "cost", name: "Cost", lines: <PropertyRows>{cost}</PropertyRows> },
+            ]}
+          />
           <PanelCard icon={<UsersIcon />} storageId="promo-number-accounts" title="Accounts" meta={number.accounts.length}>
             {number.accounts.length ? (
               <ul className="grid gap-2.5">
@@ -108,21 +137,6 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
             ) : (
               <DetailNote>No account is on this number. A number bought in the add-account window waits here until an account is added with it.</DetailNote>
             )}
-          </PanelCard>
-          <PanelCard icon={<ReceiptIcon />} storageId="promo-number-facts" title="Cost">
-            <PropertyRows>
-              <PropertyFact icon={<WalletIcon />} label={number.kind === "rented" ? "Paid so far" : "Cost"} value={dollars(number.costCents)} />
-              {number.kind === "rented" && number.endsAt ? (
-                <PropertyFact icon={<CalendarIcon />} label={number.status === "active" ? "Renews" : "Ends"} value={formatDate(number.endsAt)} />
-              ) : null}
-              <PropertyFact icon={<CalendarIcon />} label="Bought" value={formatDate(number.createdAt)} />
-            </PropertyRows>
-            <DetailNote>
-              Paid from your {NUMBER_SERVICE_NAMES[number.service]} balance.{" "}
-              <a href={NUMBER_TOP_UP_URLS[number.service]} target="_blank" rel="noreferrer" className={textLinkClassName}>
-                Top up
-              </a>
-            </DetailNote>
           </PanelCard>
         </>
       }

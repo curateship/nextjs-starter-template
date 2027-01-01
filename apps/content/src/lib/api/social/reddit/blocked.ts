@@ -15,7 +15,7 @@ export type { BlockedSubreddit }
 
 /**
  * The subreddits the Projects dashboard never shows. Blocked with one press from a
- * post's row, and taken back off on the Reddit account settings tab. Admin
+ * post's row, and taken back off in the ⋮ of Projects. Admin
  * only, like every other Reddit endpoint.
  */
 

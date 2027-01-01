@@ -71,13 +71,13 @@ export const Route = createFileRoute("/events")({
   head: ({ loaderData }) => {
     if (!loaderData) return {}
     // A month and the past list each say which they are, so two tabs or two
-    // bookmarks can be told apart. Every other view is plain "Events".
+    // bookmarks can be told apart. Every other view is the page's own title.
     const name =
       loaderData.view === "month"
         ? `${formatMonthLabel(loaderData.month)} events`
         : loaderData.view === "list" && loaderData.past
           ? "Past events"
-          : "Events"
+          : loaderData.words.title
     return directoryHead(
       directoryTitle(name, loaderData.site.name),
       directoryDescription(`What is on at ${loaderData.site.name}.`)
@@ -193,11 +193,12 @@ function EventsRoute() {
               inBand
               crumbs={[
                 { label: data.site.name, home: true },
-                { label: "Events" },
+                { label: data.words.title },
               ]}
             />
           }
-          intro={`All times are ${data.zone}.`}
+          title={data.words.title}
+          intro={[data.words.intro, `All times are ${data.zone}.`].filter(Boolean)}
           actions={
             <>
               {data.canSuggest ? <SuggestEventButton /> : null}

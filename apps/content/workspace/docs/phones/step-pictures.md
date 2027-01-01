@@ -17,7 +17,7 @@ one shows exactly where it went wrong. Part 17 of the phone farm.
   encrypted with the server's key before it leaves Promo, and only an admin's
   request opens it. Nothing is at a public address.
 - **How long they are kept:** a finished action's pictures go once they are
-  older than the days set in Settings → Phones (seven to start). The tidy-up
+  older than the days set in the ⋮ of Anti Detect, under Phones (seven to start). The tidy-up
   runs once an hour, so they are gone the day after. A failed action's
   pictures stay until a person presses **Clear the pictures** on its row.
 - **Up to 30 steps an action:** past that, the first 29 and the last, which is

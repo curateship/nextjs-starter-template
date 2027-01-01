@@ -1,5 +1,5 @@
 import type * as React from "react"
-import { ClockIcon, MessageSquareTextIcon, ReplyIcon, TriangleAlertIcon } from "lucide-react"
+import { CalendarIcon, ClockIcon, MessageSquareTextIcon, ReplyIcon, TriangleAlertIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -119,7 +119,7 @@ export function PostedRecord({
             <PropertyRows>
               <PropertyFact icon={<post.kind.icon />} label="What" value={post.kind.label} />
               <PropertyFact icon={<NetworkIcon network={network} />} label="Account" value={post.account ?? "Account gone"} tone={post.account ? "plain" : "empty"} />
-              <PropertyFact icon={<ClockIcon />} label="Posted" value={post.at ? <PropertyDate value={post.at} time /> : "Unknown"} tone={post.at ? "plain" : "empty"} />
+              <PropertyFact icon={<CalendarIcon />} label="Posted" value={post.at ? <PropertyDate value={post.at} time /> : "Unknown"} tone={post.at ? "plain" : "empty"} />
               {facts}
               {figures.map((figure, index) => {
                 const value = post.figures[index]

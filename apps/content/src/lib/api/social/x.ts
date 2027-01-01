@@ -745,7 +745,7 @@ const searchersFn = createServerFn({ method: "GET" })
     settings: await readXSettings(context.user.id),
   }))
 
-/** X's part of Settings → Behaviour: the search accounts and X's own numbers. */
+/** X's part of the ⋮ of Projects, under Behaviour: the search accounts and X's own numbers. */
 export function loadXBehaviour() {
   return searchersFn()
 }
@@ -775,7 +775,7 @@ const settingsFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }): Promise<XSettings> => saveXSettings(context.user.id, data))
 
-/** Saves X's numbers in Settings → Behaviour. */
+/** Saves X's numbers in the ⋮ of Projects, under Behaviour. */
 export function saveXBehaviour(input: XSettings) {
   return settingsFn({ data: input })
 }

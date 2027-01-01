@@ -4,8 +4,8 @@ import { loadClipPreviewRecipe } from "@/lib/api/video/clip-preview"
 import { DEFAULT_CLIP_PREVIEW_RECIPE, type ClipPreviewRecipe } from "@/lib/video/clip-preview-recipe"
 
 /**
- * The Clip preview recipe (its card on Settings → YouTube), read from the server
- * once per page and held, so the editor's tool and the settings page agree
+ * The Clip preview recipe (its card in the ⋮ of Projects, under Clip preview), read from the server
+ * once per page and held, so the editor's tool and the setting in the ⋮ agree
  * and a change on either shows on the other at once. The starting recipe
  * stands in until the read lands, or when it fails.
  */

@@ -104,7 +104,7 @@ never works out what a visitor saves.
 ## Days and the site's time zone
 
 - **Days, not moments.** The start and end are plain days, stored the same way
-  events store theirs. The site's time zone (Settings → Directory) says when a
+  events store theirs. The site's time zone (Time zone in Listings' left ⋮) says when a
   day starts and ends. The Days card names it, "Days on the site's calendar, in
   Eastern Time.", because an owner can't open Settings.
 - **On through the whole end day.** A deal that ends on 12 Oct is on until

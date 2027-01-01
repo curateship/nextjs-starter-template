@@ -106,7 +106,7 @@ export type PhonesPage = {
   labels: LabelView[]
   /** The proxies a phone on Wi-Fi can go out through, never a password. */
   proxies: Array<{ id: string; label: string; host: string; country: string; grade: ProxyGrade | null; expired?: boolean }>
-  /** The shelf's rows and columns from Settings → Phones, for the shelf map. */
+  /** The shelf's rows and columns from the ⋮ of Anti Detect, under Phones, for the shelf map. */
   shelfRows: number
   shelfColumns: number
   /** The projects with an account on a phone, and which phones. */

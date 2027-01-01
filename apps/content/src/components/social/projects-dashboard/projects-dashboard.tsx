@@ -103,6 +103,8 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     commenting: commentingShowing(search),
     tool: search.tool ?? null,
     editor: search.editor ?? null,
+    settingAsked: search.settings,
+    youtubeFailure: search.youtube_error,
     // Inside a project only on the Commenting lists with it in Filter, where the Commenting block shows.
     project: search.commenting ? (data.projects.find((each) => each.id === search.project) ?? null) : null,
   })

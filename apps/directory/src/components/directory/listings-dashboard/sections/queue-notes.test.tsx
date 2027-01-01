@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   decidePromotionRequestFor: vi.fn(),
   sendOutreach: vi.fn(),
 }))
+vi.mock("@/lib/api/directory/site-settings", () => ({ loadSiteSettings: () => new Promise<never>(() => undefined) }))
 vi.mock("@/lib/api/directory/submissions", () => ({ ...api, getAdminSubmissionErrorMessage: String }))
 vi.mock("@/lib/api/directory/claims", () => ({ ...api, getClaimErrorMessage: String }))
 vi.mock("@/lib/api/promotions/requests", () => ({ ...api, getPromotionRequestErrorMessage: String }))
@@ -35,6 +36,7 @@ import { ClaimsSection } from "@/components/directory/listings-dashboard/section
 import { DealRequestsSection } from "@/components/directory/listings-dashboard/sections/deal-requests-section"
 import { OutreachSection } from "@/components/directory/listings-dashboard/sections/outreach-section"
 import { SubmissionsSection } from "@/components/directory/listings-dashboard/sections/submissions-section"
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { blankListingHours } from "@/lib/directory/listing-details"
@@ -82,6 +84,7 @@ const draw = (List: Section, data: object, open: string, middle = false) =>
     const Drawn = List as unknown as React.ComponentType<Record<string, unknown>>
     root.render(
       <TooltipProvider>
+        <SiteSettingsProvider>
         <Drawn
           data={data}
           search={{ open }}
@@ -94,6 +97,7 @@ const draw = (List: Section, data: object, open: string, middle = false) =>
             </>
           )}
         />
+        </SiteSettingsProvider>
       </TooltipProvider>
     )
   })
@@ -163,7 +167,7 @@ it("shows how far a send of more than 50 has got, in the question", async () => 
   )
   await draw(OutreachSection as Section, { ...page, total: 60, listings: many }, "0", true)
   const pick = (words: string) => click(buttons().filter((each) => each.textContent?.includes(words)).at(-1))
-  await click(buttons().find((each) => each.getAttribute("aria-label") === "Mass select"))
+  await click(buttons().find((each) => each.getAttribute("aria-label") === "Select"))
   await click(buttons("[role=checkbox]")[0])
   await pick("60 selected")
   await pick("Send invitations")

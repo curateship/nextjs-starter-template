@@ -346,7 +346,7 @@ describe("the Anti Detect dashboard", () => {
     }
 
     it("shows the brake and the question waiting on you, the bans by app and seller, and the browsers running and proxies failing", async () => {
-      await draw(<AntiDetectOverview data={DATA} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} />)
+      await draw(<AntiDetectOverview data={DATA} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} onNewRack={() => {}} />)
       const words = container.textContent ?? ""
       expect(words).toContain("Instagram accounts paused since")
       expect(words).toContain("Content doesn't know this screen. Is it a ban?")
@@ -360,13 +360,13 @@ describe("the Anti Detect dashboard", () => {
     it("leaves a browser that waits on a stopped browser program out of Running now", async () => {
       const waiting = profile({ id: "f9", name: "Waiting one", browser: "opening", waitingForProgram: true })
       const data = { ...DATA, profiles: { ...PROFILES, profiles: [waiting] } } as unknown as AntiDetectData
-      await draw(<AntiDetectOverview data={data} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} />)
+      await draw(<AntiDetectOverview data={data} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} onNewRack={() => {}} />)
       expect(container.textContent).toContain("No browser is open.")
       expect(container.textContent).not.toContain("Waiting one")
     })
 
     it("answers an unknown screen and releases the brake from Waiting on you", async () => {
-      await draw(<AntiDetectOverview data={DATA} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} />)
+      await draw(<AntiDetectOverview data={DATA} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} onNewRack={() => {}} />)
       await act(async () => buttonByText("It's a ban")?.click())
       expect(bansApi.answerUnknownScreen).toHaveBeenCalledWith("q1", "ban")
       await act(async () => buttonByText("Release Instagram")?.click())
@@ -377,7 +377,7 @@ describe("the Anti Detect dashboard", () => {
 
     it("opens the inbox of the email a ban question came from", async () => {
       const bans = { ...DATA.bans, unknown: [{ ...DATA.bans.unknown[0], email: { id: "e1", address: "sam@gmail.com" } }] }
-      await draw(<AntiDetectOverview data={{ ...DATA, bans }} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} />)
+      await draw(<AntiDetectOverview data={{ ...DATA, bans }} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} onNewRack={() => {}} />)
       await act(async () => buttonByText("Read the email")?.click())
       expect(navigation.navigate.mock.calls.at(-1)![0].search).toEqual({ section: "emails", open: "e1", inbox: "e1" })
       expect(bansApi.answerUnknownScreen).not.toHaveBeenCalled()

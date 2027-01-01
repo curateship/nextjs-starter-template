@@ -20,7 +20,8 @@ vi.mock("@/lib/toast/error-toast", () => ({
   dismissErrorToast: vi.fn(),
 }))
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <a href="/admin/settings/youtube">{children}</a>,
+  getRouteApi: () => ({ useLoaderData: () => ({}) }),
+  Link: ({ children }: { children: React.ReactNode }) => <a href="/admin/projects?settings=youtube">{children}</a>,
 }))
 // The chart itself needs a laid-out page; here it only has to be handed the curve.
 vi.mock("@/components/video-retention/retention-chart", () => ({
@@ -124,7 +125,7 @@ describe("the Posted on YouTube card", () => {
     await open(retention({ channel_title: null }))
     expect(host!.textContent).toContain("Connect your YouTube channel")
     expect(host!.querySelector("a")?.getAttribute("href")).toBe(
-      "/admin/settings/youtube"
+      "/admin/projects?settings=youtube"
     )
   })
 

@@ -17,8 +17,8 @@ import {
   TicketIcon,
   UsersRoundIcon,
 } from "lucide-react"
-import { toast } from "sonner"
 
+import { SettingLink } from "@/components/directory/setting-link"
 import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickedPeople } from "@/components/directory-people/picked-people"
 import { CategoryCombobox } from "@/components/directory/category-combobox"
@@ -32,6 +32,7 @@ import { EventMoveQuestion, type EventStart } from "@/components/events/event-mo
 import { EventDatesList, EventRepeatFields, SeriesDateNote } from "@/components/events/event-repeat-cards"
 import { EventScheduleRow } from "@/components/events/event-schedule-row"
 import { EventSignUpsFields } from "@/components/events/event-sign-ups-card"
+import { sayKeptDates } from "@/components/events/events-dashboard/kept-dates"
 import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
 import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import { PostEditor } from "@/components/posts/post-editor"
@@ -73,6 +74,7 @@ import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
+import { EVENT_VISIBILITY_LABELS } from "@/lib/events/visibility"
 import { type PostBody, postBodyText } from "@/lib/posts/post-body"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -80,7 +82,6 @@ const SUMMARY_MAX = 300
 
 const STATUS_LABELS = { draft: "Draft", published: "Published" } as const
 const NO_FESTIVAL = "none"
-const VISIBILITY_LABELS = { public: "Public", private: "Private, link only" } as const
 
 /** What the actions need to know of an event. `laterDates` is how many a repeat has, which go with it. */
 export type ActionEvent = Pick<EventSummary, "id" | "title" | "slug" | "status"> & { laterDates: number }
@@ -138,12 +139,6 @@ export function EventRecord({
   return <EventForm key={`${eventId}-${read.data!.version}`} data={data} {...rest} />
 }
 
-/** "Thu, Oct 29", "Thu, Oct 29 and Thu, Nov 5", "a, b and c". */
-function listOfDays(days: string[]): string {
-  const names = days.map(formatEventShortDay)
-  return names.length === 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
-}
-
 function readable(check: () => unknown): boolean {
   try {
     check()
@@ -157,9 +152,16 @@ function readable(check: () => unknown): boolean {
  * The line under a typed street address saying whether the event page has a
  * map for it. The lookup happens on save, only when the address has changed.
  */
-function mapStatus(address: string, data: EventForEdit): string {
+function mapStatus(address: string, data: EventForEdit): React.ReactNode {
   if (!data.canLocate) {
-    return "No map: this site has no Google Maps API key under Search by town or postal code in Settings → Directory."
+    return (
+      <>
+        No map yet: this site has no key for search by town.{" "}
+        <SettingLink on="listings" setting="town-search">
+          Add the key
+        </SettingLink>
+      </>
+    )
   }
   if (address.trim() !== data.event.locatedFor) return "The address is looked up for the map when it saves."
   return data.event.position
@@ -317,24 +319,7 @@ function EventForm({ data, categories, work, actionsOf, onSaved, onOpenEvent }: 
         ...(isDate ? {} : { repeat: nextRepeat, featured: nextFeatured }),
       })
       onSaved()
-      if (saved.keptDates.length) {
-        toast.warning(
-          `${listOfDays(saved.keptDates)} ${saved.keptDates.length === 1 ? "was" : "were"} changed on ${saved.keptDates.length === 1 ? "its" : "their"} own, so kept as ${saved.keptDates.length === 1 ? "it is" : "they are"}. Open ${saved.keptDates.length === 1 ? "it" : "them"} under Later dates to change or delete ${saved.keptDates.length === 1 ? "it" : "them"}.`,
-          { duration: 15_000 }
-        )
-      }
-      if (saved.keptForSignUps.length) {
-        toast.warning(
-          `${listOfDays(saved.keptForSignUps)} ${saved.keptForSignUps.length === 1 ? "has" : "have"} people signed up, so ${saved.keptForSignUps.length === 1 ? "it was" : "they were"} kept. Open ${saved.keptForSignUps.length === 1 ? "it" : "them"} under Later dates to change or delete ${saved.keptForSignUps.length === 1 ? "it" : "them"}.`,
-          { duration: 15_000 }
-        )
-      }
-      if (saved.keptForFestivals.length) {
-        toast.warning(
-          `${listOfDays(saved.keptForFestivals)} ${saved.keptForFestivals.length === 1 ? "is in a festival, so it was" : "are in a festival, so they were"} kept. Open ${saved.keptForFestivals.length === 1 ? "it" : "them"} under Later dates to change or delete ${saved.keptForFestivals.length === 1 ? "it" : "them"}.`,
-          { duration: 15_000 }
-        )
-      }
+      sayKeptDates(saved)
     },
   })
 
@@ -560,8 +545,8 @@ function EventForm({ data, categories, work, actionsOf, onSaved, onOpenEvent }: 
                 <PropertyMenuRow
                   icon={<EyeIcon />}
                   label="Who can find it"
-                  value={VISIBILITY_LABELS[visibility]}
-                  options={(["public", "private"] as const).map((each) => ({ value: each, label: VISIBILITY_LABELS[each] }))}
+                  value={EVENT_VISIBILITY_LABELS[visibility]}
+                  options={(["public", "private"] as const).map((each) => ({ value: each, label: EVENT_VISIBILITY_LABELS[each] }))}
                   selected={visibility}
                   onPick={(next) => setVisibility(next as typeof visibility)}
                 />
@@ -633,7 +618,7 @@ function EventForm({ data, categories, work, actionsOf, onSaved, onOpenEvent }: 
                 id="event-start"
                 icon={<CalendarDaysIcon />}
                 label="Starts"
-                tip="Days and times are the site's own clock, in the time zone set in Settings, Directory."
+                tip="Days and times are the site's own clock, in the time zone set in this dashboard's left ⋮."
                 date={starting.date}
                 time={starting.time}
                 empty="Missing"

@@ -11,13 +11,13 @@ switch it off".
 
 ## Making one
 
-Settings, App settings, Claude. The tab is an admin's own: each admin has one
+The ⋮ of Projects, under Claude. The key is an admin's own: each admin has one
 key at most, and it reaches only that admin's videos.
 
-- **Make a key** shows the key once, with Copy beside it. Leave the tab and it
+- **Make a key** shows the key once, with Copy beside it. Leave it and the key
   is gone, because only its hash is stored. A lost key is replaced with a new
   one.
-- **After that** the tab says when the key was made and when it was last used.
+- **After that** it says when the key was made and when it was last used.
 - **Make a new key** and **Switch off** ask first, because the key Claude holds
   stops working at once.
 - **Where it goes:** Tyler pastes it into `apps/content/.env.local.claude`

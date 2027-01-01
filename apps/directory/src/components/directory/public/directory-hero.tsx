@@ -75,7 +75,7 @@ export function DirectoryHero({
         <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
           {title}
         </h1>
-        {/* The site's browse intro from Settings → Directory. A site that
+        {/* The site's browse intro from the left ⋮ of Listings. A site that
               never wrote one gets the title alone rather than a gap. */}
         {intro ? (
           <p className="text-base text-muted-foreground">{intro}</p>

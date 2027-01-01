@@ -1,6 +1,9 @@
-import * as React from "react"
-import { ChevronDownIcon, ChevronUpIcon, PlusIcon, XIcon } from "lucide-react"
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core"
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import { GripVerticalIcon, PlusIcon, XIcon } from "lucide-react"
 
+import { ChoiceDropdown } from "@/components/shared/property-rows"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -19,6 +22,8 @@ import {
   MAX_DIRECTORY_CATEGORY_CARDS,
   type DirectoryCategorySource,
 } from "@/lib/directory/category-cards"
+import { focusRing } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
 
 /**
  * Which categories a row of cards shows: the top-level ones, or a hand-picked
@@ -29,8 +34,10 @@ import {
  * copies would drift, and an admin would find the same question answered two
  * slightly different ways.
  *
- * The chosen ones are a list with up and down rather than a multi-select,
+ * The chosen ones are a list dragged by its grips rather than a multi-select,
  * because the order is part of the answer and no multi-select can express it.
+ * From the keyboard, Space on a grip picks its card up, the arrows move it and
+ * Space puts it down.
  */
 export function CategoryPicker({
   idPrefix,
@@ -43,33 +50,21 @@ export function CategoryPicker({
 }: {
   /** Keeps the labels' `htmlFor` unique when two pickers share a screen. */
   idPrefix: string
-  categories: Category[]
+  categories: Pick<Category, "id" | "name">[]
   source: DirectoryCategorySource
   pickedIds: string[]
   disabled?: boolean
   onSourceChange: (source: DirectoryCategorySource) => void
   onPickedChange: (ids: string[]) => void
 }) {
-  const [adding, setAdding] = React.useState("")
-  const byId = React.useMemo(
-    () => new Map(categories.map((category) => [category.id, category])),
-    [categories]
-  )
-
-  const picked = pickedIds.filter((id) => byId.has(id))
-  const available = categories.filter(
-    (category) => !pickedIds.includes(category.id)
-  )
+  const names = new Map(categories.map((category) => [category.id, category.name]))
+  const picked = pickedIds.filter((id) => names.has(id))
+  const available = categories.filter((category) => !pickedIds.includes(category.id))
   const full = picked.length >= MAX_DIRECTORY_CATEGORY_CARDS
-
-  const move = (index: number, by: -1 | 1) => {
-    const next = index + by
-    if (next < 0 || next >= picked.length) return
-    const order = [...picked]
-    const [moved] = order.splice(index, 1)
-    order.splice(next, 0, moved)
-    onPickedChange(order)
-  }
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  )
 
   return (
     <div className="grid gap-4">
@@ -89,7 +84,7 @@ export function CategoryPicker({
         >
           <SelectTrigger
             id={`${idPrefix}-source`}
-            className="w-full sm:w-fit"
+            className="w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -113,104 +108,85 @@ export function CategoryPicker({
           </FieldLabel>
 
           {picked.length ? (
-            <ul className="grid gap-2">
-              {picked.map((id, index) => {
-                const category = byId.get(id)
-                const name = category?.name ?? "Unknown category"
-                return (
-                  <li
-                    key={id}
-                    className="flex items-center gap-2 rounded-md border p-2"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                      {name}
-                    </span>
-                    <div className="flex items-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        disabled={disabled || index === 0}
-                        aria-label={`Move ${name} up`}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ChevronUpIcon className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        disabled={disabled || index === picked.length - 1}
-                        aria-label={`Move ${name} down`}
-                        onClick={() => move(index, 1)}
-                      >
-                        <ChevronDownIcon className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        disabled={disabled}
-                        aria-label={`Remove ${name}`}
-                        onClick={() =>
-                          onPickedChange(picked.filter((entry) => entry !== id))
-                        }
-                      >
-                        <XIcon className="size-4" />
-                      </Button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
+            <DndContext
+              id={`${idPrefix}-cards`}
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={({ active, over }) => {
+                const from = picked.indexOf(String(active.id))
+                const to = over ? picked.indexOf(String(over.id)) : -1
+                if (from >= 0 && to >= 0 && from !== to) onPickedChange(arrayMove(picked, from, to))
+              }}
+            >
+              <SortableContext items={picked} strategy={verticalListSortingStrategy}>
+                <ul className="grid gap-1.5">
+                  {picked.map((id) => (
+                    <PickedCard
+                      key={id}
+                      id={id}
+                      name={names.get(id) ?? ""}
+                      disabled={disabled}
+                      onRemove={() => onPickedChange(picked.filter((entry) => entry !== id))}
+                    />
+                  ))}
+                </ul>
+              </SortableContext>
+            </DndContext>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              None chosen yet. Add the first one below.
-            </p>
+            <p className="text-sm text-muted-foreground">None chosen yet. Add the first one below.</p>
           )}
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Select
-              value={adding}
-              disabled={disabled || full || available.length === 0}
-              onValueChange={setAdding}
+          <DisabledReason
+            disabled={full}
+            reason={`A row shows at most ${MAX_DIRECTORY_CATEGORY_CARDS} cards. Remove one before adding another.`}
+          >
+            <ChoiceDropdown
+              label="Categories to add"
+              searchLabel="Find a category"
+              noMatch="No category by that name."
+              empty="Every category is added."
+              options={available.map((category) => ({ value: category.id, label: category.name }))}
+              selected=""
+              busy={disabled || full}
+              onPick={(id) => onPickedChange([...picked, id])}
             >
-              <SelectTrigger id={`${idPrefix}-add`} className="w-full sm:w-64">
-                <SelectValue
-                  placeholder={
-                    available.length ? "Choose a category" : "All of them added"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {available.map((category) => (
-                  <SelectItem key={category.id} value={category.id}>
-                    {category.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <DisabledReason
-              disabled={full}
-              reason={`A row shows at most ${MAX_DIRECTORY_CATEGORY_CARDS} cards. Remove one before adding another.`}
-            >
-              <Button
-                type="button"
-                variant="outline"
-                disabled={disabled || full || !adding}
-                onClick={() => {
-                  if (!adding) return
-                  onPickedChange([...picked, adding])
-                  setAdding("")
-                }}
-              >
-                <PlusIcon className="size-4" />
-                Add
-              </Button>
-            </DisabledReason>
-          </div>
+              {() => (
+                <Button id={`${idPrefix}-add`} type="button" variant="outline" className="justify-self-start" disabled={disabled || full}>
+                  <PlusIcon className="size-4" />
+                  Add a category
+                </Button>
+              )}
+            </ChoiceDropdown>
+          </DisabledReason>
         </div>
       ) : null}
     </div>
+  )
+}
+
+/** One chosen card, dragged by its grip. */
+function PickedCard({ id, name, disabled, onRemove }: { id: string; name: string; disabled: boolean; onRemove: () => void }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled })
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("flex min-h-9 items-center gap-1 rounded-md border bg-background px-1", isDragging && "relative z-10 shadow-sm")}
+    >
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        aria-label={`Move ${name}`}
+        className={cn("grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground active:cursor-grabbing", focusRing)}
+        {...attributes}
+        {...listeners}
+      >
+        <GripVerticalIcon className="size-4" />
+      </button>
+      <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+      <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} aria-label={`Remove ${name}`} onClick={onRemove}>
+        <XIcon className="size-4" />
+      </Button>
+    </li>
   )
 }

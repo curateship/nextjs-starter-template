@@ -7,7 +7,7 @@ import { db } from "@/server/db"
 import { viralSettings } from "@/server/viral/schema"
 
 /**
- * The writer picked on Settings → AI writer (`workspace/docs/ai-analysis.md`).
+ * The writer picked in the ⋮ of Projects, under AI writer (`workspace/docs/ai-analysis.md`).
  * One choice for the whole app, kept on Viral's one settings row, because the
  * keys it needs are the app's own keys in Settings → AI. SERVER ONLY.
  *

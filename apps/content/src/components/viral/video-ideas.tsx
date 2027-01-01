@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArchiveIcon, ChartColumnIcon, CheckIcon, NotebookPenIcon, SparklesIcon } from "lucide-react"
+import { ArchiveIcon, CheckIcon, NotebookPenIcon, SparklesIcon, TargetIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { useVaultProject } from "@/components/content-app/ig-research/vault-project"
@@ -246,7 +246,7 @@ export function VideoIdeas({
       {/* The AI's progress, a failed run and the pick between analyses sit in a card like the rest of the panel
           (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
       {waiting || list?.error || (open && analyses.length > 1) ? (
-        <PanelCard icon={<ChartColumnIcon />} storageId="viral-analysis-run" title="Analysis">
+        <PanelCard icon={<TargetIcon />} storageId="viral-analysis-run" title="Written for">
           {waiting ? <p role="status" className="text-sm text-muted-foreground">Writing it for {list?.pendingTopic}…</p> : null}
           {list?.error ? <ErrorRow message={list.error} onRetry={() => void analyse(topic)} /> : null}
           {open && analyses.length > 1 ? (

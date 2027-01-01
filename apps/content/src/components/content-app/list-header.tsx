@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 
 import { ProjectSubChoice } from "@/components/content-app/project-top"
 import { CrmListHeader } from "@/components/crm/crm-row"
-import { PanelReopenButton } from "@/components/shared/three-panels"
+import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 
@@ -53,13 +53,16 @@ export function ListHeader({
  * `reopen` names the right panel, whose arrow shows here once it is hidden.
  */
 export function PlainMiddle({
+  heading,
   tabs,
   reopen,
   menuLabel = "More",
   menuItems,
   children,
 }: {
-  tabs: React.ReactNode
+  /** An icon and a name, for a list with no tabs. */
+  heading?: React.ComponentProps<typeof MiddleHeading>
+  tabs?: React.ReactNode
   reopen: string
   menuLabel?: string
   menuItems?: CrmListHeaderProps["menuItems"]
@@ -69,10 +72,14 @@ export function PlainMiddle({
     <div className="@container flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
       <ListHeader
         tabs={
-          <>
-            <PanelReopenButton side="left" label="Show the menu" />
-            {tabs}
-          </>
+          heading ? (
+            <MiddleHeading {...heading} />
+          ) : (
+            <>
+              <PanelReopenButton side="left" label="Show the menu" />
+              {tabs}
+            </>
+          )
         }
         end={<PanelReopenButton side="right" label={reopen} />}
         menuLabel={menuLabel}
@@ -92,7 +99,8 @@ export function WaitingMiddle({
   onRetry,
   ...header
 }: {
-  tabs: React.ReactNode
+  heading?: React.ComponentProps<typeof MiddleHeading>
+  tabs?: React.ReactNode
   reopen: string
   /** "Reading your voices". */
   label: string

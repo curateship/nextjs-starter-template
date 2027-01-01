@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import type { PageWords } from "@/lib/directory/page-words"
+import { pageWordsFor } from "@/server/directory/settings"
 
 import { readTrackerPageSearch, statusOfPage, type TrackerPageSearch } from "@/lib/city-tracker/city-tracker-page"
 import type { TrackerCardList } from "@/lib/city-tracker/tracker-card"
@@ -58,6 +60,8 @@ export type TrackerPageLoad = PublicTrackerPage & {
   takesTips: boolean
   /** What the newsletter box needs, or null while there is none to draw. */
   signUp: PublicSignUpBox | null
+  /** The City tracker page's own title and line. */
+  words: PageWords
 }
 
 const slugInput = z.string().min(1).max(160)
@@ -81,11 +85,12 @@ const readTrackerPageFn = createServerFn({ method: "GET" })
     const of: TrackerPageOf = { status, kind: data.kind }
     const page = await readTrackerPage(open.site, search, of)
     if (!page) return null
-    const [tips, signUp] = await Promise.all([
+    const [tips, signUp, words] = await Promise.all([
       takesTips(open.site.id),
       status || data.kind ? null : trackerSignUpBox(open.site.id),
+      pageWordsFor(open.site, "city-tracker"),
     ])
-    return { ...page, takesTips: tips, signUp }
+    return { ...page, words, takesTips: tips, signUp }
   })
 
 /** The City tracker page as the address asks for it, or null while it is closed. */

@@ -52,6 +52,7 @@ vi.mock("@/lib/api/video/ai-tools", () => ({
 }))
 vi.mock("@/lib/toast/error-toast", () => toasts)
 vi.mock("@tanstack/react-router", () => ({
+  getRouteApi: () => ({ useLoaderData: () => ({}) }),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   // No router: the picked languages are kept for nobody signed in.
   useRouter: () => null,

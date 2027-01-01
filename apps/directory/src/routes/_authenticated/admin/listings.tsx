@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { ListingsDashboard } from "@/components/directory/listings-dashboard/listings-dashboard"
 import { loadListingsSection } from "@/components/directory/listings-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/_authenticated/admin/listings")({
   validateSearch: readListingsSearch,
   // Everything except `open` and `menu`: a record loads itself, so opening
   // one never reads the list underneath again, and nor does opening the ⋮.
-  loaderDeps: ({ search: { open: _open, menu: _menu, ...rest } }) => rest,
+  loaderDeps: ({ search: { open: _open, setting: _setting, menu: _menu, ...rest } }) => rest,
   loader: ({ deps }) => loadListingsSection(deps),
   head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Listings", LISTINGS_SECTION_LABELS[sectionOf(match.search)], matches)] }),
   component: AdminListingsRoute,
@@ -50,5 +51,9 @@ export const Route = createFileRoute("/_authenticated/admin/listings")({
 })
 
 function AdminListingsRoute() {
-  return <ListingsDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+  return (
+    <SiteSettingsProvider>
+      <ListingsDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+    </SiteSettingsProvider>
+  )
 }

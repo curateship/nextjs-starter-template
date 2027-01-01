@@ -57,7 +57,7 @@ export function NewVideos({
   const navigate = useNavigate()
   const [layout, setLayout] = useListLayout("content-new-videos-layout", "grid")
   const setListSearch = useListSearchNavigate()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<NewVideoColumn>("content-new-videos", NEW_VIDEO_COLUMNS, NEWEST_FIRST, sortStartsOn)
+  const { sort, direction, toggleSort, pickSort, usualSort, resetSort } = useRememberedTableSort<NewVideoColumn>("content-new-videos", NEW_VIDEO_COLUMNS, NEWEST_FIRST, sortStartsOn)
   const order = layout === "grid" ? NEWEST_FIRST : { sort, direction }
   const filters: NewVideoFilters = { channel: search.channel, kind: search.vkind, since: search.since }
   const clearFilters = { channel: undefined, vkind: undefined, since: undefined, page: undefined }
@@ -139,7 +139,8 @@ export function NewVideos({
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort(NEWEST_FIRST.sort, NEWEST_FIRST.direction)}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={(video) => [watchAction(() => watch(video))]}
       rowIcons={["watch"]}
       renderRecord={(video) => (

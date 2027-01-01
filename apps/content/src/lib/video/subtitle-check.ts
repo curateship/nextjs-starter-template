@@ -8,7 +8,7 @@ import { wordFinder, wordsFoundLine, type WordsToAvoid } from "./words-to-avoid"
  * viewer cannot read before it reaches YouTube. It only warns; a download
  * never waits for it.
  *
- * The numbers are settings on Settings → Subtitles. The first three start on
+ * The numbers are settings in the ⋮ of Projects, under Subtitles. The first three start on
  * the planning session's, not Tyler's: 42 characters a line and 2 lines
  * are what most subtitle guides ask for, and 20 characters a second is a
  * comfortable reading speed. The 2 seconds after the opening are his

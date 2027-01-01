@@ -114,7 +114,7 @@ export function TemplatesSection({ data, search, frame, onChanged }: PostsSectio
         }),
       }}
       columns={[
-        { key: "updated", label: "Updated", className: "hidden md:hidden @lg:table-cell", cell: (template) => formatDate(template.updatedAt) },
+        { key: "updated", label: "Updated", width: 120, cell: (template) => formatDate(template.updatedAt) },
       ]}
       sort={sort}
       direction={direction}

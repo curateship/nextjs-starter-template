@@ -70,8 +70,7 @@ export function SavedTallies<Row extends Saved, Column extends string>({
   newTally,
   nameOf,
   searched,
-  sorting: { sort, direction, toggleSort, pickSort },
-  startsOn,
+  sorting: { sort, direction, toggleSort, usualSort, resetSort },
   sortBy,
   main,
   columns,
@@ -98,7 +97,6 @@ export function SavedTallies<Row extends Saved, Column extends string>({
   /** The words a search looks in. */
   searched: (row: Row) => string
   sorting: ReturnType<typeof useRememberedTableSort<Column>>
-  startsOn: Column
   sortBy: Record<Column, (row: Row) => string | number>
   main: { key: Column; label: string; cell: (row: Row) => { lead: React.ReactNode; line?: React.ReactNode } }
   columns: ListColumn<Row, Column>[]
@@ -200,7 +198,8 @@ export function SavedTallies<Row extends Saved, Column extends string>({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort(startsOn, "desc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={["pin"]}
         bulk={{

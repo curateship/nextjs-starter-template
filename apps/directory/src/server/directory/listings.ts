@@ -10,6 +10,7 @@ import {
   notInArray,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm"
 
 import {
@@ -22,7 +23,9 @@ import {
   type CustomValues,
 } from "@/lib/directory/custom-fields"
 import { copyName } from "@/lib/directory/copy-name"
+import { categoryBranch, categoryTree, TREE_ID, TREE_TOP } from "@/server/directory/category-tree"
 import { listCustomSections } from "@/server/directory/custom-sections"
+import { filledIn } from "@/server/directory/custom-sections"
 import { LISTING_ADDRESS_SQL, pinListingFromAddress } from "@/server/directory/listing-pin"
 import { requireListingType } from "@/server/directory/listing-types"
 import { LISTING_META_DESCRIPTION_MAX } from "@/lib/directory/field-lengths"
@@ -46,7 +49,7 @@ import {
   firstFreeSlug as firstFreeSlugRule,
   requireFreeSlug as requireFreeSlugRule,
 } from "@/server/directory/slug-rules"
-import { listingGaps, type NeedsWorkGap } from "@/lib/directory/needs-work"
+import { listingGaps, NEEDS_WORK_PICKS, type NeedsWorkGap } from "@/lib/directory/needs-work"
 import { listingMisses } from "@/server/directory/needs-work"
 import type {
   ListingSortColumn,
@@ -76,7 +79,7 @@ import {
   listingViewJoin,
   listingViewTotal,
 } from "@/server/directory/views"
-import { fileContentUnderCategory } from "@/server/directory/content-categories"
+import { categoriesFor, fileContentUnderCategory } from "@/server/directory/content-categories"
 import {
   forgetAddressesOf,
   releaseAddress,
@@ -142,6 +145,8 @@ export type ListingSummary = Omit<
   | "longitude"
 > & {
   categories: string[]
+  categoryIds: string[]
+  primaryCategoryId: string | null
   views: number
   /** What it is missing, for Needs work in Filter. None on a draft or a closed listing. */
   gaps: NeedsWorkGap[]
@@ -239,39 +244,6 @@ function cleanTitle(raw: string): string {
 }
 
 /** The category names for each of these listings, for the dashboard rows. */
-async function categoryNamesFor(
-  workspaceId: string,
-  listingIds: string[],
-  database: CustomShellDb
-): Promise<Map<string, string[]>> {
-  if (listingIds.length === 0) return new Map()
-
-  const rows = await database
-    .select({
-      contentId: categoryRelationships.contentId,
-      name: categories.name,
-      isPrimary: categoryRelationships.isPrimary,
-    })
-    .from(categoryRelationships)
-    .innerJoin(categories, eq(categories.id, categoryRelationships.categoryId))
-    .where(
-      and(
-        eq(categoryRelationships.workspaceId, workspaceId),
-        eq(categoryRelationships.contentType, LISTING_CONTENT_TYPE),
-        inArray(categoryRelationships.contentId, listingIds)
-      )
-    )
-    .orderBy(desc(categoryRelationships.isPrimary), asc(categories.name))
-
-  const names = new Map<string, string[]>()
-  for (const row of rows) {
-    const list = names.get(row.contentId) ?? []
-    list.push(row.name)
-    names.set(row.contentId, list)
-  }
-  return names
-}
-
 /**
  * Which listings a list shows: the site's own, always, then the words typed,
  * the status and the category.
@@ -282,7 +254,7 @@ async function categoryNamesFor(
  */
 function listingListWhere(
   workspaceId: string,
-  options: { search?: string; status?: ListingStatus; categoryId?: string; typeId?: string; nobodyLinked?: boolean; gap?: NeedsWorkGap | "any" }
+  options: { search?: string; status?: ListingStatus; categoryId?: string; typeId?: string; nobodyLinked?: boolean; gap?: NeedsWorkGap | "any"; filled?: string }
 ) {
   // The site's own listings, always. This is the whole boundary for the list:
   // take it out and every site's listings appear on every other's screen.
@@ -308,13 +280,14 @@ function listingListWhere(
   if (options.status) {
     filters.push(eq(directoryListings.status, options.status))
   }
+  // A parent finds what is filed under any of its own too, as its number says.
   if (options.categoryId) {
     filters.push(sql`exists (
       select 1 from ${categoryRelationships}
       where ${categoryRelationships.workspaceId} = ${workspaceId}
         and ${categoryRelationships.contentType} = ${LISTING_CONTENT_TYPE}
         and ${categoryRelationships.contentId} = ${directoryListings.id}
-        and ${categoryRelationships.categoryId} = ${options.categoryId}
+        and ${categoryRelationships.categoryId} in ${categoryBranch(workspaceId, options.categoryId)}
     )`)
   }
   if (options.typeId) filters.push(eq(directoryListings.typeId, options.typeId))
@@ -325,6 +298,7 @@ function listingListWhere(
     )`)
   }
   if (options.gap) filters.push(listingMisses(options.gap)!)
+  if (options.filled) filters.push(filledIn(directoryListings.customValues, options.filled))
   return and(...filters)
 }
 
@@ -335,7 +309,7 @@ function listingListWhere(
  */
 export async function listingStatusCounts(
   workspaceId: string,
-  options: { search?: string; categoryId?: string; typeId?: string; nobodyLinked?: boolean; gap?: NeedsWorkGap | "any" } = {},
+  options: { search?: string; categoryId?: string; typeId?: string; nobodyLinked?: boolean; gap?: NeedsWorkGap | "any"; filled?: string } = {},
   database: CustomShellDb = db
 ): Promise<Record<ListingStatus, number>> {
   const rows = await database
@@ -354,6 +328,59 @@ export async function listingStatusCounts(
   return counts
 }
 
+type ListingNarrowing = Omit<Parameters<typeof listingListWhere>[1], "status">
+
+/** Every listing the tab, the search and the filters find, over all the pages, for Select. */
+export async function matchingListingIds(
+  workspaceId: string,
+  query: ListingNarrowing & { status?: ListingStatus },
+  database: CustomShellDb = db
+): Promise<string[]> {
+  const rows = await database.select({ id: directoryListings.id }).from(directoryListings).where(listingListWhere(workspaceId, query))
+  return rows.map((row) => row.id)
+}
+
+/** How many listings on this tab each of Filter's choices would leave, with the other filters kept on. */
+export async function listingFilterCounts(
+  workspaceId: string,
+  query: ListingNarrowing & { status?: ListingStatus },
+  database: CustomShellDb = db
+): Promise<Record<"category" | "type" | "people" | "gap", Record<string, number>>> {
+  const how = (found: SQL | undefined) => sql<number>`count(*) filter (where ${found})`.mapWith(Number)
+  const total = sql<number>`count(*)`.mapWith(Number)
+  const [filed, types, [linked], [gaps]] = await Promise.all([
+    database
+      .select({ id: TREE_TOP, total: sql<number>`count(distinct ${directoryListings.id})`.mapWith(Number) })
+      .from(categoryRelationships)
+      .innerJoin(categoryTree(workspaceId), eq(TREE_ID, categoryRelationships.categoryId))
+      .innerJoin(directoryListings, eq(directoryListings.id, categoryRelationships.contentId))
+      .where(
+        and(
+          listingListWhere(workspaceId, { ...query, categoryId: undefined }),
+          eq(categoryRelationships.workspaceId, workspaceId),
+          eq(categoryRelationships.contentType, LISTING_CONTENT_TYPE)
+        )
+      )
+      .groupBy(TREE_TOP),
+    database
+      .select({ id: directoryListings.typeId, total })
+      .from(directoryListings)
+      .where(listingListWhere(workspaceId, { ...query, typeId: undefined }))
+      .groupBy(directoryListings.typeId),
+    database.select({ none: total }).from(directoryListings).where(listingListWhere(workspaceId, { ...query, nobodyLinked: true })),
+    database
+      .select(Object.fromEntries(NEEDS_WORK_PICKS.map((gap) => [gap, how(listingMisses(gap))])))
+      .from(directoryListings)
+      .where(listingListWhere(workspaceId, { ...query, gap: undefined })),
+  ])
+  return {
+    category: Object.fromEntries(filed.map((row) => [row.id, row.total])),
+    type: Object.fromEntries(types.map((row) => [row.id ?? "", row.total])),
+    people: linked ?? {},
+    gap: gaps ?? {},
+  }
+}
+
 export async function listListings(
   workspaceId: string,
   options: {
@@ -370,6 +397,7 @@ export async function listListings(
     nobodyLinked?: boolean
     /** Only listings missing this, or missing anything. */
     gap?: NeedsWorkGap | "any"
+    filled?: string
     limit?: number
     offset?: number
   } = {},
@@ -427,8 +455,8 @@ export async function listListings(
   ])
 
   const listingIds = rows.map((row) => row.id)
-  const [names, counts] = await Promise.all([
-    categoryNamesFor(workspaceId, listingIds, database),
+  const [filed, counts] = await Promise.all([
+    categoriesFor(workspaceId, LISTING_CONTENT_TYPE, listingIds, database),
     sortsByViews
       ? new Map(rows.map((row) => [row.id, row.views]))
       : listingViewCounts(
@@ -452,10 +480,12 @@ export async function listListings(
         longitude: _longitude,
         ...rest
       } = listing
-      const categories = names.get(row.id) ?? []
+      const categories = filed.get(row.id) ?? []
       return {
         ...rest,
-        categories,
+        categories: categories.map((category) => category.name),
+        categoryIds: categories.map((category) => category.id),
+        primaryCategoryId: categories.find((category) => category.isPrimary)?.id ?? null,
         gaps: listingGaps({ ...listing, categories: categories.length }),
         views: counts.get(row.id) ?? 0,
       }

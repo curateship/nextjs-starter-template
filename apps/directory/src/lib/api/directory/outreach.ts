@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { describeAuthError } from "@/lib/api/error-message"
-import { type InvitationSort, invitationSortInput } from "@/lib/directory/invitation-sort"
+import { type InvitationSort, invitationSortInput, type InvitationStatus, invitationStatusInput } from "@/lib/directory/invitation-sort"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { db } from "@/server/db"
 import {
@@ -35,17 +35,18 @@ const loadOutreachFn = createServerFn({ method: "GET" })
       search: z.string().max(120).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
+      status: invitationStatusInput,
       ...invitationSortInput,
     })
   )
-  .handler(async ({ data: { search, page = 1, limit: pageSize = 50, sort, direction }, context }) => {
+  .handler(async ({ data: { search, status, page = 1, limit: pageSize = 50, sort, direction }, context }) => {
     const site = await workspaceIdForRequest(context.user.id)
-    const ready = await outreachListings(site, { search, sort, direction, limit: pageSize, offset: (page - 1) * pageSize })
+    const ready = await outreachListings(site, { search, status, sort, direction, limit: pageSize, offset: (page - 1) * pageSize })
     return { ...ready, page, pageSize }
   })
 
 /** One page of the listings whose owners can be invited. */
-export function loadOutreach(input: { search?: string; page?: number; limit?: number } & InvitationSort = {}) {
+export function loadOutreach(input: { search?: string; status?: InvitationStatus; page?: number; limit?: number } & InvitationSort = {}) {
   return loadOutreachFn({ data: input })
 }
 

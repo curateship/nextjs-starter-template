@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start"
 import { getRequestHeader } from "@tanstack/react-start/server"
 import { z } from "zod"
+import type { PageWords } from "@/lib/directory/page-words"
+import { pageWordsFor } from "@/server/directory/settings"
 
 import type { DirectoryFilterGroup } from "@/lib/directory/filter-groups"
 import { groupCategorySlugs } from "@/lib/directory/filter-groups"
@@ -93,6 +95,8 @@ export type DealsPageData = {
   on: DealOnFilter | null
   /** The distance filter as read, empty when there is none. */
   nearby: EventNearSearch
+  /** The page's title and the line under it. */
+  words: PageWords
   total: number
   page: number
   pageSize: number
@@ -130,15 +134,17 @@ const readDealsPageFn = createServerFn({ method: "GET" })
       categoryGroups: groupCategorySlugs(filters.categories, ticked),
       ...(point ? { near: point, radius: search.radius } : {}),
     }
-    const [list, whenCounts] = await Promise.all([
+    const [list, whenCounts, words] = await Promise.all([
       readDeals(site, search.page ?? 1, now, undefined, {
         ...narrowing,
         on: search.on,
       }),
       readDealWhenCounts(site, now, undefined, narrowing),
+      pageWordsFor(site, "deals"),
     ])
     return {
       ...list,
+      words,
       deals: listedDealsAt(list.deals, now),
       filterGroups: filters.groups,
       // The address carries slugs, so they are turned back into the names that

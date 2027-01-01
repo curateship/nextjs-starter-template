@@ -7,9 +7,17 @@ import { formatMoney } from "@/lib/format/money"
  */
 export function namedMoney(amount: number, currency: string) {
   const code = currency.toUpperCase()
-  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: code, currencyDisplay: "narrowSymbol" })
-  const symbol = money.formatToParts(0).find((part) => part.type === "currency")?.value ?? code
+  const symbol = currencySign(currency)
   // `formatMoney` still decides the decimals. Only its symbol is swapped for the plain one.
   const plain = formatMoney(amount, currency).replace(/^(-?)[^\d-]+/, `$1${symbol === code ? "" : symbol}`)
   return `${plain} ${code}`
+}
+
+/** "$" for CAD and USD alike, "€" for EUR, and the three letters themselves where a currency has no sign. */
+export function currencySign(currency: string): string {
+  const code = currency.toUpperCase()
+  // Three letters still being typed aren't a currency yet.
+  if (!/^[A-Z]{3}$/.test(code)) return "$"
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: code, currencyDisplay: "narrowSymbol" })
+  return money.formatToParts(0).find((part) => part.type === "currency")?.value ?? code
 }

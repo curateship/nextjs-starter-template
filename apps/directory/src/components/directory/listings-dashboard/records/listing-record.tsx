@@ -27,6 +27,7 @@ import {
 
 import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ListingPeopleCard } from "@/components/directory-people/listing-people-card"
+import { CategoryWords } from "@/components/directory/categories-cell"
 import { CategoryCombobox } from "@/components/directory/category-combobox"
 import { MenuLinksFields, SocialLinksFields } from "@/components/directory/contact-links-fields"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
@@ -587,25 +588,6 @@ function ListingForm({
             setClosing(false)
           }}
         />
-      ) : null}
-    </>
-  )
-}
-
-/** The last category, then how many more there are (Tyler, 21 Dec 2026: "It should select the last one and says +3 more"). Its box lists them all. */
-function CategoryWords({ categories, primaryId }: { categories: Category[]; primaryId: string | null }) {
-  const last = [...categories].sort((a, b) => Number(b.id === primaryId) - Number(a.id === primaryId)).at(-1)
-  if (!last) return null
-  const more = categories.length - 1
-  return (
-    <>
-      {last.id === primaryId ? <StarIcon className="size-3.5 shrink-0 fill-current" aria-label="Primary" /> : null}
-      <span className="truncate">{last.name}</span>
-      {more ? (
-        <span className="shrink-0 text-muted-foreground">
-          +{more}
-          <span className="hidden @[14.75rem]/details:inline"> more</span>
-        </span>
       ) : null}
     </>
   )

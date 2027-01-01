@@ -2,7 +2,8 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { COVER_EVERYWHERE, usePageOffNotice } from "@/components/directory/dashboard-extras"
-import { ClaimSettings } from "@/components/directory/listings-dashboard/claim-settings"
+import { ListingsSettings, ListingsToggles } from "@/components/directory/dashboard-settings/listings-settings"
+import { allTab } from "@/components/directory/filled-filter"
 import { FeaturedPlans } from "@/components/directory/listings-dashboard/featured-plans"
 import { ListingsOverview } from "@/components/directory/listings-dashboard/listings-overview"
 import type { ListingsLoaded } from "@/components/directory/listings-dashboard/load-section"
@@ -144,16 +145,24 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
       onPick={(row, filters) => goTo(sectionSearch(row as ListingsSection, filters))}
       add={<NewListingDropdown left />}
       addLabel="New listing"
-      settings={<ClaimSettings />}
-      settingsToggles={<FeaturedPlans kinds={["listing", "deal"]} onSaved={() => void dash.onChanged()} />}
+      settings={<ListingsSettings />}
+      settingsToggles={
+        <>
+          <FeaturedPlans kinds={["listing", "deal"]} onSaved={() => void dash.onChanged()} />
+          <ListingsToggles />
+        </>
+      }
       listTabs={{
         name: "Listings",
         shown: LISTINGS_TABS_SHOWN,
-        tabs: LISTINGS_TABS.map((tab) =>
-          isListingStatus(tab)
-            ? { key: tab, label: DIRECTORY_LISTING_STATUS_LABELS[tab], count: counts?.listingStatuses[tab] }
-            : { key: tab, label: LISTINGS_SECTION_LABELS[tab], count: counts?.[tab] }
-        ),
+        tabs: [
+          ...LISTINGS_TABS.map((tab) =>
+            isListingStatus(tab)
+              ? { key: tab, label: DIRECTORY_LISTING_STATUS_LABELS[tab], count: counts?.listingStatuses[tab] }
+              : { key: tab, label: LISTINGS_SECTION_LABELS[tab], count: counts?.[tab] }
+          ),
+          ...allTab(section === "listings" ? search.status : undefined),
+        ],
         onPick: (tab) => pickTab(tab as ListingsTab),
       }}
       offer={LISTINGS_WIDGET_OFFER}
@@ -161,7 +170,7 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
       appBlocks={BLOCKS}
       overview={(layout, onChange) => <ListingsOverview layout={layout} onChange={onChange} />}
       recordLabel="Record"
-      notice={usePageOffNotice("/directory", "Listings", loaded)}
+      notice={usePageOffNotice("/directory", "Listings")}
     >
       {middle}
     </ThreePanelDashboard>

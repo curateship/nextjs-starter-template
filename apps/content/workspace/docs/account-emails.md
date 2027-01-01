@@ -167,8 +167,11 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
 
 - **The dot after the address** has its status's colour, and turns orange with each warning
   (what "What to watch" listed until 1 Jan 2027).
-- **Details:** Address, Banned on, Not counted (bans recorded and not counted), Folder,
-  Label, Tags and Added. Each line that can change saves itself.
+- **Details** has three tabs, General, Sign-in and History. **General:** Address, Banned on,
+  Not counted (bans recorded and not counted), Folder, Label, Tags, Added, the recovery email
+  and phone, and the profile and proxy it was made on. Each line that can change saves itself.
+- **Used by** is one block with three tabs: Accounts, Emails and Signed in. **Link map** is a
+  block of its own under it.
 - **Accounts:** every account on it, banned and retired ones too, because a
   retired account leaves every other list. Each shows its network, its
   handle, its project, Important where it is, why it was retired or stopped,
@@ -179,15 +182,13 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   project and why it stopped sit under it at full width: beside "Banned" the
   name read "u/sample_b..." (polish batch 11). Each opens the account on the
   Projects dashboard.
-- **Recovery:** its recovery Email and Phone. **Where it was made:** the profile and the
-  proxy.
 - **Sign-in:** the password behind the eye, with Copy once it shows; the
   authenticator's current code with Copy and its seconds counting down (read
   again when it runs out); and what the inbox reader reads there.
-- **Linked emails:** its recovery email and phone, and every saved email tied
+- **Emails:** its recovery email and phone, and every saved email tied
   to it through either, both ways, with "Banned" beside one that is.
-- **Signed in on:** each browser profile the mailbox was seen open in.
-- **Link map:** the email, its accounts, what each runs on and the proxy it
+- **Signed in:** each browser profile the mailbox was seen open in.
+- **Map:** the email, its accounts, what each runs on and the proxy it
   goes out through. A place two accounts share is drawn once. Banned is red.
   A press opens it larger.
 - **History:** newest first.

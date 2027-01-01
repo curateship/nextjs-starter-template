@@ -1,8 +1,6 @@
 import * as React from "react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -88,7 +86,7 @@ const FIELDS: { key: keyof AdRules; label: string; hint: string; problem: string
 ]
 
 /**
- * Settings → App settings → Ads (`workspace/docs/ads.md`): how many ads Place
+ * The ⋮ of Projects, under Ads (`workspace/docs/ads.md`): how many ads Place
  * ads suggests for a video's length, and when the Ads panel says there are too
  * many. One set for the whole install. Saves itself as you type.
  */
@@ -141,49 +139,43 @@ export default function AdSettings() {
   }
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
-        storageId="video-ad-rules"
-        title="Ad rules"
-        description="How many ads Place ads suggests for a video's length, and when Tools, Ads warns there are too many."
-      >
-        {loadError ? (
-          <ErrorRow
-            message={loadError}
-            onRetry={() => {
-              setLoadError(null)
-              setReloads((reload) => reload + 1)
-            }}
-          />
-        ) : !draft ? (
-          <LoadingRow label="Reading the ad rules" />
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {FIELDS.map((field) => (
-              <div key={field.key} className="grid gap-2">
-                <FieldLabel htmlFor={`ad-rule-${field.key}`} hint={field.hint}>
-                  {field.label}
-                </FieldLabel>
-                <Input
-                  id={`ad-rule-${field.key}`}
-                  inputMode="decimal"
-                  value={draft[field.key]}
-                  aria-invalid={wrong.has(field.key) || undefined}
-                  onChange={(event) => {
-                    const next = { ...draft, [field.key]: event.target.value }
-                    setDraft(next)
-                    typing.later(() => void save(next, false))
-                  }}
-                  onBlur={() => {
-                    typing.cancel()
-                    void save(draft, true)
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </CollapsibleSettingsCard>
-    </CardGroup>
+    <>
+      {loadError ? (
+        <ErrorRow
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null)
+            setReloads((reload) => reload + 1)
+          }}
+        />
+      ) : !draft ? (
+        <LoadingRow label="Reading the ad rules" />
+      ) : (
+        <div className="grid gap-3">
+          {FIELDS.map((field) => (
+            <div key={field.key} className="grid gap-2">
+              <FieldLabel htmlFor={`ad-rule-${field.key}`} hint={field.hint}>
+                {field.label}
+              </FieldLabel>
+              <Input
+                id={`ad-rule-${field.key}`}
+                inputMode="decimal"
+                value={draft[field.key]}
+                aria-invalid={wrong.has(field.key) || undefined}
+                onChange={(event) => {
+                  const next = { ...draft, [field.key]: event.target.value }
+                  setDraft(next)
+                  typing.later(() => void save(next, false))
+                }}
+                onBlur={() => {
+                  typing.cancel()
+                  void save(draft, true)
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   )
 }

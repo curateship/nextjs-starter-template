@@ -83,8 +83,8 @@ export function appWidgetId(key: string) {
   return `app:${key}`
 }
 
-/** One widget the Widgets tab offers. */
-export type WidgetChoice = { id: string; label: string; icon: LucideIcon }
+/** One widget the Widgets tab offers. `tip` is behind an "i" in its card's heading, on a three-panel dashboard's Overview. */
+export type WidgetChoice = { id: string; label: string; icon: LucideIcon; tip?: string }
 
 /**
  * Every widget a dashboard offers: the shell's own first (Admin's nine, the

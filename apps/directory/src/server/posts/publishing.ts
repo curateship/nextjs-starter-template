@@ -342,6 +342,24 @@ export async function setPostsKind(
   return changeLiveAndWaiting(workspaceId, ids, () => ({ kindId: kind }), database)
 }
 
+/** Sets exactly these categories on a selection, as the Categories cell ticks them. One that is gone is left out. */
+export async function setPostsCategories(
+  workspaceId: string,
+  ids: string[],
+  categoryIds: string[],
+  database: CustomShellDb = db
+): Promise<BulkChange> {
+  if (ids.length === 0) return noBulkChange()
+  const wanted = [...new Set(categoryIds)]
+  const real = wanted.length
+    ? await database
+        .select({ id: categories.id })
+        .from(categories)
+        .where(and(eq(categories.workspaceId, workspaceId), inArray(categories.id, wanted)))
+    : []
+  return changeLiveAndWaiting(workspaceId, ids, () => ({ categoryIds: real.map((category) => category.id).sort() }), database)
+}
+
 /** Files a whole selection under one category, added to or in place of theirs. */
 export async function filePostsUnderCategory(
   workspaceId: string,

@@ -6,7 +6,7 @@ import { adminGet, adminPost } from "@/server/guards"
 import { addHookType, deleteHookType, labelOldHooks, readHookTypeSettings, type HookTypeSettings, type LabelResult } from "@/server/viral/hook-types"
 
 /**
- * Settings → Hook types (`workspace/docs/library.md`, more-features task part
+ * The ⋮ of Projects, under Hook types (`workspace/docs/library.md`, more-features task part
  * 7): the person's own types beside the fixed ones, and the one-off pass that
  * labels the hooks with no type yet. Admin only, like every Viral door; the
  * owner always comes from the session.

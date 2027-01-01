@@ -50,7 +50,7 @@ import { promoAccounts, promoProjects } from "../schema"
  * ids are kept as text: they are longer than JavaScript counts exactly.
  */
 
-/** LinkedIn's own numbers in Settings → Behaviour (`LINKEDIN_BEHAVIOUR_RANGES`). No row means where they begin. */
+/** LinkedIn's own numbers in the ⋮ of Projects, under Behaviour (`LINKEDIN_BEHAVIOUR_RANGES`). No row means where they begin. */
 export const promoLinkedinSettings = pgTable("promo_linkedin_settings", {
   userId: varchar("user_id", { length: 36 })
     .primaryKey()

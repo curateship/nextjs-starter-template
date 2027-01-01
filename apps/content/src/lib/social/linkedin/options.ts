@@ -103,7 +103,7 @@ export const LINKEDIN_SEARCH_EVERY_HOURS = 3
 export const LINKEDIN_TOP_COMMENTS = 5
 
 /**
- * The numbers in Settings → Behaviour under LinkedIn, with their bounds and
+ * The numbers in the ⋮ of Projects, under Behaviour under LinkedIn, with their bounds and
  * where they begin. Tyler, 22 Oct 2026: comments a day "You set it, start at
  * 20", connection requests a week "You set it, start at 20", and the search
  * account's views a day "You set it, start at 300".

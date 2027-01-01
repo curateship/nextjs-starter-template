@@ -21,8 +21,8 @@ column fills the middle and right columns with X's panels. It came from
   your own may carry one.
 - **Warm-up: "7 days".**
 - **Pace: "100 a day (but I can set it to what I like)".** A young account
-  sends at most 100 replies and posts a day, a number in Settings →
-  Behaviour. Beside it is 10 an hour, so the 100 spreads over the waking
+  sends at most 100 replies and posts a day, a number in the ⋮ of Projects,
+  under Behaviour. Beside it is 10 an hour, so the 100 spreads over the waking
   hours. Tyler did not pick the 10; it is his to change.
 - **Posts leave To look at after "12 hours".**
 - **Watched accounts are read "Every 15 minutes".**
@@ -133,7 +133,7 @@ account with 10,000 followers: `1/1.1 * 0.7 * 15/20 * 1.3 * 10` is 6.2046.
   are stored. The hidden accounts are in the More menu, with Show again.
 
 Posts nobody answered are deleted once no search has seen them for the
-tidy-up days in Settings → Reddit (30 to begin with), the same number
+tidy-up days, under Tidying up old posts (30 to begin with), the same number
 Reddit's and Medium's tidy-ups use.
 
 ## Today

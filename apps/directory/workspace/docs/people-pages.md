@@ -43,8 +43,8 @@ people show on. `people.md` holds Tyler's rules.
 ## Cards
 
 - **Three styles:** squares, tall portraits and a compact list. A list of one
-  role uses that role's style. A list of several uses the one in Settings →
-  Directory → People, which starts at squares: the People page, a category page,
+  role uses that role's style. A list of several uses Cards in People's left
+  ⋮, which starts at squares: the People page, a category page,
   a festival's "Who's appearing", home page rows and recently viewed people. The
   People box on a listing, an event and a post is always the compact list.
 - **No photo** draws initials on the main role's colour. Every picture reads its

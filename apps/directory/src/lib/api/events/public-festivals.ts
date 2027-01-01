@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import type { PageWords } from "@/lib/directory/page-words"
+import { pageWordsFor } from "@/server/directory/settings"
 
 import { listedEventsAt, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import type { PublicFestivalCard } from "@/lib/events/festivals"
@@ -48,11 +50,12 @@ async function siteWithOpenFestivals() {
 }
 
 const readFestivalsFn = createServerFn({ method: "GET" }).handler(
-  async (): Promise<{ site: PublicSite; festivals: PublicFestivalCard[] } | null> => {
+  async (): Promise<{ site: PublicSite; festivals: PublicFestivalCard[]; words: PageWords } | null> => {
     const open = await siteWithOpenFestivals()
     if (!open) return null
     const now = wallClockAt(await siteTimeZone(open.site.id), new Date())
-    return readPublicFestivals(open.site, now)
+    const [list, words] = await Promise.all([readPublicFestivals(open.site, now), pageWordsFor(open.site, "festivals")])
+    return { ...list, words }
   }
 )
 

@@ -2,12 +2,12 @@
 
 How captions look when they land: their font, size, colour, outline, box,
 entrance, how many words show at once, and where they sit. The look is saved
-once for the whole app on Settings, Captions, and every window that writes
+once for the whole app in the ⋮ of Projects, under Captions, and every window that writes
 captions starts from it.
 
 ## Where it is set
 
-- **Settings, App settings, Captions** (`/admin/settings/captions`), "How
+- **The ⋮ of Projects, under Captions**, "How
   captions look". It saves itself as it changes, with no button: a switch or
   a pick saves at once, a slider or colour 700ms after it stops moving. The
   page header says Saving…, Saved or Not saved.
@@ -17,7 +17,7 @@ captions starts from it.
   somebody saves one, the standard look applies.
 
 The brand kit that held a saved look until 13 Oct 2026 is gone. Tyler chose
-Settings as its new home on 21 Oct 2026.
+Settings as its new home on 21 Oct 2026, and the ⋮ of Projects on 1 Jan 2027.
 
 ## What the look is
 
@@ -97,11 +97,11 @@ written out by hand.
 - **The Look card's foot says "these captions only".** The picture said "this
   video only", but a change is forgotten once the captions are written, and
   the next run starts from the saved look again.
-- **Settings and a template's own look** draw the same controls in their own
+- **The ⋮ of Projects and a template's own look** draw the same controls in their own
   layout, with a colour box for each colour and info icons for the notes.
 - **The sample says "Said out loud today",** or fewer of those words when
   Words at a time is fewer.
-- **Narrow places.** In Settings and templates the fields sit beside the sample only where their own
+- **Narrow places.** In the ⋮ and templates the fields sit beside the sample only where their own
   box is wide enough (`@md/look`), not the window. In the tool the sample is
   always on top, and Preset and Font stack in a narrow panel. Preset and How
   they arrive show the name alone, so nothing runs past the edge.

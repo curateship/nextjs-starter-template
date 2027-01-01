@@ -22,7 +22,7 @@ export type { LipSyncView }
 
 /**
  * Making a clip's lips match a new voice with Sync Labs (lip-sync.md), and the
- * Sync Labs key on Settings → Lip sync. Matching is the signed-in owner's: a
+ * Sync Labs key in the ⋮ of Projects, under Lip sync. Matching is the signed-in owner's: a
  * guest sent from Project uses no AI outside the Thumbnail section, and the
  * editor never offers it to one. The key is admin only, like the Pexels key.
  */

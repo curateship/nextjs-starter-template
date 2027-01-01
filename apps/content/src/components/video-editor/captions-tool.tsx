@@ -39,7 +39,7 @@ const TRANSCRIPTION_NOTE =
  * 20 Dec 2026: Write captions in the heading, a small sample, then three
  * white cards.
  *
- * The look follows the one saved on Settings → Captions until it is changed
+ * The look follows the one saved in the ⋮ of Projects, under Captions until it is changed
  * here, and a change here is for this run only. Any of it can still be
  * changed afterwards on a single caption in the inspector. While Captions
  * shows, a line in the picked look is drawn over the picture.
@@ -177,7 +177,7 @@ export function CaptionsTool({
           </div>
         </OutlinedCard>
 
-        <OutlinedCard title="Look" foot={<SettingsWords words="Starts from Settings → Captions. Changes here are for these captions only." />}>
+        <OutlinedCard title="Look" foot={<SettingsWords words="Starts from the ⋮ of Projects, under Captions. Changes here are for these captions only." />}>
           <div className={body}>
             <CaptionStyleFields idPrefix="captions" look={look} onChange={setLook} inTool />
           </div>

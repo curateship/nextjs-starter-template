@@ -134,7 +134,7 @@ export function KeywordsTab({
 }) {
   const { screen, search, work, onOpenFind, frame } = tab
   const setSearch = useListSearchNavigate()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<KeywordColumn>("content-ig-keywords", KEYWORD_COLUMNS, { sort: "found", direction: "desc" }, keywordStartsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<KeywordColumn>("content-ig-keywords", KEYWORD_COLUMNS, { sort: "found", direction: "desc" }, keywordStartsOn)
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
   const left = rows.filter((row) => !needle || row.keyword.keyword.toLowerCase().includes(needle))
@@ -238,7 +238,8 @@ export function KeywordsTab({
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("found", "desc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       bulk={null}
       onEnter={(id) => {
@@ -454,7 +455,7 @@ const soundStartsOn = (column: SoundColumn) => (column === "sound" ? "asc" : "de
 export function SoundsTab({ rows, ...tab }: ResearchTabProps & { rows: SoundRow[] }) {
   const { screen, search, work, onOpenFind, frame } = tab
   const setSearch = useListSearchNavigate()
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<SoundColumn>("content-ig-sounds", SOUND_COLUMNS, { sort: "reels", direction: "desc" }, soundStartsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<SoundColumn>("content-ig-sounds", SOUND_COLUMNS, { sort: "reels", direction: "desc" }, soundStartsOn)
   const q = search.q ?? ""
   const needle = q.trim().toLowerCase()
   const left = rows.filter((row) => !needle || `${row.name} ${row.artist}`.toLowerCase().includes(needle))
@@ -494,7 +495,8 @@ export function SoundsTab({ rows, ...tab }: ResearchTabProps & { rows: SoundRow[
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("reels", "desc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       bulk={null}
       onEnter={showReels}

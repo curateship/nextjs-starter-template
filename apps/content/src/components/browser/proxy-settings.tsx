@@ -1,10 +1,10 @@
 import * as React from "react"
+import { GaugeIcon, NetworkIcon, ShieldAlertIcon } from "lucide-react"
 
+import { ApiKeyField } from "@/components/content-app/app-settings/api-key"
 import { TextLink } from "@/components/content-app/text-link"
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
-import { ApiKeyCard } from "@/components/video-editor/api-key-card"
-import { CardGroup } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -28,7 +28,7 @@ import { NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
 import { PROXY_KINDS, type ProxyKind } from "@/lib/social/options"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
-/** A changed number saves itself this long after the last keystroke, as Settings → Browsers does. */
+/** A changed number saves itself this long after the last keystroke, as Browsers does. */
 const SAVE_DELAY_MS = 1200
 
 type Draft = Pick<ProxySettings, "limits" | "rules"> & { ipqsMonthlyCap: number }
@@ -37,10 +37,13 @@ const LOWEST_WORDS: Record<LowestGrade, string> = { watch: "Good or Watch", good
 
 /**
  * The last copy read or saved, kept for the page's life in the browser, so
- * coming back to the tab draws at once and reads again quietly (the shell's
+ * coming back to it draws at once and reads again quietly (the shell's
  * Settings rule: no loading row on a tab already seen).
  */
 let held: { draft: Draft; used: { used: number; month: string } } | null = null
+
+/** The IPQualityScore key's status alone, for its box. */
+const loadIpqsKey = () => loadProxySettings().then(({ key }) => key)
 
 /** Keeps the last read or save for the next visit. A helper, so the panel never writes a module value itself. */
 function hold(next: { draft: Draft; used: { used: number; month: string } }) {
@@ -48,7 +51,7 @@ function hold(next: { draft: Draft; used: { used: number; month: string } }) {
 }
 
 /**
- * Settings → Proxies (`workspace/docs/browser/proxy-quality.md`): the
+ * Proxies in the ⋮ of Anti Detect (`workspace/docs/browser/proxy-quality.md`): the
  * IPQualityScore key and this month's lookups, the limits a proxy's grade is
  * held to, and which proxies each network's accounts go out through. Every
  * change saves itself, with the outcome in the sticky header; there is no
@@ -128,35 +131,25 @@ function ProxySettingsPanel() {
   const left = Math.max(0, draft.ipqsMonthlyCap - used.used)
 
   return (
-    <CardGroup>
-      <ApiKeyCard
-        storageId="promo-proxy-ipqs-key"
-        title="IPQualityScore"
-        description={
-          <>
-            The blacklist check asks IPQualityScore about each proxy's outside address. The free plan allows 1,000 lookups a month; get a key at{" "}
-            <TextLink href="https://www.ipqualityscore.com">ipqualityscore.com</TextLink>. Without one, only the free spam lists are asked.
-          </>
-        }
-        company="IPQualityScore"
-        notSet="The blacklist check needs one."
-        removeWarning="The blacklist check stops asking IPQualityScore until a key is pasted again. The free spam lists are still asked."
-        load={() => loadProxySettings().then(({ key }) => key)}
-        save={saveIpqsKey}
-        remove={removeIpqsKey}
-        test={testIpqsKey}
-        errorMessage={getIpqsKeyErrorMessage}
-      />
-
-      <CollapsibleSettingsCard
-        storageId="promo-proxy-lookups"
-        title="Blacklist lookups this month"
-        description="A proxy is looked up when its outside address changes, when you click Test, and once a week."
-        contentClassName="grid gap-4"
-      >
-        <p className="text-sm">
-          {used.used.toLocaleString("en-US")} used, {left.toLocaleString("en-US")} left.
-        </p>
+    <>
+      <MenuBand form storageId="promo-proxy-ipqs-key" icon={<ShieldAlertIcon />} title="Blacklist check" tip="Asks IPQualityScore about each proxy's outside address when it changes, when you click Test, and once a week. Without a key, only the free spam lists are asked.">
+        <ApiKeyField
+          storageId="promo-proxy-ipqs-key"
+          label="IPQualityScore key"
+          company="IPQualityScore"
+          notSet="The blacklist check needs one."
+          help={
+            <>
+              Get a key at <TextLink href="https://www.ipqualityscore.com">ipqualityscore.com</TextLink>. The free plan allows 1,000 lookups a month.
+            </>
+          }
+          removeWarning="The blacklist check stops asking IPQualityScore until a key is pasted again. The free spam lists are still asked."
+          load={loadIpqsKey}
+          save={saveIpqsKey}
+          remove={removeIpqsKey}
+          test={testIpqsKey}
+          errorMessage={getIpqsKeyErrorMessage}
+        />
         <NumberField
           id="promo-ipqs-cap"
           label="Lookups a month"
@@ -164,17 +157,21 @@ function ProxySettingsPanel() {
           value={draft.ipqsMonthlyCap}
           min={1}
           max={10_000_000}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ ...draft, ipqsMonthlyCap: value }, true)}
           onCommit={() => void save(draft)}
         />
-      </CollapsibleSettingsCard>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {used.used.toLocaleString("en-US")} used this month, {left.toLocaleString("en-US")} left.
+        </p>
+      </MenuBand>
 
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="promo-proxy-limits"
+        icon={<GaugeIcon />}
         title="Quality limits"
-        description="What each check is held to. A changed limit grades every proxy again at once."
-        contentClassName="grid gap-4 sm:grid-cols-2"
+        tip="What each check is held to. A changed limit grades every proxy again at once."
       >
         <NumberField
           id="promo-proxy-fast"
@@ -182,7 +179,7 @@ function ProxySettingsPanel() {
           value={limits.fastMs}
           min={10}
           max={5_000}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => setLimit("fastMs", value)}
           onCommit={() => void save(draft)}
         />
@@ -192,7 +189,7 @@ function ProxySettingsPanel() {
           value={limits.slowMs}
           min={10}
           max={10_000}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => setLimit("slowMs", value)}
           onCommit={() => void save(draft)}
         />
@@ -202,7 +199,7 @@ function ProxySettingsPanel() {
           value={limits.fraudWatch}
           min={1}
           max={100}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => setLimit("fraudWatch", value)}
           onCommit={() => void save(draft)}
         />
@@ -212,17 +209,18 @@ function ProxySettingsPanel() {
           value={limits.fraudBad}
           min={1}
           max={100}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => setLimit("fraudBad", value)}
           onCommit={() => void save(draft)}
         />
-      </CollapsibleSettingsCard>
+      </MenuBand>
 
-      <CollapsibleSettingsCard
+      <MenuBand
+        form
         storageId="promo-proxy-rules"
+        icon={<NetworkIcon />}
         title="Which proxies each network takes"
-        description="The kinds hold for a browser profile; a phone uses any connection. A Bad proxy is never used on any network."
-        contentClassName="grid gap-5"
+        tip="The kinds hold for a browser profile; a phone uses any connection. A Bad proxy is never used on any network."
       >
         {NETWORKS.map((network) => {
           const rule = draft.rules[network]
@@ -248,7 +246,7 @@ function ProxySettingsPanel() {
                   </div>
                 ))}
                 <Select value={rule.lowest} onValueChange={(value) => setRule(network, { ...rule, lowest: value as LowestGrade })}>
-                  <SelectTrigger aria-label={`Grades ${NETWORK_NAMES[network]} takes`} className="h-8 w-fit sm:ml-auto">
+                  <SelectTrigger aria-label={`Grades ${NETWORK_NAMES[network]} takes`} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -263,8 +261,8 @@ function ProxySettingsPanel() {
             </div>
           )
         })}
-      </CollapsibleSettingsCard>
-    </CardGroup>
+      </MenuBand>
+    </>
   )
 }
 

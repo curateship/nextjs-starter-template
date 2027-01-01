@@ -30,7 +30,7 @@ import { closestXPiece, similarWarning } from "./similar"
  * - **Warm-up is 7 days.** Counted from when X says the account joined, or
  *   from when Promo first saw it signed in.
  * - **Pace: "100 a day (but I can set it to what I like)".** A young
- *   account, under the young days in Settings → Behaviour, sends at most the
+ *   account, under the young days in the ⋮ of Projects, under Behaviour, sends at most the
  *   replies a day and an hour under X there (100 and 10 to begin with).
  *   Replies, quotes, answers and posts of its own all count: each is the
  *   account posting on X.

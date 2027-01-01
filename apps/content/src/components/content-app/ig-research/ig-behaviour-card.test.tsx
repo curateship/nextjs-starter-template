@@ -53,7 +53,7 @@ const type = (id: string, value: string) =>
     box(id).dispatchEvent(new Event("input", { bubbles: true }))
   })
 
-/** The three numbers in Settings → Behaviour's Instagram card save when you leave (Polish/21 Part 5). */
+/** The three numbers in the ⋮ of Projects, under Behaviour's Instagram card save when you leave (Polish/21 Part 5). */
 describe("Instagram's numbers", () => {
   it.each([
     ["posts-per-day", "saveIgPostsPerDayFn", 200],

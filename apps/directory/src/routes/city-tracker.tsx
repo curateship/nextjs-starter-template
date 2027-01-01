@@ -27,15 +27,13 @@ export const Route = createFileRoute("/city-tracker")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {}
-    const { name } = loaderData.site
-    return directoryHead(directoryTitle("City tracker", name), directoryDescription(`${INTRO} On ${name}.`))
+    const { site, words } = loaderData
+    return directoryHead(directoryTitle(words.title, site.name), directoryDescription(words.intro))
   },
   component: TrackerRoute,
   // A visitor must never be shown the server's own words for a failure.
   errorComponent: DirectoryRouteError,
 })
-
-const INTRO = "What is opening, closing and under construction."
 
 const exact = { exact: true }
 
@@ -54,9 +52,9 @@ function TrackerRoute() {
       data={data}
       search={search}
       path="/city-tracker"
-      title="City tracker"
-      intro={INTRO}
-      crumbs={<DirectoryBreadcrumbs inBand crumbs={[{ label: data.site.name, home: true }, { label: "City tracker" }]} />}
+      title={data.words.title}
+      intro={data.words.intro}
+      crumbs={<DirectoryBreadcrumbs inBand crumbs={[{ label: data.site.name, home: true }, { label: data.words.title }]} />}
       ListLink={ListLink}
       onSearch={(next) => void navigate({ search: next })}
     />

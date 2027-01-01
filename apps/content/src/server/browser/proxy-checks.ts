@@ -75,7 +75,7 @@ export async function lookUpNetwork(ip: string, fetchImpl: Fetch = fetch): Promi
   }
 }
 
-/** IPQualityScore's answer about an address, with the key from Settings → Proxies. */
+/** IPQualityScore's answer about an address, with the key from the ⋮ of Anti Detect, under Proxies. */
 export async function lookUpIpqs(ip: string, key: string, fetchImpl: Fetch = fetch): Promise<NonNullable<ProxyQuality["ipqs"]>> {
   if (!isIP(ip)) return { at: now(), error: "The exit address is not an address." }
   try {
@@ -105,7 +105,7 @@ export async function lookUpIpqs(ip: string, key: string, fetchImpl: Fetch = fet
   }
 }
 
-/** Whether a key works, for Settings → Proxies' Test this key. Uses one lookup. */
+/** Whether a key works, for the ⋮ of Anti Detect, under Proxies' Test this key. Uses one lookup. */
 export async function testIpqsKey(key: string, fetchImpl: Fetch = fetch): Promise<{ ok: true } | { ok: false; message: string }> {
   const answer = await lookUpIpqs("8.8.8.8", key, fetchImpl)
   if ("error" in answer) return { ok: false, message: answer.error }

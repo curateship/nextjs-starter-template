@@ -1,7 +1,8 @@
 import * as React from "react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
+import { MenuBand } from "@/components/shared/notes/menu-views"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
+import { NetworkIcon } from "@/components/social/network-icon"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
@@ -20,7 +21,7 @@ const SAVE_DELAY_MS = 700
 const memory: { held: YoutubeSettings | null; saved: YoutubeSettings | null } = { held: null, saved: null }
 
 /**
- * Settings → Behaviour, under YouTube: how many videos one channel may
+ * The ⋮ of Projects, under Behaviour, under YouTube: how many videos one channel may
  * upload in a day, Shorts included (YouTube task, part 3). Tyler, 26 Nov
  * 2026: "Start at 3 a day". Saves itself like the rest of the tab, 700ms after
  * the last keystroke or when the field is left.
@@ -89,7 +90,13 @@ export function YoutubeBehaviourCard() {
   }
 
   return (
-    <CollapsibleSettingsCard storageId="promo-behaviour-youtube" title="YouTube" description="How many videos each channel may upload in a day." contentClassName="grid gap-4">
+    <MenuBand
+      form
+      storageId="promo-behaviour-youtube"
+      icon={<NetworkIcon network="youtube" />}
+      title="YouTube"
+      tip="How many videos each channel may upload in a day."
+    >
       {error ? (
         <ErrorRow message={`YouTube's settings could not be read. ${error}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
       ) : !settings ? (
@@ -103,17 +110,14 @@ export function YoutubeBehaviourCard() {
             value={settings.uploadsPerDay}
             min={UPLOADS_PER_DAY.min}
             max={UPLOADS_PER_DAY.max}
-            inputClassName="w-full sm:w-32"
+            inputClassName="w-full"
             onChange={change}
             onCommit={() => {
               if (settings.uploadsPerDay >= UPLOADS_PER_DAY.min && settings.uploadsPerDay <= UPLOADS_PER_DAY.max) void save(settings)
             }}
           />
-          <p className="text-sm text-muted-foreground">
-            Each YouTube channel may upload {settings.uploadsPerDay} {settings.uploadsPerDay === 1 ? "video" : "videos"} a day, long videos and Shorts together.
-          </p>
         </>
       )}
-    </CollapsibleSettingsCard>
+    </MenuBand>
   )
 }

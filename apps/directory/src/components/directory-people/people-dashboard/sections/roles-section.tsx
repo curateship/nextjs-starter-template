@@ -14,6 +14,7 @@ import {
 } from "@/lib/api/directory-people/roles"
 import { PERSON_CARD_STYLE_LABELS, PERSON_CARD_STYLES } from "@/lib/directory-people/person-fields"
 import { PERSON_ROLE_INTRO_MAX, PERSON_ROLE_NAME_MAX, type PeopleRole } from "@/lib/directory-people/person-roles"
+import { ALL_TAB } from "@/lib/directory/all-tab"
 import { plural } from "@/lib/format/plural"
 
 const ROLES: SiteTypes<PeopleRole> = {
@@ -31,7 +32,7 @@ const ROLES: SiteTypes<PeopleRole> = {
     label: "People",
     icon: UsersIcon,
     of: (role) => role.peopleCount,
-    link: (role) => ({ to: "/admin/people", search: { role: role.id } }),
+    link: (role) => ({ to: "/admin/people", search: { tab: ALL_TAB, role: role.id } }),
   },
   page: {
     under: "/people/role/",

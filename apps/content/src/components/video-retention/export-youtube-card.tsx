@@ -1,7 +1,7 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { ExternalLinkIcon, Loader2Icon } from "lucide-react"
 
+import { SettingLink } from "@/components/content-app/app-settings/open-setting"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -176,9 +176,9 @@ export function ExportYoutubeCard({ item }: { item: RenderJobSummary }) {
                 stopped watching.
               </p>
               <Button asChild variant="outline">
-                <Link to="/admin/settings/$tab" params={{ tab: "youtube" }}>
-                  Open Settings
-                </Link>
+                <SettingLink setting="youtube">
+                  Open YouTube's settings
+                </SettingLink>
               </Button>
             </div>
           )

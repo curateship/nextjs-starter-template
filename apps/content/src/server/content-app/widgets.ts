@@ -4,10 +4,12 @@ import { nameThumbnails } from "@/lib/content-app/draft-thumbnails"
 import type { DraftPicture } from "@/lib/content-app/editors"
 import { requireCarouselFormat } from "@/lib/video/carousel-schema"
 import { flowNodeName } from "@/lib/video/flow/node-kinds"
+import type { VideoStatus } from "@/lib/video/project-videos"
 
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
 import { carouselPicture, readVideoPictures, thumbnailPicture } from "@/server/content-app/draft-pictures"
+import { carouselStatuses, videoStatuses } from "@/server/content-app/draft-status"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
 import { promoProjects } from "@/server/social/schema"
@@ -44,6 +46,8 @@ export type DraftRow = {
   id: string
   name: string
   updatedAt: string
+  /** Draft or Exported or Posted, as its card says it. */
+  status: VideoStatus
   /** Its picture, as its card on the project's Content draws it. */
   picture: DraftPicture
 }
@@ -167,6 +171,10 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
     shownVideos.map((row) => ({ id: row.id, frameUrl: frames.get(row.id)?.url ?? null })),
     database
   )
+  const [ofVideos, ofCarousels] = await Promise.all([
+    videoStatuses(shownVideos.map(({ id }) => id), database),
+    carouselStatuses(latest.flatMap((row) => (row.kind === "carousel" ? [row.id] : [])), database),
+  ])
   return Promise.all(
     latest.map(async (row) => ({
       kind: row.kind,
@@ -176,6 +184,8 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       id: row.id,
       name: row.name,
       updatedAt: row.updatedAt.toISOString(),
+      // A thumbnail is always a draft.
+      status: (row.kind === "video" ? ofVideos.get(row.id) : row.kind === "carousel" ? ofCarousels.get(row.id) : undefined) ?? "draft",
       picture:
         row.kind === "video"
           ? (videoPictures.get(row.id) ?? { url: null })

@@ -8,7 +8,7 @@ import { findTurnOnCc, isWide } from "./turn-on-cc"
  * opens on the "Turn on CC" text and the Subscribe button. Tyler, 24 Dec 2026:
  * "the subtitles text needs to wait for 2 seconds to appear after the turn on
  * subtitles text and subscribe and bell", and of the button, "make it wait 2
- * secs". The wait is a number in Settings → Subtitles, and 0 switches both
+ * secs". The wait is a number in the ⋮ of Projects, under Subtitles, and 0 switches both
  * rules off.
  */
 

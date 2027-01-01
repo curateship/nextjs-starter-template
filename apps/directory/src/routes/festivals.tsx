@@ -30,7 +30,7 @@ export const Route = createFileRoute("/festivals")({
   head: ({ loaderData }) => {
     if (!loaderData) return {}
     return directoryHead(
-      directoryTitle("Festivals", loaderData.site.name),
+      directoryTitle(loaderData.words.title, loaderData.site.name),
       directoryDescription(`Festivals and what is on at each, from ${loaderData.site.name}.`)
     )
   },
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/festivals")({
 })
 
 function FestivalsRoute() {
-  const { site, festivals } = Route.useLoaderData()
+  const { site, festivals, words } = Route.useLoaderData()
   const groups = FESTIVAL_GROUPS.map((group) => ({
     group,
     festivals: festivals.filter((festival) => festival.group === group),
@@ -51,9 +51,10 @@ function FestivalsRoute() {
       hero={
         <PublicTitleBand
           crumbs={
-            <DirectoryBreadcrumbs crumbs={[{ label: site.name, home: true }, { label: "Festivals" }]} inBand />
+            <DirectoryBreadcrumbs crumbs={[{ label: site.name, home: true }, { label: words.title }]} inBand />
           }
-          title="Festivals"
+          title={words.title}
+          intro={words.intro || undefined}
         />
       }
     >

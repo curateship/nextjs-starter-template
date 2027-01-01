@@ -8,6 +8,7 @@ import { RULER, RULERS, useRowFit } from "@/components/shared/use-row-fit"
 import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
 import { Button } from "@/components/ui/button"
 import { PopoverAnchor, PopoverTrigger } from "@/components/ui/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -142,7 +143,8 @@ function useActionButtons() {
  * - **The buttons ticked** come before it, for every admin of the site or the
  *   one person (`ArrangedHereProvider`), on one row that fills the footer and never becomes two ("dont make the footer have
  *   more than one row", "squuze the button and if theres no more to squuze then
- *   show text and then icons").
+ *   show text and then icons"). An icon with no word says its name when it is
+ *   pointed at.
  */
 export function RecordFooter({
   kind,
@@ -188,7 +190,7 @@ export function RecordFooter({
               {drawn.map((action) => {
                 const waiting = action.busy || preparing === action.tick
                 const Icon = waiting ? Loader2Icon : action.icon
-                return (
+                const button = (
                   <Button
                     key={action.tick}
                     type="button"
@@ -210,6 +212,13 @@ export function RecordFooter({
                     {fit.icon ? <Icon className={cn("size-4", waiting && "animate-spin")} /> : null}
                     {fit.words ? wordOf(action, fit.words) : null}
                   </Button>
+                )
+                if (fit.words) return button
+                return (
+                  <Tooltip key={action.tick}>
+                    <TooltipTrigger asChild>{button}</TooltipTrigger>
+                    <TooltipContent>{action.label}</TooltipContent>
+                  </Tooltip>
                 )
               })}
               {trigger}

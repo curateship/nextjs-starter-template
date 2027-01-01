@@ -13,7 +13,7 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoAccounts } from "./schema"
 
 /**
- * Each network's proxy rule (Settings → Proxies; `workspace/docs/browser/
+ * Each network's proxy rule (the ⋮ of Anti Detect, under Proxies; `workspace/docs/browser/
  * proxy-quality.md`, part 39), kept at every door that could break it:
  * putting the account on a profile or a Wi-Fi phone, giving its profile
  * another proxy, changing that proxy's kind, deleting that proxy, and

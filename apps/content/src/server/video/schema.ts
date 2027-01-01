@@ -1462,15 +1462,15 @@ export const videoSettings = pgTable(
       .notNull()
       .default("byteplus"),
     // The words the script check flags, as a JSON list. NULL until somebody
-    // saves a list on Settings → Scripts; the starter words apply until then.
+    // saves a list in the ⋮ of Projects, under Scripts; the starter words apply until then.
     scriptBannedWords: jsonb("script_banned_words"),
-    // The look new captions take, saved on Settings → Captions. NULL until
+    // The look new captions take, saved in the ⋮ of Projects, under Captions. NULL until
     // somebody saves one; the standard look applies until then.
     captionLook: jsonb("caption_look"),
     // How far in from each edge each platform covers a tall frame. NULL until
     // somebody edits a number; the starting numbers apply until then.
     safeBoxes: jsonb("safe_boxes"),
-    // The Google sign-in client pasted on Settings → YouTube, its secret
+    // The Google sign-in client pasted in the ⋮ of Projects, under YouTube, its secret
     // scrambled. NULL until somebody pastes one (drizzle/0142).
     youtubeOauthClient: jsonb(
       "youtube_oauth_client"
@@ -1486,11 +1486,11 @@ export const videoSettings = pgTable(
     // How many ads a video gets for its length and when the Ads panel warns,
     // read through readAdRules (drizzle/0153). NULL until somebody saves.
     adRules: jsonb("ad_rules"),
-    // The subtitle check's three numbers, saved on Settings → Subtitles and
+    // The subtitle check's three numbers, saved in the ⋮ of Projects, under Subtitles and
     // read through readSubtitleCheck (drizzle/0289). NULL until somebody
     // saves; the starting numbers apply until then.
     subtitleCheck: jsonb("subtitle_check"),
-    // The Clip preview recipe, saved on Settings → YouTube and read
+    // The Clip preview recipe, saved in the ⋮ of Projects, under YouTube and read
     // through readClipPreviewRecipe (drizzle/0296). NULL until somebody
     // saves; the starting recipe applies until then.
     clipPreview: jsonb("clip_preview"),
@@ -1499,12 +1499,12 @@ export const videoSettings = pgTable(
     // some; the starting words apply until then.
     endScreenWords: jsonb("end_screen_words"),
     // The words marked in a video's subtitles, description, name and text
-    // clips, saved on Settings → Words to avoid and read through
+    // clips, saved in the ⋮ of Projects, under Words to avoid and read through
     // readWordsToAvoid (drizzle/0317). NULL until somebody saves; the
     // starting list applies until then.
     wordsToAvoid: jsonb("words_to_avoid"),
-    // Smooth cuts and the Review list's finders, saved on Settings →
-    // YouTube and read through readWalkEditSettings (drizzle/0297). NULL
+    // Smooth cuts and the Review list's finders, saved in the ⋮ of Projects,
+    // under Walk editing and read through readWalkEditSettings (drizzle/0297). NULL
     // until somebody saves; the starting settings apply until then.
     walkEdit: jsonb("walk_edit"),
     // The route map's two Google Maps keys, scrambled like the other keys
@@ -1513,8 +1513,8 @@ export const videoSettings = pgTable(
     // draws the map with. NULL until somebody pastes one.
     googleMapsKey: text("google_maps_key"),
     googleMapsBrowserKey: text("google_maps_browser_key"),
-    // The IPQualityScore key the proxy blacklist check uses, on Settings →
-    // Proxies (browser/proxy-quality.md, drizzle/0307). NULL until pasted.
+    // The IPQualityScore key the proxy blacklist check uses, in the ⋮ of Anti Detect,
+    // under Proxies (browser/proxy-quality.md, drizzle/0307). NULL until pasted.
     ipqsKey: text("ipqs_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),

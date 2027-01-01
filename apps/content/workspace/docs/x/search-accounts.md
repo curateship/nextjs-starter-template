@@ -15,7 +15,7 @@ a signed-out reader cannot read X at all. Tyler accepted the search account on
 
 ## The rules
 
-- **Set up under X in Settings → Behaviour.** Add a browser profile, sign it
+- **Set up under X in the ⋮ of Projects, under Behaviour.** Add a browser profile, sign it
   in to a throwaway X account in its browser window on the Browser profiles
   dashboard, and it starts reading.
 - **A search account never posts.** A profile holding an account of any
@@ -35,7 +35,7 @@ number; free accounts have been held to about 1,000.
 
 - **Each read counts** the posts it put in front of the account, adverts and
   pinned posts included, because those count against X's cap too.
-- **The day's number** is in Settings → Behaviour under X, 500 to begin with.
+- **The day's number** is in the ⋮ of Projects, under Behaviour, under X, 500 to begin with.
   At the number, the search account reads nothing more until midnight UTC.
 - **X's rate limit screen**, if it shows anyway, stops the account for the day
   the same way, and rings "X search account stopped:" once. Whatever that read returned is thrown away, because X answers
@@ -51,7 +51,7 @@ number; free accounts have been held to about 1,000.
   is skipped until the next day, and the others carry on.
 
 Each search account shows its views today, such as "312 of 500 views today",
-in Settings → Behaviour and on the X module.
+in the ⋮ of Projects, under Behaviour, and on the X module.
 
 ## What a day's reading costs
 

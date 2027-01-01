@@ -137,11 +137,14 @@ export function IconChoiceMenu<Value extends string>({
   choices,
   wordsAlone = false,
   wide = false,
+  named = false,
 }: {
   label: string
   value: Value
   onPick: (next: Value) => void
   choices: Array<{ value: Value; label: string; icon: ChoiceIcon; count?: number }>
+  /** The dropdown that says which page this is: on a phone its words show too, with New and the ⋮ beside it. */
+  named?: boolean
   /**
    * A dropdown whose icon says no more than its word, such as a tally's tabs and its time: the words show from
    * a 576px header, where the others wait for 768px, and take the icon's place, so the icon never spends the
@@ -172,7 +175,7 @@ export function IconChoiceMenu<Value extends string>({
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="ghost" aria-label={`${label}: ${shown.label}`} className="min-w-0 shrink gap-1.5 overflow-hidden">
                 <Icon className={cn("size-4 shrink-0 text-muted-foreground", wordsAlone && !wide && "@xl:hidden")} aria-hidden />
-                <span ref={words} className={cn("min-w-0 truncate", room.words)}>
+                <span ref={words} className={cn("min-w-0 truncate", room.words, named && "max-sm:not-sr-only! max-sm:truncate!")}>
                   {shown.label}
                 </span>
                 {shown.count !== undefined ? (
@@ -183,7 +186,7 @@ export function IconChoiceMenu<Value extends string>({
                 {/* On a phone the icon alone, as Filter's is: with the arrow too, a project's Content header
                     ran past the screen at 390 (polish batch 15). */}
                 <ChevronDownIcon
-                  className={cn("size-4 shrink-0 text-muted-foreground", room.extras)}
+                  className={cn("size-4 shrink-0 text-muted-foreground", room.extras, named && "max-sm:block!")}
                   aria-hidden
                 />
               </Button>

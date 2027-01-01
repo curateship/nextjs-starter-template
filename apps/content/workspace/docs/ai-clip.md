@@ -41,7 +41,7 @@ read "2. Make a first fr…" until 19 Dec 2026.
    frame says under its name which pictures and extras it was made from.
 3. **Make the shot.** The picked model brings the first frame to life:
    Google's Omni Flash, Wan 2.7 or Seedance 1.5 Pro, starting on the one
-   Settings → AI video names (`wan-and-seedance.md`). Wan and Seedance can
+   the ⋮ of Projects, under AI video, names (`wan-and-seedance.md`). Wan and Seedance can
    also land on an end picture ("Ends on"), and Wan can make the person say a
    voiceover from the timeline ("Says"). Try on all models makes the same
    shot once on every model with a key, side by side. Pick the length (4 to 32 seconds), the quality (Draft 360p, Normal

@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 import { CircleXIcon, CopyIcon, SettingsIcon, SmartphoneIcon, TimerOffIcon } from "lucide-react"
 
 import { NumberRecord } from "@/components/anti-detect/number-record"
+import { openSettingHere } from "@/components/content-app/app-settings/open-setting"
 import { askAction } from "@/components/content-app/ask-action"
 import { copyText } from "@/components/content-app/copy-text"
 import { NAME_ROOM } from "@/components/content-app/dropping-badges"
@@ -118,7 +119,7 @@ export function NumbersSection({
   const q = search.q ?? ""
 
   // The newest first, as bought.
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-numbers", COLUMNS, { sort: "number", direction: "asc" }, startsOn)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-numbers", COLUMNS, { sort: "number", direction: "asc" }, startsOn)
   const refresh = React.useCallback(async () => {
     try {
       setPage(await loadNumbersPage())
@@ -238,7 +239,7 @@ export function NumbersSection({
   const renewing = page.numbers.filter((number) => list.ticked.includes(number.id) && number.kind === "rented" && number.status === "active")
   const noKeys = page.services.every((service) => !service.configured)
   const narrowed = Boolean(q.trim() || filters.count || projectId)
-  const openKeys = () => void router.navigate({ to: "/admin/settings/$tab", params: { tab: "numbers" } })
+  const openKeys = () => void openSettingHere("numbers")
 
   const middle = (
     <div className={`h-full min-h-0 ${NAME_ROOM}`}>
@@ -310,7 +311,8 @@ export function NumbersSection({
         sort={sort}
         direction={direction}
         onSort={toggleSort}
-        onSortReset={() => pickSort("number", "asc")}
+        usualSort={usualSort}
+        onSortReset={resetSort}
         actions={actionsOf}
         rowIcons={["copy-number"]}
         bulk={{
@@ -336,7 +338,7 @@ export function NumbersSection({
               <EmptyLine
                 line={
                   noKeys
-                    ? "No number bought yet. Paste a TextVerified or SMSPool key in Settings, Numbers, then click Get a number on an account's right panel."
+                    ? "No number bought yet. Paste a TextVerified or SMSPool key in the ⋮ of Anti Detect, under Numbers, then click Get a number on an account's right panel."
                     : "No number bought yet. Click Get a number on an account's right panel, or when you add an account, and it shows here."
                 }
                 action={

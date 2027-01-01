@@ -90,8 +90,8 @@ lands for the editor and for Research together.
   `anthropic-json.ts`, with every sentence they can show in
   `src/lib/video/ai-providers.ts`. The editor's writer
   (`src/server/video/writer.ts`) and Research's (`src/server/viral/writer.ts`)
-  both call them. Each says which Settings tab its writer is picked on, so
-  "no credit left" names AI for the editor and AI writer for Research.
+  both call them. Each says where its writer is picked, so "no credit
+  left" names Settings → AI for the editor and the ⋮ of Projects for Research.
 - **Downloading a video:** `src/server/viral/download.ts`, the one check of a
   pasted link and the one call to yt-dlp
   ([import-from-a-link.md](import-from-a-link.md)).
@@ -116,12 +116,11 @@ lands for the editor and for Research together.
 `src/app/options.ts`, `server-options.ts` and `open-endpoints.ts` hold the
 three apps' answers together.
 
-- **Settings tabs:** every tab of the three, except the ones that set up a link
-  between two of them (Video's Promo and Viral, Promo's Video and Viral,
-  Viral's Video connection and Promo connection). Video and Viral each had a
-  tab with the id `youtube`, and one app holds one tab of an id, so Settings →
-  YouTube shows Research's YouTube key and units first, then the channel the
-  retention curves are read from (`src/components/content-app/youtube-settings.tsx`).
+- **Settings:** the three apps' settings, except the ones that set up a link
+  between two of them, are in the left ⋮ of Projects and Anti Detect, not on the
+  Settings page ([where-settings-live.md](where-settings-live.md)). Video's and
+  Viral's YouTube settings are one row, Research's key and units first, then the
+  channel the retention curves are read from.
 - **Background workers:** all 33 of the three, except Viral's menu job, which
   would add Viral's own section and make its dashboard home. Content's menu
   job runs in its place ("One left menu" below).
@@ -459,6 +458,9 @@ them.
   window 1,560px wide and its tabs from 1,580px (`TabsOrDropdown` in
   `project-top.tsx`; measured 1 Dec 2026 with five tabs, where six needed
   1,670px and seven about 1,780px).
+- **On a phone** that dropdown says the page's name, with New and the ⋮ beside it.
+  Every other button is on a second row with the search box. Commenting's
+  buttons and its search box are on one row under its tabs.
 - **A guest** sent from Project has none of the three: voices, accounts,
   assets and runs are the owner's.
 

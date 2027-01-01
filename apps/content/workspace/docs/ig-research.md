@@ -68,7 +68,7 @@ His answers of 30 Nov 2026, in his words:
   New project. Keywords waits for a 1,024px middle, so the
   research project's name reads whole at 1440.
 - **The right panel** says, with no reading account, where to add one:
-  "Settings → Behaviour" is a link, as it is inside a research project.
+  "the ⋮ of Projects, under Behaviour" is a link, as it is inside a research project.
 - **Deleting** a research project takes its keywords and finds. Vault ideas
   saved from it stay in their project's Vault.
 
@@ -210,7 +210,7 @@ puts them in a research project. The link is downloaded with yt-dlp, as before.
 `src/server/content-app/ig-research/readers.ts`, copied from X's search
 accounts.
 
-- **Settings → Behaviour, under Instagram:** add a browser profile, sign it in
+- **The ⋮ of Projects, under Behaviour, under Instagram:** add a browser profile, sign it in
   to a throwaway Instagram account in its browser window on the Anti Detect
   dashboard's Profiles, and it starts reading (`ig-behaviour-card.tsx`).
 - **It never posts.** A profile holding an account of any network can't be
@@ -243,9 +243,9 @@ accounts.
   Behaviour card says how many of its posts today were the tracker's.
 - **No reading account, no search.** Instagram shows its search to nobody signed
   out. A search pressed with none is refused at
-  once with one sentence naming Settings → Behaviour, and a research project
+  once with one sentence naming the ⋮ of Projects, under Behaviour, and a research project
   says under its header "No Instagram reading account yet, so nothing is
-  read", with a link to Settings → Behaviour. While a keyword waits, the
+  read", with a link to the ⋮ of Projects, under Behaviour. While a keyword waits, the
   screen reads itself again every 3 seconds; with no reading account it does
   not, since nothing will be read.
 - **The browser image must be rebuilt** for any of this to run:
@@ -314,8 +314,8 @@ sample Content project gets it filed under it, with a Vault idea from its reel.
   from them stay, and Write a post for Promo stays.
 - **Research on a project's page:** the Research tab, the ⋮'s Research and
   Socials tabs, and Filter's Social row.
-- **What stayed for YT Channel Tracker:** the YouTube key and units on
-  Settings → YouTube, and the calls in `src/server/viral/youtube.ts`.
+- **What stayed for YT Channel Tracker:** the YouTube key and units in
+  the ⋮ of Projects, under YouTube, and the calls in `src/server/viral/youtube.ts`.
 
 ## The tables
 

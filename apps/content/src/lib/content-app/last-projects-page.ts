@@ -23,10 +23,11 @@ export const LAST_PAGE_HREF_MAX = 2000
  * Keys that do something once rather than say where the page is: a new
  * thumbnail made from a frame (`frame`, `shape`), a window or rail panel the
  * editor opens on arrival (`panel`), New post with a failed post's words
- * (`newPost`) and the account window over any page (`account`). Coming back
+ * (`newPost`), the account window over any page (`account`) and the setting the
+ * left ⋮ opens on (`settings`, with Google's answer, `youtube_error`). Coming back
  * must never make a second thumbnail or open a window nobody asked for.
  */
-const ONCE_KEYS = ["frame", "shape", "panel", "newPost", "account"]
+const ONCE_KEYS = ["frame", "shape", "panel", "newPost", "account", "settings", "youtube_error"]
 
 const PROJECT_PAGE = /^\/admin\/projects\/([A-Za-z0-9-]{1,36})\/?$/
 

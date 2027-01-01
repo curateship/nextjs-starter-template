@@ -144,9 +144,9 @@ export async function tellAdminsAboutEventSubmission(
             : ownerOf
               ? `The owner of ${ownerOf} sent ${eventTitle} from My listings. Approving it publishes it.`
               : `Somebody suggested ${eventTitle} on the Suggest an event page.`,
-          "It is waiting in the event suggestions queue.",
+          "It is waiting under Needs you on the Events dashboard.",
         ],
-        url: appUrlFor("/admin/event-submissions"),
+        url: appUrlFor("/admin/events?section=needs"),
       },
       await adminEmails(database),
       database

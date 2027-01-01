@@ -40,7 +40,7 @@ phrase a line. It saves as it is typed.
   Leaving the box with a list that breaks one says why under it, and the
   reason stays until the list is right. Nothing is saved until then.
 
-**Not the Banned words.** Those, in Settings → Scripts, are only for a script
+**Not the Banned words.** Those, in the ⋮ of Projects, under Scripts, are only for a script
 an AI voice reads out ([script-check.md](script-check.md)).
 
 ## What counts as a match

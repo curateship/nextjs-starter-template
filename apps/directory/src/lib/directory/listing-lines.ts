@@ -45,8 +45,8 @@ export function featuredLineWords(spot: { renews: boolean; at: Date }): string {
 
 /**
  * The header's grey line: the primary category, then the neighbourhood, which
- * is the category sitting straight under the one the site picked in Settings →
- * Directory → Listing pages. Null when the listing has neither.
+ * is the category sitting straight under the one the site picked as
+ * Neighbourhoods, in the left ⋮ of Listings. Null when the listing has neither.
  */
 export function whatThePlaceIs(
   chosen: readonly { id: string; name: string; parentId: string | null }[],

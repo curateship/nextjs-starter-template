@@ -32,6 +32,7 @@ const people = vi.hoisted(() => ({
   saveRentalApplicationsStage: vi.fn(),
 }))
 const overview = vi.hoisted(() => ({ loadRealEstateOverview: vi.fn() }))
+vi.mock("@/lib/api/directory/site-settings", () => ({ loadSiteSettings: () => new Promise<never>(() => undefined) }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: said.error, dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
 vi.mock("sonner", () => ({ toast: { warning: said.warning } }))
 vi.mock("@/lib/api/real-estate/real-estate", () => ({
@@ -78,6 +79,7 @@ import { RealEstateRecord } from "@/components/real-estate/real-estate-dashboard
 import { RealEstateListSection } from "@/components/real-estate/real-estate-dashboard/sections/real-estate-list-section"
 import { RentalApplicationsSection } from "@/components/real-estate/real-estate-dashboard/sections/rental-applications-section"
 import { recordWorkForTests } from "@/components/shared/three-panel/record-work-for-tests"
+import { SiteSettingsProvider } from "@/components/directory/dashboard-settings/site-settings"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { ReportedProperty, SiteRealEstate } from "@/lib/api/real-estate/real-estate"
 
@@ -109,7 +111,7 @@ afterEach(async () => {
   document.body.innerHTML = ""
 })
 
-const draw = (node: React.ReactNode) => act(async () => root.render(<TooltipProvider>{node}</TooltipProvider>))
+const draw = (node: React.ReactNode) => act(async () => root.render(<TooltipProvider><SiteSettingsProvider>{node}</SiteSettingsProvider></TooltipProvider>))
 const text = () => document.body.textContent ?? ""
 const named = (label: string) =>
   [...document.querySelectorAll<HTMLElement>("button, [role=menuitem], [role=checkbox]")].find(
@@ -292,6 +294,7 @@ describe("the Properties list", () => {
       <RealEstateListSection
         data={{
           section: "properties",
+          sections: [],
           kinds: [],
           page: {
             properties: rows,
@@ -357,7 +360,7 @@ describe("the Properties list", () => {
   it("says how many it takes down, and counts the changes that go with them", async () => {
     doors.loadChangesDroppedByEnding.mockResolvedValue(1)
     await list([property(), property({ id: "p2", title: "Shaw" })])
-    await click("Mass select")
+    await click("Select")
     await click("Tick Quay Lofts")
     await click("Tick Shaw")
     await click("2 selected")

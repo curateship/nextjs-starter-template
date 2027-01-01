@@ -171,7 +171,7 @@ const readersFn = createServerFn({ method: "GET" })
     return { readers, ...day, signedOut }
   })
 
-/** Settings → Behaviour's Instagram section: the reading accounts, the day's posts, IG Account Tracker's share of them, and its reads with no account. */
+/** The ⋮ of Projects, under Behaviour's Instagram section: the reading accounts, the day's posts, IG Account Tracker's share of them, and its reads with no account. */
 export function loadIgReaders() {
   return readersFn()
 }

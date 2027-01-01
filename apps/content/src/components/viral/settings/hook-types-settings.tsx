@@ -1,13 +1,12 @@
 import * as React from "react"
 import { Loader2Icon, PlusIcon, TagsIcon, Trash2Icon } from "lucide-react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
+import { InfoTip } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -28,8 +27,11 @@ import { writerPriceWords } from "@/lib/viral/writers"
 /** The settings as last read, held for the life of the page, so coming back to the tab draws at once. */
 let held: HookTypeSettings | null = null
 
+/** What is typed in "Add a type", so shutting the ⋮ does not lose it. */
+let typed = ""
+
 /**
- * Settings → Hook types (`workspace/docs/library.md`, more-features task part
+ * Hook types in the ⋮ of Projects (`workspace/docs/library.md`, more-features task part
  * 7). Tyler, 6 Nov 2026: "Fixed + my own" and "Label old ones too". The
  * seven fixed types, the person's own beside them, and the one-off pass that
  * labels every hook with no type yet. A type is added the moment Add is
@@ -39,13 +41,18 @@ function HookTypesSettingsPanel() {
   const [settings, setSettingsState] = React.useState<HookTypeSettings | null>(held)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
-  const [name, setName] = React.useState("")
+  const [name, setNameState] = React.useState(typed)
   const [adding, setAdding] = React.useState(false)
   const [deleting, setDeleting] = React.useState<OwnHookType | null>(null)
   const closingDelete = useLastValue(deleting)
   const [busyDelete, setBusyDelete] = React.useState(false)
   const [labelling, setLabelling] = React.useState(false)
   const setSaveStatus = useReportedSaveStatus()
+
+  function setName(next: string) {
+    typed = next
+    setNameState(next)
+  }
 
   function setSettings(next: HookTypeSettings) {
     held = next
@@ -140,12 +147,7 @@ function HookTypesSettingsPanel() {
   const priceLine = writerPriceWords(settings.price)
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
-        storageId="viral-hook-types"
-        title="Hook types"
-        description="The types hooks are sorted into on the Hooks page. Every new analysis names its hook's type from this list at no extra cost."
-      >
+    <>
         <div className="grid gap-4">
           <div className="grid gap-2">
             <p className="text-sm font-medium">Fixed</p>
@@ -197,13 +199,14 @@ function HookTypesSettingsPanel() {
             </div>
           </div>
         </div>
-      </CollapsibleSettingsCard>
-
-      <CollapsibleSettingsCard
-        storageId="viral-hook-types-label"
-        title="Label old hooks"
-        description="A one-off pass for hooks on the Hooks page that have no type yet: ones analysed before types existed, and your own hooks saved with No type. The AI reads each hook's words and picks a type from the list above."
-      >
+      <div className="grid gap-2 border-t pt-3">
+        <p className="flex items-center gap-1.5 text-sm font-medium">
+          Label old hooks
+          <InfoTip
+            about="Label old hooks"
+            tip="A one-off pass for hooks on the Hooks list that have no type yet: ones analysed before types existed, and your own hooks saved with No type. The AI reads each hook's words and picks a type from the list above."
+          />
+        </p>
         {settings.unlabelled ? (
           <div className="grid gap-3">
             <p className="text-sm text-muted-foreground">
@@ -219,9 +222,9 @@ function HookTypesSettingsPanel() {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Every hook on the Hooks page has a type.</p>
+          <p className="text-sm text-muted-foreground">Every hook on the Hooks list has a type.</p>
         )}
-      </CollapsibleSettingsCard>
+      </div>
 
       <QuestionDropdown
         open={deleting !== null}
@@ -236,7 +239,7 @@ function HookTypesSettingsPanel() {
           if (deleting) void remove(deleting)
         }}
       />
-    </CardGroup>
+    </>
   )
 }
 

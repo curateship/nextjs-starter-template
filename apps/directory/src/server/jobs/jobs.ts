@@ -4,6 +4,7 @@ import { alias, type PgUpdateSetSource } from "drizzle-orm/pg-core"
 import { countBulkChange, noBulkChange, type BulkChange } from "@/lib/bulk-change"
 import { copyName } from "@/lib/directory/copy-name"
 import { cleanCustomValues, type CustomValues } from "@/lib/directory/custom-fields"
+import { lastMomentOf, siteDay } from "@/lib/directory/last-day"
 import type { ListingViewRange } from "@/lib/directory/listing-sort"
 import { readListingTypeColor, type ListingTypeColor } from "@/lib/directory/listing-types"
 import { slugFromTitle } from "@/lib/directory/slugs"
@@ -36,12 +37,13 @@ import { jobSortDirection, type JobSortColumn, type JobTab } from "@/lib/jobs/jo
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { listCustomSections } from "@/server/directory/custom-sections"
+import { filledIn } from "@/server/directory/custom-sections"
 import { locateAddress } from "@/server/directory/geocode"
 import { pageViewCounts, pageViewsOf } from "@/server/directory/page-views"
 import { forgetAddressesOf, releaseAddress, saveKeepingOldAddress } from "@/server/directory/old-addresses"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { directoryListings } from "@/server/directory/schema"
-import { siteJobPayRequired } from "@/server/directory/settings"
+import { siteJobPayRequired, siteTimeZone } from "@/server/directory/settings"
 import { firstFreeSlug as firstFreeSlugRule, requireFreeSlug as requireFreeSlugRule } from "@/server/directory/slug-rules"
 import { requireJobKind } from "@/server/jobs/kinds"
 import {
@@ -71,13 +73,14 @@ export const JOB_ERRORS = {
   dealtWith: "Somebody has already dealt with this one.",
   notEditable: "This job is waiting for an answer, so it can't be changed here. Approve it, reject it or delete it.",
   listingClosed: "That place is closed for good, so it can't have an open job.",
+  notOpen: "This job isn't open any more, so it has no closing day.",
   reservedSlug: "The address part pay is kept for the typical pay page. Pick another one.",
 } as const
 
 /** The words a change carries when its job closed before anybody read it. */
 const CLOSED_CHANGE_NOTES: Record<JobCloseReason, string> = {
   filled: "The job was filled before this change was read.",
-  expired: "The job's 30 days ended before this change was read.",
+  expired: "The job closed before this change was read.",
   admin: "The job was closed before this change was read.",
 }
 
@@ -123,6 +126,8 @@ export type SiteJob = JobDetails & {
   place: JobPlace
   /** Everybody who applied, those the 90-day clean-up has deleted included. */
   applications: number
+  /** How many of them can still be opened in Applications. */
+  applicationsKept: number
 }
 
 /** The columns every full read of a job takes. The query left-joins the listing and the kind. */
@@ -222,6 +227,7 @@ function toJob(row: JobColumnsRow): SiteJob {
       country: countryOfAddress(row.placeAddress) ?? row.placeCountry,
     },
     applications: row.applications ?? 0,
+    applicationsKept: Math.max((row.applications ?? 0) - job.applicationsForgotten, 0),
   }
 }
 
@@ -264,7 +270,9 @@ function theseJobs(workspaceId: string, ids: string[]) {
 /** Waiting for an admin, or approved and waiting for the owner to pay: both are listed under Needs you, and only the first is counted. */
 const WAITING_STATUSES = ["waiting", "unpaid"] as const
 
-function onTab(tab: JobTab): SQL {
+/** With no tab, every job. An owner's change is a second copy of one, so it is not a job of its own. */
+function onTab(tab: JobTab | undefined): SQL {
+  if (!tab) return isNull(siteJobs.changesJobId)
   return tab === "waiting" ? inArray(siteJobs.status, [...WAITING_STATUSES]) : eq(siteJobs.status, tab)
 }
 
@@ -291,15 +299,15 @@ function sortBy(workspaceId: string, { tab, viewDays }: JobsQuery, column: JobSo
     case "views":
       return pageViewsOf(JOB_PATH_PREFIX, workspaceId, siteJobs.slug, viewDays ?? "all", database)
     case "date":
-      return TAB_DATE[tab]
+      return TAB_DATE[tab ?? "draft"]
   }
 }
 
 /** What narrows the list, and with it every tab's count. */
-type JobsNarrowing = { search?: string; kindId?: string }
+type JobsNarrowing = { search?: string; kindId?: string; filled?: string }
 
 export type JobsQuery = JobsNarrowing & {
-  tab: JobTab
+  tab?: JobTab
   /** The days Views are counted over, all of them when left out. */
   viewDays?: ListingViewRange
   sort?: JobSortColumn
@@ -309,11 +317,12 @@ export type JobsQuery = JobsNarrowing & {
 }
 
 /** Read with the listing joined, whose name is part of the words searched. */
-function narrowed(workspaceId: string, { search, kindId }: JobsNarrowing) {
+function narrowed(workspaceId: string, { search, kindId, filled }: JobsNarrowing) {
   const pattern = search?.trim() ? `%${search.trim()}%` : null
   return and(
     eq(siteJobs.workspaceId, workspaceId),
     kindId ? eq(siteJobs.kindId, kindId) : undefined,
+    filled ? filledIn(siteJobs.customValues, filled) : undefined,
     pattern ? or(ilike(siteJobs.title, pattern), sql`${jobPlaceName} ilike ${pattern}`) : undefined
   )
 }
@@ -327,7 +336,7 @@ export async function listJobs(
   const where = and(narrowed(workspaceId, query), onTab(query.tab))
   const sort = query.sort ?? "date"
   const by = sortBy(workspaceId, query, sort, database)
-  const direction = query.direction ?? jobSortDirection(sort, query.tab)
+  const direction = query.direction ?? jobSortDirection(sort, query.tab ?? "draft")
   const order = [
     // What waits for the admin stands above what waits for the owner.
     ...(query.tab === "waiting" ? [sql`${siteJobs.status} = 'unpaid'`] : []),
@@ -340,6 +349,31 @@ export async function listJobs(
   const slugs = jobs.map((job) => job.slug)
   const views = await pageViewCounts(JOB_PATH_PREFIX, workspaceId, slugs, query.viewDays ?? "all", database)
   return { jobs: jobs.map((job) => ({ ...job, views: views.get(job.slug) ?? 0 })), total: found?.total ?? 0 }
+}
+
+/** Every job the tab, the search and the type find, over all the pages, for Select. */
+export async function matchingJobIds(workspaceId: string, query: JobsNarrowing & { tab?: JobTab }, database: CustomShellDb = db): Promise<string[]> {
+  const rows = await database
+    .select({ id: siteJobs.id })
+    .from(siteJobs)
+    .leftJoin(directoryListings, listingOfJob)
+    .where(and(narrowed(workspaceId, query), onTab(query.tab)))
+  return rows.map((row) => row.id)
+}
+
+/** How many jobs on this tab each of Filter's choices has. */
+export async function jobFilterCounts(
+  workspaceId: string,
+  query: Omit<JobsNarrowing, "kindId"> & { tab?: JobTab },
+  database: CustomShellDb = db
+): Promise<{ kind: Record<string, number> }> {
+  const rows = await database
+    .select({ value: siteJobs.kindId, total: count() })
+    .from(siteJobs)
+    .leftJoin(directoryListings, listingOfJob)
+    .where(and(narrowed(workspaceId, query), onTab(query.tab)))
+    .groupBy(siteJobs.kindId)
+  return { kind: Object.fromEntries(rows.map((row) => [row.value ?? "", row.total])) }
 }
 
 /**
@@ -483,12 +517,13 @@ export async function jobPublishProblem(
  */
 export async function createJob(
   workspaceId: string,
-  input: { title: string; listingId: string | null; placeName?: string },
+  input: { title: string; listingId: string | null; placeName?: string; kindId?: string | null },
   by: { userId: string; email: string },
   database: CustomShellDb = db
 ): Promise<{ id: string }> {
   const { title } = cleanJobDetails({ ...emptyJobDetails(), title: input.title })
   if (input.listingId) await requirePlaceListing(workspaceId, input.listingId, database)
+  const kindId = await requireJobKind(workspaceId, input.kindId ?? null, database)
   const at = now()
   const slug = await freeJobSlug(workspaceId, title, database)
   const id = uuid()
@@ -497,6 +532,7 @@ export async function createJob(
     workspaceId,
     title,
     slug,
+    kindId,
     listingId: input.listingId,
     placeName: (input.placeName ?? "").trim().slice(0, JOB_PLACE_NAME_MAX),
     applyEmail: by.email.toLowerCase(),
@@ -514,6 +550,8 @@ export type JobPatch = Partial<JobDetails> & {
   listingId?: string | null
   placeName?: string
   placeAddress?: string
+  /** The last day an open job is up, as "2027-01-14" on the site's clock. */
+  closesOn?: string
 }
 
 /** The statuses an admin may change a job in. One that waits was sent by somebody, and is answered instead. */
@@ -534,8 +572,15 @@ export async function updateJob(
   if (!before || before.changesJobId) throw new Error(JOB_ERRORS.gone)
   if (!EDITABLE.includes(before.status)) throw new Error(JOB_ERRORS.notEditable)
 
-  const { slug: wantedSlug, listingId, placeName, placeAddress, ...details } = patch
-  const values: PgUpdateSetSource<typeof siteJobs> = { updatedAt: now() }
+  const { slug: wantedSlug, listingId, placeName, placeAddress, closesOn, ...details } = patch
+  const at = now()
+  const values: PgUpdateSetSource<typeof siteJobs> = { updatedAt: at }
+  if (closesOn !== undefined) {
+    if (before.status !== "open" || !before.closesAt) throw new Error(JOB_ERRORS.notOpen)
+    const timeZone = await siteTimeZone(workspaceId, database)
+    // The day it has already keeps its own hour.
+    if (closesOn !== siteDay(timeZone, before.closesAt)) values.closesAt = lastMomentOf(closesOn, timeZone, at)
+  }
   const touched = JOB_DETAIL_KEYS.filter((key) => details[key] !== undefined)
   if (touched.length) {
     const next = await detailsForSave(workspaceId, { ...before, ...details }, database)
@@ -574,7 +619,8 @@ export async function updateJob(
         const [updated] = await inner
           .update(siteJobs)
           .set(values)
-          .where(and(thisJob(workspaceId, id), inArray(siteJobs.status, [...EDITABLE]), isAJob))
+          // A day is only for a job that is still open as it is written.
+          .where(and(thisJob(workspaceId, id), inArray(siteJobs.status, closesOn === undefined ? [...EDITABLE] : ["open"]), isAJob))
           .returning()
         return updated
       }

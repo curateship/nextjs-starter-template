@@ -1,16 +1,16 @@
 import type * as React from "react"
-import { BotIcon, LanguagesIcon, MapIcon, SendIcon } from "lucide-react"
+import { BotIcon, LanguagesIcon, MapIcon } from "lucide-react"
 
 import { PostList, ViewsByDay } from "@/components/archive/archive-item-parts"
 import type { ContentDraft } from "@/components/content-app/content-layout"
 import type { DraftActions } from "@/components/content-app/draft-actions"
 import { ArchiveAddressesCard } from "@/components/content-app/draft-details/archive-addresses-card"
-import { CardNote, DraftCard } from "@/components/content-app/draft-details/draft-card"
+import { DraftCard } from "@/components/content-app/draft-details/draft-card"
 import { AiMadeLines, RetentionCard } from "@/components/content-app/draft-details/draft-export-cards"
-import { MoveToLine, VideoLines } from "@/components/content-app/draft-details/draft-lines"
+import { MoveToLine, NameAndStatusLines, VideoLines } from "@/components/content-app/draft-details/draft-lines"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { RouteTab } from "@/components/content-app/draft-details/route-tab"
-import { DescriptionCard, hasLanguages, LanguagesList, OriginCard, SubtitlesCard } from "@/components/content-app/draft-details/video-draft-cards"
+import { DescriptionCard, hasLanguages, hasOrigin, LanguagesList, OriginLines, SubtitlesCard } from "@/components/content-app/draft-details/video-draft-cards"
 import { ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { CardsError, DraftFrame } from "@/components/content-app/draft-details/draft-frame"
 import { PropertyRows } from "@/components/shared/property-rows"
@@ -48,6 +48,7 @@ export function ArchivedVideoPanel({
     keys: [draft.id, draft.updatedAt, files?.goAt, files?.unfinished],
   })
   const shown = details.data?.id === draft.id ? details.data : null
+  const posts = shown?.wentOut.flatMap((copy) => copy.posts) ?? []
   return (
     <DraftFrame
       draft={draft}
@@ -64,12 +65,35 @@ export function ArchivedVideoPanel({
           {details.error ? <CardsError message={details.error} onRetry={details.retry} /> : !shown ? <LoadingRow label="Reading the video" /> : null}
           {shown?.archived ? (
             <ArchivedVideoCards details={shown} archived={shown.archived}>
-              <RecordDetails storageId="content-draft-details">
-                <PropertyRows>
-                  <VideoLines details={shown} />
-                  <MoveToLine projectId={projectId} busy={actions.busyId === draft.id} move={(target) => actions.move(draft, target)} />
-                </PropertyRows>
-              </RecordDetails>
+              <RecordDetails
+                storageId="content-draft-details"
+                tabs={[
+                  {
+                    key: "general",
+                    name: "General",
+                    lines: (
+                      <PropertyRows>
+                        <NameAndStatusLines draft={draft} actions={actions} status={posts.length ? null : "Archived, not posted from this app"} />
+                        <VideoLines details={shown} />
+                        <MoveToLine projectId={projectId} busy={actions.busyId === draft.id} move={(target) => actions.move(draft, target)} />
+                      </PropertyRows>
+                    ),
+                  },
+                  hasOrigin(shown) ? { key: "came-from", name: "Came from", lines: <OriginLines details={shown} /> } : null,
+                  posts.length
+                    ? {
+                        key: "went-out",
+                        name: "Went out",
+                        lines: (
+                          <>
+                            <PostList posts={posts} />
+                            <ViewsByDay posts={posts} />
+                          </>
+                        ),
+                      }
+                    : null,
+                ]}
+              />
             </ArchivedVideoCards>
           ) : null}
         </>
@@ -82,23 +106,12 @@ export function ArchivedVideoPanel({
 }
 
 function ArchivedVideoCards({ details, archived, children }: { details: VideoDraftDetails; archived: NonNullable<VideoDraftDetails["archived"]>; /** Details, after where it lives now. */ children: React.ReactNode }) {
-  const posts = details.wentOut.flatMap((copy) => copy.posts)
   const { showVideo } = useDraftPlace()
   const ready = newestReadyExport(details.exports)
   return (
     <>
       <ArchiveAddressesCard key={details.id} videoId={details.id} saved={archived} />
       {children}
-      <DraftCard id="archived-posted" title="Status" icon={<SendIcon />}>
-        {posts.length ? (
-          <>
-            <PostList posts={posts} />
-            <ViewsByDay posts={posts} />
-          </>
-        ) : (
-          <CardNote>Archived, not posted from this app.</CardNote>
-        )}
-      </DraftCard>
       <DescriptionCard videoId={details.id} saved={details.description} />
       <ThumbnailCard details={details} />
       <SubtitlesCard videoId={details.id} lines={details.subtitles} />
@@ -109,7 +122,6 @@ function ArchivedVideoCards({ details, archived, children }: { details: VideoDra
           <AiMadeLines job={ready} />
         </DraftCard>
       ) : null}
-      <OriginCard details={details} />
       {hasLanguages(details) ? (
         <DraftCard id="languages" title="Languages" icon={<LanguagesIcon />}>
           <LanguagesList details={details} showVideo={showVideo} />

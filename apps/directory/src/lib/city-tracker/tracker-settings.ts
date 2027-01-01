@@ -1,7 +1,7 @@
 import { readTrackerCardStyle, TRACKER_STATUSES, type TrackerCardStyle, type TrackerStatus } from "@/lib/city-tracker/tracker-fields"
 
 /**
- * How a site shows its City tracker, in Settings → Directory → City tracker
+ * How a site shows its City tracker, in its dashboard's left ⋮
  * (task city-tracker/01, Parts 27, 37, 39 and 42). Browser-safe: the settings
  * card, the server and the public pages read the same answers.
  */

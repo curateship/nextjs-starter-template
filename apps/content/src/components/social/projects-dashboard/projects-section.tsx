@@ -1,24 +1,25 @@
 import * as React from "react"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
 import {
+  CircleDotIcon,
   ClapperboardIcon,
   ClockIcon,
   DownloadIcon,
   FileTextIcon,
-  FolderArchiveIcon,
   FolderOpenIcon,
-  LayersIcon,
   PauseIcon,
   PinIcon,
   PlayIcon,
   PlusIcon,
   SendIcon,
+  TypeIcon,
   UploadIcon,
   UsersIcon,
 } from "lucide-react"
 
 import { textLinkClassName } from "@/components/content-app/text-link"
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
+import { useListFilters } from "@/components/content-app/list-filters"
 import { useLocalList } from "@/components/content-app/local-list"
 import { pinAction } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
@@ -30,11 +31,13 @@ import { Chip } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { PropertyDate, PropertyFact, PropertyLong, PropertyRows } from "@/components/shared/property-rows"
-import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { PropertyDate, PropertyFact, PropertyLong, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
 import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { RecordNotice } from "@/components/shared/record-status"
-import { STATUS_DOT } from "@/components/shared/status-label"
+import { STATUS_DOT, StatusLabel, type StatusTone } from "@/components/shared/status-label"
+import { ChoiceCell } from "@/components/shared/table-cells"
 import { useListLayout } from "@/components/shared/three-panel/list-cards"
 import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
 import { deleteAction, duplicateAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
@@ -62,26 +65,30 @@ import { projectDeleteWords } from "@/lib/content-app/project-delete-words"
 import { refreshProjectPictures } from "@/lib/content-app/project-pictures"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { useStartNew } from "@/lib/content-app/start-new"
+import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { comeBackStep, readLastPickedProject, rememberPickedProject, useSignedInUserId } from "@/lib/social/last-picked-project"
 import { NETWORK_NAMES } from "@/lib/social/networks"
-import type { ProjectsSearch } from "@/lib/social/projects-dashboard-search"
+import { PROJECT_STATUS_LABELS, PROJECT_STATUSES, type ProjectsSearch, type ProjectStatus } from "@/lib/social/projects-dashboard-search"
 import { isCommentingNetwork } from "@/lib/social/sides"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-const COLUMNS = ["name", "accounts", "posts", "last"] as const
+const COLUMNS = ["name", "status", "accounts", "posts", "last"] as const
 type Column = (typeof COLUMNS)[number]
 
 const NOUN = { one: "project", many: "projects" }
 const nameOf = (project: ProjectRow) => project.name
+const statusOf = (project: ProjectRow): ProjectStatus => (project.paused ? "paused" : "active")
+const STATUS_TONES: Record<ProjectStatus, StatusTone> = { active: "live", paused: "quiet" }
+const STATUS_OPTIONS = PROJECT_STATUSES.map((status) => ({ value: status, label: PROJECT_STATUS_LABELS[status] }))
 
 /** Where this browser keeps the Projects table's Grid or List. */
 const PROJECTS_LAYOUT_KEY = "content-projects-layout"
 
 /** Names start at A, and figures at the biggest. */
-const directionFor = (column: Column) => (column === "name" ? "asc" : "desc")
+const directionFor = (column: Column) => (column === "name" || column === "status" ? "asc" : "desc")
 
 const time = (value: Date | string | null) => (value ? new Date(value).getTime() : 0)
 
@@ -97,7 +104,7 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
-  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<Column>("content-projects", COLUMNS, { sort: "name", direction: "asc" }, directionFor)
+  const { sort, direction, toggleSort, usualSort, resetSort } = useRememberedTableSort<Column>("content-projects", COLUMNS, { sort: "name", direction: "asc" }, directionFor)
   const { projects, pin } = useProjectPins(saved)
   // List the first time; this browser remembers the pick (Tyler, 3 Dec 2026: "List").
   const [layout, setLayout] = useListLayout(PROJECTS_LAYOUT_KEY, "list")
@@ -107,17 +114,19 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
     const sign = direction === "asc" ? 1 : -1
     const needle = q.trim().toLowerCase()
     return projects
+      .filter((project) => !search.status || statusOf(project) === search.status)
       .filter((project) => !needle || `${project.name} ${project.description}`.toLowerCase().includes(needle))
       .sort((a, b) => {
         // Pinned projects come first whatever the sort, as in Project.
         const pins = Number(b.pinned) - Number(a.pinned)
         if (pins) return pins
+        if (sort === "status") return statusOf(a).localeCompare(statusOf(b)) * sign || a.name.localeCompare(b.name)
         if (sort === "accounts") return (a.accountCount - b.accountCount) * sign || a.name.localeCompare(b.name)
         if (sort === "posts") return (a.postCount - b.postCount) * sign || a.name.localeCompare(b.name)
         if (sort === "last") return (time(a.lastPostAt) - time(b.lastPostAt)) * sign || a.name.localeCompare(b.name)
         return a.name.localeCompare(b.name) * sign
       })
-  }, [direction, projects, q, sort])
+  }, [direction, projects, q, search.status, sort])
   const openId = search.open
   const openProject = projects.find((project) => project.id === openId) ?? null
 
@@ -129,11 +138,22 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
     nameOf,
     search,
     known: openProject !== null,
-    filterKey: q,
+    filterKey: `${q}|${search.status}`,
     sortKey: `${sort}|${direction}`,
     work,
     describeError: getProjectErrorMessage,
   })
+
+  const filters = useListFilters({
+    list: "projects",
+    search,
+    fresh: saved,
+    describeError: getProjectErrorMessage,
+    filters: [{ key: "status", label: "Status", any: "All statuses", options: PROJECT_STATUSES.map((status): [string, string] => [status, PROJECT_STATUS_LABELS[status]]) }],
+  })
+  const narrowed = Boolean(q.trim()) || filters.count > 0
+  /** Pausing stops every account of the project from posting until it is set back to Active. */
+  const setStatus = (id: string, status: ProjectStatus) => pauseProject(id, status === "paused")
 
   // Coming back, the project last picked here or last opened shows on the right (Tyler, 5 Dec 2026: "make the
   // project table dashboard remember its last selected"), over the first row the list opens by itself.
@@ -194,7 +214,7 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
       tick: "pause",
       label: project.paused ? "Resume" : "Pause",
       icon: project.paused ? PlayIcon : PauseIcon,
-      act: () => work.act(project.id, () => pauseProject(project.id, !project.paused)),
+      act: () => work.act(project.id, () => setStatus(project.id, project.paused ? "active" : "paused")),
     },
     duplicateAction(() =>
       work.act(project.id, async () => {
@@ -214,6 +234,7 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
       rows={shown}
       heading={{ icon: FolderOpenIcon, label: "Projects" }}
       search={{ value: q, label: "Search projects by name or description" }}
+      filter={filters.filter}
       primary={
         <NewProjectPopover
           open={creating}
@@ -235,6 +256,8 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
         cell: (project) => ({
           name: project.name,
           lead: <RecordPictureTile name={project.name} picture={project.picture} size="sm" />,
+          // A phone has no room for the columns (Polish/23 Part 7).
+          narrow: [PROJECT_STATUS_LABELS[statusOf(project)], project.lastPostAt ? formatDate(project.lastPostAt) : "No posts yet"].join(" · "),
           children: (
             <>
               {project.pinned ? <PinnedMark /> : null}
@@ -246,6 +269,21 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
         }),
       }}
       columns={[
+        {
+          key: "status",
+          label: "Status",
+          className: "hidden md:hidden @md:table-cell",
+          cell: (project) => (
+            <ChoiceCell
+              label={`Status of ${project.name}`}
+              value={statusOf(project)}
+              options={STATUS_OPTIONS}
+              onPick={(status) => work.saves(project.id, () => setStatus(project.id, status))}
+            >
+              {(status) => <StatusLabel tone={STATUS_TONES[status]}>{PROJECT_STATUS_LABELS[status]}</StatusLabel>}
+            </ChoiceCell>
+          ),
+        },
         { key: "accounts", label: "Accounts", className: "hidden md:hidden @xl:table-cell", cellClassName: "tabular-nums", cell: (project) => project.accountCount },
         { key: "posts", label: "Posts", className: "hidden md:hidden @2xl:table-cell", cellClassName: "tabular-nums", cell: (project) => project.postCount },
         {
@@ -258,7 +296,8 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
       sort={sort}
       direction={direction}
       onSort={toggleSort}
-      onSortReset={() => pickSort("name", "asc")}
+      usualSort={usualSort}
+      onSortReset={resetSort}
       actions={actionsOf}
       rowIcons={["pin"]}
       bulk={{ actions: [deleteThese(list.ticked, `Delete ${list.these}?`)] }}
@@ -275,6 +314,7 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
             </span>
             <span className="grid gap-0.5 text-xs text-muted-foreground">
               <span>
+                {project.paused ? "Paused · " : null}
                 {project.accountCount} {plural(project.accountCount, "account")} · {project.postCount} {plural(project.postCount, "post")}
               </span>
               {/* With no post the line above already says "0 posts", so "No posts yet" is not said again (Polish/07 Part 17). */}
@@ -285,8 +325,8 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
         ),
       }}
       empty={
-        q ? (
-          <NoMatches words={q} noun="projects" onClear={() => setListSearch({ q: undefined, page: undefined })} />
+        narrowed ? (
+          <NoMatches words={q} noun="projects" onClear={filters.clearAll} />
         ) : (
           <InView>
             <EmptyLine
@@ -309,12 +349,12 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
       label: "Project",
       showLabel: "Show the project",
       content: openProject ? (
-        <ProjectRecord key={openProject.id} row={openProject} actions={actionsOf(openProject)} onChanged={refresh} />
+        <ProjectRecord key={openProject.id} row={openProject} actions={actionsOf(openProject)} onStatus={(status) => work.act(openProject.id, () => setStatus(openProject.id, status))} onChanged={refresh} />
       ) : (
         <EmptyRecord
           title="Project"
           icon={<FolderOpenIcon aria-hidden />}
-          line={q ? NO_MATCH_LINE : "Make a project with New project to see it here."}
+          line={narrowed ? NO_MATCH_LINE : "Make a project with New project to see it here."}
           hideLabel="Hide the project"
         />
       ),
@@ -327,9 +367,18 @@ export function ProjectsSectionList({ projects: saved, search, frame }: { projec
  * each, and its content. The project's own page is a double click away, or Open
  * project in the footer.
  */
-function ProjectRecord({ row, actions, onChanged }: { row: ProjectRow; actions: RecordAction[]; onChanged: () => Promise<unknown> }) {
+function ProjectRecord({
+  row,
+  actions,
+  onStatus,
+  onChanged,
+}: {
+  row: ProjectRow
+  actions: RecordAction[]
+  onStatus: (status: ProjectStatus) => void
+  onChanged: () => Promise<unknown>
+}) {
   const view = useLoad(() => loadProject(row.id), getProjectErrorMessage, { keys: [row.id] })
-  const project = view.data?.project ?? null
 
   /** Saves one change, and says why when it is refused. */
   async function saved(job: () => Promise<unknown>) {
@@ -341,6 +390,12 @@ function ProjectRecord({ row, actions, onChanged }: { row: ProjectRow; actions: 
     }
     await onChanged()
   }
+  const rename = (name: string) => saved(() => saveProject({ projectId: row.id, name }))
+  const status = statusOf(row)
+
+  // What the project's own page is read for, in the tabs that need it.
+  const withProject = (lines: (data: ProjectView) => React.ReactNode) =>
+    view.error ? <ErrorRow message={view.error} onRetry={view.retry} /> : view.data ? <PropertyRows>{lines(view.data)}</PropertyRows> : <LoadingRow label="Opening the project" />
 
   return (
     <RecordFrame
@@ -359,8 +414,8 @@ function ProjectRecord({ row, actions, onChanged }: { row: ProjectRow; actions: 
       title={row.name}
       // A click on the name renames the project (Tyler, 3 Dec 2026: "i should be able to cliuck on the name on
       // the right panel and rename the project or flow").
-      onRename={(name) => saved(() => saveProject({ projectId: row.id, name }))}
-      status={row.paused ? { label: "Paused", dot: STATUS_DOT.quiet } : { label: "Active", dot: STATUS_DOT.live }}
+      onRename={rename}
+      status={{ label: PROJECT_STATUS_LABELS[status], dot: STATUS_DOT[STATUS_TONES[status]] }}
       hideLabel="Hide the project"
       body={
         <>
@@ -371,57 +426,80 @@ function ProjectRecord({ row, actions, onChanged }: { row: ProjectRow; actions: 
               </Link>
             </RecordNotice>
           ) : null}
-          <RecordDetails storageId="promo-project-summary-about">
-            <PropertyRows>
-              <PropertyLong icon={<FileTextIcon />} label="What it makes">
-                {row.description || <span className="text-muted-foreground">None. Open the project to write it.</span>}
-              </PropertyLong>
-              <PropertyFact icon={<UsersIcon />} label="Accounts" value={row.accountCount.toLocaleString()} />
-              <PropertyFact icon={<SendIcon />} label="Posts" value={row.postCount.toLocaleString()} />
-              <PropertyFact
-                icon={<ClockIcon />}
-                label="Last post"
-                value={row.lastPostAt ? <PropertyDate value={row.lastPostAt} /> : "Never"}
-                tone={row.lastPostAt ? "plain" : "empty"}
-              />
-              {row.pinned ? <PropertyFact icon={<PinIcon />} label="Pinned" value="Yes" /> : null}
-            </PropertyRows>
-          </RecordDetails>
-          {view.error ? (
-            <ErrorRow message={view.error} onRetry={view.retry} />
-          ) : !view.data || !project ? (
-            <LoadingRow label="Opening the project" />
-          ) : (
-            <>
-              <RecordGroup icon={<LayersIcon />} storageId="promo-project-summary-networks" title="Networks">
-                {project.networks.length ? (
-                  project.networks.map((network) => (
-                    <PropertyFact
-                      key={network}
-                      icon={<NetworkIcon network={network} />}
-                      label={NETWORK_NAMES[network]}
-                      {...networkState(view.data!, network, row.id)}
+          <RecordDetails
+            storageId="promo-project-summary-about"
+            tabs={[
+              {
+                key: "general",
+                name: "General",
+                lines: (
+                  <PropertyRows>
+                    <PropertyTextRow icon={<TypeIcon />} label="Name" value={row.name} onCommit={(name) => void (name ? rename(name).catch(() => {}) : null)} />
+                    <PropertyMenuRow
+                      icon={<CircleDotIcon />}
+                      label="Status"
+                      value={PROJECT_STATUS_LABELS[status]}
+                      selected={status}
+                      options={STATUS_OPTIONS}
+                      onPick={(next) => onStatus(next as ProjectStatus)}
+                      tip="Paused stops every account of this project from posting and commenting, until it is Active again."
                     />
-                  ))
-                ) : (
-                  <DetailNote>No networks yet.</DetailNote>
-                )}
-              </RecordGroup>
-              {/* Drafts are the videos still in the editor, Exported the finished copies (posted ones too, as
-                  every posted copy was exported first) and Uploaded the files uploaded as they were, in Content's
-                  status words (content-status.md). The storage id stays the old Archive card's, so its folded
-                  state carries on. */}
-              <RecordGroup icon={<FolderArchiveIcon />} storageId="promo-project-summary-archive" title="Content">
-                <PropertyFact icon={<ClapperboardIcon />} label="Drafts" value={project.draftCount.toLocaleString()} />
-                <PropertyFact icon={<DownloadIcon />} label="Exported" value={project.exportCount.toLocaleString()} />
-                <PropertyFact icon={<UploadIcon />} label="Uploaded" value={project.uploadCount.toLocaleString()} />
-              </RecordGroup>
-            </>
-          )}
+                    <PropertyLong icon={<FileTextIcon />} label="Description">
+                      {row.description || <span className="text-muted-foreground">None</span>}
+                    </PropertyLong>
+                    <PropertyFact icon={<UsersIcon />} label="Accounts" value={row.accountCount.toLocaleString()} />
+                    <PropertyFact icon={<SendIcon />} label="Posts" value={row.postCount.toLocaleString()} />
+                    <PropertyFact
+                      icon={<ClockIcon />}
+                      label="Last post"
+                      value={row.lastPostAt ? <PropertyDate value={row.lastPostAt} /> : "Never"}
+                      tone={row.lastPostAt ? "plain" : "empty"}
+                    />
+                    {row.pinned ? <PropertyFact icon={<PinIcon />} label="Pinned" value="Yes" /> : null}
+                  </PropertyRows>
+                ),
+              },
+              {
+                key: "networks",
+                name: "Networks",
+                lines: withProject((data) =>
+                  data.project.networks.length ? (
+                    data.project.networks.map((network) => (
+                      <PropertyFact key={network} icon={<NetworkIcon network={network} />} label={NETWORK_NAMES[network]} {...networkState(data, network, row.id)} />
+                    ))
+                  ) : (
+                    <DetailNote>No networks yet.</DetailNote>
+                  )
+                ),
+              },
+              {
+                // In Content's own status words, each as many as that list has (content-status.md).
+                key: "content",
+                name: "Content",
+                lines: withProject(({ project }) => (
+                  <>
+                    <PropertyFact icon={<ClapperboardIcon />} label="Drafts" value={<ContentLink projectId={row.id} stage="draft" count={project.draftCount} />} />
+                    <PropertyFact icon={<DownloadIcon />} label="Exported" value={<ContentLink projectId={row.id} stage="exported" count={project.exportCount} />} />
+                    <PropertyFact icon={<UploadIcon />} label="Uploaded" value={<ContentLink projectId={row.id} stage="uploaded" count={project.uploadCount} />} />
+                  </>
+                )),
+              },
+            ]}
+          />
         </>
       }
       footer={<RecordFooter kind="content-project" defaults={["open"]} label="More for this project" actions={actions} />}
     />
+  )
+}
+
+/** How many of a project's content have a status. It opens the project's Content with that status picked. */
+function ContentLink({ projectId, stage, count }: { projectId: string; stage: "draft" | "exported" | "uploaded"; count: number }) {
+  if (!count) return "0"
+  return (
+    <Link to="/admin/projects/$projectId" params={{ projectId }} search={{ archive: "1", stage }} className={textLinkClassName}>
+      {count.toLocaleString()}
+    </Link>
   )
 }
 

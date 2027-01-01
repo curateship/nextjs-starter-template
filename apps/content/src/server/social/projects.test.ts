@@ -243,6 +243,34 @@ describe("projects", () => {
     expect([project.draftCount, project.exportCount, project.uploadCount]).toEqual([3, 1, 2])
   })
 
+  // Tyler, 1 Jan 2027: a project said Drafts 4 while its Content said Draft 1, Exported 3 and Archived 1.
+  it("counts each video once under the status its Content gives it, its copies folded into it", async () => {
+    const id = await createProject(userId, "All four kinds", db)
+    const { videoProjectVideos, videoRenderJobs, videoThumbnails } = await import("@/server/video/schema")
+    const { promoArchiveItems } = await import("@/server/archive/schema")
+    const now = new Date()
+    const video = async (patch: Partial<typeof videoProjectVideos.$inferInsert> = {}) => {
+      const videoId = uuid()
+      await db.insert(videoProjectVideos).values({ id: videoId, projectId: id, userId, name: "A video", aspect: "9:16", timeline: { aspect: "9:16", tracks: [] }, createdAt: now, updatedAt: now, ...patch })
+      return videoId
+    }
+    const exported = async (videoId: string) => {
+      const exportId = uuid()
+      await db.insert(videoRenderJobs).values({ id: exportId, userId, projectId: id, videoId, status: "ready", storagePath: `exports/${exportId}.mp4`, quality: "high", aspect: "9:16", createdAt: now, updatedAt: now } as typeof videoRenderJobs.$inferInsert)
+      await db.insert(promoArchiveItems).values({ id: uuid(), userId, projectId: id, kind: "video", source: "video", videoExportId: exportId, createdAt: now, updatedAt: now })
+    }
+    await video()
+    await exported(await video())
+    await exported(await video({ markedArchivedAt: now }))
+    // Hidden, so it has no card of its own, and its finished copy has one.
+    await exported(await video({ archivedAt: now }))
+    await db.insert(promoArchiveItems).values({ id: uuid(), userId, projectId: id, kind: "video", source: "upload", createdAt: now, updatedAt: now })
+    await db.insert(videoThumbnails).values({ id: uuid(), userId, projectId: id, title: "For no video", shape: "wide", layers: [], createdAt: now, updatedAt: now } as typeof videoThumbnails.$inferInsert)
+
+    const { project } = await readProjectView(userId, id, db)
+    expect([project.draftCount, project.exportCount, project.uploadCount]).toEqual([2, 2, 1])
+  })
+
   it("pins a project for the table, and another person's id pins nothing", async () => {
     const id = await createProject(userId, "Pinned", db)
     await setProjectPinned(userId, id, true, db)

@@ -4,6 +4,7 @@ import { SearchIcon } from "lucide-react"
 import { PublicHeroBand, PublicHeroBar } from "@/components/shared/public-hero-band"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import type { PageWords } from "@/lib/directory/page-words"
 import { useSearchBoxText } from "@/lib/nav/list-search"
 
 /**
@@ -16,13 +17,13 @@ import { useSearchBoxText } from "@/lib/nav/list-search"
  */
 export function JobsHero({
   crumbs,
-  siteName,
+  words,
   search,
   onSearchChange,
 }: {
   /** The breadcrumbs, drawn inside the band above the title. */
   crumbs: React.ReactNode
-  siteName: string
+  words: PageWords
   search: string
   onSearchChange: (value: string) => void
 }) {
@@ -31,8 +32,8 @@ export function JobsHero({
     <PublicHeroBand>
       {crumbs}
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-bold tracking-tight md:text-5xl">Jobs</h1>
-        <p className="text-base text-muted-foreground">Open jobs at places on {siteName}.</p>
+        <h1 className="text-4xl font-bold tracking-tight md:text-5xl">{words.title}</h1>
+        <p className="text-base text-muted-foreground">{words.intro}</p>
       </div>
       <PublicHeroBar onSubmit={() => onSearchChange(text)}>
         <div className="relative min-w-0 flex-1">

@@ -112,7 +112,7 @@ to be named after Pexels and moved into the search menu.
   and on its carousel project's shelf, and places it on the slide.
 - **The credit:** the photo's description is "Photo by Jane Doe on Pexels"
   with the photo's and the photographer's pages. The grid links to Pexels.
-- **The key:** set by an admin in Settings → Pexels (`/admin/settings/pexels`).
+- **The key:** set by an admin in the ⋮ of Projects, under Pexels.
   A free key comes from pexels.com/api, and pasting it saves it by itself. It
   is kept scrambled in `video_settings.pexels_api_key`, and the browser only
   ever sees its last four characters. Test this key sends one search for one

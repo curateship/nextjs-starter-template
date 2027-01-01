@@ -5,7 +5,7 @@ import { definePage } from "@/lib/pages/page-descriptor"
  *
  * A page of its own, so a site can publish its people without taking
  * suggestions. The People page's "Suggest a person" button shows only while
- * this page, the People page and the switch in Settings → Directory → People
+ * this page, the People page and Suggestions in the left ⋮ of People
  * are all on, and the form's endpoint checks the same three.
  *
  * `source: "app"` is left out for the reason `add-listing.page.ts` gives.

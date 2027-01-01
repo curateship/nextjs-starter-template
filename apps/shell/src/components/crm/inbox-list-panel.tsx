@@ -646,7 +646,7 @@ function RowRightClickMenu({
       >
         <DropdownMenuItem onSelect={onMassSelect}>
           <ListChecksIcon className="size-4" />
-          {massSelectOn ? "Hide select" : "Mass select"}
+          {massSelectOn ? "Hide select" : "Select"}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => actions.onSave(thread, !thread.saved)}>
           <StarIcon className="size-4" />
@@ -710,6 +710,11 @@ function InboxRow({
       ? Math.floor((new Date().getTime() - new Date(thread.last_message_at).getTime()) / 86_400_000)
       : 0
   const waiting = waitedDays >= unansweredDays && unansweredDays > 0
+  const todo = [
+    hasDraft && "Unsent draft",
+    waiting && `Waiting ${waitedDays} ${plural(waitedDays, "day")}`,
+    followUpDue && "To follow up",
+  ].filter(Boolean)
 
   return (
     <CrmTableRow
@@ -720,22 +725,20 @@ function InboxRow({
       onRightClick={onRightClick}
     >
       <MainCell
-        oneLine
         name={who}
         avatar={{ name: thread.leadName, email: thread.leadEmail }}
         strong={thread.unread}
+        // In words, not a coloured dot, because "you left this half written"
+        // is not something a shade can say. Under the name, since beside it
+        // they left the name no room.
+        line={todo.length ? todo.join(" · ") : undefined}
         lead={<Dot className={thread.unread ? DOT.unread : DOT.read} label={thread.unread ? "Unread" : "Read"} />}
       >
         {thread.saved ? (
           <StarIcon aria-label="Saved" className="size-3.5 shrink-0 fill-amber-400 text-amber-500" />
         ) : null}
-        {/* In words, not a coloured dot, because "you left this half
-            written" is not something a shade can say. */}
-        {hasDraft ? <Chip>Unsent draft</Chip> : null}
-        {waiting ? <Chip>Waiting {waitedDays} {plural(waitedDays, "day")}</Chip> : null}
-        {followUpDue ? <Chip>To follow up</Chip> : null}
       </MainCell>
-      <TableCell column="preview" className="hidden w-full max-w-0 min-w-40 md:hidden @xl:table-cell">
+      <TableCell column="mutedMeta">
         <span className={cn("block truncate", thread.unread ? "text-foreground" : "text-muted-foreground")}>
           {thread.match ? (
             // While searching, the line the word was found in, the word
@@ -755,10 +758,10 @@ function InboxRow({
           )}
         </span>
       </TableCell>
-      <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
+      <TableCell column="mutedMeta">
         <LeadStatusCell who={who} stage={thread.leadStage} onPick={(stage) => actions.onStage(thread, stage)} />
       </TableCell>
-      <TableCell column="preview" className="hidden md:hidden @5xl:table-cell">
+      <TableCell column="mutedMeta">
         <span className="flex items-center gap-2">
           {addressLabel ? <Chip muted>To {addressLabel}</Chip> : null}
           <LeadTagsCell
@@ -770,7 +773,7 @@ function InboxRow({
           />
         </span>
       </TableCell>
-      <TableCell column="preview" className="hidden md:hidden @5xl:table-cell">
+      <TableCell column="mutedMeta">
         <LeadFollowUpCell who={who} day={thread.follow_up_at} onPick={(day) => actions.onFollowUp(thread, day)} />
       </TableCell>
       <TableCell column="mutedMeta">{formatInboxTime(thread.last_message_at)}</TableCell>
@@ -782,24 +785,17 @@ function InboxRow({
 function INBOX_COLUMNS(sort: CrmInboxSort): TableHeaderColumn<"who" | "words" | "stage" | "more" | "followUp" | "when">[] {
   void sort
   return [
-    // From takes only what the names need and Email takes the rest, so the
-    // words sit next to who sent them (Tyler, 7 Nov 2026: "move the latest
-    // col closer to the from col and rename latest to Email").
-    { key: "who", label: "From", sortable: false, column: "main", className: "w-px min-w-40 @max-xl:w-full" },
-    // Email's floor is 10rem, not 14rem, so a name as long as MainCell's
-    // 10rem cap, with its chips, still fits a 738px middle without running
-    // the row's buttons off the edge (Tyler, 25 Nov 2026: "users col got cut
-    // off").
-    { key: "words", label: "Email", sortable: false, column: "preview", className: "hidden w-full max-w-none min-w-40 md:hidden @xl:table-cell" },
-    // `md:hidden` takes away a preview column's own `md:table-cell`, which
-    // showed it on any laptop however narrow the middle, running the table
-    // past it. Each shows only once there is room for every column before it.
-    { key: "stage", label: "Status", sortable: false, column: "preview", className: "hidden md:hidden @4xl:table-cell" },
-    { key: "more", label: "Tags", sortable: false, column: "preview", className: "hidden md:hidden @5xl:table-cell" },
+    // From and Email share what the facts leave, so the words sit next to
+    // who sent them (Tyler, 7 Nov 2026), and Status, Tags and Follow up have
+    // their room at 1440px (his polish pick, 1 Jan 2027).
+    { key: "who", label: "From", sortable: false, column: "main", className: "min-w-40" },
+    { key: "words", label: "Email", sortable: false, column: "meta", width: 150, grows: true },
+    { key: "stage", label: "Status", sortable: false, column: "meta", width: 110 },
+    { key: "more", label: "Tags", sortable: false, column: "meta", width: 92 },
     // When is the day of their last email, which nobody can change, so the day
     // to get back to them has a column of its own (30 Dec 2026).
-    { key: "followUp", label: "Follow up", sortable: false, column: "preview", className: "hidden md:hidden @5xl:table-cell" },
-    { key: "when", label: "When", column: "meta" },
+    { key: "followUp", label: "Follow up", sortable: false, column: "meta", width: 95 },
+    { key: "when", label: "When", column: "meta", width: 121 },
   ]
 }
 

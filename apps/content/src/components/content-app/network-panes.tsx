@@ -25,6 +25,7 @@ import { NETWORK_ICONS } from "@/lib/social/network-icons"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import type { AccountsFilter } from "@/lib/social/projects-dashboard-search"
 import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
+import type { ActorStatus } from "@/lib/video/assets"
 import { flowSearchOfProject } from "@/lib/video/flow/flow-place"
 
 /** Set by the Commenting block's lists (`commenting-page.tsx`), where a network's lists are tabs. */
@@ -115,7 +116,7 @@ export function ProjectPaneColumns({
   /** The project's networks, which Accounts' network dropdown offers. */
   networks: Network[]
   /** What the pane's list keeps in the address. */
-  search: AccountsFilter & { q?: string; open?: string; page?: number; size?: number; platform?: Network; asset?: ProjectAssetKind; run?: string; step?: string }
+  search: AccountsFilter & { q?: string; open?: string; page?: number; size?: number; platform?: Network; asset?: ProjectAssetKind; actor?: ActorStatus; run?: string; step?: string }
   onPlatform: (platform: Network | undefined) => void
   /** Assets: another kind, or Voices, picked in its dropdown. */
   onAsset: (asset: ProjectAssetKind | undefined) => void
@@ -216,6 +217,7 @@ function FlowPane({
       search={flowSearchOfProject(search)}
       lead={lead}
       runFlow={runFlow}
+      onRunFlow={() => setOpen(true)}
       frame={frame}
     />
   )

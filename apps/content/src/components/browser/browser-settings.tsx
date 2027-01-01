@@ -1,8 +1,6 @@
 import * as React from "react"
 
-import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
-import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
@@ -23,16 +21,14 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 const SAVE_DELAY_MS = 1200
 
 /**
- * The Browsers tab in Settings: how many browsers this machine may have open
+ * Browsers in the ⋮ of Anti Detect: how many browsers this machine may have open
  * at once, and how long an unused one stays open.
  *
  * Both are the machine's, not a profile's, because the memory they protect is
  * the machine's. Each browser holds up to 2.5GB.
  *
- * Built from the shell's own settings cards in a `CardGroup`, so the cards and
- * the gap between them follow Settings → Styling like every other settings
- * screen, and it saves itself with the outcome in the sticky header. There is
- * no Save button.
+ * It saves itself, with the outcome in the header at the top. There is no Save
+ * button.
  */
 function BrowserSettingsPanel() {
   const [maxOpen, setMaxOpen] = React.useState(3)
@@ -108,53 +104,34 @@ function BrowserSettingsPanel() {
   }
 
   return (
-    <CardGroup>
-      <CollapsibleSettingsCard
-        storageId="promo-browsers-open"
-        title="How many browsers run at once"
-        description={`Each browser takes up to ${formatGigabytes(BROWSER_MEMORY_GB)} of memory and one processor.`}
-        contentClassName="grid gap-4"
-      >
+    <>
         <NumberField
           id="promo-max-open"
           label="Browsers open at once"
+          hint={`Each browser takes up to ${formatGigabytes(BROWSER_MEMORY_GB)} of memory and one processor. Opening one more is refused and says why. Profiles also work side by side up to this many, so a comment on one profile does not hold up a search on another.`}
           value={maxOpen}
           min={MAX_OPEN_RANGE.min}
           max={MAX_OPEN_RANGE.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ maxOpen: value, idleMinutes })}
           onCommit={() => void save({ maxOpen, idleMinutes })}
         />
         <p className="text-sm text-muted-foreground">
-          {maxOpen} {maxOpen === 1 ? "browser takes" : "browsers take"} up to{" "}
-          {formatGigabytes(maxOpen * BROWSER_MEMORY_GB)}. Opening one more is refused and says why. Profiles
-          also work side by side up to this many, so a comment on one profile does not hold up
-          a search on another.
+          {maxOpen} {maxOpen === 1 ? "browser takes" : "browsers take"} up to {formatGigabytes(maxOpen * BROWSER_MEMORY_GB)} of memory.
         </p>
-      </CollapsibleSettingsCard>
 
-      <CollapsibleSettingsCard
-        storageId="promo-browsers-idle"
-        title="When an unused browser closes"
-        description="A closed browser gives its memory back and keeps its sign-ins."
-        contentClassName="grid gap-4"
-      >
         <NumberField
           id="promo-idle-minutes"
-          label="Minutes unused before it closes"
+          label="Minutes unused before a browser closes"
+          hint="A browser nobody has searched, posted or watched in this long is closed. It gives its memory back, keeps its sign-ins, and opens again when it is next needed."
           value={idleMinutes}
           min={IDLE_MINUTES_RANGE.min}
           max={IDLE_MINUTES_RANGE.max}
-          inputClassName="w-full sm:w-32"
+          inputClassName="w-full"
           onChange={(value) => change({ maxOpen, idleMinutes: value })}
           onCommit={() => void save({ maxOpen, idleMinutes })}
         />
-        <p className="text-sm text-muted-foreground">
-          A browser nobody has searched, posted or watched in this long is closed. It opens again
-          when it is next needed.
-        </p>
-      </CollapsibleSettingsCard>
-    </CardGroup>
+    </>
   )
 }
 

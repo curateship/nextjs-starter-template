@@ -64,7 +64,7 @@ export function ShotModelFields({
                 {choices.ready[company]
                   ? ""
                   : isKeyedCompany(company)
-                    ? " · add a key in Settings → AI video"
+                    ? " · add a key in the ⋮ of Projects, under AI video"
                     : " · add a Gemini key in Settings → AI"}
               </SelectItem>
             ))}

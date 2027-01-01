@@ -97,20 +97,20 @@ list back. This browser remembers the Map pick. Only the owner sees it.
 
 ## The two keys
 
-Two cards on **Settings → YouTube**, each scrambled like the other keys, as
+Two keys in **the ⋮ of Projects, under Google Maps**, each scrambled like the other keys, as
 Directory keeps its two:
 
-- **Google Maps for the server** (`video_settings.google_maps_key`): looks
+- **Key for the server** (`video_settings.google_maps_key`): looks
   places up and makes the map pictures. It needs the Geocoding and Maps Static
   APIs and no website limit, and it never leaves the server. **Test this key**
   looks up one place, which costs half a cent. Without it, Find places and Put
   on the video are not offered.
-- **Google Maps in the page** (`video_settings.google_maps_browser_key`):
+- **Key for the page** (`video_settings.google_maps_browser_key`):
   draws Google's map in the Route tab and on the project's Map. It needs the
   Maps JavaScript API. The owner's browser is sent it, only after the video or
   project is checked as theirs and only with a route to draw, so it should be
   limited to the site's address in Google's console. The server can't try a key
-  limited that way, so this card has no Test button; the Route tab's map shows
+  limited that way, so this key has no Test button; the Route tab's map shows
   whether Google takes it. Without it, the tab lists the places with no map
   and no Move, and the project has no Map icon.
 

@@ -1,4 +1,6 @@
 import * as React from "react"
+import { SettingsOpener, type SettingAsk } from "@/components/content-app/app-settings/open-setting"
+import { EditorsSettings, ProjectsSettings } from "@/components/content-app/app-settings/projects-settings"
 import { useForgetProjectPage, useRowPlace } from "@/components/content-app/row-places"
 import { useNavigate } from "@tanstack/react-router"
 
@@ -26,10 +28,12 @@ import { loadMessages } from "@/lib/api/social/phone-apps"
 import { getCommentingErrorMessage, loadToLookCounts } from "@/lib/api/content-app/commenting"
 import { loadProjectRows } from "@/lib/api/social/projects"
 import { loadRedditAccounts } from "@/lib/api/social/reddit-accounts"
+import { settingPlace, type AppSetting, type YoutubeFailure } from "@/lib/content-app/app-settings"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { StoredPage } from "@/lib/notes/page-body"
 import { PROJECTS_WIDGET_OFFER } from "@/lib/social/projects-dashboard-page"
 import { carryPanelWidths } from "@/lib/content-app/carry-panel-widths"
+import { isStringList, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { PROJECTS_DASHBOARD_LAYOUT_KEY, PROJECTS_OVERVIEW_LAYOUT_KEY } from "@/lib/social/panel-keys"
 import { startNew } from "@/lib/content-app/start-new"
 import { sectionSearch, type ProjectsSection } from "@/lib/social/projects-dashboard-search"
@@ -55,6 +59,10 @@ let lastOverviewCount: number | null = null
 
 /** The name the Dashboards block's counts are kept under, so a project's page draws them at once. */
 const COUNTS_READ = "content-projects-left-counts"
+
+const NO_SECTIONS: ProjectsSections = { hidden: [], order: [] }
+const isSections = (value: unknown): value is ProjectsSections =>
+  typeof value === "object" && value !== null && "hidden" in value && "order" in value && isStringList(value.hidden) && isStringList(value.order)
 
 /** The Dashboards block's counts that come from the dashboard's lists. */
 export type ProjectsLeftCounts = { projects: number; accounts: number; messages: number }
@@ -95,6 +103,8 @@ export function useProjectsLeft({
   tool = null,
   editor = null,
   project = null,
+  settingAsked,
+  youtubeFailure,
 }: {
   section: ProjectsSection
   counts?: ProjectsLeftCounts
@@ -113,6 +123,9 @@ export function useProjectsLeft({
    * commetning enablked"); a row opens on it (Part 25).
    */
   project?: { id: string; commenting: readonly CommentingNetwork[] } | null
+  /** The setting the address asks the ⋮ to open on, and why Google's sign-in failed when it came back there. */
+  settingAsked?: AppSetting
+  youtubeFailure?: YoutubeFailure
 }) {
   const navigate = useNavigate()
   React.useState(() => carryPanelWidths({ three: PROJECTS_DASHBOARD_LAYOUT_KEY, overview: PROJECTS_OVERVIEW_LAYOUT_KEY }))
@@ -121,7 +134,13 @@ export function useProjectsLeft({
   const setPage = (change: Partial<StoredPage>) => pageRead.setData((current) => (current ? { ...current, page: { ...current.page, ...change } } : current))
 
   // Hidden and dragged sections show at once and save behind; a refused save puts them back.
-  const sections: ProjectsSections = pageRead.data?.sections ?? { hidden: [], order: [] }
+  // Until they are read, the rows stand as this browser last saw them, so none of them moves as the page opens.
+  const [lastSections, keepSections] = useKept<ProjectsSections>(keptKey("projects-left-rows", useKeptOwner()), NO_SECTIONS, isSections)
+  const readSections = pageRead.data?.sections
+  React.useEffect(() => {
+    if (readSections) keepSections(readSections)
+  }, [readSections, keepSections])
+  const sections: ProjectsSections = readSections ?? lastSections
   const changeSections = (next: ProjectsSections) => {
     const was = sections
     pageRead.setData((current) => (current ? { ...current, sections: next } : current))
@@ -143,6 +162,8 @@ export function useProjectsLeft({
   const menu = useTabbedMenuState()
   const { openAt } = menu
   const manageWidgets = React.useCallback(() => openAt("widgets"), [openAt])
+  const [ask, setAsk] = React.useState<SettingAsk | null>(null)
+  const onAsked = React.useCallback(() => setAsk(null), [])
 
   const overviewCount = widgets.layout ? widgetsShown(widgets.layout) : lastOverviewCount
   React.useEffect(() => {
@@ -219,6 +240,18 @@ export function useProjectsLeft({
       tool={tool}
       editor={editor}
       menuState={menu}
+      settingsToggles={<ProjectsSettings ask={ask} onAsked={onAsked} />}
+      opener={
+        <SettingsOpener
+          dashboard="projects"
+          asked={settingAsked}
+          failure={youtubeFailure}
+          onAsk={(next) => {
+            setAsk(next)
+            openAt(settingPlace(next.setting).tab ?? "settings")
+          }}
+        />
+      }
       onPageChange={setPage}
       addLabel="New"
       add={
@@ -230,6 +263,7 @@ export function useProjectsLeft({
         />
       }
       tabs={[
+        { value: "editors", label: "Editors", content: <EditorsSettings ask={ask} onAsked={onAsked} /> },
         {
           value: "widgets",
           label: "Widgets",

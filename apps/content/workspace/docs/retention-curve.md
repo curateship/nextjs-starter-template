@@ -13,8 +13,8 @@ The next video gets a cut there.
 
 ## Signing in to the channel, once
 
-- **Where:** Settings, App settings, YouTube, in the YouTube channel card under
-  the API key.
+- **Where:** the ⋮ of Projects, under YouTube, in YouTube channel,
+  below the key. When Google's sign-in failed, the reason is said there.
 - **The Google client:** an OAuth client of the "Web application" type that
   Tyler makes in Google Cloud. Its client ID and client secret are pasted into
   the card and save themselves. The secret is scrambled before it is stored
@@ -36,7 +36,7 @@ The next video gets a cut there.
   Disconnect does, because a sign-in made through one client cannot be used by
   another. A new secret for the same client keeps it. The ID and the secret
   each save on their own, so pasting both quickly never loses either one.
-- **Only admins** see the card in Settings and the YouTube card on an export.
+- **Only admins** see this setting and the YouTube card on an export.
   The channel is the site's, so its figures are not every member's to read.
 
 ## Setting up the Google client
@@ -203,9 +203,9 @@ watched, and the card says that when the answer comes back empty.
 Every refusal is a sentence on screen:
 
 - No client pasted, or a secret that can no longer be read: paste it in
-  Settings, YouTube.
+  the ⋮ of Projects, under YouTube.
 - Google refusing the client ID or secret: check both, then connect again.
-- No channel connected: connect it in Settings, YouTube.
+- No channel connected: connect it in the ⋮ of Projects, under YouTube.
 - Google refusing the lasting sign-in (the owner cancelled it, or it lapsed):
   connect again.
 - The channel connected now is not the one the video is on: connect that

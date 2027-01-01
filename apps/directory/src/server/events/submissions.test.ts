@@ -473,6 +473,18 @@ describe("the queue", () => {
       ).total
     ).toBe(0)
   })
+
+  it("sorts by name or by how long each has waited, and can show the answered ones too", async () => {
+    await sent({ title: "Zine fair" })
+    const poetry = await sent({ title: "poetry slam" })
+    await sent({ title: "Jazz night" })
+    await database.update(eventSubmissions).set({ status: "rejected", createdAt: new Date("2026-01-01T00:00:00Z") }).where(eq(eventSubmissions.id, poetry.id))
+    const titles = async (options: Parameters<typeof listEventSubmissions>[1]) =>
+      (await listEventSubmissions(siteId, options, database)).submissions.map((row) => row.title)
+    expect(await titles({ status: "pending", sort: "name", direction: "asc" })).toEqual(["Jazz night", "Zine fair"])
+    expect(await titles({ status: "all", sort: "name", direction: "asc" })).toEqual(["Jazz night", "poetry slam", "Zine fair"])
+    expect((await titles({ status: "all", sort: "waited", direction: "asc" }))[0]).toBe("poetry slam")
+  })
 })
 
 describe("a place picked from the directory", () => {

@@ -69,7 +69,7 @@ export function NewestList<Item extends { id: string }, Column extends string>({
   reads: ProjectReads
   newTally: React.ReactNode
   renderRecord: (item: Item) => React.ReactNode
-} & Pick<ListProps<Item, Column>, "name" | "main" | "columns" | "sort" | "direction" | "onSort" | "onSortReset" | "filter" | "grid" | "actions" | "rowIcons">) {
+} & Pick<ListProps<Item, Column>, "name" | "main" | "columns" | "sort" | "direction" | "onSort" | "usualSort" | "onSortReset" | "filter" | "grid" | "actions" | "rowIcons">) {
   const setListSearch = useListSearchNavigate()
   const menu = useReadsMenu(reads)
   const words = followedWords(search.tool)

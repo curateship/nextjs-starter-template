@@ -1,8 +1,7 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { Loader2Icon, MapIcon, MapPinIcon, SearchIcon } from "lucide-react"
 
-import { textLinkClassName } from "@/components/content-app/text-link"
+import { SettingLink } from "@/components/content-app/app-settings/open-setting"
 import { CARD_BUTTON, CardNote } from "@/components/content-app/draft-details/draft-card"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -158,10 +157,10 @@ export function RouteTab({ videoId, subtitles, onVideo }: { videoId: string; sub
     <div className={BODY}>
       {!mapsKey || !canLookUp ? (
         <CardNote>
-          Paste {!mapsKey && !canLookUp ? "the two Google Maps keys" : !canLookUp ? "the Google Maps key for the server" : "the Google Maps key for the page"} on{" "}
-          <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} className={textLinkClassName}>
-            Settings → YouTube
-          </Link>{" "}
+          Paste {!mapsKey && !canLookUp ? "the two Google Maps keys" : !canLookUp ? "the Google Maps key for the server" : "the Google Maps key for the page"} in{" "}
+          <SettingLink setting="google-maps">
+            the ⋮ of Projects, under Google Maps
+          </SettingLink>{" "}
           {!canLookUp ? "to find these places." : "to see them on the map."}
         </CardNote>
       ) : null}

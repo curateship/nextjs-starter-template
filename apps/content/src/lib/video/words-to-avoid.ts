@@ -10,7 +10,7 @@ import type { ProjectTimeline } from "@/lib/video/timeline-schema"
  * video was filmed from captions to discriptions". It only marks; an export
  * or a post never waits for it.
  *
- * Not the Banned words of Settings → Scripts, which are for a script an AI
+ * Not the Banned words of the ⋮ of Projects, under Scripts, which are for a script an AI
  * voice reads out (`script-check.ts`).
  */
 

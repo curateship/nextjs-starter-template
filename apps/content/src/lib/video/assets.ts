@@ -31,3 +31,7 @@ export function extraKindOf(kind: AssetKind): ExtraKind | null {
 
 /** What one picture costs at the default model: a new actor, a new extra, or an extra drawn again. */
 export const ASSET_DRAW_CENTS = aiUnitCostCents(DEFAULT_IMAGE_MODEL, 1)
+
+/** What an actor can be, as Filter on Actors offers it. */
+export const ACTOR_STATUSES = ["active", "inactive"] as const
+export type ActorStatus = (typeof ACTOR_STATUSES)[number]

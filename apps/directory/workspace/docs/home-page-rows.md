@@ -2,7 +2,7 @@
 
 A site's home page is built in **Settings → Public pages → Front page**, the
 shell's own builder, and it belongs to the site you are in. It was a second
-builder of CMS's own, in Settings → Directory, until 27 Sep 2026; Tyler asked
+builder of CMS's own until 27 Sep 2026; Tyler asked
 why there were two places to build a page when the menu and the footer are built
 in one place per site, and there was no good reason. There is one now.
 

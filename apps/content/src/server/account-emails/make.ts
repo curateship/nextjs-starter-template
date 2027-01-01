@@ -51,7 +51,7 @@ type ProxyRow = typeof promoProxies.$inferSelect
 export const MAKE_WORDS = {
   noProfile: "That browser profile is not there any more. Refresh the page.",
   noProxy: (profile: string) => `Pick a proxy for ${profile} first. The email is made through it, and every account on the email goes out through it too.`,
-  reader: (profile: string) => `The profile ${profile} is the reader browser, which stays signed in to nobody. Pick another profile, or change the reader in Settings → Behaviour.`,
+  reader: (profile: string) => `The profile ${profile} is the reader browser, which stays signed in to nobody. Pick another profile, or change the reader in the ⋮ of Projects, under Behaviour.`,
   untested: (proxy: string, why: string) => `The proxy ${proxy} did not answer${why ? `: ${why.replace(/\.$/, "")}` : ""}. Fix or replace it on the Anti Detect dashboard's Proxies first.`,
   busy: (profile: string, what: string) => `The browser profile ${profile} is still in the middle of ${what}. Finish it there, or click Stop over its browser.`,
   gone: "That is finished or was dropped already. Start it again.",

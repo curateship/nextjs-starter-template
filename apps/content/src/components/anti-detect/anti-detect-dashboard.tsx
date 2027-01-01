@@ -12,6 +12,8 @@ import { PROJECTS_APP_BLOCK, ProjectPicksProvider } from "@/components/anti-dete
 import { ProxiesSection } from "@/components/anti-detect/proxies-section"
 import { PhonesSection, phonesInView } from "@/components/anti-detect/phones-section"
 import { RACK_APP_BLOCKS, RackBlocksProvider, RackProgramPanel, useRackWindows, type RackBlocks } from "@/components/anti-detect/rack-blocks"
+import { AntiDetectSettings } from "@/components/content-app/app-settings/anti-detect-settings"
+import { SettingsOpener, type SettingAsk } from "@/components/content-app/app-settings/open-setting"
 import { DropdownView } from "@/components/shared/dropdown-view"
 import { MenuViewRow } from "@/components/shared/notes/menu-views"
 import { ThreePanelDashboard, useDashboard, type DashboardApi } from "@/components/shared/three-panel/dashboard"
@@ -110,6 +112,8 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
   // The route reads every section at once, so the one showing is always read.
   const loaded = React.useMemo(() => ({ section, data }), [section, data])
   const dash = useDashboard(API, { section, loaded, search, filters: ANTI_DETECT_FILTERS, filterName: "content-anti-detect-filter" })
+  const [ask, setAsk] = React.useState<SettingAsk | null>(null)
+  const onAsked = React.useCallback(() => setAsk(null), [])
 
   // A project that has since gone narrows nothing.
   const projectId = data.projects.some((project) => project.id === search.project) ? (search.project ?? "") : ""
@@ -261,6 +265,7 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
         addLabel="New"
         settings={
           // The picked rack's program, or each rack's check-in (Tyler, 12 Nov 2026: "Move the rack program into the settings tab").
+          <>
           <MenuViewRow
             id="rack-program"
             icon={<HardDriveIcon />}
@@ -272,17 +277,27 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
               </DropdownView>
             )}
           />
+          <AntiDetectSettings ask={ask} onAsked={onAsked} />
+          </>
         }
         offer={ANTI_DETECT_WIDGET_OFFER}
         appBlocks={BLOCKS}
         blocks={(page) => (
           <ProjectPicksProvider value={projectPicks}>
             <RackBlocksProvider value={rackBlocks}>
+              <SettingsOpener
+                dashboard="anti-detect"
+                asked={search.settings}
+                onAsk={(next) => {
+                  setAsk(next)
+                  dash.menu.openAt("settings")
+                }}
+              />
               <div className={WRAP_ROW_NAMES}>{page}</div>
             </RackBlocksProvider>
           </ProjectPicksProvider>
         )}
-        overview={(layout, onChange) => <AntiDetectOverview data={data} reach={reach} projectId={projectId} layout={layout} onChange={onChange} />}
+        overview={(layout, onChange) => <AntiDetectOverview data={data} reach={reach} projectId={projectId} layout={layout} onChange={onChange} onNewRack={rackWindows.windows.newRack} />}
         recordLabel="Record"
       >
         {middle}

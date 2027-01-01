@@ -1,3 +1,5 @@
+import { ALL_TAB, type OrAll, readFilled } from "@/lib/directory/all-tab"
+import { DASHBOARD_SETTINGS, type DashboardSetting } from "@/lib/directory/setting-names"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import {
   TRACKER_GAPS,
@@ -41,12 +43,16 @@ export const TRACKER_SECTION_LABELS: Record<TrackerSection, string> = {
 export type TrackerGapFilter = "any" | TrackerGap
 
 export type TrackerSearch = {
+  /** The row of the left ⋮ an address opens (`lib/directory/setting-names.ts`), then leaves it. */
+  setting?: DashboardSetting<"city-tracker">
   section?: Exclude<TrackerSection, "places">
   /** The record open on the right. */
   open?: string
   q?: string
   /** Places: Published is the default. */
-  tab?: Exclude<TrackerTab, "published">
+  tab?: OrAll<Exclude<TrackerTab, "published">>
+  /** Only the records with something filled in under this section of custom fields. */
+  filled?: string
   status?: TrackerStatus
   stage?: TrackerStage
   /** A kind's id, or "none". */
@@ -65,7 +71,7 @@ export type TrackerSearch = {
 export const TRACKER_PLACE_KEY = "city-tracker-place"
 
 /** What each row keeps between visits (`useDashboard`). */
-export const TRACKER_FILTERS = ["tab", "status", "stage", "kind", "neighbourhood", "gap", "days", "sort", "direction", "size"] as const satisfies readonly (keyof TrackerSearch)[]
+export const TRACKER_FILTERS = ["tab", "filled", "status", "stage", "kind", "neighbourhood", "gap", "days", "sort", "direction", "size"] as const satisfies readonly (keyof TrackerSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 const readId = (value: unknown) => (typeof value === "string" && ID.test(value) ? value : undefined)
@@ -73,13 +79,15 @@ const readId = (value: unknown) => (typeof value === "string" && ID.test(value) 
 /** The address read safely: anything unknown falls back to the default. */
 export function readTrackerDashboardSearch(search: Record<string, unknown>): TrackerSearch {
   const section = readOneOf(search.section, TRACKER_SECTIONS)
-  const tab = readOneOf(search.tab, TRACKER_TABS)
+  const tab = readOneOf(search.tab, [...TRACKER_TABS, ALL_TAB])
   const days = readListingViewRange(search.days)
   const out: TrackerSearch = {
+    setting: readOneOf(search.setting, DASHBOARD_SETTINGS["city-tracker"]),
     section: section === "places" ? undefined : section,
     open: readId(readOpenSearch(search).open),
     q: readSearchText(search.q),
     tab: tab === "published" ? undefined : tab,
+    filled: readFilled(search.filled),
     status: readOneOf(search.status, TRACKER_STATUSES),
     stage: readOneOf(search.stage, TRACKER_STAGES),
     kind: readId(search.kind),

@@ -200,8 +200,8 @@ export const appServerOptions: AppServerOptions = {
         name: "promo-timed-searches",
         /**
          * Searches every switched-on keyword again once its last search is
-         * the hours set in Settings → Behaviour old, while the reader browser
-         * is awake. Only writes jobs; the browser program searches.
+         * older than the hours set in the ⋮ of Projects, under Behaviour, while the
+         * reader browser is awake. Only writes jobs; the browser program searches.
          */
         tick: async () => {
           const { queueTimedSearches } = await import("@/server/social/upkeep")

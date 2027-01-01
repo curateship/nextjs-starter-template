@@ -1,4 +1,4 @@
-import { CaptionsIcon, ClapperboardIcon, SendIcon } from "lucide-react"
+import { CalendarIcon, CaptionsIcon, ClapperboardIcon, SendIcon } from "lucide-react"
 
 import {
   CaptionsCard,
@@ -85,7 +85,7 @@ export function ArchiveItemPanel({
           <RecordDetails storageId="content-item-details">
             <PropertyRows>
               <ItemFactLines item={item} />
-              <PropertyFact icon={<ClapperboardIcon />} label="Added" value={<When at={item.createdAt} />} />
+              <PropertyFact icon={<CalendarIcon />} label="Added" value={<When at={item.createdAt} />} />
               {canManage ? <ItemTextLines item={item} patch={patch} /> : null}
               {canManage && !item.owner ? (
                 <MoveToLine projectId={item.projectId} busy={work.busy} move={(target) => actions.move(item.id, target)} />

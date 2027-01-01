@@ -6,7 +6,7 @@ import { getClipPreviewRecipe, saveClipPreviewRecipe } from "@/server/video/clip
 
 /**
  * The Clip preview recipe (`workspace/docs/clip-preview.md`): read by the
- * editor's Clip preview tool and saved on Settings → YouTube. The
+ * editor's Clip preview tool and saved in the ⋮ of Projects, under Clip preview. The
  * preview itself lives on the timeline and goes out with the editor's saves.
  */
 
