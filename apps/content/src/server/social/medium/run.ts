@@ -169,7 +169,7 @@ export async function recordMediumProfile(
     .from(promoAccounts)
     .where(and(eq(promoAccounts.id, accountId), eq(promoAccounts.userId, userId)))
     .limit(1)
-  if (!account?.handle) throw new Refusal("That account has no Medium name yet, so its page cannot be read.")
+  if (!account?.handle) throw new Refusal("That account has no Medium name yet, so its page can't be read.")
   const profile = await mediumProfile(target, { handle: account.handle })
   await db
     .update(promoAccounts)

@@ -11,12 +11,11 @@ import { FlowProjectPane } from "@/components/video-flow/flow-section"
 import { RunFlowPopover } from "@/components/video-flow/run-flow-popover"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
-import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
-import { ProjectTabs } from "@/components/content-app/project-tabs"
-import { ProjectMenuButton, SHRINKING_MENU } from "@/components/content-app/project-top"
+import { HeaderChoice, WaitingMiddle } from "@/components/content-app/list-header"
+import { MoreTabs } from "@/components/shared/three-panel/more-tabs"
+import { SHRINKING_MENU } from "@/components/content-app/project-top"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { ViewMenu } from "@/components/shared/view-menu"
-import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { loadProjectRows } from "@/lib/api/social/projects"
 import { getRedditAccountsErrorMessage, loadRedditAccounts } from "@/lib/api/social/reddit-accounts"
@@ -27,7 +26,6 @@ import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import type { AccountsFilter } from "@/lib/social/projects-dashboard-search"
 import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
 import { flowSearchOfProject } from "@/lib/video/flow/flow-place"
-import { cn } from "@/lib/utils"
 
 /** Set by the Commenting block's lists (`commenting-page.tsx`), where a network's lists are tabs. */
 const CommentingTabsContext = React.createContext(false)
@@ -48,20 +46,19 @@ export function NetworkTabs({
 }) {
   // A network's lists opened from the Commenting block: tabs first in the header, with no dropdown
   // (Tyler, 28 Nov 2026: "all the existing links now will be tabs here", "We dont need this dropdown
-  // when we have the tabs"). In a header under 768px wide, as on a phone, six tabs cannot fit beside
-  // the buttons, so the same lists are the dropdown there, in the tabs' place.
+  // when we have the tabs"). The ones there is no room for are in the shell's ⋮ after them, never cut
+  // in half or under the search box.
   const asTabs = React.useContext(CommentingTabsContext)
   if (asTabs) {
     return (
-      <>
-        {/* The header's full 56px, so the tab line sits on its divider; the row keeps its own margins out. */}
-        <span className="-my-3 hidden h-14 min-w-0 shrink-[10] overflow-x-auto overflow-y-hidden [scrollbar-width:none] @3xl:flex [&>*]:my-0">
-          <ProjectTabs value={tabs.value} onValueChange={tabs.onValueChange} choices={tabs.choices} />
-        </span>
-        <span className={cn(SHRINKING_MENU, "@3xl:hidden")}>
-          <ViewMenu label="Which list" value={tabs.value} onValueChange={tabs.onValueChange} choices={tabs.choices} />
-        </span>
-      </>
+      <MoreTabs
+        id="commenting-tab-rows"
+        menuLabel="More lists"
+        value={tabs.value}
+        shown={tabs.choices.length}
+        tabs={tabs.choices.map(({ value, ...choice }) => ({ key: value, ...choice }))}
+        onPick={tabs.onValueChange}
+      />
     )
   }
   // Gives way when the header is full, cutting its words short, so the buttons at the end keep their place.
@@ -118,11 +115,11 @@ export function ProjectPaneColumns({
   /** The project's networks, which Accounts' network dropdown offers. */
   networks: Network[]
   /** What the pane's list keeps in the address. */
-  search: AccountsFilter & { q?: string; open?: string; platform?: Network; asset?: ProjectAssetKind; run?: string; step?: string }
+  search: AccountsFilter & { q?: string; open?: string; page?: number; size?: number; platform?: Network; asset?: ProjectAssetKind; run?: string; step?: string }
   onPlatform: (platform: Network | undefined) => void
   /** Assets: another kind, or Voices, picked in its dropdown. */
   onAsset: (asset: ProjectAssetKind | undefined) => void
-  /** What the one header starts with: the reopen button and the project's controls. */
+  /** What the one header starts with: the project's controls. */
   lead: React.ReactNode
   left: React.ReactNode
   dialogs: React.ReactNode
@@ -194,7 +191,7 @@ function FlowPane({
   frame,
 }: {
   projectId: string
-  search: { q?: string; open?: string; run?: string; step?: string }
+  search: { q?: string; open?: string; page?: number; size?: number; run?: string; step?: string }
   lead: React.ReactNode
   frame: CrmFrame
 }) {
@@ -218,7 +215,6 @@ function FlowPane({
       projectId={projectId}
       search={flowSearchOfProject(search)}
       lead={lead}
-      end={<ProjectMenuButton />}
       runFlow={runFlow}
       frame={frame}
     />
@@ -228,24 +224,14 @@ function FlowPane({
 /** Accounts' network dropdown's first choice, every network. */
 const ALL_NETWORKS = "all"
 
-/** The middle while the pane's rows are read, or what went wrong, under the network's tabs. */
-function Waiting({ tabs, label, error, onRetry }: { tabs: React.ReactNode; label: string; error: string | null; onRetry: () => void }) {
-  return (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <ListHeader tabs={tabs} search={null} massSelect={null} menuLabel="More" />
-      {error ? <ErrorRow message={error} onRetry={onRetry} className="p-4" /> : <LoadingRow label={label} />}
-    </div>
-  )
-}
-
-function VoicesPane({ search, tabs, frame }: { search: { q?: string; open?: string }; tabs: React.ReactNode; frame: CrmFrame }) {
+function VoicesPane({ search, tabs, frame }: { search: { q?: string; open?: string; page?: number; size?: number }; tabs: React.ReactNode; frame: CrmFrame }) {
   const read = useLoad(loadVoices, getVoiceErrorMessage, { remember: "content-network-voices" })
   const { setData } = read
   const reread = React.useCallback(async () => setData(await loadVoices()), [setData])
   if (!read.data) {
     return frame({
       ids: [],
-      middle: <Waiting tabs={tabs} label="Reading your voices" error={read.error} onRetry={read.retry} />,
+      middle: <WaitingMiddle tabs={tabs} reopen="Show the voice" label="Reading your voices" error={read.error} onRetry={read.retry} />,
       right: { label: "Voice", showLabel: "Show the voice", content: <LoadingRow label="Reading your voices" /> },
     })
   }
@@ -259,7 +245,7 @@ function AccountsPane({
   frame,
 }: {
   projectId: string
-  search: AccountsFilter & { q?: string; open?: string; platform?: Network }
+  search: AccountsFilter & { q?: string; open?: string; page?: number; size?: number; platform?: Network }
   tabs: React.ReactNode
   frame: CrmFrame
 }) {
@@ -274,7 +260,7 @@ function AccountsPane({
   if (!read.data) {
     return frame({
       ids: [],
-      middle: <Waiting tabs={tabs} label="Reading this project's accounts" error={read.error} onRetry={read.retry} />,
+      middle: <WaitingMiddle tabs={tabs} reopen="Show the account" label="Reading this project's accounts" error={read.error} onRetry={read.retry} />,
       right: { label: "Account", showLabel: "Show the account", content: <LoadingRow label="Reading this project's accounts" /> },
     })
   }

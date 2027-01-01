@@ -44,7 +44,7 @@ export function getRetentionErrorMessage(error: unknown) {
   const said = message.indexOf("YouTube said:")
   if (said >= 0) return message.slice(said)
   if (message.includes("ENCRYPTION_NOT_CONFIGURED")) {
-    return "The server has no encryption key set, so secrets cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first."
+    return "The server has no encryption key set, so secrets can't be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first."
   }
   return describeAuthError(message) ?? "Something went wrong with the YouTube channel or its numbers. Check your connection and try again."
 }

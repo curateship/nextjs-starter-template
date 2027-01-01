@@ -263,7 +263,7 @@ export function companyMessage(company: KeyedCompany, status: number, code: stri
     return `The ${name} account is out of credit. Top it up, then click Try again.`
   }
   if (/Sensitive|Inspection|Risk|Policy|Moderation|DataInspection/i.test(code)) {
-    return `${name} refused the picture or the words as against its rules. Change the direction or the frame, then make it again.`
+    return `${name} refused the image or the words as against its rules. Change the direction or the frame, then make it again.`
   }
   if (/InvalidParameter|BadRequest|InvalidArgument/i.test(code)) {
     return `${name} refused the request as it was put together. Try a different length or size.`

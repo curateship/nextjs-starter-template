@@ -1,54 +1,15 @@
-import * as React from "react"
-import { FolderIcon } from "lucide-react"
+import type * as React from "react"
 
-import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
-import { GroupCount, StatusHeading } from "@/components/video-assets/status-heading"
-import { CARD_COLUMNS, shapeRatio } from "@/lib/content-app/card-shape"
-import { focusRing } from "@/lib/layout/focus-ring"
+import { CARD_NAME } from "@/components/content-app/content-layout"
+import { shapeRatio } from "@/lib/content-app/card-shape"
 import { cn } from "@/lib/utils"
-import { CONTENT_STATUS_LABELS, type ContentStatus } from "@/lib/video/project-videos"
 
 /**
- * Content's grid, on a project's Content and in the Editors lists
- * (`workspace/docs/content-app.md`; Tyler, 20 Dec 2026: "revamp the grid",
- * with a picture): the cards under a dot and their status, each a wide
- * picture with its length in the corner and its name underneath.
+ * What a card of Content's grid shows, on a project's Content and in the
+ * Editors lists (`workspace/docs/content-app.md`; Tyler, 20 Dec 2026: "revamp
+ * the grid", with a picture): a wide picture with its length in the corner and
+ * its name underneath. The box round it and its clicks are the shared list's.
  */
-
-/**
- * One group of cards, under its status in small capitals after its dot, or
- * under its Video project's `name` after a folder, as the name is written,
- * each with its `count` in a grey pill. With neither, no heading.
- */
-export function CardGroup({ status, name, count, children }: { status?: ContentStatus; name?: string; count: number; children: React.ReactNode }) {
-  return (
-    <section aria-label={status ? CONTENT_STATUS_LABELS[status] : name} className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      {status ? (
-        <StatusHeading group={status} count={count} />
-      ) : name ? (
-        <h3 className="flex items-center gap-2 px-1.5 text-sm font-semibold text-muted-foreground">
-          <FolderIcon aria-hidden className="size-4 shrink-0" />
-          {name}
-          <GroupCount count={count} />
-        </h3>
-      ) : null}
-      <div className="grid items-start gap-x-3 gap-y-4" style={{ gridTemplateColumns: CARD_COLUMNS }}>
-        {children}
-      </div>
-    </section>
-  )
-}
-
-/** The room between the groups, and round them. */
-export const CARD_GROUPS = "grid grid-cols-[minmax(0,1fr)] gap-9 p-3 pt-4"
-
-/** A card's outer box: the picked one and the one under the pointer show grey round the picture and the name. */
-export function gridCardClass({ open, ticked }: { open: boolean; ticked: boolean }) {
-  return cn(SHAPED_CARD, "rounded-xl", open ? "bg-accent" : "hover:bg-accent/60", ticked && "bg-accent/60")
-}
-
-/** The card's one button, its picture over its name. */
-export const GRID_CARD_BUTTON = cn("grid grid-cols-[minmax(0,1fr)] gap-2.5 rounded-lg text-left select-none", focusRing)
 
 /**
  * A card's picture. Every card's box is wide, so the columns and the names

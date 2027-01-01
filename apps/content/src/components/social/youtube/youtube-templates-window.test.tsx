@@ -20,14 +20,14 @@ vi.mock("@/lib/toast/error-toast", () => ({
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 
-import { unfinishedWords, YoutubeTemplatesWindow } from "./youtube-templates-window"
+import { unfinishedWords, YoutubeTemplatesDropdown } from "./youtube-templates-window"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const template = { id: "t1", name: "Tutorial", sections: [{ name: "Hook", kind: "fixed", text: "Hello" }] } as never
 
 /** Done on an unfinished template (Polish/20 Part 115). */
-describe("the description templates window", () => {
+describe("the description templates dropdown", () => {
   let root: Root
   let host: HTMLDivElement
   const onClose = vi.fn()
@@ -47,7 +47,7 @@ describe("the description templates window", () => {
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <YoutubeTemplatesWindow open projectId="p1" templates={[template]} onClose={onClose} onChanged={async () => {}} />
+          <YoutubeTemplatesDropdown open projectId="p1" templates={[template]} onClose={onClose} onChanged={async () => {}} />
         </TooltipProvider>
       )
     )
@@ -74,13 +74,13 @@ describe("the description templates window", () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it("stays open on Done and names the unfinished one, and × leaves after asking", async () => {
+  it("stays open on Done and names the unfinished one, and Escape leaves after asking", async () => {
     await nameIt("")
     await click("Done")
     expect(onClose).not.toHaveBeenCalled()
     expect(toasts.errors).toEqual(['"Tutorial" is not finished: its section 1 has no name. Its changes are not saved.'])
 
-    await click("Close")
+    await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
     expect(onClose).not.toHaveBeenCalled()
     await click("Discard changes")
     expect(onClose).toHaveBeenCalledTimes(1)

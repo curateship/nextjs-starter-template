@@ -1,6 +1,9 @@
 import * as React from "react"
 import { UserRoundIcon } from "lucide-react"
 
+import { PropertyFact } from "@/components/shared/property-rows"
+import { NoneCell } from "@/components/shared/table-cells"
+import { formatCount } from "@/lib/viral/creators"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -89,10 +92,10 @@ export function ProjectSelect({
 
 /**
  * A tracker's Rating as its number on a grey pill (Tyler, 29 Nov 2026: "Dont put 10 of 10. Put "10" with a bg"),
- * or "-" for the sample and an account with nothing read. The account trackers' lists draw it.
+ * or None for the sample and an account with nothing read. The account trackers' lists draw it.
  */
 export function RatingBadge({ rating }: { rating: { rating: number } | undefined }) {
-  if (!rating) return <span>-</span>
+  if (!rating) return <NoneCell />
   return (
     <span className="inline-flex min-w-7 justify-center rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
       {rating.rating}
@@ -100,18 +103,20 @@ export function RatingBadge({ rating }: { rating: { rating: number } | undefined
   )
 }
 
-/** Figures in one faint grey box (Tyler, 28 Dec 2026: "make faint light gray bg"), each a small label over its number. */
-export function Figures({ items, className }: { items: { label: string; value: string }[]; className?: string }) {
-  return (
-    <dl className={cn("grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2 rounded-lg border bg-muted/50 p-2", className)}>
-      {items.map((item) => (
-        <div key={item.label} className="grid content-start gap-0.5 px-1 py-0.5">
-          <dt className="text-xs text-muted-foreground">{item.label}</dt>
-          <dd className="text-sm font-medium break-words tabular-nums">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
+/** One figure as a line of a record: "None" where there is none, or where a platform hides it. */
+export function Fact({ value, ...look }: { icon: React.ReactNode; label: string; value: React.ReactNode; tip?: string }) {
+  const none = value === null || value === undefined || value === "-" || value === "None"
+  return <PropertyFact {...look} value={none ? "None" : value} tone={none ? "empty" : "plain"} />
+}
+
+/** A count in a table's cell: "None" where there is none, or where a platform hides it. */
+export function CountCell({ value }: { value: number | null }) {
+  return value === null ? <NoneCell /> : <>{formatCount(value)}</>
+}
+
+/** A figure already in words, in a table's cell: "None" for the dash that says there is none. */
+export function FigureCell({ text }: { text: string }) {
+  return text === "-" || text === "None" ? <NoneCell /> : <>{text}</>
 }
 
 /** Dollars, or a dash while that side has no CPM. */
@@ -132,20 +137,20 @@ export function videoMoneyText(money: VideoMoney | undefined): { text: string; m
 /**
  * One side's money on a channel's right panel: its dollars, "Not monetized" in
  * grey when every view on it came before the channel passed YouTube's bar, as
- * a video and a month read, or a dash with no videos or no CPM (polish batch
+ * a video and a month read, or None with no videos or no CPM (polish batch
  * 8, 30 Nov 2026: "Shorts $0.00" for 8 Shorts inside the bar).
  */
 export function SideMoney({ videos, dollars, monetized }: { videos: number; dollars: number | null; monetized: boolean }) {
-  if (!videos || dollars === null) return <>-</>
+  if (!videos || dollars === null) return <span className="font-normal text-muted-foreground">None</span>
   if (!monetized) return <span className="font-normal text-muted-foreground">Not monetized</span>
   return <>{dollarsText(dollars)}</>
 }
 
 /** Said in place of money while no CPM is typed. */
-export const NO_CPM_LINE = "Type a CPM for long videos or Shorts in the ⋮, under Money, to see what the channel made."
+export const NO_CPM_LINE = "Type a CPM for long videos or Shorts on the channel, under Money, to see what it made."
 
-/** The same, said outside the tally itself, whose ⋮ is not there to point at. */
-export const NO_CPM_LINE_OUTSIDE = "Open the tally and type a CPM in its ⋮, under Money, to see what the channel made."
+/** The same, said of a new video, whose channel is a click away. */
+export const NO_CPM_LINE_OUTSIDE = "Open the tally and type a CPM under Money to see what the channel made."
 
 /** Every side's dollars added up; null while no side has a CPM. */
 export function totalDollars(dollars: Record<VideoKind, number | null>) {

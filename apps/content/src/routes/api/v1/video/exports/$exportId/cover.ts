@@ -30,7 +30,7 @@ export const Route = createFileRoute("/api/v1/video/exports/$exportId/cover")({
           storagePath = null
         }
         if (!storagePath) {
-          return Response.json({ detail: "No cover picture" }, { status: 404 })
+          return Response.json({ detail: "No cover image" }, { status: 404 })
         }
 
         return streamPrivateR2Object({

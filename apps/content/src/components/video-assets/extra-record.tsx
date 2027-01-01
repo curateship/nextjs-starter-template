@@ -1,49 +1,38 @@
 import * as React from "react"
-import {
-  Loader2Icon,
-  ShirtIcon,
-  SparklesIcon,
-  Trash2Icon,
-  InfoIcon,
-} from "lucide-react"
+import { ClockIcon, FileTextIcon, ImageIcon, ShirtIcon, SparklesIcon, TypeIcon } from "lucide-react"
 
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { RecordFrame } from "@/components/crm/record-frame"
 import { ImageUpload } from "@/components/shared/image-upload"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { PanelCard } from "@/components/shared/panel-card"
-import { LengthCounter } from "@/components/video-assets/length-counter"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { PropertyBoxRow, PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { CoverImage } from "@/components/viral/cover-image"
 import { getExtraErrorMessage, updateExtra, type ExtraItem } from "@/lib/api/video/extras"
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { ASSET_DRAW_CENTS } from "@/lib/video/assets"
 import { EXTRA_KIND_LABELS, EXTRA_PICTURE_MISSING_MESSAGE } from "@/lib/video/extras"
 import { formatCents } from "@/lib/video/project-spend"
-import { MenuAction } from "@/components/shared/folding-menu"
-import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 type Fields = { name: string; prompt: string; imageMediaUrl: string }
 
 /**
  * One clothing item, backdrop, prop or hair look on Assets' right panel
- * (`workspace/docs/assets.md`), with what its window had: name, description
- * and picture. Each saves itself 700ms after the last change. The picture is
- * picked from Media, or drawn again by AI from the description with Draw with
- * AI at the foot; the old picture stays in Media. Delete is in the ⋮.
+ * (`workspace/docs/assets.md`): its image, then its name, description and
+ * image as lines that save themselves 700ms after the last change. The image
+ * is picked from Media, or drawn again by AI from the description with Draw
+ * with AI in the footer; the old one stays in Media.
  */
 export function ExtraRecord({
   extra,
+  actions,
   onChanged,
-  onDelete,
 }: {
   extra: ExtraItem
+  actions: RecordAction[]
   onChanged: (extra: ExtraItem) => void
-  onDelete: () => void
 }) {
-  const [menuOpen, setMenuOpen] = React.useState(false)
   const [drawing, setDrawing] = React.useState(false)
   const labels = EXTRA_KIND_LABELS[extra.kind]
   const draft = useAutoSave<Fields>(
@@ -60,8 +49,7 @@ export function ExtraRecord({
     }
   )
   const form = draft.value
-  const set = (key: keyof Fields, next: string) => draft.change((current) => ({ ...current, [key]: next }))
-  const flush = () => void draft.saveNow()
+  const set = (key: keyof Fields) => (next: string) => draft.change((current) => ({ ...current, [key]: next }))
 
   async function draw() {
     if (!form.name.trim() || !form.prompt.trim()) {
@@ -70,7 +58,7 @@ export function ExtraRecord({
     }
     setDrawing(true)
     try {
-      // A save still waiting goes first, so it cannot land after the new picture and put the old one back.
+      // A save still waiting goes first, so it cannot land after the new image and put the old one back.
       await draft.saveNow()
       const saved = await updateExtra(extra.id, draft.latest(), true)
       draft.reset({ name: saved.name, prompt: saved.prompt, imageMediaUrl: saved.image_url })
@@ -82,102 +70,58 @@ export function ExtraRecord({
     }
   }
 
+  const drawAction: RecordAction = {
+    tick: "draw",
+    label: `Draw with AI · ${formatCents(ASSET_DRAW_CENTS)}`,
+    short: "Draw",
+    icon: SparklesIcon,
+    primary: true,
+    busy: drawing,
+    act: () => void draw(),
+  }
+
   return (
     <RecordFrame
       avatar={<ShirtIcon aria-hidden />}
       title={form.name.trim() || `Untitled ${labels.one}`}
-      line={labels.tab}
       hideLabel={`Hide the ${labels.one}`}
-      actions={
-        <TabbedMenu
-          label={`${labels.tab} menu`}
-          align="end"
-          width="20.4rem"
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          tabs={[
-            {
-              value: "general",
-              label: "General",
-              content: (
-                <RecordMenuBody>
-                  <RecordMenuActions>
-                    <MenuAction
-                      destructive
-                      icon={<Trash2Icon className="size-4" />}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onDelete()
-                      }}
-                    >
-                      Delete
-                    </MenuAction>
-                  </RecordMenuActions>
-                </RecordMenuBody>
-              ),
-            },
-          ]}
-        />
-      }
       body={
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 pt-3.75">
-          <PanelCard icon={<InfoIcon />} storageId="extra-details" title={labels.tab}>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="extra-name">Name</Label>
-                <Input
-                  id="extra-name"
-                  value={form.name}
-                  maxLength={200}
-                  aria-invalid={!form.name.trim() || undefined}
-                  onChange={(event) => set("name", event.target.value)}
-                  onBlur={flush}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") flush()
-                  }}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="extra-description">Description</Label>
-                <Textarea
-                  id="extra-description"
-                  rows={1}
-                  value={form.prompt}
-                  maxLength={5000}
-                  aria-invalid={!form.prompt.trim() || undefined}
-                  onChange={(event) => set("prompt", event.target.value)}
-                  onBlur={flush}
-                />
-                <LengthCounter length={form.prompt.length} max={5000} />
-              </div>
-              <ImageUpload
-                label="Picture"
-                value={form.imageMediaUrl}
-                onChange={(value) => set("imageMediaUrl", value)}
-                aspect="square"
-                fit="contain"
-                disabled={drawing}
-                className="max-w-48"
-                hint="Pick one from Media, or click Draw with AI to make one from the description."
-              />
-            </div>
-          </PanelCard>
-        </div>
-      }
-      footer={
         <>
-          <FooterState>
-            {/* The price is said here, not on the button, which ran past the narrowest panel at 1280 (polish batch 15). */}
-            <span className="text-muted-foreground">
-              Draw with AI makes a new picture from the description, for {formatCents(ASSET_DRAW_CENTS)}.
-            </span>
-          </FooterState>
-          <Button type="button" disabled={drawing} onClick={() => void draw()}>
-            {drawing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-            Draw with AI
-          </Button>
+          <span className="flex aspect-square w-full max-w-48 items-center justify-center justify-self-center overflow-hidden rounded-lg bg-muted">
+            <CoverImage src={extra.image_url} className="size-full object-contain" fallback={<ShirtIcon className="size-8 text-muted-foreground" />} />
+          </span>
+          <RecordDetails storageId="extra-details">
+            <PropertyRows>
+              <PropertyTextRow icon={<TypeIcon />} label="Name" value={form.name} tone={form.name.trim() ? "plain" : "missing"} maxLength={200} onType={set("name")} />
+              <PropertyTextRow
+                icon={<FileTextIcon />}
+                label="Description"
+                value={form.prompt}
+                tone={form.prompt.trim() ? "plain" : "missing"}
+                multiline
+                maxLength={5000}
+                counted
+                tip="Draw with AI makes the image from these words."
+                onType={set("prompt")}
+              />
+              <PropertyBoxRow icon={<ImageIcon />} label="Image" value={form.imageMediaUrl ? "From Media" : "None"} tone={form.imageMediaUrl ? "plain" : "missing"}>
+                <ImageUpload
+                  label="Image"
+                  value={form.imageMediaUrl}
+                  onChange={set("imageMediaUrl")}
+                  aspect="square"
+                  fit="contain"
+                  disabled={drawing}
+                  hint="Pick one from Media, or click Draw with AI to make one from the description."
+                />
+              </PropertyBoxRow>
+              <PropertyFact icon={<ShirtIcon />} label="Kind" value={labels.tab} />
+              <PropertyFact icon={<ClockIcon />} label="Added" value={<PropertyDate value={extra.created_at} />} />
+            </PropertyRows>
+          </RecordDetails>
         </>
       }
+      footer={<RecordFooter kind="content-extra" defaults={["draw"]} label={`More for this ${labels.one}`} actions={[drawAction, ...actions]} />}
     />
   )
 }

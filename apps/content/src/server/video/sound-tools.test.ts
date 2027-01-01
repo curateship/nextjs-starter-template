@@ -146,7 +146,7 @@ describe("a cleaned copy of a file's sound", () => {
     expect(row).toMatchObject({ status: "queued", attempts: 0, error: null })
   })
 
-  it("is never made of somebody else's file or a picture", async () => {
+  it("is never made of somebody else's file or an image", async () => {
     const theirs = await insertFile(other.id)
     const picture = await insertFile(user.id, "image")
     await expect(requestOwnedCleanSound(user.id, theirs.id, "medium", {}, database)).rejects.toThrow(

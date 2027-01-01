@@ -10,6 +10,7 @@ import {
   IdCardIcon,
 } from "lucide-react"
 
+import { Hint } from "@/components/social/hint"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Button } from "@/components/ui/button"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -116,14 +117,14 @@ export function ActorSheetCard({
     <PanelCard icon={<IdCardIcon />} storageId="actor-sheet" title="Character sheet" meta={actor.sheet.length}>
       <div className="grid gap-4">
         <p className="text-xs text-muted-foreground">
-          Pictures of the same person: front, side, full body. The main one is
-          on the actor's card and goes first into every first frame. Taking a
-          picture off keeps its file in Media.
+          Images of the same person: front, side, full body. The main one is
+          on the actor's card and goes first into every first frame. An image
+          removed here keeps its file in Media.
         </p>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
           {actor.sheet.map((picture, index) => {
             const labelId = `actor-sheet-label-${picture.id}`
-            const name = picture.label || `picture ${index + 1}`
+            const name = picture.label || `image ${index + 1}`
             const working = busy?.endsWith(picture.id) ?? false
             return (
               <div key={picture.id} className="group relative">
@@ -147,27 +148,29 @@ export function ActorSheetCard({
                     }
                   }}
                 >
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="secondary"
-                      aria-label={`Settings for ${name}`}
-                      disabled={busy !== null}
-                      // Shown on hover or focus; always shown where nothing
-                      // can hover, such as a phone.
-                      className={cn(
-                        "absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100",
-                        working && "opacity-100"
-                      )}
-                    >
-                      {working ? (
-                        <Loader2Icon className="animate-spin" />
-                      ) : (
-                        <SettingsIcon />
-                      )}
-                    </Button>
-                  </DropdownMenuTrigger>
+                  <Hint label="This image's settings">
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="secondary"
+                        aria-label={`Settings for ${name}`}
+                        disabled={busy !== null}
+                        // Shown on hover or focus; always shown where nothing
+                        // can hover, such as a phone.
+                        className={cn(
+                          "absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100",
+                          working && "opacity-100"
+                        )}
+                      >
+                        {working ? (
+                          <Loader2Icon className="animate-spin" />
+                        ) : (
+                          <SettingsIcon />
+                        )}
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </Hint>
                   <DropdownMenuContent align="end" className="w-60">
                     <div className="grid gap-2 p-1.5">
                       <Label htmlFor={labelId}>Label</Label>
@@ -196,7 +199,7 @@ export function ActorSheetCard({
                     {picture.main ? (
                       <DropdownMenuItem disabled>
                         <CheckIcon />
-                        Main picture
+                        Main image
                       </DropdownMenuItem>
                     ) : (
                       <DropdownMenuItem
@@ -227,8 +230,8 @@ export function ActorSheetCard({
               the words inside it so its top lines up with theirs. The shared
               upload box only comes square or wide, so the shape is set here. */}
           <ImageUpload
-            label="Add a picture"
-            emptyLabel="Add a picture"
+            label="Add an image"
+            emptyLabel="Add an image"
             showLabel={false}
             value=""
             onChange={add}

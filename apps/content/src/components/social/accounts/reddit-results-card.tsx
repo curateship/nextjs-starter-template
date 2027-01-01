@@ -22,9 +22,9 @@ export function RedditResultsCard({ account }: { account: RedditAccountRow }) {
         <DetailRows>
           <DetailRow label="Sent" value={results.sent.toLocaleString("en-US")} />
           <DetailRow label="Checked" value={results.checked.toLocaleString("en-US")} />
-          <DetailRow label="Upvotes" value={results.checked ? results.upvotes.toLocaleString("en-US") : "-"} />
-          <DetailRow label="Replies" value={results.checked ? results.replies.toLocaleString("en-US") : "-"} />
-          <DetailRow label="Removed" value={results.checked ? results.removed.toLocaleString("en-US") : "-"} />
+          <DetailRow label="Upvotes" value={results.checked ? results.upvotes.toLocaleString("en-US") : "Not read yet"} />
+          <DetailRow label="Replies" value={results.checked ? results.replies.toLocaleString("en-US") : "Not read yet"} />
+          <DetailRow label="Removed" value={results.checked ? results.removed.toLocaleString("en-US") : "Not read yet"} />
           {results.removedIn.slice(0, 5).map((sub) => (
             <DetailRow key={sub.subreddit} label={`r/${sub.subreddit}`} value={`${sub.removed} of ${sub.checked} removed`} />
           ))}

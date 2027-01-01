@@ -1,7 +1,8 @@
 import { EMAIL_STATES, type EmailState } from "@/lib/account-emails/words"
 import { isBanKind, type BanKind } from "@/lib/bans/options"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
-import { readOneOf, readSearchText } from "@/lib/nav/list-search"
+import { readPageSize } from "@/lib/content-app/page-size"
+import { readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 import { isNetwork, type Network } from "@/lib/social/networks"
 import { NUMBER_KINDS, NUMBER_SERVICES, type NumberKind, type NumberService } from "@/lib/phone-numbers/options"
 import { PHONE_KINDS, type PhoneKind, type PhoneStatus } from "@/lib/phones/options"
@@ -69,6 +70,9 @@ export type AntiDetectSearch = {
   open?: string
   /** Words to find, in the section showing. */
   q?: string
+  /** The page of a long list, and how many rows a page has when not the rows per page setting. */
+  page?: number
+  size?: number
   /**
    * Profiles: the profile whose browser shows in the middle, in place of the
    * list. Always the open row's id, so any other row opening brings the list back.
@@ -151,6 +155,35 @@ const ID = /^[A-Za-z0-9-]{1,36}$/
 /** The longest message key the server takes (`openMessage` in `lib/api/mailboxes.ts`). */
 const MESSAGE_KEY_MAX = 300
 
+/** What each row of the Dashboards block keeps of its own, so it opens with the filters it was left with. */
+export const ANTI_DETECT_FILTERS = [
+  "size",
+  "profileEmail",
+  "folder",
+  "label",
+  "tag",
+  "test",
+  "proxyKind",
+  "grade",
+  "proxySeller",
+  "country",
+  "rack",
+  "list",
+  "status",
+  "phoneKind",
+  "carrier",
+  "wipe",
+  "banned",
+  "group",
+  "app",
+  "kind",
+  "since",
+  "emailState",
+  "numberBans",
+  "numberKind",
+  "numberService",
+] as const satisfies readonly (keyof AntiDetectSearch)[]
+
 /** The browser or the inbox taking the list's place, all put away: a patch that brings the list back. */
 export const BACK_TO_LIST = { browser: undefined, fromEmail: undefined, inbox: undefined, message: undefined } satisfies Partial<AntiDetectSearch>
 
@@ -175,6 +208,10 @@ export function readAntiDetectSearch(search: Record<string, unknown>): AntiDetec
   if (search.profileEmail === "none") out.profileEmail = "none"
   const q = readSearchText(search.q)
   if (q) out.q = q
+  const page = readPage(search.page)
+  if (page) out.page = page
+  const size = readPageSize(search.size)
+  if (size) out.size = size
   const folder = search.folder === NO_GROUP ? NO_GROUP : id(search.folder)
   if (folder) out.folder = folder
   const label = search.label === NO_GROUP ? NO_GROUP : id(search.label)

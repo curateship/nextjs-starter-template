@@ -27,7 +27,7 @@ function step(nodeId: string, patch: Partial<FlowRunStep> = {}): FlowRunStep {
     title: nodeId,
     position: 0,
     status: "needs_input",
-    prompt: "A wide picture.",
+    prompt: "A wide image.",
     waitForOk: false,
     feedsFrom: [],
     feeds: [],

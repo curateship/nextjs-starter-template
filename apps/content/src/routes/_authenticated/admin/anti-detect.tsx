@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { AntiDetectDashboard } from "@/components/anti-detect/anti-detect-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { readAntiDetectSearch } from "@/lib/anti-detect/search"
+import { ANTI_DETECT_SECTION_LABELS, readAntiDetectSearch } from "@/lib/anti-detect/search"
 import { loadEmailsPage } from "@/lib/api/account-emails"
 import { loadNumbersPage } from "@/lib/api/phone-numbers"
 import { getAntiDetectErrorMessage } from "@/lib/api/anti-detect"
@@ -41,6 +41,8 @@ export const Route = createFileRoute("/_authenticated/admin/anti-detect")({
     ])
     return { profiles, proxies, phones, bans, projects, accounts: accounts.accounts, emails, numbers }
   },
+  // The browser tab names what is open (Polish/22 Part 61).
+  head: ({ match }) => ({ meta: [{ title: ANTI_DETECT_SECTION_LABELS[match.search.section ?? "overview"] }] }),
   errorComponent: routeErrorComponent(getAntiDetectErrorMessage),
   component: AntiDetectRoute,
 })

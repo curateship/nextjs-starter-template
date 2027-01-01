@@ -131,7 +131,7 @@ export async function createStillShot(
   const refusal = stillRefusal(clip, loop)
   if (refusal) throw new Error(refusal)
   if (!stillShotLengths(clip.durationMs, loop).includes(payload.lengthSeconds)) {
-    throw new Error("Pick a length at least as long as the picture")
+    throw new Error("Pick a length at least as long as the image")
   }
   // The picture the shot starts on: the clip itself, or for a clip made
   // again, the picture it was first made from.

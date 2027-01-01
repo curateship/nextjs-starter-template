@@ -30,7 +30,7 @@ function timeline(...lanes: Clip[][]): ProjectTimeline {
 }
 
 describe("scenesOfTimeline", () => {
-  it("starts a scene wherever the picture changes", () => {
+  it("starts a scene wherever the image changes", () => {
     const scenes = scenesOfTimeline(
       timeline([clip("Hook", 0, 4000), clip("Kitchen", 4000, 8000, { kind: "image" })]),
       12_000

@@ -1,8 +1,6 @@
-import { getRouteApi } from "@tanstack/react-router"
+import { useMatch } from "@tanstack/react-router"
 
 import { PROJECTS_LAST_PICKED_KEY } from "@/lib/social/panel-keys"
-
-const authenticatedRoute = getRouteApi("/_authenticated")
 
 /**
  * The project the Projects table shows on the right when you come back to it
@@ -13,7 +11,8 @@ const authenticatedRoute = getRouteApi("/_authenticated")
  * leaves the dashboard before that memory is written. Kept in this browser,
  * one per person; a browser that blocks storage simply starts on the first row.
  */
-export function readLastPickedProject(userId: string): string | null {
+export function readLastPickedProject(userId: string | null): string | null {
+  if (!userId) return null
   try {
     return window.localStorage.getItem(storageKey(userId))
   } catch {
@@ -21,7 +20,8 @@ export function readLastPickedProject(userId: string): string | null {
   }
 }
 
-export function rememberPickedProject(userId: string, projectId: string) {
+export function rememberPickedProject(userId: string | null, projectId: string) {
+  if (!userId) return
   try {
     window.localStorage.setItem(storageKey(userId), projectId)
   } catch {
@@ -47,9 +47,13 @@ export function comeBackStep(
   return { ask: showing ? null : (ids[0] ?? null), comingBack: null }
 }
 
-/** The signed-in person, whose pick is kept apart from anyone else's in this browser. */
-export function useSignedInUserId(): string {
-  return authenticatedRoute.useLoaderData().user.id
+/**
+ * The signed-in person, whose pick is kept apart from anyone else's in this
+ * browser. Null on a guest's address, which an admin can open too: it sits
+ * outside the signed-in pages, and nothing is remembered there.
+ */
+export function useSignedInUserId(): string | null {
+  return useMatch({ from: "/_authenticated", shouldThrow: false })?.loaderData?.user.id ?? null
 }
 
 function storageKey(userId: string) {

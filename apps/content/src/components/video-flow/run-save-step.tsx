@@ -1,4 +1,5 @@
 import * as React from "react"
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { isString, keptKey, readKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import { Link } from "@tanstack/react-router"
 import { ClapperboardIcon, FolderInputIcon, Loader2Icon, PackageIcon } from "lucide-react"
@@ -157,7 +158,7 @@ export function SaveStepPanel({
               ) : projects && !projects.length ? (
                 <p className="text-sm text-muted-foreground">
                   Make a project with New project on the{" "}
-                  <Link to="/admin/projects" className="font-medium text-foreground underline underline-offset-4">
+                  <Link to="/admin/projects" className={textLinkClassName}>
                     Projects dashboard
                   </Link>{" "}
                   first, then come back to save.

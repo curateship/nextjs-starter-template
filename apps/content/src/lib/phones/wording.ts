@@ -1,4 +1,5 @@
-import { APP_WORDS, TRACKED_APPS, actionWords, type PhoneConnection, type TrackedApp } from "@/lib/phones/options"
+import type { StatusTone } from "@/components/shared/status-label"
+import { APP_WORDS, PHONE_STATUS_WORDS, TRACKED_APPS, actionWords, type PhoneConnection, type PhoneStatus, type TrackedApp } from "@/lib/phones/options"
 
 /**
  * How a phone reaches the internet, in a few words: its SIM's carrier and
@@ -60,7 +61,7 @@ export function resultWords(action: string, result: Record<string, unknown>): st
     const app = APP_WORDS[String(result.app ?? "") as keyof typeof APP_WORDS] ?? String(result.app ?? "The app")
     return `${app} went from ${String(result.from ?? "")} to ${String(result.to ?? "")}.`
   }
-  if (action === "phone/setup-check") return "Read the phone's setup and the address apps see. Each line is on the Setup tab."
+  if (action === "phone/setup-check") return "Read the phone's setup and the address apps see. Each line is on the Health tab."
   if (action === "phone/outside-address") {
     const seen = (result.phone ?? {}) as { ip?: unknown }
     const home = (result.home ?? {}) as { ip?: unknown }
@@ -119,7 +120,7 @@ export function appVersionWords(phone: { apps: Partial<Record<TrackedApp, string
 /**
  * The one thing about a phone's setup worth a line on its row, most urgent
  * first: the wrong address showing, a wipe owed, a wiped phone not set up
- * again, or a setup check with lines that do not pass. Its Setup tab has the
+ * again, or a setup check with lines that do not pass. Its Health tab has the
  * rest. Empty when there is nothing to say. Racks dashboard rows count the
  * phones this names (part 80).
  */
@@ -141,3 +142,11 @@ export function setupWarning(phone: {
   }
   return ""
 }
+
+const PHONE_STATUS_TONES: Record<PhoneStatus, StatusTone> = { connected: "live", busy: "coming", held: "waiting", offline: "wrong" }
+
+/** How a phone stands, for its pill in the list and the dot on its record. */
+export const phoneStatus = (phone: { status: PhoneStatus }): { label: string; tone: StatusTone } => ({
+  label: PHONE_STATUS_WORDS[phone.status],
+  tone: PHONE_STATUS_TONES[phone.status],
+})

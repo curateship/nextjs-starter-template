@@ -130,7 +130,7 @@ describe("subreddit rules", () => {
     expect(await rulesForSubreddit(userId, "quiet", db)).toMatchObject({ state: "none", rules: [] })
     expect(await rulesForSubreddit(userId, "secret", db)).toMatchObject({
       state: "failed",
-      error: "Reddit says r/secret is private, so its rules cannot be read.",
+      error: "Reddit says r/secret is private, so its rules can't be read.",
     })
     // Only rules that were read reach the AI.
     expect(await promptRules(userId, "SaaS", db)).toEqual([SELF_PROMOTION])
@@ -165,7 +165,7 @@ describe("subreddit rules", () => {
     expect(await rulesForSubreddit(userId, "SaaS", db)).toMatchObject({ reading: true })
   })
 
-  it("fails the job, writing nothing, when the browser cannot answer at all", async () => {
+  it("fails the job, writing nothing, when the browser can't answer at all", async () => {
     readRules.mockRejectedValue(new Error("The browser did not answer reddit/rules within 60 seconds."))
     await expect(readSubredditRules(userId, ["SaaS"], target, db)).rejects.toThrow("did not answer")
     expect(await db.select().from(promoSubredditRules)).toEqual([])

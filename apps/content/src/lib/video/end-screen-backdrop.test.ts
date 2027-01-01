@@ -15,7 +15,7 @@ const words = clip("words", { kind: "text", text: "Hello", fontId: "inter" })
 const backdrop = { video: "Watch next", subscribe: "Subscribe" }
 
 describe("the end screen backdrop", () => {
-  it("covers the last 20 seconds, straight above the highest footage or full picture", () => {
+  it("covers the last 20 seconds, straight above the highest footage or full image", () => {
     const small = clip("small", { kind: "image", scale: 0.3 })
     const tracks = [lane("words", words), lane("small", small), lane("walk", clip("walk")), lane("under", words)]
     expect(backdropPlace(tracks, "16:9", 60_000)).toEqual({ fromMs: 40_000, trackIndex: 2 })

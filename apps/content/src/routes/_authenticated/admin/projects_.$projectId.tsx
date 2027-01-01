@@ -34,6 +34,8 @@ export const Route = createFileRoute("/_authenticated/admin/projects_/$projectId
   loader: async ({ params, location }) => ({
     view: await loadProject(params.projectId).catch((error: unknown) => leaveIfReturnFailed(error, location.href)),
   }),
+  // The browser tab names what is open (Polish/22 Part 61).
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.view.project.name ?? "Project" }] }),
   errorComponent: routeErrorComponent(getProjectErrorMessage),
   component: ProjectRoute,
 })

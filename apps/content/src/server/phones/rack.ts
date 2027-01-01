@@ -125,7 +125,7 @@ export async function updateRack(
   const name = input.name === undefined ? undefined : input.name.trim().slice(0, RACK_NAME_MAX)
   if (name === "") throw new Error("A rack needs a name.")
   if (input.bannerUrl && !(await isOwnedImageUrl(userId, input.bannerUrl, db))) {
-    throw new Error("That picture is not one of your uploaded images.")
+    throw new Error("That image is not one of your uploaded images.")
   }
   const [updated] = await db
     .update(promoRacks)
@@ -520,7 +520,7 @@ function pluggedWords(usb: string, state: string, kind: PhoneKind): string {
         : "Waiting for USB debugging to be allowed on its screen."
       : "",
     state === "too_old" ? `Its iOS is too old for the rack; ${OLDEST_IOS} or newer.` : "",
-    state === "no_driver" ? "WebDriverAgent is not running on the rack, so it cannot be driven." : "",
+    state === "no_driver" ? "WebDriverAgent is not running on the rack, so it can't be driven." : "",
   ]
     .filter(Boolean)
     .join(" ")

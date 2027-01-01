@@ -30,10 +30,11 @@ const GAP_REM = 0.75
 const SPARE_REM = 0.25
 
 /**
- * The grid's equal columns: five across at the most, fewer once a card would
- * be under 13rem, one on a phone. Five cards that filled the row exactly came
- * to a hair more than it at some widths, so the last one jumped to the next
- * row and back while a panel was dragged, and every card flashed (Tyler, 20
- * Dec 2026: "when I resize the middle panel. All the items started flashing").
+ * The narrowest a card gets in the grid's equal columns: five across at the
+ * most, fewer once a card would be under 13rem. Five cards that filled the row
+ * exactly came to a hair more than it at some widths, so the last one jumped
+ * to the next row and back while a panel was dragged, and every card flashed
+ * (Tyler, 20 Dec 2026: "when I resize the middle panel. All the items started
+ * flashing").
  */
-export const CARD_COLUMNS = `repeat(auto-fill, minmax(min(100%, max(13rem, (100% - ${(MOST_ACROSS - 1) * GAP_REM + SPARE_REM}rem) / ${MOST_ACROSS})), 1fr))`
+export const CARD_WIDTH = `max(13rem, (100% - ${(MOST_ACROSS - 1) * GAP_REM + SPARE_REM}rem) / ${MOST_ACROSS})`

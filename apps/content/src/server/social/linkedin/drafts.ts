@@ -385,7 +385,7 @@ export async function linkedinKeywordIdeas(
   db: CustomShellDb = defaultDb
 ): Promise<LinkedinKeywordIdea[]> {
   const product = await projectDescription(userId, input.projectId, db)
-  if (!product.trim()) throw new Refusal("Describe the project first, in its left column, so the AI knows what to look for.")
+  if (!product.trim()) throw new Refusal("Describe the project first, in its ⋮ under General, so the AI knows what to look for.")
   const picked = await pickProvider()
   const prompt = [
     "Suggest where on LinkedIn the people who would want this product talk.",

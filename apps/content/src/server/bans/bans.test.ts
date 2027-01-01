@@ -272,8 +272,8 @@ describe("bans", () => {
     })
   })
 
-  describe("the ban picture (part 10)", () => {
-    it("keeps the step that found the ban after the tidy-up deletes the other step pictures", async () => {
+  describe("the ban image (part 10)", () => {
+    it("keeps the step that found the ban after the tidy-up deletes the other step images", async () => {
       const { A1 } = await plugIn(T0, "A1")
       const accountId = await account(A1, "instagram", "pictured")
       await queuePhoneAction(userId, A1, "instagram/ban_look", db, T0, { args: {} })

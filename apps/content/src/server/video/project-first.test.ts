@@ -174,7 +174,7 @@ describe("the projects list", () => {
 
 describe("duplicating and deleting a project", () => {
 
-  it("deletes the project's first frames and their pictures, but keeps a picture another project still shows", async () => {
+  it("deletes the project's first frames and their images, but keeps an image another project still shows", async () => {
     const actor = await insertActor()
     const project = await newProject("Reel")
     const shared = await insertFrame(project.id, actor, "Shared")
@@ -257,7 +257,7 @@ describe("a video's AI spending", () => {
     expect(spend.total_cents).toBe(328)
     expect(spend.by_tool).toEqual([
       { label: "AI clips", cents: 320 },
-      { label: "Pictures", cents: 8 },
+      { label: "Images", cents: 8 },
     ])
     expect(spend.limit_cents).toBeNull()
     expect(spend.project_total_cents).toBe(332)
@@ -276,7 +276,7 @@ describe("a video's AI spending", () => {
     )
   })
 
-  it("stops first frames before any picture is made when they would pass the limit", async () => {
+  it("stops first frames before any image is made when they would pass the limit", async () => {
     const actor = await insertActor()
     const project = await newProject("Reel")
     await database

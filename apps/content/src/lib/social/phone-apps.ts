@@ -33,7 +33,7 @@ export const THREAD_POSTS = { min: 2, max: 10 } as const
  */
 export const THREAD_TOTAL_MAX = 1_500
 
-/** What Draft caption is asked to write: the post's file kind, words only, or a thread. */
+/** What Write with AI is asked to write: the post's file kind, words only, or a thread. */
 export type CaptionKind = "photo" | "video" | "text" | "thread"
 
 /** The posts of a drafted thread, which the AI writes with a line of three dashes between each. */
@@ -211,10 +211,11 @@ export const POST_STATUS_WORDS: Record<PhoneAppPostStatus, string> = {
   failed: "Failed",
 }
 
-/** A count as people write it: 1,234 or 12.3k. Null is "not read yet". */
+/** A count as people write it: 1,234, 12.3K or 1.2M. Null is one nobody has. */
 export function countWords(value: number | null): string {
-  if (value === null) return "-"
-  if (value >= 10_000) return `${(value / 1_000).toFixed(value >= 100_000 ? 0 : 1).replace(/\.0$/, "")}k`
+  if (value === null) return "None"
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`
+  if (value >= 10_000) return `${(value / 1_000).toFixed(value >= 100_000 ? 0 : 1).replace(/\.0$/, "")}K`
   return value.toLocaleString("en-US")
 }
 

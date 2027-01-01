@@ -3,6 +3,8 @@ import {
   UserRoundIcon,
 } from "lucide-react"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
 import { DayLines } from "@/components/social/day-lines"
@@ -15,7 +17,6 @@ import { Switch } from "@/components/ui/switch"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
 import { getXErrorMessage, loadXReadings, setXAccount, type XReadingView } from "@/lib/api/social/x"
 import { X_PAID_POST_CHARS, X_POST_CHARS } from "@/lib/social/x/options"
-import { postedDateText } from "@/lib/social/wording"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 import { X_REACH_HINT, xReachWords } from "../x/x-words"
@@ -143,7 +144,7 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor={`x-follow-${account.id}`} className="grid gap-0.5 font-normal">
             <span className="text-sm">Follow the people it replies to</span>
-            <span className="text-xs text-muted-foreground">In waking hours, up to the follows a day in Settings → Behaviour.</span>
+            <span className="text-xs text-muted-foreground"><SettingsWords words="In waking hours, up to the follows a day in Settings → Behaviour." /></span>
           </Label>
           <Switch
             id={`x-follow-${account.id}`}
@@ -179,7 +180,7 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
               {xReachWords(account.x.reach)}
             </span>
           </Hint>
-          {account.x.reachAt ? <span className="text-muted-foreground">, looked {postedDateText(new Date(account.x.reachAt)).toLowerCase()}</span> : null}
+          {account.x.reachAt ? <span className="text-muted-foreground">, looked {editedWhen(account.x.reachAt)}</span> : null}
           <span className="text-muted-foreground">. Check now on its row looks again.</span>
         </p>
 

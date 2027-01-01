@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon, MicIcon, SquareIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -152,7 +153,7 @@ export function RecordVoiceoverDialog({
 
   async function startRecording() {
     if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") {
-      showErrorToast("This browser cannot record here. Try Chrome, Safari or Firefox.")
+      showErrorToast("This browser can't record here. Try Chrome, Safari or Firefox.")
       return
     }
     let stream: MediaStream
@@ -309,9 +310,11 @@ export function RecordVoiceoverDialog({
               </CardHeader>
               <CardContent className="grid gap-4 text-sm">
                 <p>
-                  {available && !available.openai
-                    ? "No OpenAI key is saved in Settings → AI, so the recording is kept without captions."
-                    : "Whisper writes down what you said and when, for the captions. It costs under 1 cent a minute."}
+                  {available && !available.openai ? (
+                    <SettingsWords words="No OpenAI key is saved in Settings → AI, so the recording is kept without captions." />
+                  ) : (
+                    "Whisper writes down what you said and when, for the captions. It costs under 1 cent a minute."
+                  )}
                 </p>
               </CardContent>
             </Card>

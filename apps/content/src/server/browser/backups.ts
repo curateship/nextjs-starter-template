@@ -95,7 +95,7 @@ export function openBackup(stored: Buffer): Buffer {
     // A changed key and a damaged file both land here: GCM's tag no longer
     // matches, so there is nothing safe to unpack.
     throw new Refusal(
-      "This backup cannot be opened. It was made with a different server key, or it has been damaged."
+      "This backup can't be opened. It was made with a different server key, or it has been damaged."
     )
   }
 }

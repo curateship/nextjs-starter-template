@@ -29,7 +29,7 @@ const CROP = { x: 0.25, y: 0, width: 0.5, height: 1 }
  * set, cropped, taken off, refused when it is not the person's, and copied
  * with the project or flow.
  */
-describe("project and flow pictures", () => {
+describe("project and flow images", () => {
   let client: PGlite
   let db: TestDatabase
   let userId: string
@@ -45,7 +45,7 @@ describe("project and flow pictures", () => {
     await client.close()
   })
 
-  it("sets a project's picture and crop, lists it everywhere, keeps it among its pictures, and takes it off", async () => {
+  it("sets a project's image and crop, lists it everywhere, keeps it among its images, and takes it off", async () => {
     const projectId = await createProject(userId, "Taskly", db, [])
     await setProjectPicture(userId, projectId, { url: PICTURE, crop: CROP }, db)
 
@@ -61,7 +61,7 @@ describe("project and flow pictures", () => {
     expect(after).toMatchObject({ imageUrl: "", imageCrop: null, coverImages: [PICTURE] })
   })
 
-  it("refuses a picture that is not the person's own, and another person's project", async () => {
+  it("refuses an image that is not the person's own, and another person's project", async () => {
     const projectId = await createProject(userId, "Taskly", db, [])
     await expect(setProjectPicture(userId, projectId, { url: "https://elsewhere.test/a.png", crop: null }, db)).rejects.toThrow(
       PICTURE_NOT_OWNED_MESSAGE
@@ -72,14 +72,14 @@ describe("project and flow pictures", () => {
     expect(row.picture).toEqual({ url: "", crop: null })
   })
 
-  it("shows a project's drawn sky as no picture", async () => {
+  it("shows a project's drawn sky as no image", async () => {
     const projectId = await createProject(userId, "Taskly", db, [])
     await db.update(promoProjects).set({ imageUrl: "sky" }).where(eq(promoProjects.id, projectId))
     const [row] = await listProjectRows(userId, db)
     expect(row.picture).toEqual({ url: "", crop: null })
   })
 
-  it("copies the picture and its crop with Duplicate", async () => {
+  it("copies the image and its crop with Duplicate", async () => {
     const projectId = await createProject(userId, "Taskly", db, [])
     await setProjectPicture(userId, projectId, { url: PICTURE, crop: CROP }, db)
     const copyId = await duplicateProject(userId, projectId, db)
@@ -87,7 +87,7 @@ describe("project and flow pictures", () => {
     expect(copy?.picture).toEqual({ url: PICTURE, crop: CROP })
   })
 
-  it("marks the Overview's drafts in No project, which shows no picture, apart from a project's", async () => {
+  it("marks the Overview's drafts in No project, which shows no image, apart from a project's", async () => {
     const projectId = await createProject(userId, "Taskly", db, [])
     const at = new Date()
     await db.insert(videoProjects).values({ id: projectId, userId, name: "Taskly", createdAt: at, updatedAt: at }).onConflictDoNothing()
@@ -136,7 +136,7 @@ describe("project and flow pictures", () => {
     }
   })
 
-  it("sets a flow's picture and crop, copies it with Duplicate, takes it off, and refuses another's picture", async () => {
+  it("sets a flow's image and crop, copies it with Duplicate, takes it off, and refuses another's image", async () => {
     const flow = await createFlow(userId, { name: "Study video" }, db)
     expect(flow.picture).toEqual({ url: "", crop: null })
 

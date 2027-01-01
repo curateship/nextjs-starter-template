@@ -1,15 +1,14 @@
+import type * as React from "react"
+import { CalendarDaysIcon, ChartNoAxesColumnIcon, EyeIcon, FilmIcon, RadioIcon, SmartphoneIcon, TimerIcon } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
-import { pinRowButton } from "@/components/content-app/pin-button"
-import { PinnedMark } from "@/components/content-app/pinned-mark"
-import { usePinMenu } from "@/components/content-app/use-pin-menu"
-import { dollarsText, NO_CPM_LINE, NO_CPM_LINE_OUTSIDE, postedWords, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
-import { VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
-import { useWatchVideo, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
+import { SettingsWords } from "@/components/content-app/settings-words"
+import { CountCell, dollarsText, Fact, NO_CPM_LINE, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
-import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { DetailNote } from "@/components/dashboard-page/detail-rows"
+import { PropertyRows } from "@/components/shared/property-rows"
 import { SortableTableHeader } from "@/components/shared/sortable-table-header"
+import { NoneCell } from "@/components/shared/table-cells"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
@@ -30,10 +29,8 @@ import {
   type TallyVideo,
   type VideoKind,
   type VideoMoney,
-  type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
 import { monthTicks } from "@/lib/content-app/channel-tracker/month-ticks"
-import { isOutlier, timesText } from "@/lib/content-app/outliers"
 import { useBoxWidth } from "@/lib/content-app/use-box-width"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
 import { formatDateTime } from "@/lib/format/format-time"
@@ -41,7 +38,7 @@ import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { sortRows } from "@/lib/hooks/use-table-sort"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
-import { formatCount, formatDuration } from "@/lib/viral/creators"
+import { formatCount } from "@/lib/viral/creators"
 
 /**
  * A tally's three tabs (`workspace/docs/tools.md`), Videos, Months and Runs,
@@ -64,25 +61,21 @@ export function notReadLine(tally: Pick<TallyView, "runs" | "reading" | "readErr
 }
 
 /**
- * The channel's figures, under its facts in the Channel card on the right while no video is open (Tyler, 28 Dec
- * 2026: "Combine the rest of the cards (except notes) into the channel card"): what it earned and each side's
- * videos. The time dropdown narrows all of it but the pace, which counts the last 90 days. The saved list shows
- * the same figures over every video, with no dropdown or Money menu of the tally's own to point at.
+ * The channel's figures, under its facts in the Details card while no video is open (Tyler, 28 Dec 2026: "Combine
+ * the rest of the cards (except notes) into the channel card"): what it earned and each side's videos. A tally's
+ * time dropdown narrows all of it but the pace, which counts the last 90 days.
  */
 export function ChannelSummary({
   tally,
   videos,
   moneyMap,
   money,
-  onList = false,
 }: {
   tally: TallyView
   /** The videos in the time window. */
   videos: TallyVideo[]
   moneyMap: Map<string, VideoMoney>
   money: TallyMoneySettings
-  /** Shown beside the saved list rather than in the tally itself. */
-  onList?: boolean
 }) {
   const unread = notReadLine(tally)
   if (unread) return <DetailNote>{unread}</DetailNote>
@@ -95,34 +88,35 @@ export function ChannelSummary({
 
   return (
     <>
-      {!videos.length ? (
-        <DetailNote>{onList ? "The channel has no videos." : "The channel posted nothing in this time. Pick a longer one in the time dropdown."}</DetailNote>
-      ) : null}
-      <ChannelGroup title="Earned" value={dollarsText(total)}>
+      {videos.length ? null : (
+        <DetailNote>{tally.videos.length ? "The channel posted nothing in this time. Pick a longer one in the time dropdown." : "The channel has no videos."}</DetailNote>
+      )}
+      <ChannelGroup title="Earned" value={total === null ? "None" : dollarsText(total)}>
         {total === null ? (
-          <DetailNote>{onList ? NO_CPM_LINE_OUTSIDE : NO_CPM_LINE}</DetailNote>
+          <DetailNote>{NO_CPM_LINE}</DetailNote>
         ) : (
-          <DetailRows>
+          <PropertyRows>
             {shown.map((kind) => (
-              <DetailRow
+              <Fact
                 key={kind}
+                icon={KIND_ICONS[kind]}
                 label={VIDEO_KIND_LABELS[kind]}
                 value={<SideMoney videos={totals[kind].videos} dollars={dollars[kind]} monetized={earning[kind]} />}
               />
             ))}
-          </DetailRows>
+          </PropertyRows>
         )}
       </ChannelGroup>
       {shown.map((kind) => {
         const length = usualLength(videos, kind)
         return (
           <ChannelGroup key={kind} title={VIDEO_KIND_LABELS[kind]} value={totals[kind].videos.toLocaleString("en-US")}>
-            <DetailRows>
-              <DetailRow label="Views" value={formatCount(totals[kind].views)} />
-              <DetailRow label="Average views" value={formatCount(averageViews(totals[kind]))} />
-              <DetailRow label="Usually runs" value={length === null ? "-" : lengthWords(length)} />
-              <DetailRow label="Videos a week" value={String(pace[kind])} />
-            </DetailRows>
+            <PropertyRows>
+              <Fact icon={<EyeIcon />} label="Views" value={formatCount(totals[kind].views)} />
+              <Fact icon={<ChartNoAxesColumnIcon />} label="Average views" value={formatCount(averageViews(totals[kind]))} />
+              <Fact icon={<TimerIcon />} label="Usually runs" value={length === null ? null : lengthWords(length)} />
+              <Fact icon={<CalendarDaysIcon />} label="Videos a week" value={String(pace[kind])} />
+            </PropertyRows>
           </ChannelGroup>
         )
       })}
@@ -130,233 +124,30 @@ export function ChannelSummary({
   )
 }
 
-/** One group of the Channel card: its name and its figure in bold over its rows, under a line that reaches the card's edges. */
+const KIND_ICONS: Record<VideoKind, React.ReactNode> = { long: <FilmIcon />, short: <SmartphoneIcon />, stream: <RadioIcon /> }
+
+/**
+ * One group of the Channel card, under a line that reaches the card's edges: its name, its figure on grey right
+ * after it (Tyler, 1 Jan 2027, of Earned: "move the amount here with a bg"), then its rows.
+ */
 function ChannelGroup({ title, value, children }: { title: string; value: string; children: React.ReactNode }) {
   return (
     <section className="-mx-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-t px-4 pt-4">
       {/* In a panel too narrow for both, the figure goes under the name, as a row's does. */}
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm font-semibold">
-        <h3>{title}</h3>
-        <span className="tabular-nums">{value}</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+        <h3 className="text-sm">{title}</h3>
+        <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums">{value}</span>
       </div>
       {children}
     </section>
   )
 }
 
-type VideoColumn = "title" | "views" | "money" | "length" | "posted" | "likes"
-
-/** Each sortable heading's sort, the same as the header's sort dropdown. */
-const COLUMN_ORDER: Record<VideoColumn, VideoOrder> = { title: "title", views: "views", money: "earned", length: "length", posted: "newest", likes: "likes" }
-const ORDER_COLUMN: Partial<Record<VideoOrder, VideoColumn>> = { title: "title", views: "views", earned: "money", length: "length", newest: "posted", likes: "likes" }
-/**
- * The Videos columns that wait for room. Each comes in at the width where it fits beside the ones before it and
- * the pin, so nothing runs past the edge: at 1280 the pin column was pushed 58px past it. `SortedFigure`'s classes
- * are the reverse of these.
- */
-const MONEY_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell")
-const LATE_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell")
-
-/** Videos: every video of one side in the time window, sorted and searched in the header (Parts 9 to 12, 14). */
-export function VideosPane({
-  videos,
-  sample,
-  kind,
-  layout,
-  moneyMap,
-  outliers,
-  openId,
-  searching,
-  notRead,
-  order,
-  onOrder,
-  onOpen,
-  pins,
-  onPin,
-}: {
-  /** Already narrowed to the side, the window and the search, sorted, and the pinned ones first. */
-  videos: TallyVideo[]
-  /** Its videos are made up, so the popup says there is nothing to play. */
-  sample: boolean
-  /** Each video's views against its side's usual (`videoOutlierTimes`). */
-  outliers: Map<string, number>
-  /** No run has read the channel yet. */
-  /** What a tally with no run says in place of its videos. */
-  notRead: string | null
-  kind: VideoKind
-  layout: "grid" | "list"
-  moneyMap: Map<string, VideoMoney>
-  openId: string | undefined
-  searching: boolean
-  order: VideoOrder
-  onOrder: (order: VideoOrder) => void
-  onOpen: (id: string) => void
-  /** The videos pinned to the top of the list. */
-  pins: ReadonlySet<string>
-  onPin: (id: string, pinned: boolean) => void
-}) {
-  const { openMenu, menu } = usePinMenu(pins, onPin)
-  const watch = useWatchVideo(sample)
-  const empty = notRead ?? (searching ? "No titles match that search." : `No ${VIDEO_KIND_LABELS[kind].toLowerCase()} in this time.`)
-  if (layout === "grid") {
-    // One side's videos share one shape, so the cards stretch to fill the middle's whole width (Misc 3:
-    // "Fill the whole width of the middle panel"): wide ones at least 18.2rem, upright Shorts at least 10.4rem,
-    // 30% over the first 14rem and 8rem (Tyler, 29 Nov 2026: "increase the grid item 30% bigger"), about three
-    // and six across a 1,000px middle.
-    const columns = kind === "short" ? "grid-cols-[repeat(auto-fill,minmax(10.4rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(18.2rem,1fr))]"
-    return (
-      <ScrollArea className="min-h-0 flex-1">
-        {videos.length ? (
-          <div className={cn("grid items-start gap-3 p-3 pl-5", columns)}>
-            {videos.map((video) => {
-              const money = videoMoneyText(moneyMap.get(video.id))
-              const outlier = outlierMark(outliers.get(video.id))
-              return (
-                <VideoCard
-                  key={video.id}
-                  video={video}
-                  upright={kind === "short"}
-                  open={video.id === openId}
-                  pinned={pins.has(video.id)}
-                  onOpen={() => onOpen(video.id)}
-                  onWatch={() => watch(video)}
-                  onRightClick={(x, y) => openMenu(video.id, x, y)}
-                >
-                  {/* An outlier's figure as IG Account Tracker's cards mark one, a small chip in green. */}
-                  {outlier ? (
-                    <span className="flex">
-                      <span className="rounded bg-muted px-1 text-[11px] text-emerald-700 tabular-nums dark:text-emerald-400">{outlier}</span>
-                    </span>
-                  ) : null}
-                  {/* Views, then the money in green ("Not monetized" in grey for a video inside YouTube's bar). The pieces
-                      wrap whole, so a Short's narrow card shows both. */}
-                  <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
-                    <span>{formatCount(video.views)} views</span>
-                    {money ? (
-                      <span>
-                        <span aria-hidden>· </span>
-                        <span className={money.monetized ? "text-emerald-600 dark:text-emerald-400" : undefined}>{money.text}</span>
-                      </span>
-                    ) : null}
-                  </span>
-                  {/* When it went up, on a line of its own (Tyler, 29 Nov 2026: "add date and time the video was added
-                      here"): the day and time once read in full, else as much as is known ("Mar 2021", "About 2021"). */}
-                  <span className="text-xs text-muted-foreground">{postedWords(video)}</span>
-                </VideoCard>
-              )
-            })}
-          </div>
-        ) : (
-          <p className="p-4 pl-6 text-sm text-muted-foreground">{empty}</p>
-        )}
-        {menu}
-      </ScrollArea>
-    )
-  }
-  return (
-    <>
-      <CrmTable<VideoColumn>
-        columns={[
-          { key: "title", label: "Video", column: "main", className: "min-w-40" },
-          // The number columns are as wide as their figures (`TIGHT_COLUMN`), so the title takes what is left:
-          // about 40 letters in a 908px middle where it had 22.
-          { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
-          { key: "money", label: "Earned", column: "meta", className: MONEY_COLUMN },
-          { key: "length", label: "Length", column: "meta", className: LATE_COLUMN },
-          { key: "likes", label: "Likes", column: "meta", className: LATE_COLUMN },
-          // Sized to its dates, as the other columns are, so the last one keeps the table's 24px from the edge
-          // (Misc 3: "col content is too close to the edge"; a fixed 176px column let "Jun 20, 2025, 10:50 PM" run past it).
-          { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
-        ]}
-        // Every sort is biggest or newest first, as the header's sort dropdown has them.
-        // Outliers first has no heading of its own, so the column marked is the views it is read against.
-        sort={ORDER_COLUMN[order] ?? "views"}
-        direction="desc"
-        onSort={(column) => onOrder(COLUMN_ORDER[column])}
-        empty={videos.length ? null : empty}
-      >
-        {videos.map((video) => {
-          const money = videoMoneyText(moneyMap.get(video.id))
-          return (
-            <CrmTableRow
-              key={video.id}
-              open={video.id === openId}
-              label={video.title}
-              onOpen={() => onOpen(video.id)}
-              cog={false}
-              buttons={[
-                watchRowButton(video.title, () => watch(video)),
-                pinRowButton(video.title, pins.has(video.id), () => onPin(video.id, !pins.has(video.id))),
-              ]}
-              onRightClick={(x, y) => openMenu(video.id, x, y)}
-            >
-              <MainCell
-                name={video.title}
-                line={outlierMark(outliers.get(video.id)) ?? undefined}
-                lead={<VideoRowPicture url={video.thumbnailUrl} />}
-              >
-                {pins.has(video.id) ? <PinnedMark /> : null}
-                <SortedFigure order={order} video={video} money={money?.text ?? null} />
-              </MainCell>
-              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
-                {formatCount(video.views)}
-              </TableCell>
-              <TableCell column="mutedMeta" className={cn(MONEY_COLUMN, "tabular-nums")}>
-                {money?.text ?? "-"}
-              </TableCell>
-              <TableCell column="mutedMeta" className={cn(LATE_COLUMN, "tabular-nums")}>
-                {formatDuration(video.durationSeconds) || "-"}
-              </TableCell>
-              <TableCell column="mutedMeta" className={cn(LATE_COLUMN, "tabular-nums")}>
-                {formatCount(video.likes)}
-              </TableCell>
-              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")}>
-                {postedWords(video)}
-              </TableCell>
-            </CrmTableRow>
-          )
-        })}
-      </CrmTable>
-      {menu}
-    </>
-  )
-}
-
-/**
- * The figure a row is sorted by, at the right of its title while that column is hidden at this width (Polish/10
- * Part 13), so a sort is never by a number nobody can see. Each class is the reverse of its column's own.
- */
-function SortedFigure({
-  order,
-  video,
-  money,
-}: {
-  order: VideoOrder
-  video: TallyVideo
-  money: string | null
-}) {
-  const [text, hide] =
-    order === "length"
-      ? [formatDuration(video.durationSeconds) || null, "@4xl:hidden"]
-      : order === "likes"
-        ? [`${formatCount(video.likes)} likes`, "@4xl:hidden"]
-        : order === "earned"
-          ? [money, "@2xl:hidden"]
-          : [null, ""]
-  if (!text) return null
-  return <span className={cn("ml-auto shrink-0 text-xs text-muted-foreground tabular-nums", hide)}>{text}</span>
-}
-
-/** "3.2x usual" on an outlier, nothing on any other video. */
-function outlierMark(times: number | undefined): string | null {
-  return isOutlier(times) && times ? timesText(times) : null
-}
-
 /** What the Months chart counts, picked in the header. */
 export const MONTH_MEASURES = ["videos", "views", "money"] as const
 export type MonthMeasure = (typeof MONTH_MEASURES)[number]
 // What a tally earned reads "Earned" everywhere it is shown (Tyler, 29 Nov 2026: "change this to "Earned"");
-// the ⋮'s Money, which holds the CPMs, keeps its name.
+// the channel's Money card, which holds the CPMs, keeps its name.
 export const MONTH_MEASURE_LABELS: Record<MonthMeasure, string> = { videos: "Videos posted", views: "Views", money: "Earned" }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -429,7 +220,7 @@ export function MonthsPane({
         ) : !months.length ? (
           <p className="text-sm text-muted-foreground">The channel posted nothing in this time.</p>
         ) : noMoney ? (
-          <p className="text-sm text-muted-foreground">Type a CPM in the ⋮, under Money, to see what each month earned.</p>
+          <p className="text-sm text-muted-foreground">Type a CPM on the channel, under Money, to see what each month earned.</p>
         ) : (
           <>
             {/* A read without a key knows an older video only as "5 years ago". Those videos are left out of every
@@ -439,9 +230,13 @@ export function MonthsPane({
               <p className="text-xs text-muted-foreground">
                 {unplaced.toLocaleString("en-US")} {unplaced === 1 ? "video is" : "videos are"} not in a month yet: read without a YouTube key, YouTube only says how many
                 years ago {unplaced === 1 ? "it" : "they"} went up.{" "}
-                {exact && exact.stopped
-                  ? "Finding their months stopped; Run again starts it."
-                  : "Content opens a few to find where each month starts, about 240 an hour shared by every channel, so a month says Counting until all its videos are found. A YouTube key in Settings → YouTube finds every month at once."}
+                <SettingsWords
+                  words={
+                    exact && exact.stopped
+                      ? "Finding their months stopped; Run again starts it."
+                      : "Content opens a few to find where each month starts, about 240 an hour shared by every channel, so a month says Counting until all its videos are found. A YouTube key in Settings → YouTube finds every month at once."
+                  }
+                />
               </p>
             ) : null}
             <div ref={chartBox} className="h-[260px] w-full min-w-0">
@@ -488,7 +283,7 @@ export function MonthsPane({
           format={format}
           counting={counting}
           earned={(month) => {
-            if (!hasCpm) return { text: "-", value: -1 }
+            if (!hasCpm) return { text: null, value: -1 }
             if (!monetizedMonths.has(month.month)) return { text: "Not monetized", value: -1 }
             const dollars = Object.values(month.dollars).reduce<number>((sum, value) => sum + (value ?? 0), 0)
             return { text: dollarsText(dollars), value: dollars }
@@ -521,8 +316,8 @@ function MonthTable({
   kinds: VideoKind[]
   valueOf: (month: ReturnType<typeof monthsOf>[number], kind: VideoKind) => number
   format: (value: number) => string
-  /** What the month earned in words (dollars, "Not monetized", or "-" with no CPM) and as a number to sort by. */
-  earned: (month: ReturnType<typeof monthsOf>[number]) => { text: string; value: number }
+  /** What the month earned in words (dollars, "Not monetized", or null with no CPM) and as a number to sort by. */
+  earned: (month: ReturnType<typeof monthsOf>[number]) => { text: string | null; value: number }
   /** Months still being counted: a row each saying "Counting", at the foot of any sort but the month's. */
   counting: readonly string[]
   onPick: (month: string) => void
@@ -609,7 +404,7 @@ function MonthTable({
               {formatCount(shortViews(month))}
             </TableCell>
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
-              {earned(month).text}
+              {earned(month).text ?? <NoneCell />}
             </TableCell>
               </>
             )}
@@ -727,7 +522,7 @@ function RunRow({ run, marked }: { run: TallyRun; marked: boolean }) {
         {formatCount(run.totals.short.views)}
       </TableCell>
       <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @4xl:table-cell")}>
-        {formatCount(run.subscribers)}
+        <CountCell value={run.subscribers} />
       </TableCell>
     </TableRow>
   )

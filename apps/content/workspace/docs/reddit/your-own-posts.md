@@ -105,7 +105,7 @@ Tyler picked this on 18 Nov 2026 (part 6 of
   there before: "New comment on your Reddit post: I built a board". A post's
   first check rings nothing, and the account's own comments never ring.
 - **Comments**, the speech-bubble button on a row (or its right-click), opens
-  the post's comments in a window, the Sent tab's Replies window's shape: who,
+  the post's comments on its right panel, in the shape of a sent comment's replies: who,
   upvotes, the words and a link, then your answer, the one on its way, or a box
   with Answer. The account's own comments are left out.
 - **An answer** goes out from the account that posted, as a `post_answer` job

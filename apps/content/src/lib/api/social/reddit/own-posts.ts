@@ -40,8 +40,8 @@ const REFUSALS = [
   // Post ideas: none of the project's finds asks a question, or the AI tied no idea to one.
   "asks a question yet",
   "no ideas tied to a post",
-  "Pick the picture",
-  "Pick a picture you uploaded",
+  "Pick the image",
+  "Pick an image you uploaded",
   "The link has to be",
   "Write the answer first",
   "already answered",

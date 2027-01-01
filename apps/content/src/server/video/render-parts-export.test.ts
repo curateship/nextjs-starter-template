@@ -177,7 +177,7 @@ const HARD = {
 describe.skipIf(!hasFfmpeg).each([
   ["six plain shots at 30", PLAIN],
   ["dips, slides, loops, speed and a progress bar at 60", HARD],
-])("a picture made in parts: %s", (_name, film) => {
+])("an image made in parts: %s", (_name, film) => {
   let dir = ""
   let onePass = ""
   let inParts = ""
@@ -237,7 +237,7 @@ describe.skipIf(!hasFfmpeg).each([
     expect(frames(inParts).length).toBe(frames(onePass).length)
   })
 
-  it("shows the same picture on every frame, the joins included", () => {
+  it("shows the same image on every frame, the joins included", () => {
     const one = frames(onePass)
     const parts = frames(inParts)
     const worst = Math.max(...one.map((mean, index) => Math.abs(mean - parts[index])))

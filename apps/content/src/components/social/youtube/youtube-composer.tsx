@@ -1,4 +1,5 @@
 import * as React from "react"
+import { CharsOf } from "@/components/content-app/chars-of"
 import { forgetKept, isString, keptKey, readKept, useKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, SendIcon, SparklesIcon, XIcon } from "lucide-react"
 
@@ -438,7 +439,7 @@ export function YoutubeComposer({
         <Label htmlFor="youtube-title">Title</Label>
         <Input id="youtube-title" value={title} onChange={(event) => setTitle(event.target.value)} aria-invalid={title.trim().length > TITLE_MAX ? true : undefined} />
         <p className={cn("text-xs", title.trim().length > TITLE_MAX ? "text-destructive" : "text-muted-foreground")}>
-          {title.trim().length} of {TITLE_MAX} characters
+          <CharsOf used={title.trim().length} max={TITLE_MAX} />
         </p>
       </div>
       <div className="grid gap-2">
@@ -451,7 +452,7 @@ export function YoutubeComposer({
           placeholder="Write it, or tick AI below to have it written"
         />
         <p className={cn("text-xs", description.length > DESCRIPTION_MAX ? "text-destructive" : "text-muted-foreground")}>
-          {description.length.toLocaleString("en-US")} of {DESCRIPTION_MAX.toLocaleString("en-US")} characters
+          <CharsOf used={description.length} max={DESCRIPTION_MAX} />
         </p>
       </div>
       <div className="grid gap-2">
@@ -460,7 +461,7 @@ export function YoutubeComposer({
         </FieldLabel>
         <Input id="youtube-tags" value={tags} onChange={(event) => setTags(event.target.value)} aria-invalid={tagsLength(tagList) > TAGS_MAX ? true : undefined} />
         <p className={cn("text-xs", tagsLength(tagList) > TAGS_MAX ? "text-destructive" : "text-muted-foreground")}>
-          {tagList.length} {tagList.length === 1 ? "tag" : "tags"} · {tagsLength(tagList)} of {TAGS_MAX} characters
+          {tagList.length} {tagList.length === 1 ? "tag" : "tags"} · <CharsOf used={tagsLength(tagList)} max={TAGS_MAX} />
         </p>
       </div>
       {problem ? <p className="text-sm text-destructive">{problem}</p> : null}
@@ -534,7 +535,7 @@ export function YoutubeComposer({
       {/* A Short's Related video (Features/08 Part 4, youtube/youtube-module.md): the long video it was cut from,
           once that is on this channel, or another of its posted videos, or none. */}
       {short && channel?.phone ? (
-        <p className="text-xs text-muted-foreground">A phone upload cannot point a Short to a long video, so this one goes up pointing to none.</p>
+        <p className="text-xs text-muted-foreground">A phone upload can't point a Short to a long video, so this one goes up pointing to none.</p>
       ) : short && channel ? (
         <div className="grid gap-2">
           <FieldLabel
@@ -582,7 +583,7 @@ export function YoutubeComposer({
       {/* A phone channel gets the reason written out, as Points to does, not a tickbox that does nothing
           (Polish/13 Part 26). */}
       {short ? null : channel?.phone ? (
-        <p className="text-xs text-muted-foreground">A phone upload cannot set the end screen, so this video goes up without one.</p>
+        <p className="text-xs text-muted-foreground">A phone upload can't set the end screen, so this video goes up without one.</p>
       ) : (
         <div className="flex items-center gap-2">
           <Checkbox id="youtube-end-screen" checked={endScreen} onCheckedChange={(checked) => setEndScreen(checked === true)} />

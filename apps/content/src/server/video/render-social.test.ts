@@ -161,7 +161,7 @@ describe.skipIf(!hasFfmpeg)("a Subscribe sticker in an export", () => {
     expect(pixel(frameAt(exported, 3.2), bell.x, bell.y).r).toBeGreaterThan(200)
   })
 
-  it("draws a comment's round picture from its bytes", () => {
+  it("draws a comment's round image from its bytes", () => {
     const frame = frameAt(exported, 4)
     let green = 0
     for (let x = 0; x < WIDTH; x++) {

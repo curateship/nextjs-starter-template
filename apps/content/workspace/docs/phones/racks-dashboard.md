@@ -43,7 +43,7 @@ together"). There is no Mix block, nor any count of how alike the phones are
 - **Racks**: every rack with its phones online out of all of them ("1/2"),
   and No rack while a phone has none. A press shows that rack's phones in
   Phones, from any section. Its ⋮ holds **New rack**, and for the rack
-  picked, **its settings** (a window with its name, its description and its
+  picked, **its settings** (its name, its description and its
   "/" notes, each saving itself), **Disconnect** for a connected rack, or
   **Delete** for one that is not. A connected rack can't be deleted; a
   deleted rack's phones move to No rack and keep their history, readings and
@@ -55,8 +55,7 @@ together"). There is no Mix block, nor any count of how alike the phones are
   the list, and pressing it again takes it away; Jobs waiting opens a picked
   rack's Jobs tab.
 
-A rack's **program** is the **Rack program** tab of the left page's ⋮ (after
-General and Widgets): for the rack picked, whether it checks in, the
+A rack's **program** is the **Rack program** row on the Settings tab of the left page's ⋮: for the rack picked, whether it checks in, the
 computer, the program's version, when it paired, the iPhone tool's signature
 date (red once it has passed) and what its last update did; a rack that
 never paired, or was disconnected, shows how to install it, with a code for
@@ -74,7 +73,7 @@ A rack is made by a person first and the program joins it, rather than the
 program making the rack when it pairs (`drizzle/0231_promo_racks_dashboard.sql`).
 
 - **A code belongs to one rack.** It is made in the Rack program block for
-  that rack, or by the New rack window, works once, for 15 minutes, and its card counts the
+  that rack, or by New rack, works once, for 15 minutes, and its card counts the
   minutes it has left, with New code beside it.
 - **Only a rack that is not connected gets a code**: one that never paired, or
   one that was disconnected. A code for a connected rack would let a second
@@ -82,14 +81,14 @@ program making the rack when it pairs (`drizzle/0231_promo_racks_dashboard.sql`)
   server refuses it. To move a rack to another computer, disconnect it first.
 - **Pairing keeps the rack's name and description.** The name the program
   sends is not used. A disconnected rack that pairs again is connected again.
-- **"Paired"** shows in the window or card the moment the program has spent
+- **"Paired"** shows in the form or card the moment the program has spent
   the code: while a code shows, it asks every 3 seconds.
 - **A rack that never paired has no key**, so nothing can sign as it, and it
   never rings the "not checking in" bell.
 
 ### A rack's notes
 
-In the rack's settings window, from the Racks block's ⋮. The shell's editor
+In the rack's settings, from the Racks block's ⋮. The shell's editor
 with "/" blocks copied from Project (Tyler, 5 Nov 2026:
 "Need tiptap editor with blocks ability too"). Typing "/" at the start of a
 line or after a space lists:
@@ -119,7 +118,7 @@ which Promo does not carry. The rules for what notes may hold are in
   in the shell's table: the job, the account, the status, when, and Cancel or
   Try again (Tyler, 6 Nov 2026: "jobs tab should have normal tables").
 - **The toolbar**, in the UI standard's order: "N selected" while phones are
-  ticked, Mass select, the search, Filter, Views and New phone.
+  ticked, the search, Select, Filter, Views and New phone.
 - **Filter** is the shell's popover: Status, Kind, Carrier, Project, Banned
   on, Wiping, Folder, Label and Tag, then Group (by status or by kind), then
   Clear and Save as view. **Views** lists the views saved here, and the one
@@ -129,7 +128,7 @@ which Promo does not carry. The rules for what notes may hold are in
 - **Every filter lives in the address**, as `?status=offline&phoneKind=iphone`, so
   a link opens the same list. A value no phone has stays picked rather than
   being dropped.
-- **Mass select** shows tick boxes; the "N selected" menu holds Hold, Release,
+- **Select** shows tick boxes; the "N selected" menu holds Hold, Release,
   Put on a rack, Move to folder, Set label and Add tag, each one request. Put
   on a rack shows a phone on that rack before it is plugged in; plugging it
   into another rack still moves it there.
@@ -156,13 +155,12 @@ which Promo does not carry. The rules for what notes may hold are in
 
 ## The open phone
 
-- **The frame** is the shell's record frame, as every right panel's: the
-  header is the phone's name and status, Hold or Release, the ⋮ and the
-  collapse button, with no ×; its cards run edge to edge ("the right cards
-  are not flushed to the edge"); and its footer is the typing box, with the
-  keys (Back, Home, Recent apps, Enter, Delete a letter) under it ("The icon
-  controls goes into the footer bottom and the phone chat goes a row above
-  it"). The bigger screen window keeps them in its Control card.
+- **The frame** is the shared record, as every right panel's. The dot after the phone's name
+  is its status, and turns orange for a setup that needs a hand, a phone that is
+  offline, or a ban on it. Its footer is the typing box with the keys (Back, Home, Recent
+  apps, Enter, Delete a letter) under it ("The icon controls goes into the footer bottom
+  and the phone chat goes a row above it"), then **Control**, **Hold** or Release, and
+  the ⋮.
 - **The Phone tab is the live screen** ([the screen](screen-window.md)). The
   tabs' box is the phone itself (Tyler's pick, 12 Nov 2026, of "this gray
   area here should be the same dimesion as the phone"): a phone's rounded
@@ -171,11 +169,11 @@ which Promo does not carry. The rules for what notes may hold are in
   is none, Apple's logo or Android's robot by the phone's kind, with why
   there is no picture under it. The bigger screen window still draws a phone
   in outline with the words on its screen.
-  Under the screen, at the bottom of the phone on white, the phone's own
-  details as rows: Name, Kind, Model, the system version, the serial (UDID
-  on an iPhone) and Notes, each saving itself as in Settings (Tyler, 12 Nov
-  2026: "move these info to the bottom of the phone", then "put the details
-  bg to white").
+- **Under the phone** are three cards since 1 Jan 2027, in place of the ⋮'s Settings tab and
+  the rows at the phone's foot: **Details** (Name, Kind, Model, Shelf slot, USB port, Last
+  seen, Folder, Label, Tags, Notes), **Connection** (how it goes online, its SIM's
+  carrier and number, its proxy) and **Accounts**. Each line that can change saves
+  itself. USB port and Last seen are read by the rack and can't be changed.
 - **Four tabs under the header**, Phone, Health, Jobs and History (Tyler, 12
   Nov 2026: "Add 3 tabs here. first tab Phone, Health, Jobs", then "make the
   tabs as if its part of the phone", with his drawing, then "move history as
@@ -183,42 +181,22 @@ which Promo does not carry. The rules for what notes may hold are in
   rounded box, underlined in a white strip with a line under it, and what
   the tab shows inside the box below. **Phone** is the screen's picture, with
   Sign-in codes under the box while there is one, and the footer's typing
-  and keys. **Health** is its Now, Battery and heat, and Apps groups, each a
-  heading over a light grey box; **Jobs** is the phone's jobs; **History**
+  and keys. **Health** is its Now, Battery and heat, and Apps groups, then the
+  setup check, each a heading over a light grey box; **Jobs** is the phone's jobs; **History**
   is, under **Now**, its state, the accounts on it and any ban ("this belong
-  in history"), then every account it has held and what happened to it.
+  in history"), then the last things asked of it, then every account it has held and what happened to it.
   The tabs are 32px apart, as every underlined tab row is; a panel too
   narrow for all four scrolls the row sideways. Leaving
   Phone closes the screen, as leaving the panel does, so control goes off,
-  and the ⋮'s Control row shows only on Phone. A new phone opens on Phone.
-- **The header's buttons** (Hold or Release, the ⋮, the collapse button) sit
-  one gap apart.
-- **The ⋮** is tabs, as the profile's ⋮ is (Tyler, 12 Nov 2026: "Instead of
-  toggle, put it as tabs instead with settings and control as the first
-  tab"): **Settings**, **Setup** and **Actions**. Settings starts with
-  Control, one row with the switch on its right, while the Phone tab shows
-  (the screen stays on beside the open menu, so control is kept); then the
-  phone's fields; then what can be asked of the phone: Open the bigger
-  screen, **Read the version**, **Health check**, **Check the setup**, Copy
-  link, Use as the self-test phone, **Wipe the phone** and Delete phone in
-  red, with no line before them (`record-menu.md`) ("move these 2 function down here", of Actions' Read
-  the version and Health check, then "move these 2 function as well", of
-  Setup's Check now and Wipe the phone). The answers land in Actions and
-  Setup; Wipe asks first. An iPhone's Check iCloud stays in Setup, beside the
-  answer it reads. Every group in the tabs is a small heading over a light
-  grey rounded box, never a card ("the settings should use this ui", then
-  "not just settings, all toggles").
-- **Settings** is rows (the phone's own details are at the bottom of the
-  phone instead): a typed field (Shelf slot, SIM carrier and number, Tags) opens in a
-  small box from its row and saves when it is left or Enter is pressed; a
-  choice (Connection, Goes out through, Folder, Label) drops its list
-  from the row and saves when picked. USB port and Last seen are read by the
-  rack and can't be changed.
-- **Setup**, **Health**, **Actions**, **Jobs** and **History** are the phone's
-  window's old tabs ([making each phone look like one person's](looking-like-a-real-person.md),
+  and Control shows in the footer only on Phone. A new phone opens on Phone.
+- **The footer's ⋮** has Open the bigger screen, Read the version, Health check, Check the
+  setup, Copy link, Use as the self-test phone, Wipe the phone, which asks first, and
+  Delete. The answers land on Health and History. An iPhone's Check iCloud is in the setup
+  check, beside the answer it reads.
+- **More on each part:** [making each phone look like one person's](looking-like-a-real-person.md),
   [a phone's health](phone-health.md), [a picture of every step](step-pictures.md),
-  [seeing the rack](seeing-the-rack.md)). Step pictures show small and open
-  full size when clicked. The health chart and figures fit the menu.
+  [seeing the rack](seeing-the-rack.md). Step pictures show small and open
+  full size when clicked.
 - **Deleting a phone** opens the one below it. Only the record goes: nothing
   on the phone changes, the accounts on it run on nothing until another place
   is picked, and a phone still plugged in comes back on the next check-in.
@@ -303,14 +281,13 @@ account per phone is a unique index, the same rule as profiles.
 
 ## Where it is
 
-- Phones: `src/components/anti-detect/phones-section.tsx`, drawing
-  `rack-phones-panel.tsx` (the list) and `phone-panel.tsx` (the open phone)
-  from `src/components/phones/`, with `new-phone-dropdown.tsx`,
-  `phone-settings-section.tsx` and the `phone-*-panel.tsx` sections of the
-  phone's ⋮. The list's filters are read by `src/lib/phones/rack-search.ts`
+- Phones: `src/components/anti-detect/phones-section.tsx` (the list), drawing
+  `phone-panel.tsx` (the open phone) from `src/components/phones/`, with
+  `new-phone-dropdown.tsx`, `phone-details.tsx`, `phone-settings.tsx` and the
+  `phone-*-panel.tsx` parts of its tabs. The list's filters are read by `src/lib/phones/rack-search.ts`
   and its rows by `src/lib/phones/rack-rows.ts`; the dashboard's address by
   `src/lib/anti-detect/search.ts`.
-- The rack blocks and their windows: `src/components/anti-detect/rack-blocks.tsx`
+- The rack blocks and their forms: `src/components/anti-detect/rack-blocks.tsx`
   and `rack-settings-dialog.tsx`, with `new-rack-dialog.tsx`,
   `rack-pairing.tsx`, `rack-shelf.tsx`, `rack-log.tsx`, `rack-notes.tsx` and
   the `rack-note-*` files (a rack's "/" notes) in `src/components/phones/`.

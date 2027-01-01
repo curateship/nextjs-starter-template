@@ -1,73 +1,69 @@
 import * as React from "react"
 import {
+  ActivityIcon,
+  AtSignIcon,
+  CalendarDaysIcon,
+  ChartColumnIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CopyPlusIcon,
   DownloadIcon,
-  EyeOffIcon,
   ExternalLinkIcon,
+  EyeIcon,
+  EyeOffIcon,
+  GalleryHorizontalIcon,
+  GaugeIcon,
   HardDriveDownloadIcon,
-  LinkIcon,
   Loader2Icon,
+  MessageSquareIcon,
+  Music2Icon,
   PlayIcon,
-  RotateCwIcon,
-  Trash2Icon,
+  RefreshCwIcon,
+  SearchIcon,
+  TargetIcon,
+  ThumbsUpIcon,
+  TimerIcon,
+  TrendingUpIcon,
   UserRoundSearchIcon,
   UsersIcon,
-  ChartColumnIcon,
-  InfoIcon,
 } from "lucide-react"
 
 import { InstagramEmbed } from "@/components/content-app/instagram-embed"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
-import { EmptyRecord } from "@/components/crm/record-frame"
-import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
-import { SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { CopyToProjectDialog, type CopyTarget } from "@/components/viral/copy-to-project-dialog"
 import { BreakdownPanel } from "@/components/viral/breakdown-panel"
 import { CommentsCard } from "@/components/viral/comments-card"
-import { AnalyseSection } from "@/components/viral/analyse-section"
-import { DeleteSavedVideosDialog } from "@/components/viral/delete-saved-videos-dialog"
+import { CoverImage } from "@/components/viral/cover-image"
+import { deleteSavedVideosAction } from "@/components/viral/delete-saved-videos"
+import { copyToProjectAction, draftFailure, useLinkActions } from "@/components/viral/idea-actions"
 import { OutlierBadge } from "@/components/viral/outlier-badge"
+import { RecordMedia } from "@/components/viral/record-media"
 import { RisingBadge } from "@/components/viral/rising-badge"
-import { RecordMenu, type MenuAction } from "@/components/viral/dashboard/section-parts"
 import { SocialIcon } from "@/components/viral/social-icon"
+import { VideoIdeas } from "@/components/viral/video-ideas"
 import { ViralScoreBlock } from "@/components/viral/viral-score-parts"
-import {
-  getSavedVideoErrorMessage,
-  loadSavedVideoDetail,
-  retryVideo,
-  saveVideos,
-  type SavedVideoDetail,
-} from "@/lib/api/viral/viral-videos"
-import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { getSavedVideoErrorMessage, loadSavedVideoDetail, retryVideo, saveVideos, type SavedVideoDetail } from "@/lib/api/viral/viral-videos"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
-import {
-  creatorPlatformLabels,
-  formatCount,
-  formatDuration,
-  isSavedVideoWorking,
-  savedVideoStatusLabels,
-} from "@/lib/viral/creators"
+import { creatorPlatformLabels, formatCount, formatDuration, isSavedVideoWorking, savedVideoStatusLabels } from "@/lib/viral/creators"
 import { downloadToComputer } from "@/lib/viral/download"
 import type { ViralVideo } from "@/lib/viral/viral"
 import { engagementPer100, viewsPerFollower } from "@/lib/viral/viral-view"
-import { CoverImage } from "@/components/viral/cover-image"
 
 /** How often the panel asks again while a breakdown is moving. */
 const POLL_MS = 3_000
 
 /**
- * The right panel, the open video, drawn as Travel's open activity (Tyler,
- * 4 Nov 2026): the social's mark, the title and the ⋮ of the video's actions
- * in the header; then the player, a strip of figures, the score with a bar
- * per part, the details, Analyse with AI with Save to vault and Send to
- * Video, and the breakdown once the AI has watched it.
+ * The open video of IG Research: the player, its Details, its numbers and
+ * score, what the AI wrote, and the breakdown once the AI has watched it.
+ * Analyse with AI, Save to Vault, Make a draft and Make a carousel are in the
+ * footer, with everything else the video can do in its ⋮.
  *
  * **Picking a find spends nothing.** A reel plays in Instagram's own embed,
  * and a carousel's slides step through here, so neither costs a reading
@@ -134,11 +130,6 @@ function PlayerBody({
 }: PlayerBodyProps) {
   const [saved, setSavedHere] = React.useState<SavedVideoDetail | null>(null)
   const [busy, setBusy] = React.useState<"download" | "analyse" | "retry" | null>(null)
-  const [deleting, setDeleting] = React.useState(false)
-  const cover = useRightCover()
-  const [copying, setCopying] = React.useState<CopyTarget | null>(null)
-  // The sticky footer the Analyse section draws its vault buttons into.
-  const [footer, setFooter] = React.useState<HTMLDivElement | null>(null)
   const [atMs, setAtMs] = React.useState<number | undefined>(undefined)
   const playerRef = React.useRef<HTMLVideoElement>(null)
 
@@ -149,6 +140,11 @@ function PlayerBody({
   })
   const key = video.key
   const lastStatus = React.useRef<string | null>(video.savedStatus)
+  // A deleted copy leaves no status behind, so the next one saved counts as the first.
+  const [deletedCopies, setDeletedCopies] = React.useState(0)
+  React.useEffect(() => {
+    if (deletedCopies) lastStatus.current = null
+  }, [deletedCopies])
   const setSaved = React.useCallback(
     (detail: SavedVideoDetail) => {
       setSavedHere(detail)
@@ -219,14 +215,6 @@ function PlayerBody({
     }
   }
 
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(video.url)
-    } catch {
-      showErrorToast("The link could not be copied. Select it from the address bar of the video instead.")
-    }
-  }
-
   // Another hook of the same video picked while it is open: the player is
   // already loaded, so it moves now. A player still loading starts there by
   // itself (Player's onLoadedMetadata).
@@ -235,7 +223,6 @@ function PlayerBody({
     if (startAtMs === undefined || !player || player.readyState < 1) return
     player.currentTime = startAtMs / 1000
   }, [startAtMs])
-
 
   function seek(ms: number) {
     const player = playerRef.current
@@ -254,175 +241,134 @@ function PlayerBody({
   const perFollower = viewsPerFollower(video)
   const engagement = engagementPer100(video)
 
-  const actions: MenuAction[] = [
-    ...(video.sample
-      ? []
-      : [
-          { label: `Open on ${platform}`, icon: <ExternalLinkIcon className="size-4" />, onSelect: () => window.open(video.url, "_blank", "noopener,noreferrer") },
-          { label: "Copy link", icon: <LinkIcon className="size-4" />, onSelect: () => void copyLink() },
-          {
-            label: "Copy to another project",
-            icon: <CopyPlusIcon className="size-4" />,
-            onSelect: () => setCopying({ kind: "video", url: video.url, title: video.title }),
-          },
-        ]),
+  const links = useLinkActions(video.sample ? null : video.url, platform)
+  const actions: RecordAction[] = [
+    ...links,
+    ...(video.sample ? [] : [copyToProjectAction({ kind: "video", url: video.url, title: video.title }, projectId)]),
     // A carousel has no video to download.
     ...(video.sample || saved || video.kind === "carousel"
       ? []
-      : [{ label: "Download, no AI", icon: <DownloadIcon className="size-4" />, disabled: busy !== null, onSelect: () => void onSave(false) }]),
+      : [{ tick: "save", label: "Download, no AI", short: "Download", icon: DownloadIcon, busy: busy !== null, act: () => void onSave(false) }]),
     // Shown only while Viral keeps a copy (Tyler, 6 Nov 2026: "Both ⋮ menus").
     ...(saved?.playbackUrl
-      ? [{ label: "Download to computer", icon: <HardDriveDownloadIcon className="size-4" />, onSelect: () => downloadToComputer("video", saved.id) }]
+      ? [{ tick: "download", label: "Download to computer", short: "Download", icon: HardDriveDownloadIcon, act: () => downloadToComputer("video", saved.id) }]
       : []),
     ...(saved?.status === "failed"
-      ? [{ label: "Try the download again", icon: <RotateCwIcon className="size-4" />, disabled: busy !== null, onSelect: () => void onTryAgain() }]
+      ? [{ tick: "retry", label: "Try the download again", short: "Try again", icon: RefreshCwIcon, busy: busy !== null, act: () => void onTryAgain() }]
       : []),
-    ...(onSameIdea ? [{ label: "Same idea, other creators", icon: <UsersIcon className="size-4" />, onSelect: () => onSameIdea(video) }] : []),
+    ...(onSameIdea ? [{ tick: "same-idea", label: "Same idea, other creators", short: "Same idea", icon: UsersIcon, act: () => onSameIdea(video) }] : []),
     // The poster's own account, in IG Account Tracker (Part 11 of its task); a made-up sample creator has none.
     ...(onTrackAccount && !video.sample && video.platform === "instagram" && video.channelId
-      ? [{ label: "Track this account", icon: <UserRoundSearchIcon className="size-4" />, onSelect: () => onTrackAccount(video) }]
+      ? [{ tick: "track", label: "Track this account", short: "Track", icon: UserRoundSearchIcon, act: () => onTrackAccount(video) }]
       : []),
     ...(onHideChannel
-      ? [{ label: `Hide ${video.channelName || "this channel"}`, icon: <EyeOffIcon className="size-4" />, onSelect: () => onHideChannel(video) }]
+      ? [{ tick: "hide", label: `Hide ${video.channelName || "this channel"}`, short: "Hide", icon: EyeOffIcon, act: () => onHideChannel(video) }]
       : []),
     ...(saved && onDeleted
-      ? [{ label: "Delete the saved video", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting(true) }]
+      ? [
+          deleteSavedVideosAction([{ savedVideoId: saved.id, title: video.title }], async () => {
+            setSavedHere(null)
+            setDeletedCopies((count) => count + 1)
+            await onDeleted(video)
+          }),
+        ]
       : []),
   ]
+  const figure = (label: string, icon: React.ReactNode, value: string | null) => (
+    <PropertyFact icon={icon} label={label} value={value || "None"} tone={value && value !== "None" ? "plain" : "empty"} />
+  )
+  const count = (value: number | null) => (value === null ? null : formatCount(value))
 
   return (
-    // The left page's cover carries on behind this header (the Admin 3 panel design: "always connect right panel to the left panel bg").
-    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <RightPanelCover />
-      <div>
-        <DashboardCardHeader className={cn("gap-2", cover && "border-b-transparent")}>
-          <span className="ml-1 flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
-            <SocialIcon social={video.platform} />
-          </span>
-          <span className="grid min-w-0 flex-1 leading-tight">
-            <h2 className="font-heading truncate text-[0.891rem] font-medium">{video.title}</h2>
-            <span className="truncate text-xs text-muted-foreground">{video.channelName || platform}</span>
-          </span>
-          <RecordMenu label="Video menu" actions={actions} />
-          <SidePanelCollapseButton side="right" label="Hide the video" />
-        </DashboardCardHeader>
-      </div>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid grid-cols-[minmax(0,1fr)]">
-          <Player
-            video={video}
-            saved={saved}
-            playerRef={playerRef}
-            onTime={setAtMs}
-            startAtMs={startAtMs}
+    <VideoIdeas video={video} saved={saved} onSaved={setSaved} projectId={projectId} projectTopic={projectTopic} onVaultChanged={onVaultChanged}>
+      {(ideas) => {
+        const failure = draftFailure(ideas.vaultItem)
+        return (
+          <RecordFrame
+            avatar={<SocialIcon social={video.platform} />}
+            title={video.title}
+            line={video.channelName || platform}
+            status={
+              failure || saved?.status === "failed"
+                ? { label: failure ? "Draft failed" : "Download failed", dot: STATUS_DOT.wrong }
+                : ideas.vaultItem
+                  ? { label: "In the Vault", dot: STATUS_DOT.live }
+                  : { label: "Not in the Vault", dot: STATUS_DOT.quiet }
+            }
+            hideLabel="Hide the video"
+            body={
+              <>
+                {failure ? <RecordNotice>{failure}</RecordNotice> : null}
+                <RecordMedia>
+                  <Player video={video} saved={saved} playerRef={playerRef} onTime={setAtMs} startAtMs={startAtMs} />
+                </RecordMedia>
+                {/* What is said comes first, right under the video, and a click on a line plays from it (Tyler, 4 Nov
+                    2026: "the what is said card should be under video and clicking on the text takes me to that part of
+                    the video"). */}
+                {saved?.breakdown ? (
+                  <BreakdownPanel only="words" breakdown={saved.breakdown} onSeek={canSeek ? seek : undefined} atMs={atMs} />
+                ) : null}
+                <RecordDetails storageId="viral-video-details">
+                  <PropertyRows>
+                    {figure("By", <AtSignIcon />, video.channelName)}
+                    {video.kind === "carousel"
+                      ? figure("Slides", <GalleryHorizontalIcon />, video.slides.length ? String(video.slides.length) : null)
+                      : figure("Length", <TimerIcon />, formatDuration(video.durationSeconds))}
+                    {video.sound ? figure("Sound", <Music2Icon />, soundWords(video.sound)) : null}
+                    {figure("Fits the topic", <TargetIcon />, video.topicMatch === null ? null : `${video.topicMatch} of 100`)}
+                    {video.keywords.length ? figure("Found by", <SearchIcon />, video.keywords.map((keyword) => `“${keyword}”`).join(", ")) : null}
+                  </PropertyRows>
+                </RecordDetails>
+
+                <PanelCard icon={<ChartColumnIcon />} storageId="viral-video-numbers" title="Numbers">
+                  <PropertyRows>
+                    {figure("Views", <EyeIcon />, count(video.views))}
+                    <PropertyFact icon={<TrendingUpIcon />} label="Since yesterday" value={<RisingBadge growth={video.growth} />} />
+                    {figure("Views a day", <CalendarDaysIcon />, count(video.score.viewsPerDay))}
+                    {figure("Likes", <ThumbsUpIcon />, count(video.likes))}
+                    {figure("Comments", <MessageSquareIcon />, count(video.comments))}
+                    <PropertyFact icon={<GaugeIcon />} label="Outlier" value={<OutlierBadge outlier={video.outlier} />} />
+                    {figure("Engagement", <ActivityIcon />, engagement === null ? null : `${engagement.toFixed(1)} per 100`)}
+                    {figure("Per follower", <UsersIcon />, perFollower === null ? null : `${perFollower >= 10 ? Math.round(perFollower) : perFollower.toFixed(1)}x`)}
+                  </PropertyRows>
+                  <ViralScoreBlock score={video.score} postedAt={video.postedAt} />
+                </PanelCard>
+
+                <CommentsCard video={video} projectId={projectId} />
+
+                {/* The download's progress is a card too (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
+                {working || saved?.status === "failed" ? (
+                  <PanelCard icon={<DownloadIcon />} storageId="viral-video-download" title="Download">
+                    {working ? (
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Loader2Icon className="size-4 animate-spin" />
+                        {savedVideoStatusLabels[saved.status]}…
+                      </p>
+                    ) : (
+                      <ErrorRow message={saved?.error ?? "The video could not be saved."} onRetry={() => void onTryAgain()} />
+                    )}
+                  </PanelCard>
+                ) : null}
+
+                {ideas.cards}
+
+                {saved?.breakdown ? (
+                  <BreakdownPanel only="structure" breakdown={saved.breakdown} onSeek={canSeek ? seek : undefined} atMs={atMs} />
+                ) : null}
+              </>
+            }
+            footer={
+              <RecordFooter
+                kind="content-found-video"
+                defaults={["analyse", "vault", "open-draft", "draft", "carousel"]}
+                label="More for this video"
+                actions={[...ideas.actions, ...actions]}
+              />
+            }
           />
-
-          {/* Everything under the player is a card, like the AI's (Tyler, 4 Nov 2026: "all these should be in cards"). */}
-          {/* No space under the last card either: it sits straight on the footer's line (Tyler, 13 Dec 2026: "fix gap"). */}
-          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] pt-3.75", PANEL_GUTTER, "pb-0")}>
-          {/* What is said comes first, right under the video, and a click on a line plays from it (Tyler, 4 Nov
-              2026: "the what is said card should be under video and clicking on the text takes me to that part of
-              the video"). */}
-          {saved?.breakdown ? (
-            <BreakdownPanel only="words" breakdown={saved.breakdown} onSeek={canSeek ? seek : undefined} atMs={atMs} />
-          ) : null}
-          <PanelCard icon={<ChartColumnIcon />} storageId="viral-video-numbers" title="Numbers">
-          {/* Label and number on one row, like Details: three across did not fit a narrow panel. */}
-          <dl className="grid gap-2 text-sm">
-            <Detail label="Views" value={formatCount(video.views)} />
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">Since yesterday</dt>
-              <dd className="min-w-0 text-right font-medium">
-                <RisingBadge growth={video.growth} />
-              </dd>
-            </div>
-            <Detail label="Likes" value={formatCount(video.likes)} />
-            <Detail label="Comments" value={formatCount(video.comments)} />
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">Outlier</dt>
-              <dd className="min-w-0 text-right font-medium">
-                <OutlierBadge outlier={video.outlier} />
-              </dd>
-            </div>
-            <Detail label="Engagement" value={engagement === null ? "None" : `${engagement.toFixed(1)} per 100`} />
-            <Detail label="Per follower" value={perFollower === null ? "None" : `${perFollower >= 10 ? Math.round(perFollower) : perFollower.toFixed(1)}x`} />
-          </dl>
-
-          <ViralScoreBlock score={video.score} postedAt={video.postedAt} />
-          </PanelCard>
-
-          <PanelCard icon={<InfoIcon />} storageId="viral-video-details" title="Details">
-            <dl className="grid gap-2 text-sm">
-              {video.kind === "carousel" ? (
-                <Detail label="Slides" value={video.slides.length ? String(video.slides.length) : "None"} />
-              ) : (
-                <Detail label="Length" value={formatDuration(video.durationSeconds) || "None"} />
-              )}
-              <Detail label="Views a day" value={formatCount(video.score.viewsPerDay)} />
-              {video.sound ? <Detail label="Sound" value={soundWords(video.sound)} /> : null}
-              <Detail label="Fits the topic" value={video.topicMatch === null ? "None" : `${video.topicMatch} of 100`} />
-              {video.keywords.length ? (
-                <Detail label="Found by" value={video.keywords.map((keyword) => `“${keyword}”`).join(", ")} />
-              ) : null}
-            </dl>
-          </PanelCard>
-
-          <CommentsCard video={video} projectId={projectId} />
-
-          {/* The download's progress is a card too (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
-          {working || saved?.status === "failed" ? (
-            <PanelCard icon={<DownloadIcon />} storageId="viral-video-download" title="Download">
-              {working ? (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2Icon className="size-4 animate-spin" />
-                  {savedVideoStatusLabels[saved.status]}…
-                </p>
-              ) : (
-                <ErrorRow message={saved?.error ?? "The video could not be saved."} onRetry={() => void onTryAgain()} />
-              )}
-            </PanelCard>
-          ) : null}
-
-          <AnalyseSection
-            video={video}
-            saved={saved}
-            onSaved={setSaved}
-            projectId={projectId}
-            projectTopic={projectTopic}
-            onVaultChanged={onVaultChanged}
-            footer={footer}
-          />
-
-          {saved?.breakdown ? (
-            <BreakdownPanel
-              only="structure"
-              breakdown={saved.breakdown}
-              onSeek={canSeek ? seek : undefined}
-              atMs={atMs}
-            />
-          ) : null}
-          </div>
-        </div>
-      </ScrollArea>
-      {/* The sticky footer, as Project's task panel has one: Save to vault and Send to Video, drawn by the
-          Analyse section. */}
-      <div ref={setFooter} className={cn("shrink-0 border-t empty:hidden", PANEL_FOOTER_PADDING)} />
-      <CopyToProjectDialog target={copying} currentProjectId={projectId} onClose={() => setCopying(null)} />
-
-      {onDeleted ? (
-        <DeleteSavedVideosDialog
-          videos={deleting && saved ? [{ savedVideoId: saved.id, title: video.title }] : []}
-          onOpenChange={setDeleting}
-          onDeleted={async (result) => {
-            setDeleting(false)
-            if (!result.deleted.length) return
-            setSavedHere(null)
-            lastStatus.current = null
-            await onDeleted(video)
-          }}
-        />
-      ) : null}
-    </div>
+        )
+      }}
+    </VideoIdeas>
   )
 }
 
@@ -504,16 +450,6 @@ function Player({
   )
 }
 
-/** One cell of the strip under the player: a small label over a bold figure. */
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right font-medium">{value}</dd>
-    </div>
-  )
-}
-
 /** A reel's sound in a few words: "Calm Loop · Lo Fi Co", or the creator's own audio. */
 function soundWords(sound: NonNullable<ViralVideo["sound"]>): string {
   if (sound.original) return `Original audio${sound.artist ? ` · ${sound.artist}` : ""}`
@@ -521,8 +457,8 @@ function soundWords(sound: NonNullable<ViralVideo["sound"]>): string {
 }
 
 /**
- * A carousel's slides, stepped through with the arrows (Part 10), one picture
- * at a time. A picture Instagram no longer serves shows the kind's icon.
+ * A carousel's slides, stepped through with the arrows (Part 10), one image
+ * at a time. An image Instagram no longer serves shows the kind's icon.
  * IG Account Tracker's post panel draws a tracked carousel with it too.
  */
 export function Slides({ slides }: { slides: string[] }) {
@@ -534,15 +470,19 @@ export function Slides({ slides }: { slides: string[] }) {
       <CoverImage src={slides[at]} alt={`Slide ${at + 1} of ${count}`} className="aspect-[4/5] max-h-[60vh] w-full object-contain" fallback={null} />
       {count > 1 ? (
         <div className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-2">
-          <Button type="button" variant="secondary" size="icon-sm" aria-label="Slide before" onClick={() => step(-1)}>
-            <ChevronLeftIcon />
-          </Button>
+          <Hint label="Slide before">
+            <Button type="button" variant="secondary" size="icon-sm" aria-label="Slide before" onClick={() => step(-1)}>
+              <ChevronLeftIcon />
+            </Button>
+          </Hint>
           <span className="rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white tabular-nums">
             {at + 1} / {count}
           </span>
-          <Button type="button" variant="secondary" size="icon-sm" aria-label="Next slide" onClick={() => step(1)}>
-            <ChevronRightIcon />
-          </Button>
+          <Hint label="Next slide">
+            <Button type="button" variant="secondary" size="icon-sm" aria-label="Next slide" onClick={() => step(1)}>
+              <ChevronRightIcon />
+            </Button>
+          </Hint>
         </div>
       ) : null}
     </div>

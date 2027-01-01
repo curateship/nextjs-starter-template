@@ -24,7 +24,7 @@ export const SLIDESHOW_SECONDS = 3
 export const SLIDESHOW_SIZE = { width: 1080, height: 1920 }
 const FRAME_RATE = 30
 
-export const SLIDESHOW_FAILED_MESSAGE = "The slideshow couldn't be made. Try again."
+export const SLIDESHOW_FAILED_MESSAGE = "The slideshow could not be made. Try again."
 
 /** The ffmpeg arguments for slides already on disk, in order. Kept apart so it can be checked without ffmpeg. */
 export function slideshowArgs({

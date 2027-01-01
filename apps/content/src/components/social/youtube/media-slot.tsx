@@ -69,7 +69,7 @@ export function MediaSlot({
           <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
             {pickLabel}
           </Button>
-          <ArchivePickButton projectId={projectId} network="youtube" pictures={!videos} label="From the project" onPick={onArchivePick} />
+          <ArchivePickButton projectId={projectId} network="youtube" images={!videos} label="From the project" onPick={onArchivePick} />
         </div>
       )}
       <MediaPicker

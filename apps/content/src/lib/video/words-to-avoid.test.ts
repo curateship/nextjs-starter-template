@@ -78,7 +78,7 @@ describe("the words to avoid", () => {
     ).toEqual([
       { place: "Name", words: ["December", "2026"] },
       { place: "Subtitles", words: ["on now"] },
-      { place: "Text on the picture", words: ["biggest ever"] },
+      { place: "Text on the video", words: ["biggest ever"] },
     ])
   })
 })

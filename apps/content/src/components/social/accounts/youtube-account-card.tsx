@@ -1,10 +1,10 @@
 import { TvIcon } from "lucide-react"
+import { listTimeText } from "@/lib/content-app/list-time"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
 import { handleWords } from "@/lib/social/networks"
 import { countWords } from "@/lib/social/phone-apps"
-import { postedDateText } from "@/lib/social/wording"
 
 /**
  * A YouTube account's own card, as X and LinkedIn have theirs: whether it is
@@ -21,7 +21,7 @@ export function YoutubeAccountCard({ account }: { account: RedditAccountRow }) {
         <DetailRows>
           <DetailRow label="Signed in" value={signedIn ? handleWords("youtube", account.handle) : "Not yet"} />
           <DetailRow label="Subscribers" value={account.followers === null ? "Not read yet" : countWords(account.followers)} />
-          <DetailRow label="Last upload" value={account.lastPostedAt ? postedDateText(new Date(account.lastPostedAt)) : "None yet"} />
+          <DetailRow label="Last upload" value={account.lastPostedAt ? listTimeText(account.lastPostedAt) : "None yet"} />
         </DetailRows>
         {signedIn ? null : (
           <DetailNote>

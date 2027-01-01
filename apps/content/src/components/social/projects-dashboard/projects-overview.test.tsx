@@ -58,13 +58,13 @@ describe("Runs waiting on you", () => {
       found: [],
       drafts: [],
       runs: [
-        { runId: "r1", name: "Pomodoro study video", projectId: "p1", projectName: "Launch", reason: "ok", stepTitle: "Scene picture", updatedAt: new Date().toISOString() },
+        { runId: "r1", name: "Pomodoro study video", projectId: "p1", projectName: "Launch", reason: "ok", stepTitle: "Scene image", updatedAt: new Date().toISOString() },
         { runId: "r2", name: "Transcript to video", projectId: null, projectName: null, reason: "save", stepTitle: null, updatedAt: new Date().toISOString() },
       ],
     })
     await draw()
     expect(host.textContent).toContain("Runs waiting on you")
-    expect(host.textContent).toContain("Waits for your OK at Scene picture · Launch")
+    expect(host.textContent).toContain("Waits for your OK at Scene image · Launch")
     expect(host.textContent).toContain("Ready to save")
     const rows = [...host.querySelectorAll("button")].filter((button) => button.textContent?.includes("video"))
     act(() => rows[0].click())

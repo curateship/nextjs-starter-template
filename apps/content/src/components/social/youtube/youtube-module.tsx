@@ -1,50 +1,71 @@
 import * as React from "react"
-import { ListHeader } from "@/components/content-app/list-header"
-import { ProjectMenuButton } from "@/components/content-app/project-top"
-import { ArrowLeftIcon, LayoutTemplateIcon, MessageSquareIcon, PlusIcon } from "lucide-react"
+import { BadgeDollarSignIcon, CaptionsIcon, LayoutTemplateIcon, PlayIcon, PlusIcon, SmartphoneIcon } from "lucide-react"
 
-import { usePromoGuest } from "@/components/social/guest/guest-mode"
-import { AppCommentsTable } from "@/components/social/phone-apps/app-tables"
-import { InboxAnswer } from "@/components/social/phone-apps/inbox-answer"
-import { ProjectColumns } from "@/components/social/projects/project-columns"
-import { JobsWindow } from "@/components/social/reddit/jobs-window"
-import { CoveredPanel } from "@/components/content-app/covered-panel"
-import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
-import { DashboardCardHeader, DashboardCardHeaderIcon, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
-import { PanelReopenButton } from "@/components/shared/three-panels"
 import { NetworkTabs } from "@/components/content-app/network-panes"
-import { Button } from "@/components/ui/button"
+import type { ProjectMenuMore } from "@/components/content-app/project-top"
+import { usePromoGuest } from "@/components/social/guest/guest-mode"
+import { NetworkComments } from "@/components/social/network-comments"
+import { type NetworkPost, NetworkPosts } from "@/components/social/network-posts"
+import { NewPostPopover } from "@/components/social/new-post-popover"
+import { ProjectFrame } from "@/components/social/projects/project-frame"
+import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
+import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
+import { JobsDropdown } from "@/components/social/reddit/jobs-window"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
-import { useKeptState } from "@/lib/hooks/use-kept-state"
 import { getProjectErrorMessage, putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
-import { getYoutubeErrorMessage, loadYoutubeModule, type YoutubeModuleView } from "@/lib/api/social/youtube"
-import { useWideScreen } from "@/lib/layout/wide-screen"
+import { callOffYoutubeUploads, getYoutubeErrorMessage, loadYoutubeModule, type YoutubeModuleView, type YoutubePostRow } from "@/lib/api/social/youtube"
+import { useKeptState } from "@/lib/hooks/use-kept-state"
+import { accountNameWords } from "@/lib/social/networks"
+import { lastPostByAccount } from "@/lib/social/promote-accounts"
+import { subtitlesWords } from "@/lib/social/youtube/subtitles"
 import { showErrorToast } from "@/lib/toast/error-toast"
-
-import { channelName } from "@/lib/social/youtube/options"
-import { cn } from "@/lib/utils"
 
 import { YoutubeChannelPicker } from "./youtube-channel-picker"
 import { YoutubeComposer } from "./youtube-composer"
-import { NewPostPopover } from "@/components/social/new-post-popover"
-import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
-import { lastPostByAccount } from "@/lib/social/promote-accounts"
-import { accountNameWords } from "@/lib/social/networks"
-import { YoutubePostsTable } from "./youtube-posts-table"
-import { YoutubeTemplatesWindow } from "./youtube-templates-window"
+import { YoutubeTemplatesDropdown } from "./youtube-templates-window"
 
 /** How often to ask what the queue is doing, while it is doing something. */
 const POLL_MS = 2_000
 
-/** What the module keeps in the address: its tab, an open comment, and the Jobs or Templates window. */
+const VIDEOS = { one: "video", many: "videos" }
+
+/** Another tab's list starts afresh. */
+const NO_LIST = { view: undefined, q: undefined, page: undefined, size: undefined, open: undefined, comment: undefined }
+
+/** What the module keeps in the address: its tab, the list's search and open row, and Jobs or Templates. */
 export type YoutubeSearch = {
   /** "comments" is the Comments tab, the comments under your videos; none is Posts. */
   view?: "comments"
-  comment?: string
+  q?: string
+  page?: number
+  size?: number
+  /** The open video, or the open comment. */
+  open?: string
+  /** What an older link calls the open comment. Only ever cleared. */
+  comment?: undefined
   window?: "jobs" | "templates"
+}
+
+/** An upload as the shared posts list draws it, with what went up beside it and what could not be set. */
+function videoOf(row: YoutubePostRow): NetworkPost {
+  const subtitles = subtitlesWords(row.subtitleTracks)
+  const posted = row.status === "posted"
+  return {
+    ...row,
+    words: row.description,
+    kind: row.isShort ? { label: "Short", icon: SmartphoneIcon } : { label: "Video", icon: PlayIcon },
+    extras: [
+      ...(subtitles ? [{ icon: <CaptionsIcon />, label: "Subtitles", value: subtitles.text }] : []),
+      ...(row.paidPromotion && posted ? [{ icon: <BadgeDollarSignIcon />, label: "Paid promotion", value: "Yes" }] : []),
+    ],
+    troubles: [
+      row.thumbnailNote && `Thumbnail not set: ${row.thumbnailNote}`,
+      subtitles?.trouble && subtitles.detail,
+      row.relatedVideoNote && `Related video not set: ${row.relatedVideoNote}`,
+      row.endScreenNote && `End screen not set: ${row.endScreenNote}`,
+    ].filter((trouble): trouble is string => Boolean(trouble)),
+  }
 }
 
 /**
@@ -54,14 +75,14 @@ export type YoutubeSearch = {
  *
  * The middle column is two tabs: Posts, every video and Short this project
  * uploaded with its numbers, and Comments, what people wrote under them. Its
- * header holds Templates (the project's description templates), Jobs and New
- * post, whose popover is the new upload with the channel it goes up as. The
- * right column is the project's channels, or, with a comment open, that
- * comment and the answer to it.
+ * header has New post, whose popover is the new upload with the channel it
+ * goes up as, and the project's ⋮ has Jobs and the description templates. The
+ * right column is the open video or comment, and the project's channels while
+ * no video is open.
  *
  * YouTube has no commenting: finding other people's videos to comment on
  * was not picked (26 Nov 2026). Every upload and answer is a job a person
- * pressed for, run once in the channel's browser or on its phone.
+ * clicked for, run once in the channel's browser or on its phone.
  */
 export function YoutubeModule({
   projectId,
@@ -81,11 +102,11 @@ export function YoutubeModule({
   search: YoutubeSearch
   onSearch: (patch: YoutubeSearch) => void
 }) {
-  const desktop = useWideScreen()
   // A guest sent from Project looks at the module and answers comments; uploads and templates are the owner's.
   const guest = usePromoGuest()
   const tab = search.view === "comments" ? "comments" : "posts"
-  const openComment = tab === "comments" ? (search.comment ?? null) : null
+  // The comment a bell notice named, which a phone shows on arrival.
+  const [linked] = React.useState(tab === "comments" ? search.open : undefined)
   // Kept for this tab, so coming back to Promote draws the last list at once and reads again behind it.
   const [view, setView] = useKeptState<YoutubeModuleView | null>(`promote-youtube:${projectId}`, null)
   const [error, setError] = React.useState<string | null>(null)
@@ -124,26 +145,29 @@ export function YoutubeModule({
   }, [refresh, working])
 
   const channel = view?.channels.find((row) => row.id === accountId) ?? null
-  const comment = view?.comments.find((row) => row.id === openComment) ?? null
   const jobsWaiting = view ? view.jobs.queued + view.jobs.running : 0
+  const videos = React.useMemo(() => (view?.posts ?? []).map(videoOf), [view?.posts])
   const lastPosts = React.useMemo(() => lastPostByAccount(view?.posts ?? []), [view?.posts])
 
-  const listTabs = { value: tab, onValueChange: (next: string) => onSearch({ view: next === "comments" ? "comments" : undefined, comment: undefined }), choices: [
-      { value: "posts", label: "Posts", count: view ? view.posts.length : undefined },
-      { value: "comments", label: "Comments", count: view ? view.comments.filter((row) => row.status === "open").length : undefined },
-    ] }
-  // The left of the one header (`ListHeader`, which every list here draws, the tables too): the
-  // project's controls, and the network's own list dropdown, which lands after the search icon.
+  // The project's tabs, then the network's own list dropdown, which lands after Filter's place.
   const tabs = (
-    <span className="flex min-w-0 items-center gap-1">
-      <PanelReopenButton side="left" label="Show the Projects page" />
+    <>
       <ProjectHeaderLead />
-      <NetworkTabs tabs={listTabs} />
-    </span>
+      <NetworkTabs
+        tabs={{
+          value: tab,
+          onValueChange: (next) => onSearch({ ...NO_LIST, view: next === "comments" ? "comments" : undefined }),
+          choices: [
+            { value: "posts", label: "Posts", count: view ? view.posts.length : undefined },
+            { value: "comments", label: "Comments", count: view ? view.comments.filter((row) => row.status === "open").length : undefined },
+          ],
+        }}
+      />
+    </>
   )
 
   // Description templates are a tab of the project's ⋮ (Tyler, 27 Nov 2026: "This should be in here"),
-  // each opening the Templates window, as does New template.
+  // each opening the templates' dropdown, as does New template.
   const templateActions = guest
     ? undefined
     : {
@@ -200,7 +224,7 @@ export function YoutubeModule({
           onPosted={async () => {
             setComposing(false)
             setFormKey((count) => count + 1)
-            onSearch({ view: undefined, comment: undefined })
+            onSearch(NO_LIST)
             await refresh()
           }}
         />
@@ -208,115 +232,85 @@ export function YoutubeModule({
     </NewPostPopover>
   )
 
-  // The project's ⋮, last in the one header (`content-app/project-top.tsx`).
-  const menu = <ProjectMenuButton actions={templateActions} jobs={guest ? null : { waiting: jobsWaiting, onOpen: () => onSearch({ window: "jobs" }) }} />
-
-  const reading = error ? <ErrorRow message={error} onRetry={() => void refresh()} /> : <LoadingRow label="Reading this project's YouTube videos" />
-  const middle = !view && tab !== "comments" ? (
-    // Posts draw their own header while read too, so it is drawn once (`reading`).
-    <YoutubePostsTable tabs={tabs} controls={controls} menu={menu} rows={[]} reading={reading} canManage={!guest} onRefresh={refresh} />
-  ) : !view ? (
-    // The one header stays while the list is read, so moving here from another tab never blanks it
-    // (Tyler, 27 Nov 2026: "why does cliucking on promote flashes the page").
-    <>
-      <ListHeader tabs={tabs} primary={controls} end={menu} menuLabel="More for this list" search={null} massSelect={null} />
-      {reading}
-    </>
-  ) : tab === "comments" ? (
-    <AppCommentsTable
-      network="youtube"
-      tabs={tabs}
-      controls={controls}
-      menu={menu}
-      rows={view.comments}
-      selectedId={openComment}
-      onOpen={(id) => onSearch({ comment: id })}
-      onRefresh={refresh}
-      emptyText="No comments yet. A channel on a phone reads them when YouTube's notification says one arrived; a channel in a browser reads them once a day with its numbers."
-    />
-  ) : (
-    <YoutubePostsTable tabs={tabs} controls={controls} menu={menu} rows={view.posts} canManage={!guest} onRefresh={refresh} />
-  )
-
-  const back = desktop ? null : (
-    <Button
-      type="button"
-      size="icon"
-      variant="ghost"
-      aria-label="Back to the list"
-      onClick={() => onSearch({ comment: undefined })}
-    >
-      <ArrowLeftIcon />
-    </Button>
-  )
-
-  const coveredHeader = useCoveredHeaderClass()
-  const right = comment ? (
-    <CoveredPanel>
-      <DashboardCardHeader className={coveredHeader}>
-        {back ?? (
-          <DashboardCardHeaderIcon>
-            <MessageSquareIcon className="size-4" />
-          </DashboardCardHeaderIcon>
-        )}
-        <span className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>
-          {comment.author} under a video by {channelName(comment.account.handle)}
-        </span>
-      </DashboardCardHeader>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="p-4">
-          <InboxAnswer
-            key={comment.id}
-            item={comment}
-            onChanged={async (gone) => {
-              if (gone) onSearch({ comment: undefined })
-              await refresh()
-            }}
-          />
-        </div>
-      </ScrollArea>
-    </CoveredPanel>
-  ) : (
-    <PromoteAccountsPanel
-      network="youtube"
-      accounts={view ? view.channels.map((row) => ({
-        id: row.id,
-        name: accountNameWords("youtube", row.handle),
-        where: row.profileName ?? row.phone?.name ?? null,
-        signedIn: Boolean(row.handle),
-        blockedReason: row.blockedReason,
-        lastPostAt: lastPosts.get(row.id) ?? null,
-      })) : null}
-    />
-  )
+  const projectMenu: ProjectMenuMore = { actions: templateActions, jobs: guest ? null : { waiting: jobsWaiting, onOpen: () => onSearch({ window: "jobs" }) } }
+  const reading = view ? null : error ? <ErrorRow message={error} onRetry={() => void refresh()} /> : <LoadingRow label="Reading this project's YouTube videos" />
+  const shared = { network: "youtube" as const, search, reading, tabs, newPost: controls, projectMenu, refresh }
 
   return (
-    <ProjectColumns
+    <ProjectFrame
+      section={tab}
+      recordLabel={tab === "comments" ? "Show the comment" : "Show the accounts"}
       left={left}
-      middle={middle}
-      right={right}
-      rightOpen={Boolean(comment)}
-      rightId={openComment}
-      onCloseRight={() => onSearch({ comment: undefined })}
-      rightLabel={comment ? "Show the comment and your answer" : "Show the YouTube accounts"}
+      linked={linked}
+      dialogs={
+        <>
+          {dialogs}
+          <JobsDropdown
+            open={search.window === "jobs" && !guest}
+            onClose={() => {
+              onSearch({ window: undefined })
+              void refresh()
+            }}
+          />
+          {view && !guest ? (
+            <YoutubeTemplatesDropdown
+              open={search.window === "templates"}
+              projectId={projectId}
+              templates={view.templates}
+              onClose={() => onSearch({ window: undefined })}
+              onChanged={refresh}
+            />
+          ) : null}
+        </>
+      }
     >
-      {dialogs}
-      <JobsWindow
-        open={search.window === "jobs" && !guest}
-        onClose={() => {
-          onSearch({ window: undefined })
-          void refresh()
-        }}
-      />
-      {view && !guest ? (
-        <YoutubeTemplatesWindow
-          open={search.window === "templates"}
-          projectId={projectId}
-          templates={view.templates}
-          onClose={() => onSearch({ window: undefined })}
-          onChanged={refresh}
-        />
-      ) : null}
-    </ProjectColumns>
+      {(frame) =>
+        tab === "comments" ? (
+          <NetworkComments
+            {...shared}
+            rows={view?.comments ?? []}
+            linked={linked}
+            emptyText="No comments yet. A channel on a phone reads them when YouTube's notification says one arrived; a channel in a browser reads them once a day with its numbers."
+            frame={frame}
+          />
+        ) : (
+          <NetworkPosts
+            {...shared}
+            name="content-youtube-posts"
+            noun={VIDEOS}
+            accountLabel="Channel"
+            posts={videos}
+            onNewPost={guest ? null : () => setComposing(true)}
+            callOff={
+              guest
+                ? null
+                : async (ids) => {
+                    const { completed, skipped } = await callOffYoutubeUploads(ids)
+                    return { done: completed, same: [], kept: skipped.map((id) => ({ id, reason: "the upload has already started" })) }
+                  }
+            }
+            describeError={getYoutubeErrorMessage}
+            accounts={
+              <PromoteAccountsPanel
+                network="youtube"
+                accounts={
+                  view
+                    ? view.channels.map((row) => ({
+                        id: row.id,
+                        name: accountNameWords("youtube", row.handle),
+                        where: row.profileName ?? row.phone?.name ?? null,
+                        signedIn: Boolean(row.handle),
+                        blockedReason: row.blockedReason,
+                        lastPostAt: lastPosts.get(row.id) ?? null,
+                      }))
+                    : null
+                }
+              />
+            }
+            frame={frame}
+          />
+        )
+      }
+    </ProjectFrame>
   )
 }

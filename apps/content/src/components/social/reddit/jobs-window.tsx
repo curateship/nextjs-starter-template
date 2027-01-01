@@ -1,65 +1,42 @@
 import * as React from "react"
 
+import { FormDropdown } from "@/components/shared/clicked-dropdown"
 import { JobsDashboard } from "@/components/social/jobs/jobs-dashboard"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getJobsErrorMessage, loadJobs, type JobList } from "@/lib/api/social/jobs"
 
+/** Wide enough for a job, where it has got to and when. A phone gives it the screen's width. */
+const JOBS_WIDTH = "46rem"
+
 /**
- * The Jobs window, opened by the Jobs button in the Reddit module's middle
- * header. Tyler, 14 Oct 2026: "Jobs can be a button in middle header panel
- * that opens up a modal".
- *
- * It reads the list when it opens, so a window nobody opens costs nothing, and
- * shows a spinner in its frame until the list is in. The list is every job,
- * not this project's alone, because one reader browser searches for every
- * project.
+ * Jobs, from a network's or a project's ⋮ (Tyler, 27 Nov 2026: "Move jobs
+ * button here"). It reads the list when it opens, so one nobody opens costs
+ * nothing. The list is every job, not this project's alone, because one reader
+ * browser searches for every project.
  */
-export function JobsWindow({
+export function JobsDropdown({
   open,
   onClose,
 }: {
   open: boolean
-  /** The window was shut, so the project's queue is worth reading again. */
+  /** It was shut, so the project's queue is worth reading again. */
   onClose: () => void
 }) {
   return (
-    <Dialog
+    <FormDropdown
       open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
+      title="Jobs"
+      tip="Whether the browser program is running, and every search, read, comment and check it is doing or did lately."
+      width={JOBS_WIDTH}
+      onClose={onClose}
     >
-      <DialogContent variant="admin" className="data-[variant=admin]:sm:max-w-6xl">
-        <DialogHeader>
-          <DialogTitle>Jobs</DialogTitle>
-          <DialogDescription>
-            Whether the browser program is running, and every search, read, comment and check it is doing or did
-            lately.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>{open ? <JobsLoaded /> : null}</DialogBody>
-        <DialogFooter>
-          <Button type="button" onClick={onClose}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <JobsLoaded />
+    </FormDropdown>
   )
 }
 
-/** The list, read once as the window opens: still reading, failed, or in. */
+/** The list, read once as the dropdown opens: still reading, failed, or in. */
 function JobsLoaded() {
   const [state, setState] = React.useState<{ list: JobList | null; error: string | null }>({ list: null, error: null })
   const [attempt, setAttempt] = React.useState(0)

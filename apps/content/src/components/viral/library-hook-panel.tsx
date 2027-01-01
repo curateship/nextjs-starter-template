@@ -1,45 +1,34 @@
 import { useNavigate } from "@tanstack/react-router"
+import { AtSignIcon, ClockIcon, EyeIcon, FilmIcon, FolderOpenIcon, GlobeIcon, LinkIcon, PlayIcon, QuoteIcon, ShapesIcon, TrophyIcon } from "lucide-react"
 
-import { CopyLabel } from "@/components/content-app/copy-label"
-import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
-import {
-  CopyIcon,
-  ExternalLinkIcon,
-  FilmIcon,
-  PlayIcon,
-  QuoteIcon,
-  AnchorIcon,
-  InfoIcon,
-  TagIcon,
-} from "lucide-react"
-
-import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PanelCard } from "@/components/shared/panel-card"
-import { Button } from "@/components/ui/button"
+import { PropertyFact, PropertyLong, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { CoverImage } from "@/components/viral/cover-image"
-import { FOOT_BUTTON, FOOT_BUTTONS } from "@/components/viral/send-to-video"
-import { RecordMenu } from "@/components/viral/dashboard/section-parts"
+import { useCarouselAction, useCopyAction, useLinkActions } from "@/components/viral/idea-actions"
 import { HookIdeasCards } from "@/components/viral/library-hook-ideas"
-import { OwnHookMenu } from "@/components/viral/library-own-hook"
+import { NO_TYPE } from "@/components/viral/new-hook"
+import { RecordMedia } from "@/components/viral/record-media"
 import { SocialIcon } from "@/components/viral/social-icon"
-import { TagField } from "@/components/viral/vault-item-panel"
+import { TagsCard } from "@/components/viral/vault-tags"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
-import { saveHookTagsFn, type LibraryHook, type OwnLibraryHook } from "@/lib/api/viral/viral-library"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { saveHookTagsFn, updateOwnHookFn, type LibraryHook, type OwnLibraryHook } from "@/lib/api/viral/viral-library"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { creatorPlatformLabels, formatCount } from "@/lib/viral/creators"
 import { hookTypeLabel, type HookTypeChoice } from "@/lib/viral/hook-types"
+import { cleanHookLink, OWN_HOOK_LINK_MAX, OWN_HOOK_WORDS_MAX } from "@/lib/viral/library"
 import { formatTimecode } from "@/lib/viral/viral-breakdown"
-import { cn } from "@/lib/utils"
 import type { WriterPrice } from "@/lib/viral/writers"
 
 /**
- * One hook on Library → Hooks (`workspace/docs/library.md`): the words with
- * Copy, its type, the person's tags, and Write hooks like this. An analysed
- * video's hook also shows the video and the projects that analysed it, and
- * Open in the project plays it there from the hook's first moment. Your own
- * hook shows its link instead, and its ⋮ edits and deletes it; it has no
- * Open in the project, because there is no video.
+ * One hook on Library → Hooks (`workspace/docs/library.md`): its words and
+ * type, the person's tags, and Write hooks like this. An analysed video's hook
+ * also shows the video and the projects that analysed it, and Open in the
+ * project plays it there from the hook's first moment. Your own hook's words,
+ * link and type are changed in Details, each saving itself; it has no Open in
+ * the project, because there is no video.
  */
 export function LibraryHookPanel({
   hook,
@@ -48,8 +37,8 @@ export function LibraryHookPanel({
   projects,
   writeForId,
   ideasPrice,
+  actions,
   onChanged,
-  onDeleted,
 }: {
   hook: LibraryHook
   /** Every tag this person has used, offered as they type. */
@@ -58,174 +47,161 @@ export function LibraryHookPanel({
   choices: HookTypeChoice[]
   /** The person's own projects, samples left out: the ones hooks can be written for. */
   projects: { id: string; name: string }[]
-  /** The project picked on the left, or the first one. */
+  /** The project a saved view holds, or the first one. */
   writeForId: string | null
   ideasPrice: WriterPrice
+  /** What the list does to a hook too: Delete, for your own. */
+  actions: RecordAction[]
   onChanged: (hook: LibraryHook) => void
-  onDeleted: (hook: OwnLibraryHook) => void
 }) {
   const navigate = useNavigate()
   const typeLabel = hookTypeLabel(hook.typeId, choices)
 
-  const { copied, flash } = useCopiedFlash()
-  async function copy() {
+  async function save(job: () => Promise<LibraryHook>) {
+    dismissErrorToast()
     try {
-      await navigator.clipboard.writeText(hook.text)
-      flash()
-    } catch {
-      showErrorToast("The hook could not be copied. Select the words and copy them instead.")
-    }
-  }
-
-  async function saveTags(next: string[]) {
-    try {
-      onChanged({ ...hook, tags: await saveHookTagsFn(hook, next) })
-      return true
+      onChanged(await job())
     } catch (error) {
       showErrorToast(getViralErrorMessage(error))
-      return false
     }
   }
 
-  function openIn(projectId: string) {
-    if (hook.kind !== "video") return
-    // The research project the reel was found in, in IG Research (`ig-research.md`).
-    void navigate({
-      to: "/admin/projects",
-      search: { tool: "ig-research", research: projectId, open: hook.key, at: hook.hook.startMs > 0 ? hook.hook.startMs : undefined },
-    })
-  }
+  const found = hook.kind === "video" ? hook : null
+  const home = found?.projects[0] ?? null
+  // The research project the reel was found in, in IG Research (`ig-research.md`).
+  const openIn = (one: { id: string; name: string }): RecordAction => ({
+    tick: one === home ? "open-in" : `open-in-${one.id}`,
+    label: `Open in ${one.name}`,
+    short: "Open",
+    icon: PlayIcon,
+    primary: one === home,
+    act: () =>
+      void navigate({
+        to: "/admin/projects",
+        search: { tool: "ig-research", research: one.id, open: found?.key, at: found && found.hook.startMs > 0 ? found.hook.startMs : undefined },
+      }),
+  })
 
-  const home = hook.kind === "video" ? (hook.projects[0] ?? null) : null
-  // The Content project the reel's research is filed under, since a carousel is a project's (`ig-research.md`).
+  const copy = useCopyAction({
+    tick: "copy-words",
+    label: "Copy the hook",
+    words: hook.text,
+    failed: "The hook could not be copied. Select the words and copy them instead.",
+  })
+  const heardAt = useLinkActions(found ? null : (hook as OwnLibraryHook).link, "its page")
+  // The hook as a carousel's cover (Tyler, 27 Nov 2026: "Hook → Make a carousel"), in the Content project the
+  // reel's research is filed under, since a carousel is a project's (`ig-research.md`).
   const carouselProject = home?.contentProjectId ?? writeForId ?? projects[0]?.id ?? null
+  const carousel = useCarouselAction({
+    projectId: carouselProject ?? "",
+    cover: hook.text,
+    words: found ? `${found.title}\n\nThe hook: ${hook.text}` : `The hook: ${hook.text}`,
+  })
 
   return (
     <RecordFrame
-      avatar={hook.kind === "video" ? <SocialIcon social={hook.platform} /> : <QuoteIcon />}
-      title={hook.kind === "video" ? hook.title : "Your hook"}
-      line={
-        hook.kind === "video"
-          ? hook.channelName
-            ? `${creatorPlatformLabels[hook.platform]} · ${hook.channelName}`
-            : creatorPlatformLabels[hook.platform]
-          : (typeLabel ?? "No type yet")
-      }
+      avatar={found ? <SocialIcon social={found.platform} /> : <QuoteIcon />}
+      title={found ? found.title : hook.text}
+      line={found ? null : "Your hook"}
       hideLabel="Hide the hook"
-      // A card's heading wraps, as a tool's does in the editor: "More like this" was cut at 1280.
-      bodyClassName="gap-3.75 [&_[data-panel-card-heading]_.truncate]:whitespace-normal"
-      actions={
-        hook.kind === "video" ? (
-          <RecordMenu
-            label="Hook menu"
-            actions={[
-              { label: "Copy the hook", icon: <CopyIcon className="size-4" />, onSelect: () => void copy() },
-              ...hook.projects.map((project) => ({
-                label: `Open in ${project.name}`,
-                icon: <PlayIcon className="size-4" />,
-                onSelect: () => openIn(project.id),
-              })),
-            ]}
-          />
-        ) : (
-          <OwnHookMenu hook={hook} choices={choices} onCopy={() => void copy()} onChanged={onChanged} onDeleted={onDeleted} />
-        )
-      }
       body={
         <>
-          {hook.kind === "video" ? (
-            <figure className="mx-auto mb-3.75 aspect-[9/16] w-32 overflow-hidden rounded-md bg-muted">
+          {found ? (
+            <RecordMedia>
               <CoverImage
-                src={hook.thumbnailUrl}
-                className="size-full object-cover"
+                src={found.thumbnailUrl}
+                className="mx-auto max-h-[40vh] object-contain"
                 fallback={
-                  <span className="grid size-full place-items-center">
+                  <span className="grid h-24 place-items-center">
                     <FilmIcon className="size-5 text-muted-foreground" />
                   </span>
                 }
               />
-            </figure>
+            </RecordMedia>
           ) : null}
-          <PanelCard icon={<AnchorIcon />} storageId="viral-library-hook" title="Hook" meta={typeLabel ?? "No type yet"}>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">
-              <p className="font-medium">"{hook.text}"</p>
+          <RecordDetails storageId="viral-library-hook">
+            <PropertyRows>
               {hook.kind === "video" ? (
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {formatTimecode(hook.hook.startMs)} to {formatTimecode(hook.hook.endMs)}
-                </p>
-              ) : hook.link ? (
-                <a
-                  href={hook.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground underline"
-                >
-                  <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden />
-                  <span className="truncate">{hook.link}</span>
-                </a>
-              ) : null}
-              <div>
-                <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
-                  <CopyLabel label="Copy" copied={copied} />
-                </Button>
-              </div>
-            </div>
-          </PanelCard>
-          <PanelCard icon={<TagIcon />} storageId="viral-library-hook-tags" title="Tags">
-            <TagField id={`library-hook-tags-${hook.id}`} value={hook.tags} known={tags} onChange={saveTags} inTagsCard />
-          </PanelCard>
+                <>
+                  <PropertyLong icon={<QuoteIcon />} label="Words">
+                    {hook.text}
+                  </PropertyLong>
+                  <PropertyFact icon={<ClockIcon />} label="Said at" value={`${formatTimecode(hook.hook.startMs)} to ${formatTimecode(hook.hook.endMs)}`} />
+                  <PropertyFact icon={<ShapesIcon />} label="Type" value={typeLabel ?? "None"} tone={typeLabel ? "plain" : "empty"} />
+                  <PropertyFact icon={<GlobeIcon />} label="From" value={creatorPlatformLabels[hook.platform]} />
+                  <PropertyFact icon={<AtSignIcon />} label="By" value={hook.channelName || "None"} tone={hook.channelName ? "plain" : "empty"} />
+                  <PropertyFact icon={<EyeIcon />} label="Views" value={hook.views === null ? "None" : formatCount(hook.views)} tone={hook.views === null ? "empty" : "plain"} />
+                  <PropertyFact icon={<TrophyIcon />} label="Winner" value={hook.winner ? "Yes" : "No"} />
+                  <PropertyFact
+                    icon={<FolderOpenIcon />}
+                    label="Analysed in"
+                    value={hook.projects.map((project) => project.name).join(", ") || "None"}
+                    tone={hook.projects.length ? "plain" : "empty"}
+                  />
+                </>
+              ) : (
+                <>
+                  <PropertyTextRow
+                    icon={<QuoteIcon />}
+                    label="Words"
+                    value={hook.text}
+                    multiline
+                    maxLength={OWN_HOOK_WORDS_MAX}
+                    onCommit={(words) => {
+                      if (!words) {
+                        showErrorToast("A hook needs its words. Delete it instead if you don't want it.")
+                        return false
+                      }
+                      void save(() => updateOwnHookFn(hook.id, { words }))
+                    }}
+                  />
+                  <PropertyTextRow
+                    icon={<LinkIcon />}
+                    label="Link"
+                    name="Where you heard it"
+                    value={hook.link ?? ""}
+                    maxLength={OWN_HOOK_LINK_MAX}
+                    inputMode="url"
+                    placeholder="https://"
+                    onCommit={(link) => {
+                      if (link && !cleanHookLink(link)) {
+                        showErrorToast("The link has to start with http:// or https://.")
+                        return false
+                      }
+                      void save(() => updateOwnHookFn(hook.id, { link }))
+                    }}
+                  />
+                  <PropertyMenuRow
+                    icon={<ShapesIcon />}
+                    label="Type"
+                    value={typeLabel ?? "None"}
+                    tone={typeLabel ? "plain" : "empty"}
+                    selected={hook.typeId ?? NO_TYPE}
+                    options={[{ value: NO_TYPE, label: "No type" }, ...choices.map((choice) => ({ value: choice.id, label: choice.label }))]}
+                    onPick={(value) => void save(() => updateOwnHookFn(hook.id, { typeId: value === NO_TYPE ? null : value }))}
+                  />
+                </>
+              )}
+            </PropertyRows>
+          </RecordDetails>
+          <TagsCard
+            id={`library-hook-tags-${hook.id}`}
+            storageId="viral-library-hook-tags"
+            value={hook.tags}
+            known={tags}
+            onSave={(next) => save(async () => ({ ...hook, tags: await saveHookTagsFn(hook, next) }))}
+          />
           <HookIdeasCards hook={hook} projects={projects} writeForId={writeForId} price={ideasPrice} />
-          {hook.kind === "video" ? (
-            <PanelCard icon={<InfoIcon />} storageId="viral-library-hook-details" title="Details">
-              <dl className="grid gap-2 text-sm">
-                <Detail label="Views" value={formatCount(hook.views)} />
-                <Detail label="Winner" value={hook.winner ? "Yes" : "No"} />
-                <Detail label="Analysed in" value={hook.projects.map((project) => project.name).join(", ") || "None"} />
-              </dl>
-            </PanelCard>
-          ) : null}
         </>
       }
       footer={
-        home || carouselProject ? (
-          // Each button shows its whole word, one a line where two do not fit side by side (`FOOT_BUTTONS`).
-          <div className={FOOT_BUTTONS}>
-            {home ? (
-              <Button
-                type="button"
-                aria-label={`Open in ${home.name}`}
-                className={cn(FOOT_BUTTON, "overflow-hidden")}
-                onClick={() => openIn(home.id)}
-              >
-                <PlayIcon />
-                {/* "Open in" always shows, and a long project name cuts short inside the button instead of running
-                    past the panel's edge (Polish/01 Part 13, again in Polish/07 Part 27). */}
-                <span className="shrink-0">Open in </span>
-                <span className="-ml-0.5 min-w-0 truncate">{home.name}</span>
-              </Button>
-            ) : null}
-            {/* The hook as a carousel's cover (Tyler, 27 Nov 2026: "Hook → Make a carousel"): in the project its
-                video belongs to, or for your own hook the project picked on the left, else the first. */}
-            {carouselProject ? (
-              <MakeCarouselButton
-                projectId={carouselProject}
-                cover={hook.text}
-                words={hook.kind === "video" ? `${hook.title}\n\nThe hook: ${hook.text}` : `The hook: ${hook.text}`}
-                className={FOOT_BUTTON}
-              />
-            ) : null}
-          </div>
-        ) : undefined
+        <RecordFooter
+          kind="content-hook"
+          defaults={["open-in", "copy-words", "carousel"]}
+          label="More for this hook"
+          actions={[...(found?.projects.map(openIn) ?? []), copy, ...(carouselProject ? [carousel] : []), ...heardAt, ...actions]}
+        />
       }
     />
-  )
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right font-medium">{value}</dd>
-    </div>
   )
 }

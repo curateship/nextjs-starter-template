@@ -18,7 +18,7 @@ vi.mock("@/lib/api/media/media", () => ({
 import { emojiFileName, emojiPictureScale, keepEmojiPicture } from "@/lib/video/emoji-picture"
 
 /** An emoji sticker as a picture (stickers.md, Features/15 Part 3). */
-describe("an emoji's picture", () => {
+describe("an emoji's image", () => {
   beforeEach(() => {
     library.names = []
     library.uploads = []
@@ -29,7 +29,7 @@ describe("an emoji's picture", () => {
     })
   })
 
-  it("is kept once: the second use is the picture already in the library", async () => {
+  it("is kept once: the second use is the image already in the library", async () => {
     expect(await keepEmojiPicture("🔥")).toEqual({ mediaId: "new", url: "/new.png", name: "emoji-1f525.png" })
     library.names = ["emoji-1f525.png"]
     expect((await keepEmojiPicture("🔥")).mediaId).toBe("id-emoji-1f525.png")

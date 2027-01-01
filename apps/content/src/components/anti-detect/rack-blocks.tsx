@@ -1,13 +1,14 @@
 import * as React from "react"
 import { ServerIcon, SmartphoneIcon } from "lucide-react"
 
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { RackSettingsDialog } from "@/components/anti-detect/rack-settings-dialog"
 import { NewRackDialog } from "@/components/phones/new-rack-dialog"
 import { RackPairing } from "@/components/phones/rack-pairing"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { blockView, useBlockCount, useBlockMenu } from "@/components/shared/notes/block-card"
 import { blockNode, type AppBlock } from "@/components/shared/notes/note-block-nodes"
 import { SideRows } from "@/components/shared/notes/side-rows"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ANTI_DETECT_PHONE_COUNTS_NODE, ANTI_DETECT_RACKS_NODE } from "@/lib/anti-detect/page"
 import { NO_GROUP } from "@/lib/anti-detect/search"
 import {
@@ -18,7 +19,7 @@ import {
   type PhonesPage,
   type RackView,
 } from "@/lib/api/phones/phones"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
+import { formatDateTime } from "@/lib/format/format-time"
 import { PHONE_STATUS_WORDS, type PhoneStatus } from "@/lib/phones/options"
 import { STATUS_DOT } from "@/lib/phones/status-dot"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -239,7 +240,7 @@ export function RackProgramPanel({ blocks }: { blocks: RackBlocks }) {
         <p className="text-sm text-muted-foreground">
           {rack.state === "unpaired"
             ? "Waiting for the rack program. Install it on the computer this rack's phones plug into."
-            : `Disconnected ${rack.disconnectedAt ? formatTimeAgo(rack.disconnectedAt).toLowerCase() : ""}. Its key no longer works; install it again with a new code to bring it back.`}
+            : `Disconnected ${rack.disconnectedAt ? editedWhen(rack.disconnectedAt) : ""}. Its key no longer works; install it again with a new code to bring it back.`}
         </p>
         <RackPairing rackId={rack.id} onPaired={() => void blocks.onChanged()} />
       </div>
@@ -249,7 +250,7 @@ export function RackProgramPanel({ blocks }: { blocks: RackBlocks }) {
   return (
     <div className="grid gap-2 p-3 text-sm">
       <Fact label="Checking in" tone={rack.live ? undefined : "text-destructive"}>
-        {rack.live ? "Yes" : rack.seenAt ? `No, last seen ${formatTimeAgo(rack.seenAt).toLowerCase()}` : "Not yet"}
+        {rack.live ? "Yes" : rack.seenAt ? `No, last seen ${editedWhen(rack.seenAt)}` : "Not yet"}
       </Fact>
       <Fact label="Computer">{rack.platform || "Not reported yet"}</Fact>
       <Fact label="Program version">
@@ -371,7 +372,7 @@ export function useRackWindows({
       {settingsRack ? (
         <RackSettingsDialog key={settingsRack.id} rack={settingsRack} onClose={() => setSettingsFor(null)} onChanged={onChanged} />
       ) : null}
-      <ConfirmDialog
+      <QuestionDropdown
         open={disconnecting !== null}
         onOpenChange={(open) => (open ? null : setDisconnecting(null))}
         title={`Disconnect ${nameOf(disconnecting)}?`}
@@ -382,7 +383,7 @@ export function useRackWindows({
           if (disconnecting) void work(() => disconnectPhoneRack(disconnecting), () => setDisconnecting(null))
         }}
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={deleting !== null}
         onOpenChange={(open) => (open ? null : setDeleting(null))}
         title={`Delete ${nameOf(deleting)}?`}

@@ -81,8 +81,8 @@ beforeEach(async () => {
   state.reply = await picture(160, 90, { r: 120, g: 120, b: 120 })
 })
 
-describe("taking a reflection off a picture clip", () => {
-  it("sends the picture in its own shape and keeps the clean one on the shelf", async () => {
+describe("taking a reflection off an image clip", () => {
+  it("sends the image in its own shape and keeps the clean one on the shelf", async () => {
     const made = await cleanUpOwnedPicture({ userId: "u", videoId: "v1", mediaId: "own", kind: "reflection", model: "gemini-3.1-flash-image" })
     expect(state.generated[0].aspectRatio).toBe("16:9")
     expect(state.generated[0].prompt).toContain("reflections on the glass")
@@ -100,7 +100,7 @@ describe("taking a reflection off a picture clip", () => {
     ).rejects.toThrow(PICTURE_EDIT_WORDS_MESSAGE)
   })
 
-  it("refuses a picture that is not in the caller's library", async () => {
+  it("refuses an image that is not in the caller's library", async () => {
     state.media.clear()
     await expect(
       cleanUpOwnedPicture({ userId: "u", videoId: "v1", mediaId: "own", kind: "reflection", model: "gemini-3.1-flash-image" })

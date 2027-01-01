@@ -20,7 +20,7 @@ export function TemplateGallery({ open, onOpenChange }: { open: boolean; onOpenC
       <DialogContent variant="admin" className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>From a template</DialogTitle>
-          <DialogDescription>Pick one to start a thumbnail from it. Its picture spots fill with the play bar&apos;s frame.</DialogDescription>
+          <DialogDescription>Pick one to start a thumbnail from it. Its image spots fill with the play bar&apos;s frame.</DialogDescription>
         </DialogHeader>
         <DialogBody>
           {shapes.map((shape) => {

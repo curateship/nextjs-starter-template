@@ -1,14 +1,42 @@
 import * as React from "react"
-import { AlertTriangleIcon, ClockIcon, ExternalLinkIcon, LinkIcon, Loader2Icon, MessageCircleReplyIcon, MessageSquareIcon, RefreshCwIcon, Repeat2Icon, ShieldCheckIcon, SparklesIcon, ThumbsUpIcon, Undo2Icon, XIcon } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
+import {
+  AlertTriangleIcon,
+  CalendarIcon,
+  ClockIcon,
+  FolderIcon,
+  LinkIcon,
+  Loader2Icon,
+  MessageCircleReplyIcon,
+  RefreshCwIcon,
+  Repeat2Icon,
+  SearchIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  ThumbsUpIcon,
+  Undo2Icon,
+  UserIcon,
+  UsersIcon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
+import { CharsOf } from "@/components/content-app/chars-of"
+import { editedWhen } from "@/lib/content-app/edited-when"
+import { PROPERTY_LINK, PropertyDate, PropertyFact } from "@/components/shared/property-rows"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { type PostPanelProps, sentStatus } from "@/components/social/commenting/commenting-types"
+import { PostChips } from "@/components/social/commenting/post-chips"
 import { Hint } from "@/components/social/hint"
+import { POST_STATUS, PostRecord } from "@/components/social/post-record"
 import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { getProjectErrorMessage, putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
 import { isString, keptKey, textFieldsOrNull, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   checkLinkedinWords,
@@ -20,28 +48,20 @@ import {
   sendLinkedinComment,
   takeBackLinkedinComment,
   type LinkedinFindDetail,
+  type LinkedinModuleView,
   type LinkedinRulesVerdict,
 } from "@/lib/api/social/linkedin"
-import {
-  LINKEDIN_COMMENT_CHARS,
-  LINKEDIN_DRAFTS_PER_PRESS,
-  LINKEDIN_REWRITE_WORDS,
-  LINKEDIN_REWRITES,
-  LINKEDIN_TIDY_AFTER_HOURS,
-} from "@/lib/social/linkedin/options"
+import { LINKEDIN_COMMENT_CHARS, LINKEDIN_DRAFTS_PER_PRESS, LINKEDIN_REWRITE_WORDS, LINKEDIN_REWRITES, LINKEDIN_TIDY_AFTER_HOURS } from "@/lib/social/linkedin/options"
 import { linkedinPaceLine, linkedinPaceWarning, linkedinPostingRefusal, linkedinWaitingText } from "@/lib/social/linkedin/wording"
 import { WORKDAY_WORDS } from "@/lib/social/linkedin/workday"
 import { holdsLink } from "@/lib/social/x/options"
 import { shortCount } from "@/lib/social/x/wording"
-import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-import { XPanelFrame } from "../x/x-panel-frame"
-import { countWord, upWords } from "../x/x-words"
-import type { LinkedinAccount } from "./linkedin-account-picker"
-import { LinkedinFindChips } from "./linkedin-finds"
-import { linkedinAccountName, linkedinFollowersText, writerWords } from "./linkedin-words"
+import { countWord } from "../x/x-words"
+import { LinkedinAccountPicker } from "./linkedin-account-picker"
+import { linkedinAccountName, linkedinFollowersText, linkedinPostTitle, writerWords } from "./linkedin-words"
 
 type Under = { id: string; name: string; text: string }
 const isUnder = textFieldsOrNull(["id", "name", "text"])
@@ -58,30 +78,24 @@ const isUnder = textFieldsOrNull(["id", "name", "text"])
  */
 export function LinkedinFindPanel({
   projectId,
-  find,
+  view,
+  openId,
+  row,
+  post: find,
   loading,
-  account,
-  asPageId,
-  accountPicker,
-  onBack,
-  onSkip,
-  onRepost,
+  projectName,
+  speaker,
+  onSpeaker,
+  actions,
   onChanged,
-}: {
-  projectId: string
-  find: LinkedinFindDetail | null
-  loading: boolean
-  account: LinkedinAccount | null
-  /** The company page picked to speak as, or "" for the person (part 38). */
-  asPageId: string
-  /** The Comment as dropdown, drawn on its own row above the box. */
-  accountPicker: React.ReactNode
-  onBack?: () => void
-  onSkip: (findId: string) => Promise<void>
-  /** Opens a repost draft on the Posts tab (part 33). */
-  onRepost: (postRowId: string) => void
-  onChanged: () => Promise<void>
-}) {
+  onAccounts,
+  onRetry,
+}: PostPanelProps<LinkedinModuleView, LinkedinFindDetail>) {
+  const navigate = useNavigate()
+  const account = view?.accounts.find((each) => each.id === speaker?.accountId) ?? null
+  // A page the account no longer runs, or a throwaway's, is never kept picked.
+  const page = account?.important ? (account.pages.find((item) => item.pageId === speaker?.pageId) ?? null) : null
+  const asPageId = page?.pageId ?? ""
   // A half-typed comment is kept per post, with the comment it answers, until it is sent or the post is skipped
   // (coming-back.md).
   const owner = useKeptOwner()
@@ -93,7 +107,7 @@ export function LinkedinFindPanel({
   )
   const [fromDraft, setFromDraft] = React.useState<string | null>(null)
   const [helpOnly, setHelpOnly] = React.useState(false)
-  const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "skip" | "read" | "rewrite" | "repost">(null)
+  const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "read" | "rewrite" | "repost">(null)
   const [verdict, setVerdict] = React.useState<{ text: string; result: LinkedinRulesVerdict } | null>(null)
   const [undo, setUndo] = React.useState<{ commentRowId: string; text: string; until: number } | null>(null)
   const [similar, setSimilar] = React.useState("")
@@ -110,23 +124,16 @@ export function LinkedinFindPanel({
     return () => clearInterval(timer)
   }, [undo])
 
-  if (loading && !find) {
-    return (
-      <XPanelFrame title="Post" icon={<MessageSquareIcon />} onBack={onBack}>
-        <LoadingRow label="Reading the post" />
-      </XPanelFrame>
-    )
-  }
+  const title = row?.title ?? (find ? linkedinPostTitle(find) : "Post")
   if (!find) {
     return (
-      <XPanelFrame title="Post" icon={<MessageSquareIcon />} onBack={onBack}>
-        <p className="p-4 text-sm text-muted-foreground">Pick a post from the list and it opens here, with its top comments and the comment you would send.</p>
-      </XPanelFrame>
+      <PostRecord network="linkedin" openId={openId} title={title} status={row ? POST_STATUS[row.status === "shortlisted" ? "new" : row.status] : null} details={null} loading={loading ? "Reading the post" : null} box={null} actions={actions}>
+        <ErrorRow message="The post could not be read." onRetry={onRetry} />
+      </PostRecord>
     )
   }
 
   const post = find
-  const page = account?.pages.find((item) => item.pageId === asPageId) ?? null
   const refusal = account ? linkedinPostingRefusal(account.posting, new Date(), account.posting.timeZone) : null
   const paceWarning = account ? linkedinPaceWarning(account.posting) : null
   const held = account?.held.find((item) => post.sentHere.some((row) => row.id === item.commentRowId)) ?? null
@@ -190,12 +197,6 @@ export function LinkedinFindPanel({
     })
   }
 
-  async function skip() {
-    await onSkip(post.id)
-    forgetText()
-    forgetUnder()
-  }
-
   function repost() {
     void run("repost", async () => {
       const saved = await saveLinkedinPostDraft({
@@ -215,122 +216,50 @@ export function LinkedinFindPanel({
         source: "",
         scheduledFor: null,
       })
-      onRepost(saved.postRowId)
+      await navigate({ to: "/admin/projects/$projectId", params: { projectId }, search: { network: "linkedin", tab: "posts", open: saved.postRowId } })
     })
   }
 
-  const header = (
-    <>
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{post.author.name || "A LinkedIn post"}</span>
-      {post.status !== "commented" ? (
-        <Button type="button" variant="outline" disabled={busy === "skip"} onClick={() => void run("skip", skip)}>
-          {busy === "skip" ? <Loader2Icon className="animate-spin" /> : null}
-          Skip
-        </Button>
-      ) : null}
-      <Hint label="Repost with your thoughts on top">
-        <Button type="button" size="icon" variant="ghost" aria-label="Repost with your thoughts on top" disabled={busy === "repost"} onClick={repost}>
-          {busy === "repost" ? <Loader2Icon className="animate-spin" /> : <Repeat2Icon />}
-        </Button>
-      </Hint>
-      <Hint label="Open this post on LinkedIn">
-        <Button type="button" size="icon" variant="ghost" asChild>
-          <a href={post.url} target="_blank" rel="noreferrer" aria-label="Open this post on LinkedIn">
-            <ExternalLinkIcon />
-          </a>
-        </Button>
-      </Hint>
-    </>
-  )
+  const followers = linkedinFollowersText(post.author.followers)
+  const offered: RecordAction[] = [
+    ...actions.filter((action) => !action.destructive),
+    { tick: "repost", label: "Repost with your thoughts on top", short: "Repost", icon: Repeat2Icon, busy: busy === "repost", act: repost },
+    ...actions.filter((action) => action.destructive),
+  ]
 
   return (
-    <XPanelFrame header={header} onBack={onBack}>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-4 p-4">
-          <div className="grid gap-2">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <LinkedinFindChips find={post} />
-              <span>{writerWords(post)}</span>
-              {linkedinFollowersText(post.author.followers) ? <span>{linkedinFollowersText(post.author.followers)}</span> : null}
-              {post.postedAt ? <span>{postedDateText(new Date(post.postedAt))}</span> : null}
-            </p>
-            {post.text ? (
-              <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{post.text}</p>
-            ) : (
-              <p className="text-sm text-muted-foreground">LinkedIn gave none of this post&apos;s words.</p>
-            )}
-            {post.link ? (
-              <a href={post.link} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
-                <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{post.link}</span>
-              </a>
-            ) : null}
-            <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
-              <span>
-                {shortCount(post.reactions)} {countWord(post.reactions, "reaction", "reactions")}
-              </span>
-              <span>
-                {shortCount(post.comments)} {countWord(post.comments, "comment", "comments")}
-              </span>
-              <span>
-                {shortCount(post.reposts)} {countWord(post.reposts, "repost", "reposts")}
-              </span>
-              {post.old ? <span>Older than {LINKEDIN_TIDY_AFTER_HOURS / 24} days</span> : null}
-            </p>
-            {post.keywords.length ? <p className="text-xs text-muted-foreground">Found by {post.keywords.join(", ")}</p> : null}
-            {!post.canComment ? (
-              <p className="text-xs text-destructive">The writer turned comments off or limited them to connections, so it can&apos;t be answered.</p>
-            ) : null}
-          </div>
-
-          <TopComments
-            find={post}
-            reading={post.reading || busy === "read"}
-            under={under?.id ?? null}
-            onRead={() =>
-              void run("read", async () => {
-                await readLinkedinPostNow(post.id)
-                await onChanged()
-              })
-            }
-            onAnswer={(comment) => setUnder(comment)}
-          />
-
-          {post.past.length ? (
-            <div className="grid gap-2 border-t pt-4">
-              <p className="text-xs font-medium text-muted-foreground">
-                What {account ? linkedinAccountName(account.handle) : "your accounts"} said before on posts like this
-              </p>
-              {post.past.map((past) => (
-                <div key={past.id} className="grid gap-1 rounded-lg bg-muted/50 p-3">
-                  <p className="truncate text-xs text-muted-foreground">
-                    On &quot;{past.targetText}&quot;{past.reactions !== null ? ` · ${past.reactions} ${countWord(past.reactions, "reaction", "reactions")}` : ""}
-                  </p>
-                  <p className="text-sm whitespace-pre-wrap break-words">{past.text}</p>
-                </div>
-              ))}
-            </div>
+    <PostRecord
+      network="linkedin"
+      openId={openId}
+      title={title}
+      status={POST_STATUS[post.status === "shortlisted" ? "new" : post.status]}
+      notice={post.canComment ? undefined : <RecordNotice>The writer turned comments off or limited them to connections, so it can&apos;t be answered.</RecordNotice>}
+      loading={null}
+      actions={offered}
+      details={
+        <>
+          {projectName ? <PropertyFact icon={<FolderIcon />} label="Project" value={projectName} /> : null}
+          <PropertyFact icon={<UserIcon />} label="By" value={writerWords(post)} tip={[writerWords(post), followers].filter(Boolean).join(" · ")} />
+          <PropertyFact icon={<UsersIcon />} label="Followers" value={post.author.followers === null ? "Not read yet" : shortCount(post.author.followers)} tone={post.author.followers === null ? "empty" : "plain"} />
+          <PropertyFact icon={<CalendarIcon />} label="Posted" value={post.postedAt ? <PropertyDate value={post.postedAt} time /> : "Unknown"} tone={post.postedAt ? "plain" : "empty"} tip={post.old ? `Older than ${LINKEDIN_TIDY_AFTER_HOURS / 24} days` : undefined} />
+          <PropertyFact icon={<ThumbsUpIcon />} label="Reactions" value={shortCount(post.reactions)} />
+          <PropertyFact icon={<MessageCircleReplyIcon />} label="Comments" value={shortCount(post.comments)} />
+          <PropertyFact icon={<Repeat2Icon />} label="Reposts" value={shortCount(post.reposts)} />
+          {post.link ? (
+            <PropertyFact
+              icon={<LinkIcon />}
+              label="Link"
+              value={
+                <a href={post.link} target="_blank" rel="noreferrer" className={PROPERTY_LINK}>
+                  {post.link}
+                </a>
+              }
+            />
           ) : null}
-
-          {post.sentHere.length ? (
-            <div className="grid gap-2 border-t pt-4">
-              <p className="text-xs font-medium text-muted-foreground">Sent on this post</p>
-              {post.sentHere.map((row) => (
-                <div key={row.id} className="grid gap-1 rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">
-                    {row.account ? linkedinAccountName(row.account.handle) : "An account"} · {row.kind === "reply" ? `Reply to ${row.targetName || "a comment"}` : "Comment"} ·{" "}
-                    {upWords(row)}
-                  </p>
-                  <p className="text-sm whitespace-pre-wrap break-words">{row.text}</p>
-                  {row.status === "failed" ? <p className="text-xs text-destructive">{row.lastError}</p> : null}
-                  {row.similarTo ? <p className="text-xs text-amber-700 dark:text-amber-400">{row.similarTo}</p> : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </ScrollArea>
-
+          {post.keywords.length ? <PropertyFact icon={<SearchIcon />} label="Found by" value={post.keywords.join(", ")} tip={post.keywords.join(", ")} /> : null}
+        </>
+      }
+      box={
       <div className="grid grid-cols-1 gap-3 border-t p-4">
         {drafts.length ? (
           <div className="grid grid-cols-2 gap-2">
@@ -487,7 +416,30 @@ export function LinkedinFindPanel({
           <Hint label={account ? linkedinPaceLine(account.posting) : null}>
             <span className="justify-self-start text-xs text-muted-foreground">Comment as</span>
           </Hint>
-          {accountPicker}
+          <LinkedinAccountPicker
+            accounts={view?.accounts ?? []}
+            freeAccounts={view?.freeAccounts ?? []}
+            selected={account ? { accountId: account.id, asPageId } : null}
+            label="Comment as"
+            onSelect={(next) => onSpeaker({ accountId: next.accountId, pageId: next.asPageId })}
+            onAdd={async (added) => {
+              try {
+                await putAccountInProject(projectId, added)
+                await onAccounts()
+              } catch (failure) {
+                showErrorToast(getProjectErrorMessage(failure))
+              }
+            }}
+            onRemove={async (removed) => {
+              try {
+                await takeAccountOutOfProject(removed)
+                if (removed === speaker?.accountId) onSpeaker(null)
+                await onAccounts()
+              } catch (failure) {
+                showErrorToast(getProjectErrorMessage(failure))
+              }
+            }}
+          />
         </div>
 
         <div className="@container/box grid grid-cols-1 rounded-lg border bg-background focus-within:ring-2 focus-within:ring-ring/50">
@@ -551,7 +503,7 @@ export function LinkedinFindPanel({
               </Hint>
             ) : null}
             <span className={cn("flex-1 text-right text-xs tabular-nums", length > LINKEDIN_COMMENT_CHARS ? "text-destructive" : "text-muted-foreground")}>
-              {length}/{LINKEDIN_COMMENT_CHARS}
+              <CharsOf used={length} max={LINKEDIN_COMMENT_CHARS} />
             </span>
             <Button type="button" size="sm" disabled={busy === "post"} onClick={send}>
               {busy === "post" ? <Loader2Icon className="animate-spin" /> : null}
@@ -584,7 +536,61 @@ export function LinkedinFindPanel({
           <p className="text-xs text-muted-foreground">{linkedinWaitingText(new Date(account.posting.nextWorkAt), linkedinAccountName(account.handle))}</p>
         ) : null}
       </div>
-    </XPanelFrame>
+      }
+    >
+      {row?.chips.length ? (
+        <p className="flex flex-wrap gap-1.5">
+          <PostChips chips={row.chips} />
+        </p>
+      ) : null}
+      {post.text ? <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.text}</p> : <p className="text-sm text-muted-foreground">LinkedIn gave none of this post&apos;s words.</p>}
+
+          <TopComments
+            find={post}
+            reading={post.reading || busy === "read"}
+            under={under?.id ?? null}
+            onRead={() =>
+              void run("read", async () => {
+                await readLinkedinPostNow(post.id)
+                await onChanged()
+              })
+            }
+            onAnswer={(comment) => setUnder(comment)}
+          />
+
+          {post.past.length ? (
+            <div className="grid gap-2 border-t pt-4">
+              <p className="text-xs font-medium text-muted-foreground">
+                What {account ? linkedinAccountName(account.handle) : "your accounts"} said before on posts like this
+              </p>
+              {post.past.map((past) => (
+                <div key={past.id} className="grid gap-1 rounded-lg bg-muted/50 p-3">
+                  <p className="truncate text-xs text-muted-foreground">
+                    On &quot;{past.targetText}&quot;{past.reactions !== null ? ` · ${past.reactions} ${countWord(past.reactions, "reaction", "reactions")}` : ""}
+                  </p>
+                  <p className="text-sm whitespace-pre-wrap break-words">{past.text}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {post.sentHere.length ? (
+            <div className="grid gap-2 border-t pt-4">
+              <p className="text-xs font-medium text-muted-foreground">Sent on this post</p>
+              {post.sentHere.map((sent) => (
+                <div key={sent.id} className="grid gap-1 rounded-lg border p-3">
+                  <p className="text-xs text-muted-foreground">
+                    {sent.account ? linkedinAccountName(sent.account.handle) : "An account"} · {sent.kind === "reply" ? `Reply to ${sent.targetName || "a comment"}` : "Comment"} ·{" "}
+                    {sentStatus(sent, "LinkedIn").label}
+                  </p>
+                  <p className="text-sm whitespace-pre-wrap break-words">{sent.text}</p>
+                  {sent.status === "failed" ? <p className="text-xs text-destructive">{sent.lastError}</p> : null}
+                  {sent.similarTo ? <p className="text-xs text-amber-700 dark:text-amber-400">{sent.similarTo}</p> : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+    </PostRecord>
   )
 }
 
@@ -603,9 +609,7 @@ function TopComments({
   onAnswer: (comment: Under) => void
 }) {
   if (!find.topComments && reading) {
-    return (
-      <p role="status" className="border-t pt-4 text-sm text-muted-foreground">Reading the comments</p>
-    )
+    return <LoadingRow label="Reading the comments" />
   }
   if (!find.topComments) {
     return (
@@ -641,7 +645,7 @@ function TopComments({
     <div className="grid gap-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-muted-foreground">
-          Top comments{find.readAt ? `, read ${postedDateText(new Date(find.readAt)).toLowerCase()}` : ""}. The AI adds something they do not say.
+          Top comments{find.readAt ? `, read ${editedWhen(find.readAt)}` : ""}. The AI adds something they do not say.
         </p>
         {readAgain}
       </div>

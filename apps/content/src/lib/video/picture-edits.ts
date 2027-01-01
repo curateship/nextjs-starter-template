@@ -43,9 +43,9 @@ export const PICTURE_EDIT_LABELS: Record<PictureEditKind, string> = {
 /** Nano Banana 2, unless the dropdown says otherwise (Tyler, 3 Nov 2026). */
 export const PICTURE_EDIT_MODEL: GeminiImageModelId = "gemini-3.1-flash-image"
 
-export const PICTURE_EDIT_NOT_FOUND_MESSAGE = "That picture is no longer in your library."
+export const PICTURE_EDIT_NOT_FOUND_MESSAGE = "That image is no longer in your library."
 export const PICTURE_EDIT_WORDS_MESSAGE = "Say what should change first."
-export const PICTURE_EDIT_FAILED_MESSAGE = "The picture could not be changed this time"
+export const PICTURE_EDIT_FAILED_MESSAGE = "The image could not be changed this time"
 
 const KEEP_THE_REST =
   " Keep everything else exactly as it is: the same people and faces, the same framing and size, the same colours and text. Add nothing that was not there."

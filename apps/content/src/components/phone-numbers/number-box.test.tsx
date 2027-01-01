@@ -116,7 +116,7 @@ describe("Get a number box", () => {
     expect(button("Cancel")).toBeDefined()
   })
 
-  it("says why it cannot buy, with no button to press", async () => {
+  it("says why it can't buy, with no button to press", async () => {
     api.quoteNumber.mockRejectedValue(new Error("Paste your TextVerified API key in Settings, Numbers first."))
     await render()
     expect(text()).toContain("Paste your TextVerified API key in Settings, Numbers first.")
@@ -226,7 +226,7 @@ describe("Get a number box", () => {
     const dialog = () => document.querySelector("[role=dialog] h2")?.closest("[role=dialog]")
     expect(document.body.textContent).toContain("Dec 22, 2026")
     await act(async () => all("Stop renewing")[0].click())
-    expect(document.body.textContent).toContain("+1 415 555 0123 ends on Dec 22, 2026 and cannot be renewed again.")
+    expect(document.body.textContent).toContain("It ends on Dec 22, 2026 and can't be renewed again.")
     await act(async () => all("Cancel").at(-1)!.click())
     expect(api.stopRenewingNumber).not.toHaveBeenCalled()
     await act(async () => all("Stop renewing")[0].click())

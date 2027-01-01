@@ -84,7 +84,7 @@ function settings(
 }
 
 describe("saving a project's settings", () => {
-  it("keeps the name, the trimmed style and the picture's library id", async () => {
+  it("keeps the name, the trimmed style and the image's library id", async () => {
     const url = await insertMedia("look-1")
     const project = (await createOwnedProject(user.id, "Old name", database)).project
     const saved = await settings(project.id, {
@@ -118,7 +118,7 @@ describe("saving a project's settings", () => {
     expect(after.look?.style).toBe("Clay")
   })
 
-  it("refuses somebody else's picture, and anything that is not a picture", async () => {
+  it("refuses somebody else's image, and anything that is not an image", async () => {
     const stranger = await insertUser(database, { email: "other@example.test" })
     const theirs = await insertMedia("theirs", { userId: stranger.id })
     const clip = await insertMedia("clip", { fileType: "video" })
@@ -168,7 +168,7 @@ describe("a project's look elsewhere", () => {
     })
   })
 
-  it("loses only the picture when the picture is deleted", async () => {
+  it("loses only the image when the image is deleted", async () => {
     const url = await insertMedia("look-1")
     const project = (await createOwnedProject(user.id, "Explainer", database)).project
     await settings(project.id, { style: "Clay", lookPictureUrl: url })
@@ -179,7 +179,7 @@ describe("a project's look elsewhere", () => {
 })
 
 describe("a project's look, read for the AI tools", () => {
-  it("hands back the style and the picture's stored file", async () => {
+  it("hands back the style and the image's stored file", async () => {
     const url = await insertMedia("look-1")
     const project = (await createOwnedProject(user.id, "Explainer", database)).project
     await settings(project.id, { style: "Clay", lookPictureUrl: url })
@@ -221,7 +221,7 @@ describe("a project's intro and outro", () => {
     expect((await save(null)).intro_media_id).toBeNull()
   })
 
-  it("refuses a picture or somebody else's video", async () => {
+  it("refuses an image or somebody else's video", async () => {
     const other = await insertUser(database)
     await insertMedia("a-picture")
     await insertMedia("their-video", { userId: other.id, fileType: "video" })

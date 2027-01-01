@@ -1,6 +1,8 @@
 import * as React from "react"
 import { ArrowLeftIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
 
+import { When } from "@/components/content-app/when"
+import { listTimeText } from "@/lib/content-app/list-time"
 import { OUTLINED_TOOLBAR } from "@/components/content-app/list-header"
 import { CrmGroupRow, CrmTable, CrmTableRow, Dot, DOT, MainCell, useFolds } from "@/components/crm/crm-table"
 import { IconNameHint } from "@/components/content-app/icon-name-hint"
@@ -16,8 +18,8 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { TableCell } from "@/components/ui/table"
 import { loadInbox, mailboxErrorMessage, openMessage, readMailNow, searchMailbox, type InboxRow, type MailboxInbox, type OpenMessage } from "@/lib/api/mailboxes"
 import { groupByDay } from "@/lib/account-emails/mail"
-import { formatInboxTime, initialsFor } from "@/lib/crm/inbox-time"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
+import { initialsFor } from "@/lib/crm/inbox-time"
+import { formatDateTime } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -205,7 +207,7 @@ export function MailboxInboxPanel({
   return (
     <div ref={box} className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAMES_FIT)}>
       <DashboardCardHeader className={OUTLINED_TOOLBAR}>
-        <PanelReopenButton side="left" label="Show the page" />
+        <PanelReopenButton side="left" label="Show the menu" />
         <Hint label="Back to the emails">
           <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label="Back to the emails" onClick={onBack}>
             <ArrowLeftIcon />
@@ -262,6 +264,7 @@ export function MailboxInboxPanel({
         <InboxLine inbox={inbox} />
       ) : null}
       <CrmTable<"who" | "words" | "when">
+        name="anti-detect-mailbox"
         columns={[
           { key: "who", label: "From", sortable: false, column: "main", className: "w-px min-w-40" },
           { key: "words", label: "Email", sortable: false, column: "preview", className: "table-cell w-full max-w-none min-w-24 @2xl:min-w-40" },
@@ -304,7 +307,7 @@ export function MailboxInboxPanel({
                           {row.preview ? <span className="text-muted-foreground"> {row.preview}</span> : null}
                         </span>
                       </TableCell>
-                      <TableCell column="mutedMeta">{formatInboxTime(row.receivedAt)}</TableCell>
+                      <TableCell column="mutedMeta"><When at={row.receivedAt} /></TableCell>
                     </CrmTableRow>
                   )
                 })}
@@ -338,7 +341,7 @@ function InboxLine({ inbox }: { inbox: MailboxInbox }) {
       {inbox.reading
         ? `Reading it in ${inbox.profile.name}. ${BROWSER_OPENS_FIRST}`
         : inbox.readAt
-          ? `Last read in ${inbox.profile.name}: ${formatTimeAgo(inbox.readAt)}. The newest 50 messages.`
+          ? `Last read in ${inbox.profile.name}: ${listTimeText(inbox.readAt)}. The newest 50 messages.`
           : `Not read yet. Read now opens it in ${inbox.profile.name}.`}
     </PanelLine>
   )
@@ -420,7 +423,7 @@ function MessageView({
   return (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <DashboardCardHeader className={OUTLINED_TOOLBAR}>
-        <PanelReopenButton side="left" label="Show the page" />
+        <PanelReopenButton side="left" label="Show the menu" />
         <Hint label="Back to the inbox">
           <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label="Back to the inbox" onClick={onBack}>
             <ArrowLeftIcon />

@@ -121,14 +121,14 @@ describe("the frame cards", () => {
     expect(pressed("Layout")).toEqual(["Full frame"])
     expect(pressed("How this clip meets the frame")[0]).toMatch(/^Show it all/)
     expect(document.getElementById("clip-fill-focus")).toBeNull()
-    expect(document.body.textContent).not.toContain("Drag the picture in the player")
+    expect(document.body.textContent).not.toContain("Drag it in the player")
   })
 
-  it("fills the frame from its tile, and then says to drag the picture", async () => {
+  it("fills the frame from its tile, and then says to drag the image", async () => {
     const store = await drawInspector(clipOf("video"))
     await press(tile("How this clip meets the frame", "Fill the frame"))
     expect(clipNow(store).fit).toBe("cover")
-    expect(document.body.textContent).toContain("Drag the picture in the player to choose what shows.")
+    expect(document.body.textContent).toContain("Drag it in the player to choose what shows.")
   })
 
   it("swaps Fit for Picture in picture when Corner box is picked, and Back to full frame swaps it back", async () => {

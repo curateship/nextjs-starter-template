@@ -25,7 +25,7 @@ export type VideoSpend = ProjectSpend & { project_total_cents: number }
 
 /** The tool names on the AI meter, in the words the spend line uses. */
 const TOOL_LABELS: Record<string, string> = {
-  "video-image-generation": "Pictures",
+  "video-image-generation": "Images",
   "video-generation": "AI clips",
   caption_generation: "Captions",
   jump_cut_analysis: "Tighten",

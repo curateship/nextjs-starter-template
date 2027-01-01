@@ -87,7 +87,7 @@ export const FLOW_KIND_INFO: Record<FlowKind, KindInfo> = {
   "ai-video": {
     name: "AI editor",
     icon: ClapperboardIcon,
-    description: "Builds the video with the editor's tools as your prompt says: cuts, moving pictures, music, sounds, timers, text.",
+    description: "Builds the video with the editor's tools as your prompt says: cuts, moving images, music, sounds, timers, text.",
     button: "Make the video",
   },
   "ai-thumbnail": {
@@ -97,17 +97,17 @@ export const FLOW_KIND_INFO: Record<FlowKind, KindInfo> = {
     button: "Make the thumbnail",
   },
   "ai-picture": {
-    name: "AI picture",
+    name: "AI image",
     icon: ImageIcon,
-    description: "Makes a picture from your prompt.",
-    button: "Make the picture",
+    description: "Makes an image from your prompt.",
+    button: "Make the image",
   },
   // Tyler, 25 Nov 2026: "After scene picture should be "Generate video"",
   // picked "New 'AI clip' node".
   "ai-clip": {
     name: "AI clip",
     icon: VideoIcon,
-    description: "Turns the picture connected to it into a short moving clip from your prompt.",
+    description: "Turns the image connected to it into a short moving clip from your prompt.",
     button: "Make the clip",
   },
   "ai-voice": {
@@ -185,7 +185,7 @@ export type FlowBox = { id: string; kind: FlowBoxKind; label: string; optional?:
 export const FLOW_BOX_INFO: Record<FlowBoxKind, { name: string; icon: LucideIcon; label: string; description: string }> = {
   text: { name: "Text", icon: FileTextIcon, label: "Text", description: "Words you paste, such as a transcript or notes." },
   video: { name: "Video upload", icon: UploadIcon, label: "Video", description: "A video you upload. It goes on the project's Media shelf." },
-  media: { name: "Pick from Media", icon: PanelsTopLeftIcon, label: "Files", description: "Videos, pictures or sounds already in Media." },
+  media: { name: "Pick from Media", icon: PanelsTopLeftIcon, label: "Files", description: "Videos, images or sounds already in Media." },
   link: {
     name: "Video link",
     icon: LinkIcon,

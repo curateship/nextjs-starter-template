@@ -44,7 +44,7 @@ describe("which links are worth reading", () => {
     expect(cleanLinkUrl("https://example.com/blog/churn#top")).toBe("https://example.com/blog/churn")
   })
 
-  it("drops Reddit itself, pictures, video and anything not on the web", () => {
+  it("drops Reddit itself, images, video and anything not on the web", () => {
     for (const url of [
       "https://www.reddit.com/r/SaaS/comments/abc/",
       "https://i.redd.it/abc.png",

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router"
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { CheckIcon, SearchIcon, ShirtIcon, XIcon } from "lucide-react"
 import { Tabs as TabsPrimitive } from "radix-ui"
@@ -238,7 +239,7 @@ export function AiClipExtras({
                 <Link
                   to="/admin/projects"
                   search={{ section: "assets", asset: kind }}
-                  className="font-medium text-foreground underline underline-offset-4"
+                  className={textLinkClassName}
                 >
                   Make one
                 </Link>

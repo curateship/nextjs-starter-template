@@ -168,7 +168,7 @@ describe.skipIf(!hasFfmpeg)("reading the size an original was filmed at", () => 
     expect(stand.asked).not.toContain(lastPath)
   })
 
-  it("leaves a file for the next tick when the bucket refuses or cannot be reached", async () => {
+  it("leaves a file for the next tick when the bucket refuses or can't be reached", async () => {
     const id = await insertVideo("later.mp4", video("later.mp4", "320x180"))
     stand.refuse.set(lastPath, 403)
     await expect(readMissingSourceSizes()).rejects.toThrow()

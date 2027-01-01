@@ -91,7 +91,7 @@ async function uploadableVideo(
   const file = await ownFile(userId, url, db)
   if (!file) throw new Refusal("Pick a video from your media library or the project first.")
   if (!VIDEO_TYPES.has(file.mimeType)) {
-    throw new Refusal(`YouTube cannot take that file (${file.mimeType}). Pick an MP4, MOV, WebM, AVI or MKV video.`)
+    throw new Refusal(`YouTube can't take that file (${file.mimeType}). Pick an MP4, MOV, WebM, AVI or MKV video.`)
   }
   if (!file.archiveItemId) return { name: file.name, archiveItemId: null, short: false }
   const [item] = await db
@@ -143,7 +143,7 @@ export async function refuseYoutubeChannel(userId: string, account: AccountRow, 
         : paused === "brake"
           ? brakeWords("youtube")
           : paused === "network"
-            ? `${name}'s network is paused on its project. Resume it in the project's left column first.`
+            ? `${name}'s network is paused on its project. Resume it in the project's ⋮, under Networks, first.`
             : `${name}'s project is paused. Resume the project first.`
     )
   }

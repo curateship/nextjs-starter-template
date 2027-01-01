@@ -1,49 +1,64 @@
 import * as React from "react"
-import { ListHeader } from "@/components/content-app/list-header"
-import { ProjectMenuButton } from "@/components/content-app/project-top"
-import { ArrowLeftIcon, MessageSquareIcon } from "lucide-react"
+import { CircleDashedIcon, GalleryHorizontalIcon, ImageIcon, type LucideIcon, MessagesSquareIcon, PlayIcon, TypeIcon } from "lucide-react"
 
+import { NetworkTabs } from "@/components/content-app/network-panes"
+import type { ProjectMenuMore } from "@/components/content-app/project-top"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
-import { JobsWindow } from "@/components/social/reddit/jobs-window"
-import { ProjectColumns } from "@/components/social/projects/project-columns"
-import { DashboardCardHeader, DashboardCardHeaderIcon, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
-import { Button } from "@/components/ui/button"
+import { NetworkComments } from "@/components/social/network-comments"
+import { type NetworkPost, NetworkPosts } from "@/components/social/network-posts"
+import { NewPostPopover } from "@/components/social/new-post-popover"
+import { ProjectFrame } from "@/components/social/projects/project-frame"
+import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
+import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
+import { JobsDropdown } from "@/components/social/reddit/jobs-window"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { PanelReopenButton } from "@/components/shared/three-panels"
-import { NetworkTabs } from "@/components/content-app/network-panes"
-import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
-import {
-  getPhoneAppErrorMessage,
-  loadAppModule,
-  type AppModuleView,
-} from "@/lib/api/social/phone-apps"
-import { useKeptState } from "@/lib/hooks/use-kept-state"
+import { callOffAppPosts, getPhoneAppErrorMessage, loadAppModule, type AppModuleView, type AppPostRow } from "@/lib/api/social/phone-apps"
 import { getProjectErrorMessage, putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
-import { useWideScreen } from "@/lib/layout/wide-screen"
-import { accountNameWords, handleWords, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
+import { useKeptState } from "@/lib/hooks/use-kept-state"
+import { accountNameWords, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
+import { lastPostByAccount } from "@/lib/social/promote-accounts"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 
 import { AppAccountPicker } from "./app-account-picker"
-import { AppCommentsTable, AppPostsTable } from "./app-tables"
-import { InboxAnswer } from "./inbox-answer"
 import { PostComposer } from "./post-composer"
-import { NewPostPopover } from "@/components/social/new-post-popover"
-import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
-import { lastPostByAccount } from "@/lib/social/promote-accounts"
 
 /** How often to ask what the queue is doing, while it is doing something. */
 const POLL_MS = 2_000
 
-/** What the module keeps in the address: its tab, an open comment, and the Jobs window. */
+const POSTS = { one: "post", many: "posts" }
+
+/** Another tab's list starts afresh. */
+const NO_LIST = { view: undefined, q: undefined, page: undefined, size: undefined, open: undefined, comment: undefined }
+
+/** What the module keeps in the address: its tab, the list's search and open row, and Jobs. */
 export type AppSearch = {
   /** "comments" is the Comments tab, the comments under your own posts; none is Posts. */
   view?: "comments"
-  comment?: string
+  q?: string
+  page?: number
+  size?: number
+  /** The open post, or the open comment. */
+  open?: string
+  /** What an older link calls the open comment. Only ever cleared. */
+  comment?: undefined
   window?: "jobs"
 }
+
+const MEDIA: Record<AppPostRow["mediaKind"], { label: string; icon: LucideIcon }> = {
+  video: { label: "Video", icon: PlayIcon },
+  photo: { label: "Photo", icon: ImageIcon },
+  carousel: { label: "Carousel", icon: GalleryHorizontalIcon },
+  text: { label: "Words only", icon: TypeIcon },
+  thread: { label: "Thread", icon: MessagesSquareIcon },
+}
+
+const postOf = (row: AppPostRow): NetworkPost => ({
+  ...row,
+  title: row.caption.split("\n")[0] || row.mediaName || "A post with no caption",
+  words: row.caption,
+  kind: row.placement === "story" ? { label: "Story", icon: CircleDashedIcon } : MEDIA[row.mediaKind],
+})
 
 /**
  * Instagram or TikTok as a module on a project's dashboard (phone farm file
@@ -52,13 +67,13 @@ export type AppSearch = {
  *
  * The middle column is two tabs: Posts, every photo and video this project
  * posted on the network with its numbers, and Comments, what people wrote
- * under them. New post is the header's + and its popover, the post with the
- * account it goes out as. The right column is the project's accounts on the
- * network, or, with a comment open, that comment and the answer to it.
+ * under them, each the shared list. New post is the header's + and its
+ * popover, the post with the account it goes out as. The right column is the
+ * open post or comment, and the project's accounts while no post is open.
  *
  * There is no search for posts to answer here. Tyler, 16 Oct 2026: "Skip the
  * searching for posts to answer. IG and tiktok is not reddit." Every post,
- * answer and profile change is a job a person pressed for, run on the
+ * answer and profile change is a job a person clicked for, run on the
  * account's phone once.
  */
 export function AppModule({
@@ -78,13 +93,13 @@ export function AppModule({
   search: AppSearch
   onSearch: (patch: AppSearch) => void
 }) {
-  const desktop = useWideScreen()
   // A guest sent from Project answers the inbox and posts from the project's
   // archive only (Archive part 33): the media library is the owner's, and the
   // Jobs window lists every project's work.
   const guest = usePromoGuest()
   const tab = search.view === "comments" ? "comments" : "posts"
-  const openComment = tab === "comments" ? (search.comment ?? null) : null
+  // The comment a bell notice named, which a phone shows on arrival.
+  const [linked] = React.useState(tab === "comments" ? search.open : undefined)
   // Kept for this tab, so coming back to Promote draws the last list at once and reads again behind it.
   const [view, setView] = useKeptState<AppModuleView | null>(`promote-${network}:${projectId}`, null)
   const [error, setError] = React.useState<string | null>(null)
@@ -121,22 +136,25 @@ export function AppModule({
   }, [refresh, working])
 
   const account = view?.accounts.find((row) => row.id === accountId) ?? null
-  const comment = view?.comments.find((row) => row.id === openComment) ?? null
   const jobsWaiting = view ? view.jobs.queued + view.jobs.running : 0
+  const posts = React.useMemo(() => (view?.posts ?? []).map(postOf), [view?.posts])
   const lastPosts = React.useMemo(() => lastPostByAccount(view?.posts ?? []), [view?.posts])
 
-  const listTabs = { value: tab, onValueChange: (next: string) => onSearch({ view: next === "comments" ? "comments" : undefined, comment: undefined }), choices: [
-      { value: "posts", label: "Posts", count: view ? view.posts.length : undefined },
-      { value: "comments", label: "Comments", count: view ? view.comments.filter((row) => row.status === "open").length : undefined },
-    ] }
-  // The left of the one header (`ListHeader`, which every list here draws, the tables too): the
-  // project's controls, and the network's own list dropdown, which lands after the search icon.
+  // The project's tabs, then the network's own list dropdown, which lands after Filter's place.
   const tabs = (
-    <span className="flex min-w-0 items-center gap-1">
-      <PanelReopenButton side="left" label="Show the Projects page" />
+    <>
       <ProjectHeaderLead />
-      <NetworkTabs tabs={listTabs} />
-    </span>
+      <NetworkTabs
+        tabs={{
+          value: tab,
+          onValueChange: (next) => onSearch({ ...NO_LIST, view: next === "comments" ? "comments" : undefined }),
+          choices: [
+            { value: "posts", label: "Posts", count: view ? view.posts.length : undefined },
+            { value: "comments", label: "Comments", count: view ? view.comments.filter((row) => row.status === "open").length : undefined },
+          ],
+        }}
+      />
+    </>
   )
 
   const accountPicker = view ? (
@@ -181,7 +199,7 @@ export function AppModule({
           onPosted={async () => {
             setComposing(false)
             setFormKey((count) => count + 1)
-            onSearch({ view: undefined, comment: undefined })
+            onSearch(NO_LIST)
             await refresh()
           }}
         />
@@ -191,100 +209,81 @@ export function AppModule({
     </NewPostPopover>
   )
 
-  // The project's ⋮, last in the one header (`content-app/project-top.tsx`).
-  const menu = <ProjectMenuButton jobs={guest ? null : { waiting: jobsWaiting, onOpen: () => onSearch({ window: "jobs" }) }} />
-
-  const middle = !view ? (
-    // The one header stays while the list is read, so moving here from another tab never blanks it
-    // (Tyler, 27 Nov 2026: "why does cliucking on promote flashes the page").
-    <>
-      <ListHeader tabs={tabs} primary={controls} end={menu} menuLabel="More for this list" search={null} massSelect={null} />
-      {error ? <ErrorRow message={error} onRetry={() => void refresh()} /> : <LoadingRow label={`Reading this project's ${NETWORK_NAMES[network]} posts`} />}
-    </>
-  ) : tab === "comments" ? (
-    <AppCommentsTable
-      network={network}
-      tabs={tabs}
-      controls={controls}
-      menu={menu}
-      rows={view.comments}
-      selectedId={openComment}
-      onOpen={(id) => onSearch({ comment: id })}
-      onRefresh={refresh}
-    />
+  const projectMenu: ProjectMenuMore = { jobs: guest ? null : { waiting: jobsWaiting, onOpen: () => onSearch({ window: "jobs" }) } }
+  const reading = view ? null : error ? (
+    <ErrorRow message={error} onRetry={() => void refresh()} />
   ) : (
-    <AppPostsTable network={network} tabs={tabs} controls={controls} menu={menu} rows={view.posts} onRefresh={refresh} />
+    <LoadingRow label={`Reading this project's ${NETWORK_NAMES[network]} posts`} />
   )
-
-  const back = desktop ? null : (
-    <Button
-      type="button"
-      size="icon"
-      variant="ghost"
-      aria-label="Back to the list"
-      onClick={() => onSearch({ comment: undefined })}
-    >
-      <ArrowLeftIcon />
-    </Button>
-  )
-
-  const right = comment ? (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <DashboardCardHeader>
-        {back ?? (
-          <DashboardCardHeaderIcon>
-            <MessageSquareIcon className="size-4" />
-          </DashboardCardHeaderIcon>
-        )}
-        <span className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>
-          {comment.author} on a post by {handleWords(network, comment.account.handle) || "your account"}
-        </span>
-      </DashboardCardHeader>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="p-4">
-          <InboxAnswer
-            key={comment.id}
-            item={comment}
-            onChanged={async (gone) => {
-              if (gone) onSearch({ comment: undefined })
-              await refresh()
-            }}
-          />
-        </div>
-      </ScrollArea>
-    </div>
-  ) : (
-    <PromoteAccountsPanel
-      network={network}
-      accounts={view ? view.accounts.map((row) => ({
-        id: row.id,
-        name: accountNameWords(network, row.handle),
-        where: row.phone?.name ?? null,
-        signedIn: Boolean(row.handle),
-        blockedReason: "",
-        lastPostAt: lastPosts.get(row.id) ?? null,
-      })) : null}
-    />
-  )
+  const shared = { network, search, reading, tabs, newPost: controls, projectMenu, refresh }
 
   return (
-    <ProjectColumns
+    <ProjectFrame
+      section={tab}
+      recordLabel={tab === "comments" ? "Show the comment" : "Show the accounts"}
       left={left}
-      middle={middle}
-      right={right}
-      rightOpen={Boolean(comment)}
-      rightId={openComment}
-      onCloseRight={() => onSearch({ comment: undefined })}
-      rightLabel={comment ? "Show the comment and your answer" : `Show the ${NETWORK_NAMES[network]} accounts`}
+      linked={linked}
+      dialogs={
+        <>
+          {dialogs}
+          <JobsDropdown
+            open={search.window === "jobs" && !guest}
+            onClose={() => {
+              onSearch({ window: undefined })
+              void refresh()
+            }}
+          />
+        </>
+      }
     >
-      {dialogs}
-      <JobsWindow
-        open={search.window === "jobs" && !guest}
-        onClose={() => {
-          onSearch({ window: undefined })
-          void refresh()
-        }}
-      />
-    </ProjectColumns>
+      {(frame) =>
+        tab === "comments" ? (
+          <NetworkComments
+            {...shared}
+            rows={view?.comments ?? []}
+            linked={linked}
+            emptyText={`No comments yet. When ${NETWORK_NAMES[network]} tells a phone someone commented on one of its posts, the phone reads it and it shows here.`}
+            frame={frame}
+          />
+        ) : (
+          <NetworkPosts
+            {...shared}
+            name={`content-app-posts-${network}`}
+            noun={POSTS}
+            accountLabel="Account"
+            posts={posts}
+            onNewPost={() => setComposing(true)}
+            // Calling a post off is the owner's, like posting one.
+            callOff={
+              guest
+                ? null
+                : async (ids) => {
+                    const { completed, skipped } = await callOffAppPosts(ids)
+                    return { done: completed, same: [], kept: skipped.map((id) => ({ id, reason: "the phone has already started on it" })) }
+                  }
+            }
+            describeError={getPhoneAppErrorMessage}
+            accounts={
+              <PromoteAccountsPanel
+                network={network}
+                accounts={
+                  view
+                    ? view.accounts.map((row) => ({
+                        id: row.id,
+                        name: accountNameWords(network, row.handle),
+                        where: row.phone?.name ?? null,
+                        signedIn: Boolean(row.handle),
+                        blockedReason: "",
+                        lastPostAt: lastPosts.get(row.id) ?? null,
+                      }))
+                    : null
+                }
+              />
+            }
+            frame={frame}
+          />
+        )
+      }
+    </ProjectFrame>
   )
 }

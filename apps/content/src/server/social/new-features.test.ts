@@ -150,13 +150,13 @@ describe("the 12 Oct 2026 features against the database", () => {
       expect(posts[0]).toMatchObject({ title: "What I learned", subreddit: "SaaS", project: { id: projectId } })
     })
 
-    it("sends a link post with its link and no words, and refuses a picture that is not your own upload or a link that is not https", async () => {
+    it("sends a link post with its link and no words, and refuses an image that is not your own upload or a link that is not https", async () => {
       await expect(
         queueOwnPost(userId, projectId, { accountId, subreddit: "SaaS", title: "Look", body: "", kind: "picture", imageUrl: "https://elsewhere.test/a.png" }, db, now)
-      ).rejects.toThrow("Pick a picture you uploaded yourself.")
+      ).rejects.toThrow("Pick an image you uploaded yourself.")
       await expect(
         queueOwnPost(userId, projectId, { accountId, subreddit: "SaaS", title: "Look", body: "", kind: "picture" }, db, now)
-      ).rejects.toThrow("Pick the picture the post shows.")
+      ).rejects.toThrow("Pick the image the post shows.")
       await expect(
         queueOwnPost(userId, projectId, { accountId, subreddit: "SaaS", title: "Look", body: "", kind: "link", linkUrl: "http://taskly.test" }, db, now)
       ).rejects.toThrow("starting with https://")

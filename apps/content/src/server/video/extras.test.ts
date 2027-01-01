@@ -125,7 +125,7 @@ async function uploadedExtra(
 }
 
 describe("an extra", () => {
-  it("is made from a picture in Media, or drawn from its description", async () => {
+  it("is made from an image in Media, or drawn from its description", async () => {
     const jacket = await uploadedExtra("clothing", "Green jacket", "green wool jacket")
     expect(requests).toEqual([])
     const kitchen = await createExtra(
@@ -144,7 +144,7 @@ describe("an extra", () => {
     ])
   })
 
-  it("needs a picture unless it is drawn, and never takes another person's file", async () => {
+  it("needs an image unless it is drawn, and never takes another person's file", async () => {
     await expect(
       createExtra(user.id, { kind: "prop", name: "Mug", prompt: "white mug" }, false)
     ).rejects.toThrow(EXTRA_PICTURE_MISSING_MESSAGE)
@@ -159,7 +159,7 @@ describe("an extra", () => {
     ).rejects.toThrow(EXTRA_PICTURE_MISSING_MESSAGE)
   })
 
-  it("keeps the old picture in Media when it is drawn again, and its kind", async () => {
+  it("keeps the old image in Media when it is drawn again, and its kind", async () => {
     const jacket = await uploadedExtra("clothing", "Green jacket", "green wool jacket")
     const redrawn = await updateExtra(
       user.id,
@@ -188,7 +188,7 @@ describe("an extra", () => {
     expect(requests).toEqual([])
   })
 
-  it("leaves its file in Media when deleted, and the file cannot go while the extra uses it", async () => {
+  it("leaves its file in Media when deleted, and the file can't go while the extra uses it", async () => {
     const jacket = await uploadedExtra("clothing", "Green jacket", "green wool jacket")
     expect(await mediaStillInUse(user.id, [jacket.image_media_id], database)).toEqual(
       new Set([jacket.image_media_id])
@@ -280,7 +280,7 @@ describe("a first frame with extras", () => {
     return { actor, project, jacket, bob, mug, kitchen }
   }
 
-  it("sends what it always sent with one picture and no extras", async () => {
+  it("sends what it always sent with one image and no extras", async () => {
     const { actor, project } = await setup()
     await createFirstFrames(user.id, {
       videoId: project.video,
@@ -347,7 +347,7 @@ describe("a first frame with extras", () => {
     ])
   })
 
-  it("sends the actor's one picture alone, not a board, with only a backdrop", async () => {
+  it("sends the actor's one image alone, not a board, with only a backdrop", async () => {
     const { actor, project, kitchen } = await setup()
     await createFirstFrames(user.id, {
       videoId: project.video,
@@ -394,7 +394,7 @@ describe("a first frame with extras", () => {
 })
 
 describe("making a first frame on the timeline again", () => {
-  it("sends the same actor, pictures and extras with the new words and model", async () => {
+  it("sends the same actor, images and extras with the new words and model", async () => {
     const actor = await createActor(user.id, {
       name: "Mia",
       prompt: "Short grey hair",

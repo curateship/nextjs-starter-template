@@ -1,97 +1,16 @@
-import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ImageIcon, ListIcon, MapIcon } from "lucide-react"
+import { ClapperboardIcon, GalleryHorizontalIcon, ImageIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
-import {
-  DashboardToolbarButton,
-  dashboardToolbarButtonActiveClassName,
-  dashboardToolbarButtonGroupClassName,
-  dashboardToolbarButtonGroupItemClassName,
-} from "@/components/shared/dashboard-toolbar"
 import type { ArchivedFiles } from "@/lib/video/archived-videos"
 import type { VideoStatus } from "@/lib/video/project-videos"
 import { plural } from "@/lib/format/plural"
-import { useRememberedChoice } from "@/lib/remembered-choice"
 import { cn } from "@/lib/utils"
 import type { CarouselFormat, CarouselSlide } from "@/lib/video/carousel-schema"
 import { videoLength } from "@/lib/video/timeline-utils"
 import type { ThumbnailDesign } from "@/lib/video/thumbnails"
 import type { ProjectParts } from "@/server/content-app/projects"
 import { ThumbnailFill } from "@/components/video-thumbnails/thumbnail-fill"
-
-/**
- * How Content shows its lists, as a grid of cards or as a table (Tyler,
- * 27 Nov 2026: "Shouldnt there be 2 icon for list and grid ?"). One choice
- * for All content, its kinds and Drafts, so moving between them, or back from
- * the editor, keeps the same look. This browser remembers it, as the Media
- * page's own is; a grid to begin with.
- */
-export const CONTENT_LAYOUTS = ["grid", "list"] as const
-export type ContentLayout = (typeof CONTENT_LAYOUTS)[number]
-
-const CONTENT_LAYOUT_KEY = "content-layout"
-
-export function useContentLayout(key = CONTENT_LAYOUT_KEY, start: ContentLayout = "grid"): [ContentLayout, (next: ContentLayout) => void] {
-  const [layout, setLayout] = useRememberedChoice<ContentLayout>(key, start, CONTENT_LAYOUTS)
-  return [layout, setLayout]
-}
-
-/**
- * The two icons, Grid and List, after Filter in a list's header, drawn as the
- * Media page's switch is. A header narrower than 32rem, as on a phone, leaves
- * them out, so its dropdowns and buttons keep their line; the look last picked
- * still holds there.
- */
-export function ContentLayoutSwitch({
-  layout,
-  onChange,
-  map,
-}: {
-  layout: ContentLayout
-  onChange: (next: ContentLayout) => void
-  /**
-   * A third icon, Map, on a project's Content list once one of its walks has
-   * a route (route-map.md). While the map shows, Grid or List puts the list back.
-   */
-  map?: { shown: boolean; onShow: (shown: boolean) => void }
-}) {
-  const mapShown = Boolean(map?.shown)
-  return (
-    <div className={cn(dashboardToolbarButtonGroupClassName, "shrink-0 border-zinc-200/60 bg-background @max-lg:hidden dark:border-zinc-700/60")}>
-      {CONTENT_LAYOUTS.map((each) => {
-        const on = layout === each && !mapShown
-        return (
-          <DashboardToolbarButton
-            key={each}
-            type="button"
-            variant={on ? "default" : "ghost"}
-            className={cn(dashboardToolbarButtonGroupItemClassName, on && dashboardToolbarButtonActiveClassName)}
-            onClick={() => {
-              map?.onShow(false)
-              onChange(each)
-            }}
-            aria-label={each === "grid" ? "Show as a grid" : "Show as a list"}
-            aria-pressed={on}
-          >
-            {each === "grid" ? <GridIcon className="size-4" /> : <ListIcon className="size-4" />}
-          </DashboardToolbarButton>
-        )
-      })}
-      {map ? (
-        <DashboardToolbarButton
-          type="button"
-          variant={mapShown ? "default" : "ghost"}
-          className={cn(dashboardToolbarButtonGroupItemClassName, mapShown && dashboardToolbarButtonActiveClassName)}
-          onClick={() => map.onShow(true)}
-          aria-label="Show the walks on a map"
-          aria-pressed={mapShown}
-        >
-          <MapIcon className="size-4" />
-        </DashboardToolbarButton>
-      ) : null}
-    </div>
-  )
-}
 
 /**
  * One of the project's drafts, as All content, Videos, Carousels and Status
@@ -225,16 +144,6 @@ export const DRAFT_KIND_LABELS = { video: "Video", carousel: "Carousel", thumbna
  * below (Tyler, 5 Dec 2026, of the empty second line: "remove this gap here").
  */
 export const CARD_NAME = "line-clamp-2 text-sm font-medium break-words"
-
-/** Assets' grid of cards. */
-export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3"
-
-/**
- * A card's box in any of the app's grids: its picture, name and line, with the
- * padding its hover shows in. Its one column may shrink below the picture's
- * own width (`minmax(0,1fr)`), so a card never runs past a phone's screen.
- */
-export const SHAPED_CARD = "group relative grid max-w-full grid-cols-[minmax(0,1fr)] gap-1.5 rounded-lg p-1.5"
 
 /** A draft's shape: a video's own, a carousel's format, a thumbnail's 16:9 or 9:16. */
 export function draftShape(draft: ContentDraft) {

@@ -42,7 +42,7 @@ to the project"). Every account in the project sees the same keywords and posts.
 The same words may be saved in two projects; inside one project they are saved
 once. [The Projects dashboard](../projects-dashboard.md) has the rest.
 
-**Names you.** A keyword's ⋮ in the keywords dropdown marks its words as the
+**Names you.** A keyword's Mark line, on its right panel in Keywords, marks its words as the
 product's own name, or back to Ordinary search words, as Medium's, X's and
 LinkedIn's can. A marked keyword shows a green tag in the dropdown and rings
 the bell when a search finds new posts under it ([bell notices](../notices.md)).

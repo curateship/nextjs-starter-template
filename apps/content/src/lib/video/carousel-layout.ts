@@ -264,5 +264,5 @@ export function layerName(item: CarouselSlideItem) {
   if (item.type === "gradient-shadow") return "Shadow"
   const name = item.altText?.trim()
   if (name) return name
-  return item.type === "video" ? "Video" : "Picture"
+  return item.type === "video" ? "Video" : "Image"
 }

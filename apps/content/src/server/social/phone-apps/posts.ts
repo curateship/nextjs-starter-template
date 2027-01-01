@@ -76,7 +76,7 @@ async function postableMedia(
   const kind: OneFileKind | null = row.fileType === "image" ? "photo" : row.fileType === "video" ? "video" : null
   if (!kind || !TAKES[network][kind].has(row.mimeType)) {
     const allowed = network === "instagram" ? "a JPEG or PNG photo, or an MP4 or MOV video" : "a JPEG, PNG or WebP photo, or an MP4, MOV or WebM video"
-    throw new Error(`${NETWORK_NAMES[network]} cannot post that file (${row.mimeType}). Pick ${allowed}.`)
+    throw new Error(`${NETWORK_NAMES[network]} can't post that file (${row.mimeType}). Pick ${allowed}.`)
   }
   return { kind, name: row.name, archiveItemId: row.archiveItemId }
 }
@@ -114,17 +114,17 @@ async function postableCarousel(
   db: CustomShellDb = defaultDb
 ): Promise<{ name: string; archiveItemId: string | null }> {
   if (urls.length < CAROUSEL_SLIDES.min || urls.length > CAROUSEL_SLIDES.max) {
-    throw new Refusal(`A carousel holds ${CAROUSEL_SLIDES.min} to ${CAROUSEL_SLIDES.max} pictures. This one has ${urls.length}.`)
+    throw new Refusal(`A carousel holds ${CAROUSEL_SLIDES.min} to ${CAROUSEL_SLIDES.max} images. This one has ${urls.length}.`)
   }
   let first: { name: string; archiveItemId: string | null } | null = null
   for (const [index, url] of urls.entries()) {
-    const which = `Picture ${index + 1} of the carousel`
+    const which = `Image ${index + 1} of the carousel`
     const file = await ownFile(userId, url, db)
     if (!file) throw new Refusal(`${which} is not in your media library or the project.`)
-    if (file.fileType === "video") throw new Refusal(`${which} is a video. A carousel from the phones holds pictures only.`)
+    if (file.fileType === "video") throw new Refusal(`${which} is a video. A carousel from the phones holds images only.`)
     if (file.fileType !== "image" || !TAKES[network].photo.has(file.mimeType)) {
       const allowed = network === "instagram" ? "JPEG or PNG" : "JPEG, PNG or WebP"
-      throw new Refusal(`${which} is ${file.mimeType}, which ${NETWORK_NAMES[network]} cannot post. A carousel takes ${allowed} pictures.`)
+      throw new Refusal(`${which} is ${file.mimeType}, which ${NETWORK_NAMES[network]} can't post. A carousel takes ${allowed} images.`)
     }
     first ??= { name: file.name, archiveItemId: file.archiveItemId }
   }
@@ -157,7 +157,7 @@ export async function refuseAppAccount(
         : paused === "brake"
           ? brakeWords(network)
           : paused === "network"
-          ? `${name}'s network is paused on its project. Resume it in the project's left column first.`
+          ? `${name}'s network is paused on its project. Resume it in the project's ⋮, under Networks, first.`
           : `${name}'s project is paused. Resume the project first.`
     )
   }
@@ -370,7 +370,7 @@ export async function queueAppPost(
  */
 async function refuseStory(account: AccountRow, carousel: boolean, db: CustomShellDb): Promise<void> {
   if (account.platform !== "instagram") throw new Refusal("A Story is Instagram's. Post it from an Instagram account.")
-  if (carousel) throw new Refusal("A Story is one picture or video. Pick one, not a carousel.")
+  if (carousel) throw new Refusal("A Story is one image or video. Pick one, not a carousel.")
   const [phone] = account.phoneId
     ? await db.select({ kind: promoPhones.kind }).from(promoPhones).where(eq(promoPhones.id, account.phoneId)).limit(1)
     : []
@@ -480,7 +480,7 @@ export async function carouselArgs(
   db: CustomShellDb,
   now: Date
 ): Promise<{ mediaUrls: string[]; mediaFromSafari?: true }> {
-  if (mediaUrls.length < CAROUSEL_SLIDES.min) throw new Refusal("That carousel has lost its pictures, so nothing was posted.")
+  if (mediaUrls.length < CAROUSEL_SLIDES.min) throw new Refusal("That carousel has lost its images, so nothing was posted.")
   const each = []
   for (const url of mediaUrls) each.push(await mediaArgs(userId, phoneId, url, db, now))
   const safari = each.some((one) => one.mediaFromSafari)

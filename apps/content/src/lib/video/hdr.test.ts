@@ -14,7 +14,7 @@ describe("HDR footage (Features task Part 11)", () => {
     expect(hdrKindOf(undefined)).toBeNull()
   })
 
-  it("converts every kind with a picture curve underneath, and only those", () => {
+  it("converts every kind with an image curve underneath, and only those", () => {
     expect(hdrTransfer("dolby-vision-hlg")).toBe("arib-std-b67")
     expect(hdrTransfer("pq")).toBe("smpte2084")
     expect(hdrTransfer("dolby-vision")).toBeNull()

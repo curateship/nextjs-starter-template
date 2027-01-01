@@ -78,7 +78,7 @@ export const getPhoneErrorMessage = passReaderWritten(createErrorMessage(
     "already paired": "That rack is already paired. Disconnect it first to install it on another computer.",
     "is connected": "That rack is connected. Disconnect it first, then delete it.",
     "needs a name": "Give it a name first.",
-    ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a rack's key cannot be kept.",
+    ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a rack's key can't be kept.",
   },
   "Something went wrong with the phone or its rack. Check your connection and try again."
 ))

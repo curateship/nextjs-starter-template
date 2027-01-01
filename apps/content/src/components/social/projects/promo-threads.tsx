@@ -1,26 +1,16 @@
 import * as React from "react"
 import { ExternalLinkIcon, Loader2Icon, MegaphoneIcon, RefreshCwIcon } from "lucide-react"
 
+import { FormDropdown } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { LoadingRow } from "@/components/ui/loading-row"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   getProjectErrorMessage,
   loadPromoThreads,
   lookForPromoThreads,
   type PromoThreadRow,
 } from "@/lib/api/social/projects"
-import { upperFirst } from "@/lib/content-app/edited-when"
-import { postedDateText } from "@/lib/social/wording"
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { Hint } from "../hint"
@@ -46,12 +36,14 @@ function dueText(row: PromoThreadRow, now: Date): string | null {
 /** "Went up 2 days ago, about every 7 days, the next one is due. You commented in it.", without what nobody knows. */
 function threadLine(row: PromoThreadRow, due: string | null): string {
   const facts = [
-    row.newest.postedAt ? `went up ${postedDateText(new Date(row.newest.postedAt)).toLowerCase()}` : null,
+    row.newest.postedAt ? `went up ${editedWhen(row.newest.postedAt)}` : null,
     row.everyDays ? `about every ${row.everyDays} ${row.everyDays === 1 ? "day" : "days"}` : null,
     due,
-  ].filter(Boolean)
+  ]
+    .filter(Boolean)
+    .join(", ")
   const commented = row.newest.commented ? "You commented in it." : ""
-  return [facts.length ? upperFirst(`${facts.join(", ")}.`) : "", commented].filter(Boolean).join(" ")
+  return [facts ? `${facts.charAt(0).toUpperCase()}${facts.slice(1)}.` : "", commented].filter(Boolean).join(" ")
 }
 
 /**
@@ -103,7 +95,7 @@ export function PromoThreads({
   return (
     <div className="grid gap-2">
       <div className="flex items-start justify-between gap-2">
-        {/* The window around it carries the title. */}
+        {/* The dropdown around it carries the title. */}
         <p className="min-w-0 text-sm text-muted-foreground">
           Looked for in the subreddits this project&apos;s posts come from most.
         </p>
@@ -187,13 +179,10 @@ export function PromoThreads({
 }
 
 /**
- * The Self-promotion threads window, opened from the "⋮" menu in the posts
- * column's header. A window rather than a popover since 13 Oct 2026, when
- * Tyler moved the button into that menu: a popover hangs off a button, and a
- * menu item is gone the moment it is pressed. Opening a thread shuts the
- * window and puts the thread in the comment box.
+ * Self-promotion threads, from the Commenting block's ⋮. Opening a thread
+ * shuts the dropdown and puts the thread on the right, with the comment box.
  */
-export function PromoThreadsDialog({
+export function PromoThreadsDropdown({
   projectId,
   open,
   onClose,
@@ -205,33 +194,8 @@ export function PromoThreadsDialog({
   onOpen: (findId: string) => void
 }) {
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Self-promotion threads</DialogTitle>
-          <DialogDescription>
-            Each subreddit&apos;s own thread where saying what you make is allowed.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <Card size="sm">
-            <CardContent>
-              <PromoThreads
-                projectId={projectId}
-                onOpen={(findId) => {
-                  onClose()
-                  onOpen(findId)
-                }}
-              />
-            </CardContent>
-          </Card>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" onClick={onClose}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDropdown open={open} title="Self-promotion threads" tip="Each subreddit's own thread where saying what you make is allowed." onClose={onClose}>
+      <PromoThreads projectId={projectId} onOpen={onOpen} />
+    </FormDropdown>
   )
 }

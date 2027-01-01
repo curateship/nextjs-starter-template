@@ -1,12 +1,27 @@
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { formatDate } from "@/lib/format/format-time"
 import type { NumberView } from "@/lib/api/phone-numbers"
 import { numberWords } from "@/lib/phone-numbers/options"
 
+/** What is asked before a rental stops renewing. */
+export function stopRenewingWords(numbers: readonly NumberView[]) {
+  const [first] = numbers
+  return numbers.length === 1
+    ? {
+        title: `Stop renewing ${numberWords(first.digits)}?`,
+        description: `It ends ${first.endsAt ? `on ${formatDate(first.endsAt)}` : "with its month"} and can't be renewed again. It keeps taking texts until then.`,
+        confirmLabel: "Stop renewing",
+      }
+    : {
+        title: `Stop renewing ${numbers.length} numbers?`,
+        description: "Each one ends with the month it is paid for and can't be renewed again. It keeps taking texts until then.",
+        confirmLabel: "Stop renewing",
+      }
+}
+
 /**
- * Asks before a rental stops renewing, from the Get a number box, a number's
- * right panel, its right-click and Mass select: nothing in Content starts it
- * renewing again.
+ * Asks before a rental stops renewing, from the Get a number box. The Numbers
+ * list and its record ask with the same words.
  */
 export function StopRenewingDialog({
   open,
@@ -22,22 +37,14 @@ export function StopRenewingDialog({
   onClose: () => void
   onConfirm: () => void
 }) {
-  const [first] = numbers
-  if (!first) return null
-  const one = numbers.length === 1
+  if (!numbers.length) return null
   return (
-    <ConfirmDialog
+    <QuestionDropdown
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
-      title={one ? "Stop renewing this number?" : `Stop renewing ${numbers.length} numbers?`}
-      description={
-        one
-          ? `${numberWords(first.digits)} ends ${first.endsAt ? `on ${formatDate(first.endsAt)}` : "with its month"} and cannot be renewed again. It keeps taking texts until then.`
-          : "Each one ends with the month it is paid for and cannot be renewed again. It keeps taking texts until then."
-      }
-      confirmLabel="Stop renewing"
+      {...stopRenewingWords(numbers)}
       loading={loading}
       onConfirm={onConfirm}
     />

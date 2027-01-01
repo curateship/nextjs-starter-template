@@ -1,9 +1,8 @@
 import * as React from "react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { ListHeader } from "@/components/content-app/list-header"
+import { WaitingMiddle } from "@/components/content-app/list-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { ErrorRow } from "@/components/ui/error-row"
 import { WorkspacePanel } from "@/components/ui/resizable"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getFlow, getFlowErrorMessage, getFlowRun, listFlowRuns, listFlows, loadFlowKindPrices } from "@/lib/api/video/flow"
@@ -64,16 +63,13 @@ export function FlowProjectPane({
   projectId,
   search,
   lead,
-  end,
   runFlow,
   frame,
 }: {
   projectId: string
   search: FlowSearch
-  /** What the one header starts with: the reopen button and the project's controls. */
+  /** What the one header starts with: the project's controls. */
   lead: React.ReactNode
-  /** The project's ⋮, before the right panel's reopen button. */
-  end: React.ReactNode
   /** Run a flow, the header's button. */
   runFlow: React.ReactNode
   frame: CrmFrame
@@ -86,7 +82,7 @@ export function FlowProjectPane({
   const content = search.run ? (
     <FlowRunPage key={`run:${search.run}`} runId={search.run} search={search} frame={frame} tabs={lead} />
   ) : (
-    <RunsList key="runs" listRead={listRead} search={search} frame={frame} tabs={lead} end={end} primary={runFlow} projectId={projectId} />
+    <RunsList key="runs" listRead={listRead} search={search} frame={frame} tabs={lead} primary={runFlow} projectId={projectId} />
   )
   return <FlowPlaceProvider value={place}>{content}</FlowPlaceProvider>
 }
@@ -124,12 +120,7 @@ function Waiting({
    */
   bare?: boolean
 }) {
-  const content = (
-    <div className="@container flex min-h-0 flex-1 flex-col">
-      <ListHeader tabs={tabs} search={null} massSelect={null} menuLabel="More" end={<PanelReopenButton side="right" label={right.showLabel} />} />
-      {error ? <ErrorRow message={error} onRetry={onRetry} className="p-4" /> : <LoadingRow label={label} />}
-    </div>
-  )
+  const content = <WaitingMiddle tabs={tabs} reopen={right.showLabel} label={label} error={error} onRetry={onRetry} />
   return frame({
     ids: [],
     bare,
@@ -147,7 +138,6 @@ function FlowsList({ listRead, search, frame, tabs }: { listRead: number; search
       flows={read.data.flows}
       search={search}
       heading={tabs}
-      headingEnd={<PanelReopenButton side="right" label={right.showLabel} />}
       frame={frame}
     />
   )
@@ -168,7 +158,6 @@ function RunsList({
   search,
   frame,
   tabs,
-  end,
   primary,
   projectId,
 }: {
@@ -176,7 +165,6 @@ function RunsList({
   search: FlowSearch
   frame: CrmFrame
   tabs: React.ReactNode
-  end?: React.ReactNode
   primary?: React.ReactNode
   /** One project's runs, on its Flow tab; none is every run, on the Flow row. */
   projectId?: string
@@ -186,12 +174,6 @@ function RunsList({
     remember: projectId ? `content-flow-runs:${projectId}` : "content-flow-runs",
   })
   const right = { label: "Run", showLabel: "Show the run" }
-  const reopen = (
-    <>
-      {end}
-      <PanelReopenButton side="right" label={right.showLabel} />
-    </>
-  )
   if (!read.data) {
     return <Waiting tabs={tabs} label={projectId ? "Reading this project's runs" : "Reading your runs"} error={read.error} onRetry={read.retry} frame={frame} right={right} />
   }
@@ -200,7 +182,6 @@ function RunsList({
       runs={read.data}
       search={search}
       heading={tabs}
-      headingEnd={reopen}
       frame={frame}
       primary={primary}
       filterProjects={projectId ? null : projectsOf(read.data)}

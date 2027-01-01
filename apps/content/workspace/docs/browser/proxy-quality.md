@@ -49,7 +49,7 @@ The code:
   - Bad is refused everywhere.
 - **New proxy and New profile open a popover** under their button: "Clicking
   on add new proxy should open a popover and not a modal", then "Both become
-  popovers". Paste in a list stays a window.
+  popovers". Paste in a list is a dropdown too, since 1 Jan 2027.
 
 ## The checks
 
@@ -226,7 +226,7 @@ then the three lines read "Not read".
   carries u/sample").
 - **Replace it.** In a proxy's ⋮. Each profile on it moves to a Good proxy
   nobody uses, of the same kind, from the same country when there is one, one
-  spare each. A window lists each move and each profile with no spare left.
+  spare each. The question lists each move and each profile with no spare left.
   **Replace every Bad proxy**, in Proxies' ⋮, does the same for every Bad
   proxy, so two never take the same spare. An open browser picks up its new
   proxy the next time it starts.
@@ -267,8 +267,8 @@ Every change saves itself; there is no Save button.
   - a grey dash and what happened when a check could not decide, such as no
     IPQualityScore key.
   Each row says how long ago it ran. A proxy in a counted ban ends the list
-  with a red "Bans" row. A SIM phone's address on its Setup tab uses the
-  same rows.
+  with a red "Bans" row. A SIM phone's address, in the setup check on its Health tab,
+  uses the same rows.
 - **Filter** has Grade, Seller and Country beside Last test and Kind.
 - **One name for a test: Full check.** The row's cog, a proxy's ⋮ and footer,
   and a ticked selection's **Full check ticked** all run the same check.
@@ -279,15 +279,15 @@ Every change saves itself; there is no Save button.
 - **Replace it**, **Replace every Bad proxy** and **Release its accounts**
   say what is running ("Replacing US-3…") on that line while they work, and
   a second press waits for the first.
-- **A proxy's ⋮** holds the seller's promises (seller, country paid for, keeps
-  its address, sticky for), **Copy a note for the seller** when a check failed
-  or is worth watching, **Replace it**, and **Release its accounts** while it
-  holds them.
+- **What the seller promised** (Its address: Stays the same or May change, and Sticky for) is the Seller card, and the
+  country paid for is in Details. The footer's ⋮ has **Copy a note for the seller** when
+  a check failed or is worth watching, **Replace it**, and **Release its accounts** while
+  it holds them.
 - **Copy a note for the seller** copies the failed checks with when each ran,
   ready to paste into a support chat, and the line above the list says
   "Copied the note for US-3."
 - **Replace every Bad proxy with none carrying a profile** says just that in
-  its window's title, "No Bad proxy carries a profile", with nothing under
+  its question, "No Bad proxy carries a profile", with nothing under
   it to contradict it.
 - **New proxy** is a popover. Create tests the proxy first:
   - One that answers is saved and fully checked, so it arrives graded.

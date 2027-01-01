@@ -44,7 +44,7 @@ export function ThumbnailMenu() {
   const checkValue = !open
     ? ""
     : !check
-      ? "Not checked"
+      ? "Not checked yet"
       : check.version !== open.version
         ? "Out of date"
         : `${Math.round(check.marks.reduce((sum, mark) => sum + mark.mark, 0) / check.marks.length)} out of 10`
@@ -72,7 +72,7 @@ export function ThumbnailMenu() {
           onPick={(next) => setTries(Number(next) as AiTries)}
         />
         <PickMenuRow
-          label="Picture model"
+          label="Image model"
           value={ACTOR_IMAGE_MODELS.find((item) => item.id === model)?.label ?? ""}
           options={ACTOR_IMAGE_MODELS.map((item) => ({ value: item.id, label: `${item.label} · ${formatCents(aiUnitCostCents(item.id, 1))}` }))}
           selected={model}
@@ -192,7 +192,7 @@ function TemplatesField() {
         </form>
       ) : null}
       <p className="text-xs text-muted-foreground">
-        {onlyThisProject ? "Only this project can start from it." : "Everyone on the site can start from a template."} Pictures become empty spots.
+        {onlyThisProject ? "Only this project can start from it." : "Everyone on the site can start from a template."} Images become empty spots.
       </p>
       {changeable.map((template) => (
         <div key={template.id} className="flex items-center gap-1">
@@ -249,7 +249,7 @@ function TemplatesField() {
         }}
         title={`Delete ${deleting?.name ?? "the template"}?`}
         description="Everyone who could start from it loses it. Thumbnails already made from it stay as they are. This can't be undone."
-        confirmLabel="Delete"
+        confirmLabel="Delete template"
         loading={busy !== null}
         onConfirm={() => {
           const target = deleting
@@ -304,10 +304,10 @@ function CopyStyleField() {
       </form>
       {guest ? null : (
       <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => setPicking(true)}>
-        Or copy it from a picture
+        Or copy it from an image
       </Button>
       )}
-      <p className="text-xs text-muted-foreground">Takes the layout and colours, never the picture itself.</p>
+      <p className="text-xs text-muted-foreground">Takes the layout and colours, never the image itself.</p>
       {made ? (
         <p role="status" className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
           Saved as the template &ldquo;{made}&rdquo;, in + → From a template.

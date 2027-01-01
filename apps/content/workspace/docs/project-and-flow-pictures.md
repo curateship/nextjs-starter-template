@@ -42,7 +42,7 @@ project and flow". The task is
 - **With no picture**, the press opens the media library, where a picture is
   uploaded or picked. An upload asks for its own crop first, as every upload
   does; Use original keeps the whole file.
-- **With a picture**, the press opens a menu: Change picture, Crop, then
+- **With a picture**, the press opens a menu: Change image, Crop, then
   Remove picture in red.
 - **The crop window** opens after every pick and from Crop: the picture with a
   square on it, dragged to move and pulled at its corners to zoom. Save
@@ -118,5 +118,5 @@ browser remembers the pick for each (`content-projects-layout`,
   no tile: the lists leave it out by its own flag.
 - **The drawing** is `RecordPictureTile` and the changing is
   `RecordPictureEditor`, both in
-  `src/components/content-app/record-picture.tsx`; the cards are
-  `src/components/content-app/record-cards.tsx`.
+  `src/components/content-app/record-picture.tsx`; the cards are the shell's
+  (`grid` on `RecordsList`).

@@ -28,4 +28,4 @@ export const VERSION_REASON_LABEL: Record<VersionReason, string> = {
 export const VERSION_NOT_FOUND_MESSAGE =
   "That version is no longer kept. It may have been replaced by a newer one."
 export const VERSION_UNREADABLE_MESSAGE =
-  "That version was saved in a form the editor can no longer read, so it cannot be opened."
+  "That version was saved in a form the editor can no longer read, so it can't be opened."

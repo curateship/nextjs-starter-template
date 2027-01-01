@@ -20,12 +20,16 @@ import { useFlowPlace } from "./flow-place"
  */
 export function NewFlowDropdown({
   trigger,
+  open,
+  onOpenChange: setOpen,
   onCreated,
 }: {
   trigger: React.ReactNode
+  /** Held by the list, since the left panel's + opens it too. */
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onCreated: (flowId: string) => Promise<void> | void
 }) {
-  const [open, setOpen] = React.useState(false)
   const [name, setName] = React.useState("")
   const [run, busy] = useAsyncAction(getFlowErrorMessage)
   const submit = () =>

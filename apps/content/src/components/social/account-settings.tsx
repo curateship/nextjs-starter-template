@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { CardGroup } from "@/components/ui/card"
@@ -151,7 +152,7 @@ function RedditAccountSettings() {
                 <Link
                   to="/admin/anti-detect"
                   search={{ section: "phones", open: chosenPhone.id }}
-                  className="font-medium text-foreground underline underline-offset-2"
+                  className={textLinkClassName}
                 >
                   Open {chosenPhone.name}
                 </Link>{" "}
@@ -163,7 +164,7 @@ function RedditAccountSettings() {
                 <Link
                   to="/admin/anti-detect"
                   search={{ section: "profiles", open: chosen.id }}
-                  className="font-medium text-foreground underline underline-offset-2"
+                  className={textLinkClassName}
                 >
                   Open {chosen.name}
                 </Link>{" "}
@@ -177,7 +178,7 @@ function RedditAccountSettings() {
                 <Link
                   to="/admin/anti-detect"
                   search={{ section: "profiles" }}
-                  className="font-medium text-foreground underline underline-offset-2"
+                  className={textLinkClassName}
                 >
                   Anti Detect dashboard&apos;s Profiles
                 </Link>
@@ -217,7 +218,7 @@ function RedditAccountSettings() {
               <>
                 Drafts use this voice&apos;s words, what you make and your rules. Change them in
                 Assets → Voices on any{" "}
-                <Link to="/admin/projects" className="font-medium text-foreground underline underline-offset-2">
+                <Link to="/admin/projects" className={textLinkClassName}>
                   project&apos;s page
                 </Link>
                 . Every account using it changes with it.
@@ -226,7 +227,7 @@ function RedditAccountSettings() {
               <>
                 Without a voice, drafts are written plainly and never mention what
                 you make. Write one in Assets → Voices on any{" "}
-                <Link to="/admin/projects" className="font-medium text-foreground underline underline-offset-2">
+                <Link to="/admin/projects" className={textLinkClassName}>
                   project&apos;s page
                 </Link>
                 .

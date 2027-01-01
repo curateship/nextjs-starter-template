@@ -29,7 +29,7 @@ export const FIX_WORD_MIN_SPEED = 0.25
 export const FIX_WORD_NO_TEXT_MESSAGE = "Type what should be said instead"
 export const FIX_WORD_NOT_SOUND_MESSAGE = "Pick a clip with its own sound, a video or a recording, to fix a word in."
 export const FIX_WORD_SAMPLE_TOO_SHORT_MESSAGE = `The recording needs at least ${VOICE_COPY_MIN_SECONDS} seconds of sound to copy the voice from.`
-export const FIX_WORD_FAILED_MESSAGE = "The words couldn't be said again this time. Try again."
+export const FIX_WORD_FAILED_MESSAGE = "The words could not be said again this time. Try again."
 export const FIX_WORD_SPLIT_MESSAGE =
   "Those words are no longer in one piece of the clip. Pick a shorter run."
 export const FIX_WORD_TOO_LONG_MESSAGE =

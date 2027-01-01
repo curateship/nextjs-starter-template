@@ -125,7 +125,7 @@ One module serves both, `src/components/social/phone-apps/app-module.tsx`:
 - **The middle column** is two tabs, **Posts** (every photo and video the
   project posted on the network, with its numbers) and **Comments** (what
   people wrote under them). `?view=comments` is the Comments tab, and
-  `?comment=<id>` an open comment. **Jobs** opens the same Jobs window as
+  `?comment=<id>` an open comment. **Jobs** opens the same list as
   Reddit's, and **New post** opens the new post in a popover under it.
 - **The right column** is the project's accounts on the network, or, with a
   comment open, the comment and the answer to it.
@@ -147,7 +147,7 @@ platform.
 | Comments, a page across every project | **Sent** in Reddit's lists from the Commenting block, with its Failed list ([What happened to your comments](reddit/sent-comments.md)) |
 | Posts of your own, a list under Comments | Reddit's **Posts** row, with Failed beside it and New post in the header's popover ([Posts of your own](reddit/your-own-posts.md)) |
 | Reddit accounts, a page | The **Accounts** section of the Projects dashboard, every platform's, with a tab per network; **Manage accounts** in the accounts dropdown goes there filtered to Reddit ([The Projects dashboard's Accounts](reddit/accounts-dashboard.md)) |
-| Jobs, a page | The **Jobs** window, from **Jobs** on the project ⋮'s General tab or the Commenting block's ⋮ ([The Jobs window](browser/jobs-dashboard.md)) |
+| Jobs, a page | **Jobs**, from **Jobs** on the project ⋮'s General tab or the Commenting block's ⋮ ([Jobs](browser/jobs-dashboard.md)) |
 | Account cards in the left column | The **Comment as** dropdown above the comment box ([The accounts dropdown](commenting.md#the-accounts-dropdown)) |
 
 - **On Posts** Reddit shows Posts and Failed, New post in the header's
@@ -156,7 +156,7 @@ platform.
 - **Commenting** is Reddit's lists from the Commenting block's: To look at, Replied, Skipped, Today,
   Sent and Keywords, at `/admin/projects?commenting=reddit`, the list as
   `?view=` (none means To look at), and Sent's Failed list as `?list=failed`.
-- **The Jobs window** reads its list when it opens, with a spinner in the
+- **Jobs** reads its list when it opens, with a spinner in the
   window until then. It lists every job, not this project's alone, because one
   reader browser searches for every project. The open window is in the address
   as `?window=jobs`, and Done or Escape shuts it and reads the queue again.
@@ -263,7 +263,7 @@ the account if it moves to another project. `/admin/today`, `/admin/jobs` and
 
 | Address | Lands on |
 | --- | --- |
-| `/admin/comments?replies=<id>` or `?comment=<id>` | The Reddit block's Sent, with the project the comment's account is in now in Filter, and that Replies window or comment open |
+| `/admin/comments?replies=<id>` or `?comment=<id>` | The Reddit block's Sent, with the project the comment's account is in now in Filter, and that comment open |
 | `/admin/comments`, `?tab=failed` | The Reddit block's Sent, every project's, and that list |
 | `/admin/comments?tab=posts` | Reddit's Posts on the only project, or the Projects dashboard |
 
@@ -289,7 +289,7 @@ It is still stored, and shows again once its account is put in a project.
   `src/components/social/reddit/reddit-posts-module.tsx` is Reddit's posts.
   Reddit's commenting block's lists are `reddit-module.tsx`, drawn by
   `src/components/content-app/commenting-page.tsx`. Promote's dropdown is
-  `networkChoices` in `workspace.tsx`, and the ⋮ `project-menu.tsx`. The Jobs window is `jobs-window.tsx` and the dropdown
+  `networkChoices` in `workspace.tsx`, and the ⋮ `project-menu.tsx`. Jobs is `jobs-window.tsx` and the dropdown
   `account-picker.tsx`, beside it. Instagram's and TikTok's module is
   `src/components/social/phone-apps/app-module.tsx`.
 - **The old address** `/admin/comments` is

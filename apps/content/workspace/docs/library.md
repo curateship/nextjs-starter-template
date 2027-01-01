@@ -41,7 +41,7 @@ or format is on the right in the shell's record frame
   hook has its link instead, and no Open in the project, because there is no
   video.
 - **The Tags card** says Tags once: the box inside it has no label of its own
-  on screen, only one a screen reader reads (`TagField`'s `inTagsCard`).
+  on screen, only one a screen reader reads.
 
 ### Make a carousel
 
@@ -99,7 +99,7 @@ have one type (`src/lib/viral/hook-types.ts`, `src/server/viral/hook-types.ts`).
 
 Tyler, 6 Nov 2026: "Words, link, tags". "+ New hook" sits last in the Hooks
 tab's header and opens the usual New dropdown
-(`src/components/viral/library-own-hook.tsx`, `src/server/viral/own-hooks.ts`).
+(`src/components/viral/new-hook.tsx`, `src/server/viral/own-hooks.ts`).
 
 - **What it holds.** The words, an optional link to where you heard it, a
   type, and your tags. The link is kept only when it starts with http:// or

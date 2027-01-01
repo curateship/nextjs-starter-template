@@ -228,9 +228,7 @@ channel showed the person icon, and the same pictures load without it.
   (`useBoxWidth` in `src/lib/content-app/use-box-width.ts`).
 - **The ⋮ over the bins** hides or shows any column but the channel's name, a
   tick each, kept in this browser ("Add a 3 dot dropdown here that I can
-  hide/unhide a col"). The shell's table has no heading over its own bins, so
-  this list draws its last column itself, bins included, the same as the
-  table draws them (`columns-menu.tsx`). One click shows
+  hide/unhide a col"). It is the shared list's own ([list-header.md](list-header.md)). One click shows
 it on the right, a double click opens it (`one-click-two-clicks.md`).
 
 - **The right panel** is the open tally's own, Notes and one Channel card
@@ -254,7 +252,7 @@ it on the right, a double click opens it (`one-click-two-clicks.md`).
   tally.
 - **One unsaved tally waits at a time.** Tallying another channel deletes the
   one before, and any unsaved tally a day old goes too.
-- **Select** in the ⋮ ticks rows. The "N selected" menu holds Compare side by
+- **Select** in the header ticks rows. The "N selected" menu holds Compare side by
   side (2 to 4) and Delete. Compare's back arrow goes to the project when
   every channel compared is filed under it, and to the Projects table
   otherwise.
@@ -579,7 +577,8 @@ never runs again.
   on its channel: the Notes card ([Notes](#notes)), then one **Channel** card with
   everything else (Tyler, 28 Dec 2026: "Combine the rest of the cards (except
   notes) into the channel card"). A line that reaches the card's edges sits over
-  each group, and the group's figure is in bold beside its name:
+  each group, and the group's figure is on grey right after its name (Tyler, 1 Jan
+  2027, of Earned: "move the amount here with a bg"):
   - **The facts:** subscribers, monetized, last run, how it was read, project and
     whether it is saved.
   - **Earned:** the total, then each side's money.

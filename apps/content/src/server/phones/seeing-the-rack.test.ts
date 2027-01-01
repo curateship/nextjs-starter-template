@@ -71,7 +71,7 @@ describe("seeing the rack", () => {
   const nothing = { frames: [], texts: [] }
 
   describe("the wall", () => {
-    it("asks the rack for wall pictures of the connected phones only, while the wall is open", async () => {
+    it("asks the rack for wall images of the connected phones only, while the wall is open", async () => {
       expect((await exchangeScreens(rack, nothing, db)).wall).toEqual([])
       await holdPhones(userId, [phones.B2], true, db)
       // Another rack's wall asks nothing of this one.
@@ -83,7 +83,7 @@ describe("seeing the rack", () => {
       expect((await exchangeScreens(rack, nothing, db, new Date(Date.now() + 11_000))).wall).toEqual([])
     })
 
-    it("keeps a wall picture apart from the window's, and lets it go stale after 30 seconds", async () => {
+    it("keeps a wall image apart from the window's, and lets it go stale after 30 seconds", async () => {
       wantWall(userId, rack.id)
       await exchangeScreens(
         rack,

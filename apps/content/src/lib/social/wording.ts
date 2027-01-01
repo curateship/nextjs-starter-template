@@ -133,11 +133,11 @@ export function postingRefusalText(
     return "This account's project is paused. Resume the project on its dashboard to post from it again."
   }
   if (state.paused === "network") {
-    return "This network is paused on the account's project. Resume it in the project's left column to post again."
+    return "This network is paused on the account's project. Resume it in the project's ⋮, under Networks, to post again."
   }
   if (state.paused === "brake") return brakeWords("reddit")
   if (state.warmUp.ageUnknown) {
-    return "Content has not read how old this account is, so it cannot tell when the warm-up ends. Tick it on the Accounts dashboard, and click Check now, then try again."
+    return "Content has not read how old this account is, so it can't tell when the warm-up ends. Tick it on the Accounts dashboard, and click Check now, then try again."
   }
   if (state.warmUp.endsAt && state.warmUp.endsAt > now) {
     return `This account is still warming up. Its first comment is allowed ${whenText(state.warmUp.endsAt, now, timeZone)}.`
@@ -218,25 +218,6 @@ function ordinal(value: number): string {
 }
 
 /**
- * When a post went up, in the words the list column uses, or "-" in a table for a date nobody has. A sentence
- * leaves a missing date out instead.
- *
- * Whole days apart rather than hours, through the shell's own `daysBetween`,
- * because 11pm and 1am are an hour apart and reading as a day apart is what
- * makes a date column feel wrong.
- */
-export function postedDateText(postedAt: Date | null, now: Date = new Date()): string {
-  if (!postedAt) return "-"
-  const days = daysBetween(postedAt, now)
-  if (days <= 0) return "Today"
-  if (days === 1) return "Yesterday"
-  if (days < 7) return `${days} days ago`
-  if (days < 14) return "Last week"
-  if (days < 60) return `${Math.floor(days / 7)} weeks ago`
-  return `${Math.floor(days / 30)} months ago`
-}
-
-/**
  * A saved search's name on its card: the words, or for a watch, which has
  * none, the subreddit it watches. The subreddit leads, because the keywords
  * panel opens at its narrowest: at a 1440px window a card has about 50px for
@@ -247,7 +228,7 @@ export function keywordTitle(input: { term: string; subreddits: string[] }): str
 }
 
 /**
- * What a saved keyword searches, for its line in the keywords dropdown.
+ * What a saved keyword searches, for its row in Keywords.
  *
  * Says both things a search is made of beside its words, because a keyword
  * that quietly searches one subreddit looks the same as one that searches
@@ -272,22 +253,6 @@ export function keywordScopeText(input: { term: string; subreddits: string[]; ti
   return [windows[input.timeWindow] ?? input.timeWindow, where].join(" · ")
 }
 
-/** When a keyword last searched, for its row in the keywords dropdown: "6 days ago", or "not searched yet". */
-export function keywordChipTimeText(input: { lastRunAt: Date | null }, now: Date = new Date()): string {
-  return input.lastRunAt ? relativeText(input.lastRunAt, now) : "not searched yet"
-}
-
-/** "just now", "5 minutes ago", "2 hours ago", "3 days ago". */
-function relativeText(at: Date, now: Date): string {
-  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(at).getTime()) / 60_000))
-  if (minutes < 1) return "just now"
-  if (minutes < 60) return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`
-  const days = Math.floor(hours / 24)
-  return `${days} ${days === 1 ? "day" : "days"} ago`
-}
-
 /**
  * What an empty list of posts says, and it is never the same sentence twice.
  *
@@ -308,15 +273,15 @@ export function emptyFindsWords(input: {
 }): string {
   if (input.loading) return "Reading the posts"
   if (input.searchHidAll) return "No post matches those words."
-  if (!input.hasKeywords) return "No keywords yet. Add one above and it searches straight away."
+  if (!input.hasKeywords) return "No keywords yet. A new one is searched straight away."
   if (input.everything) {
     if (input.tab === "commented") return "You have not replied to any post yet."
     if (input.tab === "skipped") return "You have not skipped any post."
-    return "Nothing is waiting under any keyword. Click the search button beside one to look again."
+    return "Nothing is waiting under any keyword. Search again is on Keywords."
   }
   if (input.tab === "commented") return "You have not replied to anything here yet."
   if (input.tab === "skipped") return "You have not skipped anything here."
-  return "Nothing found for this keyword yet. Click the search button beside it."
+  return "Nothing found for this keyword yet. Search again is on Keywords."
 }
 
 /**
@@ -330,7 +295,7 @@ export function noWordsText(find: {
   linkReadAt: Date | null
   linkError: string
 }): string {
-  const plain = "This post has no words of its own. It is a link or a picture."
+  const plain = "This post has no words of its own. It is a link or an image."
   if (!find.linkUrl) return plain
   if (!find.linkReadAt) {
     return "This post is a link with no words of its own. Content is reading the page it links to, which shows here when you open the post again."
@@ -412,11 +377,6 @@ export function voiceUsersList(usedBy: ReadonlyArray<{ platform: string; handle:
   return names.length <= 1
     ? (names[0] ?? "")
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
-}
-
-/** Who drafts with a voice, as one sentence. */
-export function voiceUsersWords(usedBy: ReadonlyArray<{ platform: string; handle: string }>): string {
-  return usedBy.length ? `Used by ${voiceUsersList(usedBy)}.` : "No account uses it yet."
 }
 
 /** What deleting voices does to the accounts using them, as one sentence. */

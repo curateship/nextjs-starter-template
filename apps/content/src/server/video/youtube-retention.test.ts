@@ -298,7 +298,7 @@ describe("pasting the link", () => {
     expect(google.calls).toHaveLength(0)
   })
 
-  it("keeps the link when the figures cannot be read yet", async () => {
+  it("keeps the link when the figures can't be read yet", async () => {
     await connectChannel()
     const { job } = await exportRow()
     const google = fakeGoogle({
@@ -518,7 +518,7 @@ describe("connecting the channel", () => {
     expect((await getYoutubeConnectionStatus(database)).channel).toBeNull()
   })
 
-  it("deletes the sign-in on Disconnect even when Google cannot be reached", async () => {
+  it("deletes the sign-in on Disconnect even when Google can't be reached", async () => {
     await connectChannel()
     const unreachable = (async () => {
       throw new Error("offline")

@@ -52,7 +52,7 @@ export function LayersPanelBody({
   if (!layers.length) {
     return (
       <p className="text-sm text-muted-foreground">
-        This slide has no layers yet. Add text, a picture or a shadow from the
+        This slide has no layers yet. Add text, an image or a shadow from the
         rail.
       </p>
     )

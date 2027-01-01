@@ -336,7 +336,7 @@ async function spPost<T>(key: string, path: string, fields: Record<string, strin
     throw new Error("SMSPool did not accept the API key. Check it in Settings, Numbers.")
   }
   if (response.status === 429) throw new Error("SMSPool is asking Content to slow down. Try again in a minute.")
-  if (!body) throw new Error(`SMSPool sent an answer Content cannot read (it answered ${response.status}).`)
+  if (!body) throw new Error(`SMSPool sent an answer Content can't read (it answered ${response.status}).`)
   if (body.success === 0) throw new Error(`SMSPool said: ${body.message || "it refused."}`)
   if (!response.ok) throw new Error(`SMSPool refused it (it answered ${response.status}).`)
   return body

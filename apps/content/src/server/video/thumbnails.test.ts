@@ -132,7 +132,7 @@ describe("a thumbnail made from a frame", () => {
 })
 
 describe("duplicating a thumbnail (Polish/07 Part 42)", () => {
-  it("copies the design and the title into the same project and video, unstarred and with no picture", async () => {
+  it("copies the design and the title into the same project and video, unstarred and with no image", async () => {
     const { user, videoId, projectId } = await personWithVideo()
     const made = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "tall", layers: words("BIG"), backgroundColor: "#112233", title: "My trip", database })
     await thumbnails.setMainThumbnail(user.id, made.id, true, database)
@@ -190,7 +190,7 @@ describe("thumbnails of a video", () => {
 })
 
 describe("the main thumbnail", () => {
-  it("keeps one library picture per shape, moving it to the newly starred one", async () => {
+  it("keeps one library image per shape, moving it to the newly starred one", async () => {
     const { user, videoId } = await personWithVideo()
     const first = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", layers: words("A"), database })
     const second = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", layers: words("B"), database })
@@ -205,7 +205,7 @@ describe("the main thumbnail", () => {
     expect((await database.select().from(customShellMedia).where(eq(customShellMedia.userId, user.id)))).toHaveLength(1)
   })
 
-  it("takes the library picture away when the star comes off", async () => {
+  it("takes the library image away when the star comes off", async () => {
     const { user, videoId } = await personWithVideo()
     const made = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", layers: words("A"), database })
     await thumbnails.setMainThumbnail(user.id, made.id, true, database)
@@ -214,7 +214,7 @@ describe("the main thumbnail", () => {
     expect(await database.select().from(customShellMedia).where(eq(customShellMedia.userId, user.id))).toHaveLength(0)
   })
 
-  it("leaves the picture in the library when a timeline uses it", async () => {
+  it("leaves the image in the library when a timeline uses it", async () => {
     const { user, videoId } = await personWithVideo()
     const made = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", layers: words("A"), database })
     await thumbnails.setMainThumbnail(user.id, made.id, true, database)
@@ -232,7 +232,7 @@ describe("the main thumbnail", () => {
     expect(await database.select().from(customShellMedia).where(eq(customShellMedia.userId, user.id))).toHaveLength(1)
   })
 
-  it("is the video's picture in the Videos tab", async () => {
+  it("is the video's image in the Videos tab", async () => {
     const { user, videoId } = await personWithVideo()
     const made = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", layers: words("A"), database })
     await thumbnails.setMainThumbnail(user.id, made.id, true, database)
@@ -275,7 +275,7 @@ describe("the main thumbnail", () => {
 })
 
 describe("templates", () => {
-  it("are offered to everyone on the site, with pictures left as spots", async () => {
+  it("are offered to everyone on the site, with images left as spots", async () => {
     const site = await insertWorkspace(database)
     const maker = await personWithVideo(site.id)
     const colleague = await personWithVideo(site.id)

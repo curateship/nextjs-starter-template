@@ -337,18 +337,18 @@ export function phoneStepRefusal(routine: string, phoneName: string): string | n
   if (!APP_PREFIXES.some((prefix) => routine.startsWith(prefix))) return null
   if ((PHONE_APP_ROUTINES as readonly string[]).includes(routine)) return null
   if (routine.startsWith("medium/")) {
-    return `${phoneName} cannot do ${actionWords(routine)}: on a phone, the Medium app reads who is signed in, sends responses and answers, and warms up. Articles, edits, deletes, lists and sign-in links need the account on a browser profile. Nothing was sent.`
+    return `${phoneName} can't do ${actionWords(routine)}: on a phone, the Medium app reads who is signed in, sends responses and answers, and warms up. Articles, edits, deletes, lists and sign-in links need the account on a browser profile. Nothing was sent.`
   }
   if (routine.startsWith("x/")) {
-    return `${phoneName} cannot do ${actionWords(routine)}: on a phone, the X app reads who is signed in, replies, quotes, posts, follows, warms up, and reads and answers messages. Searches, reading posts again, edits, deletes, lists and sign-in codes are done in a browser. Nothing was sent.`
+    return `${phoneName} can't do ${actionWords(routine)}: on a phone, the X app reads who is signed in, replies, quotes, posts, follows, warms up, and reads and answers messages. Searches, reading posts again, edits, deletes, lists and sign-in codes are done in a browser. Nothing was sent.`
   }
   if (routine.startsWith("youtube/")) {
-    return `${phoneName} cannot do ${actionWords(routine)}: on a phone, the YouTube app reads who is signed in, uploads videos and Shorts, takes the daily reading, and reads and answers comments. Nothing was sent.`
+    return `${phoneName} can't do ${actionWords(routine)}: on a phone, the YouTube app reads who is signed in, uploads videos and Shorts, takes the daily reading, and reads and answers comments. Nothing was sent.`
   }
   if (routine.startsWith("linkedin/")) {
-    return `${phoneName} cannot do ${actionWords(routine)}: on a phone, the LinkedIn app reads who is signed in, comments, posts with words and a picture, sends and accepts connection requests, warms up, and reads and answers messages. Who viewed the profile, the account's numbers, its own feed, searches, reading posts again, edits, deletes, newsletters and the emailed sign-in code are done in a browser. Nothing was sent.`
+    return `${phoneName} can't do ${actionWords(routine)}: on a phone, the LinkedIn app reads who is signed in, comments, posts with words and an image, sends and accepts connection requests, warms up, and reads and answers messages. Who viewed the profile, the account's numbers, its own feed, searches, reading posts again, edits, deletes, newsletters and the emailed sign-in code are done in a browser. Nothing was sent.`
   }
-  return `${phoneName} cannot do ${actionWords(routine)} yet: on a phone, the Reddit app reads who is signed in, takes the health reading, posts comments and answers messages. Nothing was sent.`
+  return `${phoneName} can't do ${actionWords(routine)} yet: on a phone, the Reddit app reads who is signed in, takes the health reading, posts comments and answers messages. Nothing was sent.`
 }
 
 /**

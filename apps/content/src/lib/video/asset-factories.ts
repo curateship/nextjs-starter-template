@@ -62,12 +62,12 @@ export const MAX_SHEET_PICTURES = 12
 export const MAX_SHEET_LABEL_LENGTH = 60
 
 export const MAIN_PICTURE_REMOVE_MESSAGE =
-  "Pick another main picture before removing this one."
+  "Pick another main image before removing this one."
 export const SHEET_PICTURE_NOT_FOUND_MESSAGE =
-  "That picture is no longer on this actor's sheet."
-export const SHEET_FULL_MESSAGE = `An actor's sheet holds up to ${MAX_SHEET_PICTURES} pictures.`
+  "That image is no longer on this actor's sheet."
+export const SHEET_FULL_MESSAGE = `An actor's sheet holds up to ${MAX_SHEET_PICTURES} images.`
 export const SHEET_DUPLICATE_MESSAGE =
-  "That picture is already on this actor's sheet."
+  "That image is already on this actor's sheet."
 
 /**
  * Names the actor pictures a first frame was drawn from, by their labels on

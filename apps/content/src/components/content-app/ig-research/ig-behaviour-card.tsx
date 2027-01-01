@@ -2,11 +2,12 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Trash2Icon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -222,7 +223,7 @@ export function IgBehaviourCard({
             Instagram shows its search and hashtags to nobody signed out, so IG Keyword Tracker reads it with a browser profile signed in to a throwaway Instagram
             account that only ever reads. It is never offered as an account that posts, and one that searches X or LinkedIn is refused. Make a new one, with
             a proxy of its own, on the{" "}
-            <Link to="/admin/anti-detect" search={{ section: "profiles" }} className="font-medium text-foreground underline underline-offset-2">
+            <Link to="/admin/anti-detect" search={{ section: "profiles" }} className={textLinkClassName}>
               Anti Detect dashboard&apos;s Profiles
             </Link>
             , and sign it in to Instagram there. With two or more, each read goes to the one that has seen the fewest posts today. One Instagram has stopped is
@@ -252,7 +253,7 @@ export function IgBehaviourCard({
           />
         </>
       )}
-      <ConfirmDialog
+      <QuestionDropdown
         open={removing !== null}
         onOpenChange={(open) => (open ? null : setRemoving(null))}
         title={`Stop ${removing?.profileName ?? "this profile"} reading Instagram?`}

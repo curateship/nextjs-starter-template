@@ -97,7 +97,7 @@ describe("which word is lit", () => {
   })
 })
 
-describe("the pictures an export draws", () => {
+describe("the images an export draws", () => {
   it("cuts the clip wherever the lit word changes, covering all of it", () => {
     expect(litWordRuns({ durationMs: 1_000, trimStartMs: 0 }, TIMES)).toEqual([
       { fromMs: 0, toMs: 100, index: -1 },
@@ -114,7 +114,7 @@ describe("the pictures an export draws", () => {
     ])
   })
 
-  it("splits an entrance's pictures by the lit word", () => {
+  it("splits an entrance's images by the lit word", () => {
     expect(
       splitWindowsByLitWord(
         [

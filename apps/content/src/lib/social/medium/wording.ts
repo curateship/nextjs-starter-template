@@ -48,10 +48,10 @@ export function mediumPostingRefusal(
 ): string | null {
   if (state.paused === "account") return "This account is paused. Resume it on the Accounts dashboard to write from it again."
   if (state.paused === "project") return "This account's project is paused. Resume the project on its dashboard to write from it again."
-  if (state.paused === "network") return "Medium is paused on this project. Resume Medium in the project's left column to write again."
+  if (state.paused === "network") return "Medium is paused on this project. Resume Medium in the project's ⋮, under Networks, to write again."
   if (state.paused === "brake") return brakeWords("medium")
   if (state.warmUp.ageUnknown) {
-    return "Content has not read when this account joined Medium, so it cannot tell when the warm-up ends. Click Check who is signed in on the Accounts dashboard, then try again."
+    return "Content has not read when this account joined Medium, so it can't tell when the warm-up ends. Click Check who is signed in on the Accounts dashboard, then try again."
   }
   if (state.warmUp.endsAt && state.warmUp.endsAt > now) {
     return `This account is in its first ${MEDIUM_WARM_UP_DAYS} days on Medium, warming up. It may write ${whenText(state.warmUp.endsAt, now, timeZone)}.`

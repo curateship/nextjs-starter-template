@@ -23,3 +23,10 @@ export function writerWords(find: Pick<LinkedinFindView, "author">): string {
   const name = find.author.name || (find.author.slug ? `${find.author.kind === "company" ? "company/" : "in/"}${find.author.slug}` : "Someone")
   return find.author.headline ? `${name}, ${find.author.headline}` : name
 }
+
+/** A LinkedIn post has no title, so its first words name it. */
+export function linkedinPostTitle(post: { text: string; author: { name: string } }): string {
+  const words = post.text.replace(/\s+/g, " ").trim()
+  if (!words) return `A post by ${post.author.name || "someone"}`
+  return words.length > 140 ? `${words.slice(0, 140).trimEnd()}…` : words
+}

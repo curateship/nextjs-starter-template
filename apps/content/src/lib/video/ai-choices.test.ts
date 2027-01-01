@@ -31,7 +31,7 @@ describe("who rewrites words", () => {
     expect(pickWriter({ writer: "openai" }, ALL)?.id).toBe("openai")
   })
 
-  it("falls back rather than picking one that cannot run", () => {
+  it("falls back rather than picking one that can't run", () => {
     expect(
       pickWriter({ writer: "gemini" }, { ...NONE, openai: true })?.id
     ).toBe("openai")

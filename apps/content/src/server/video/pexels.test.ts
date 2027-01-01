@@ -78,7 +78,7 @@ describe("Pexels photos for carousels", () => {
     )
   })
 
-  it("leaves out a photo hosted anywhere but Pexels' picture host", async () => {
+  it("leaves out a photo hosted anywhere but Pexels' image host", async () => {
     const pexels = fakePexels(() =>
       Response.json({ photos: [photo(1), photo(2, "evil.example.com")] })
     )

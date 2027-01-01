@@ -2,11 +2,12 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Trash2Icon } from "lucide-react"
 
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -252,7 +253,7 @@ export function XBehaviourCard({
             X shows nothing to a visitor who is not signed in, so X is read by a browser profile signed in to a throwaway X account that only ever reads.
             It is never offered as an account that replies or posts. Profiles that hold an account, and the reader, are not offered. Make a new one, with a
             proxy of its own, on the{" "}
-            <Link to="/admin/anti-detect" search={{ section: "profiles" }} className="font-medium text-foreground underline underline-offset-2">
+            <Link to="/admin/anti-detect" search={{ section: "profiles" }} className={textLinkClassName}>
               Anti Detect dashboard&apos;s Profiles
             </Link>
             , and sign it in to X there. With two or more, each read goes to the one with the most views left. A search account X has stopped for the day is skipped until tomorrow.
@@ -277,7 +278,7 @@ export function XBehaviourCard({
           </p>
         </>
       )}
-      <ConfirmDialog
+      <QuestionDropdown
         open={removing !== null}
         onOpenChange={(open) => (open ? null : setRemoving(null))}
         title={`Stop ${removing?.profileName ?? "this profile"} searching X?`}

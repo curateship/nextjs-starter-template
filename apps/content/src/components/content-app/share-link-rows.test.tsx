@@ -51,11 +51,11 @@ describe("the share link on a video's ⋮", () => {
 
   it("copies a live link and says so, and turns it off in the window", async () => {
     draw({ shared: true })
-    expect(rows()).toEqual(["Copy share link", "Turn off share link"])
+    expect(rows()).toEqual(["Copy share link", "Switch off share link"])
     await click("Copy share link")
     expect(calls.copied).toHaveBeenCalledWith(expect.stringContaining("abc"))
     expect(rows()[0]).toBe("Copied")
-    await click("Turn off share link")
+    await click("Switch off share link")
     expect(onManage).toHaveBeenCalledTimes(1)
   })
 

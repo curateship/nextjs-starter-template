@@ -1,18 +1,18 @@
 import * as React from "react"
 import {
+  type LucideIcon,
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
   FolderInputIcon,
-  FunnelIcon,
   ListChecksIcon,
+  ListFilterIcon,
   Loader2Icon,
-  MoreHorizontalIcon,
+  MoreVerticalIcon,
   PinIcon,
   PinOffIcon,
   SquarePenIcon,
   Trash2Icon,
-  type LucideIcon,
 } from "lucide-react"
 
 import { NoMatches } from "@/components/content-app/no-matches"
@@ -438,7 +438,10 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
           ) : null
         }
         action={
-          <div className="flex items-center gap-2 @max-[19rem]/pieces-head:gap-0">
+          <div
+            // At its narrowest the buttons sit closer, so "Carousels" reads whole (Polish/22 Part 30).
+            className="flex items-center gap-2 @max-[19rem]/pieces-head:gap-0 @max-[12.5rem]/pieces-head:-mr-2 @max-[12.5rem]/pieces-head:[&_button]:w-7"
+          >
             {/* Select sits where Search was, and Search is gone (Tyler, 17 Dec 2026: "remove search function
                 and replace that slot with mass select ... and remove the select text in the bottom"). */}
             {canChange && items?.length ? (
@@ -471,7 +474,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                       aria-pressed={filterOpen}
                       className="relative"
                     >
-                      <FunnelIcon />
+                      <ListFilterIcon />
                       {filterCount ? <SetDot /> : null}
                     </Button>
                   </PopoverTrigger>
@@ -866,7 +869,7 @@ function PieceRow<T extends PieceItem>({
               aria-label={`More for ${name}`}
               className="absolute top-1 right-1 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
             >
-              {busy ? <Loader2Icon className="animate-spin" /> : <MoreHorizontalIcon />}
+              {busy ? <Loader2Icon className="animate-spin" /> : <MoreVerticalIcon />}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
@@ -1114,7 +1117,7 @@ function DeleteDialog<T extends PieceItem>({
             ? adapter.describeDelete(summary)
             : "Counting what goes with them."
       }
-      confirmLabel="Delete"
+      confirmLabel={`Delete ${count === 1 ? adapter.one : adapter.many}`}
       loading={busy}
       onConfirm={() => void remove()}
     >

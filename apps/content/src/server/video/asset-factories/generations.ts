@@ -768,10 +768,10 @@ export async function shotExtras(
 ) {
   const model = VIDEO_MODELS[making.company]
   if (making.endFrameId && !model.endFrame) {
-    throw new Error(`${model.label} cannot land on an end picture`)
+    throw new Error(`${model.label} can't land on an end image`)
   }
   if (making.voiceMediaId && !model.voice) {
-    throw new Error(`${model.label} cannot make someone say a voiceover`)
+    throw new Error(`${model.label} can't make someone say a voiceover`)
   }
   if (making.voiceMediaId && pieces > 1) {
     throw new Error("A voiceover can be said only in a shot of 8 seconds or less")
@@ -789,7 +789,7 @@ export async function shotExtras(
         )
       )
       .limit(1)
-    if (!end) throw new Error("The end picture is no longer in this project")
+    if (!end) throw new Error("The end image is no longer in this project")
     endFrameMediaId = end.mediaId
   }
   if (making.voiceMediaId) {
@@ -1077,7 +1077,7 @@ export async function deleteGenerations(userId: string, shotIds: string[]) {
     )
     .limit(1)
   if (active.length) {
-    throw new Error("A video that is still generating cannot be deleted")
+    throw new Error("A video that is still generating can't be deleted")
   }
   const rows = await db
     .delete(videoAiGenerations)
@@ -1345,7 +1345,7 @@ async function startKeyedJob(job: ClaimedGeneration, company: KeyedCompany) {
       "First frame image is missing"
     )
     const endFrame = job.endFrameMediaId
-      ? await sentPicture(job.userId, job.endFrameMediaId, "The end picture is no longer in your media")
+      ? await sentPicture(job.userId, job.endFrameMediaId, "The end image is no longer in your media")
       : null
     let voiceUrl: string | null = null
     if (job.voiceMediaId) {
@@ -1517,7 +1517,7 @@ async function lastFrame(video: Uint8Array) {
     await writeFile(source, video)
     await runFfmpeg(
       ["-sseof", "-1", "-i", source, "-update", "1", frame],
-      "The last frame of the clip could not be read, so the next piece cannot start. Retry it."
+      "The last frame of the clip could not be read, so the next piece can't start. Retry it."
     )
     return new Uint8Array(await readFile(frame))
   } finally {

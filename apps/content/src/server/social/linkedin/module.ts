@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { promoProfiles } from "@/server/browser/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import type { LinkedinSeen } from "@/lib/social/linkedin/options"
+import type { LinkedinIncoming, LinkedinSeen } from "@/lib/social/linkedin/options"
 import type { LinkedinPostingState } from "@/lib/social/linkedin/wording"
 
 import { jobCounts, type JobCounts } from "../jobs"
@@ -251,13 +251,13 @@ export type LinkedinToday = {
   /** Replies under ours nobody has answered from Promo yet. */
   toAnswer: Array<{
     under: { commentRowId: string } | { postRowId: string }
-    /** Set by a commenting block that lists every project's rows (`every-project.ts`). */
-    projectId?: string
-    projectName?: string
     /** What it answers, in a few words. */
     about: string
     account: string
-    incoming: { id: string; name: string; headline: string; text: string; reactions: number; postedAt: string | null }
+    /** The account the answer goes from, and our whole words it answers. Null once the account is gone. */
+    accountId: string | null
+    mine: string
+    incoming: LinkedinIncoming
   }>
   /** Connection requests waiting on the accounts, people the project sells to first. */
   invites: number
@@ -270,18 +270,27 @@ export async function readLinkedinToday(userId: string, projectId: string, db: C
   const answered = await answeredLinkedinIds(userId, db)
   const toAnswer: LinkedinToday["toAnswer"] = []
   const comments = await db
-    .select({ row: promoLinkedinComments, handle: promoAccounts.handle })
+    .select({ row: promoLinkedinComments, handle: promoAccounts.handle, accountId: promoAccounts.id })
     .from(promoLinkedinComments)
     .innerJoin(promoAccounts, eq(promoAccounts.id, promoLinkedinComments.accountId))
     .where(and(eq(promoLinkedinComments.userId, userId), eq(promoLinkedinComments.projectId, projectId), eq(promoLinkedinComments.status, "posted")))
-  for (const { row, handle } of comments) {
+  for (const { row, handle, accountId } of comments) {
     for (const item of row.incoming ?? []) {
-      if (!answered.has(item.id)) toAnswer.push({ under: { commentRowId: row.id }, about: row.text.slice(0, 120), account: handle, incoming: item })
+      if (!answered.has(item.id)) toAnswer.push({ under: { commentRowId: row.id }, about: row.text.slice(0, 120), account: handle, accountId, mine: row.text, incoming: item })
     }
   }
   for (const post of await listLinkedinPosts(userId, projectId, db)) {
     for (const item of post.incoming ?? []) {
-      if (!answered.has(item.id)) toAnswer.push({ under: { postRowId: post.id }, about: (post.title || post.text).slice(0, 120), account: post.account?.handle ?? "", incoming: item })
+      if (!answered.has(item.id)) {
+        toAnswer.push({
+          under: { postRowId: post.id },
+          about: (post.title || post.text).slice(0, 120),
+          account: post.account?.handle ?? "",
+          accountId: post.account?.id ?? null,
+          mine: (post.title ? `${post.title}\n\n${post.text}` : post.text).slice(0, 2_000),
+          incoming: item,
+        })
+      }
     }
   }
   toAnswer.sort((a, b) => (b.incoming.postedAt ?? "").localeCompare(a.incoming.postedAt ?? ""))

@@ -22,7 +22,7 @@ const describeKeyError = createErrorMessage(
   {
     EMPTY_KEY: "Paste a key first.",
     ENCRYPTION_NOT_CONFIGURED:
-      "The server has no encryption key set, so secrets cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
+      "The server has no encryption key set, so secrets can't be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
     SECRET_UNREADABLE: "The saved key can no longer be read. Paste it again.",
     RATE_LIMITED: "That has been clicked a lot this hour. Try again later.",
   },

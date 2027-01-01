@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, FunnelIcon } from "lucide-react"
+import { CheckIcon, ListFilterIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -87,7 +87,7 @@ export function MediaPicker({
               aria-label={`Showing ${label}`}
               className={cn("relative shrink-0", open && "bg-accent")}
             >
-              <FunnelIcon />
+              <ListFilterIcon />
               {filtered ? <SetDot /> : null}
             </Button>
           </PopoverTrigger>

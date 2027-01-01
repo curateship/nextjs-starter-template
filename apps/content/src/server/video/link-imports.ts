@@ -482,6 +482,6 @@ export function importErrorMessage(error: unknown): string {
   if (/no video|there is no video|unsupported url/i.test(message)) {
     return "This post has no video in it."
   }
-  if (/format the library cannot hold|came back empty/i.test(message)) return message
+  if (/format the library (?:cannot|can't) hold|came back empty/i.test(message)) return message
   return "The video could not be downloaded. Try again in a minute."
 }

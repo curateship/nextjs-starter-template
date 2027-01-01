@@ -44,7 +44,7 @@ export const getProxyErrorMessage = createErrorMessage(
     "two letters": "A country paid for is two letters, such as US.",
     "sticky session": "A sticky session is a whole number of minutes from 1 to 10080.",
     ENCRYPTION_NOT_CONFIGURED:
-      "A proxy password cannot be stored until CUSTOM_SHELL_SECRET_ENCRYPTION_KEY is set.",
+      "A proxy password can't be stored until CUSTOM_SHELL_SECRET_ENCRYPTION_KEY is set.",
   },
   "Something went wrong with the proxy. Check your connection and try again."
 )

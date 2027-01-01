@@ -18,7 +18,7 @@ vi.mock("@/components/social/day-lines", () => ({
   DayLines: ({ data }: { data: unknown[] }) => <div data-testid="lines">{JSON.stringify(data)}</div>,
 }))
 
-import { ViewsByDay } from "@/components/archive/archive-item-panel"
+import { ViewsByDay } from "@/components/archive/archive-item-parts"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 

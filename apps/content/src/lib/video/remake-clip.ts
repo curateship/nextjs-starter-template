@@ -30,9 +30,9 @@ export const REMAKE_NOT_FOUND_MESSAGE =
 export const REMAKE_VOICE_NO_ROOM_MESSAGE = `The new voice line needs a track of its own, and this project already has ${MAX_TIMELINE_TRACKS} tracks. Delete an empty one, then lay it from the Voices panel.`
 export const REMAKE_BUSY_MESSAGE = "This clip is already being made again."
 export const REMAKE_START_GONE_MESSAGE =
-  "The picture this clip was made from is no longer in Media, so it cannot be made again."
+  "The image this clip was made from is no longer in Media, so it can't be made again."
 export const REMAKE_ACTOR_GONE_MESSAGE =
-  "The actor this clip was made with has been deleted, so it cannot be made again."
+  "The actor this clip was made with has been deleted, so it can't be made again."
 
 /** A new reading of a voice line, as the server hands it back. */
 export type SpokenLine = {

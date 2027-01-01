@@ -25,8 +25,8 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [post-views-over-time.md](post-views-over-time.md) — a post's views kept
   one reading a day, the line on an Archive item's Status card, and views on
   the Results widget.
-- [record-menu.md](record-menu.md) — how every record ⋮ is drawn: tabs, the
-  record's grey group of rows, then its actions, no lines.
+- [record-menu.md](record-menu.md) — how every open record is drawn: Details first,
+  each line saving itself, and a footer with its buttons and the ⋮ last.
 - [coming-back.md](coming-back.md) — Content reopens where you were:
   Projects goes back to the exact page last open, each left panel row and
   project tab reopens on its own place, lists keep their scroll, the editors
@@ -79,9 +79,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   screens, read with yt-dlp on the worker and on a TikTok account's phone when
   TikTok refuses; videos only, engagement per 100 views, and a New videos tab
   for a project's accounts together.
-- [list-header.md](list-header.md) — every list's one header: search as an
-  icon, the dropdowns right after it, Select and Jobs in the ⋮, the outlined
-  buttons, and the shell dashboards it does not reach.
+- [list-header.md](list-header.md) — every list's one header: tabs, search, Select,
+  Filter, the New button and a ⋮ that hides and moves columns.
 
 ## From Video
 
@@ -770,7 +769,7 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [Posts of your own](reddit/your-own-posts.md): New post in the right
   column of a project's Reddit, the subreddit's rules first, the same rules as
   Post, and the Posts and Failed lists.
-- [Answering replies](reddit/answering-replies.md) — the Replies window on the
+- [Answering replies](reddit/answering-replies.md) — the replies to a comment on the
   Sent tab: the replies under a sent comment, drafting and sending an
   answer from the same account under Post's rules, and how an answer is stored.
 - [How Reddit sees the account](reddit/account-health.md) — karma, account age,
@@ -803,7 +802,7 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   or leftover one is cleared, and how the browsers run on the live server:
   Content Browser, the window under Content's own address, the picture's
   ports and the image built on server1.
-- [The Jobs window](browser/jobs-dashboard.md): the Jobs button on a
+- [Jobs](browser/jobs-dashboard.md): the Jobs button on a
   project's Reddit module. Whether the browser program is running and how to start it, and
   every search, read, comment and check it is running, waiting to run,
   finished or failed, with Cancel and Try again.

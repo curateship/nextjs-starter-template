@@ -2,7 +2,7 @@ import * as React from "react"
 import {
   Loader2Icon,
   PlusIcon,
-  RotateCwIcon,
+  RefreshCwIcon,
   SparklesIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -336,7 +336,7 @@ export function BriefStoryboard({
     if (broken) {
       setInvalid(broken.id)
       showErrorToast(
-        `Scene ${scenes.indexOf(broken) + 1} needs ${sceneProblem(broken) === "words" ? "words to say" : "a picture direction"}.`
+        `Scene ${scenes.indexOf(broken) + 1} needs ${sceneProblem(broken) === "words" ? "words to say" : "an image direction"}.`
       )
       return
     }
@@ -468,7 +468,7 @@ export function BriefStoryboard({
                 ) : null}
                 <p className="text-sm text-muted-foreground">
                   {fromScript ? "Your script, " : `${brief.length_seconds} seconds asked, `}on {platform.label}
-                  {brief.audience ? `, for ${brief.audience.toLowerCase()}` : ""}. Read by {brief.voice.name}, pictures
+                  {brief.audience ? `, for ${brief.audience.toLowerCase()}` : ""}. Read by {brief.voice.name}, images
                   by {pictureModel}.
                 </p>
                 <p className="text-sm text-muted-foreground">
@@ -559,7 +559,7 @@ export function BriefStoryboard({
                           <p className="text-sm [overflow-wrap:anywhere]">{scene.words}</p>
                         )}
                         <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                          Picture: {scene.picture}
+                          Image: {scene.picture}
                         </p>
                         {scene.state === "failed" ? (
                           <div className="flex flex-wrap items-center gap-2">
@@ -572,7 +572,7 @@ export function BriefStoryboard({
                               disabled={retrying !== null}
                               onClick={() => void retry(scene.id)}
                             >
-                              {retrying === scene.id ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
+                              {retrying === scene.id ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
                               Try again
                             </Button>
                           </div>
@@ -615,7 +615,7 @@ export function BriefStoryboard({
             ) : null}
             {done ? (
               <Button type="button" disabled={redoing} onClick={() => void redo()}>
-                {redoing ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
+                {redoing ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
                 {changedScenes.length
                   ? `Make ${changedScenes.length} changed ${plural(changedScenes.length, "scene", "scenes")} again · ${dollars(redoCents)}`
                   : "Make changed scenes again"}
@@ -672,7 +672,7 @@ function EditableScene({
       <div className="flex items-center gap-2">
         <span className="text-sm font-medium">Scene {number}</span>
         <span className="flex-1 text-sm text-muted-foreground tabular-nums">
-          Picture {formatCents(pictureCents)} · Voice {dollars(voiceCents)}
+          Image {formatCents(pictureCents)} · Voice {dollars(voiceCents)}
         </span>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -704,7 +704,7 @@ function EditableScene({
         <LengthCounter length={scene.words.length} max={SCENE_WORDS_MAX} />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor={`${id}-picture`}>Picture</Label>
+        <Label htmlFor={`${id}-picture`}>Image</Label>
         <Textarea
           id={`${id}-picture`}
           rows={1}

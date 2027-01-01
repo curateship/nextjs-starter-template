@@ -126,8 +126,8 @@ describe("a person's stickers", () => {
   })
 })
 
-describe("picture stickers", () => {
-  it("carry the picture's address and name", async () => {
+describe("image stickers", () => {
+  it("carry the image's address and name", async () => {
     const picture = await insertPicture(user.id)
     const list = await addSticker(
       user.id,
@@ -142,7 +142,7 @@ describe("picture stickers", () => {
     })
   })
 
-  it("refuse somebody else's picture, and a file that is not a picture", async () => {
+  it("refuse somebody else's image, and a file that is not an image", async () => {
     const other = await insertUser(database)
     const theirs = await insertPicture(other.id)
     const sound = await insertPicture(user.id, {

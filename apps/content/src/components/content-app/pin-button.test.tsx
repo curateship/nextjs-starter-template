@@ -3,8 +3,7 @@ import * as React from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, expect, it, vi } from "vitest"
 
-import { PinButton } from "@/components/content-app/pin-button"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { pinAction } from "@/components/content-app/pin-button"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -22,12 +21,12 @@ it("pins once on a double click, and never opens the row that moved under the po
   const root = createRoot(host)
   await React.act(async () =>
     root.render(
-      <TooltipProvider>
-        <PinButton name="Six City" pinned={false} onPin={onPin} />
+      <>
+        <button aria-label="Pin Six City" onClick={pinAction(false, onPin).act} />
         <p onClick={openRow} onDoubleClick={openRow}>
           Another row
         </p>
-      </TooltipProvider>
+      </>
     )
   )
   const pin = host.querySelector("button[aria-label='Pin Six City']")!

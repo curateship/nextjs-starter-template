@@ -1,28 +1,46 @@
 import * as React from "react"
 import {
+  ActivityIcon,
   ArrowLeftIcon,
+  CalendarDaysIcon,
+  ChartLineIcon,
+  ChartNoAxesCombinedIcon,
+  ClockIcon,
+  EyeIcon,
   FolderInputIcon,
   FolderOpenIcon,
-  PlayIcon,
-  ChartLineIcon,
+  GalleryHorizontalIcon,
+  HandshakeIcon,
   ImageIcon,
   LightbulbIcon,
+  MessageSquareIcon,
+  Music2Icon,
+  PinIcon,
+  PlayIcon,
+  ThumbsUpIcon,
+  TimerIcon,
+  TrendingUpIcon,
+  UsersIcon,
 } from "lucide-react"
 
-import { RecordFrame } from "@/components/crm/record-frame"
-import { ChannelAvatar, Figures } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar } from "@/components/content-app/channel-tracker/tally-parts"
 import { useVaultProject, VaultProjectProvider } from "@/components/content-app/ig-research/vault-project"
 import { InstagramEmbed } from "@/components/content-app/instagram-embed"
-import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { RecordFrame } from "@/components/crm/record-frame"
+import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { AnalyseSection } from "@/components/viral/analyse-section"
 import { TopCommentsCard } from "@/components/viral/comments-card"
+import { draftFailure, useLinkActions } from "@/components/viral/idea-actions"
 import { Slides } from "@/components/viral/player-panel"
-import { FOOT_BUTTON, FOOT_BUTTONS } from "@/components/viral/send-to-video"
+import { MediaActions, RecordMedia } from "@/components/viral/record-media"
+import { VideoIdeas } from "@/components/viral/video-ideas"
 import {
   fileIgTally,
   getIgTrackerErrorMessage,
@@ -46,7 +64,7 @@ import {
   type TrackerNetwork,
 } from "@/lib/content-app/ig-tracker/ig-tally"
 import { isOutlier, OUTLIER_TIMES, timesText } from "@/lib/content-app/outliers"
-import { formatDate, formatDateTime } from "@/lib/format/format-time"
+import { formatDateTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -83,17 +101,13 @@ export function IgPostRecord({
   outlier: number | undefined | null
   /** Back to the account's summary, on the account's own tally. */
   onBack?: () => void
-  /** On New posts, where the post's account is not the page: its picture, and the way to its tally. */
+  /** On New posts, where the post's account is not the page: its image, and the way to its tally. */
   from?: { avatarUrl: string | null; onOpenTally: () => void }
   /** The tally was filed under the project picked; the screen reads itself again. */
   onFiled: () => void | Promise<void>
 }) {
-  const [footer, setFooter] = React.useState<HTMLDivElement | null>(null)
-  const engagement = engagementOf(post, { network: tally.network, followers: tally.followers })
-  const url = postUrl(post, tally.network, tally.handle)
-  const words = TRACKER_WORDS[tally.network]
   const project = projects.find((each) => each.id === tally.projectId) ?? null
-
+  const record = { post, tally, outlier, onBack, from }
   return (
     // Save to vault, Make a draft and Make a carousel go to the tally's project; filed under none, the first asks
     // which and files the tally under it, so it is asked once (`vault-project.tsx`).
@@ -104,101 +118,124 @@ export function IgPostRecord({
       description="Ideas from this tally go in a project's Vault. The tally is filed under the one you pick, so this is asked once."
       onFiled={onFiled}
     >
-      <RecordFrame
-        avatar={
-          from ? (
-            <ChannelAvatar url={from.avatarUrl} className="size-6" />
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" aria-label="Back to the account" onClick={onBack} className={cn("flex size-6 items-center justify-center rounded-md text-foreground hover:bg-accent", focusRing)}>
-                  <ArrowLeftIcon />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Back to the account</TooltipContent>
-            </Tooltip>
-          )
-        }
-        title={post.title}
-        // The day alone, which fits the header; the hour is the This post card's Posted row (polish batch 12).
-        line={`${from ? `@${tally.handle}` : words.kinds[post.kind].slice(0, -1)} · ${formatDate(post.postedAt)}`}
-        hideLabel="Hide the post"
-        body={
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75">
-            <PostMedia post={post} sample={tally.isSample} network={tally.network} />
-            <Figures
-              items={[
-                ...(post.kind === "reel" ? [{ label: "Views", value: formatCount(post.plays) }] : []),
-                { label: "Likes", value: formatCount(post.likes) },
-                { label: "Comments", value: formatCount(post.comments) },
-                { label: "Engagement", value: engagementPer100(engagement, { followers: true, network: tally.network }) },
-                ...(post.kind === "reel" ? [{ label: "Length", value: formatDuration(post.durationSeconds) || "-" }] : []),
-              ]}
-            />
-            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)]">
-              <PanelCard icon={<ImageIcon />} storageId="ig-tally-post-details" title="This post">
-                <DetailRows>
-                  <DetailRow label="Posted" value={formatDateTime(post.postedAt)} />
-                  <DetailRow
-                    label="Against the usual"
-                    value={outlier === null ? "-" : outlier === undefined ? "Too few posts to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
-                  />
-                  {post.pinned ? <DetailRow label="Pinned" value="Yes, on top of the profile" /> : null}
-                  <DetailRow label="Paid partnership" value={post.paid ? (post.sponsors.length ? post.sponsors.map((name) => `@${name}`).join(", ") : "Yes") : "No"} />
-                  {post.coauthors.length ? <DetailRow label="Posted with" value={post.coauthors.map((name) => `@${name}`).join(", ")} /> : null}
-                  {post.kind === "carousel" ? <DetailRow label="Slides" value={post.slides.length ? String(post.slides.length) : "-"} /> : null}
-                  {post.sound ? (
-                    <DetailRow label="Sound" value={post.sound.original ? `Original audio · @${tally.handle}` : [post.sound.name, post.sound.artist].filter(Boolean).join(" · ") || "Untitled sound"} />
-                  ) : null}
-                  <DetailRow label="Numbers read" value={formatDateTime(post.readAt)} />
-                </DetailRows>
-                <DetailNote>
-                  An outlier got {OUTLIER_TIMES} times its kind&apos;s usual {MEASURE_WORD[post.kind]} or more. Older posts keep the numbers of their last read.
-                </DetailNote>
-              </PanelCard>
-              <PostReadsCard tallyId={tally.id} post={post} sample={tally.isSample} />
-              <TopCommentsCard postKey={`${tally.id}:${post.code}`} load={() => loadIgPostCommentsFn(tally.id, post.code)} read={() => readIgPostCommentsFn(tally.id, post.code)} />
-              {post.kind === "photo" ? null : project ? (
-                <PostIdeas key={`${post.code}:${project.id}`} tally={tally} post={post} project={project} footer={footer} />
-              ) : (
-                <PickProjectCard />
-              )}
-            </div>
-          </div>
-        }
-        footer={
-          <>
-            {/* Save to vault, Make a draft and Make a carousel, drawn here by the Analyse section. */}
-            <div ref={setFooter} className={cn(FOOT_BUTTONS, "basis-full empty:hidden")} />
-            {tally.isSample ? null : (
-              <Button type="button" variant="outline" className={FOOT_BUTTON} asChild>
-                <a href={url} target="_blank" rel="noreferrer noopener">
-                  <span className="truncate">Open on {words.app}</span>
-                </a>
-              </Button>
-            )}
-            {from ? (
-              <Button type="button" variant="outline" className={FOOT_BUTTON} onClick={from.onOpenTally}>
-                <FolderOpenIcon />
-                <span className="truncate">Open tally</span>
-              </Button>
-            ) : null}
-          </>
-        }
-      />
+      {post.kind === "photo" ? (
+        <PostRecord {...record} />
+      ) : project ? (
+        <PostIdeas key={`${post.code}:${project.id}`} tally={tally} post={post} project={project}>
+          {(cards, actions) => <PostRecord {...record} cards={cards} ideas={actions} />}
+        </PostIdeas>
+      ) : (
+        <PostRecord {...record} cards={<PickProjectCard />} />
+      )}
     </VaultProjectProvider>
   )
 }
 
 /**
+ * The record itself. Save to Vault and Open on Instagram are straight under
+ * the post, as on a YouTube tally's video (Misc 16); Analyse with AI and what
+ * follows from it are in the footer.
+ */
+function PostRecord({
+  post,
+  tally,
+  outlier,
+  onBack,
+  from,
+  cards = null,
+  ideas = [],
+}: Pick<React.ComponentProps<typeof IgPostRecord>, "post" | "tally" | "outlier" | "onBack" | "from"> & { cards?: React.ReactNode; ideas?: RecordAction[] }) {
+  const words = TRACKER_WORDS[tally.network]
+  const engagement = engagementOf(post, { network: tally.network, followers: tally.followers })
+  const links = useLinkActions(tally.isSample ? null : postUrl(post, tally.network, tally.handle), words.app)
+  const underPost = [...ideas.filter((action) => action.tick === "vault"), ...links.filter((action) => action.tick === "open-on")]
+  const actions: RecordAction[] = [
+    ...ideas.filter((action) => action.tick !== "vault"),
+    ...(from ? [{ tick: "tally", label: "Open tally", icon: FolderOpenIcon, act: from.onOpenTally }] : []),
+    ...(onBack ? [{ tick: "back", label: "Back to the account", short: "Back", icon: ArrowLeftIcon, act: onBack }] : []),
+    ...links.filter((action) => action.tick !== "open-on"),
+  ]
+  const fact = (label: string, icon: React.ReactNode, value: string | null) => (
+    <PropertyFact icon={icon} label={label} value={value || "None"} tone={value ? "plain" : "empty"} />
+  )
+  const count = (value: number | null) => (value === null ? null : formatCount(value))
+  return (
+    <RecordFrame
+      avatar={
+        from ? (
+          <ChannelAvatar url={from.avatarUrl} className="size-6" />
+        ) : (
+          <Hint label="Back to the account">
+            <button type="button" aria-label="Back to the account" onClick={onBack} className={cn("flex size-6 items-center justify-center rounded-md text-foreground hover:bg-accent", focusRing)}>
+              <ArrowLeftIcon />
+            </button>
+          </Hint>
+        )
+      }
+      title={post.title}
+      line={`@${tally.handle}`}
+      hideLabel="Hide the post"
+      body={
+        <>
+          <RecordMedia>
+            <PostMedia post={post} sample={tally.isSample} network={tally.network} />
+          </RecordMedia>
+          {underPost.length ? <MediaActions actions={underPost} /> : null}
+          <RecordDetails storageId="ig-tally-post-details">
+            <PropertyRows>
+              {fact("Kind", <ImageIcon />, words.kinds[post.kind].slice(0, -1))}
+              <PropertyFact icon={<CalendarDaysIcon />} label="Posted" value={<PropertyDate value={post.postedAt} time />} />
+              {post.kind === "reel" ? fact("Length", <TimerIcon />, formatDuration(post.durationSeconds)) : null}
+              {post.kind === "carousel" ? fact("Slides", <GalleryHorizontalIcon />, post.slides.length ? String(post.slides.length) : null) : null}
+              {post.pinned ? fact("Pinned", <PinIcon />, "On top of the profile") : null}
+              {fact("Paid partnership", <HandshakeIcon />, post.paid ? (post.sponsors.length ? post.sponsors.map((name) => `@${name}`).join(", ") : "Yes") : "No")}
+              {post.coauthors.length ? fact("Posted with", <UsersIcon />, post.coauthors.map((name) => `@${name}`).join(", ")) : null}
+              {post.sound
+                ? fact(
+                    "Sound",
+                    <Music2Icon />,
+                    post.sound.original ? `Original audio · @${tally.handle}` : [post.sound.name, post.sound.artist].filter(Boolean).join(" · ") || "Untitled sound"
+                  )
+                : null}
+            </PropertyRows>
+          </RecordDetails>
+          <RecordGroup icon={<ChartNoAxesCombinedIcon />} storageId="ig-tally-post-numbers" title="Numbers">
+            {post.kind === "reel" ? fact("Views", <EyeIcon />, count(post.plays)) : null}
+            {fact("Likes", <ThumbsUpIcon />, count(post.likes))}
+            {fact("Comments", <MessageSquareIcon />, count(post.comments))}
+            {fact("Engagement", <ActivityIcon />, engagementPer100(engagement, { followers: true, network: tally.network }))}
+            <PropertyFact
+              icon={<TrendingUpIcon />}
+              label="Against the usual"
+              tip={`An outlier got ${OUTLIER_TIMES} times its kind's usual ${MEASURE_WORD[post.kind]} or more.`}
+              value={outlier === null ? "Working it out…" : outlier === undefined ? "Too few posts to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
+            />
+            <PropertyFact
+              icon={<ClockIcon />}
+              label="Numbers read"
+              tip="Older posts keep the numbers of their last read."
+              value={<PropertyDate value={post.readAt} time />}
+            />
+          </RecordGroup>
+          <PostReadsCard tallyId={tally.id} post={post} sample={tally.isSample} />
+          <TopCommentsCard postKey={`${tally.id}:${post.code}`} load={() => loadIgPostCommentsFn(tally.id, post.code)} read={() => readIgPostCommentsFn(tally.id, post.code)} />
+          {cards}
+        </>
+      }
+      footer={<RecordFooter kind="content-tracked-post" defaults={["analyse", "open-draft", "draft", "carousel"]} label="More for this post" actions={actions} />}
+    />
+  )
+}
+
+/**
  * The reel in Instagram's own embed, which costs no reading account a post; a carousel's slides; a photo's
- * picture. A TikTok video plays in TikTok's own embed.
+ * image. A TikTok video plays in TikTok's own embed.
  */
 function PostMedia({ post, sample, network }: { post: IgPost; sample: boolean; network: TrackerNetwork }) {
   if (post.kind === "carousel" && post.slides.length) return <Slides slides={post.slides} />
   if (sample) {
     return (
-      <div className={cn("flex w-full flex-col items-center justify-center gap-2 rounded-xl bg-neutral-900 p-6 text-center", post.kind === "reel" ? "aspect-[9/16] max-h-[60vh]" : "aspect-square")}>
+      <div className={cn("flex w-full flex-col items-center justify-center gap-2 bg-neutral-900 p-6 text-center", post.kind === "reel" ? "aspect-[9/16] max-h-[60vh]" : "aspect-square")}>
         <span aria-hidden className="grid size-10 place-items-center rounded-full bg-white/10 text-white">
           <PlayIcon className="size-4 fill-current" />
         </span>
@@ -206,14 +243,14 @@ function PostMedia({ post, sample, network }: { post: IgPost; sample: boolean; n
       </div>
     )
   }
-  if (network === "instagram") return <InstagramEmbed kind={post.kind === "reel" ? "reel" : "p"} code={post.code} title={post.title} className="rounded-xl border" />
+  if (network === "instagram") return <InstagramEmbed kind={post.kind === "reel" ? "reel" : "p"} code={post.code} title={post.title} />
   return (
     <iframe
       src={`https://www.tiktok.com/embed/v2/${encodeURIComponent(post.code)}`}
       title={post.title}
       allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
       allowFullScreen
-      className="aspect-[9/16] max-h-[60vh] w-full rounded-xl border-0 bg-black"
+      className="aspect-[9/16] max-h-[60vh] w-full border-0 bg-black"
     />
   )
 }
@@ -297,7 +334,17 @@ function PickProjectCard() {
  * carousel like it, on a tracked reel or carousel drawn as a find of the
  * tally's project (`igPostAsVideo`), unchanged.
  */
-function PostIdeas({ tally, post, project, footer }: { tally: PostAccount; post: IgPost; project: ProjectRow; footer: HTMLElement | null }) {
+function PostIdeas({
+  tally,
+  post,
+  project,
+  children,
+}: {
+  tally: PostAccount
+  post: IgPost
+  project: ProjectRow
+  children: (cards: React.ReactNode, actions: RecordAction[]) => React.ReactNode
+}) {
   const [video, setVideo] = React.useState<ViralVideo | null>(null)
   const [saved, setSaved] = React.useState<SavedVideoDetail | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -337,35 +384,47 @@ function PostIdeas({ tally, post, project, footer }: { tally: PostAccount; post:
     return () => window.clearInterval(timer)
   }, [saved])
 
-  if (error) {
-    return (
+  if (error || !video) {
+    return children(
       <PanelCard icon={<LightbulbIcon />} storageId="ig-tally-post-ideas" title="Ideas">
-        <ErrorRow
-          message={error}
-          onRetry={() => {
-            setError(null)
-            setAttempt((count) => count + 1)
-          }}
-        />
-      </PanelCard>
-    )
-  }
-  if (!video) {
-    return (
-      <PanelCard icon={<LightbulbIcon />} storageId="ig-tally-post-ideas" title="Ideas">
-        <LoadingRow label={`Opening it for ${project.name}`} />
-      </PanelCard>
+        {error ? (
+          <ErrorRow
+            message={error}
+            onRetry={() => {
+              setError(null)
+              setAttempt((count) => count + 1)
+            }}
+          />
+        ) : (
+          <LoadingRow label={`Opening it for ${project.name}`} />
+        )}
+      </PanelCard>,
+      []
     )
   }
   return (
-    <AnalyseSection
+    <VideoIdeas
       video={video}
       saved={saved}
       onSaved={setSaved}
       projectId={project.id}
       projectTopic={project.description}
       onVaultChanged={() => read().catch((failure: unknown) => showErrorToast(getIgTrackerErrorMessage(failure)))}
-      footer={footer}
-    />
+    >
+      {(ideas) => {
+        const failure = draftFailure(ideas.vaultItem)
+        return children(
+          <>
+            {failure ? (
+              <PanelCard icon={<LightbulbIcon />} storageId="ig-tally-post-ideas" title="Ideas">
+                <ErrorRow message={failure} />
+              </PanelCard>
+            ) : null}
+            {ideas.cards}
+          </>,
+          ideas.actions
+        )
+      }}
+    </VideoIdeas>
   )
 }

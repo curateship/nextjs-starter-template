@@ -122,7 +122,7 @@ reads, such as a voice deleted since, falls back to the usual start.
 - **Elsewhere:** New carousel's way of starting, its source and a half-typed
   topic; New project's networks and commenting, as ticked for the last new
   project; Add layers' actor and the picture edit picked in the Thumbnail
-  editor; Flow's "Change the picture" words, per step, and the project its
+  editor; Flow's "Change the image" words, per step, and the project its
   Save step saved to last; New IG research's name and keywords; a pasted
   tracker link; the Results widget's period.
 - **The right panel's player:** the newest export carries on from where it was

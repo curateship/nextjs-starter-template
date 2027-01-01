@@ -1,7 +1,8 @@
 import * as React from "react"
-import { CopyPlusIcon, ListChecksIcon, Loader2Icon } from "lucide-react"
+import { CalendarClockIcon, CopyPlusIcon, Loader2Icon } from "lucide-react"
 
-import { FoldingMenu, MenuAction, MenuSection } from "@/components/shared/folding-menu"
+import { FormDropdown } from "@/components/shared/clicked-dropdown"
+import { Hint } from "@/components/social/hint"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { InlineError } from "@/components/ui/inline-error"
@@ -82,48 +83,47 @@ export function useProjectReads(tool: ToolKey, projectId: string | null, onRead:
 export type ProjectReads = ReturnType<typeof useProjectReads>
 
 /**
- * The ⋮ of a project's page, on both tabs: the time each day its channels or
- * accounts are read (Tyler, 24 Dec 2026: "automatically get newest videos for
- * all channels at a certain time each day"), then Get new videos, or Get new
- * posts, and Select on the first tab.
- * Both were buttons in the header first (Tyler, 24 Dec 2026: "get new video
- * button should be in the 3 dotted dropdown"). No tabs, since it would have one: "we dont need tabs in the
- * 3 dotted dropdown".
+ * What a project's ⋮ has on both tabs: Get new videos, or Get new posts
+ * (Tyler, 24 Dec 2026: "get new video button should be in the 3 dotted
+ * dropdown"), and the time each day its channels or accounts are read
+ * ("automatically get newest videos for all channels at a certain time each
+ * day"), whose switch and time open in a dropdown of their own.
  */
-export function ProjectReadsMenu({ reads, massSelect = null }: { reads: ProjectReads; massSelect?: { on: boolean; onToggle: () => void } | null }) {
-  const [open, setOpen] = React.useState(false)
-  const [dailyOpen, setDailyOpen] = React.useState(false)
+export function useReadsMenu(reads: ProjectReads) {
+  const [timing, setTiming] = React.useState(false)
   const reading = reads.state?.reading ?? 0
   const daily = reads.state?.daily ?? null
   const { one, many, posts } = reads.words
-  return (
-    <FoldingMenu label="More for this project" open={open} onOpenChange={setOpen}>
-      <MenuSection label={`New ${posts} every day`} value={daily ? clockWords(daily.minuteOfDay) : "Off"} open={dailyOpen} onToggle={() => setDailyOpen((was) => !was)}>
+  const readingWords = `Reading ${reading.toLocaleString("en-US")} ${reading === 1 ? one : many}…`
+  return {
+    /** Beside the header's New button while any is being read: the ⋮ shuts on the click that starts it. */
+    working: reading ? (
+      <Hint label={readingWords}>
+        <span role="status" aria-label={readingWords} className="grid size-9 shrink-0 place-items-center">
+          <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+        </span>
+      </Hint>
+    ) : null,
+    items: [
+      {
+        label: reading ? readingWords : `Get new ${posts}`,
+        icon: reading ? <Loader2Icon className="size-4 animate-spin" /> : <CopyPlusIcon className="size-4" />,
+        onClick: () => {
+          if (!reading && !reads.busy) reads.getAll()
+        },
+      },
+      {
+        label: `New ${posts} every day: ${daily ? clockWords(daily.minuteOfDay) : "Off"}`,
+        icon: <CalendarClockIcon className="size-4" />,
+        onClick: () => setTiming(true),
+      },
+    ],
+    window: (
+      <FormDropdown open={timing} title={`New ${posts} every day`} onClose={() => setTiming(false)}>
         {reads.state ? <DailyRead words={reads.words} daily={daily} onSave={reads.saveDaily} /> : reads.error ? <InlineError>{reads.error}</InlineError> : <p className="text-sm text-muted-foreground">Loading…</p>}
-      </MenuSection>
-      {/* The shell's line sits 4px from the rows and the menu's edge 8px (Tyler, 24 Dec 2026: "fix spacing"), so this one is 8px too. */}
-      <div className="-mx-2 my-2 border-t" />
-      {/* The menu stays open, so the count is there to watch. */}
-      <MenuAction
-        icon={reading ? <Loader2Icon className="size-4 animate-spin" /> : <CopyPlusIcon className="size-4" />}
-        disabled={reading > 0 || reads.busy}
-        onClick={reads.getAll}
-      >
-        {reading ? `Reading ${reading.toLocaleString("en-US")} ${reading === 1 ? one : many}…` : `Get new ${posts}`}
-      </MenuAction>
-      {massSelect ? (
-        <MenuAction
-          icon={<ListChecksIcon className="size-4" />}
-          onClick={() => {
-            setOpen(false)
-            massSelect.onToggle()
-          }}
-        >
-          {massSelect.on ? "Hide select" : "Select"}
-        </MenuAction>
-      ) : null}
-    </FoldingMenu>
-  )
+      </FormDropdown>
+    ),
+  }
 }
 
 /** The switch and the time, saved as they change. */
@@ -171,16 +171,15 @@ function DailyRead({ words, daily, onSave }: { words: FollowedWords; daily: Proj
   )
 }
 
-/** The lines under the header: how many wait for tomorrow, and once none is being read, which could not be. */
-export function ReadsNote({ reads }: { reads: ProjectReads }) {
-  const { reading, failed, notes = [] } = reads.state ?? { reading: 0, failed: [] }
-  const lines = [...notes, ...(!reading && failed.length ? [`Could not read ${someNames(failed)}. Open the ${reads.words.one} to see why.`] : [])]
-  if (!lines.length) return null
-  return (
-    <div className="grid gap-1 border-b px-6 py-2 text-xs text-muted-foreground">
+/** The line under the header: how many wait for tomorrow, and once none is being read, which could not be. */
+export function readsNotice({ state, words }: ProjectReads): React.ReactNode {
+  const { reading, failed, notes = [] } = state ?? { reading: 0, failed: [] }
+  const lines = [...notes, ...(!reading && failed.length ? [`Could not read ${someNames(failed)}. Open the ${words.one} to see why.`] : [])]
+  return lines.length ? (
+    <div className="grid gap-1">
       {lines.map((line) => (
         <p key={line}>{line}</p>
       ))}
     </div>
-  )
+  ) : null
 }

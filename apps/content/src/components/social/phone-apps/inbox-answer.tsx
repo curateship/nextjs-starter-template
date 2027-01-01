@@ -1,6 +1,6 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { Loader2Icon, SendIcon, SparklesIcon, XIcon } from "lucide-react"
+import { Loader2Icon, SendIcon, SparklesIcon } from "lucide-react"
 
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,6 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   getPhoneAppErrorMessage,
   sendInboxAnswer,
-  skipInboxItems,
   writeInboxDraft,
   type InboxRow,
 } from "@/lib/api/social/phone-apps"
@@ -22,16 +21,17 @@ import { cn } from "@/lib/utils"
  * One conversation or one comment, and the answer to it. Tyler, 16 Oct 2026:
  * nothing answers by itself. The AI's suggestion in the account's voice is
  * written into the box the first time it opens; Send sends what is in the
- * box, from the account's phone, once. Skip puts it away without a word: a
- * conversation is then deleted, words and all, and a comment marked skipped.
+ * box, from the account's phone, once. Skip, in the record's footer, puts it
+ * away without a word: a conversation is then deleted, words and all, and a
+ * comment marked skipped.
  */
 export function InboxAnswer({
   item,
   onChanged,
 }: {
   item: InboxRow
-  /** Something was sent or skipped: the list is read again. */
-  onChanged: (gone: boolean) => Promise<void>
+  /** An answer was sent: the list is read again. */
+  onChanged: () => Promise<void>
 }) {
   const open = item.status === "open"
   // The AI's suggestion spends the owner's credits, so a guest sent from
@@ -42,7 +42,7 @@ export function InboxAnswer({
   /** The first suggestion, asked for once when an open one is shown with nothing saved. */
   const [first, setFirst] = React.useState<"waiting" | "done">(open && !item.draft && !guest ? "waiting" : "done")
   const [pressed, setPressed] = React.useState(false)
-  const [busy, setBusy] = React.useState<"send" | "skip" | null>(null)
+  const [sending, setSending] = React.useState(false)
   const max = replyMax(item.kind, item.platform)
   const asked = React.useRef(false)
   const drafting = pressed || first === "waiting"
@@ -87,28 +87,15 @@ export function InboxAnswer({
       showErrorToast(`The answer is ${words.length} characters, and it may be ${max}. Shorten it first.`)
       return
     }
-    setBusy("send")
+    setSending(true)
     try {
       await sendInboxAnswer(item.id, words)
       forgetText()
-      await onChanged(false)
+      await onChanged()
     } catch (failure) {
       showErrorToast(getPhoneAppErrorMessage(failure))
     } finally {
-      setBusy(null)
-    }
-  }
-
-  async function skip() {
-    setBusy("skip")
-    try {
-      await skipInboxItems([item.id])
-      forgetText()
-      await onChanged(true)
-    } catch (failure) {
-      showErrorToast(getPhoneAppErrorMessage(failure))
-    } finally {
-      setBusy(null)
+      setSending(false)
     }
   }
 
@@ -134,7 +121,6 @@ export function InboxAnswer({
           {item.replyText ? `: "${item.replyText}"` : "."}
         </p>
       ) : null}
-      {item.lastError ? <p className="text-sm text-destructive">The last answer did not go out: {item.lastError}</p> : null}
 
       {open ? (
         <>
@@ -148,24 +134,21 @@ export function InboxAnswer({
               placeholder={drafting ? "Writing a suggestion in the account's voice" : "Write the answer"}
             />
             <p className={cn("text-xs", text.length > max ? "text-destructive" : "text-muted-foreground")}>
-              {text.length.toLocaleString("en-US")} of {max.toLocaleString("en-US")} characters
+              {text.length.toLocaleString("en-US")} of {max.toLocaleString("en-US")}
+              <span className="sr-only"> characters</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" disabled={busy !== null} onClick={() => void send()}>
-              {busy === "send" ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+            <Button type="button" disabled={sending} onClick={() => void send()}>
+              {sending ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
               Send from phone
             </Button>
             {guest ? null : (
               <Button type="button" variant="outline" disabled={drafting} onClick={() => void draft()}>
                 {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-                Write again
+                {text.trim() ? "Write again" : "Write with AI"}
               </Button>
             )}
-            <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void skip()}>
-              {busy === "skip" ? <Loader2Icon className="animate-spin" /> : <XIcon />}
-              Skip
-            </Button>
           </div>
         </>
       ) : null}

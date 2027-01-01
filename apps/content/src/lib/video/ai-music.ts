@@ -23,7 +23,7 @@ export const AI_MUSIC_MOOD_MAX = 300
 
 export const AI_MUSIC_NO_MOOD_MESSAGE = "Say what the music should sound like first"
 export const AI_MUSIC_EMPTY_VIDEO_MESSAGE = "Put something on the timeline first, so the music knows how long to be"
-export const AI_MUSIC_FAILED_MESSAGE = "The music couldn't be made this time. Try again."
+export const AI_MUSIC_FAILED_MESSAGE = "The music could not be made this time. Try again."
 
 /** How long the track asked for is, for a video this long. */
 export function aiMusicLengthMs(videoMs: number) {

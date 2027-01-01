@@ -9,7 +9,8 @@ piece reaches every dashboard.
 - **A whole dashboard to read first:** Directory's Jobs, the smallest one that uses
   every piece: `apps/directory/src/components/jobs/jobs-dashboard/jobs-dashboard.tsx`
   and `sections/jobs-section.tsx`.
-- **Who uses them:** Directory's eight content dashboards use all of them. Admin,
+- **Who uses them:** Directory's eight content dashboards and Content's two, Projects
+  and Anti Detect, use all of them. Admin,
   the CRM and Automations share the left panel, the Dashboards block, the tables,
   the footer and the dropdowns, and keep frames of their own.
 - **How the panels size, fold and remember:** `three-column-dashboards.md`.
@@ -24,6 +25,8 @@ piece reaches every dashboard.
 | Left panel: header, +, ⋮, page and cover | `DashboardPagePanel`, drawn by the frame | `page-panel.tsx` |
 | The Dashboards block | `dashboardsBlock` | `dashboards-block.tsx` |
 | A list: header, table, pages, right-click | `useRecordsList`, `RecordsList` | `records-list.tsx` |
+| A list shown as cards | `grid` on `RecordsList`, `useListLayout`, `ListCards`, `ListLayoutSwitch` | `list-cards.tsx` |
+| A double click that goes into a record | `onEnter` on `RecordsList`, `EnterOnDoubleClick` | `enter-on-double-click.tsx` |
 | Tabs of a list | `DashboardTabs`; `ListTabs` when more lists belong under it | `shared/dashboard-tabs.tsx`, `list-tabs.tsx` |
 | The New button and its questions | `NewRecord`, `NewText`, `NewChoice`, `NewQuestion` | `new-record.tsx` |
 | What can be done to a record | `useRecordWork`, `pageAction`, `publishAction`, `duplicateAction`, `moveActions`, `deleteAction` | `record-actions.tsx` |
@@ -55,6 +58,9 @@ piece reaches every dashboard.
   3 dot dropdown"). Every row opens in the same box.
 - **The Dashboards block** has a row for each list and its count. Its ⋮ hides rows
   and drags them into order for the whole site. Overview is never hidden.
+- **A click on the row already showing** does nothing, unless the dashboard passes
+  `onRepick`, such as to go back from something that took the list's place.
+- **The name on the narrow tabs is Menu,** so it never repeats the middle's name.
 - **Every dashboard drawn by this frame shares one saved width** for each side panel.
 
 ## A list
@@ -85,6 +91,38 @@ piece reaches every dashboard.
   names each one with its reason. After Delete, the row below opens.
 - **A search or filter that finds nothing** says so, with Clear filters, in the list
   and in the right panel.
+
+## What a list can ask for
+
+Each is off unless the list asks, so a dashboard that doesn't is unchanged.
+
+- **Cards (`grid`).** The Grid and List icons sit in the header. The choice is kept in
+  this browser under the list's own key (`useListLayout`), which is never renamed.
+  - The list hands over what a card shows. The box round it, its tick, the open
+    mark, the right-click menu, folding groups and pages are the shell's, and work the same
+    as on rows. The arrow keys move between cards in all four directions.
+  - `picture` is for a card whose picture does something of its own, such as play a video.
+- **A way in (`onEnter`).** One click opens the record on the right. A double click, a click
+  on the row already open, or Enter on it goes to the record's own page.
+  - The row has no cog then, since a click does the same.
+  - While Select is on, a click only ticks.
+  - With the right panel shut, a click opens the panel first.
+- **More icons on a row (`rowIcons`).** Copy stands before the bin as it is. A list names
+  other actions by their `tick`.
+- **Something in place of the rows (`instead`),** such as a board of the same records.
+  Select and the pages go while it shows.
+- **A line under the header (`notice`)** about the whole list: why nothing new comes in.
+- **No record opened on arrival (`openFirst: false`),** for a list whose right panel shows
+  something of its own until a row is clicked.
+- **Its own sort (`onSortReset`).** When the sorted column is hidden, the sort is taken
+  out of the address. A list that keeps its sort elsewhere says how to reset it.
+- **The bare page (`bare` and `hasRight` in its `place`),** for a middle that draws its own
+  panels and has no record beside it, such as a flow's builder.
+
+## Dropdowns
+
+- **On a phone** every dropdown and popover keeps 8px from the edge of the screen.
+- **Clear in Filter** shows only while a filter is on.
 
 ## New
 
@@ -127,7 +165,8 @@ piece reaches every dashboard.
 
 - **Never draw a second one.** No `ThreePanels`, `CrmTable`, ⋮ or window in a
   dashboard's own file. Directory has a test that fails and names the file:
-  `src/components/directory/dashboards-share-their-ui.test.ts`.
+  `src/components/directory/dashboards-share-their-ui.test.ts`. Content's is
+  `src/components/content-app/dashboards-share-their-ui.test.ts`.
 - **A gap in a piece is fixed in the shell,** so every dashboard gets it.
 - **Never rename** a table's `name`, an action's `tick`, a card's `storageId`, a
   widget's id, or a block's `node` and `kind`. Each is saved for a site or in a

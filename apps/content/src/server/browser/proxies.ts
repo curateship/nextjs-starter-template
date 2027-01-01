@@ -496,7 +496,7 @@ function importReason(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
   if (message.includes("public address")) return "points inside the network"
   if (message.includes("ENCRYPTION_NOT_CONFIGURED")) {
-    return "its password cannot be stored until CUSTOM_SHELL_SECRET_ENCRYPTION_KEY is set"
+    return "its password can't be stored until CUSTOM_SHELL_SECRET_ENCRYPTION_KEY is set"
   }
   if (message.includes("ENOTFOUND") || message.includes("EAI_AGAIN")) {
     return "the host name does not exist"

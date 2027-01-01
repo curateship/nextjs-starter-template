@@ -1,11 +1,11 @@
 import * as React from "react"
+import { DeleteProjectsQuestion } from "@/components/content-app/delete-projects-question"
 import { keptKey, readKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -22,8 +22,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 export type ProjectDialog = null | { kind: "delete"; project: { id: string; name: string } }
 
 /**
- * The window a project's ⋮ opens: deleting the project, which the server
- * refuses while it still holds accounts or keywords. New project is a
+ * What a project's ⋮ asks before deleting it. The server refuses while it
+ * still holds accounts, keywords or finished items. New project is a
  * popover (`NewProjectPopover`).
  */
 export function ProjectDialogs({
@@ -37,31 +37,24 @@ export function ProjectDialogs({
   const [deleting, setDeleting] = React.useState(false)
 
   return (
-    <>
-      <ConfirmDialog
-        open={dialog?.kind === "delete"}
-        onOpenChange={(open) => {
-          if (!open) onClose()
-        }}
-        title={dialog?.kind === "delete" ? `Delete ${dialog.project.name}?` : "Delete project?"}
-        description="Only an empty project can be deleted. Take its accounts out and remove its keywords first. Nothing else is deleted with it."
-        confirmLabel="Delete project"
-        loading={deleting}
-        onConfirm={async () => {
-          if (dialog?.kind !== "delete") return
-          setDeleting(true)
-          try {
-            await removeProject(dialog.project.id)
-            onClose()
-            await navigate({ to: "/admin/projects" })
-          } catch (error) {
-            showErrorToast(getDeleteProjectErrorMessage(error))
-          } finally {
-            setDeleting(false)
-          }
-        }}
-      />
-    </>
+    <DeleteProjectsQuestion
+      projects={dialog?.kind === "delete" ? [dialog.project] : null}
+      busy={deleting}
+      onClose={onClose}
+      onConfirm={async () => {
+        if (dialog?.kind !== "delete") return
+        setDeleting(true)
+        try {
+          await removeProject(dialog.project.id)
+          onClose()
+          await navigate({ to: "/admin/projects" })
+        } catch (error) {
+          showErrorToast(getDeleteProjectErrorMessage(error))
+        } finally {
+          setDeleting(false)
+        }
+      }}
+    />
   )
 }
 

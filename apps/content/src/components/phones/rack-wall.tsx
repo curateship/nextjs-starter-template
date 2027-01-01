@@ -1,9 +1,9 @@
 import * as React from "react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getScreenErrorMessage, loadWall, type WallView } from "@/lib/api/phones/screen"
-import { formatTimeAgo } from "@/lib/format/format-time"
 import { PHONE_STATUS_WORDS } from "@/lib/phones/options"
 import { STATUS_DOT } from "@/lib/phones/status-dot"
 import { useOnScreen } from "@/lib/phones/use-on-screen"
@@ -106,7 +106,7 @@ function WallTiles({
                 ) : (
                   <span className="px-2 text-center text-xs text-muted-foreground">
                     {phone.status === "connected" || phone.status === "busy"
-                      ? "Waiting for the first picture"
+                      ? "Waiting for the first image"
                       : PHONE_STATUS_WORDS[phone.status]}
                   </span>
                 )}
@@ -116,7 +116,7 @@ function WallTiles({
                 <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span aria-hidden className={`size-2 shrink-0 rounded-full ${STATUS_DOT[phone.status]}`} />
                   {PHONE_STATUS_WORDS[phone.status]}
-                  {phone.at ? <span>· {formatTimeAgo(phone.at)}</span> : null}
+                  {phone.at ? <span>· {listTimeText(phone.at)}</span> : null}
                 </span>
               </span>
             </button>

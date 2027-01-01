@@ -8,6 +8,7 @@ import type { NumbersPage, NumberView } from "@/lib/api/phone-numbers"
 
 const navigation = vi.hoisted(() => ({ navigate: vi.fn(), invalidate: vi.fn(async () => {}) }))
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (component: unknown) => component,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => navigation.navigate,
   useRouter: () => ({ invalidate: navigation.invalidate, navigate: navigation.navigate }),
@@ -27,6 +28,7 @@ import type { CrmFrame } from "@/components/crm/crm-frame"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+Object.assign(Element.prototype, { scrollTo: () => {}, scrollIntoView: () => {} })
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -88,11 +90,6 @@ describe("Numbers", () => {
     })
   const dialog = () => document.querySelector("[role=dialog]") as HTMLElement
   const tickAll = async () => {
-    const more = document.querySelector("[aria-label='More for numbers']") as HTMLElement
-    await act(async () => {
-      more.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
-      more.click()
-    })
     await click("Select")
     await act(async () => (container.querySelector("thead [role=checkbox]") as HTMLElement).click())
   }
@@ -116,7 +113,7 @@ describe("Numbers", () => {
     await draw(page(RENTAL), "n2")
     expect(words()).toContain("Renews Dec 22, 2026")
     await click("Stop renewing")
-    expect(dialog().textContent).toContain("ends on Dec 22, 2026 and cannot be renewed again")
+    expect(dialog().textContent).toContain("ends on Dec 22, 2026 and can't be renewed again")
     await click("Cancel", dialog())
     expect(api.stopRenewingNumber).not.toHaveBeenCalled()
     await click("Stop renewing")
@@ -131,10 +128,10 @@ describe("Numbers", () => {
     await openSelected()
     await click("Stop renewing")
     expect(api.actOnTickedNumbers).not.toHaveBeenCalled()
-    expect(dialog().textContent).toContain("Stop renewing this number?")
+    expect(dialog().textContent).toContain("Stop renewing +")
     await click("Stop renewing", dialog())
     expect(api.actOnTickedNumbers).toHaveBeenCalledWith(["n1", "n2"], "stop")
-    expect(toasts.errors).toEqual(["1 number stopped renewing. 1 was not a rental that renews."])
+    expect(toasts.errors).toEqual(["+1 415 555 0123 could not be changed: it is not a rental that renews."])
   })
 
   it("says when a cancel's money was not confirmed, for one and for the ticked ones", async () => {

@@ -10,6 +10,8 @@ import {
   SparklesIcon,
 } from "lucide-react"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
+import { textLinkClassName } from "@/components/content-app/text-link"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { Button } from "@/components/ui/button"
@@ -291,7 +293,7 @@ export function VideoTemplateFields({
             maxLength={TEMPLATE_SCRIPT_MAX}
             value={script}
             aria-invalid={scriptInvalid || undefined}
-            placeholder="Paste your script. A blank line or --- starts a new scene, and [show: me at my desk] picks a scene's picture."
+            placeholder="Paste your script. A blank line or --- starts a new scene, and [show: me at my desk] picks a scene's image."
             onChange={(event) => typeScript(event.target.value)}
           />
           <LengthCounter length={script.length} max={TEMPLATE_SCRIPT_MAX} />
@@ -331,7 +333,7 @@ export function VideoTemplateFields({
           </span>
         </Button>
         {template && writer === null ? (
-          <p className="text-xs text-muted-foreground">Generating needs a Gemini, OpenAI or Anthropic key in Settings → AI.</p>
+          <p className="text-xs text-muted-foreground"><SettingsWords words="Generating needs a Gemini, OpenAI or Anthropic key in Settings → AI." /></p>
         ) : null}
       </div>
       {open ? (
@@ -421,7 +423,7 @@ function CarouselFromScript({ script, writer }: { script: string; writer: Writer
     {made ? (
       <p role="status" className="text-xs text-muted-foreground">
         Made.{" "}
-        <Link to="/admin/video-carousels/$projectId" params={{ projectId: made.projectId }} search={{ carousel: made.id }} className="underline">
+        <Link to="/admin/video-carousels/$projectId" params={{ projectId: made.projectId }} search={{ carousel: made.id }} className={textLinkClassName}>
           Open the carousel
         </Link>
       </p>
@@ -741,7 +743,7 @@ function NewTemplateForm({
         {withEstimate("Create template", cents)}
       </Button>
       {start !== "blank" && writer === null ? (
-        <p className="text-xs text-muted-foreground">Writing it needs a Gemini, OpenAI or Anthropic key in Settings → AI.</p>
+        <p className="text-xs text-muted-foreground"><SettingsWords words="Writing it needs a Gemini, OpenAI or Anthropic key in Settings → AI." /></p>
       ) : null}
     </form>
   )

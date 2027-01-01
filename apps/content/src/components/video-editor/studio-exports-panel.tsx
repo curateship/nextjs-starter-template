@@ -6,7 +6,7 @@ import {
   DownloadIcon,
   FilmIcon,
   Link2Icon,
-  RotateCwIcon,
+  RefreshCwIcon,
   SettingsIcon,
   Trash2Icon,
   UploadIcon,
@@ -248,7 +248,7 @@ export function ExportsPanel() {
                           aria-label={`Try ${name} again`}
                           onClick={() => void retry(item)}
                         >
-                          <RotateCwIcon />
+                          <RefreshCwIcon />
                         </Button>
                       </Hint>
                     ) : null}

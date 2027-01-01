@@ -61,7 +61,7 @@ export function pictureFromAnswer(payload: GeminiImageAnswer): { bytes: Uint8Arr
       return { bytes: Uint8Array.from(Buffer.from(data, "base64")), mimeType }
     }
   }
-  throw new Error("Google answered, but with no picture in the answer.")
+  throw new Error("Google answered, but with no image in the answer.")
 }
 
 /** Makes a cover for one article and sets it. Returns the picture's address. */
@@ -76,7 +76,7 @@ export async function makeMediumCover(
     .where(and(eq(promoMediumArticles.id, articleId), eq(promoMediumArticles.userId, userId)))
     .limit(1)
   if (!article) throw new Error("That article is not there any more.")
-  if (!article.title.trim()) throw new Refusal("Give the article a title first, so the picture has something to show.")
+  if (!article.title.trim()) throw new Refusal("Give the article a title first, so the image has something to show.")
   if (article.status !== "draft" && article.status !== "failed") throw new Refusal("This article has gone to Medium already.")
   const key = await getAiKey("gemini")
   if (!key) throw new Refusal("Add a Google Gemini key in Settings, under AI provider keys, to make a cover.")

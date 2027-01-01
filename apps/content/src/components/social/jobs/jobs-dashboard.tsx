@@ -1,6 +1,7 @@
 import * as React from "react"
-import { Loader2Icon, RotateCcwIcon, XIcon } from "lucide-react"
+import { Loader2Icon, RefreshCwIcon, XIcon } from "lucide-react"
 
+import { listTimeText } from "@/lib/content-app/list-time"
 import { CrmTable, CrmTableRow } from "@/components/crm/crm-table"
 import { useShowMore } from "@/components/content-app/show-more"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -18,7 +19,7 @@ import {
   type JobList,
   type JobRow,
 } from "@/lib/api/social/jobs"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
+import { formatDateTime } from "@/lib/format/format-time"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { jobStatusText, programText } from "@/lib/social/job-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -258,7 +259,7 @@ function JobsTable({
         {busy ? (
           <Loader2Icon className="size-4 animate-spin" />
         ) : tab === "failed" ? (
-          <RotateCcwIcon className="size-4" />
+          <RefreshCwIcon className="size-4" />
         ) : (
           <XIcon className="size-4" />
         )}
@@ -303,7 +304,7 @@ function JobsTable({
               : job.status === "queued"
                 ? [{ label: `Cancel ${job.what}: take it off the queue`, icon: <XIcon className="size-4" />, onPress: () => void act([job.id]) }]
                 : job.canRetry
-                  ? [{ label: `Try again: put ${job.what} back on the queue`, icon: <RotateCcwIcon className="size-4" />, onPress: () => void act([job.id]) }]
+                  ? [{ label: `Try again: put ${job.what} back on the queue`, icon: <RefreshCwIcon className="size-4" />, onPress: () => void act([job.id]) }]
                   : []
           return (
             <CrmTableRow
@@ -345,7 +346,7 @@ function JobsTable({
               </TableCell>
               <TableCell column="mutedMeta" className="hidden whitespace-nowrap md:table-cell">
                 <Hint label={<span suppressHydrationWarning>{formatDateTime(when)}</span>}>
-                  <span suppressHydrationWarning>{formatTimeAgo(when)}</span>
+                  <span suppressHydrationWarning>{listTimeText(when)}</span>
                 </Hint>
               </TableCell>
             </CrmTableRow>

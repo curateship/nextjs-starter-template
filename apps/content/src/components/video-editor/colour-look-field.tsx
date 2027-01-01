@@ -222,7 +222,7 @@ function SaveLook({
         onOpenChange={(next) => (next ? undefined : setDeleting(null))}
         title={`Delete "${named?.name ?? ""}"?`}
         description="Clips that used it keep their colour. Only the saved look goes."
-        confirmLabel="Delete"
+        confirmLabel="Delete look"
         onConfirm={() => deleting && void remove(deleting)}
       />
     </>

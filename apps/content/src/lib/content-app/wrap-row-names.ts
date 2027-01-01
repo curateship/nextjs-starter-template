@@ -27,6 +27,13 @@
  */
 // Each class is written out whole: Tailwind finds a class by reading this file, and can't read one put together here.
 export const WRAP_ROW_NAMES =
+  // The page editor round the blocks breaks words anywhere, so a name's own box would split one before its count moved down.
+  "[overflow-wrap:normal] [&_*]:[overflow-wrap:normal] " +
+  // Under 136px wide, as at 1280, "Dashboards" has 76px and needs 84 at its full size.
+  "@max-[8.5rem]/left-panel:[&_[data-fold-heading]_h2]:text-[0.8125rem] @max-[8.5rem]/left-panel:[&_[data-fold-heading]_h2_*]:text-[0.8125rem] " +
+  // A row with its count beside it (Anti Detect's Projects) gives the name the whole line while the panel is narrow.
+  "@max-[11rem]/left-panel:[&_button:has(>[data-row-name])]:flex @max-[11rem]/left-panel:[&_button:has(>[data-row-name])]:flex-wrap @max-[11rem]/left-panel:[&_button:has(>[data-row-name])]:gap-y-0.5 " +
+  "@max-[11rem]/left-panel:[&_button:has(>[data-row-name])>*:last-child:not([data-row-name])]:ml-auto " +
   "[&_.truncate]:leading-snug [&_.truncate]:whitespace-normal " +
   "[&_[data-side-rows-all]>button]:flex [&_[data-side-rows-all]>button]:flex-wrap " +
   "[&_[data-side-rows-all]>button]:gap-x-2 [&_[data-side-rows-all]>button]:gap-y-0.5 " +

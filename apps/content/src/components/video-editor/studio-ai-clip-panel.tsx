@@ -1,4 +1,5 @@
 import * as React from "react"
+import { secondsWords } from "@/lib/viral/formats"
 import { isString, isStringList, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { CoverImage } from "@/components/viral/cover-image"
 import { pictureLetter } from "@/lib/content-app/record-picture"
@@ -11,7 +12,7 @@ import {
   GalleryHorizontalIcon,
   ImageIcon,
   Loader2Icon,
-  RotateCwIcon,
+  RefreshCwIcon,
   SparklesIcon,
   Trash2Icon,
   UserRoundIcon,
@@ -339,7 +340,7 @@ export function AiClipPanel() {
     if (!actor) return
     if (pictureIds.includes(pictureId)) {
       if (pictureIds.length === 1) {
-        reportError(`Send at least one picture of ${actor.name}.`)
+        reportError(`Send at least one image of ${actor.name}.`)
         return
       }
       setPickedPictures({
@@ -660,7 +661,7 @@ export function AiClipPanel() {
               {actor && actor.sheet.length > 1 ? (
                 <div className="grid min-w-0 gap-2">
                   <span className="text-sm font-medium" id="ai-clip-pictures">
-                    Pictures of {actor.name} to send
+                    Images of {actor.name} to send
                   </span>
                   <div
                     role="group"
@@ -693,8 +694,8 @@ export function AiClipPanel() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     These and the clothing, hair and prop picked in Extras go
-                    on one board of up to {BOARD_TILES} pictures. The main
-                    picture goes first.
+                    on one board of up to {BOARD_TILES} images. The main
+                    image goes first.
                   </p>
                 </div>
               ) : null}
@@ -743,11 +744,11 @@ export function AiClipPanel() {
               <p className="text-xs text-muted-foreground">
                 {projectShape
                   ? `Made ${projectShape}, the project's shape`
-                  : `AI pictures come in 9:16 or 16:9, not ${editorAspect}`}
+                  : `AI images come in 9:16 or 16:9, not ${editorAspect}`}
                 {project.look?.style
                   ? `, in its look: ${project.look.style}`
                   : project.look?.picture_url
-                    ? ", in the look of its look picture"
+                    ? ", in the look of its look image"
                     : ". The project has no look set"}
                 . About {formatCents(frameCostCents)} for {variants}.
               </p>
@@ -1103,7 +1104,7 @@ function FrameRow({
           </span>
           {frame.made_from.length ? (
             <span className="line-clamp-2 text-xs text-muted-foreground">
-              From {frame.made_from.join(", ")}
+              From {frame.made_from.map((name) => name.replace(/^(a removed|main|unlabelled) picture$/, "$1 image")).join(", ")}
             </span>
           ) : null}
           {frame.made_with.length ? (
@@ -1187,9 +1188,9 @@ function shotMadeWith(shot: GenerationItem) {
 function shotSent(shot: GenerationItem) {
   const pictures =
     shot.board_pictures > 1
-      ? `${shot.board_pictures} pictures on one board`
+      ? `${shot.board_pictures} images on one board`
       : shot.board_pictures === 1
-        ? "1 picture"
+        ? "1 image"
         : "words only"
   const extras = shot.extras.length ? `, with ${shot.extras.join(", ")}` : ""
   const end = shot.end_frame ? ", ending on a picked frame" : ""
@@ -1243,7 +1244,7 @@ function ShotRow({
             className="block max-h-40 w-full object-contain"
           />
           <span className="absolute top-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white tabular-nums">
-            {shot.duration_seconds}s · drag
+            {secondsWords(shot.duration_seconds)} · drag
           </span>
         </button>
       ) : shot.status === "error" ? (
@@ -1252,7 +1253,7 @@ function ShotRow({
             {shot.error_message ?? "The shot could not be made."}
           </span>
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onRetry}>
-            {busy ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
+            {busy ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
             Try again
           </Button>
         </div>
@@ -1336,7 +1337,7 @@ function CarouselFromFramesDialog({
           <DialogTitle>Carousel from first frames</DialogTitle>
           <DialogDescription>
             One slide per first frame, in the order you tick them, up to 20.
-            Each picture fills its slide, so a picture in another shape loses
+            Each image fills its slide, so an image in another shape loses
             its edges and keeps its middle.
           </DialogDescription>
         </DialogHeader>

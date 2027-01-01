@@ -267,7 +267,7 @@ describe.skipIf(!hasFfmpeg)("warmth in an export (clip-colour.md)", () => {
   }, 60_000)
 
   // A palette PNG is what most tools that shrink a logo write.
-  it.each(["rgba", "pal8"])("leaves the see-through part of a picture see-through, as the other sliders do (%s)", async (format) => {
+  it.each(["rgba", "pal8"])("leaves the see-through part of an image see-through, as the other sliders do (%s)", async (format) => {
     const logo = path.join(dir, `logo-${format}.png`)
     // White on its right half, nothing on its left.
     const drawn = `color=c=white:s=${WIDTH}x${HEIGHT}:r=1:d=1,format=rgba,geq=r=255:g=255:b=255:a='if(lt(X,W/2),0,255)'`

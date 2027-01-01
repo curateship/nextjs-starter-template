@@ -157,11 +157,11 @@ export function ThumbnailInspector() {
     : layer.type === "text"
       ? "Words"
       : layer.type === "image"
-        ? "Picture"
+        ? "Image"
         : layer.type === "shape"
           ? THUMBNAIL_SHAPE_LABELS_BY_KIND[layer.shape]
           : layer.type === "spot"
-            ? "Picture spot"
+            ? "Image spot"
             : "Shade"
 
   return (
@@ -200,7 +200,6 @@ export function ThumbnailInspector() {
               <DraftPlaceProvider value={{ where: "editor", card: "panel", guest: false, showVideo: () => undefined }}>
                 <ThisThumbnailCard
                   thumbnail={{
-                    id: open.id,
                     shape: open.shape,
                     // The video's name once the list of videos has arrived.
                     forVideo: open.video_id ? (video?.id === open.video_id ? video.name : "") : null,
@@ -218,7 +217,7 @@ export function ThumbnailInspector() {
               {layer.type === "spot" ? (
                 <PanelBox>
                   <p className="text-sm text-muted-foreground">
-                    A template left this spot for a picture. Add a picture from Add above the board and put it here.
+                    A template left this spot for an image. Add an image from Add above the board and put it here.
                   </p>
                 </PanelBox>
               ) : null}
@@ -443,7 +442,7 @@ function SavedStylesCard({ layers }: { layers: ThumbnailText[] }) {
         }}
         title={`Delete ${deleting?.name ?? "the style"}?`}
         description="Everyone on the site loses it. Words already in this style keep their look. This can't be undone."
-        confirmLabel="Delete"
+        confirmLabel="Delete style"
         loading={busy !== null}
         onConfirm={() => {
           const target = deleting
@@ -569,7 +568,7 @@ function PictureCards({
 
   return (
     <>
-      <ThumbnailCard icon={<ImageIcon />} title="Picture">
+      <ThumbnailCard icon={<ImageIcon />} title="Image">
         <div className="flex flex-wrap items-center gap-2">
           <Tabs value={layer.fit} onValueChange={(fit) => patch({ fit: fit as ThumbnailPicture["fit"] })}>
             <TabsList aria-label="Fit">
@@ -607,7 +606,7 @@ function PictureCards({
         onSelectMedia={(url) => {
           setReplacing(false)
           const wasCutOut = !!layer.cutOut
-          void run("Swapping the picture…", async () => {
+          void run("Swapping the image…", async () => {
             const picture = await pictureFromLibrary(projectId, url)
             patch({ mediaId: picture.mediaId, url: picture.url, altText: picture.name.slice(0, 500), cutOut: undefined })
             if (wasCutOut) setAskCut(true)
@@ -617,8 +616,8 @@ function PictureCards({
       <ConfirmDialog
         open={askCut}
         onOpenChange={setAskCut}
-        title="Cut the new picture out too?"
-        description={`The old picture was cut out of its background. Cutting this one out makes ${tries} new ${tries === 1 ? "version" : "versions"} to pick from, for ${price}.`}
+        title="Cut the new image out too?"
+        description={`The old image was cut out of its background. Cutting this one out makes ${tries} new ${tries === 1 ? "version" : "versions"} to pick from, for ${price}.`}
         confirmLabel={`Cut it out · ${price}`}
         cancelLabel="Keep it as it is"
         destructive={false}
@@ -785,7 +784,7 @@ function ShadeCard({
   patch: (next: Partial<ThumbnailLayer>) => void
 }) {
   return (
-    <ThumbnailCard icon={<BlendIcon />} title="Shade" description="A dark fade that makes words readable on a busy picture. Its box on the board is where it falls.">
+    <ThumbnailCard icon={<BlendIcon />} title="Shade" description="A dark fade that makes words readable on a busy image. Its box on the board is where it falls.">
       <div className="grid gap-2">
         <Label htmlFor="thumbnail-shade-direction">Which side is dark</Label>
         <Select value={layer.direction ?? "up"} onValueChange={(direction) => patch({ direction: direction as CarouselShadowDirection })}>
@@ -814,9 +813,9 @@ function thumbnailLayerName(layer: ThumbnailLayer) {
     if (!words) return "Empty words"
     return words.length > 40 ? `${words.slice(0, 40)}...` : words
   }
-  if (layer.type === "image") return layer.altText?.trim() || "Picture"
+  if (layer.type === "image") return layer.altText?.trim() || "Image"
   if (layer.type === "shape") return THUMBNAIL_SHAPE_LABELS_BY_KIND[layer.shape]
-  if (layer.type === "spot") return "Picture spot"
+  if (layer.type === "spot") return "Image spot"
   return "Shade"
 }
 
@@ -844,7 +843,7 @@ function LayersCard() {
   return (
     <ThumbnailCard icon={<LayersIcon />} title="Layers">
       {!layers.length ? (
-        <p className="text-sm text-muted-foreground">No layers yet. Add words or a picture from Add above the board.</p>
+        <p className="text-sm text-muted-foreground">No layers yet. Add words or an image from Add above the board.</p>
       ) : (
         <ul aria-label="Layers on the board" className="grid grid-cols-[minmax(0,1fr)] gap-1">
           {layers.map((layer) => {

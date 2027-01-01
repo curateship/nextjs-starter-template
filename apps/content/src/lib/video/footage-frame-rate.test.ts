@@ -56,7 +56,7 @@ describe("footageFrameRate", () => {
     expect(footageFrameRate([lane({ kind: "video", mediaId: "a" })], new Map())).toEqual({ rate: 30, unread: true })
   })
 
-  it("leaves a rate that could not be read, and pictures, out", () => {
+  it("leaves a rate that could not be read, and images, out", () => {
     const rates = new Map([["a", 0], ["still", 60]])
     expect(footageFrameRate([lane({ kind: "video", mediaId: "a" }, { kind: "image", mediaId: "still" })], rates)).toEqual({ rate: 30, unread: false })
   })

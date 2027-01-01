@@ -111,8 +111,8 @@ export function OwnVoices({
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="Delete this voice?"
-        description={`This deletes "${named?.name ?? ""}" here and at ElevenLabs, so nobody can read with it again. Voiceovers already read in it keep playing, and the recording it was made from stays in your media library.`}
+        title={`Delete ${named?.name || "this voice"}?`}
+        description={`It goes here and at ElevenLabs, so nobody can read with it again. Voiceovers already read in it keep playing, and the recording it was made from stays in your media library.`}
         confirmLabel="Delete voice"
         loading={busy}
         onConfirm={() => void confirmDelete()}

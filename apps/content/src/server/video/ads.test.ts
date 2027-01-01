@@ -115,7 +115,7 @@ describe("the ads shelf", () => {
     ).rejects.toThrow(AD_FILE_NOT_FOUND_MESSAGE)
   })
 
-  it("refuses somebody else's file and a picture", async () => {
+  it("refuses somebody else's file and an image", async () => {
     const theirs = await insertFile(other.id)
     await expect(addClipAd(user.id, theirs.id, database)).rejects.toThrow(AD_FILE_NOT_FOUND_MESSAGE)
     const picture = await insertFile(user.id, "image")

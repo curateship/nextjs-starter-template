@@ -91,7 +91,7 @@ export function RackNotes({ rackId, stored }: { rackId: string; stored: string }
             value={start}
             extensions={blocks.extensions}
             clean={cleanRackNoteBody}
-            placeholder="Notes about this rack. Type / for a picture, a video, a callout, a fold section or links."
+            placeholder="Notes about this rack. Type / for an image, a video, a callout, a fold section or links."
             onChange={(body) => {
               draft.current = body
               dismissErrorToast()

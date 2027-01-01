@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/shared/status-label"
 /**
  * The Numbers task's lists and words (workspace/tasks/Numbers/01-texted-code-numbers.md),
  * shared by the server and the screens. Nothing here reaches a service.
@@ -64,6 +65,21 @@ export const NUMBER_STATUS_LABELS: Record<NumberStatus, string> = {
   ended: "Ended",
   active: "Renews monthly",
   ending: "Not renewing",
+}
+
+/** How a number stands, for its pill in the list and the dot on its record. A ban comes before its rental. */
+export function numberStatus(number: { status: NumberStatus; bannedOn: Record<string, number> }): { label: string; tone: StatusTone } {
+  if (Object.values(number.bannedOn).some((count) => count > 0)) return { label: "Banned", tone: "wrong" }
+  return { label: NUMBER_STATUS_LABELS[number.status], tone: NUMBER_STATUS_TONES[number.status] }
+}
+
+const NUMBER_STATUS_TONES: Record<NumberStatus, StatusTone> = {
+  waiting: "coming",
+  got_code: "live",
+  cancelled: "quiet",
+  ended: "quiet",
+  active: "live",
+  ending: "waiting",
 }
 
 /** Said wherever a cancel went through and the service did not confirm the money. */

@@ -1,5 +1,5 @@
 import type * as React from "react"
-import { SettingsIcon, Trash2Icon } from "lucide-react"
+import { FolderPlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
 import { ChoiceRow } from "@/components/video-assets/filter-menu-rows"
@@ -73,9 +73,10 @@ export function CollectionRows({
         <button
           type="button"
           onClick={onNew}
-          className="flex h-8 items-center rounded-md px-3 text-left text-sm text-(--acc) hover:bg-accent"
+          className="flex h-8 items-center gap-2 rounded-md px-3 text-left text-sm text-(--acc) hover:bg-accent"
         >
-          + New collection
+          <FolderPlusIcon className="size-4 shrink-0" aria-hidden />
+          New collection
         </button>
       ) : null}
     </div>

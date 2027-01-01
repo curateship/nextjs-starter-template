@@ -5,7 +5,8 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { WritePostForPromoButton, YourPostRows } from "@/components/viral/promo-posts"
+import { RecordFooter } from "@/components/shared/record-footer"
+import { postAction, YourPostRows } from "@/components/viral/promo-posts"
 import { loadVaultPosts } from "@/lib/api/viral/viral-promo"
 import type { PromoPostSend, VaultPost } from "@/lib/viral/promo-link"
 
@@ -56,13 +57,11 @@ async function openAndWrite() {
   await act(async () =>
     root.render(
       <TooltipProvider>
-        <WritePostForPromoButton itemId="idea-1" />
+        <RecordFooter kind="idea" defaults={["post"]} label="More for this idea" actions={[postAction("idea-1")]} />
       </TooltipProvider>
     )
   )
-  // The foot button holds its one-word name and its full words, one of them hidden by the panel's width, so it
-  // is found by its name.
-  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Write a post for a project"]')?.click())
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Post for a project"]')?.click())
   await act(async () => button("Write")?.click())
   expect(document.querySelector("#viral-promo-piece-0")).not.toBeNull()
 }
@@ -94,8 +93,10 @@ describe("the network after Write", () => {
     })
     await pickNetwork("LinkedIn")
     expect(document.body.textContent).toContain("Discard changes?")
-    expect(document.querySelector("#viral-promo-piece-0")).not.toBeNull()
+    await act(async () => button("Keep editing")?.click())
+    expect(document.querySelector<HTMLTextAreaElement>("#viral-promo-piece-0")?.value).toBe("My own words.")
 
+    await pickNetwork("LinkedIn")
     await act(async () => button("Discard changes")?.click())
     expect(document.querySelector("#viral-promo-piece-0")).toBeNull()
     expect(document.querySelector("#viral-promo-network")?.textContent).toContain("LinkedIn")
@@ -119,25 +120,27 @@ describe("your posts on the Numbers card", () => {
     vi.mocked(loadVaultPosts).mockResolvedValueOnce(posts)
     await act(async () =>
       root.render(
-        <dl>
+        <TooltipProvider>
           <YourPostRows itemId="idea-1" />
-        </dl>
+        </TooltipProvider>
       )
     )
   }
 
+  /** Each line's name and what it says. */
+  const facts = () => [...container.children].map((line) => [...line.children].map((part) => part.textContent))
+
   it("shows a Reddit post's upvotes and comments, linked to the post, and no views", async () => {
     await draw([yours("reddit", { url: "https://www.reddit.com/r/mealprep/comments/new/dinner/", likes: 900, comments: 41 })])
-    const lines = [...document.querySelectorAll("dt")].map((dt) => dt.textContent)
+    const lines = facts().map(([label]) => label)
     expect(lines).toEqual(["Your Reddit upvotes", "Your Reddit comments"])
     expect(document.querySelector("a")?.getAttribute("href")).toBe("https://www.reddit.com/r/mealprep/comments/new/dinner/")
-    expect([...document.querySelectorAll("dd")].map((dd) => dd.textContent)).toEqual(["900", "41"])
+    expect(facts().map(([, value]) => value)).toEqual(["900", "41"])
     expect(document.body.textContent).not.toContain("views")
   })
 
   it("shows an X post's views as before", async () => {
     await draw([yours("x", { views: 12_000 })])
-    expect([...document.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Your X views"])
-    expect(document.querySelector("dd")?.textContent).toBe("12k")
+    expect(facts()).toEqual([["Your X views", "12K"]])
   })
 })

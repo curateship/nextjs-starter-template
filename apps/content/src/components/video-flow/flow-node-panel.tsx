@@ -12,6 +12,7 @@ import {
   WorkflowIcon,
 } from "lucide-react"
 
+import { HintTrigger } from "@/components/content-app/hint-trigger"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DRAG_HANDLE_CLASS, reorderByDrag, useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
@@ -197,9 +198,9 @@ export function FlowNodePanel({
                     open={addOpen}
                     onOpenChange={setAddOpen}
                     trigger={
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label="Add a box">
+                      <HintTrigger variant="ghost" size="icon-sm" label="Add a box">
                         <PlusIcon className="size-4" />
-                      </Button>
+                      </HintTrigger>
                     }
                   >
                     {FLOW_BOX_KINDS.map((boxKind) => {

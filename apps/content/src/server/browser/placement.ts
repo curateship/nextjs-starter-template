@@ -57,7 +57,7 @@ export function browserPlacement(env: PlacementEnv = process.env): BrowserPlacem
 export function assertPlacementComplete(placement: BrowserPlacement): void {
   if (placement.where === "network" && !placement.publicIp) {
     throw new Error(
-      "PROMO_BROWSER_NETWORK is set but PROMO_BROWSER_PUBLIC_IP is not. Set it to the server's public address, or the window's picture cannot reach anybody."
+      "PROMO_BROWSER_NETWORK is set but PROMO_BROWSER_PUBLIC_IP is not. Set it to the server's public address, or the window's image can't reach anybody."
     )
   }
 }

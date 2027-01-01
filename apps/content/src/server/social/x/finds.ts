@@ -48,9 +48,6 @@ const HOUR_MS = 3_600_000
 
 export type XFindView = {
   id: string
-  /** Set by a commenting block that lists every project's rows: the row's project (`every-project.ts`). */
-  projectId?: string
-  projectName?: string
   postId: string
   url: string
   text: string

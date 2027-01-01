@@ -113,9 +113,10 @@ edited. Tyler's answers of 12 Nov 2026 are in
 ### The left panel
 
 - **The page** is each person's own, under a cover, written on like any page
-  of "/" blocks and saved 700ms after typing stops. Its ⋮ holds General (Cover
-  photo, and Lock the notes at its foot) and Widgets, Overview's rows and
-  spots. It is stored in `promo_projects_pages`, one row per person
+  of "/" blocks and saved 700ms after typing stops. Its header has the + that adds a
+  record and the ⋮, which holds Settings (Cover photo and Lock blocks) and Widgets,
+  Overview's rows and spots. Both are the shell's
+  (`docs/shell/three-panel-pieces.md`). It is stored in `promo_projects_pages`, one row per person
   (`drizzle/0233_promo_projects_dashboard.sql`).
 - **The Dashboards block** lists Overview, Projects, Accounts, Messages,
   Assets, Flow and Viral, with a count each but Assets', Flow's and Viral's,
@@ -131,7 +132,8 @@ edited. Tyler's answers of 12 Nov 2026 are in
   long to sit beside its count keeps its line, and the count goes under it,
   at the right. Until 18 Dec 2026 the word itself broke, "Overvie / w" and
   "Messag / es" at 1280 (Polish/15 Part 3). Anti Detect's left menu does the
-  same. The block headings themselves are the shell's and still cut.
+  same. The block headings fit too since
+  1 Jan 2027.
 - **A click never changes a row's height.** The picked row's black bar lies
   over the row, and the name moves across by the bar's 20px without taking
   that room from the count, so a row is laid out the same picked or not.
@@ -153,8 +155,7 @@ edited. Tyler's answers of 12 Nov 2026 are in
   screen (`SectionTabs` in `project-tabs.tsx`; polish batch 10). It has
   no count, since they are read when they show. The ⋮ hides and moves it as
   one row. The Viral block it replaced is gone: a page saved with it is read
-  and saved without it (`src/components/dashboard-page/dashboard-blocks.tsx`,
-  `folded`). The tabs are Content's own tab row (`project-tabs.tsx`), so the
+  and saved without it (`projects-blocks.tsx`). The tabs are Content's own tab row (`project-tabs.tsx`), so the
   line slides on as the next list draws its header.
 - **Flow is one row** for Flows and Runs, tabs first in the middle's header,
   after Assets (Tyler, 28 Nov 2026: "One Flow row, two tabs"). Edit flow
@@ -183,7 +184,8 @@ edited. Tyler's answers of 12 Nov 2026 are in
 
 Every section has one header: its name or tabs, a search box, Select, Filter
 where there is something to filter, and its New button. A row opens on the
-right, and its right-click menu holds Mass select and the row's actions. The
+right, and its right-click menu holds Mass select and the row's actions
+([list-header.md](list-header.md)). The
 right panel is never empty: a section opens its first row on arrival, and the
 dashboard goes back to the section and row it was on.
 
@@ -222,10 +224,9 @@ dashboard goes back to the section and row it was on.
   (`readProjectPosts` in `src/server/social/post-counts.ts`). A card in the
   Grid look with no post says "0 accounts · 0 posts" and no Last post line;
   it said "No posts yet" under that too until 5 Dec 2026. New project asks
-  for a name and the networks it uses. Pressing a row, or its name, opens
-  the project's own page (Tyler, 12 Nov 2026: "clicking on the name goes
-  straight to project"). Its actions column has an eye, which shows the
-  project's summary on the right, and a bin, which deletes it after asking.
+  for a name and the networks it uses. One click shows the project on the right, and a
+  double click opens its page ([one-click-two-clicks.md](one-click-two-clicks.md)).
+  Each row has a bin, which asks first.
   The Grid and List icons show the projects as picture cards instead, List
   the first time ([project-and-flow-pictures.md](project-and-flow-pictures.md)).
   **Coming back, the right panel shows the project last picked on the table
@@ -237,18 +238,15 @@ dashboard goes back to the section and row it was on.
   the first row. Kept in this browser, one per person
   (`src/lib/social/last-picked-project.ts`).
   The right panel is the project's summary, its square picture in the header
-  before its name, which a click renames, the picture changed by a press
-  ([project-and-flow-pictures.md](project-and-flow-pictures.md)), then its description, each network with "2 need you" or
-  "1 to answer", its Content card and the bans line. The Content card counts
-  Drafts, the videos and carousels still in their editors, Exported, the
-  finished copies, posted ones included, since each was exported first, and
-  Uploaded, the files uploaded as they were
-  ([content-status.md](content-status.md)); its title shows the three added
-  together. The second row said Published until 18 Dec 2026, which read as
-  posted while none were (Polish/15 Part 12). Its ⋮ holds Pin,
-  Pause this project and Delete; Open project, with an open folder before its
-  words, is at its foot (it carried ↗, which read as a new tab, until 28 Nov
-  2026).
+  before its name, which a click renames, the picture changed by a click
+  ([project-and-flow-pictures.md](project-and-flow-pictures.md)). Its cards:
+  - **Details:** what it makes, its accounts, posts and last post.
+  - **Networks:** each with "2 need you" or "1 to answer".
+  - **Content:** Drafts, the videos and carousels still in their editors, Exported,
+    the finished copies, posted ones included, since each was exported first, and
+    Uploaded, the files uploaded as they were ([content-status.md](content-status.md)).
+  Its footer has Open project, and a ⋮ with Pin, Pause this project, Duplicate and
+  Delete.
 - **Accounts and Messages** are described in their own docs:
   [Accounts](reddit/accounts-dashboard.md) and [Messages](messages-dashboard.md).
   [Voices](voices-dashboard.md) are a choice of the Assets tab's dropdown on
@@ -256,9 +254,16 @@ dashboard goes back to the section and row it was on.
 
 ### Deleting a project
 
-Delete, from a row's right-click menu, the selected rows or the project's ⋮,
-asks first, then deletes the empty projects and keeps any that still hold
-accounts or keywords, saying what each one holds.
+Delete, from a row's bin or right-click menu, the selected rows or the project's ⋮, asks
+first. The question counts what goes with it: "3 videos, 1 carousel and 2 ideas in the
+Vault go with it, files included. Posts already made stay on their networks. This can't be
+undone." Until 1 Jan 2027 it said nothing was deleted, which was wrong.
+
+A project that still holds accounts, keywords or archive items is kept, and the reason is
+said instead of the question. Over several projects, the empty ones go and the others are
+named with what each one holds. The words are
+`src/lib/content-app/project-delete-words.ts`, and the rule is `projectDeleteRefusal` in
+`src/server/social/projects.ts`.
 
 ### Addresses
 
@@ -281,13 +286,11 @@ with the left page in `projects-page-panel.tsx`, its blocks in
 `projects-blocks.tsx`, Overview in `projects-overview.tsx` and one file per
 section beside them. The records on the right are `account-record.tsx`,
 `voice-record.tsx`, the Archive's `archive-item-panel.tsx`, and the project
-summary (grey cards: What it makes, Networks, Content, as the shell's
-records are) and conversation inside their sections. The page's server is
+summary and conversation inside their sections. The page's server is
 `src/server/social/projects-dashboard.ts`. The Dashboards block and the left
-page panel are drawn by `src/components/dashboard-page/`, which [the Anti
-Detect dashboard](anti-detect-dashboard.md) shares, with its Projects block;
-`projects-blocks.tsx` and `projects-page-panel.tsx` only name the Projects
-dashboard's sections, blocks and endpoints. The left panel itself, with its
+page panel are the shell's shared ones (`src/components/shared/three-panel/`), as on [the
+Anti Detect dashboard](anti-detect-dashboard.md). `projects-blocks.tsx` only names the
+Projects dashboard's sections and blocks. The left panel itself, with its
 page read, its ⋮ and Overview's layout, is `useProjectsLeft`
 (`src/components/content-app/projects-left.tsx`), so the dashboard and a
 project's page draw one and the same.
@@ -307,8 +310,7 @@ overview and its widgets"; `workspace/tasks/Content/03-project-in-the-middle-pan
   picked in its Dashboards block. A row there goes to that section of the
   dashboard, and pressing Projects itself goes back to the list of projects
   with this one open on the right (Tyler, 28 Nov 2026: "clicking on project
-  should link back to projects page"; `onRepickSection` in
-  `dashboard-page/dashboard-blocks.tsx`). On the list itself it does nothing.
+  should link back to projects page"; `onRepick` of the shell's Dashboards block). On the list itself it does nothing.
 - **The sides** open at the widths in Settings → Styling → Side panels and
   drag no narrower, slide shut from the collapse button at their header's
   edge or a double-click on blank space, and come back from the reopen
@@ -320,15 +322,11 @@ overview and its widgets"; `workspace/tasks/Content/03-project-in-the-middle-pan
   Project opens this page outside the signed-in area, where the shell's frame
   cannot read where it was.
 - **The right panel carries the left page's cover** behind its header,
-  whichever record is open, as on the dashboard. Panels that are not a
-  record frame draw it through `CoveredPanel`
-  (`src/components/content-app/covered-panel.tsx`): a draft, an archive
-  item, YouTube's New YouTube video and a comment, and X's panels.
+  whichever record is open, as on the dashboard.
 - **Under 1280px** one panel shows at a time behind the pill row: what the
-  middle shows, Projects, and Open. The dashboard's own rows (Overview,
-  Accounts, Messages and the rest) call the left panel Projects too; it was
-  "Page" there until 28 Nov 2026. A post pressed, or New post, shows Open;
-  one that opened by itself waits behind it.
+  middle shows, Menu, and the record by its kind, such as Post, Draft or Video. A post
+  clicked shows it; one that opened by itself waits behind it. The last two read
+  Projects and Open until 1 Jan 2027.
 
 ### The one header
 
@@ -336,9 +334,9 @@ Tyler, 27 Nov 2026, after a first build with two rows above each list: "remove
 the name", "I dont like the 2 extra subheader. Lets put them all in the top
 header so we have just one header. The tabs can now be either dropdowns or
 filter". So every list on a project's page has one header, in this order.
-Since the same day's `workspace/tasks/Misc/misc.md` it is Content's
-`ListHeader`, the same on every dashboard ([list-header.md](list-header.md)):
-search is an icon, the dropdowns come right after it, and Select is in the ⋮.
+Since 1 Jan 2027 it is the shell's shared one ([list-header.md](list-header.md)).
+The project's ⋮ comes last, 6px after the button before it, as the other buttons are
+from each other (Tyler, 1 Jan 2027, of Add and the ⋮: "fix spacing").
 
 - **The arrow back** to the Projects list, with this project's row open. A
   guest has none.
@@ -378,19 +376,15 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
   - **It does not move until its first frame**, so its first placing never
     shows as a slide back from the press.
   - Tests: `src/components/content-app/project-tabs.test.tsx`.
-- **On the right, the search icon**, then **the tab's own dropdown**, the shell's `ViewMenu`: Research's Found videos or Hooks, one dropdown for what were the Research block's rows and the videos'
-  own tabs; Promote's network, named alone, "Reddit", "X" (Part 22 of
+- **On the right, the search box**, Select and Filter, then **the tab's own dropdown**, the shell's `ViewMenu`: Promote's network, named alone, "Reddit", "X" (Part 22 of
   `workspace/tasks/Content/04-carousels-and-commenting-blocks.md`).
 - **The list's own dropdown** of which list shows: a network's own lists
   (To look at, Replied, Sent and the rest; `NetworkTabs` in
   `src/components/content-app/network-panes.tsx`), and
-  Content's two: All content, Videos, Carousels, Pictures, and Status, All
+  Content's two: All content, Videos, Carousels, Images, and Status, All
   statuses, Draft, Exported, Uploaded, Posted or Archived (`content-kind-menu.tsx`,
   [content-status.md](content-status.md)).
-- **The list's buttons**: Filter, Views, its keyword picker and its New
-  button. YouTube's and Instagram's tables draw this same header above
-  themselves, with the shell table's own toolbar hidden (Tyler, 27 Nov 2026:
-  "fix ui for promote dashboard").
+- **The list's New button**, when it has one.
 - **The project's ⋮, last** (`ProjectMenuButton`; Tyler: "the 3 dot ...
   should be here", pointing past Add). A header has one ⋮: a list's own
   actions are a tab of it (below).
@@ -445,11 +439,10 @@ The project's ⋮ is the tabbed menu
   cover a project already has still shows behind a guest's right panel. In
   the Projects list's right panel header it is the project's own square
   picture since 3 Dec 2026, changed there and not in the ⋮
-  ([project-and-flow-pictures.md](project-and-flow-pictures.md)). Then the list's **Select** (Hide
-  select while rows are ticked; "Move all the mass select button to here")
-  and the network's **Jobs** with how many run or wait ("Move jobs button
-  here"); then Pin; Pause this project (or Resume); Lock description (or
-  Unlock); New project; Duplicate; and Delete project in red under a line.
+  ([project-and-flow-pictures.md](project-and-flow-pictures.md)). Then the network's
+  **Jobs** with how many run or wait ("Move jobs button here"); then Pin; Pause this
+  project (or Resume); Lock description (or Unlock); New project; Duplicate; and Delete
+  project in red. Select went back to the header on 1 Jan 2027.
 - **Networks:** each network the project uses, in Promote's order, with Move
   up, Hide or Show (Tyler, 14 Nov 2026, of the block the dropdown replaced: "i
   should be able to hide and drag and drop networks here"), Pause (or Resume)
@@ -551,8 +544,7 @@ because searching is the reader's work, not an account's.
 - **Post is off** for its accounts and says "This account's project is paused.
   Resume the project on its dashboard to post from it again."
 - **Pause on the ⋮'s Networks tab** pauses that network alone, its posts and its
-  comments. **Pause commenting**, at the foot of the network's keywords dropdown in its
-  block, holds back only the comments ([Pause commenting](commenting.md#pause-commenting)).
+  comments. **Pause commenting**, in the ⋮ of any of its keywords, holds back only the comments ([Pause commenting](commenting.md#pause-commenting)).
 - **A comment pressed before the pause waits** and can still be cancelled. The
   browser program looks again every ten minutes and sends it once the
   project is resumed.

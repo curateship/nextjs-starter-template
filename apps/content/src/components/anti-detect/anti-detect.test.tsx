@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react"
+import { act, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -10,6 +10,7 @@ import type { ProxyView } from "@/lib/api/browser/proxies"
 
 const navigation = vi.hoisted(() => ({ navigate: vi.fn(), invalidate: vi.fn(async () => {}) }))
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (component: unknown) => component,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => navigation.navigate,
   useRouter: () => ({ invalidate: navigation.invalidate }),
@@ -69,12 +70,26 @@ vi.mock("@/lib/api/browser/proxies", () => ({ ...proxiesApi, getProxyErrorMessag
 import { BansSection } from "@/components/anti-detect/bans-section"
 import { AntiDetectOverview } from "@/components/anti-detect/anti-detect-overview"
 import type { AntiDetectData } from "@/components/anti-detect/anti-detect-dashboard"
-import { ProfilesSection } from "@/components/anti-detect/profiles-section"
-import { ProxiesSection } from "@/components/anti-detect/proxies-section"
+import { ProfilesSection as RealProfilesSection } from "@/components/anti-detect/profiles-section"
+import { ProxiesSection as RealProxiesSection } from "@/components/anti-detect/proxies-section"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
+/** The dashboard holds whether a list's New form is open, since the left panel's + opens it too. */
+function Creating({ start = false, children }: { start?: boolean; children: (made: { creating: boolean; onCreating: (open: boolean) => void }) => React.ReactNode }) {
+  const [creating, onCreating] = useState(start)
+  return children({ creating, onCreating })
+}
+const ProfilesSection = (props: Omit<React.ComponentProps<typeof RealProfilesSection>, "creating" | "onCreating"> & { startNew?: boolean }) => <Creating start={props.startNew}>{(made) => <RealProfilesSection {...props} {...made} />}</Creating>
+const ProxiesSection = (props: Omit<React.ComponentProps<typeof RealProxiesSection>, "creating" | "onCreating"> & { startNew?: boolean }) => <Creating start={props.startNew}>{(made) => <RealProxiesSection {...props} {...made} />}</Creating>
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+Object.assign(Element.prototype, { scrollTo: () => {}, scrollIntoView: () => {} })
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 
 const NOW = Date.now()
 
@@ -221,6 +236,9 @@ const frame: CrmFrame = (panels) => (
     {panels.windows}
   </>
 )
+
+/** What the coloured dot after the open record's name says. */
+const openDot = () => act(async () => document.querySelector<HTMLElement>("[data-slot=record-status]")?.click())
 
 /**
  * The Anti Detect dashboard's sections and Overview, rendered from the real
@@ -387,15 +405,17 @@ describe("the Anti Detect dashboard", () => {
         return <ProfilesSection key={country} initial={page} emails={[]} unfinished={[]} search={{ open: "f1" }} reach={null} frame={frame} />
       }
       await draw(on("us"))
+      await openDot()
       expect(document.body.textContent).toContain("last went out from Germany. Its proxy goes out from United States")
       await draw(on("de"))
+      await openDot()
       expect(document.body.textContent).not.toContain("jump countries")
     })
 
     it("opens the browser from a profile's row", async () => {
       profilesApi.loadProfilesPage.mockResolvedValue(PROFILES)
       await draw(<ProfilesSection initial={PROFILES} emails={[]} unfinished={[]} search={{}} reach={null} frame={frame} />)
-      await act(async () => buttonByText("Open the browser of Main")?.click())
+      await act(async () => buttonByText("Open browser Main")?.click())
       expect(profilesApi.profileJob).toHaveBeenCalledWith("f1", "open")
       const [{ search }] = navigation.navigate.mock.calls.at(-1)!
       expect(search({ section: "profiles", open: "f2" })).toEqual({ section: "profiles", open: "f1", browser: "f1" })

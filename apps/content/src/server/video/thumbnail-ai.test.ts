@@ -103,8 +103,8 @@ beforeEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("a picture press", () => {
-  it("makes one new version per try, each with only the picture changed", async () => {
+describe("an image press", () => {
+  it("makes one new version per try, each with only the image changed", async () => {
     const rows = await ai.changeBoardPicture({ owner: "u", thumbnailId: "t1", layerId: "pic", kind: "brighter", model: "gemini-3.1-flash-image", tries: 4 })
     expect(rows).toHaveLength(4)
     // Four pictures at 6.7¢ is 26.8¢, which the meter rounds to 27¢.
@@ -152,7 +152,7 @@ describe("ideas", () => {
 })
 
 describe("copying a style", () => {
-  it("reads a link's thumbnail from YouTube's picture host only", async () => {
+  it("reads a link's thumbnail from YouTube's image host only", async () => {
     const fetches: string[] = []
     vi.stubGlobal("fetch", async (address: URL) => {
       fetches.push(String(address))

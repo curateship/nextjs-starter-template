@@ -25,7 +25,7 @@ describe("mediaPreparation", () => {
     ).toBe("failed")
   })
 
-  it("never marks a picture or a sound, which get neither", () => {
+  it("never marks an image or a sound, which get neither", () => {
     expect(
       mediaPreparation({ file_type: "image", proxy_status: null, filmstrip_status: null })
     ).toBe("ready")

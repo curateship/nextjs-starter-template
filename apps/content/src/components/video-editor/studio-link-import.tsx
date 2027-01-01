@@ -1,6 +1,6 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { Loader2Icon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import { Loader2Icon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
 import {
@@ -307,7 +307,7 @@ export function LinkImportTile({
               disabled={working}
               onSelect={() => void act(retryProjectLinkImport)}
             >
-              <RotateCcwIcon />
+              <RefreshCwIcon />
               Try again
             </ContextMenuPrimitive.Item>
           ) : null}

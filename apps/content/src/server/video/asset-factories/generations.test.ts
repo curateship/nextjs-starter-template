@@ -718,7 +718,7 @@ describe("the request body", () => {
     })
   })
 
-  it("puts the reference pictures between the first frame and the words", () => {
+  it("puts the reference images between the first frame and the words", () => {
     const body = omniRequestBody({
       ...base,
       quality: "720p",
@@ -754,7 +754,7 @@ type OmniBody = {
   response_format: Record<string, string>
 }
 
-describe("the picture size", () => {
+describe("the image size", () => {
   it("makes the shot at the size picked, and the next shot starts on it", async () => {
     const project = await seedFirstFrame()
     expect((await videoChoices()).starts.gemini.size).toBe("720p")
@@ -936,7 +936,7 @@ describe("what a shot is sent beyond the first frame", () => {
 
   const decoded = (data: string | undefined) => Buffer.from(data ?? "", "base64").toString()
 
-  it("records the actor, the board's pictures, then the backdrop, on every piece", async () => {
+  it("records the actor, the board's images, then the backdrop, on every piece", async () => {
     const project = await seedDressedFrame()
     const shot = await makeShot(project.video, "Pours a coffee", { lengthSeconds: 16 })
     for (const row of await pieces()) {
@@ -949,7 +949,7 @@ describe("what a shot is sent beyond the first frame", () => {
     expect(shot.extras).toEqual(["Green jacket", "Kitchen"])
   })
 
-  it("sends a 6 second piece the pictures too", async () => {
+  it("sends a 6 second piece the images too", async () => {
     const project = await seedDressedFrame()
     const shot = await makeShot(project.video, "Pours a coffee", { lengthSeconds: 6 })
     expect(shot.board_pictures).toBe(3)
@@ -982,7 +982,7 @@ describe("what a shot is sent beyond the first frame", () => {
     ])
   })
 
-  it("leaves out an extra deleted since, and keeps its picture on the record", async () => {
+  it("leaves out an extra deleted since, and keeps its image on the record", async () => {
     const project = await seedDressedFrame()
     await makeShot(project.video, "Pours a coffee")
     await database.delete(videoExtras).where(eq(videoExtras.id, "extra-jacket"))

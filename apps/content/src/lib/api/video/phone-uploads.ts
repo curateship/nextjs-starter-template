@@ -111,7 +111,7 @@ const pictureFn = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     // Only pictures go in one request; a video is sent in pieces below.
-    if (!data.file.type.startsWith("image/")) throw new Error("Only pictures and videos can be sent")
+    if (!data.file.type.startsWith("image/")) throw new Error("Only images and videos can be sent")
     const media = await storeProjectFile(context.phone.userId, context.phone.projectId, data.file)
     await countPhoneFile(context.phone.id)
     return { id: media.id }
@@ -128,7 +128,7 @@ const videoStartFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await enforceRateLimit(`media-upload:${context.phone.userId}`, UPLOAD_RATE_LIMIT)
-    if (!VIDEO_TYPES.has(data.mimeType)) throw new Error("Only pictures and videos can be sent")
+    if (!VIDEO_TYPES.has(data.mimeType)) throw new Error("Only images and videos can be sent")
     try {
       return await startVideoUpload({ userId: context.phone.userId, ...data })
     } catch (error) {

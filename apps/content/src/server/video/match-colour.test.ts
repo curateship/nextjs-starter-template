@@ -105,7 +105,7 @@ describe.skipIf(!hasFfmpeg)("matching a file's colours", () => {
   /** A file's average red, green and blue once these numbers have gone through the export's filters. */
   const average = (file: string, colour: ClipColour) => [...run(["-i", file, "-frames:v", "1", "-vf", `format=yuv420p,${filtersOf(colour)},scale=1:1:flags=area,format=rgb24`, "-f", "rawvideo", "pipe:1"])]
 
-  it("brings a blue, dark copy to within a few levels of the good file, a video and a picture", async () => {
+  it("brings a blue, dark copy to within a few levels of the good file, a video and an image", async () => {
     const good = await insertMedia("good.mp4", "null")
     // As a camera set for another light sees it.
     const cast = "colorchannelmixer=rr=0.86:gg=0.9:bb=0.98,format=yuv420p"

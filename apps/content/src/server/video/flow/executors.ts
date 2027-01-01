@@ -110,7 +110,7 @@ export async function saveStepState(stepId: string, state: FlowStepState) {
 }
 
 const FLOW_NEEDS_TEXT_MESSAGE = "Give this node words to read: a Text box of its own, or a line from AI text."
-const FLOW_NEEDS_LAID_VIDEO_MESSAGE = "Give this node a picture, or connect it after AI editor so there is a video to take a frame from."
+const FLOW_NEEDS_LAID_VIDEO_MESSAGE = "Give this node an image, or connect it after AI editor so there is a video to take a frame from."
 const FLOW_NOTHING_KEPT_MESSAGE = "The AI's answer kept no stretch of the videos. Change the prompt and make it again."
 const FLOW_NO_TRANSCRIBER_MESSAGE = "Add an OpenAI or Google Gemini key in Settings → AI, so what is said in the video can be written down."
 
@@ -279,7 +279,7 @@ async function videoFiles(context: FlowStepContext, clipIds: ReadonlySet<string>
         feature: "flow_video_words",
         label: "AI video",
         spend: spendTag(context),
-        failedMessage: `What is said in "${row.originalName}" couldn't be written down. Try again.`,
+        failedMessage: `What is said in "${row.originalName}" could not be written down. Try again.`,
       })
       const saved = await readSavedTranscript(context.userId, row.id, transcriber.id)
       const lastWordMs = words.at(-1)?.endMs ?? 0
@@ -405,7 +405,7 @@ async function aiEditor(context: FlowStepContext): Promise<FlowStepResult> {
       [
         ...texts,
         ...footage.map((file) => ({ title: `${file.key}: footage "${file.name}"`, output: {}, extra: fileLines(file) })),
-        ...(list.length ? [{ title: "Pictures and sounds you can use", output: {}, extra: list }] : []),
+        ...(list.length ? [{ title: "Images and sounds you can use", output: {}, extra: list }] : []),
       ],
       EDITOR_ANSWER
     )
@@ -429,7 +429,7 @@ async function aiEditor(context: FlowStepContext): Promise<FlowStepResult> {
     if (problems.length) {
       answer = await ask(`${prompt}\n\nYour last answer could not be used:\n${problems.map((line) => `- ${line}`).join("\n")}\nAnswer again with these fixed.`)
       problems = editorProblems(answer, names)
-      if (problems.length) throw new Error(`The AI's plan couldn't be used: ${problems.slice(0, 3).join(" ")}`)
+      if (problems.length) throw new Error(`The AI's plan could not be used: ${problems.slice(0, 3).join(" ")}`)
     }
     plan = answer
     const described = describeEditorPlan(plan)
@@ -467,7 +467,7 @@ async function aiEditor(context: FlowStepContext): Promise<FlowStepResult> {
       const { createPictureShot, pictureShotState } = await import("@/server/video/asset-factories/moving-stills")
       if (have?.status === "making" && have.shotId) {
         const shot = await pictureShotState(context.userId, have.shotId)
-        if (shot.status === "error") throw new Error(`${action.id} couldn't be made to move: ${shot.error ?? "the video model refused it"}`)
+        if (shot.status === "error") throw new Error(`${action.id} could not be made to move: ${shot.error ?? "the video model refused it"}`)
         if (shot.status !== "ready" || !shot.mediaId) {
           return { wait: { ms: SHOT_WAIT_MS, note: `Making ${action.file} move (${action.id}). Video models take a few minutes; this looks again every 20 seconds.` } }
         }
@@ -628,7 +628,7 @@ async function pictureToChange(context: FlowStepContext) {
     .from(customShellMedia)
     .where(and(eq(customShellMedia.id, change.mediaId), eq(customShellMedia.userId, context.userId)))
     .limit(1)
-  if (!row) throw new Error("The picture to change is no longer in your Media. Click Make it again for a new one.")
+  if (!row) throw new Error("The image to change is no longer in your Media. Click Make it again for a new one.")
   return { words: change.words, picture: row }
 }
 
@@ -657,7 +657,7 @@ async function aiPicture(context: FlowStepContext): Promise<FlowStepResult> {
     userId: context.userId,
     ...image,
     fileType: "image",
-    name: context.settings.title.trim() || "Flow picture",
+    name: context.settings.title.trim() || "Flow image",
   })
   await onProjectShelf(context, [media.id])
   return { output: { mediaIds: [media.id], summary: media.originalName }, promptSent: prompt, estimateCents }
@@ -740,7 +740,7 @@ function lengthWords(seconds: number) {
 
 // ----------------------------------------------------------- AI clip --
 
-const FLOW_NEEDS_PICTURE_MESSAGE = "Give this node a picture: a line from AI picture, or a Pick from Media box of its own."
+const FLOW_NEEDS_PICTURE_MESSAGE = "Give this node an image: a line from AI image, or a Pick from Media box of its own."
 
 /**
  * AI clip (task 04, Tyler: "After scene picture should be "Generate video""):
@@ -774,7 +774,7 @@ async function aiClip(context: FlowStepContext): Promise<FlowStepResult> {
       // looking at this one again; the price stays OK'd.
       const { shotId: _failed, ...rest } = state
       await saveStepState(context.step.id, rest)
-      throw new Error(`The clip couldn't be made: ${shot.error ?? "the video model refused it"}`)
+      throw new Error(`The clip could not be made: ${shot.error ?? "the video model refused it"}`)
     }
     if (shot.status !== "ready" || !shot.mediaId) {
       return { wait: { ms: SHOT_WAIT_MS, note: "Making the clip move. Video models take a few minutes; this looks again every 20 seconds." } }
@@ -913,7 +913,7 @@ async function aiThumbnail(context: FlowStepContext): Promise<FlowStepResult> {
     [
       ...context.feeds.filter((feed) => feed.output.text?.trim() && !feed.output.mediaIds?.length),
       ...(pictures.length
-        ? [{ title: "Pictures you can use", output: {}, extra: pictures.map((row, index) => `P${index + 1}: "${row.originalName}"`) }]
+        ? [{ title: "Images you can use", output: {}, extra: pictures.map((row, index) => `P${index + 1}: "${row.originalName}"`) }]
         : []),
       ...(endMs > 0
         ? [{ title: `The run's video, ${(endMs / 1000).toFixed(1)} seconds long`, output: {}, extra: said.length ? said.slice(0, 400) : ["(no words on it)"] }]
@@ -969,7 +969,7 @@ async function aiThumbnail(context: FlowStepContext): Promise<FlowStepResult> {
       references: [{ bytes, mimeType }],
       spend: spendTag(context),
     })
-    base = await saveGeneratedAsset({ userId: context.userId, ...image, fileType: "image", name: `${context.run.flowName.slice(0, 60)} picture` })
+    base = await saveGeneratedAsset({ userId: context.userId, ...image, fileType: "image", name: `${context.run.flowName.slice(0, 60)} image` })
   }
 
   const layers = thumbnailLayersFrom(answer, { mediaId: base.id, url: await getPublicMediaUrl(base.storagePath), name: base.originalName }, shape)
@@ -1032,7 +1032,7 @@ async function downloadLink(context: FlowStepContext, link: string, label: strin
       feature: "flow_link_words",
       label,
       spend: spendTag(context),
-      failedMessage: "The video downloaded, but what is said in it couldn't be written down. Try again.",
+      failedMessage: "The video downloaded, but what is said in it could not be written down. Try again.",
     })
     text = words.map((word) => word.text).join(" ")
   }

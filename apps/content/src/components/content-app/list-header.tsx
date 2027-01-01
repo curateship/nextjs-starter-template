@@ -1,78 +1,105 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { ListChecksIcon } from "lucide-react"
 
-import { ListSelectProvider, ProjectSubChoice, useInProject } from "@/components/content-app/project-top"
+import { ProjectSubChoice } from "@/components/content-app/project-top"
 import { CrmListHeader } from "@/components/crm/crm-row"
-import { SearchToggle } from "@/components/shared/search-toggle"
-import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
+import { PanelReopenButton } from "@/components/shared/three-panels"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 
 type CrmListHeaderProps = React.ComponentProps<typeof CrmListHeader>
 
 /**
- * Content's one list header, every dashboard's list in the app (Tyler,
- * 27 Nov 2026, `workspace/tasks/Misc/misc.md`, then "All dashboard has it
- * including projects"). It is the shell's `CrmListHeader`, unchanged, with
- * three things moved:
- *
- * - **Search is an icon** that opens into the box ("Make all the search field
- *   into icon like this"), the shell's `SearchToggle`. Typing still waits
- *   300ms before the list is asked again, as the shell's box does.
- * - **The dropdowns come right after it** ("This should be on the right side
- *   after search icon (same goes for other tabs too)"): on a project's page
- *   the project's own dropdown (`ProjectSubChoice`), then the list's own
- *   (`choices`), before Filter.
- * - **Select is in a ⋮** ("Move all the mass select button to here"): on a
- *   project's page the project's ⋮, at the top of General's actions; on any
- *   other dashboard the list's own ⋮, first.
- *
- * Every button in the header keeps the shell's outline look, so none reads as
- * plain text ("All buttons should look like this").
+ * The header of a list that is not drawn by the shared `RecordsList`: the
+ * shell's `CrmListHeader` in the 31 Dec 2026 shape (Tyler: "31 Dec shape"),
+ * which reads tabs or name, "N selected", the search box, Select, Filter, the
+ * list's own dropdowns, then New.
  *
  * A list's own dropdown can be handed in as `choices`, or drawn anywhere inside
  * the header wrapped in `HeaderChoice`, which moves it to the same spot. That
- * lets a network module hand its "Which list" dropdown down with its tabs, as
- * it always did, and still have it land after the search icon.
+ * lets a network module hand its "Which list" dropdown down with its tabs. On
+ * a project's page the project's own dropdown (`ProjectSubChoice`) is first of them.
  */
 export function ListHeader({
   choices,
-  search,
-  massSelect,
-  selected,
-  menuItems,
+  view,
   ...rest
 }: CrmListHeaderProps & {
-  /** The list's own dropdowns, which list or which kind shows, drawn right after the search icon. */
+  /** The list's own dropdowns: which list or which kind shows. */
   choices?: React.ReactNode
 }) {
-  const inProject = useInProject()
-  // The spot after the search icon that `HeaderChoice` draws into.
+  // The spot after Filter that `HeaderChoice` draws into.
   const [spot, setSpot] = React.useState<HTMLSpanElement | null>(null)
-  const selectRow = massSelect
-    ? [{ label: massSelect.on ? "Hide select" : "Select", icon: <ListChecksIcon className="size-4" />, onClick: massSelect.onToggle }]
-    : []
   return (
-    <ListSelectProvider value={inProject ? massSelect : null}>
-      <ChoiceSpot.Provider value={spot}>
+    <ChoiceSpot.Provider value={spot}>
       <CrmListHeader
         {...rest}
-        // The shell's first slot on the right, so the search icon and the dropdowns come before Filter.
-        selected={
+        view={
           <>
-            {selected}
-            {search ? <ListSearch search={search} /> : null}
             <ProjectSubChoice />
             {choices}
             <span ref={setSpot} className="contents" />
+            {view}
           </>
         }
+      />
+    </ChoiceSpot.Provider>
+  )
+}
+
+/**
+ * A middle that is not a list: the header with the list's tabs, and under it
+ * whatever is handed in, such as a rack's Shelf or a list still being read.
+ * `reopen` names the right panel, whose arrow shows here once it is hidden.
+ */
+export function PlainMiddle({
+  tabs,
+  reopen,
+  menuLabel = "More",
+  menuItems,
+  children,
+}: {
+  tabs: React.ReactNode
+  reopen: string
+  menuLabel?: string
+  menuItems?: CrmListHeaderProps["menuItems"]
+  children: React.ReactNode
+}) {
+  return (
+    <div className="@container flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
+      <ListHeader
+        tabs={
+          <>
+            <PanelReopenButton side="left" label="Show the menu" />
+            {tabs}
+          </>
+        }
+        end={<PanelReopenButton side="right" label={reopen} />}
+        menuLabel={menuLabel}
+        menuItems={menuItems}
         search={null}
         massSelect={null}
-        menuItems={[...(inProject ? [] : selectRow), ...(menuItems ?? [])]}
       />
-      </ChoiceSpot.Provider>
-    </ListSelectProvider>
+      {children}
+    </div>
   )
+}
+
+/** The middle while its rows are read, or what went wrong, under the list's own tabs. */
+export function WaitingMiddle({
+  label,
+  error,
+  onRetry,
+  ...header
+}: {
+  tabs: React.ReactNode
+  reopen: string
+  /** "Reading your voices". */
+  label: string
+  error: string | null
+  onRetry: () => void
+}) {
+  return <PlainMiddle {...header}>{error ? <ErrorRow message={error} onRetry={onRetry} className="p-4" /> : <LoadingRow label={label} />}</PlainMiddle>
 }
 
 /**
@@ -84,27 +111,12 @@ export function ListHeader({
 export const OUTLINED_TOOLBAR =
   "[&_[data-variant=ghost]]:bg-background [&_[data-variant=ghost]:hover]:bg-muted [&_[data-variant=ghost]]:border-zinc-200/60 [&_[data-variant=outline]]:border-zinc-200/60 [&_input]:border-zinc-200/60 dark:[&_[data-variant=ghost]]:border-zinc-700/60 dark:[&_[data-variant=outline]]:border-zinc-700/60 dark:[&_input]:border-zinc-700/60"
 
-/** The search icon, waiting 300ms after the last letter before the list is asked again, so the caret never jumps. */
-function ListSearch({ search }: { search: NonNullable<CrmListHeaderProps["search"]> }) {
-  const [text, setText] = useSyncedDraft(search.value)
-  const changeRef = React.useRef(search.onChange)
-  React.useEffect(() => {
-    changeRef.current = search.onChange
-  })
-  React.useEffect(() => {
-    if (text === search.value) return
-    const timer = setTimeout(() => changeRef.current(text), 300)
-    return () => clearTimeout(timer)
-  }, [text, search.value])
-  return <SearchToggle name={search.name} label={search.label} placeholder={search.placeholder} value={text} onChange={setText} />
-}
-
-/** The spot in a `ListHeader` after the search icon; undefined outside one. */
-const ChoiceSpot = React.createContext<HTMLSpanElement | null | undefined>(undefined)
+/** The spot in a `ListHeader` after Filter; undefined outside one. */
+export const ChoiceSpot = React.createContext<HTMLSpanElement | null | undefined>(undefined)
 
 /**
- * A list's own dropdown, drawn after the search icon of the `ListHeader` it
- * sits in, wherever in that header it is written. Outside a `ListHeader`, as
+ * A list's own dropdown, drawn after Filter in the `ListHeader` it sits
+ * in, wherever in that header it is written. Outside a `ListHeader`, as
  * in a shell table's toolbar, it draws where it stands.
  */
 export function HeaderChoice({ children }: { children: React.ReactNode }) {

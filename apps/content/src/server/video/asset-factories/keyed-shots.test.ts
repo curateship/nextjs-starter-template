@@ -173,7 +173,7 @@ function stubCompany(answer: (url: string, init?: RequestInit) => Response) {
 }
 
 describe("Wan shots", () => {
-  it("starts on Wan with the actor's pictures, then saves the file and charges Wan's seconds", async () => {
+  it("starts on Wan with the actor's images, then saves the file and charges Wan's seconds", async () => {
     const project = await seedFrames()
     await saveVideoKey("wan", "test-wan-key")
     const shot = await shotFor(project.video, { company: "wan" })
@@ -233,7 +233,7 @@ describe("Wan shots", () => {
     ])
   })
 
-  it("sends the end picture or the voiceover instead of the actor's pictures", async () => {
+  it("sends the end image or the voiceover instead of the actor's images", async () => {
     const project = await seedFrames()
     await saveVideoKey("wan", "test-wan-key")
     await shotFor(project.video, { company: "wan", endFrameId: "frame-2" })
@@ -353,7 +353,7 @@ describe("Seedance shots", () => {
     await saveVideoKey("seedance", "ark-1234")
     await expect(
       shotFor(project.video, { company: "seedance", voiceMediaId: "voice-1" })
-    ).rejects.toThrow("Seedance 1.5 Pro cannot make someone say a voiceover")
+    ).rejects.toThrow("Seedance 1.5 Pro can't make someone say a voiceover")
   })
 })
 

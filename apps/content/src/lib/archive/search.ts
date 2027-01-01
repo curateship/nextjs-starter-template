@@ -68,9 +68,13 @@ export function archiveFilterCount(search: ArchiveSearch): number {
   return [search.sort, search.group].filter(Boolean).length
 }
 
-/** The Archive's keys on a project's own page (part 21): `?archive=1` and the middle panel's tab and filters. */
-export function readProjectArchiveSearch(raw: Record<string, unknown>): Omit<ArchiveSearch, "project" | "open"> & { archive?: "1" } {
-  if (!isOne(raw.archive)) return {}
+/**
+ * The Archive's keys on a project's own page (part 21): the middle panel's
+ * filters, beside `?archive=1` or on a plain address that opens Content.
+ */
+export function readProjectArchiveSearch(raw: Record<string, unknown>, opensContent = false): Omit<ArchiveSearch, "project" | "open"> & { archive?: "1" } {
+  const archive = isOne(raw.archive)
+  if (!archive && !opensContent) return {}
   const { project: _project, open: _open, ...rest } = readArchiveSearch(raw)
-  return { archive: "1", ...rest }
+  return archive ? { archive: "1", ...rest } : rest
 }

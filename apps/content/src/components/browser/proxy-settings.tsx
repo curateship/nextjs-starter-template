@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { TextLink } from "@/components/content-app/text-link"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { ApiKeyCard } from "@/components/video-editor/api-key-card"
@@ -131,7 +132,12 @@ function ProxySettingsPanel() {
       <ApiKeyCard
         storageId="promo-proxy-ipqs-key"
         title="IPQualityScore"
-        description="The blacklist check asks IPQualityScore about each proxy's outside address. The free plan allows 1,000 lookups a month; get a key at ipqualityscore.com. Without one, only the free spam lists are asked."
+        description={
+          <>
+            The blacklist check asks IPQualityScore about each proxy's outside address. The free plan allows 1,000 lookups a month; get a key at{" "}
+            <TextLink href="https://www.ipqualityscore.com">ipqualityscore.com</TextLink>. Without one, only the free spam lists are asked.
+          </>
+        }
         company="IPQualityScore"
         notSet="The blacklist check needs one."
         removeWarning="The blacklist check stops asking IPQualityScore until a key is pasted again. The free spam lists are still asked."

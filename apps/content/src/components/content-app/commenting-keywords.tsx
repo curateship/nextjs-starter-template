@@ -1,38 +1,47 @@
 import * as React from "react"
-import { isString, keptKey, useKept, useKeptOwner, useKeptPath } from "@/lib/content-app/kept-in-browser"
-import { BellIcon, ListIcon, Loader2Icon, PauseIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, TagIcon, XIcon } from "lucide-react"
+import {
+  BellIcon,
+  ClockIcon,
+  FolderIcon,
+  ListIcon,
+  MessagesSquareIcon,
+  PauseIcon,
+  PlayIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  TagIcon,
+  TimerIcon,
+  XIcon,
+} from "lucide-react"
 
-import { CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
-import { upperFirst } from "@/lib/content-app/edited-when"
-import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
-import { ListHeader } from "@/components/content-app/list-header"
-import { PanelReopenButton } from "@/components/shared/three-panels"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
+import { useLocalList } from "@/components/content-app/local-list"
+import type { NewKeywordOpen } from "@/components/content-app/new-keyword"
+import { PageList } from "@/components/content-app/page-list"
+import { When } from "@/components/content-app/when"
+import type { CrmFrame } from "@/components/crm/crm-frame"
+import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
+import { PropertyDate, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { RecordNotice } from "@/components/shared/record-status"
+import { STATUS_DOT, StatusLabel, type StatusTone } from "@/components/shared/status-label"
+import { NoneCell } from "@/components/shared/table-cells"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { Hint } from "@/components/social/hint"
 import { useEveryProject } from "@/components/social/project-names"
-import { ProjectColumns } from "@/components/social/projects/project-columns"
-import { XPanelFrame } from "@/components/social/x/x-panel-frame"
-import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
-import { TableCell } from "@/components/ui/table"
+import { deleteOneByOne } from "@/lib/content-app/delete-each"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { sortRows } from "@/lib/hooks/use-table-sort"
-import { useWideScreen } from "@/lib/layout/wide-screen"
+import { useListSearchNavigate } from "@/lib/nav/list-search"
 
-type KeywordColumn = "keyword" | "where"
-const KEYWORD_COLUMNS: readonly KeywordColumn[] = ["keyword", "where"]
+const COLUMNS = ["keyword", "project", "where", "found", "searched", "status"] as const
+type KeywordColumn = (typeof COLUMNS)[number]
+const directionFor = (column: KeywordColumn) => (column === "found" || column === "searched" ? "desc" : "asc")
 
-/**
- * A commenting block's Keywords row (Part 24, `workspace/docs/commenting.md`),
- * the same on Reddit, X, Medium and LinkedIn: every keyword of every project
- * in the middle, each with its project, its kind and whether its timed
- * searches are on, and the keyword picked on the right with what the
- * keywords dropdown does to it: search again, its mark or its bell, switch
- * it off, remove it. New keyword asks which project first, since a keyword
- * belongs to one. Pause commenting for the keyword's project sits at the
- * right panel's foot, as it sits at the dropdown's.
- */
+const NOUN = { one: "keyword", many: "keywords" }
+const nameOf = (row: CommentingKeyword) => row.title
 
 /** One keyword as the list and the right panel show it, whatever its network. */
 export type CommentingKeyword = {
@@ -44,270 +53,356 @@ export type CommentingKeyword = {
   kind: string
   /** Where it searches, when it says more than its title. */
   where: string | null
+  /** How many of its posts wait on To look at. */
+  toLook: number
   /** "3 posts, 1 to look at". */
   found: string
-  /** "2 hours ago", "not searched yet". */
-  lastSearch: string
+  lastRunAt: Date | null
   enabled: boolean
   running: boolean
   /** Why its last search failed, or null. */
   failed: string | null
   /** "Search again", or "Read again" for a watch. */
   runWords: string
+  /** What goes with it when it is removed, for the question. */
+  goes: string
   /** Its mark, for words: the choices and the one picked. */
-  mark: { value: string; choices: { value: string; label: string }[] } | null
+  mark: { value: string; choices: readonly { value: string; label: string }[] } | null
   /** A watched account's bell for its new posts. */
   bell: boolean | null
 }
 
-export type CommentingKeywordActions = {
-  onRun: (id: string) => Promise<void>
-  onSwitch: (id: string, enabled: boolean) => Promise<void>
-  onMark: (id: string, mark: string) => Promise<void>
-  onBell: (id: string, on: boolean) => Promise<void>
-  onDelete: (id: string) => Promise<void>
-  /** Lists its posts: To look at, Filter on the keyword and its project. */
-  onShowPosts: (keyword: CommentingKeyword) => void
-  pausedFor: (projectId: string) => boolean
-  onPauseProject: (projectId: string, paused: boolean) => Promise<void>
+/** Each throws with why when it is refused. The list is read again after. */
+export type CommentingKeywordChanges = {
+  run: (id: string) => Promise<unknown>
+  switch: (id: string, enabled: boolean) => Promise<unknown>
+  mark: (id: string, mark: string) => Promise<unknown>
+  bell: (id: string, on: boolean) => Promise<unknown>
+  remove: (id: string) => Promise<unknown>
+  pause: (projectId: string, paused: boolean) => Promise<unknown>
 }
 
+/** How a keyword stands: one word and its colour, in its row and its dot. */
+function keywordStatus(row: CommentingKeyword, stalled: boolean): { label: string; tone: StatusTone } {
+  if (row.running) return stalled ? { label: "Waiting", tone: "waiting" } : { label: row.runWords === "Read again" ? "Reading" : "Searching", tone: "coming" }
+  if (row.failed) return { label: "Failed", tone: "wrong" }
+  return row.enabled ? { label: "On", tone: "live" } : { label: "Off", tone: "quiet" }
+}
+
+/**
+ * A commenting block's Keywords tab (Part 24, `workspace/docs/commenting.md`),
+ * the same on Reddit, X, Medium and LinkedIn: every keyword of every project
+ * in the middle, and the one picked on the right with its project, its kind,
+ * its timed searches, its mark or its bell. Search again, Show its posts,
+ * Pause commenting for its project and Remove are in its footer and its
+ * right-click. New keyword asks which project first, since a keyword belongs
+ * to one.
+ */
 export function CommentingKeywordsList({
   network,
-  left,
-  header,
+  frame,
+  tabs,
+  filter,
+  search,
   keywords,
   loading,
   stalled,
-  addForm,
-  openId,
-  onOpen,
-  actions,
-  children,
+  newKeyword,
+  onShowPosts,
+  pausedFor,
+  changes,
+  refresh,
+  describeError,
+  windows,
 }: {
   /** "Reddit", "X". */
   network: string
-  left: React.ReactNode
-  /** The list dropdown and Filter the header starts with, as on the block's other lists. */
-  header: { tabs: React.ReactNode; filter: React.ReactNode }
+  frame: CrmFrame
+  tabs: React.ReactNode
+  /** Filter's Project row, as on the block's other lists. */
+  filter: React.ReactNode
+  search: { q?: string; open?: string; page?: number; size?: number }
   keywords: CommentingKeyword[]
   loading: boolean
   /** The browser program is not running, so a search waits rather than runs. */
   stalled: boolean
-  /** The network's own add form, asking for the project first while every project shows. `close` shuts it. */
-  addForm: (close: () => void) => React.ReactNode
-  openId: string | null
-  onOpen: (id: string | null) => void
-  actions: CommentingKeywordActions
-  /** Windows, drawn beside the columns. */
-  children: React.ReactNode
+  /** The network's New keyword, which asks for the project first while every project shows. */
+  newKeyword: (open: NewKeywordOpen) => React.ReactNode
+  /** Lists its posts: To look at, Filter on the keyword and its project. */
+  onShowPosts: (keyword: CommentingKeyword) => void
+  pausedFor: (projectId: string) => boolean
+  changes: CommentingKeywordChanges
+  refresh: () => Promise<unknown>
+  describeError: (error: unknown) => string
+  windows: React.ReactNode
 }) {
-  const desktop = useWideScreen()
   const everyProject = useEveryProject()
-  // Kept per page and network after a reload too (coming-back.md).
-  const [search, setSearch] = useKept(keptKey("commenting-keywords-search", useKeptOwner(), useKeptPath(), network), "", isString)
+  const setListSearch = useListSearchNavigate()
   const [adding, setAdding] = React.useState(false)
-  const words = search.trim().toLowerCase()
-  // Both headings sort, A to Z first and again to turn round (Tyler, 1 Dec 2026: "Every table header should be
-  // sortable"). They showed "Keyword" as the sort and sorted nothing.
-  const { sort, direction, toggleSort } = useRememberedTableSort<KeywordColumn>("content-commenting-keywords", KEYWORD_COLUMNS, { sort: "keyword", direction: "asc" })
-  const shown = sortRows(
+  const q = search.q ?? ""
+  const words = q.trim().toLowerCase()
+  // Every heading sorts, A to Z first and again to turn round (Tyler, 1 Dec 2026: "Every table header should be sortable").
+  const { sort, direction, toggleSort, pickSort } = useRememberedTableSort<KeywordColumn>("content-commenting-keywords", COLUMNS, { sort: "keyword", direction: "asc" }, directionFor)
+  const status = (row: CommentingKeyword) => keywordStatus(row, stalled)
+  const rows = sortRows(
     words ? keywords.filter((row) => `${row.title} ${row.projectName} ${row.where ?? ""}`.toLowerCase().includes(words)) : keywords,
     { sort, direction },
-    { keyword: (row) => row.title.toLowerCase(), where: (row) => (row.where ?? "").toLowerCase() }
+    {
+      keyword: (row) => row.title.toLowerCase(),
+      project: (row) => row.projectName.toLowerCase(),
+      where: (row) => (row.where ?? row.kind).toLowerCase(),
+      found: (row) => row.toLook,
+      searched: (row) => (row.lastRunAt ? new Date(row.lastRunAt).getTime() : 0),
+      status: (row) => status(row).label,
+    }
   )
-  // The first keyword opens by itself, so the right panel is never empty.
-  const open = keywords.find((row) => row.id === openId) ?? shown[0] ?? null
+  const openRow = keywords.find((row) => row.id === search.open) ?? null
+  const work = useRecordWork({ describeError, refresh })
+  const { list, shown, pager } = useLocalList({
+    noun: NOUN,
+    rows,
+    nameOf,
+    search,
+    known: loading || openRow !== null,
+    filterKey: q,
+    sortKey: `${sort}|${direction}`,
+    work,
+    describeError,
+  })
 
-  const middle = (
-    <div className="@container flex min-h-0 flex-1 flex-col">
-      <ListHeader
-        tabs={
-          <>
-            <PanelReopenButton side="left" label="Show the Projects page" />
-            {header.tabs}
-          </>
+  const removeThese = (these: CommentingKeyword[], title: string): RecordAction => ({
+    ...deleteAction({
+      confirmLabel: these.length === 1 ? "Remove keyword" : "Remove keywords",
+      title,
+      description: list.withElsewhere(these[0]?.goes ?? ""),
+      describeError,
+      work: () => list.deleteMany(async () => {
+        const { done, kept } = await deleteOneByOne(these.map((row) => row.id), changes.remove, describeError)
+        return { done, kept: kept.map((refusal) => refusal.id) }
+      }),
+    }),
+    tick: "remove",
+    label: "Remove",
+    icon: XIcon,
+  })
+  const actionsOf = (row: CommentingKeyword): RecordAction[] => {
+    const paused = pausedFor(row.projectId)
+    return [
+      { tick: "run", label: row.runWords, icon: RefreshCwIcon, primary: true, busy: row.running, refusal: row.running ? "It is searching already." : null, act: () => work.act(row.id, () => changes.run(row.id)) },
+      { tick: "posts", label: "Show its posts", short: "Posts", icon: ListIcon, act: () => onShowPosts(row) },
+      {
+        tick: "pause",
+        label: paused ? `Resume ${network} on ${row.projectName}` : `Pause ${network} on ${row.projectName}`,
+        short: paused ? "Resume" : "Pause",
+        icon: paused ? PlayIcon : PauseIcon,
+        act: () => work.act(row.id, () => changes.pause(row.projectId, !paused)),
+      },
+      removeThese([row], `Remove "${row.title}"?`),
+    ]
+  }
+  const ticked = rows.filter((row) => list.ticked.includes(row.id))
+
+  return frame({
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
+    windows,
+    middle: (
+      <PageList<CommentingKeyword, KeywordColumn>
+        name="content-commenting-keywords"
+        list={list}
+        rows={shown}
+        tabs={tabs}
+        search={{ value: q, label: "Search keywords by their words, project or place" }}
+        filter={filter}
+        primary={newKeyword({ open: adding, onOpenChange: setAdding })}
+        main={{
+          key: "keyword",
+          label: "Keyword",
+          cell: (row) => ({
+            name: row.title,
+            // A phone has no other column, so the row says its project and what it found (Part 52).
+            line: (
+              <span className="@lg:hidden">{[everyProject ? row.projectName : null, row.found].filter(Boolean).join(" · ")}</span>
+            ),
+            children: row.mark?.value ? (
+              <Hint label={row.mark.choices.find((choice) => choice.value === row.mark?.value)?.label ?? "Marked"}>
+                <TagIcon className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Marked" />
+              </Hint>
+            ) : null,
+          }),
+        }}
+        columns={[
+          ...(everyProject
+            ? [{ key: "project" as const, label: "Project", className: "hidden md:hidden @2xl:table-cell", cellClassName: "max-w-40", cell: (row: CommentingKeyword) => <span className="block truncate">{row.projectName}</span> }]
+            : []),
+          {
+            key: "where",
+            label: "Where",
+            className: "hidden md:hidden @4xl:table-cell",
+            cellClassName: "max-w-48",
+            cell: (row) => <span className="block truncate">{row.where ?? row.kind}</span>,
+          },
+          { key: "found", label: "To look at", className: "hidden md:hidden @lg:table-cell", cell: (row) => (row.toLook ? <span className="tabular-nums">{row.toLook.toLocaleString()}</span> : <NoneCell />) },
+          { key: "searched", label: "Last search", className: "hidden md:hidden @3xl:table-cell", cell: (row) => <When at={row.lastRunAt} /> },
+          { key: "status", label: "Status", cell: (row) => <StatusLabel tone={status(row).tone}>{status(row).label}</StatusLabel> },
+        ]}
+        sort={sort}
+        direction={direction}
+        onSort={toggleSort}
+        onSortReset={() => pickSort("keyword", "asc")}
+        actions={actionsOf}
+        bulk={{
+          actions: [
+            {
+              tick: "run",
+              label: "Search again",
+              icon: RefreshCwIcon,
+              act: () =>
+                void work.run(() =>
+                  list.changeMany(list.ticked, () => deleteOneByOne(list.ticked, changes.run, describeError), { could: "could not be searched" })
+                ),
+            },
+            removeThese(ticked, `Remove ${list.these}?`),
+          ],
+        }}
+        empty={
+          loading ? null : words ? (
+            <NoMatches words={q} noun="keywords" onClear={() => setListSearch({ q: undefined, page: undefined })} />
+          ) : (
+            <InView>
+              <EmptyLine line={`No ${network} keywords yet. What a keyword finds shows under To look at.`} action={<EmptyLineButton label="New keyword" onClick={() => setAdding(true)} />} />
+            </InView>
+          )
         }
-        search={{ name: "commenting-keyword-search", label: "Search the keywords", placeholder: "Search keywords", value: search, onChange: setSearch }}
-        filter={header.filter}
-        massSelect={null}
-        primary={
-          <Popover open={adding} onOpenChange={setAdding}>
-            <PopoverTrigger asChild>
-              <DashboardToolbarButton type="button">
-                <PlusIcon className="size-4" />
-                <span className="@max-3xl:sr-only">New keyword</span>
-              </DashboardToolbarButton>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-80 p-3">
-              {addForm(() => setAdding(false))}
-            </PopoverContent>
-          </Popover>
-        }
-        end={<PanelReopenButton side="right" label="Show the keyword" />}
-        menuLabel="More for these keywords"
+        pager={pager}
       />
-      {loading && !keywords.length ? null : (
-        <CrmTable<KeywordColumn>
-          columns={[
-            { key: "keyword", label: "Keyword", column: "main", className: "min-w-40 @2xl:w-px" },
-            { key: "where", label: "Where", column: "preview", className: "hidden w-full max-w-none md:hidden @2xl:table-cell" },
-          ]}
-          sort={sort}
-          direction={direction}
-          onSort={toggleSort}
-          actions={false}
-          select={null}
-          empty={
-            shown.length
-              ? null
-              : keywords.length
-                ? "No keyword matches that."
-                : `No ${network} keywords yet. Click New keyword to add one, and its posts show under To look at.`
-          }
-        >
-          {shown.map((row) => (
-            <CrmTableRow key={row.id} open={row.id === open?.id} label={row.title} onOpen={() => onOpen(row.id)}>
-              {/* The keyword takes the room it needs, up to 18rem, and Where the rest, cut first: the two shared the
-                  room and "back pain from sitting" read "back pain fro..." (Tyler, 19 Dec 2026). */}
-              <TableCell column="main" className="min-w-40 @2xl:!w-px @2xl:!max-w-none">
-                <span className="flex min-w-0 items-center gap-2">
-                  <OpenBar />
-                  <span
-                    data-row-name=""
-                    className="line-clamp-1 min-w-0 font-medium break-all whitespace-normal @2xl:block @2xl:max-w-72 @2xl:truncate @2xl:break-normal"
-                  >
-                    {row.title}
-                  </span>
-                  {row.running ? <Loader2Icon className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Searching now" /> : null}
-                  {row.mark?.value ? <TagIcon className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Marked" /> : null}
-                </span>
-              </TableCell>
-              <TableCell column="preview" className="hidden w-full max-w-0 md:hidden @2xl:table-cell">
-                <span className="block truncate text-muted-foreground">
-                  {[everyProject ? row.projectName : null, row.kind, row.where, row.found, row.enabled ? null : "Off"].filter(Boolean).join(" · ")}
-                </span>
-              </TableCell>
-            </CrmTableRow>
-          ))}
-        </CrmTable>
-      )}
-    </div>
-  )
-
-  const right = (
-    <XPanelFrame title={open ? open.title : "Keyword"} icon={<SearchIcon />} onBack={desktop || !openId ? undefined : () => onOpen(null)}>
-      {open ? (
-        <KeywordPanel key={open.id} network={network} keyword={open} stalled={stalled} paused={actions.pausedFor(open.projectId)} actions={actions} />
-      ) : (
-        <p className="p-4 text-sm text-muted-foreground">A keyword you add shows here, with its searches and its switch.</p>
-      )}
-    </XPanelFrame>
-  )
-
-  return (
-    <ProjectColumns left={left} middle={middle} right={right} reopenInHeader rightOpen={Boolean(openId)} rightId={openId} onCloseRight={() => onOpen(null)} rightLabel="Show the keyword">
-      {children}
-    </ProjectColumns>
-  )
+    ),
+    right: {
+      label: "Keyword",
+      showLabel: "Show the keyword",
+      content: openRow ? (
+        <KeywordRecord
+          key={openRow.id}
+          network={network}
+          keyword={openRow}
+          status={status(openRow)}
+          stalled={stalled}
+          paused={pausedFor(openRow.projectId)}
+          busy={work.busy}
+          actions={actionsOf(openRow)}
+          onChange={(job) => work.act(openRow.id, job)}
+          changes={changes}
+        />
+      ) : loading ? null : (
+        <EmptyRecord
+          title="Keyword"
+          icon={<SearchIcon aria-hidden />}
+          line={words ? NO_MATCH_LINE : "Make one with New keyword to see its searches here."}
+          hideLabel="Hide the keyword"
+        />
+      ),
+    },
+  })
 }
 
-/** One keyword, as its row in the keywords dropdown had it, with its project's commenting pause at the foot. */
-function KeywordPanel({
+/** One keyword: what it searches and how its searches stand, each line that can change changing where it stands. */
+function KeywordRecord({
   network,
   keyword,
+  status,
   stalled,
   paused,
+  busy,
   actions,
+  onChange,
+  changes,
 }: {
   network: string
   keyword: CommentingKeyword
+  status: { label: string; tone: StatusTone }
   stalled: boolean
   paused: boolean
-  actions: CommentingKeywordActions
+  busy: boolean
+  actions: RecordAction[]
+  onChange: (job: () => Promise<unknown>) => void
+  changes: CommentingKeywordChanges
 }) {
-  const [busy, setBusy] = React.useState<string | null>(null)
-  const act = (what: string, run: () => Promise<void>) => async () => {
-    setBusy(what)
-    try {
-      await run()
-    } finally {
-      setBusy(null)
-    }
-  }
-  const facts: [string, string][] = [
-    ["Project", keyword.projectName],
-    ["Kind", keyword.kind],
-    ...(keyword.where ? [["Where", keyword.where] as [string, string]] : []),
-    ["Last search", keyword.running ? (stalled ? "Waiting for the browser program" : "Searching now") : keyword.lastSearch],
-    ["Found", keyword.found],
+  const { mark } = keyword
+  const onOff = [
+    { value: "on", label: "On" },
+    { value: "off", label: "Off" },
   ]
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto p-4 text-sm">
-      <DetailRows>
-        {facts.map(([label, value]) => (
-          <DetailRow key={label} label={label} value={upperFirst(value)} />
-        ))}
-      </DetailRows>
-      {keyword.failed ? <p className="text-destructive">{keyword.failed}</p> : null}
-      <label className="flex items-center justify-between gap-3">
-        <span className="min-w-0">
-          Timed searches
-          <span className="block text-xs text-muted-foreground">Off, it searches only when you click {keyword.runWords}.</span>
-        </span>
-        <Switch checked={keyword.enabled} disabled={busy !== null} onCheckedChange={(enabled) => void act("switch", () => actions.onSwitch(keyword.id, enabled))()} />
-      </label>
-      {keyword.mark ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-          <span>These words are</span>
-          <Select value={keyword.mark.value || "plain"} disabled={busy !== null} onValueChange={(next) => void act("mark", () => actions.onMark(keyword.id, next === "plain" ? "" : next))()}>
-            <SelectTrigger className="w-full" aria-label="These words are">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {keyword.mark.choices.map((choice) => (
-                <SelectItem key={choice.value || "plain"} value={choice.value || "plain"}>
-                  {choice.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      ) : null}
-      {keyword.bell !== null ? (
-        <label className="flex items-center justify-between gap-3">
-          <span className="flex min-w-0 items-center gap-2">
-            <BellIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            Ring the bell for its new posts
-          </span>
-          <Switch checked={keyword.bell} disabled={busy !== null} onCheckedChange={(on) => void act("bell", () => actions.onBell(keyword.id, on))()} />
-        </label>
-      ) : null}
-      <div className="flex flex-wrap gap-2 [&>button]:max-w-full">
-        <Button type="button" variant="outline" disabled={busy !== null || keyword.running} onClick={() => void act("run", () => actions.onRun(keyword.id))()}>
-          {busy === "run" ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
-          {keyword.runWords}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => actions.onShowPosts(keyword)}>
-          <ListIcon />
-          Show its posts
-        </Button>
-        <Button type="button" variant="outline" className="h-auto min-h-8 py-1.5 text-left whitespace-normal text-destructive" disabled={busy !== null} onClick={() => void act("delete", () => actions.onDelete(keyword.id))()}>
-          {busy === "delete" ? <Loader2Icon className="animate-spin" /> : <XIcon />}
-          Remove it and what it found
-        </Button>
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t pt-4">
-        <Button type="button" variant="outline" className="max-w-full justify-self-start" disabled={busy !== null} onClick={() => void act("pause", () => actions.onPauseProject(keyword.projectId, !paused))()}>
-          {busy === "pause" ? <Loader2Icon className="animate-spin" /> : paused ? <PlayIcon /> : <PauseIcon />}
-          {paused ? "Resume commenting" : "Pause commenting"}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          {paused
-            ? `${network} comments on ${keyword.projectName} are waiting.`
-            : `On ${keyword.projectName} only: ${network} comments wait, its own posts still go out.`}
-        </p>
-      </div>
-    </div>
+    <RecordFrame
+      avatar={<SearchIcon aria-hidden />}
+      title={keyword.title}
+      status={{ label: status.label, dot: STATUS_DOT[status.tone] }}
+      hideLabel="Hide the keyword"
+      body={
+        <>
+          {keyword.failed ? <RecordNotice>The last search failed: {keyword.failed}</RecordNotice> : null}
+          {keyword.running && stalled ? <RecordNotice>Its search waits for the browser program, which is not running.</RecordNotice> : null}
+          <RecordDetails storageId="content-commenting-keyword">
+            <PropertyRows>
+              <PropertyFact icon={<FolderIcon />} label="Project" value={keyword.projectName} />
+              <PropertyFact icon={<TagIcon />} label="Kind" value={keyword.kind} />
+              {keyword.where ? <PropertyFact icon={<SearchIcon />} label="Where" value={keyword.where} /> : null}
+              <PropertyFact icon={<ListIcon />} label="Found" value={keyword.found} />
+              <PropertyFact
+                icon={<ClockIcon />}
+                label="Last search"
+                value={keyword.lastRunAt ? <PropertyDate value={keyword.lastRunAt} time /> : "Never"}
+                tone={keyword.lastRunAt ? "plain" : "empty"}
+              />
+              <PropertyMenuRow
+                icon={<TimerIcon />}
+                label="Timed searches"
+                tip={`Off, it searches only when you click ${keyword.runWords}.`}
+                value={keyword.enabled ? "On" : "Off"}
+                options={onOff}
+                selected={keyword.enabled ? "on" : "off"}
+                busy={busy}
+                onPick={(next) => onChange(() => changes.switch(keyword.id, next === "on"))}
+              />
+              {mark ? (
+                <PropertyMenuRow
+                  icon={<TagIcon />}
+                  label="These words are"
+                  value={mark.choices.find((choice) => choice.value === mark.value)?.label ?? mark.choices[0].label}
+                  options={mark.choices.map((choice) => ({ value: choice.value, label: choice.label }))}
+                  selected={mark.value}
+                  busy={busy}
+                  onPick={(next) => onChange(() => changes.mark(keyword.id, next))}
+                />
+              ) : null}
+              {keyword.bell !== null ? (
+                <PropertyMenuRow
+                  icon={<BellIcon />}
+                  label="Bell"
+                  tip="On, the bell rings for each of its new posts."
+                  value={keyword.bell ? "On" : "Off"}
+                  options={onOff}
+                  selected={keyword.bell ? "on" : "off"}
+                  busy={busy}
+                  onPick={(next) => onChange(() => changes.bell(keyword.id, next === "on"))}
+                />
+              ) : null}
+              <PropertyFact
+                icon={<MessagesSquareIcon />}
+                label="Commenting"
+                value={paused ? "Paused" : "On"}
+                tip={
+                  paused
+                    ? `${network} comments on ${keyword.projectName} are waiting. Resume is in the ⋮ at the foot.`
+                    : `Pause in the ⋮ at the foot holds ${network} comments on ${keyword.projectName}. Its own posts still go out.`
+                }
+              />
+            </PropertyRows>
+          </RecordDetails>
+        </>
+      }
+      footer={<RecordFooter kind="content-commenting-keyword" defaults={["run", "posts"]} label="More for this keyword" actions={actions} />}
+    />
   )
 }

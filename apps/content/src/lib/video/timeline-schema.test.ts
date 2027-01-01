@@ -55,7 +55,7 @@ describe("requireCanonicalTimeline", () => {
     expect(parsed.tracks[0].clips[0].origin).toBeUndefined()
   })
 
-  it("keeps how the AI made a clip, and refuses a recipe it cannot read", () => {
+  it("keeps how the AI made a clip, and refuses a recipe it can't read", () => {
     const origin = {
       tool: "shot",
       model: "gemini-omni-1.1-flash",
@@ -97,13 +97,13 @@ describe("requireCanonicalTimeline", () => {
     ).toThrow(SAVED_TIMELINE_INVALID_MESSAGE)
   })
 
-  it("still accepts a picture saved before it could move", () => {
+  it("still accepts an image saved before it could move", () => {
     const parsed = requireCanonicalTimeline(timeline([IMAGE_CLIP]))
     expect(parsed.tracks[0].clips[0]).toEqual(IMAGE_CLIP)
     expect(parsed.tracks[0].clips[0].motion).toBeUndefined()
   })
 
-  it("accepts a picture set to push in", () => {
+  it("accepts an image set to push in", () => {
     const parsed = requireCanonicalTimeline(
       timeline([{ ...IMAGE_CLIP, motion: "push-in" }])
     )
@@ -169,7 +169,7 @@ describe("requireCanonicalTimeline", () => {
     ).toThrowError(SAVED_TIMELINE_INVALID_MESSAGE)
   })
 
-  it("refuses a clip kind the editor cannot draw", () => {
+  it("refuses a clip kind the editor can't draw", () => {
     expect(() =>
       requireCanonicalTimeline(timeline([{ ...VIDEO_CLIP, kind: "sticker" }]))
     ).toThrowError(SAVED_TIMELINE_INVALID_MESSAGE)

@@ -1,18 +1,20 @@
 import * as React from "react"
-import { AlertTriangleIcon, ClockIcon, Loader2Icon, PlusIcon, ShieldCheckIcon, SparklesIcon, Trash2Icon, Undo2Icon, XIcon } from "lucide-react"
+import { ClockIcon, Loader2Icon, PlusIcon, ShieldCheckIcon, SparklesIcon, Trash2Icon, Undo2Icon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { CharsOf } from "@/components/content-app/chars-of"
 import { ArchivePickButton } from "@/components/archive/archive-picker"
 import { useAskBeforeLeaving } from "@/components/content-app/use-ask-before-leaving"
 import { ImageUpload } from "@/components/shared/image-upload"
-import { DRAFT_PANEL_FIELDS } from "@/components/social/draft-panel-fields"
+import type { RecordAction } from "@/components/shared/record-footer"
 import { Hint } from "@/components/social/hint"
+import { DraftRecord, type Saving, WarningLine } from "@/components/social/own-posts/own-post-records"
+import type { OwnPost } from "@/components/social/own-posts/own-posts-types"
+import { PostAtField, toPostAt } from "@/components/social/own-posts/post-at-field"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
@@ -27,13 +29,12 @@ import {
   type XPostView,
   type XRulesVerdict,
 } from "@/lib/api/social/x"
-import { MAX_THREAD_PIECES, POLL_CHOICE_CHARS, POLL_CHOICES, X_POST_STATUS_WORDS, xLength, xPostLimit } from "@/lib/social/x/options"
+import { MAX_THREAD_PIECES, POLL_CHOICE_CHARS, POLL_CHOICES, xLength, xPostLimit } from "@/lib/social/x/options"
 import { xPostingRefusal } from "@/lib/social/x/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import type { XAccount } from "./x-account-picker"
-import { XPanelFrame } from "./x-panel-frame"
 import { postsAtText, xAccountName } from "./x-words"
 
 /** How long a poll stays open, as X offers it. */
@@ -58,16 +59,8 @@ type Fields = {
   minutes: number
   communityId: string
   source: string
-  /** A datetime-local value in the reader's own clock, or "". */
+  /** The hour it waits for, in the reader's own clock, or "" (`PostAtField`). */
   scheduledFor: string
-}
-
-/** A date as a datetime-local box writes it, in the reader's own clock. */
-function toLocalInput(value: Date | string | null): string {
-  if (!value) return ""
-  const date = new Date(value)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 /** The poll as it is saved: only when it has two to four filled choices short enough for X. */
@@ -90,7 +83,7 @@ function phoneRefusal(account: XAccount | null, fields: Fields): string | null {
 /**
  * A post or thread of the account's own that has not gone to X yet, or did
  * not finish (parts 29 to 33 and 35): who posts it, one box per post of the
- * thread with a picture each, what it starts from and what it is about for
+ * thread with an image each, what it starts from and what it is about for
  * the AI, a poll, a community, and an hour to post at. It saves itself 700ms
  * after the last change. Post goes through every check, then ten seconds to
  * take it back, or waits for its hour. A thread that stopped halfway carries
@@ -102,8 +95,9 @@ export function XPostComposer({
   accounts,
   communities,
   sources,
-  onBack,
-  onClose,
+  title,
+  status,
+  actions,
   onChanged,
 }: {
   projectId: string
@@ -111,8 +105,10 @@ export function XPostComposer({
   accounts: XAccount[]
   communities: XModuleView["communities"]
   sources: XPostSource[]
-  onBack?: () => void
-  onClose: () => void
+  title: string
+  status: OwnPost["status"]
+  /** What can be done to it besides posting it. */
+  actions: RecordAction[]
   onChanged: () => Promise<void>
 }) {
   const [fields, setFields] = React.useState<Fields>(() => ({
@@ -123,13 +119,12 @@ export function XPostComposer({
     minutes: post.poll?.minutes ?? 24 * 60,
     communityId: post.communityId,
     source: post.source,
-    scheduledFor: toLocalInput(post.scheduledFor),
+    scheduledFor: toPostAt(post.scheduledFor),
   }))
   const [about, setAbout] = React.useState("")
   const [busy, setBusy] = React.useState<string | null>(null)
-  const [saving, setSaving] = React.useState<"saved" | "saving" | "not saved">("saved")
+  const [saving, setSaving] = React.useState<Saving>("saved")
   const [verdict, setVerdict] = React.useState<{ words: string; result: XRulesVerdict } | null>(null)
-  const [confirmDelete, setConfirmDelete] = React.useState(false)
   const [undoUntil, setUndoUntil] = React.useState<number | null>(null)
   const [clock, setClock] = React.useState(() => Date.now())
   const latest = React.useRef(fields)
@@ -286,43 +281,20 @@ export function XPostComposer({
     })
   }
 
-  const header = (
-    <>
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-        {X_POST_STATUS_WORDS[post.status]}
-        {!locked ? (
-          <>
-            {" "}
-            · <span aria-live="polite">{saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : "Not saved"}</span>
-          </>
-        ) : null}
-      </span>
-      {!locked && post.piecesUp === 0 ? (
-        <Hint label="Delete this draft">
-          <Button type="button" size="icon" variant="ghost" aria-label="Delete this draft" onClick={() => setConfirmDelete(true)}>
-            <Trash2Icon />
-          </Button>
-        </Hint>
-      ) : null}
-    </>
-  )
-
   return (
-    <XPanelFrame header={header} onBack={onBack}>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className={DRAFT_PANEL_FIELDS}>
-          {post.status === "failed" ? (
-            <p className="flex items-start gap-1.5 text-sm text-destructive">
-              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>
-                {post.lastError}
-                {stoppedHalfway
-                  ? ` Posts 1 to ${post.piecesUp} of this thread are on X. Try again carries on from post ${post.piecesUp + 1} and never sends the earlier ones again.`
-                  : ""}
-              </span>
-            </p>
-          ) : null}
-
+    <DraftRecord
+      network="x"
+      title={title}
+      status={status}
+      saving={locked ? null : saving}
+      failure={
+        post.status === "failed"
+          ? `${post.lastError}${stoppedHalfway ? ` Posts 1 to ${post.piecesUp} of this thread are on X. Try again carries on from post ${post.piecesUp + 1} and never sends the earlier ones again.` : ""}`
+          : null
+      }
+      actions={actions}
+      fields={
+        <>
           <section className="grid gap-4" aria-label="Who posts it and where">
             <div className="grid gap-2">
               <FieldLabel htmlFor="x-post-account">Post as</FieldLabel>
@@ -363,29 +335,13 @@ export function XPostComposer({
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid gap-2">
-              <FieldLabel htmlFor="x-post-at" hint="Leave it empty to post when you click Post. A time outside the account's waking hours is refused, because it would never post then.">
-                Post at
-              </FieldLabel>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  id="x-post-at"
-                  type="datetime-local"
-                  // The time drops under the date where the panel is too narrow for both.
-                  className="h-auto min-h-8 w-auto min-w-32 flex-1 px-2 [&::-webkit-datetime-edit-fields-wrapper]:flex [&::-webkit-datetime-edit-fields-wrapper]:flex-wrap"
-                  value={fields.scheduledFor}
-                  disabled={locked}
-                  onChange={(event) => change({ scheduledFor: event.target.value }, true)}
-                />
-                {fields.scheduledFor && !locked ? (
-                  <Hint label="Post when Post is clicked instead">
-                    <Button type="button" size="icon" variant="ghost" aria-label="Clear the time" onClick={() => change({ scheduledFor: "" }, true)}>
-                      <XIcon />
-                    </Button>
-                  </Hint>
-                ) : null}
-              </div>
-            </div>
+            <PostAtField
+              id="x-post-at"
+              hint="Leave it empty to post when you click Post. A time outside the account's waking hours is refused, because it would never post then."
+              value={fields.scheduledFor}
+              disabled={locked}
+              onChange={(scheduledFor) => change({ scheduledFor }, true)}
+            />
           </section>
 
           {!locked ? (
@@ -487,14 +443,14 @@ export function XPostComposer({
                     onBlur={saveSoon}
                   />
                   <p className={cn("text-right text-xs tabular-nums", length > limit ? "text-destructive" : "text-muted-foreground")}>
-                    {length}/{limit}
+                    <CharsOf used={length} max={limit} />
                   </p>
                   <ImageUpload
-                    label={fields.pieces.length > 1 ? `Picture on post ${index + 1}` : "Picture"}
+                    label={fields.pieces.length > 1 ? `Image on post ${index + 1}` : "Image"}
                     value={piece.pictureUrl}
                     aspect="video"
                     disabled={locked}
-                    emptyLabel="Add a picture"
+                    emptyLabel="Add an image"
                     hint="Pick one from the media library. X shows it under the post's words."
                     onChange={(value) => changePiece(index, { pictureUrl: value }, true)}
                   />
@@ -503,7 +459,7 @@ export function XPostComposer({
                       <ArchivePickButton
                         projectId={projectId}
                         network="x"
-                        label={piece.pictureUrl ? "Another picture from the project" : "Picture from the project"}
+                        label={piece.pictureUrl ? "Another image from the project" : "Image from the project"}
                         onPick={(pick) => {
                           // The first post of a thread takes the item's words when it has none yet.
                           const words = index === 0 && !piece.text.trim() && pick.caption ? { text: pick.caption } : {}
@@ -610,15 +566,12 @@ export function XPostComposer({
               </ul>
             )
           ) : null}
-        </div>
-      </ScrollArea>
-
+        </>
+      }
+      box={
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-4">
         {onPhone ? (
-          <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-            <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            <span>{onPhone}</span>
-          </p>
+          <WarningLine>{onPhone}</WarningLine>
         ) : null}
         {!locked && refusal ? <p className="text-xs text-muted-foreground">{refusal}</p> : null}
         {waiting ? (
@@ -673,25 +626,7 @@ export function XPostComposer({
           </div>
         )}
       </div>
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title="Delete this draft?"
-        description="It never went to X, so it is only deleted here."
-        confirmLabel="Delete draft"
-        loading={busy === "delete"}
-        onConfirm={() =>
-          void run("delete", async () => {
-            if (timer.current) clearTimeout(timer.current)
-            timer.current = null
-            dirty.current = false
-            await actOnXPost(post.id, "delete_draft")
-            setConfirmDelete(false)
-            onClose()
-            await onChanged()
-          })
-        }
-      />
-    </XPanelFrame>
+      }
+    />
   )
 }

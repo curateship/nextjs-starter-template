@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react"
+import { act, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -8,6 +8,7 @@ import type { EmailAccount, EmailsPage, EmailView } from "@/lib/api/account-emai
 
 const navigation = vi.hoisted(() => ({ navigate: vi.fn(), invalidate: vi.fn(async () => {}) }))
 vi.mock("@tanstack/react-router", () => ({
+  createLink: (component: unknown) => component,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => navigation.navigate,
   useRouter: () => ({ invalidate: navigation.invalidate }),
@@ -39,11 +40,24 @@ vi.mock("@/lib/api/account-emails", () => ({ ...emailsApi, getEmailsErrorMessage
 
 import { AntiDetectOverview } from "@/components/anti-detect/anti-detect-overview"
 import type { AntiDetectData } from "@/components/anti-detect/anti-detect-dashboard"
-import { EmailsSection } from "@/components/anti-detect/emails-section"
+import { EmailsSection as RealEmailsSection } from "@/components/anti-detect/emails-section"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
+/** The dashboard holds whether a list's New form is open, since the left panel's + opens it too. */
+function Creating({ start = false, children }: { start?: boolean; children: (made: { creating: boolean; onCreating: (open: boolean) => void }) => React.ReactNode }) {
+  const [creating, onCreating] = useState(start)
+  return children({ creating, onCreating })
+}
+const EmailsSection = (props: Omit<React.ComponentProps<typeof RealEmailsSection>, "creating" | "onCreating"> & { startNew?: boolean }) => <Creating start={props.startNew}>{(made) => <RealEmailsSection {...props} {...made} />}</Creating>
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+Object.assign(Element.prototype, { scrollTo: () => {}, scrollIntoView: () => {} })
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 
 function account(patch: Partial<EmailAccount>): EmailAccount {
   return {
@@ -124,6 +138,9 @@ const frame: CrmFrame = (panels) => (
   </>
 )
 
+/** What the coloured dot after the open record's name says. */
+const openDot = () => act(async () => document.querySelector<HTMLElement>("[data-slot=record-status]")?.click())
+
 /** The Anti Detect dashboard's Emails (workspace/tasks/Emails/01-emails-dashboard.md), drawn from the real components with the server faked. */
 describe("the Emails section", () => {
   let container: HTMLDivElement
@@ -161,8 +178,7 @@ describe("the Emails section", () => {
     expect(rows()[0]).toContain("sam@gmail.com")
     expect(rows()[0]).toContain("2 accounts")
     expect(rows()[0]).toContain("Reddit once")
-    expect(rows()[1]).toContain("Free")
-    expect(rows()[1]).toContain("Young")
+    expect(rows()[1]).toContain("Free, young")
   })
 
   it("filters by which, by network and by the project picked", async () => {
@@ -180,6 +196,7 @@ describe("the Emails section", () => {
 
   it("opens an email on the right with its banned and retired accounts, its links and the two profiles it is open in", async () => {
     await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
+    await openDot()
     const words = document.body.textContent ?? ""
     expect(words).toContain("u/lost")
     expect(words).toContain("Banned")
@@ -193,7 +210,7 @@ describe("the Emails section", () => {
 
   it("asks before marking the mailbox disabled, saying how many accounts stop", async () => {
     await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
-    // The right-click menu holds the same actions as the email's ⋮.
+    // The right-click menu holds the same actions as the email's footer.
     const row = container.querySelector("tbody tr") as HTMLTableRowElement
     await act(async () => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 })))
     await act(async () => (Array.from(document.querySelectorAll("[role=menuitem]")).find((item) => item.textContent?.includes("Mark as disabled")) as HTMLElement)?.click())
@@ -204,10 +221,11 @@ describe("the Emails section", () => {
     expect(emailsApi.markEmailDisabled).toHaveBeenCalledWith("e1", true)
   })
 
-  it("shows the password only after the eye is pressed", async () => {
+  it("shows the password only after the eye is clicked", async () => {
     const withPassword = { ...PAGE, emails: [email({ ...PAGE.emails[0], hasPassword: true })] }
     await draw(<EmailsSection initial={withPassword} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
     expect(document.body.textContent).not.toContain("hunter2")
+    await act(async () => Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "PasswordStored")?.click())
     await act(async () => buttonByText("Show the password")?.click())
     expect(emailsApi.showEmailPassword).toHaveBeenCalledWith("e1")
     expect(document.body.textContent).toContain("hunter2")

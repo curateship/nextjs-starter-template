@@ -314,16 +314,16 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   its card, then its uploads, with the first on the right (`archive.md`, "One
   list"; Tyler, 27 Nov 2026: "All content should show draft too", then 16 Dec
   2026: "Fold it into the list"). Until 16 Dec the editors' cards sat under In
-  the editors and the copies under Archive. After the search icon it has two dropdowns
+  the editors and the copies under Archive. After Filter it has two dropdowns
   (`content-kind-menu.tsx`):
-  - **What kind:** All content, Videos, Shorts, Carousels, Pictures. Shorts
+  - **What kind:** All content, Videos, Shorts, Carousels, Images. Shorts
     are the videos made 9:16, and since 16 Dec 2026 a video with a tall
     export too; Videos the rest, finished or not, uploads alike (Tyler, 5 Dec 2026: "create a new filter for shorts"). A
     short is still stored as a video, told apart by its shape alone; an
     uploaded video has no shape on record, so it is under Videos. The
     address says `?kind=short`. A draft is a video or a carousel, so it shows
     on All content and its own kind. A
-    thumbnail for no video shows on All content and Pictures; one for a
+    thumbnail for no video shows on All content and Images; one for a
     video shows in that video's right panel instead ([thumbnails.md](thumbnails.md)).
   - **Status:** All statuses, Draft, Exported and Posted, the one status the
     editor's lists say too ([content-status.md](content-status.md); Tyler,
@@ -423,15 +423,15 @@ network", and of accounts, "A tab on each netowrk"); those choices are gone.
 them.
 
 - **Accounts:** this project's accounts, every network's, with a **Which
-  network** dropdown after the search icon (All networks, then the
+  network** dropdown after Filter (All networks, then the
   project's networks), the Accounts section's Filter, In use and Retired, and
   the account on the right. New account puts the account in this project,
-  and its window says "It goes into this project." (it told you to put it in
+  and its form says "It goes into this project." (it told you to put it in
   a project afterwards until 28 Nov 2026).
   The unified Accounts on the Projects dashboard stays as it is.
 - **Assets:** every actor and extra, the same list as the Projects
-  dashboard's Assets row, with a **Which assets** dropdown after the search
-  icon (Actors, Clothing, Backdrop, Props, Hair and makeup, then Voices) and
+  dashboard's Assets row, with a **Which assets** dropdown after Filter
+  (Actors, Clothing, Backdrop, Props, Hair and makeup, then Voices) and
   the picked one on the right ([Assets](assets.md)).
 - **Voices**, in Assets' dropdown: every voice, the list, New voice, and the
   voice on the right saving as it is typed. A voice is shared, so a change
@@ -641,6 +641,25 @@ leaves the app (`src/server/content-app/links.ts`, task Part 4):
   projects, with no link to set up first. The only message about
   setup left is for an app with no admin yet: "Content links its parts for its
   first admin. Sign in with an admin account and try again."
+
+## Every dashboard shares the shell's pieces
+
+Since 1 Jan 2027 a dashboard hands over its records, their words and what can be done to
+them, and the shell draws the rest (`docs/shell/three-panel-pieces.md`). So a change to one
+piece reaches every dashboard.
+
+- **The list** is [list-header.md](list-header.md), **the open record**
+  [record-menu.md](record-menu.md), and **one click or two**
+  [one-click-two-clicks.md](one-click-two-clicks.md).
+- **Forms and questions are dropdowns,** opened from what was clicked. What was typed
+  stays after a click outside. Three large viewers stay windows: a flow's image or clip, a
+  channel's video and a phone's bigger screen. The editors keep their own windows.
+- **A column comes in where it fits** beside the record's name and its icons, so no list
+  is wider than its panel. The widths are on each list's `columns`.
+- **Image, never Picture,** on screen (Tyler, 31 Dec 2026: "It actually should be Image not
+  picture for rest of the app"). "Picture in picture" and "photo" stay.
+- **What keeps it so:** `src/components/content-app/dashboards-share-their-ui.test.ts`
+  fails when a dashboard draws its own frame, table, footer or window.
 
 ## Words on screen name Content, never the old apps
 

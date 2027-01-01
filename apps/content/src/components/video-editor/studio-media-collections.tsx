@@ -1,8 +1,8 @@
 import * as React from "react"
 import {
   ChevronDownIcon,
+  FolderPlusIcon,
   Loader2Icon,
-  PlusIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
@@ -348,7 +348,7 @@ export function MediaSelectionBar({
               if (requireSelection()) setCreating(true)
             }}
           >
-            <PlusIcon />
+            <FolderPlusIcon />
             New collection
           </DropdownMenuItem>
           {activeCollection ? (
@@ -386,7 +386,7 @@ export function MediaSelectionBar({
               if (!busy) setConfirmingDelete(open)
             }}
             title={count === 1 ? "Delete 1 file?" : `Delete ${count} files?`}
-            description={`${count === 1 ? "The file" : "The files"} will be erased from storage and will stop loading anywhere ${count === 1 ? "it is" : "they are"} already used.${clipsUsingWords(deleting.clipsUsing(selectedIds), count === 1 ? "it" : "them")} This cannot be undone.`}
+            description={`${count === 1 ? "The file" : "The files"} will be erased from storage and will stop loading anywhere ${count === 1 ? "it is" : "they are"} already used.${clipsUsingWords(deleting.clipsUsing(selectedIds), count === 1 ? "it" : "them")} This can't be undone.`}
             confirmLabel="Delete media"
             loading={busy}
             onConfirm={() => void run(deleteTicked)}

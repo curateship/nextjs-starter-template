@@ -279,7 +279,7 @@ describe("a Media file in the player (Misc 5)", () => {
     expect(player()).toBeNull()
   })
 
-  it("shows a picture still, with no time bar and nothing to play; a sound stays in its card", async () => {
+  it("shows an image still, with no time bar and nothing to play; a sound stays in its card", async () => {
     files.media = [
       item({ id: "m2", original_name: "Poster.jpg", file_type: "image", mime_type: "image/jpeg", url: "https://files.example/poster.jpg" }),
       item({ id: "m3", original_name: "Voice.m4a", file_type: "audio", mime_type: "audio/mp4" }),
@@ -303,7 +303,7 @@ describe("a Media file in the player (Misc 5)", () => {
 })
 
 describe("a press round the player (Misc 6)", () => {
-  it("lets go of the picked clips on the empty part, and keeps them on the picture, Play and the bar", async () => {
+  it("lets go of the picked clips on the empty part, and keeps them on the image, Play and the bar", async () => {
     files.media = []
     const { store } = await mountEditor()
     const picks = () => store.getSnapshot().state.selectedClipIds

@@ -348,7 +348,7 @@ export type ProfileCheck = {
  * the settings tab's error lookup needs the same words at runtime.
  */
 export const NO_PROFILE_MESSAGE =
-  "This Reddit account has no browser profile or phone, so it cannot post. Pick where it runs with its settings button on the Accounts dashboard."
+  "This Reddit account has no browser profile or phone, so it can't post. Pick where it runs with its settings button on the Accounts dashboard."
 
 /**
  * Why Post is off on the Projects dashboard before an account is picked. A

@@ -429,7 +429,7 @@ export async function updateEmail(userId: string, emailId: string, patch: EmailP
   if (patch.recoveryEmail !== undefined) {
     const recovery = patch.recoveryEmail.trim()
     if (recovery && !isEmailAddress(recovery)) throw new Error("The recovery email is not an email address. Type it as name@example.com.")
-    if (recovery && mailboxOf(recovery) === email.mailbox) throw new Error("An email cannot be its own recovery email.")
+    if (recovery && mailboxOf(recovery) === email.mailbox) throw new Error("An email can't be its own recovery email.")
     set.recoveryEmail = recovery.slice(0, EMAIL_MAX_LENGTH)
   }
   if (patch.recoveryPhone !== undefined) {

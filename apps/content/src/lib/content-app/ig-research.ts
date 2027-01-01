@@ -1,4 +1,5 @@
 import { readDirection, readOneOf, readSearchText } from "@/lib/nav/list-search"
+import type { ViralDays, ViralHiddenChannel, ViralProjectScreen } from "@/lib/viral/viral"
 import { readStartMs } from "@/lib/viral/viral-breakdown"
 import { readSubscriberStep, VIRAL_FIT_CHOICES, VIRAL_SHOWS, VIRAL_SORTS, VIRAL_SOURCES, type ViralFit, type ViralSource } from "@/lib/viral/viral-view"
 
@@ -116,6 +117,43 @@ export type ResearchRow = {
   updatedAt: string
   /** Pinned to the top of the list. */
   pinned: boolean
+  /** "What do you make, and for whom?", for one filed under no project. */
+  topic: string
+  /** Only reels posted this many days ago or later. */
+  days: ViralDays
+  minViews: number
+  minScore: number
+  /** The most the AI may spend here, in cents, or no limit. */
+  spendLimitCents: number | null
+  /** The creators whose posts it never shows. */
+  hidden: ViralHiddenChannel[]
+}
+
+/** A research project open in the middle, as its row in the list has it, for the one record both show. */
+export function researchRowOf({ project, keywords, videos, hidden }: ViralProjectScreen): ResearchRow {
+  const reads = keywords.flatMap((keyword) => (keyword.ran_at ? [Date.parse(keyword.ran_at)] : []))
+  return {
+    id: project.id,
+    name: project.name,
+    contentProjectId: project.content_project_id,
+    contentProjectName: project.content_project_name,
+    keywords: keywords.length,
+    found: videos.length,
+    fresh: videos.filter((video) => video.isNew).length,
+    lastSearch: reads.length ? new Date(Math.max(...reads)).toISOString() : null,
+    searching: keywords.some((keyword) => keyword.status === "queued" || keyword.status === "searching"),
+    sample: project.sample,
+    paused: project.paused_socials.includes("instagram"),
+    coverUrl: project.cover_url,
+    updatedAt: project.updated_at,
+    pinned: project.pinned,
+    topic: project.topic,
+    days: project.days,
+    minViews: project.min_views,
+    minScore: project.min_score,
+    spendLimitCents: project.spend_limit_cents,
+    hidden,
+  }
 }
 
 /** How much the reading accounts may still read today, added up. */
@@ -124,7 +162,7 @@ export type IgReading = { readers: number; seen: number; perDay: number; left: n
 /** What the list reads in one go. */
 export type ResearchList = { projects: ResearchRow[]; reading: IgReading }
 
-/** A research project's settings from its ⋮; only the fields given change. */
+/** A research project's settings from its Details; only the fields given change. */
 export type ResearchSettings = {
   name?: string
   contentProjectId?: string | null

@@ -26,13 +26,14 @@ describe("Instagram and TikTok limits", () => {
     expect(replyMax("comment", "instagram")).toBe(2_200)
   })
 
-  it("writes counts as people do, and an unread one as a dash", () => {
-    expect([countWords(null), countWords(999), countWords(1_234), countWords(12_345), countWords(123_456)]).toEqual([
-      "-",
+  it("writes counts as people do, and None for one nobody has", () => {
+    expect([countWords(null), countWords(999), countWords(1_234), countWords(12_345), countWords(123_456), countWords(1_234_567)]).toEqual([
+      "None",
       "999",
       "1,234",
-      "12.3k",
-      "123k",
+      "12.3K",
+      "123K",
+      "1.2M",
     ])
   })
 
@@ -45,7 +46,7 @@ describe("Instagram and TikTok limits", () => {
     expect(phoneStepRefusal("instagram/post", "Pixel 8a")).toBeNull()
     expect(phoneStepRefusal("tiktok/reply", "Pixel 8a")).toBeNull()
     expect(phoneStepRefusal("reddit/reply_message", "Pixel 8a")).toBeNull()
-    expect(phoneStepRefusal("instagram/follow", "Pixel 8a")).toContain("Pixel 8a cannot do instagram/follow yet")
+    expect(phoneStepRefusal("instagram/follow", "Pixel 8a")).toContain("Pixel 8a can't do instagram/follow yet")
     expect(phoneStepRefusal("reddit/reply", "Pixel 8a")).toContain("answering a reply")
   })
 
@@ -54,9 +55,9 @@ describe("Instagram and TikTok limits", () => {
       expect(phoneStepRefusal(routine, "Pixel 8a")).toBeNull()
     }
     expect(phoneStepRefusal("x/edit", "Pixel 8a")).toBe(
-      "Pixel 8a cannot do editing an X post: on a phone, the X app reads who is signed in, replies, quotes, posts, follows, warms up, and reads and answers messages. Searches, reading posts again, edits, deletes, lists and sign-in codes are done in a browser. Nothing was sent."
+      "Pixel 8a can't do editing an X post: on a phone, the X app reads who is signed in, replies, quotes, posts, follows, warms up, and reads and answers messages. Searches, reading posts again, edits, deletes, lists and sign-in codes are done in a browser. Nothing was sent."
     )
-    expect(phoneStepRefusal("x/search", "Pixel 8a")).toContain("cannot do searching X")
+    expect(phoneStepRefusal("x/search", "Pixel 8a")).toContain("can't do searching X")
   })
 
   it("lets a phone take LinkedIn's app steps and refuses LinkedIn's browser-only ones", () => {
@@ -75,8 +76,8 @@ describe("Instagram and TikTok limits", () => {
       expect(phoneStepRefusal(routine, "Pixel 8a")).toBeNull()
     }
     expect(phoneStepRefusal("linkedin/viewers", "Pixel 8a")).toBe(
-      "Pixel 8a cannot do reading who viewed the profile: on a phone, the LinkedIn app reads who is signed in, comments, posts with words and a picture, sends and accepts connection requests, warms up, and reads and answers messages. Who viewed the profile, the account's numbers, its own feed, searches, reading posts again, edits, deletes, newsletters and the emailed sign-in code are done in a browser. Nothing was sent."
+      "Pixel 8a can't do reading who viewed the profile: on a phone, the LinkedIn app reads who is signed in, comments, posts with words and an image, sends and accepts connection requests, warms up, and reads and answers messages. Who viewed the profile, the account's numbers, its own feed, searches, reading posts again, edits, deletes, newsletters and the emailed sign-in code are done in a browser. Nothing was sent."
     )
-    expect(phoneStepRefusal("linkedin/newsletter", "Pixel 8a")).toContain("cannot do publishing a newsletter issue")
+    expect(phoneStepRefusal("linkedin/newsletter", "Pixel 8a")).toContain("can't do publishing a newsletter issue")
   })
 })

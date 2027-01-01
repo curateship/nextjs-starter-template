@@ -142,7 +142,7 @@ describe("iPhone windows", () => {
     await act(async () => button("Check iCloud")!.click())
     expect(healthApi.checkIcloud).toHaveBeenCalledWith("i1")
 
-    // Wipe the phone is in the phone's ⋮ now, tested with the panel; Setup has no wipe button.
+    // Wipe the phone is in the phone's footer, tested with the panel; Setup has no wipe button.
     expect(button("Wipe the phone")).toBeUndefined()
 
     // An Android's tab has no iCloud to check.

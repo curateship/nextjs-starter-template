@@ -2,9 +2,9 @@ import * as React from "react"
 import { MessageSquareTextIcon, RefreshCwIcon } from "lucide-react"
 
 import { SettingsWords } from "@/components/content-app/settings-words"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { PromptIdeas } from "@/components/video-flow/use-prompt-ideas"
@@ -84,7 +84,7 @@ export function RunPromptCard({
           </div>
         ) : null}
       </div>
-      <ConfirmDialog
+      <QuestionDropdown
         open={asking}
         onOpenChange={setAsking}
         title="Replace your words?"

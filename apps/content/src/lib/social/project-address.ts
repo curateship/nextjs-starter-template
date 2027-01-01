@@ -1,6 +1,8 @@
 import { readProjectArchiveSearch, type ArchiveSearch } from "@/lib/archive/search"
 import { LINKEDIN_COMMENT_VIEWS, LINKEDIN_VIEWS, type LinkedinView } from "@/lib/social/linkedin/options"
 import { MEDIUM_COMMENT_VIEWS, MEDIUM_VIEWS, type MediumView } from "@/lib/social/medium/options"
+import { readPageSize } from "@/lib/content-app/page-size"
+import { readPage } from "@/lib/nav/list-search"
 import { isNetwork, type Network } from "@/lib/social/networks"
 import { readAccountsFilter, type AccountsFilter } from "@/lib/social/projects-dashboard-search"
 import { REDDIT_VIEWS, type RedditView } from "@/lib/social/reddit/options"
@@ -78,16 +80,15 @@ export type ProjectSearch = Omit<ArchiveSearch, "project" | "open"> &
   /** The keyword whose posts are listed on Commenting; none is every keyword's. */
   keyword?: string
   /**
-   * Content's All content, the project's Archive, with its filters. The plain
-   * address is Content too; this key carries the Archive's filters, which are
-   * read only beside it, and a guest's Content, since a guest's plain address
-   * is Promote.
+   * Content's All content. The plain address is Content too; this key is a
+   * guest's Content, since a guest's plain address is Promote.
    */
   archive?: "1"
   /** Promote on a project with no network yet, where no network can be named. */
   promote?: "1"
-  /** Content: the draft one click showed on the right (Tyler, 28 Nov 2026: "clicking on content once opens up the right panel"). */
-  draft?: string
+  /** A long list's page and how many rows it has, when not the setting's. */
+  page?: number
+  size?: number
 }
 
 /** What the page's address may hold, with the keys it reads once and passes on. */
@@ -101,11 +102,12 @@ export type ProjectRouteSearch = ProjectSearch & {
 }
 
 export function readProjectSearch(search: Record<string, unknown>): ProjectRouteSearch {
-  return {
+  const own: ProjectRouteSearch = {
     network: isNetwork(search.network) ? search.network : undefined,
     side: oneOf(search.side, ["commenting"] as const),
     tab: oneOf(search.tab, ALL_TABS),
-    open: id(search.open),
+    // A link from before 1 Jan 2027 names a draft of Content's apart from its other items.
+    open: id(search.draft) ?? id(search.open),
     list: oneOf(search.list, ["failed", "posts"] as const),
     view: oneOf(search.view, REDDIT_VIEWS),
     comment: id(search.comment),
@@ -118,15 +120,16 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
     pane: oneOf(search.pane, ["accounts", "assets", "flow"] as const),
     run: search.pane === "flow" ? id(search.run) : undefined,
     step: search.pane === "flow" ? id(search.step) : undefined,
-    q: search.pane === "flow" && typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 120) : undefined,
+    q: (search.pane === "flow" || search.network) && typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 120) : undefined,
     asset: search.pane === "assets" ? oneOf(search.asset, PROJECT_ASSET_KINDS) : undefined,
     platform: isNetwork(search.platform) ? search.platform : undefined,
     // The router reads a bare 1 as a number, so both spellings count.
     promote: search.promote === "1" || search.promote === 1 ? "1" : undefined,
-    draft: id(search.draft),
+    page: readPage(search.page),
+    size: readPageSize(search.size),
     ...readAccountsFilter(search),
-    ...readProjectArchiveSearch(search),
   }
+  return { ...own, ...readProjectArchiveSearch(search, projectTabOf(own, false) === "content") }
 }
 
 /**
@@ -173,13 +176,15 @@ export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "conte
  */
 export function sideOf(network: Network | null, search: ProjectRouteSearch): Side {
   if (!network || !isCommentingNetwork(network)) return "posts"
-  if (search.side === "commenting" || search.keyword || search.window) return "commenting"
+  if (search.side === "commenting") return "commenting"
+  // Your own posts name their tab, and have Jobs in the project's ⋮ too.
+  if (network !== "reddit" && search.tab && !COMMENT_TABS[network].includes(search.tab)) return "posts"
+  if (search.keyword || search.window) return "commenting"
   if (network === "reddit") {
     if (search.view === "comments" && search.list === "posts") return "posts"
     return search.view || search.post || search.retry || search.replies || search.comment ? "commenting" : "posts"
   }
-  if (search.tab) return COMMENT_TABS[network].includes(search.tab) ? "commenting" : "posts"
-  return search.open ? "commenting" : "posts"
+  return search.tab || search.open ? "commenting" : "posts"
 }
 
 /** What a notice's address names on a network's Commenting. */
@@ -207,14 +212,13 @@ export function commentingBlockSearch(projectId: string, search: ProjectRouteSea
   if (search.pane) return null
   if (sideOf(network, search) !== "commenting") return null
   const list = network === "reddit" ? (search.view ?? "new") : (search.tab ?? COMMENT_TABS[network][0])
-  const open = network === "reddit" ? search.post : search.open
+  // A sent comment named by an old notice is the record Sent opens.
+  const open = network === "reddit" ? (search.post ?? search.replies ?? search.comment) : search.open
   return commentingAddress(network, list, {
     project: projectId,
     ...(open ? { open } : {}),
     ...(search.keyword ? { keyword: search.keyword } : {}),
     ...(search.list === "failed" ? { list: "failed" as const } : {}),
-    ...(search.replies ? { replies: search.replies } : {}),
-    ...(search.comment ? { comment: search.comment } : {}),
     ...(search.retry ? { retry: search.retry } : {}),
     ...(search.window === "jobs" ? { window: "jobs" as const } : {}),
   })
@@ -235,7 +239,7 @@ export function commentingHref(projectId: string | null, params: CommentingParam
     ...(params.keyword ? { keyword: params.keyword } : {}),
   })
   const query = new URLSearchParams()
-  for (const [key, value] of Object.entries(address)) if (value) query.set(key, value)
+  for (const [key, value] of Object.entries(address)) if (value) query.set(key, String(value))
   return `/admin/projects?${query.toString()}`
 }
 

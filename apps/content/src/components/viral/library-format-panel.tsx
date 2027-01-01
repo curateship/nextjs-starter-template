@@ -1,209 +1,127 @@
 import * as React from "react"
-import {
-  LayoutTemplateIcon,
-  Loader2Icon,
-  PenLineIcon,
-  Trash2Icon,
-  ListOrderedIcon,
-  ScrollTextIcon,
-} from "lucide-react"
+import { ClockIcon, LayoutTemplateIcon, ListOrderedIcon, Loader2Icon, PenLineIcon, ScrollTextIcon, TimerIcon, TypeIcon, VideoIcon } from "lucide-react"
 
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { RecordFrame } from "@/components/crm/record-frame"
-import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PropertyDate, PropertyFact, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
+import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { RecordMenu } from "@/components/viral/dashboard/section-parts"
-import { SavingInput } from "@/components/viral/saving-fields"
+import { useWrittenFor, WrittenFor } from "@/components/viral/written-for"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
-import {
-  deleteFormatFn,
-  loadFormatScripts,
-  renameFormatFn,
-  writeFromFormatFn,
-  type FormatScript,
-  type ViralFormat,
-} from "@/lib/api/viral/viral-library"
-import { formatShortDay } from "@/lib/viral/viral-view"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { loadFormatScripts, renameFormatFn, writeFromFormatFn, type FormatScript, type ViralFormat } from "@/lib/api/viral/viral-library"
+import { listTimeText } from "@/lib/content-app/list-time"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLoad } from "@/lib/hooks/use-load"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { scriptText } from "@/lib/viral/analysis"
-import { FORMAT_IDEA_MAX, FORMAT_NAME_MAX } from "@/lib/viral/formats"
+import { FORMAT_IDEA_MAX, FORMAT_NAME_MAX, formatSeconds, secondsWords } from "@/lib/viral/formats"
 import { segmentRoleLabels } from "@/lib/viral/viral-breakdown"
 import type { WriterPrice } from "@/lib/viral/writers"
-
-type Scripts = { state: "loading" } | { state: "ready"; scripts: FormatScript[] } | { state: "failed"; error: string }
 
 /**
  * One saved format on Library → Formats (`workspace/docs/library.md`, task
  * part 18): its parts in order, Write a script for an idea line in one of the
- * person's projects, and the scripts already written from it. The ⋮ renames
- * it and deletes it.
+ * person's projects, and the scripts already written from it. It is renamed in
+ * Details, and Delete is in the footer.
  */
 export function LibraryFormatPanel({
   format,
   projects,
   writeForId,
   price,
+  actions,
   onChanged,
-  onDeleted,
 }: {
   format: ViralFormat
   /** The person's own projects, samples left out: the ones a script can be written for. */
   projects: { id: string; name: string }[]
-  /** The project picked on the left, or the first one. */
+  /** The project a saved view holds, or the first one. */
   writeForId: string | null
   /** What one script costs, and who writes it (Settings → AI writer). */
   price: WriterPrice
+  /** What the list does to a format too: Delete. */
+  actions: RecordAction[]
   onChanged: (format: ViralFormat) => void
-  onDeleted: (format: ViralFormat) => void
 }) {
-  const [deleting, setDeleting] = React.useState(false)
-  const [busy, setBusy] = React.useState<"write" | "delete" | null>(null)
-  const [projectId, setProjectId] = React.useState(writeForId ?? "")
-  // Picking another project on the left while this format is open moves
-  // "Written for" to it, since that pick is what Write a script writes for.
-  const [writeForFrom, setWriteForFrom] = React.useState(writeForId)
-  if (writeForFrom !== writeForId) {
-    setWriteForFrom(writeForId)
-    setProjectId(writeForId ?? "")
-  }
+  const { project, pick } = useWrittenFor(projects, writeForId)
   const [idea, setIdea] = React.useState("")
-  const [scripts, setScripts] = React.useState<Scripts>({ state: "loading" })
-  const [reloads, setReloads] = React.useState(0)
-  const pickedProject = projects.find((project) => project.id === projectId) ?? null
-
-  React.useEffect(() => {
-    let live = true
-    loadFormatScripts(format.id)
-      .then((list) => {
-        if (live) setScripts({ state: "ready", scripts: list })
-      })
-      .catch((error) => {
-        if (live) setScripts({ state: "failed", error: getViralErrorMessage(error) })
-      })
-    return () => {
-      live = false
-    }
-  }, [format.id, reloads])
+  const read = useLoad(() => loadFormatScripts(format.id), getViralErrorMessage, { keys: [format.id] })
+  // Written just now, above the ones read.
+  const [written, setWritten] = React.useState<FormatScript[]>([])
+  const scripts = read.data ? [...written, ...read.data.filter((old) => !written.some((one) => one.id === old.id))] : null
+  const [run, busy] = useAsyncAction(getViralErrorMessage)
 
   async function rename(name: string) {
     try {
       onChanged(await renameFormatFn(format.id, name))
-      return true
     } catch (error) {
       showErrorToast(getViralErrorMessage(error))
-      return false
     }
   }
 
-  async function write() {
-    if (!pickedProject) {
-      showErrorToast("Make a project of your own first, so the script has a topic to be written for.")
-      return
-    }
-    if (!idea.trim()) {
-      showErrorToast("Say what this video is about first.")
-      return
-    }
-    setBusy("write")
-    dismissErrorToast()
-    try {
-      const script = await writeFromFormatFn({ formatId: format.id, projectId: pickedProject.id, idea })
-      setScripts((was) => (was.state === "ready" ? { state: "ready", scripts: [script, ...was.scripts] } : was))
+  function write() {
+    if (!project) return showErrorToast("Make a project of your own first, so the script has a topic to be written for.")
+    if (!idea.trim()) return showErrorToast("Say what this video is about first.")
+    void run(async () => {
+      const script = await writeFromFormatFn({ formatId: format.id, projectId: project.id, idea })
+      setWritten((was) => [script, ...was])
       setIdea("")
-    } catch (error) {
-      showErrorToast(getViralErrorMessage(error))
-    } finally {
-      setBusy(null)
-    }
+    })
   }
-
-  async function remove() {
-    setBusy("delete")
-    try {
-      await deleteFormatFn(format.id)
-      setDeleting(false)
-      onDeleted(format)
-    } catch (error) {
-      showErrorToast(getViralErrorMessage(error))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const total = format.parts.reduce((sum, part) => sum + part.seconds, 0)
 
   return (
-    <>
-      <RecordFrame
-        avatar={<LayoutTemplateIcon />}
-        title={format.name}
-        line={format.sourceTitle ? `From "${format.sourceTitle}"` : null}
-        hideLabel="Hide the format"
-        // A card's heading wraps, as a tool's does in the editor: "More like this" was cut at 1280.
-        bodyClassName="gap-3.75 [&_[data-panel-card-heading]_.truncate]:whitespace-normal"
-        actions={
-          <RecordMenu
-            label="Format menu"
-            groups={
-              <PickGroup title="Format">
-                <PickRow label="Name" value={format.name}>
-                  <Label htmlFor={`format-name-${format.id}`}>Name</Label>
-                  <SavingInput id={`format-name-${format.id}`} value={format.name} maxLength={FORMAT_NAME_MAX} onSave={rename} />
-                </PickRow>
-              </PickGroup>
-            }
-            actions={[{ label: "Delete format", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting(true) }]}
-          />
-        }
-        body={
-          <>
+    <RecordFrame
+      avatar={<LayoutTemplateIcon />}
+      title={format.name}
+      hideLabel="Hide the format"
+      body={
+        <>
+          <RecordDetails storageId="viral-format-details">
+            <PropertyRows>
+              <PropertyTextRow
+                icon={<TypeIcon />}
+                label="Name"
+                value={format.name}
+                maxLength={FORMAT_NAME_MAX}
+                onCommit={(name) => {
+                  if (!name) {
+                    showErrorToast("A format needs a name.")
+                    return false
+                  }
+                  void rename(name)
+                }}
+              />
+              <PropertyFact icon={<TimerIcon />} label="Length" value={`About ${secondsWords(formatSeconds(format))}`} />
+              <PropertyFact icon={<VideoIcon />} label="Saved from" value={format.sourceTitle || "None"} tone={format.sourceTitle ? "plain" : "empty"} />
+              <PropertyFact icon={<ClockIcon />} label="Saved" value={<PropertyDate value={format.createdAt} />} />
+            </PropertyRows>
+          </RecordDetails>
+
           <PanelCard icon={<ListOrderedIcon />} storageId="viral-format-parts" title="Parts">
-            <p className="text-xs text-muted-foreground">About {total}s in all</p>
             <ol className="grid gap-2 text-sm break-words">
               {format.parts.map((part, index) => (
                 <li key={index} className="grid gap-0.5">
                   <span className="text-xs font-medium text-muted-foreground">
-                    {segmentRoleLabels[part.role]} · about {part.seconds}s
+                    {segmentRoleLabels[part.role]} · about {secondsWords(part.seconds)}
                   </span>
                   {part.summary ? <span>{part.summary}</span> : null}
                 </li>
               ))}
             </ol>
-            {format.sourceTitle ? (
-              <p className="mt-3 text-xs text-muted-foreground">Saved from "{format.sourceTitle}"</p>
-            ) : null}
           </PanelCard>
 
           <PanelCard icon={<PenLineIcon />} storageId="viral-format-write" title="Write a script">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
               <p className="text-xs text-muted-foreground">Written by {price.writer}.</p>
-              <div className="grid gap-2">
-                <Label htmlFor={`format-project-${format.id}`}>Written for</Label>
-                {projects.length ? (
-                  <Select value={pickedProject?.id ?? ""} onValueChange={setProjectId}>
-                    <SelectTrigger id={`format-project-${format.id}`} className="w-full">
-                      <SelectValue placeholder="Pick a project" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {projects.map((project) => (
-                        <SelectItem key={project.id} value={project.id}>
-                          {project.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Make a project of your own first. Its topic is what the script is written for.</p>
-                )}
-              </div>
+              <WrittenFor id={`format-project-${format.id}`} projects={projects} project={project} onPick={pick} what="the script is" />
               <div className="grid gap-2">
                 <Label htmlFor={`format-idea-${format.id}`}>The idea</Label>
                 <Textarea
@@ -216,8 +134,8 @@ export function LibraryFormatPanel({
                 />
               </div>
               <div>
-                <Button type="button" className="h-auto min-h-8 max-w-full py-1.5 whitespace-normal" onClick={() => void write()} disabled={busy === "write"}>
-                  {busy === "write" ? <Loader2Icon className="animate-spin" /> : <PenLineIcon />}
+                <Button type="button" className="h-auto min-h-8 max-w-full py-1.5 whitespace-normal" onClick={write} disabled={busy}>
+                  {busy ? <Loader2Icon className="animate-spin" /> : <PenLineIcon />}
                   {/* The price on the button, where it is never cut short (`price-before-you-press.md`). */}
                   Write · about {price.cents}¢
                 </Button>
@@ -226,13 +144,13 @@ export function LibraryFormatPanel({
           </PanelCard>
 
           <PanelCard icon={<ScrollTextIcon />} storageId="viral-format-scripts" title="Scripts">
-            {scripts.state === "loading" ? (
+            {read.error ? (
+              <ErrorRow message={read.error} onRetry={read.retry} />
+            ) : !scripts ? (
               <LoadingRow label="Reading the scripts" />
-            ) : scripts.state === "failed" ? (
-              <ErrorRow message={scripts.error} onRetry={() => setReloads((count) => count + 1)} />
-            ) : scripts.scripts.length ? (
+            ) : scripts.length ? (
               <ul className="grid gap-4 text-sm break-words">
-                {scripts.scripts.map((script) => (
+                {scripts.map((script) => (
                   <ScriptRow key={script.id} script={script} />
                 ))}
               </ul>
@@ -240,19 +158,10 @@ export function LibraryFormatPanel({
               <p className="text-sm text-muted-foreground">Nothing written from this format yet.</p>
             )}
           </PanelCard>
-                  </>
-        }
-      />
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title="Delete this format?"
-        description={`"${format.name}" goes, with every script written from it.`}
-        confirmLabel="Delete format"
-        loading={busy === "delete"}
-        onConfirm={() => void remove()}
-      />
-    </>
+        </>
+      }
+      footer={<RecordFooter kind="content-format" defaults={["delete"]} label="More for this format" actions={actions} />}
+    />
   )
 }
 
@@ -270,12 +179,12 @@ function ScriptRow({ script }: { script: FormatScript }) {
     <li className="grid gap-2 border-b pb-4 last:border-b-0 last:pb-0">
       <p className="font-medium">{script.idea}</p>
       <p className="text-xs text-muted-foreground">
-        {[script.projectName, formatShortDay(script.createdAt)].filter(Boolean).join(" · ")}
+        {[script.projectName, listTimeText(script.createdAt)].filter(Boolean).join(" · ")}
       </p>
       {script.script.map((part, index) => (
         <div key={index} className="grid gap-0.5">
           <p className="text-xs font-medium text-muted-foreground">
-            {segmentRoleLabels[part.role]} · about {part.seconds}s
+            {segmentRoleLabels[part.role]} · about {secondsWords(part.seconds)}
           </p>
           <p className="whitespace-pre-wrap">{part.words}</p>
         </div>

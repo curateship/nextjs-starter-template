@@ -111,7 +111,7 @@ export async function setProjectNetworkPaused(
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<Network[]> {
-  if (!isNetwork(network)) throw new Error("Content cannot use that network yet.")
+  if (!isNetwork(network)) throw new Error("Content can't use that network yet.")
   const [project] = await db
     .select({ networks: promoProjects.networks, pausedNetworks: promoProjects.pausedNetworks })
     .from(promoProjects)
@@ -180,7 +180,7 @@ export async function refuseWhileCommentingPaused(
   throw new Refusal(
     by === "everywhere"
       ? `Commenting on ${name} is paused on every project. Resume it in the Commenting block's ⋮ on the Projects page first.`
-      : `Commenting on ${name} is paused on this project. Resume it at the foot of the keywords dropdown first.`
+      : `Commenting on ${name} is paused on this project. Click Resume on one of its keywords, in Keywords, first.`
   )
 }
 
@@ -196,7 +196,7 @@ export async function setProjectCommentingPaused(
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<Network[]> {
-  if (!isNetwork(network)) throw new Error("Content cannot use that network yet.")
+  if (!isNetwork(network)) throw new Error("Content can't use that network yet.")
   const [project] = await db
     .select({ networks: promoProjects.networks, pausedCommenting: promoProjects.pausedCommenting })
     .from(promoProjects)

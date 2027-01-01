@@ -42,7 +42,7 @@ old `/admin/voices` is gone since 13 Nov 2026 ([Old addresses](old-addresses.md)
 - **Saving a voice changes every account using it.** That is the point of
   sharing one, so who uses it is the line under its name.
 - **New voice** asks for a name and opens the new voice.
-- **Deleting says who loses it.** Delete is in the voice's ⋮, its row's
+- **Deleting says who loses it.** Delete is in the voice's footer, its row's
   right-click menu and the selected rows' menu; the question names the
   accounts, and they are kept with no voice.
 
@@ -70,7 +70,7 @@ the call is `tryVoice` in `src/server/social/ai-tasks.ts`.
 It drafts plainly: neither box is sent. What you make still comes from its
 project's description. On a project's own page, Write with AI's tooltip says
 "No voice picked for this account, so drafts are plain", and the Reddit account tab links here. A voice
-is picked in an account's ⋮, in the Accounts section of the Projects dashboard.
+is picked on the Voice line of an account's Details, in the Accounts section of the Projects dashboard.
 
 ## The first account's words
 

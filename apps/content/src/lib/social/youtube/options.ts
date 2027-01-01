@@ -45,12 +45,6 @@ export const ABOUT_MAX = 1_000
 export const YOUTUBE_POST_STATUSES = ["waiting", "posted", "failed"] as const
 export type YoutubePostStatus = (typeof YOUTUBE_POST_STATUSES)[number]
 
-export const YOUTUBE_POST_STATUS_WORDS: Record<YoutubePostStatus, string> = {
-  waiting: "On its way",
-  posted: "Posted",
-  failed: "Failed",
-}
-
 /** A template's section: words kept as typed, or a part the AI writes. */
 export const TEMPLATE_SECTION_KINDS = ["fixed", "ai"] as const
 export type TemplateSectionKind = (typeof TEMPLATE_SECTION_KINDS)[number]

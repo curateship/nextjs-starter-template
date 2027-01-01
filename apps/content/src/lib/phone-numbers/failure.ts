@@ -63,7 +63,7 @@ const explain = passReaderWritten(
   createErrorMessage(
     {
       EMPTY_KEY: "Paste a key first.",
-      ENCRYPTION_NOT_CONFIGURED: "The server has no encryption key set, so a key cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
+      ENCRYPTION_NOT_CONFIGURED: "The server has no encryption key set, so a key can't be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
     },
     ""
   )
