@@ -195,7 +195,7 @@ function Facts({ job, dateLine, fields }: { job: PublicJob; dateLine: string; fi
         </Fact>
       ) : null}
       {job.kind ? (
-        <Fact icon={ShapesIcon} under="Kind of job">
+        <Fact icon={ShapesIcon} under="Type of job">
           {job.kind.name}
         </Fact>
       ) : null}

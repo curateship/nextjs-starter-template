@@ -1,11 +1,12 @@
-import { and, asc, desc, eq, gt, isNotNull, lte, sql } from "drizzle-orm"
+import { and, desc, eq, gt, isNotNull, lte, sql } from "drizzle-orm"
 
-import type { FeaturedPeopleFilter, FeaturedPersonRow, PersonFeaturedState } from "@/lib/directory-people/featured-people"
+import { FREE_SPOT, pageOfSpots, type SpotQuery } from "@/lib/directory/featured-spots"
+import type { FeaturedPersonRow, PersonFeaturedState } from "@/lib/directory-people/featured-people"
 import { personName } from "@/lib/directory-people/person-fields"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { listedPeopleOnSite } from "@/server/directory-people/access"
-import { BY_NAME, rolesOfPeople } from "@/server/directory-people/people"
+import { rolesOfPeople } from "@/server/directory-people/people"
 import { directoryPeople, directoryPersonClaims } from "@/server/directory-people/schema"
 import { revokeFeaturedEntitlement } from "@/server/directory/featured"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
@@ -46,10 +47,10 @@ function whyEnded(
   return { endedWords: "Whoever paid no longer looks after the page", endedAt: null }
 }
 
-/** The admin's free ones by name, then every spot somebody paid for, the one ending last first. */
+/** The people an admin featured for free, and every spot somebody paid for. */
 export async function featuredPeople(
   workspaceId: string,
-  options: { spots: FeaturedPeopleFilter; search?: string; limit: number; offset: number },
+  options: SpotQuery,
   database: CustomShellDb = db,
   at: Date = now()
 ): Promise<{ rows: FeaturedPersonRow[]; total: number }> {
@@ -57,20 +58,20 @@ export async function featuredPeople(
     personId: directoryPeople.id,
     firstName: directoryPeople.firstName,
     lastName: directoryPeople.lastName,
-    photo: directoryPeople.photo,
   }
   const [admin, paid] = await Promise.all([
     database
       .select(who)
       .from(directoryPeople)
       .where(and(listedPeopleOnSite(workspaceId), eq(directoryPeople.featured, true)))
-      .orderBy(...BY_NAME, asc(directoryPeople.id)),
+,
     database
       .select({
         ...who,
         id: directoryFeaturedEntitlements.id,
         listed: sql<boolean>`${directoryPeople.status} = 'published'`,
         running: sql<boolean>`coalesce(${spotRuns(at)}, false)`,
+        startsAt: directoryFeaturedEntitlements.startsAt,
         endsAt: directoryFeaturedEntitlements.endsAt,
         status: directoryFeaturedEntitlements.status,
         revokedAt: directoryFeaturedEntitlements.revokedAt,
@@ -87,44 +88,38 @@ export async function featuredPeople(
       .leftJoin(directoryFeaturedPlans, eq(directoryFeaturedPlans.id, directoryFeaturedEntitlements.planId))
       .where(
         and(eq(directoryFeaturedEntitlements.workspaceId, workspaceId), options.spots === "running" ? spotRuns(at) : undefined)
-      )
-      .orderBy(desc(directoryFeaturedEntitlements.endsAt), asc(directoryFeaturedEntitlements.id)),
+      ),
   ])
-  const words = options.search?.trim().toLowerCase()
-  const all = [
-    ...admin.map((row) => ({
-      id: row.personId,
-      kind: "admin" as const,
-      personId: row.personId,
-      name: personName(row),
-      photo: row.photo,
-      plan: null,
-      endsAt: null,
-      running: true,
-      endedWords: "",
-      endedAt: null,
-      amount: null,
-      currency: null,
-      buyerEmail: null,
-    })),
-    ...paid.map((row) => ({
-      id: row.id,
-      kind: "paid" as const,
-      personId: row.personId,
-      name: personName(row),
-      photo: row.photo,
-      plan: row.plan,
-      endsAt: row.endsAt,
-      running: row.running,
-      ...(row.running ? { endedWords: "", endedAt: null } : whyEnded(row, at)),
-      amount: row.amount,
-      currency: row.currency,
-      buyerEmail: row.buyerEmail,
-    })),
-  ].filter((row) => !words || row.name.toLowerCase().includes(words))
-  const shown = all.slice(options.offset, options.offset + options.limit)
-  const roles = await rolesOfPeople([...new Set(shown.map((row) => row.personId))], database)
-  return { rows: shown.map((row) => ({ ...row, role: roles.get(row.personId)?.[0] ?? null })), total: all.length }
+  const { rows, total } = pageOfSpots(
+    [
+      ...admin.map((row) => ({
+        ...FREE_SPOT,
+        id: row.personId,
+        personId: row.personId,
+        title: personName(row),
+        running: true,
+        endedWords: "",
+        endedAt: null,
+      })),
+      ...paid.map((row) => ({
+        id: row.id,
+        kind: "paid" as const,
+        personId: row.personId,
+        title: personName(row),
+        plan: row.plan,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        running: row.running,
+        ...(row.running ? { endedWords: "", endedAt: null } : whyEnded(row, at)),
+        amount: row.amount,
+        currency: row.currency,
+        buyerEmail: row.buyerEmail,
+      })),
+    ],
+    options
+  )
+  const roles = await rolesOfPeople([...new Set(rows.map((row) => row.personId))], database)
+  return { rows: rows.map((row) => ({ ...row, role: roles.get(row.personId)?.[0] ?? null })), total }
 }
 
 /** How many spots run now, for the number beside Featured people. */
@@ -200,6 +195,6 @@ export async function stopFeaturingPerson(
       )
     )
     .limit(1)
-  if (!own) throw new Error("That placement is no longer active.")
+  if (!own) throw new Error("That spot is no longer active.")
   await revokeFeaturedEntitlement(workspaceId, spot.id, adminId, "", database)
 }

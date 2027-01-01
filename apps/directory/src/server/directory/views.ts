@@ -10,6 +10,9 @@ import { trafficDay } from "@/server/traffic"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Every listing's page sits under this, and that address is what its views are counted under. */
+export const LISTING_PATH_PREFIX = "/directory/"
+
 export type OwnerListingViewRange = 30 | 90
 
 export type OwnerListingViewPoint = {

@@ -666,29 +666,6 @@ export function DirectorySettings() {
         />
       </CollapsibleSettingsCard>
 
-      <PostSettingsCards
-        cover={
-          <SettingsSwitchRow
-            id="directory-post-cover-image"
-            checked={settings.postCoverImage}
-            disabled={saving}
-            label="Show the cover image at the top of a post"
-            hint="A video in the photo's place follows this switch too. The cards that lead to the post keep their photo either way."
-            onCheckedChange={(postCoverImage) => {
-              const previous = settings.postCoverImage
-              setSettings({ ...settings, postCoverImage })
-              void persistPostCoverImage(postCoverImage).then((saved) => {
-                if (!saved) {
-                  setSettings((current) =>
-                    current ? { ...current, postCoverImage: previous } : current
-                  )
-                }
-              })
-            }}
-          />
-        }
-      />
-
       <CollapsibleSettingsCard
         storageId="directory-time-zone"
         title="Events and deals pages"
@@ -734,6 +711,29 @@ export function DirectorySettings() {
         </div>
       </CollapsibleSettingsCard>
 
+      <PostSettingsCards
+        cover={
+          <SettingsSwitchRow
+            id="directory-post-cover-image"
+            checked={settings.postCoverImage}
+            disabled={saving}
+            label="Show the cover image at the top of a post"
+            hint="A video in the photo's place follows this switch too. The cards that lead to the post keep their photo either way."
+            onCheckedChange={(postCoverImage) => {
+              const previous = settings.postCoverImage
+              setSettings({ ...settings, postCoverImage })
+              void persistPostCoverImage(postCoverImage).then((saved) => {
+                if (!saved) {
+                  setSettings((current) =>
+                    current ? { ...current, postCoverImage: previous } : current
+                  )
+                }
+              })
+            }}
+          />
+        }
+      />
+
       <CollapsibleSettingsCard
         storageId="directory-jobs"
         title="Jobs"
@@ -760,11 +760,11 @@ export function DirectorySettings() {
         />
       </CollapsibleSettingsCard>
 
+      <RealEstateSettingsCard />
+
       <PeopleSettingsCard />
 
       <TrackerSettingsCard />
-
-      <RealEstateSettingsCard />
 
       <CollapsibleSettingsCard
         storageId="directory-cache"

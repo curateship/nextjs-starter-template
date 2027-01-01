@@ -26,6 +26,7 @@ import {
   type AwardStatus,
   type AwardWhen,
 } from "@/lib/directory/awards"
+import { type BulkChange, countBulkChange } from "@/lib/bulk-change"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { slugFromTitle, slugProblem } from "@/lib/directory/slugs"
 import { formatEventClock, formatEventDay, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
@@ -702,6 +703,47 @@ export async function updateAward(
     return updated
   })
   return toAward(saved)
+}
+
+/**
+ * Publishes or unpublishes these. One that can't be published yet stays a
+ * draft and says why; the rest go. Taking one down while its voting is open
+ * keeps the votes already counted.
+ */
+export async function setAwardsStatus(
+  siteId: string,
+  ids: string[],
+  status: AwardStatus,
+  database: CustomShellDb = db,
+  at: Date = new Date()
+): Promise<BulkChange> {
+  const rows = await database
+    .select({ id: directoryAwards.id, status: directoryAwards.status })
+    .from(directoryAwards)
+    .where(and(eq(directoryAwards.workspaceId, siteId), inArray(directoryAwards.id, ids)))
+  const same = rows.filter((row) => row.status === status).map((row) => row.id)
+  const done: string[] = []
+  const refused: BulkChange["kept"] = []
+  for (const { id } of rows.filter((row) => row.status !== status)) {
+    if (status === "published") {
+      const [award, questions] = await Promise.all([awardOnSite(siteId, id, database), questionsOf(siteId, id, database)])
+      if (!award) continue
+      const started = await votingStarted(award, await siteTimeZone(siteId, database), at, database)
+      if (awardPublishProblem(questions, started)) {
+        refused.push({
+          id,
+          reason: questions.some((question) => question.categoryId)
+            ? "a question of it has no category"
+            : "it has no question with a category",
+        })
+        continue
+      }
+    }
+    await updateAward(siteId, id, { status }, database, at)
+    done.push(id)
+  }
+  const { kept: gone } = countBulkChange(ids, done, [...same, ...refused.map((each) => each.id)])
+  return { done, same, kept: [...refused, ...gone] }
 }
 
 /** Deletes votes on this site; their questions, ballots, votes and badges go with them. */

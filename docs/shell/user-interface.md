@@ -141,7 +141,7 @@ real phone.
 Settings → Styling → Spacing & borders has two sliders: **Content spacing**,
 the gutter round and between a dashboard's cards, and **Content spacing on
 phones**, the same thing under 1280px, where a dashboard shows one panel at a
-time. It applies to every dashboard; no page opts in or out (Tyler, 13 Nov
+time, or two from 1000px. It applies to every dashboard; no page opts in or out (Tyler, 13 Nov
 2026: "why isnt this a setting in styling setting that effects all
 dashboard?", "its gonna be the same problem for all dashboards").
 

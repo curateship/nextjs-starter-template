@@ -38,6 +38,6 @@ adjust the default width of the left and right panel".
   (`forgetPanelWidths` in `src/lib/layout/panel-layout.ts`). It only clears the browser it is pressed in.
 - **Stored** as `leftPanelWidth` and `rightPanelWidth` on the site's styling
   (`src/lib/layout/styling-values.ts`), for the whole site, not per person.
-- **Below 1280px** one panel shows at a time, so the setting changes nothing
-  there.
+- **Below 1280px** the setting changes nothing. One panel shows at a time, and from
+  1000px the right one stands beside the list, always 320px wide.
 - **The preview** in the card is three boxes at the sliders' widths.

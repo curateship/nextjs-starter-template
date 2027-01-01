@@ -308,8 +308,8 @@ describe("duplicating a deal", () => {
 
     const copy = await duplicatePromotion(siteId, userId, source.id, database)
     expect(copy.id).not.toBe(source.id)
-    expect(copy.title).toBe("Copy of Two-for-one pasta Tuesdays")
-    expect(copy.slug).toBe("copy-of-two-for-one-pasta-tuesdays")
+    expect(copy.title).toBe("Two-for-one pasta Tuesdays (copy)")
+    expect(copy.slug).toBe("two-for-one-pasta-tuesdays-copy")
     expect(copy.status).toBe("draft")
     expect(copy.listingId).toBe(listingId)
     expect(copy.code).toBe("PASTA")

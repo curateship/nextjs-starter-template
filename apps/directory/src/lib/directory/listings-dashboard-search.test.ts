@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { forwardedSearch, listingsTabOrder, LISTINGS_TABS, withNewRows, withoutUnknownSection } from "@/lib/directory/listings-dashboard-search"
+import { forwardedSearch, withoutUnknownSection } from "@/lib/directory/listings-dashboard-search"
 
 /**
  * Old Listings addresses, and the email links that still carry them, land on
@@ -26,44 +26,6 @@ describe("an old address forwarded", () => {
   })
 })
 
-describe("a site's dragged row order", () => {
-  it("gets a row it has never seen in that row's own place, not last", () => {
-    expect(withNewRows(["outreach", "listings", "fields", "claims", "changes", "reports"])).toEqual([
-      "outreach",
-      "listings",
-      "categories",
-      "types",
-      "fields",
-      "promotions",
-      "votes",
-      "submissions",
-      "claims",
-      "changes",
-      "dealRequests",
-      "reports",
-      "duplicates",
-      "needsWork",
-      "placements",
-      "saved",
-    ])
-  })
-
-  it("leaves a site that never dragged its rows on the standard order", () => {
-    expect(withNewRows([])).toEqual([])
-  })
-})
-
-describe("the Listings header's dragged tabs", () => {
-  it("start in the standard order, and keep a dragged one with every other tab still there", () => {
-    expect(listingsTabOrder([])).toEqual(LISTINGS_TABS)
-    const order = listingsTabOrder(["needsWork", "published", "saved"])
-    expect(order).toHaveLength(LISTINGS_TABS.length)
-    expect(new Set(order)).toEqual(new Set(LISTINGS_TABS))
-    expect(order[0]).toBe("needsWork")
-    expect(order.indexOf("published")).toBeLessThan(order.indexOf("saved"))
-  })
-})
-
 describe("an address naming a row that does not exist", () => {
   it("loses the row name and keeps everything else", () => {
     expect(withoutUnknownSection({ section: "needs-work", q: "pizza" })).toEqual({ q: "pizza" })
@@ -75,8 +37,12 @@ describe("an address naming a row that does not exist", () => {
     expect(withoutUnknownSection({ menu: "plans" })).toBeNull()
   })
 
+  it("opens Listings with the filter on for the old Needs work tab", () => {
+    expect(withoutUnknownSection({ section: "needsWork", q: "pizza" })).toEqual({ gap: "any", q: "pizza" })
+    expect(withoutUnknownSection({ section: "needsWork", gap: "photo" })).toEqual({ gap: "photo" })
+  })
+
   it("leaves a real row, and no row, alone", () => {
-    expect(withoutUnknownSection({ section: "needsWork" })).toBeNull()
     expect(withoutUnknownSection({ section: "listings" })).toBeNull()
     expect(withoutUnknownSection({ q: "pizza" })).toBeNull()
   })

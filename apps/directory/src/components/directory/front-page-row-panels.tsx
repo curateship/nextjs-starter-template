@@ -278,7 +278,7 @@ export function ListingsRowPanel({
         categories={categories}
         disabled={disabled}
         hint="A row whose category has nothing published in it is left off the page entirely."
-        everyLabel="Every category"
+        everyLabel="All categories"
         onChange={(categoryId) => onChange({ ...row, categoryId })}
       />
 
@@ -452,7 +452,7 @@ export function EventsRowPanel(props: AppFrontPageRowEditorProps) {
       {...props}
       idPrefix="front-page-row-events"
       categoryHint="Only events filed under this category, not its subcategories."
-      everyLabel="Every event"
+      everyLabel="All events"
       plural="events"
     />
   )
@@ -473,7 +473,7 @@ export function DealsRowPanel(props: AppFrontPageRowEditorProps) {
         onChange={(next) => props.onChange({ ...next, membersOnly: row.membersOnly })}
         idPrefix="front-page-row-deals"
         categoryHint="Only deals at listings filed under this category, not its subcategories."
-        everyLabel="Every deal"
+        everyLabel="All deals"
         plural="deals"
       />
       <div className="grid gap-1">
@@ -525,7 +525,7 @@ export function PostsRowPanel({ settings, disabled, onChange }: AppFrontPageRowE
           categories={categories}
           disabled={disabled}
           hint="Only posts filed under this category, not its subcategories."
-          everyLabel="Every post"
+          everyLabel="All posts"
           onChange={(categoryId) => onChange({ ...row, categoryId })}
         />
       ) : null}
@@ -720,7 +720,7 @@ function usePropertyChoices() {
       .then(([kinds, neighbourhoods]) => {
         if (alive) setChoices({ kinds, neighbourhoods })
       })
-      .catch(() => showErrorToast("The kinds and neighbourhoods could not be loaded."))
+      .catch(() => showErrorToast("The types and neighbourhoods could not be loaded."))
     return () => {
       alive = false
     }
@@ -756,10 +756,10 @@ export function PropertiesRowPanel({
       {kinds.length ? (
         <PickField
           id="front-page-row-properties-kind"
-          label="Kind"
+          label="Type"
           value={row.kindId}
           options={kinds}
-          everyLabel="Every kind"
+          everyLabel="All types"
           disabled={disabled}
           onChange={(kindId) => onChange({ ...row, kindId })}
         />
@@ -770,7 +770,7 @@ export function PropertiesRowPanel({
           label="Neighbourhood"
           value={row.neighbourhoodId}
           options={neighbourhoods}
-          everyLabel="Every neighbourhood"
+          everyLabel="All neighbourhoods"
           disabled={disabled}
           onChange={(neighbourhoodId) => onChange({ ...row, neighbourhoodId })}
         />
@@ -851,7 +851,7 @@ export function PeopleRowPanel({ settings, disabled, onChange }: AppFrontPageRow
         hint="A row whose role has nobody published in it is left off the page."
         value={row.roleId}
         options={roles}
-        everyLabel="Every role"
+        everyLabel="All roles"
         disabled={disabled}
         onChange={(roleId) => onChange({ ...row, roleId })}
       />
@@ -912,7 +912,7 @@ export function SpotlightRowPanel({ settings, disabled, onChange }: AppFrontPage
     <div className="grid gap-2">
       <FieldLabel
         htmlFor="front-page-row-spotlight-person"
-        hint="With nobody picked it changes every Monday, among people with a photo and a write-up."
+        hint="With nobody picked it changes every Monday, among people with a photo and a description."
       >
         Person
       </FieldLabel>
@@ -979,7 +979,7 @@ function useTrackerKinds() {
       .then((loaded) => {
         if (alive) setKinds(loaded.map(({ id, pluralName }) => ({ id, name: pluralName })))
       })
-      .catch(() => showErrorToast("The kinds could not be loaded."))
+      .catch(() => showErrorToast("The types could not be loaded."))
     return () => {
       alive = false
     }
@@ -1001,16 +1001,16 @@ export function TrackerRowPanel({ settings, disabled, onChange }: AppFrontPageRo
         label="Status"
         value={row.status}
         options={TRACKER_STATUSES.map((status) => ({ id: status, name: TRACKER_GROUP_LABELS[status] }))}
-        everyLabel="Every status"
+        everyLabel="All statuses"
         disabled={disabled}
         onChange={(status) => onChange(cleanTrackerRowSettings({ ...row, status }))}
       />
       <PickField
         id="front-page-row-tracker-kind"
-        label="Kind"
+        label="Type"
         value={row.kindId}
         options={kinds}
-        everyLabel="Every kind"
+        everyLabel="All types"
         disabled={disabled}
         onChange={(kindId) => onChange({ ...row, kindId })}
       />

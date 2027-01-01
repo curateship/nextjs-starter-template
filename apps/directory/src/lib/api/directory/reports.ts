@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { LISTING_REPORT_NOTE_MAX } from "@/lib/directory/field-lengths"
+import { requestSortInput, type RequestSort } from "@/lib/directory/request-sort"
 import {
   LISTING_REPORT_REASONS,
   LISTING_REPORT_REASON_LABELS,
@@ -19,7 +20,6 @@ import {
   countReportAttempt,
   createReport,
   listReports,
-  openReportCount,
   type ProblemReportSummary,
 } from "@/server/directory/reports"
 import { adminGet, adminPost } from "@/server/guards"
@@ -122,14 +122,7 @@ export function reportListingProblem(input: {
   return reportListingProblemFn({ data: input })
 }
 
-export type ListingReportsPage = {
-  reports: ProblemReportSummary[]
-  total: number
-  page: number
-  pageSize: number
-  /** How many are still waiting, whatever the current filter shows. */
-  waiting: number
-}
+export type ListingReportsPage = { reports: ProblemReportSummary[]; total: number; page: number; pageSize: number }
 
 const loadListingReportsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -140,36 +133,19 @@ const loadListingReportsPageFn = createServerFn({ method: "GET" })
       search: z.string().max(120).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
+      ...requestSortInput,
     })
   )
-  .handler(async ({ data, context }): Promise<ListingReportsPage> => {
-    // The site the admin is in, from their session — never from the request, so
-    // the queue can only ever answer with this site's reports.
+  .handler(async ({ data: { page = 1, limit: pageSize = 50, ...options }, context }): Promise<ListingReportsPage> => {
+    // The site the admin is in, from their session, never from the request, so
+    // the list can only ever answer with this site's reports.
     const site = await workspaceIdForRequest(context.user.id)
-    const pageSize = data.limit ?? 50
-    const page = data.page ?? 1
-
-    const [{ reports, total }, waiting] = await Promise.all([
-      listReports(site, {
-        status: data.status,
-        kind: data.kind,
-        search: data.search,
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      }),
-      openReportCount(site),
-    ])
-
-    return { reports, total, page, pageSize, waiting }
+    return { ...(await listReports(site, { ...options, limit: pageSize, offset: (page - 1) * pageSize })), page, pageSize }
   })
 
-export function loadListingReportsPage(input: {
-  status?: ListingReportStatus
-  kind?: ReportKind
-  search?: string
-  page?: number
-  limit?: number
-}) {
+export function loadListingReportsPage(
+  input: { status?: ListingReportStatus; kind?: ReportKind; search?: string; page?: number; limit?: number } & RequestSort
+) {
   return loadListingReportsPageFn({ data: input })
 }
 

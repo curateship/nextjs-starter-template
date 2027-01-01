@@ -38,7 +38,7 @@ export function writeUpStart(body: WrittenPageNode): string {
     .slice(0, 160)
 }
 
-/** The Featured line, in the Placements row's words: a monthly spot renews, any other ends. */
+/** The Featured line, in Featured listings' words: a monthly spot renews, any other ends. */
 export function featuredLineWords(spot: { renews: boolean; at: Date }): string {
   return spot.renews ? `Renews ${formatDate(spot.at)}` : `Until ${formatDate(spot.at)}`
 }
@@ -62,7 +62,7 @@ export function whatThePlaceIs(
 
 /**
  * A search in the address that finds the record a line opens. Outreach,
- * Duplicates and Placements each show a page at a time and open their first
+ * Duplicates and Featured listings each show a page at a time and open their first
  * row when the one asked for is not on it, so the line narrows the row to the
  * listing's name as well. The rows take 120 letters at most.
  */

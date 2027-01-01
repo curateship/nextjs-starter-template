@@ -147,7 +147,7 @@ function PostsPageFields({ settings, onChange }: { settings: PostSettings; onCha
       <div className="grid gap-2">
         <FieldLabel
           htmlFor="directory-posts-look"
-          hint="For the Posts page, a kind's page, a series' page and the posts on a category page. A home page row has its own."
+          hint="For the Posts page, a type's page, a series' page and the posts on a category page. A home page row has its own."
         >
           How posts look in a list
         </FieldLabel>

@@ -13,6 +13,7 @@ import {
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import {
+  DealCard,
   DealClaimsCard,
   DealMembersCard,
   DealDaysCard,
@@ -20,7 +21,7 @@ import {
   DealTimesCard,
   DealWordsCard,
 } from "@/components/promotions/deal-fields"
-import { CounterPanel } from "@/components/promotions/counter-panel"
+import { COUNTER_TIP, CounterForm } from "@/components/promotions/counter-panel"
 import { WhoClaimedList } from "@/components/promotions/who-claimed"
 import { BoxProblem } from "@/components/shared/box-problem"
 import { CharacterCount } from "@/components/shared/character-count"
@@ -595,7 +596,6 @@ function OwnerDealDialog({
               update={update}
               disabled={busy}
               problems={problems}
-              copyBlockedBy={null}
               copying={copying}
               onCopyHours={() => void copyHours()}
             />
@@ -614,7 +614,6 @@ function OwnerDealDialog({
                 fields={fields}
                 update={update}
                 disabled={busy}
-                ownerNote
               />
             ) : null}
             <DealWordsCard
@@ -704,11 +703,13 @@ function OwnerClaimsDialog({
         </DialogHeader>
         <DialogBody>
           {liveId ? (
-            <CounterPanel
-              promotionId={liveId}
-              dealTitle={title}
-              onClaims={(next) => setLoaded({ forId: liveId, claims: next })}
-            />
+            <DealCard title="Check a code" description={COUNTER_TIP} className="grid gap-4">
+              <CounterForm
+                promotionId={liveId}
+                dealTitle={title}
+                onClaims={(next) => setLoaded({ forId: liveId, claims: next })}
+              />
+            </DealCard>
           ) : null}
           <Card size="sm">
             <CardHeader>

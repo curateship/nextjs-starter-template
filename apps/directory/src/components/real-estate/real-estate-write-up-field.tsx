@@ -3,7 +3,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Textarea } from "@/components/ui/textarea"
 import { REAL_ESTATE_WRITE_UP_MAX } from "@/lib/real-estate/real-estate-fields"
 
-/** The write-up's box: plain words, and an empty line starts a new paragraph. */
+/** The description's box: plain words, and an empty line starts a new paragraph. */
 export function RealEstateWriteUpField({
   id,
   value,
@@ -21,7 +21,7 @@ export function RealEstateWriteUpField({
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
         <FieldLabel htmlFor={id} hint="An empty line starts a new paragraph.">
-          Write-up
+          Description
         </FieldLabel>
         <CharacterCount value={value} max={REAL_ESTATE_WRITE_UP_MAX} />
       </div>

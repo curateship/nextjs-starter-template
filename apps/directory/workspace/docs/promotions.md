@@ -1,13 +1,13 @@
 # Promotions
 
 Each site can list deals, like "Two-for-one pasta Tuesdays" at 43 Down. An
-admin writes them in Admin → Promotions. Visitors see them on the Deals page at
+admin writes them in Admin → Listings → Deals. Visitors see them on the Deals page at
 `/deals`, and each published deal has its own page at `/deals/<address>`.
 
 ## Rules Tyler set
 
-- **Visitors see "Deals" at `/deals`; Admin says "Promotions".** Chosen on
-  24 Sep 2026.
+- **Everybody sees "Deals".** Admin said "Promotions" until 31 Dec 2026, and the code and
+  the address of its list still do.
 - **Every deal belongs to exactly one listing.** Chosen on 24 Sep 2026. A deal
   can't be saved without one, and the listing must be on the same site.
 - **A deal with no end day never ends until someone ends it.** Chosen on
@@ -287,16 +287,16 @@ members, a signed-out visitor gets "not found" too. The endpoints check the
 switch themselves, not only the page, because anyone can call an endpoint
 directly.
 
-## Admin → Promotions
+## Admin → Listings → Deals
 
-Since 18 Nov 2026 the admin's deals are the Promotions row of the Listings
-dashboard (`/admin/listings?section=promotions`), and the owners' queue is its
-Deals from owners row (Tyler: "we have to move promotions in the new dashboard
-too"). Both open from the ⋮ of the Listings header, since 21 Dec 2026. `workspace/docs/listings-dashboard.md` describes the dashboard; what is
+Since 18 Nov 2026 the admin's deals are on the Listings dashboard
+(`/admin/listings?section=promotions`), and so is the owners' queue, Deals from owners
+(Tyler: "we have to move promotions in the new dashboard too"). Both are tabs of
+Listings. `workspace/docs/listings-dashboard.md` describes the dashboard; what is
 particular to deals is here. `/admin/promotions` and
-`/admin/promotion-requests` forward to the rows.
+`/admin/promotion-requests` forward to them.
 
-- **The list:** search (title, listing name, address part and code), Select,
+- **The list:** search (title, listing name, page address and code), Select,
   a Status filter, sorting and paging. Each row shows one chip: Draft, or for
   a published deal Ended, "Listing is a draft" or "Listing is closed" when
   that keeps it off the Deals page, else Published. A deal an owner sent
@@ -304,16 +304,12 @@ particular to deals is here. `/admin/promotions` and
 - **New deal** is a dropdown with what a deal cannot exist without: its
   title, its listing, its type and the number or words of its headline. It
   starts today, as a draft, and opens on the right for everything else.
-- **The deal on the right saves itself**, 700ms after the last change, in
-  the cards an owner writes a deal in: the deal (title, address part,
-  listing, cover photo, who wrote it), Ended early with Start it again when
-  someone pressed End now, the headline, days, times, claims, the counter and
-  who claimed it when it takes claims, and what the page says. Status and the
-  Featured switch are in its ⋮, and the footer publishes or unpublishes it. A
-  wrong box is red with the reason under it, and the save waits until it is
-  put right. The address part saves by itself when its box is left, so one
-  that is taken never stops the rest (`listings-dashboard.md`).
-- **Duplicate** (the ⋮ or right-click) makes "Copy of …" as a draft at a free
+- **The deal on the right saves itself.** Its lines are Name, Status, Headline, Listing,
+  Starts, Ends, Times, Cover photo, Description, Small print, Code, Claims, Open to, Featured,
+  Made by, Page address and Changes. When it takes claims, Check a code and Who claimed
+  are cards under them. A wrong line is red with the reason under its box. A page
+  address that is taken never stops the rest (`listings-dashboard.md`).
+- **A copy** is a draft called "Pasta night (copy)" at a free
   address, with the same listing, words, days, times and code. The copy is
   the admin's own: an owner who sent the original cannot change or end it,
   and it has not been ended.
@@ -508,8 +504,8 @@ owner points a phone camera at the QR, which opens that same page with a
   refused by name instead of being marked used on the deal that happens to be
   open, the same rule the old app's door screen had for events.
 - **Where it is.** The owner's is "At the counter" on each deal in My listings,
-  which also holds "Who claimed"; the admin's is the same box in the deal's
-  window in Admin → Promotions. Both say how many are claimed and how many of
+  which also holds "Who claimed"; the admin's is the same box in the open
+  deal's Check a code card. Both say how many are claimed and how many of
   those are used: "Free coffee with any cake. 3 of 5 codes claimed, 1 used."
   With no limit it is "3 codes claimed, 1 used." The box a code is typed in is
   the card "Check a code", inside the owner's "At the counter" window.
@@ -530,7 +526,7 @@ owner points a phone camera at the QR, which opens that same page with a
 Each deal has two numbers: how many people opened its page, and how many of
 them tapped Show code. The owner sees both under each of their deals on My
 listings, as "300 views all time · 45 tapped Show code". It says "all time"
-because an event beside it counts its last 30 days. Admin → Promotions has a Views
+because an event beside it counts its last 30 days. The admin's list has a Views
 column and a Show code column, and both sort the whole list biggest first.
 
 - **One person counts once per deal per day, for each number.** Reloading the
@@ -629,11 +625,11 @@ listing, the address part and the status.
   under it, and the cursor goes to the first from the top, a day missing one
   of its times included. No error message pops up as well. The admin's record
   reads the same reasons (`src/lib/promotions/deal-problems.ts`).
-- **Everything waits in one queue**, the Listings dashboard's Deals from
-  owners row, whose pill counts what is waiting and whose waiting requests
-  are in the Needs you block. It opens on the waiting ones; its Filter also
+- **Everything waits in one queue**, Deals from owners on the Listings
+  dashboard, whose number counts what is waiting. What waits is in Listings' Needs you
+  too. It opens on the waiting ones; its Filter also
   shows Approved, Rejected or All. Each row says how long it has waited,
-  amber from three days, and whether it is a new deal or a change. Approving
+  orange from three days, and whether it is a new deal or a change. Approving
   is one at a time, so nothing is published in bulk unread. Ticked requests
   can only be rejected together, each owner getting the email.
 - **Approving a new deal publishes it** at the owner's listing and remembers
@@ -680,8 +676,7 @@ deal above the rest. Only the Deals page pins or marks it; a category page,
 the home page row and a listing's "Deals here" sort and draw it like any
 other deal.
 
-- **The admin's switch:** "Featured" in the deal's ⋮ in Admin → Promotions,
-  under Status. It is free and works on any deal, an owner's too. The row
+- **The admin's switch:** the Featured line on the open deal. It is free and works on any deal, an owner's too. The row
   says "Featured" under the title while either kind of spot is on.
 - **The owner's button:** each of an owner's approved, live deals on My
   listings has "Feature this deal", beside Change and End now, while the site
@@ -697,8 +692,8 @@ other deal.
   listing changes hands are refused with "That deal is not one you sent." A
   paid spot stops counting the moment the owner stops looking after the
   listing.
-- **The plans:** they are in General of the ⋮ on the Listings dashboard's
-  left page, with "Deals" in a plan's For choice. A deal plan has a price and days, never renews,
+- **The plans:** they are under Plans in the ⋮ of the Listings dashboard's
+  left panel, with "Deals" in a plan's For choice. A deal plan has a price and days, never renews,
   has no category and no priority. The owner reads it as "30 days from today,
   or until the deal ends", because the days start at payment even for a deal
   that starts next week. A deal that has not started is on the Deals page
@@ -712,14 +707,14 @@ other deal.
   and Start it again. So a deal whose last day moves later, or that an admin
   starts again, gets back the days that were paid for, and never more.
 - **End now** tells the owner first that a featured deal stops being featured
-  too, and that a paid spot is not refunded. The placements table then shows
+  too, and that a paid spot is not refunded. Featured listings then shows
   the spot as ended.
 - **Featured first on every page of the list.** The Deals page's order puts
   every featured deal ahead of the rest, then keeps its usual order inside
   each group. Filters and the distance narrow both groups the same way.
-- **The placements table** lists deal spots beside listing and event ones,
+- **Featured listings** lists deal spots beside the listings' own,
   marked "Deal", and its search finds a deal's title. "Open the deal" opens it
-  in Admin → Promotions. Revoking a spot takes the badge off at once.
+  on Deals. Ending a spot takes the badge off at once.
 - **Deleting.** Deleting a deal while its owner is partway through paying is
   refused until the checkout finishes or expires, the same as an event. A
   paid spot goes with the deal. Deleting a listing settles its deals'
@@ -751,7 +746,7 @@ unlock" where Show code would be. The button opens the Pricing page.
   repo's `docs/shell/security.md`), so a member of another site is not a
   member here. A plan that lapsed, was cancelled or is paused stops counting
   at once, because the question is asked on every tap. Admins count too:
-  they see every code in Admin → Promotions anyway.
+  they see every code on Deals anyway.
 - **"Members" here means paying.** The Pages screen's "kept for members"
   means signed in, which is a different thing. The screens say "paying
   members" wherever the two could be mixed up.

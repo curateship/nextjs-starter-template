@@ -151,11 +151,6 @@ export type RentalDetails = {
   applicationsOn: boolean
 }
 
-/** "1 view" or "1,204 views". */
-export function viewsText(views: number): string {
-  return views === 1 ? "1 view" : `${views.toLocaleString()} views`
-}
-
 /** How often a property's page was opened, and how many people asked about it, booked a viewing and applied to rent it (Part 38). */
 export type RealEstateCounts = { views: number; enquiries: number; viewings: number; applications: number }
 

@@ -1,9 +1,10 @@
 import * as React from "react"
+import { CalendarClockIcon } from "lucide-react"
 
-import { PickMenuRow } from "@/components/shared/notes/pick-rows"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { FieldLabel } from "@/components/ui/field-label"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
+import { PropertyMenuRow } from "@/components/shared/property-rows"
 import { DatePicker } from "@/components/ui/date-picker"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { getEventErrorMessage, setEventSchedule, type SiteEvent } from "@/lib/api/events/events"
 import { eventHasStarted, formatEventClock, formatEventShortDay } from "@/lib/events/event-time"
@@ -11,11 +12,10 @@ import { peopleOnTheList } from "@/lib/events/people-on-the-list"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { PICK_A_DAY_TO_COME, SCHEDULE_STATUS_LABELS, SCHEDULE_STATUSES, type ScheduleStatus } from "@/lib/events/schedule-status"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useLastValue } from "@/lib/hooks/use-last-value"
 
 /**
- * The Schedule row in the event's ⋮ (task events/27): Scheduled, Postponed or
- * Cancelled. Picking one asks first, in the shared confirm window, and says
+ * The Schedule line of an event (task events/27): Scheduled, Postponed or
+ * Cancelled. Picking one asks first, under the line, and says
  * who will be emailed. Only after the confirm does it save, through its own
  * door, so a change never rides along with the record's own save.
  *
@@ -46,9 +46,7 @@ export function EventScheduleRow({
   timeZone: string
   onChanged: (saved: SiteEvent) => void
 }) {
-  const [picked, setPicked] = React.useState<ScheduleStatus | null>(null)
-  // The words stay as they are while the window closes.
-  const asked = useLastValue(picked)
+  const [asked, setAsked] = React.useState<ScheduleStatus | null>(null)
   const [tried, setTried] = React.useState(false)
   const [day, setDay] = React.useState(event.startDate)
   const [time, setTime] = React.useState(event.startTime)
@@ -96,9 +94,11 @@ export function EventScheduleRow({
 
   return (
     <>
-      <PickMenuRow
+      <PropertyMenuRow
+        icon={<CalendarClockIcon />}
         label="Schedule"
         value={SCHEDULE_STATUS_LABELS[status]}
+        tone={status === "scheduled" ? "plain" : "missing"}
         options={SCHEDULE_STATUSES.map((each) => ({ value: each, label: SCHEDULE_STATUS_LABELS[each] }))}
         selected={status}
         onPick={(next) => {
@@ -106,13 +106,13 @@ export function EventScheduleRow({
           setDay(event.startDate)
           setTime(event.startTime)
           setTried(false)
-          setPicked(next as ScheduleStatus)
+          setAsked(next as ScheduleStatus)
         }}
       />
-      <ConfirmDialog
-        open={picked !== null}
+      <QuestionDropdown
+        open={asked !== null}
         onOpenChange={(open) => {
-          if (!open) setPicked(null)
+          if (!open) setAsked(null)
         }}
         title={words.title}
         description={words.description}
@@ -123,24 +123,24 @@ export function EventScheduleRow({
         loading={busy}
         onConfirm={() =>
           void run(async () => {
-            if (!picked) return
-            if (problem || (picked === "scheduled" && (!start.startDate || !start.startTime))) {
+            if (!asked) return
+            if (problem || (asked === "scheduled" && (!start.startDate || !start.startTime))) {
               setTried(true)
               document.getElementById(day && !time ? "event-schedule-time" : "event-schedule-day")?.focus()
               return
             }
             const saved = await setEventSchedule({
               id: event.id,
-              status: picked,
-              ...(picked === "scheduled" && !repeats ? { when: { startDate: day, startTime: time } } : {}),
+              status: asked,
+              ...(asked === "scheduled" && !repeats ? { when: { startDate: day, startTime: time } } : {}),
             })
-            setPicked(null)
+            setAsked(null)
             onChanged(saved)
           })
         }
       >
         {asked === "scheduled" && !repeats ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             <div className="grid content-start gap-2">
               <FieldLabel htmlFor="event-schedule-day">Day</FieldLabel>
               <DatePicker
@@ -168,11 +168,11 @@ export function EventScheduleRow({
           </div>
         ) : asked === "scheduled" && problem ? (
           <p role="alert" className="text-sm text-destructive">
-            {formatEventShortDay(event.startDate)}, {formatEventClock(event.startTime)} has passed. Change Start day under When and
-            where first, then put it back on.
+            {formatEventShortDay(event.startDate)}, {formatEventClock(event.startTime)} has passed. Change Start day in Details
+            first, then put it back on.
           </p>
         ) : null}
-      </ConfirmDialog>
+      </QuestionDropdown>
     </>
   )
 }

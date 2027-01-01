@@ -50,7 +50,7 @@ export default function BookingsWidget({ days }: AdminAdditionProps) {
 }
 ```
 
-- **`days`** is the Date range picked in the Admin ⋮'s General tab: 1, 7,
+- **`days`** is the Date range picked in the Admin ⋮'s Settings tab: 1, 7,
   30, 90 or 365.
 - **It reads its own data** through a server function the app declares in
   `src/lib/api/`, never in `src/app/`, because the guard test only walks

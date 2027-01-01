@@ -6,15 +6,15 @@ import {
   createTrackerKind,
   deleteTrackerKinds,
   listTrackerKinds,
-  reorderTrackerKinds,
-  trackerKindDeleteImpact,
   updateTrackerKind,
 } from "@/server/city-tracker/kinds"
+import { cityTrackerKinds } from "@/server/city-tracker/schema"
 import { findTrackerPlace, updateTrackerPlace } from "@/server/city-tracker/places"
 import { readTrackerSettings, saveTrackerSettings } from "@/server/city-tracker/settings"
 import { addPlace, AT, closeTrackerWorld, trackerWorld, type TrackerWorld } from "@/server/city-tracker/test-tracker"
 import { createCustomSection, listCustomSections, updateCustomSection } from "@/server/directory/custom-sections"
 import { currentAddressFor } from "@/server/directory/old-addresses"
+import { saveSiteOrder } from "@/server/directory/site-order"
 import { copyDirectoryWorkspace } from "@/server/directory/workspace-copy"
 import { insertWorkspace } from "@/server/test-support"
 
@@ -31,22 +31,21 @@ describe("kinds", () => {
     await createTrackerKind(world.alpha, { name: "Condo", icon: "building", color: "amber" }, world.database)
     const condo = (await listTrackerKinds(world.alpha, world.database)).at(-1)
     expect(condo).toMatchObject({ name: "Condo", pluralName: "Condos", slug: "condos", icon: "building", cardStyle: "photo", placeCount: 0 })
-    await expect(createTrackerKind(world.alpha, { name: "condo", icon: "house", color: "blue" }, world.database)).rejects.toThrow("already has a kind")
+    await expect(createTrackerKind(world.alpha, { name: "condo", icon: "house", color: "blue" }, world.database)).rejects.toThrow("already has a type")
   })
 
   it("forwards a changed address, and keeps to its own site", async () => {
     await updateTrackerKind(world.alpha, world.restaurant, { slug: "places-to-eat" }, world.database)
     expect(await currentAddressFor(world.alpha, "tracker-kind", "restaurants", world.database)).toBe("places-to-eat")
     await expect(updateTrackerKind(world.beta, world.restaurant, { name: "Mine" }, world.database)).rejects.toThrow("no longer exists")
-    await reorderTrackerKinds(world.alpha, [world.shop, world.betaRestaurant, world.restaurant], world.database)
+    await saveSiteOrder(cityTrackerKinds, world.alpha, [world.shop, world.betaRestaurant, world.restaurant], world.database)
     expect(await names()).toEqual(["Shop", "Restaurant"])
   })
 
   it("counts its places before it goes, and leaves them up with no kind", async () => {
     const { id } = await addPlace(world, "Bar Nori")
     await addPlace(world, "Draft Bar", { published: false })
-    expect(await trackerKindDeleteImpact(world.alpha, [world.restaurant], world.database)).toBe(2)
-    expect(await trackerKindDeleteImpact(world.beta, [world.restaurant], world.database)).toBe(0)
+    expect((await listTrackerKinds(world.alpha, world.database)).find((kind) => kind.id === world.restaurant)?.placeCount).toBe(2)
     await deleteTrackerKinds(world.alpha, [world.restaurant], world.database)
     expect(await findTrackerPlace(world.alpha, id, world.database, AT)).toMatchObject({ state: "published", kind: null })
   })

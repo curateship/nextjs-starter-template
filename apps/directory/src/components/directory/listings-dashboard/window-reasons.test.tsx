@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/api/directory/listings", () => ({ ...api, getListingErrorMessage: String }))
 vi.mock("@/lib/api/events/events", () => ({ ...api, getEventErrorMessage: String }))
 vi.mock("@/lib/api/directory/featured", () => ({ ...api, getFeaturedErrorMessage: String }))
+vi.mock("@/lib/api/directory/categories", () => ({ loadCategories: async () => [] }))
 vi.mock("@/lib/api/real-estate/real-estate", () => ({ loadRealEstateNeighbourhoods: async () => [] }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: api.said, dismissErrorToast: vi.fn() }))
 vi.mock("@tanstack/react-router", async (original) => ({
@@ -25,7 +26,7 @@ vi.mock("@tanstack/react-router", async (original) => ({
 
 import type * as React from "react"
 
-import { FeaturedPlanDialog } from "@/components/directory/listings-dashboard/featured-plans"
+import { FeaturedPlanView } from "@/components/directory/listings-dashboard/featured-plans"
 import { NewListingDropdown } from "@/components/directory/listings-dashboard/new-listing-dropdown"
 import { NewEventDropdown } from "@/components/events/events-dashboard/new-event-dropdown"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -102,21 +103,24 @@ describe("a New … window", () => {
   })
 })
 
-describe("the featured plan window", () => {
+describe("a featured plan in the ⋮", () => {
   const plan = {
     id: "p1", kind: "listing", name: "Top spot", description: "", priceCents: 4900, currency: "cad", durationDays: 30,
     categoryId: null, categoryName: null, categorySpots: null, priority: 0, active: true, renewsMonthly: false,
-  } as unknown as Extract<React.ComponentProps<typeof FeaturedPlanDialog>["shown"], { taken: number }>["plan"]
-  const open = (shown: React.ComponentProps<typeof FeaturedPlanDialog>["shown"]) =>
-    draw(<FeaturedPlanDialog shown={shown} categories={[]} onClose={vi.fn()} onSaved={vi.fn()} />)
+  } as unknown as React.ComponentProps<typeof FeaturedPlanView>["plan"]
+  const open = (shown: { taken: number; sold: boolean }) =>
+    draw(<FeaturedPlanView kinds={["listing", "deal"]} plan={plan} {...shown} onLeave={vi.fn()} onSaved={vi.fn()} />)
 
   it("says what each box takes, and goes to the first wrong one", async () => {
-    await open({ plan, taken: 0, sold: false })
+    await open({ taken: 0, sold: false })
     await type("featured-plan-price", "49.999")
     await type("featured-plan-currency", "dollars")
     await type("featured-plan-days", "0")
     await type("featured-plan-priority", "1.5")
+    await click("What it sells")
+    expect(box("featured-plan-priority")).toBeNull()
     await click("Save changes")
+    await act(() => new Promise(requestAnimationFrame))
     expect(["name", "priority", "price", "currency", "days"].map((each) => problem(`featured-plan-${each}`))).toEqual([
       null,
       "Type a whole number from -10,000 to 10,000.",
@@ -132,13 +136,17 @@ describe("the featured plan window", () => {
     expect(api.saveFeaturedPlanAction).toHaveBeenCalledWith(expect.objectContaining({ priceCents: 4999, durationDays: 3650, priority: -10_000 }))
   })
 
-  it("leaves Delete off a plan somebody bought, and names one it can delete", async () => {
-    await open({ plan, taken: 1, sold: true })
-    expect(button("Delete")).toBeUndefined()
+  it("can't delete a plan somebody bought and says why, and names one it can delete", async () => {
+    await open({ taken: 1, sold: true })
+    expect(button("Delete")?.disabled).toBe(true)
+    await act(async () => {
+      button("Delete")!.closest("span[tabindex]")!.dispatchEvent(new MouseEvent("pointermove", { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
     expect(document.body.textContent).toContain("take it off sale instead of deleting it")
     await act(async () => root.unmount())
     root = createRoot(document.body.appendChild(document.createElement("div")))
-    await open({ plan, taken: 0, sold: false })
+    await open({ taken: 0, sold: false })
     await click("Delete")
     expect(document.body.textContent).toContain("Delete Top spot?")
     await click("Delete plan")

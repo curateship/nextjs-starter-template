@@ -15,6 +15,7 @@ import {
   findFestivalForEdit,
   listFestivals,
   searchEventsForFestival,
+  setFestivalsStatus,
   takeEventOutOfFestival,
   updateFestival,
 } from "@/server/events/festivals"
@@ -112,6 +113,19 @@ describe("a festival", () => {
       "Another festival already uses the address taste."
     )
     await expect(createFestival(alpha, { title: "   " }, db)).rejects.toThrow("needs a title")
+  })
+
+  it("publishes many at once, and names the one with nothing to show", async () => {
+    const ready = await createFestival(alpha, { title: "Ready" }, db)
+    await addEventsToFestival(alpha, ready.id, [await event(alpha, "Opening")], {}, db)
+    const empty = await createFestival(alpha, { title: "Empty" }, db)
+    const theirs = await createFestival(beta, { title: "Theirs" }, db)
+    const answer = await setFestivalsStatus(alpha, [ready.id, empty.id, theirs.id], "published", db)
+    expect(answer.done).toEqual([ready.id])
+    expect(answer.kept.map((each) => each.id).sort()).toEqual([empty.id, theirs.id].sort())
+    expect(answer.kept.find((each) => each.id === empty.id)!.reason).toContain("no event")
+    expect((await findFestivalForEdit(beta, theirs.id, db))!.festival.status).toBe("draft")
+    expect(await setFestivalsStatus(alpha, [ready.id], "published", db)).toMatchObject({ done: [], same: [ready.id], kept: [] })
   })
 
   it("can be published only with an event a visitor would see, and then keeps its date", async () => {

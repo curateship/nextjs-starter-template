@@ -45,7 +45,9 @@ All of them are in `src/components/shared/`.
   Widths are kept
   in the browser under a key listed in `panelLayoutKey`
   (`src/lib/layout/panel-layout.ts`). Under 1280px one panel shows at a time
-  under a row of pills, and all three stay mounted. Crossing 1280px draws the
+  under a row of pills, and all three stay mounted. From 1000 to 1280px, a tablet on
+  its side, the list and a 320px right panel show together, and the left one is behind
+  the other pill (31 Dec 2026). Crossing 1280px draws the
   panels again from the start, so `useWideScreen`
   (`src/lib/layout/wide-screen.ts`) holds its answer while anything is full
   screen: a video in a narrow window made the page as wide as the screen, was
@@ -109,7 +111,7 @@ All of them are in `src/components/shared/`.
   first in the left header and last in the right one, after the icon that folds
   every section (`RecordCollapseAllButton`, `collapse-all.tsx`). It shuts the panel the
   way a double-click on blank space does. It draws nothing under 1280px,
-  where one panel shows at a time.
+  where no panel can be hidden.
 - **`SideTogglesProvider`, in `three-panels.tsx`.** For an app whose screen
   keeps a three-panel frame of its own, such as Project's
   (`apps/project/src/components/project/three-panels.tsx`, which has a
@@ -302,6 +304,8 @@ All of them are in `src/components/shared/`.
   saved view"). "No view" at the top of the menu forgets the pick and
   calls the screen's `onClose`, which takes the view's filters away. A view
   deleted since is simply not picked.
+
+What goes inside the panels, piece by piece, is in `three-panel-pieces.md`.
 
 ## Which screens use them
 

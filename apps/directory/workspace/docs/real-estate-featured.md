@@ -41,8 +41,8 @@ selling a set number of spots.
 
 ## A plan an agent pays for
 
-- **Plans are made where every featured plan is made:** the ⋮ of the
-  Listings left page, under General, in Featured plans. A new plan is For
+- **Plans are made where every featured plan is made:** Plans in the ⋮
+  of the left panel, on Real estate and on Listings. A new plan is For
   Properties.
 - **A property plan has days.** It never renews by the month.
 - **Who can buy:** an agent, for a property they posted from My listings,
@@ -86,10 +86,10 @@ selling a set number of spots.
 - **A property moved to another neighbourhood stops leading.** Its spot shows
   as ended, with the reason.
 
-## The Featured properties row
+## Featured properties
 
-Admin → Real estate → Featured properties. Its pill counts the spots running
-now.
+Admin → Real estate, in the ⋮ after the Properties tabs. Its number counts the spots
+running now.
 
 - **Columns:** Property, Plan and Ends. An admin's spot reads "Free, from an
   admin".
@@ -97,7 +97,7 @@ now.
 - **Running means a visitor sees it.** The row uses the same rule the public
   page does, so a spot whose agent lost the listing is not called running.
 - **The spot on the right** shows the property, the plan, what was paid, when
-  it ends and where it shows. A click on the property opens it.
+  it ends and where it shows. Its Property line opens the property.
 - **An ended spot says when and why:** "An admin ended it", "Its days ran
   out", "Its property ended", "Its agent no longer looks after the listing",
   or "The property is no longer in Leslieville".
@@ -108,10 +108,9 @@ now.
 
 ## The other places a property's spot shows
 
-- **Admin → Listings → Placements** lists a property's paid spot beside
+- **Admin → Listings → Featured listings** lists a property's paid spot beside
   listings', events' and deals', marked Property. "Open the property" in its
-  menu opens the spot in the Featured properties row. Revoke there ends it
-  the same way.
+  menu opens the property. End the spot there does the same.
 - **My listings** marks the agent's property "Featured now".
 
 ## Deleting

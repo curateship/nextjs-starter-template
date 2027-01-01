@@ -17,9 +17,10 @@ vi.mock("@/lib/api/events/festivals", () => ({ ...api, getFestivalErrorMessage: 
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast, dismissErrorToast: vi.fn() }))
 vi.mock("@tanstack/react-router", async (original) => ({ ...(await original<object>()), useNavigate: () => navigate }))
 vi.mock("@/components/shared/image-upload", () => ({ ImageUpload: () => null }))
-vi.mock("@/components/shared/record-preview-link", () => ({ RecordPreviewLink: () => null }))
 
 import { FestivalRecord } from "@/components/events/events-dashboard/festival-record"
+import { publishAction } from "@/components/shared/three-panel/record-actions"
+import { recordWorkForTests } from "@/components/shared/three-panel/record-work-for-tests"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 /** The open festival: it saves itself, asks before moving an event, and never publishes with nothing to show (task events/38, Parts 1 and 2). */
@@ -84,7 +85,15 @@ async function open(data: ReturnType<typeof record>) {
   await act(async () =>
     root.render(
       <TooltipProvider>
-        <FestivalRecord festivalId="f1" title="Harbour Lights" read={async () => data as never} actions={[]} busy={false} onSaved={onSaved} />
+        <FestivalRecord
+          festivalId="f1"
+          title="Harbour Lights"
+          read={async () => data as never}
+          work={recordWorkForTests()}
+          actionsOf={({ status }) => [publishAction(status === "published", vi.fn())]}
+          onSaved={onSaved}
+          onGone={vi.fn()}
+        />
       </TooltipProvider>
     )
   )
@@ -93,6 +102,8 @@ async function open(data: ReturnType<typeof record>) {
 const text = () => document.body.textContent ?? ""
 const button = (name: string) =>
   [...document.querySelectorAll("button")]
+    // The footer keeps hidden copies of its buttons, to measure them.
+    .filter((each) => !each.closest("[inert]"))
     .filter((each) => each.getAttribute("aria-label") === name || each.textContent?.trim().startsWith(name))
     .at(-1)!
 async function click(target: HTMLElement) {
@@ -225,6 +236,6 @@ describe("Publish", () => {
     await click(button("Publish"))
     await wait()
     expect(api.saveFestival).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Harbour Lights", status: "draft" }))
-    expect(button("Publish").textContent).toBe("Publish")
+    expect(button("Publish").getAttribute("aria-label")).toBe("Publish")
   })
 })

@@ -1,35 +1,35 @@
 import * as React from "react"
-import { AlignLeftIcon, FileTextIcon, ImageIcon, LibraryIcon, TypeIcon } from "lucide-react"
 import { useNavigate } from "@tanstack/react-router"
+import { AlignLeftIcon, CircleDotIcon, FileTextIcon, LibraryIcon } from "lucide-react"
 
-import type { RowMenuItem } from "@/components/crm/crm-row"
-import { RecordFrame } from "@/components/crm/record-frame"
-import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
-import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
-import {
-  AutoSaveWords,
-  PickGroup,
-  RecordMenu,
-  useAutoSave,
-  useOpenInMenu,
-} from "@/components/directory/listings-dashboard/section-parts"
-import { PropertyBoxRow, PropertyRows, PropertyText } from "@/components/directory/property-rows"
+import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
+import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
+import { ADDRESS_WHY, PageAddressRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import { SeriesPosts } from "@/components/posts/posts-dashboard/series-posts"
-import { CharacterCount } from "@/components/shared/character-count"
-import { ImageUpload } from "@/components/shared/image-upload"
 import { PanelCard } from "@/components/shared/panel-card"
-import { RecordPreviewLink } from "@/components/shared/record-preview-link"
-import { ErrorRow } from "@/components/ui/error-row"
-import { FieldLabel } from "@/components/ui/field-label"
-import { Input } from "@/components/ui/input"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { Textarea } from "@/components/ui/textarea"
+import { PropertyFact, PropertyRows, PropertySaveRow } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
 import { getPostErrorMessage } from "@/lib/api/posts/posts"
 import { loadSeriesForEdit, saveSeries } from "@/lib/api/posts/setup"
 import { plural } from "@/lib/format/plural"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
 import { MAX_SERIES_INTRO, MAX_SERIES_TITLE } from "@/lib/posts/post-limits"
-import type { SeriesForEdit } from "@/lib/posts/post-series"
+import type { PostSeriesRow, SeriesForEdit } from "@/lib/posts/post-series"
+
+/** What the actions need to know of a series. */
+export type ActionSeries = Pick<PostSeriesRow, "id" | "title" | "slug" | "posts" | "published">
+
+type SeriesRecordProps = {
+  work: RecordWork
+  /** What can be done to any series, the same from its row. */
+  actionsOf: (series: ActionSeries) => RecordAction[]
+  onSaved: () => Promise<unknown>
+}
 
 /**
  * One series on the right of the Posts dashboard (task posts/01, Part 6): its
@@ -41,66 +41,55 @@ export function SeriesRecord({
   seriesId,
   title,
   read: readSeries,
-  actions,
-  busy,
-  onSaved,
-}: {
+  onGone,
+  ...rest
+}: SeriesRecordProps & {
   seriesId: string
   title: string
   read: (id: string) => Promise<SeriesForEdit | null>
-  actions: RowMenuItem[]
-  busy: boolean
-  onSaved: () => Promise<unknown>
+  onGone: () => void
 }) {
+  const { version } = rest.work
   // Wrapped, so a series that is gone (an answer of null) is told apart from one still being read.
-  const read = useLoad(() => readSeries(seriesId).then((record) => ({ record })), getPostErrorMessage, { keys: [seriesId] })
+  const read = useLoad(() => readSeries(seriesId).then((record) => ({ record, version })), getPostErrorMessage, {
+    keys: [seriesId, version],
+  })
   const record = read.data?.record
   if (!record) {
     return (
-      <RecordFrame
-        avatar={<LibraryIcon aria-hidden />}
+      <OpeningRecord
+        icon={<LibraryIcon aria-hidden />}
         title={title}
-        hideLabel="Hide the series"
-        body={
-          read.error ? (
-            <ErrorRow message={read.error} onRetry={read.retry} />
-          ) : read.data ? (
-            <DetailNote>That series no longer exists.</DetailNote>
-          ) : (
-            <LoadingRow label="Opening the series…" />
-          )
-        }
+        noun="series"
+        error={read.error}
+        onRetry={read.retry}
+        gone={Boolean(read.data)}
+        onGone={onGone}
       />
     )
   }
-  return <SeriesForm key={seriesId} record={record} actions={actions} busy={busy} onSaved={onSaved} />
+  return <SeriesForm key={`${seriesId}-${read.data!.version}`} record={record} {...rest} />
 }
 
-function SeriesForm({
-  record,
-  actions,
-  busy,
-  onSaved,
-}: {
-  record: SeriesForEdit
-  actions: RowMenuItem[]
-  busy: boolean
-  onSaved: () => Promise<unknown>
-}) {
+function SeriesForm({ record, work, actionsOf, onSaved }: SeriesRecordProps & { record: SeriesForEdit }) {
   const { series } = record
   const navigate = useNavigate()
   const [title, setTitle] = React.useState(series.title)
   const [intro, setIntro] = React.useState(series.intro)
   const [coverImage, setCoverImage] = React.useState(series.coverImage)
   const [posts, setPosts] = React.useState(record.posts)
-  const [titleOpen, setTitleOpen] = React.useState(false)
+  const [openRow, setOpenRow] = React.useState<"title" | "page-address" | null>(null)
+  const rowState = (row: NonNullable<typeof openRow>) => ({
+    open: openRow === row,
+    onOpenChange: (open: boolean) => setOpenRow(open ? row : null),
+  })
   const ready = title.trim().length > 0
   const published = posts.filter((post) => post.stage === "published").length
 
-  const auto = useAutoSave({
+  const auto = useFormAutoSave({
     value: { title, intro, coverImage },
     ready,
-    message: getPostErrorMessage,
+    describeError: getPostErrorMessage,
     save: async (next) => {
       await saveSeries({ id: series.id, ...next })
       void onSaved()
@@ -116,96 +105,77 @@ function SeriesForm({
     },
     message: getPostErrorMessage,
   })
-  const { menu, openBox } = useOpenInMenu()
+  useOpenForm(work.openForm, series.id, auto.flush)
+  const name = title.trim() || "Untitled series"
 
   return (
     <RecordFrame
       avatar={coverImage ? <img src={coverImage} alt="" className="size-6 rounded-md object-cover" /> : <LibraryIcon aria-hidden />}
-      title={title.trim() || "Untitled series"}
-      line={`${posts.length} ${plural(posts.length, "post", "posts")} · /posts/series/${address.address}`}
+      title={name}
+      line={`${published ? "Published" : "No page yet"} · ${posts.length} ${plural(posts.length, "post", "posts")}`}
+      onRename={async (next) => setTitle(next.slice(0, MAX_SERIES_TITLE))}
       hideLabel="Hide the series"
-      actions={
-        <>
-          <RecordPreviewLink word="series" path={published ? `/posts/series/${address.address}` : null} published />
-          <RecordMenu
-            label="Series menu"
-            menu={menu}
-            groups={
-              <PickGroup title="Series">
-                <AddressPartRow
-                  part={address}
-                  title={title}
-                  hint="The part after /posts/series/ in the series' address. Old links forward to the new one."
-                />
-              </PickGroup>
-            }
-            actions={actions.map((action) => ({ ...action, disabled: busy }))}
-          />
-        </>
-      }
-      bodyClassName="gap-3 pt-2"
+      status={{ label: published ? "Published" : "No page yet", dot: STATUS_DOT[published ? "live" : "quiet"] }}
       body={
         <>
-          <PropertyRows>
-            <PropertyBoxRow
-              icon={<TypeIcon />}
-              label="Title"
-              value={title.trim() ? <PropertyText>{title.trim()}</PropertyText> : "Missing"}
-              tone={ready ? "plain" : "wrong"}
-              open={titleOpen}
-              onOpenChange={setTitleOpen}
-            >
-              <div className="grid gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor="series-title">Title</FieldLabel>
-                  <CharacterCount value={title} max={MAX_SERIES_TITLE} />
-                </div>
-                <Input
-                  id="series-title"
-                  value={title}
-                  maxLength={MAX_SERIES_TITLE}
-                  aria-invalid={!ready}
-                  onChange={(event) => setTitle(event.target.value)}
-                />
-              </div>
-            </PropertyBoxRow>
-            <PropertyBoxRow
-              icon={<AlignLeftIcon />}
-              label="Introduction"
-              value={intro.trim() ? <PropertyText>{intro.trim()}</PropertyText> : "None"}
-              tone={intro.trim() ? "plain" : "empty"}
-            >
-              <div className="grid gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor="series-intro" hint="Shown under the title on the series' page. An empty line starts a new paragraph.">
-                    Introduction
-                  </FieldLabel>
-                  <CharacterCount value={intro} max={MAX_SERIES_INTRO} />
-                </div>
-                <Textarea
-                  id="series-intro"
-                  className="min-h-28"
-                  maxLength={MAX_SERIES_INTRO}
-                  value={intro}
-                  onChange={(event) => setIntro(event.target.value)}
-                />
-              </div>
-            </PropertyBoxRow>
-            <PropertyBoxRow
-              icon={<ImageIcon />}
-              label="Cover image"
-              value={coverImage ? <img src={coverImage} alt="" className="size-6 rounded-md object-cover" /> : "None"}
-              tone={coverImage ? "plain" : "empty"}
-            >
-              <ImageUpload
-                label="Cover image"
-                hint="Shown at the top of the series' page, and when it is shared."
-                value={coverImage}
-                className="max-w-48"
-                onChange={(url) => setCoverImage(url)}
+          <RecordDetails storageId="series-details">
+            <PropertyRows>
+              <PropertyTextRow
+                {...rowState("title")}
+                icon={<LibraryIcon />}
+                label="Name"
+                value={title}
+                shown={ready ? undefined : "Missing"}
+                tone={ready ? "plain" : "wrong"}
+                maxLength={MAX_SERIES_TITLE}
+                counted
+                onType={setTitle}
               />
-            </PropertyBoxRow>
-          </PropertyRows>
+              <PropertyFact
+                icon={<CircleDotIcon />}
+                label="Status"
+                value={published ? "Published" : "No page yet"}
+                tone={published ? "plain" : "empty"}
+                tip="It has a page while at least one of its posts is published."
+              />
+              <PropertyTextRow
+                icon={<AlignLeftIcon />}
+                label="Introduction"
+                value={intro}
+                tip="Shown under the title on the series' page. An empty line starts a new paragraph."
+                multiline
+                maxLength={MAX_SERIES_INTRO}
+                counted
+                onType={setIntro}
+              />
+              <PageAddressRow
+                {...rowState("page-address")}
+                part={address}
+                title={title}
+                hint="The part after /posts/series/ in the series' address. Old links forward to the new one."
+              />
+              <PropertySaveRow
+                state={address.saving ? "saving" : auto.state}
+                stopped={
+                  !ready
+                    ? { words: "Give it a title to save", fix: () => setOpenRow("title") }
+                    : address.problem
+                      ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
+                      : null
+                }
+              />
+              <ListingPhotosRow
+                name="Cover photo"
+                main="cover photo"
+                tip="Shown at the top of the series' page, and when it is shared."
+                featuredImage={coverImage}
+                gallery={[]}
+                max={0}
+                onFeaturedImage={setCoverImage}
+                onGallery={() => undefined}
+              />
+            </PropertyRows>
+          </RecordDetails>
           <PanelCard
             storageId="series-posts"
             icon={<FileTextIcon />}
@@ -231,18 +201,13 @@ function SeriesForm({
           </PanelCard>
         </>
       }
-      state={
-        <>
-          <AutoSaveWords
-            state={address.saving ? "saving" : auto.state}
-            ready={ready && !address.problem}
-            why={ready ? ADDRESS_WHY : "Give it a title to save"}
-            onFix={() => (ready ? openBox({ row: `${address.id}-row`, box: address.id }) : setTitleOpen(true))}
-          />
-          <span className="text-muted-foreground">
-            {published ? "Readers can see it" : "No page until a post is published"}
-          </span>
-        </>
+      footer={
+        <RecordFooter
+          kind="series"
+          defaults={["page", "copy"]}
+          label="More for this series"
+          actions={actionsOf({ id: series.id, title: name, slug: address.address, posts: posts.length, published })}
+        />
       }
     />
   )

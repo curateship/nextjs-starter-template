@@ -1,4 +1,8 @@
-/** The Views tab of a post's ⋮ (task posts/01, Part 35). */
+/** The records with a page of their own, whose Views card draws how often it was opened. */
+export const VIEWED_RECORDS = ["listing", "event", "job", "property", "person", "place", "post"] as const
+export type ViewedRecord = (typeof VIEWED_RECORDS)[number]
+
+/** The spans a Views card can draw. */
 export const POST_VIEW_SPANS = [7, 30, 365] as const
 export type PostViewSpan = (typeof POST_VIEW_SPANS)[number]
 export const POST_VIEW_SPAN_LABELS: Record<PostViewSpan, string> = { 7: "7 days", 30: "30 days", 365: "Year" }
@@ -9,7 +13,6 @@ export type PostViews = {
   daily: { day: string; views: number }[]
   total: number
   previousTotal: number
-  busiestDay: { day: string; views: number } | null
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

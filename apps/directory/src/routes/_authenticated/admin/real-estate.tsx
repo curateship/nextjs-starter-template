@@ -3,14 +3,16 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { RealEstateDashboard } from "@/components/real-estate/real-estate-dashboard/real-estate-dashboard"
 import { loadRealEstateSection } from "@/components/real-estate/real-estate-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { titleHere } from "@/lib/api/directory/page-title"
-import { getRealEstateDashboardErrorMessage } from "@/lib/api/real-estate/real-estate-dashboard"
+import { dashboardTitle } from "@/lib/api/directory/page-title"
+import { getDashboardErrorMessage } from "@/lib/api/directory/dashboard-pages"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 import {
   readRealEstateDashboardSearch,
+  REAL_ESTATE_PLACE_KEY,
+  REAL_ESTATE_SECTION_LABELS,
+  realEstateSectionOf,
   withoutUnknownRealEstateSection,
 } from "@/lib/real-estate/real-estate-dashboard-search"
-import { REAL_ESTATE_PLACE_KEY } from "@/lib/real-estate/real-estate-panel-keys"
 
 /**
  * The Real estate dashboard (task real-estate/01, Part 1). `?open=<id>` opens
@@ -34,9 +36,9 @@ export const Route = createFileRoute("/_authenticated/admin/real-estate")({
   // reads the list underneath again.
   loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
   loader: ({ deps }) => loadRealEstateSection(deps),
-  head: async ({ matches }) => ({ meta: [await titleHere("Real estate", matches)] }),
+  head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Real estate", REAL_ESTATE_SECTION_LABELS[realEstateSectionOf(match.search)], matches)] }),
   component: AdminRealEstateRoute,
-  errorComponent: routeErrorComponent(getRealEstateDashboardErrorMessage),
+  errorComponent: routeErrorComponent(getDashboardErrorMessage),
 })
 
 function AdminRealEstateRoute() {

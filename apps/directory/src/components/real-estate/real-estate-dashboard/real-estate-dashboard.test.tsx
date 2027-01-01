@@ -40,10 +40,8 @@ vi.mock("@/lib/api/real-estate/real-estate", () => ({
 }))
 vi.mock("@/lib/api/real-estate/people", () => people)
 vi.mock("@/lib/api/real-estate/featured", () => ({ setPropertyFeatured: vi.fn() }))
-vi.mock("@/lib/api/real-estate/real-estate-dashboard", () => ({
-  ...overview,
-  getRealEstateDashboardErrorMessage: () => "It could not be read.",
-}))
+vi.mock("@/lib/api/real-estate/real-estate-dashboard", () => ({ ...overview }))
+vi.mock("@/lib/api/directory/dashboard-pages", () => ({ getDashboardErrorMessage: () => "It could not be read." }))
 vi.mock("@/components/real-estate/real-estate-dashboard/new-real-estate-dropdown", () => ({ NewRealEstateDropdown: () => null }))
 vi.mock("@/components/directory/listing-photos-row", () => ({ ListingPhotosRow: () => null }))
 vi.mock("@/components/directory/listing-custom-cards", () => ({ ListingCustomCards: () => null }))
@@ -67,6 +65,7 @@ vi.mock("@tanstack/react-router", async (original) => ({
       {children}
     </a>
   ),
+  createLink: (Cell: React.ElementType) => ({ to, search: _search, ...props }: { to: string; search: unknown }) => <Cell href={to} {...props} />,
   useNavigate: () => went.to,
   useRouter: () => ({ clearCache: vi.fn(), invalidate: vi.fn() }),
 }))
@@ -75,14 +74,12 @@ import type * as React from "react"
 
 import type { CrmSectionPanels } from "@/components/crm/crm-frame"
 import { RealEstateOverview } from "@/components/real-estate/real-estate-dashboard/real-estate-overview"
-import {
-  RealEstateRecord,
-  type RealEstateRecordActions,
-} from "@/components/real-estate/real-estate-dashboard/real-estate-record"
+import { RealEstateRecord } from "@/components/real-estate/real-estate-dashboard/real-estate-record"
 import { RealEstateListSection } from "@/components/real-estate/real-estate-dashboard/sections/real-estate-list-section"
 import { RentalApplicationsSection } from "@/components/real-estate/real-estate-dashboard/sections/rental-applications-section"
+import { recordWorkForTests } from "@/components/shared/three-panel/record-work-for-tests"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import type { SiteRealEstate } from "@/lib/api/real-estate/real-estate"
+import type { ReportedProperty, SiteRealEstate } from "@/lib/api/real-estate/real-estate"
 
 /**
  * The admin's Real estate dashboard (task polish/18, Parts 3, 6, 9, 10, 15,
@@ -99,6 +96,8 @@ beforeEach(() => {
   }
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   Element.prototype.scrollIntoView = () => {}
+  Element.prototype.scrollTo = () => {}
+  window.matchMedia ??= () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }) as never
   Element.prototype.hasPointerCapture = () => false
   for (const group of [said, went, doors, people, overview]) for (const each of Object.values(group)) each.mockReset()
   const host = document.createElement("div")
@@ -112,7 +111,6 @@ afterEach(async () => {
 
 const draw = (node: React.ReactNode) => act(async () => root.render(<TooltipProvider>{node}</TooltipProvider>))
 const text = () => document.body.textContent ?? ""
-const title = () => document.querySelector('[data-slot="dialog-title"]')?.textContent
 const named = (label: string) =>
   [...document.querySelectorAll<HTMLElement>("button, [role=menuitem], [role=checkbox]")].find(
     (each) => (each.getAttribute("aria-label") ?? each.textContent?.trim()) === label
@@ -208,63 +206,73 @@ const record = (changes: Record<string, unknown> = {}, of: Partial<SiteRealEstat
   ...changes,
 })
 
-const actions = () =>
-  ({
-    busy: false,
-    duplicate: vi.fn(),
-    remove: vi.fn(),
-    moved: vi.fn().mockResolvedValue(undefined),
-    reread: vi.fn().mockResolvedValue(undefined),
-    followed: vi.fn(),
-  }) satisfies RealEstateRecordActions
 const openRecord = async (found: ReturnType<typeof record>) => {
-  doors.loadRealEstate.mockResolvedValue(found)
-  const tools = actions()
-  await draw(<RealEstateRecord propertyId="p1" title="Quay Lofts" kinds={[]} actions={tools} onSaved={vi.fn()} />)
-  return tools
+  const onAnswered = vi.fn().mockResolvedValue(undefined)
+  await draw(
+    <RealEstateRecord
+      propertyId="p1"
+      title="Quay Lofts"
+      read={async () => found as never}
+      kinds={[]}
+      work={recordWorkForTests()}
+      actionsOf={() => []}
+      note={{ note: "", setNote: vi.fn() }}
+      onSaved={vi.fn()}
+      onAnswered={onAnswered}
+      onGone={vi.fn()}
+    />
+  )
+  return onAnswered
 }
 
 describe("the open property", () => {
   it("says who sent a waiting property, with their email to write to", async () => {
     await openRecord(record({}, { status: "waiting" }))
-    expect(text()).toContain("Posted byAna Reyesana@owner.test")
+    expect(text()).toContain("Posted byAna Reyes")
     expect(document.querySelector('a[href="mailto:ana@owner.test"]')).not.toBeNull()
   })
 
-  it("says who sent a change, above what it changes", async () => {
+  it("says who sent a change, and asks before rejecting it", async () => {
     await openRecord(record({ live: property() }, { status: "waiting", changesPropertyId: "live", priceCents: 95_000_000 }))
-    expect(text().indexOf("Ana Reyes")).toBeGreaterThan(-1)
-    expect(text().indexOf("Ana Reyes")).toBeLessThan(text().indexOf("$950,000"))
-    await click("Don't approve")
-    expect(title()).toBe("Don't approve the change to Quay Lofts?")
+    expect(text()).toContain("Ana Reyes")
+    expect(text()).toContain("$950,000")
+    await click("Reject")
+    expect(text()).toContain("Reject the change to Quay Lofts?")
+    expect(text()).toContain("emailed your note")
   })
 
-  it("opens the property a note names, on the tab its row is on", async () => {
-    const tools = await openRecord(
-      record({ same: { id: "twin", title: "Quay Lofts again", status: "unpaid" } }, { status: "waiting" })
-    )
-    const twin = [...document.querySelectorAll("a")].find((each) => each.textContent === "Quay Lofts again")!
-    expect(JSON.parse(twin.dataset.search!)).toEqual({ tab: "waiting", open: "twin" })
-    await act(async () => twin.click())
-    expect(tools.followed).toHaveBeenCalledWith("twin")
+  it("opens the property a notice names, on the tab its row is on", async () => {
+    await openRecord(record({ same: { id: "twin", title: "Quay Lofts again", status: "unpaid" } }, { status: "waiting" }))
+    await click("Status: Waiting, needs a look")
+    await click("Another property is at this address: Quay Lofts again, waiting for payment")
+    expect(went.to).toHaveBeenCalledWith({ to: "/admin/real-estate", search: { tab: "waiting", open: "twin" } })
   })
 
-  it("opens the change that waits, and says taking the property down drops it", async () => {
+  it("opens the change that waits", async () => {
     await openRecord(record({ waitingChangeId: "change" }))
-    const change = [...document.querySelectorAll("a")].find((each) => each.textContent === "A change to this property")!
-    expect(JSON.parse(change.dataset.search!)).toEqual({ tab: "waiting", open: "change" })
-    await click("Take it down")
-    expect(title()).toBe("Take Quay Lofts down?")
-    expect(text()).toContain("The change that is waiting is dropped.")
+    await click("Status: Active, needs a look")
+    await click("A change is waiting")
+    expect(went.to).toHaveBeenCalledWith({ to: "/admin/real-estate", search: { tab: "waiting", open: "change" } })
+  })
+
+  it("says in orange what an active property lacks, and nothing of a draft", async () => {
+    await openRecord(record())
+    await click("Status: Active, needs a look")
+    expect(text()).toContain("No photo, no description")
+    await act(async () => root.unmount())
+    root = createRoot(document.body.appendChild(document.createElement("div")))
+    await openRecord(record({}, { status: "draft" }))
+    expect(named("Status: Draft")).toBeDefined()
   })
 
   it("is amber when the answer was saved and only its email failed", async () => {
-    await openRecord(record({}, { status: "waiting" }))
+    const onAnswered = await openRecord(record({}, { status: "waiting" }))
     doors.answerRealEstate.mockResolvedValue({ propertyId: "p1", approved: true, change: false, unpaid: false, emailed: false })
     await click("Approve and publish")
     expect(said.warning).toHaveBeenCalledWith(
-      "That is saved, but the email to whoever sent it did not go. Tell them yourself."
+      "Saved, but the email didn't go. Tell them yourself."
     )
+    expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(said.error).not.toHaveBeenCalled()
   })
 
@@ -279,7 +287,7 @@ describe("the open property", () => {
 })
 
 describe("the Properties list", () => {
-  const list = (rows: SiteRealEstate[], search: Record<string, unknown> = {}) =>
+  const list = (rows: SiteRealEstate[], search: Record<string, unknown> = {}, reports: ReportedProperty[] = []) =>
     draw(
       <RealEstateListSection
         data={{
@@ -287,6 +295,7 @@ describe("the Properties list", () => {
           kinds: [],
           page: {
             properties: rows,
+            reports,
             counts: {},
             tabCounts: { active: 2, waiting: 1, ended: 0, draft: 0 },
             total: rows.length,
@@ -300,48 +309,61 @@ describe("the Properties list", () => {
       />
     )
 
-  it("says a property waits for payment, with the day it was approved and no amber", async () => {
+  it("stands a property that waits for payment under the ones that wait for you, with the day it was approved and no amber", async () => {
     const approved = new Date("2026-12-02T15:00:00Z")
     await list(
-      [property({ status: "unpaid", submittedAt: new Date("2026-11-20T15:00:00Z"), reviewedAt: approved }), property({ id: "p2", title: "Shaw", status: "waiting" })],
+      [property({ id: "p2", title: "Shaw", status: "waiting" }), property({ status: "unpaid", submittedAt: new Date("2026-11-20T15:00:00Z"), reviewedAt: approved })],
       { tab: "waiting" }
     )
-    const [unpaid, waiting] = [...document.querySelectorAll("tbody tr")]
-    expect(unpaid.textContent).toContain("Waiting for payment")
-    expect(unpaid.textContent).toContain("Approved Dec 2")
-    expect(unpaid.innerHTML).not.toContain("amber")
-    expect(waiting.textContent).toContain("New property")
+    const rows = [...document.querySelectorAll("tbody tr")].map((row) => row.textContent)
+    expect(rows[0]).toContain("Waiting for you")
+    expect(rows[1]).toContain("Shaw")
+    expect(rows[2]).toContain("Waiting for the owner")
+    expect(rows[3]).toContain("Approved Dec 2")
+    expect([...document.querySelectorAll("tbody tr")][3]!.innerHTML).not.toContain("amber")
   })
 
-  it("names the property a delete is about", async () => {
-    doors.loadRealEstateDeleteImpact.mockResolvedValue({ properties: 1, changes: 0 })
+  it("puts a report that cannot wait first, and opens it on Listings' Reports", async () => {
+    const report = { ...property({ id: "r1" }), report: { reason: "fake" as const, at: new Date() } }
+    await list([property({ id: "p2", title: "Shaw", status: "waiting" })], { tab: "waiting" }, [report])
+    const rows = [...document.querySelectorAll<HTMLElement>("tbody tr")]
+    expect(rows[0]!.textContent).toContain("Waiting for you")
+    expect(rows[1]!.textContent).toContain("Reported: Looks fake")
+    expect(rows[2]!.textContent).toContain("Shaw")
+    // It is answered there, so it can't be ticked or deleted here.
+    expect(rows[1]!.querySelector("[aria-label^='Delete']")).toBeNull()
+    await act(async () => rows[1]!.click())
+    expect(went.to).toHaveBeenCalledWith({ to: "/admin/listings", search: { section: "reports", open: "r1" } })
+  })
+
+  it("names the property a delete is about, and says what goes with it", async () => {
+    doors.loadRealEstateDeleteImpact.mockResolvedValue({ properties: 1, changes: 0, enquiries: 3, viewings: 1, applications: 2, paidSpots: 1 })
     await list([property()])
     await click("Delete Quay Lofts")
-    expect(title()).toBe("Delete Quay Lofts?")
+    expect(text()).toContain("Delete Quay Lofts?")
+    expect(text()).toContain(
+      "3 enquiries, 1 viewing booking and 2 rental applications go with it, the applicants' files included. The people who booked are not told. A featured spot somebody paid for ends too. This can't be undone."
+    )
   })
 
   it("names the property a change is to", async () => {
-    doors.loadRealEstateDeleteImpact.mockResolvedValue({ properties: 0, changes: 1 })
+    doors.loadRealEstateDeleteImpact.mockResolvedValue({ properties: 0, changes: 1, enquiries: 0, viewings: 0, applications: 0, paidSpots: 0 })
     await list([property({ changesPropertyId: "live", status: "waiting" })], { tab: "waiting" })
     await click("Delete Quay Lofts")
-    expect(title()).toBe("Delete the change to Quay Lofts?")
+    expect(text()).toContain("Delete the change to Quay Lofts?")
+    expect(text()).toContain("The active property stays as it was.")
   })
 
-  it("names the one property End is about, and counts the changes that go with several", async () => {
+  it("says how many it takes down, and counts the changes that go with them", async () => {
     doors.loadChangesDroppedByEnding.mockResolvedValue(1)
     await list([property(), property({ id: "p2", title: "Shaw" })])
     await click("Mass select")
     await click("Tick Quay Lofts")
-    await click("1 selected")
-    await click("End")
-    expect(title()).toBe("End Quay Lofts?")
-    expect(text()).toContain("The change that is waiting is dropped.")
-    await click("Cancel")
     await click("Tick Shaw")
     await click("2 selected")
-    await click("End")
+    await click("Take it down")
     expect(doors.loadChangesDroppedByEnding).toHaveBeenLastCalledWith(["p1", "p2"])
-    expect(title()).toBe("End 2 properties?")
+    expect(text()).toContain("Take 2 properties down?")
     expect(text()).toContain("1 change that is waiting is dropped.")
   })
 })
@@ -376,6 +398,7 @@ describe("Rental applications", () => {
           page: { applications: [application(changes)], total: 1, page: 1, pageSize: 50, property: null } as never,
         }}
         search={{ section: "applications", open: "a1" } as never}
+        counts={undefined}
         frame={frame}
         onChanged={vi.fn().mockResolvedValue(undefined)}
       />
@@ -388,30 +411,31 @@ describe("Rental applications", () => {
   it("names the person a delete is about", async () => {
     await list()
     await click("Delete Theo Grant")
-    expect(title()).toBe("Delete the rental application from Theo Grant?")
+    expect(text()).toContain("Delete the rental application from Theo Grant?")
   })
 
   it("gives the day it is deleted once the rental has ended", async () => {
     await list()
-    expect(text()).toContain("Deleted 30 days after the property ends, with its files.")
+    expect(text()).toContain("30 days after it ends")
     await list({ propertyEnded: true, propertyEndedAt: new Date("2027-01-04T15:00:00Z") })
-    expect(text()).toContain("Deleted on Feb 3, 2027, with its files.")
+    expect(text()).toContain("Kept until")
+    expect(text()).toContain("Feb 3, 2027")
   })
 
   it("shows somebody already emailed the day, and offers no second email", async () => {
     await list({ refusalSentAt: new Date("2026-12-21T15:00:00Z") })
     await refuse()
     expect(text()).toContain("They were emailed on Dec 21, 2026, and are not emailed again.")
-    expect(document.getElementById("not-going-ahead-email")).toBeNull()
+    expect(document.getElementById("refusal-email")).toBeNull()
   })
 
   it("is amber when the stage was saved and only the email failed", async () => {
     people.saveNotGoingAhead.mockResolvedValue({ emailed: false })
     await list()
     await refuse()
-    await act(async () => document.getElementById("not-going-ahead-email")!.click())
+    await act(async () => document.getElementById("refusal-email")!.click())
     await act(async () =>
-      [...document.querySelectorAll<HTMLButtonElement>('[data-slot="dialog-footer"] button')].at(-1)!.click()
+      [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].filter((button) => button.textContent === "Not going ahead").at(-1)!.click()
     )
     expect(people.saveNotGoingAhead).toHaveBeenCalledWith({ id: "a1", emailThem: true })
     expect(said.warning).toHaveBeenCalledWith("Marked as Not going ahead, but the email could not be sent.")
@@ -429,6 +453,7 @@ describe("Overview", () => {
       forRent: 5,
       ending: [],
       enquiriesThisWeek: 9,
+      enquiriesWeekBefore: 4,
       mostViewed: [],
     })
     await draw(
@@ -442,9 +467,9 @@ describe("Overview", () => {
     )
     const press = (words: string) =>
       act(async () => [...document.querySelectorAll("button")].find((each) => each.textContent?.includes(words))!.click())
-    await press("Properties and changes to answer")
+    await press("Waiting for your answer")
     await press("7 for sale, 5 for rent")
-    await press("People who asked about a property")
+    await press("Last 7 days, up 5 on the week before")
     expect(went.to.mock.calls.map(([to]) => to)).toEqual([
       { to: "/admin/real-estate", search: { tab: "waiting" } },
       { to: "/admin/real-estate", search: {} },

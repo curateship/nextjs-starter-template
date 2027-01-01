@@ -188,18 +188,6 @@ export async function updatePeopleRole(
   return { slug: row.slug }
 }
 
-/** The order they were dragged into. Ids that are gone, or another site's, are passed over. */
-export async function reorderPeopleRoles(workspaceId: string, ids: string[], database: CustomShellDb = db): Promise<void> {
-  const known = new Set((await listPeopleRoles(workspaceId, database)).map((role) => role.id))
-  const order = [...new Set(ids)].filter((id) => known.has(id))
-  await database.transaction(async (tx) => {
-    for (const [index, id] of order.entries()) {
-      await tx.update(directoryPeopleRoles).set({ displayOrder: index }).where(thisRole(workspaceId, id))
-    }
-  })
-  clearPublicDirectoryCache(workspaceId)
-}
-
 /** Who holds these roles, and how many of them hold nothing else, said before one is deleted. */
 export async function peopleRoleDeleteImpact(
   workspaceId: string,

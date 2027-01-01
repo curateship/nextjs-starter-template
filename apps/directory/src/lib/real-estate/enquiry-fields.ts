@@ -29,7 +29,7 @@ export const ENQUIRY_STAGES = ["new", "replied", "viewing_booked", "done"] as co
 export type EnquiryStage = (typeof ENQUIRY_STAGES)[number]
 export const ENQUIRY_STAGE_LABELS: Record<EnquiryStage, string> = {
   new: "New",
-  replied: "Replied",
+  replied: "Contacted",
   viewing_booked: "Viewing booked",
   done: "Done",
 }

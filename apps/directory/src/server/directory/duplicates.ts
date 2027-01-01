@@ -227,7 +227,7 @@ export type DuplicatesPage = {
 /** One page of pairs, narrowed to the words typed, which can be in either name. */
 export async function listDuplicatePairs(
   workspaceId: string,
-  options: { search?: string; page?: number; limit?: number },
+  options: { search?: string; page?: number; limit?: number; direction?: "asc" | "desc" },
   database: CustomShellDb = db
 ): Promise<DuplicatesPage> {
   const words = options.search?.trim().toLowerCase() ?? ""
@@ -235,6 +235,7 @@ export async function listDuplicatePairs(
     (pair) =>
       !words || pair.first.row.title.toLowerCase().includes(words) || pair.second.row.title.toLowerCase().includes(words)
   )
+  if (options.direction === "desc") all.reverse()
   const pageSize = Math.min(Math.max(options.limit ?? 25, 1), 100)
   const page = Math.max(1, options.page ?? 1)
   const shown = all.slice((page - 1) * pageSize, page * pageSize)

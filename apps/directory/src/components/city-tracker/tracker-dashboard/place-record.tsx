@@ -1,86 +1,79 @@
 import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
 import {
   AlignLeftIcon,
   Building2Icon,
   CalendarIcon,
   CalendarXIcon,
-  CameraIcon,
   CircleDotIcon,
-  CopyIcon,
-  CrosshairIcon,
-  ExternalLinkIcon,
   FileTextIcon,
-  FolderIcon,
   GlobeIcon,
   HardHatIcon,
   HistoryIcon,
+  LockIcon,
   MapIcon,
   MapPinIcon,
   ShapesIcon,
   StoreIcon,
-  Trash2Icon,
+  TagIcon,
+  type LucideIcon,
 } from "lucide-react"
-import { useNavigate } from "@tanstack/react-router"
 
-import { MakeListingWindow } from "@/components/city-tracker/tracker-dashboard/make-listing-window"
+import { MakeListingForm } from "@/components/city-tracker/tracker-dashboard/make-listing-form"
 import { NewsCard, NotClosedCard, PeopleBehindCard, TimelineCard } from "@/components/city-tracker/tracker-dashboard/place-cards"
-import { BeforeBox, CreditsBox, LastDayBox, ListingBox } from "@/components/city-tracker/tracker-dashboard/place-lines"
+import { BeforeBox, CreditFields, LastDayBox, ListingBox } from "@/components/city-tracker/tracker-dashboard/place-lines"
 import { SamePlaceNote } from "@/components/city-tracker/tracker-dashboard/same-place-note"
-import { StandingWindow, StepWindow } from "@/components/city-tracker/tracker-dashboard/standing-window"
+import { StandingForm, StepForm } from "@/components/city-tracker/tracker-dashboard/standing-form"
 import { TrackerPhoto } from "@/components/city-tracker/tracker-photo"
-import { RecordFrame } from "@/components/crm/record-frame"
+import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
+import { CategoryCombobox } from "@/components/directory/category-combobox"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
-import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
-import { CloseListingWindow } from "@/components/directory/listings-dashboard/close-listing-window"
-import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
-import { AutoSaveWords, PickGroup, RecordMenu, useAutoSave, useOpenInMenu } from "@/components/directory/listings-dashboard/section-parts"
+import { ADDRESS_WHY, PageAddressRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
+import { CloseListingQuestion } from "@/components/directory/listings-dashboard/close-listing-question"
+import { MissingNotice } from "@/components/directory/missing-notice"
 import { PhotoFocusPicker } from "@/components/directory/photo-focus-picker"
+import { ViewsCard } from "@/components/directory/views-card"
+import { WriteUpRow } from "@/components/directory/write-up-row"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import {
   PropertyBoxRow,
   PropertyButton,
+  PropertyFact,
   PropertyMenuRow,
   PropertyRows,
-  PropertyText,
-  type PropertyTone,
-} from "@/components/directory/property-rows"
-import { CategoryTicks } from "@/components/directory/public/category-ticks"
-import { ViewsTab } from "@/components/directory/views-tab"
-import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
-import { CharacterCount } from "@/components/shared/character-count"
-import { RecordPreviewLink } from "@/components/shared/record-preview-link"
-import { DocumentEditor } from "@/components/shared/rich-text-editor"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ErrorRow } from "@/components/ui/error-row"
+  PropertySaveRow,
+} from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordNotice } from "@/components/shared/record-status"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
 import { FieldLabel } from "@/components/ui/field-label"
-import { Input } from "@/components/ui/input"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { Textarea } from "@/components/ui/textarea"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   addTrackerStep,
   answerPlaceReports,
   getTrackerErrorMessage,
-  loadPlaceViews,
   publishDraftPlace,
   removeTrackerStep,
   saveTrackerPlace,
   saveTrackerStanding,
   saveTrackerStep,
-  setPlaceState,
   type StandingChange,
   type TrackerPatch,
   type TrackerPlaceForAdmin,
 } from "@/lib/api/city-tracker/places"
+import { trackerDateShort } from "@/lib/city-tracker/tracker-date"
 import {
   isUpcoming,
   readTrackerStage,
   readTrackerStatus,
-  standingLabel,
   TRACKER_ADDRESS_MAX,
   TRACKER_GALLERY_MAX,
+  TRACKER_GAP_LABELS,
+  TRACKER_GAPS,
   TRACKER_LINK_MAX,
   TRACKER_NAME_MAX,
   TRACKER_STAGE_LABELS,
@@ -88,29 +81,28 @@ import {
   TRACKER_STATUS_LABELS,
   TRACKER_STATUSES,
   TRACKER_SUMMARY_MAX,
-  trackerPublishProblem,
   type TrackerGap,
   type TrackerKind,
+  trackerPublishProblem,
   type TrackerStatus,
 } from "@/lib/city-tracker/tracker-fields"
 import { DISAGREEMENT_WORDS, listingDisagreement } from "@/lib/city-tracker/tracker-needs"
-import { trackerDateText } from "@/lib/city-tracker/tracker-date"
-import { firstLine, isPastItsDate, pushedBackText, standingDateText, type TrackerStep } from "@/lib/city-tracker/tracker-timeline"
+import { firstLine, isPastItsDate, pushedBackText, standingLine, type TrackerStep } from "@/lib/city-tracker/tracker-timeline"
 import { PHOTO_FOCUS_START } from "@/lib/directory-people/person-photo"
+import { categoryTreeOrder, toggled } from "@/lib/directory/category-tree"
 import { cardFact, sectionsFor } from "@/lib/directory/custom-fields"
-import { writeUpStart } from "@/lib/directory/listing-lines"
 import { hasWords } from "@/lib/directory/needs-work"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type PlaceRecordProps = {
   kinds: TrackerKind[]
-  actions: { busy: boolean; duplicate: () => void; remove: () => void }
+  work: RecordWork
+  /** What can be done to any place, the same from its row. */
+  actionsOf: (place: { id: string; name: string; slug: string; published: boolean }) => RecordAction[]
   /** What the server holds changed, and the list shows it. */
   onSaved: () => void
-  /** The record is read again: something moved more than one line. */
-  onReadAgain: () => Promise<void>
 }
 
 /**
@@ -123,16 +115,16 @@ type PlaceRecordProps = {
 export function PlaceRecord({
   placeId,
   name,
-  version,
   read: readPlace,
+  onGone,
   ...rest
 }: PlaceRecordProps & {
   placeId: string
   name: string
-  /** Bumped to read the record again. */
-  version: number
+  onGone: () => void
   read: (id: string) => Promise<TrackerPlaceForAdmin | null>
 }) {
+  const { version } = rest.work
   // Wrapped, so a place that is gone (an answer of null) is told apart from one still being read.
   const read = useLoad(() => readPlace(placeId).then((record) => ({ record, version })), getTrackerErrorMessage, {
     keys: [placeId, version],
@@ -140,36 +132,30 @@ export function PlaceRecord({
   const record = read.data?.record
   if (!record) {
     return (
-      <RecordFrame
-        avatar={<Building2Icon aria-hidden />}
+      <OpeningRecord
+        icon={<Building2Icon aria-hidden />}
         title={name}
-        hideLabel="Hide the place"
-        body={
-          read.error ? (
-            <ErrorRow message={read.error} onRetry={read.retry} />
-          ) : read.data ? (
-            <DetailNote>That place no longer exists.</DetailNote>
-          ) : (
-            <LoadingRow label="Opening the place…" />
-          )
-        }
+        noun="place"
+        error={read.error}
+        onRetry={read.retry}
+        gone={Boolean(read.data)}
+        onGone={onGone}
       />
     )
   }
   return <PlaceForm key={`${placeId}-${read.data!.version}`} record={record} {...rest} />
 }
 
-/** What the open window is about. */
+/** What the open dropdown is about. */
 type Asking =
   | { kind: "standing"; to: TrackerStatus }
   | { kind: "step"; step: TrackerStep | null }
-  | { kind: "write-up" }
   | { kind: "close-listing" }
   | { kind: "make-listing" }
 
 const DATE_LABELS: Record<TrackerStatus, string> = { soon: "Opens", building: "Opens", open: "Opened", closed: "Closed" }
 
-function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecordProps & { record: TrackerPlaceForAdmin }) {
+function PlaceForm({ record, kinds, work, actionsOf, onSaved }: PlaceRecordProps & { record: TrackerPlaceForAdmin }) {
   const { place, reports, today, steps, putBack } = record
   const navigate = useNavigate()
   const [form, setForm] = React.useState(() => ({
@@ -192,12 +178,12 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
   const change = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }))
   const [people, setPeople] = React.useState(record.people)
   const [asking, setAsking] = React.useState<Asking | null>(null)
-  const [openRow, setOpenRow] = React.useState<"name" | "address" | "before" | "listing" | "last-day" | null>(null)
+  const [openRow, setOpenRow] = React.useState<"name" | "address" | "before" | "listing" | "last-day" | "page-address" | null>(null)
   const rowState = (row: NonNullable<typeof openRow>) => ({
     open: openRow === row,
     onOpenChange: (open: boolean) => setOpenRow(open ? row : null),
   })
-  const [run, busy] = useAsyncAction(getTrackerErrorMessage)
+  const { busy } = work
 
   const published = place.state === "published"
   const kind = kinds.find((each) => each.id === form.kindId) ?? null
@@ -215,10 +201,10 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
   }
   /** What the server holds, one piece of JSON to a field, so a save sends only what changed. */
   const [stored] = React.useState(() => new Map(Object.entries(value).map(([key, held]) => [key, JSON.stringify(held)])))
-  const auto = useAutoSave({
+  const auto = useFormAutoSave({
     value,
     ready,
-    message: getTrackerErrorMessage,
+    describeError: getTrackerErrorMessage,
     save: async (next) => {
       const changed = Object.entries(next).filter(([key, held]) => stored.get(key) !== JSON.stringify(held))
       if (!changed.length) return
@@ -237,15 +223,13 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
     },
     message: getTrackerErrorMessage,
   })
-  const { menu, openBox } = useOpenInMenu()
+  useOpenForm(work.openForm, place.id, auto.flush)
 
   /** A save of its own, once everything typed is saved. The record is read again after it. */
-  const settle = (work: () => Promise<unknown>) =>
-    void run(async () => {
-      if (!(await auto.flush())) throw new Error("Your last changes are not saved yet. Fix what is in red first.")
-      await work()
+  const settle = (job: () => Promise<unknown>) =>
+    work.act(place.id, async () => {
+      await job()
       setAsking(null)
-      await onReadAgain()
     })
   const move = (next: StandingChange) => settle(() => saveTrackerStanding(place.id, next))
   const pickStatus = (to: TrackerStatus) => {
@@ -265,96 +249,97 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
     settle(() => publishDraftPlace(place.id))
   }
 
-  /** What a published place still lacks reads in amber, as the Needs work filter counts it. */
-  const emptyTone = (gap: TrackerGap): PropertyTone => (published && record.gaps.includes(gap) ? "missing" : "empty")
-  const written = hasWords(form.body)
-  const credited = [form.photoCredit, ...form.gallery.map((photo) => photo.credit)].filter((credit) => credit.trim()).length
-  const photos = (form.photo ? 1 : 0) + form.gallery.length
+  /** What a published place still lacks, as the Needs work filter counts it. */
+  const lacks = (gap: TrackerGap) =>
+    published &&
+    record.gaps.includes(gap) &&
+    { photo: !form.photo, writeUp: !hasWords(form.body), neighbourhood: !neighbourhood, news: !value.news.length }[gap]
   const late = published && isPastItsDate(place, today)
   const disagreement = published ? listingDisagreement(place, place.listing) : null
   const writtenLine = firstLine(
     { ...place, kind: kind?.name ?? "", neighbourhood: neighbourhood?.name ?? "", fact: cardFact(own, form.customValues) },
     today
   )
-  const why = !named
+  const stopped = !named
     ? { words: "Give it a name to save", fix: () => setOpenRow("name") }
     : addressNeeded
       ? { words: "Add an address to save", fix: () => setOpenRow("address") }
-      : { words: ADDRESS_WHY, fix: () => openBox({ row: `${address.id}-row`, box: address.id }) }
+      : address.problem
+        ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
+        : null
   const listing = place.listing
+  const name = form.name.trim() || "Unnamed place"
+
+  /** What waits for an answer stands in the footer, before what can always be done. */
+  const answer = (tick: string, label: string, icon: LucideIcon, act: () => void, primary = false): RecordAction => ({
+    tick,
+    label,
+    icon,
+    act,
+    primary,
+    pinned: true,
+    busy,
+  })
+  const itsOpen = () => setAsking({ kind: "standing", to: "open" })
+  const waiting: RecordAction[] = reports.length
+    ? [
+        answer("keep-closed", "Keep it closed", LockIcon, () => settle(() => answerPlaceReports(place.id, "dismissed"))),
+        answer("its-open", "It's open", StoreIcon, itsOpen, true),
+      ]
+    : late
+      ? [
+          answer("move-date", "Move the date", CalendarIcon, () => setAsking({ kind: "standing", to: place.status! })),
+          answer("its-open", "It's open", StoreIcon, itsOpen, true),
+        ]
+      : disagreement === "listing-open"
+        ? [answer("close-listing", "Close the listing", LockIcon, () => setAsking({ kind: "close-listing" }), true)]
+        : disagreement === "listing-closed"
+          ? [answer("mark-closed", "Mark it closed", LockIcon, () => setAsking({ kind: "standing", to: "closed" }), true)]
+          : []
+  const always = actionsOf({ id: place.id, name, slug: address.address, published }).map((action) =>
+    // Here it can say which line is missing, and go to it.
+    action.tick === "publish" && !published ? { ...action, act: publish } : action
+  )
+  const actions: RecordAction[] = [
+    ...waiting,
+    ...always.filter((action) => !action.destructive),
+    ...(place.status === "open" && !listing
+      ? [{ tick: "make-listing", label: "Make a listing", short: "Listing", icon: StoreIcon, act: () => setAsking({ kind: "make-listing" }) }]
+      : []),
+    ...always.filter((action) => action.destructive),
+  ]
 
   return (
     <>
       <RecordFrame
         avatar={<TrackerPhoto place={{ ...form, status: place.status, kind }} sizes="24px" iconClassName="size-3.5" className="size-6 rounded-md" />}
-        title={form.name.trim() || "Unnamed place"}
-        line={[standingLabel(place), standingDateText(place, today)].filter(Boolean).join(" · ")}
+        title={name}
+        line={[published ? "Published" : "Draft", place.status ? standingLine(place, today) : ""].filter(Boolean).join(" · ")}
+        onRename={async (next) => change({ name: next })}
         hideLabel="Hide the place"
-        actions={
-          <>
-            {published ? (
-              <RecordPreviewLink word="place" path={`/city-tracker/${address.address}`} published />
-            ) : (
-              // The words typed a moment ago are saved before the new tab asks for them.
-              <SeeDraft id={place.id} onOpen={() => void auto.flush()} />
-            )}
-            <RecordMenu
-              label="Place menu"
-              menu={menu}
-              groups={
-                <PickGroup title="Place">
-                  <AddressPartRow
-                    part={address}
-                    title={form.name}
-                    hint="The part after /city-tracker/ in its page's address. Old links forward to the new one."
-                  />
-                </PickGroup>
-              }
-              actions={[
-                { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: actions.duplicate, disabled: busy || actions.busy },
-                {
-                  label: "Delete place",
-                  icon: <Trash2Icon className="size-4" />,
-                  destructive: true,
-                  onSelect: actions.remove,
-                  disabled: busy || actions.busy,
-                },
-              ]}
-              tabs={[
-                {
-                  value: "views",
-                  label: "Views",
-                  content: <ViewsTab id={place.id} load={loadPlaceViews} message={getTrackerErrorMessage} />,
-                },
-              ]}
-            />
-          </>
-        }
-        bodyClassName="gap-3 pt-2"
+        status={{ label: published ? "Published" : "Draft", dot: STATUS_DOT[published ? "live" : "quiet"] }}
         body={
           <>
             {reports.length ? <NotClosedCard reports={reports} /> : null}
             {late || disagreement ? (
-              <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm font-medium">
-                {late ? `${standingDateText(place, today)}.` : `${DISAGREEMENT_WORDS[disagreement!]}.`}
-              </p>
+              <RecordNotice>{late ? standingLine(place, today) : DISAGREEMENT_WORDS[disagreement!]}</RecordNotice>
             ) : null}
+            <MissingNotice lines={TRACKER_GAPS.filter(lacks).map((gap) => TRACKER_GAP_LABELS[gap])} />
             {!published && named ? (
               <SamePlaceNote exceptId={place.id} typed={{ name: form.name, address: form.address, website: form.website }} />
             ) : null}
+            <RecordDetails storageId="tracker-place-details">
             <PropertyRows>
-              <PropertyBoxRow
+              <PropertyTextRow
                 {...rowState("name")}
                 icon={<Building2Icon />}
                 label="Name"
-                value={named ? <PropertyText>{form.name.trim()}</PropertyText> : "Missing"}
+                value={form.name}
+                shown={named ? undefined : "Missing"}
                 tone={named ? "plain" : "wrong"}
-              >
-                <div className="grid gap-2">
-                  <FieldLabel htmlFor="place-name">Name</FieldLabel>
-                  <Input id="place-name" maxLength={TRACKER_NAME_MAX} value={form.name} onChange={(event) => change({ name: event.target.value })} />
-                </div>
-              </PropertyBoxRow>
+                maxLength={TRACKER_NAME_MAX}
+                onType={(next) => change({ name: next })}
+              />
               <PropertyMenuRow
                 icon={<CircleDotIcon />}
                 label="Status"
@@ -366,6 +351,16 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
                   const to = readTrackerStatus(next)
                   if (to) pickStatus(to)
                 }}
+              />
+              <PropertyMenuRow
+                icon={<ShapesIcon />}
+                label="Type"
+                value={kind ? <ListingTypeChip type={kind} /> : "None"}
+                tone={kind ? "plain" : "empty"}
+                options={kinds.length ? [{ value: "", label: "None" }, ...kinds.map((each) => ({ value: each.id, label: each.name }))] : []}
+                empty="Make a type first, under Place types on the left."
+                selected={form.kindId ?? ""}
+                onPick={(next) => change({ kindId: next || null })}
               />
               {place.status === "building" ? (
                 <PropertyMenuRow
@@ -384,61 +379,45 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
                 <PropertyButton
                   icon={<CalendarIcon />}
                   label={place.cancelled ? "Cancelled" : DATE_LABELS[place.status]}
-                  value={place.date ? trackerDateText(place.date) : isUpcoming(place) ? "No date yet" : "Not known"}
+                  value={place.date ? trackerDateShort(place.date) : isUpcoming(place) ? "No date yet" : "Not known"}
                   tone={late ? "missing" : place.date ? "plain" : "empty"}
                   aria-haspopup="dialog"
                   open={asking?.kind === "standing" && asking.to === place.status}
                   onClick={() => setAsking({ kind: "standing", to: place.status! })}
                 />
               ) : null}
-              {pushedBackText(place, steps) ? <p className="px-2 pb-1 text-xs text-muted-foreground">{pushedBackText(place, steps)}</p> : null}
+              {pushedBackText(place, steps) ? (
+                <PropertyFact icon={<HistoryIcon />} label="Moved" value={pushedBackText(place, steps)!} />
+              ) : null}
               {place.status === "open" ? (
                 <PropertyBoxRow
                   {...rowState("last-day")}
                   icon={<CalendarXIcon />}
                   label="Last day"
-                  value={place.lastDay ? trackerDateText({ start: place.lastDay, exact: "day" }) : "None"}
+                  value={place.lastDay ? trackerDateShort({ start: place.lastDay, exact: "day" }) : "None"}
                   tone={place.lastDay ? "plain" : "empty"}
                 >
                   <LastDayBox lastDay={place.lastDay} busy={busy} onPick={(lastDay) => move({ lastDay })} />
                 </PropertyBoxRow>
               ) : null}
-              <PropertyMenuRow
-                icon={<ShapesIcon />}
-                label="Kind"
-                value={kind ? <ListingTypeChip type={kind} /> : "No kind"}
-                tone={kind ? "plain" : "empty"}
-                options={kinds.length ? [{ value: "", label: "No kind" }, ...kinds.map((each) => ({ value: each.id, label: each.name }))] : []}
-                empty="Make a kind first, in the ⋮ beside City tracker on the left."
-                selected={form.kindId ?? ""}
-                onPick={(next) => change({ kindId: next || null })}
-              />
-              <PropertyBoxRow
+              <PropertyTextRow
                 {...rowState("address")}
                 icon={<MapPinIcon />}
                 label="Address"
-                value={form.address.trim() ? <PropertyText>{form.address.trim()}</PropertyText> : addressNeeded ? "Missing" : "None"}
+                tip="It can be rough, such as a street corner."
+                value={form.address}
+                shown={form.address.trim() ? undefined : addressNeeded ? "Missing" : "None"}
                 tone={form.address.trim() ? "plain" : addressNeeded ? "wrong" : "empty"}
-              >
-                <div className="grid gap-2">
-                  <FieldLabel htmlFor="place-address" hint="It can be rough, such as a street corner.">
-                    Address
-                  </FieldLabel>
-                  <Input
-                    id="place-address"
-                    maxLength={TRACKER_ADDRESS_MAX}
-                    placeholder="Queen St W and Ossington Ave"
-                    value={form.address}
-                    onChange={(event) => change({ address: event.target.value })}
-                  />
-                </div>
-              </PropertyBoxRow>
+                placeholder="Queen St W and Ossington Ave"
+                maxLength={TRACKER_ADDRESS_MAX}
+                onType={(next) => change({ address: next })}
+              />
               {record.neighbourhoods.length ? (
                 <PropertyMenuRow
                   icon={<MapIcon />}
                   label="Neighbourhood"
-                  value={neighbourhood?.name ?? "None"}
-                  tone={neighbourhood ? "plain" : emptyTone("neighbourhood")}
+                  value={neighbourhood?.name ?? (lacks("neighbourhood") ? "Missing" : "None")}
+                  tone={neighbourhood ? "plain" : lacks("neighbourhood") ? "missing" : "empty"}
                   options={[{ value: "", label: "None" }, ...record.neighbourhoods.map((area) => ({ value: area.id, label: area.name }))]}
                   selected={form.neighbourhoodId ?? ""}
                   onPick={(next) => change({ neighbourhoodId: next || null })}
@@ -446,85 +425,43 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
               ) : null}
               {record.categoryChoices.length ? (
                 <PropertyBoxRow
-                  icon={<FolderIcon />}
+                  icon={<TagIcon />}
                   label="Categories"
                   value={
-                    form.categoryIds.length ? (
-                      <PropertyText>
-                        {record.categoryChoices
-                          .filter((category) => form.categoryIds.includes(category.id))
-                          .map((category) => category.name)
-                          .join(", ")}
-                      </PropertyText>
-                    ) : (
-                      "None"
-                    )
+                    record.categoryChoices
+                      .filter((category) => form.categoryIds.includes(category.id))
+                      .map((category) => category.name)
+                      .join(", ") || "None"
                   }
                   tone={form.categoryIds.length ? "plain" : "empty"}
                 >
-                  <CategoryTicks
-                    categories={record.categoryChoices}
-                    chosen={form.categoryIds}
-                    disabled={false}
-                    onChange={(categoryIds) => change({ categoryIds })}
-                  />
+                  <div className="grid gap-2">
+                    <FieldLabel htmlFor="place-category-field" hint="The same categories listings, posts and events are filed under.">
+                      Categories
+                    </FieldLabel>
+                    <CategoryCombobox
+                      idPrefix="place-category"
+                      rows={categoryTreeOrder(record.categoryChoices)}
+                      checked={new Set(form.categoryIds)}
+                      onToggle={(id) => change({ categoryIds: toggled(form.categoryIds, id) })}
+                    />
+                  </div>
                 </PropertyBoxRow>
               ) : null}
-              <PropertyBoxRow
-                icon={<AlignLeftIcon />}
-                label="Summary"
-                value={<PropertyText>{form.summary.trim() || writtenLine}</PropertyText>}
-                tone={form.summary.trim() ? "plain" : "empty"}
-              >
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="place-summary" hint="Empty, it uses the grey line, which follows the place's status and fields.">
-                      Summary
-                    </FieldLabel>
-                    <CharacterCount value={form.summary} max={TRACKER_SUMMARY_MAX} />
-                  </div>
-                  <Textarea
-                    id="place-summary"
-                    rows={3}
-                    maxLength={TRACKER_SUMMARY_MAX}
-                    placeholder={writtenLine}
-                    value={form.summary}
-                    onChange={(event) => change({ summary: event.target.value })}
-                  />
-                </div>
-              </PropertyBoxRow>
-              <PropertyButton
-                icon={<FileTextIcon />}
-                label="Write-up"
-                value={written ? <PropertyText>{writeUpStart(form.body)}</PropertyText> : "None"}
-                tone={written ? "plain" : emptyTone("writeUp")}
-                aria-haspopup="dialog"
-                open={asking?.kind === "write-up"}
-                onClick={() => setAsking({ kind: "write-up" })}
-              />
-              <PropertyBoxRow
+              <PropertyTextRow
                 icon={<GlobeIcon />}
                 label="Website"
-                value={form.website.trim() ? <PropertyText>{form.website.trim()}</PropertyText> : "None"}
-                tone={form.website.trim() ? "plain" : "empty"}
-              >
-                <div className="grid gap-2">
-                  <FieldLabel htmlFor="place-website">Website</FieldLabel>
-                  <Input
-                    id="place-website"
-                    inputMode="url"
-                    maxLength={TRACKER_LINK_MAX}
-                    placeholder="barnori.example"
-                    value={form.website}
-                    onChange={(event) => change({ website: event.target.value })}
-                  />
-                </div>
-              </PropertyBoxRow>
+                value={form.website}
+                inputMode="url"
+                placeholder="barnori.example"
+                maxLength={TRACKER_LINK_MAX}
+                onType={(website) => change({ website })}
+              />
               <PropertyBoxRow
                 {...rowState("listing")}
                 icon={<StoreIcon />}
                 label="Listing"
-                value={listing ? <PropertyText>{listing.title}</PropertyText> : "None"}
+                value={listing ? listing.title : "None"}
                 tone={listing ? "plain" : "empty"}
               >
                 <ListingBox
@@ -538,64 +475,81 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
                 {...rowState("before")}
                 icon={<HistoryIcon />}
                 label="Before this"
-                value={place.before ? <PropertyText>{place.before.name}</PropertyText> : "None"}
+                value={place.before ? place.before.name : "None"}
                 tone={place.before ? "plain" : "empty"}
               >
                 <BeforeBox place={place} busy={busy} onPick={(before) => settle(() => saveTrackerPlace(place.id, { before }))} />
               </PropertyBoxRow>
-              {form.photo ? (
-                <PropertyBoxRow
-                  icon={<CrosshairIcon />}
-                  label="Photo focus"
-                  value={form.photoFocus ? "Moved" : "Near the top"}
-                  tone={form.photoFocus ? "plain" : "empty"}
-                >
-                  <PhotoFocusPicker
-                    url={form.photo}
-                    {...(form.photoFocus ?? PHOTO_FOCUS_START)}
-                    start={PHOTO_FOCUS_START}
-                    startLabel="Back to the start"
-                    previews={[
-                      { label: "Photo card", className: "flex-4", shape: "aspect-[4/3] rounded-md" },
-                      { label: "Square", className: "flex-3", shape: "aspect-square rounded-md" },
-                    ]}
-                    onChange={(x, y) => change({ photoFocus: x === PHOTO_FOCUS_START.x && y === PHOTO_FOCUS_START.y ? null : { x, y } })}
-                  />
-                </PropertyBoxRow>
-              ) : null}
-              {photos ? (
-                <PropertyBoxRow
-                  icon={<CameraIcon />}
-                  label="Photo credits"
-                  value={credited ? `${credited} of ${photos}` : "None"}
-                  tone={credited ? "plain" : "empty"}
-                >
-                  <CreditsBox value={form} onChange={change} />
-                </PropertyBoxRow>
-              ) : null}
               <NewsletterPickLine kind="tracker" id={place.id} />
-            </PropertyRows>
-
-            <ListingPhotosRow
-              main="main photo"
-              one="more photo"
-              max={TRACKER_GALLERY_MAX}
-              featuredImage={form.photo}
-              gallery={form.gallery.map((photo) => photo.url)}
-              missing={published && !form.photo}
-              onFeaturedImage={(photo) => change({ photo, photoFocus: null, photoCredit: "", photoCreditUrl: "" })}
-              onGallery={(urls) =>
-                change({ gallery: urls.map((url) => form.gallery.find((photo) => photo.url === url) ?? { url, credit: "", creditUrl: "" }) })
-              }
-            />
-
-            <div className="grid grid-cols-[minmax(0,1fr)]">
-              <TimelineCard
-                steps={steps}
-                onAdd={() => setAsking({ kind: "step", step: null })}
-                onOpen={(step) => setAsking({ kind: "step", step })}
+              <PropertySaveRow state={address.saving ? "saving" : auto.state} stopped={stopped} />
+              <ListingPhotosRow
+                max={TRACKER_GALLERY_MAX}
+                featuredImage={form.photo}
+                gallery={form.gallery.map((photo) => photo.url)}
+                missing={lacks("photo")}
+                settings={(photo) => (
+                  <>
+                    {photo === "featured" ? (
+                      <PhotoFocusPicker
+                        url={form.photo}
+                        {...(form.photoFocus ?? PHOTO_FOCUS_START)}
+                        start={PHOTO_FOCUS_START}
+                        startLabel="Back to the start"
+                        previews={[
+                          { label: "Photo card", className: "flex-4", shape: "aspect-[4/3] rounded-md" },
+                          { label: "Square", className: "flex-3", shape: "aspect-square rounded-md" },
+                        ]}
+                        onChange={(x, y) => change({ photoFocus: x === PHOTO_FOCUS_START.x && y === PHOTO_FOCUS_START.y ? null : { x, y } })}
+                      />
+                    ) : null}
+                    <CreditFields
+                      credit={photo === "featured" ? form.photoCredit : form.gallery[photo].credit}
+                      link={photo === "featured" ? form.photoCreditUrl : form.gallery[photo].creditUrl}
+                      onChange={(credit, creditUrl) =>
+                        change(
+                          photo === "featured"
+                            ? { photoCredit: credit, photoCreditUrl: creditUrl }
+                            : { gallery: form.gallery.map((each, at) => (at === photo ? { ...each, credit, creditUrl } : each)) }
+                        )
+                      }
+                    />
+                  </>
+                )}
+                onFeaturedImage={(photo) => change({ photo, photoFocus: null, photoCredit: "", photoCreditUrl: "" })}
+                onGallery={(urls) =>
+                  change({ gallery: urls.map((url) => form.gallery.find((photo) => photo.url === url) ?? { url, credit: "", creditUrl: "" }) })
+                }
               />
-              <NewsCard news={form.news} onChange={(news) => change({ news })} />
+            </PropertyRows>
+            </RecordDetails>
+            <RecordGroup storageId="tracker-place-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
+              <PropertyTextRow
+                icon={<AlignLeftIcon />}
+                label="Summary"
+                tip="Empty, it uses the grey line, which follows the place's status and fields."
+                value={form.summary}
+                shown={form.summary.trim() || writtenLine}
+                tone={form.summary.trim() ? "plain" : "empty"}
+                multiline
+                counted
+                placeholder={writtenLine}
+                maxLength={TRACKER_SUMMARY_MAX}
+                onType={(summary) => change({ summary })}
+              />
+              <WriteUpRow
+                value={form.body}
+                missing={lacks("writeUp")}
+                placeholder="Write about this place…"
+                onChange={(body) => change({ body })}
+              />
+              <PageAddressRow
+                {...rowState("page-address")}
+                part={address}
+                title={form.name}
+                hint="The part after /city-tracker/ in its page's address. Old links forward to the new one."
+              />
+            </RecordGroup>
+
               <PeopleBehindCard people={people} onChange={setPeople} />
               <ListingCustomCards
                 noun="place"
@@ -603,69 +557,19 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
                 values={form.customValues}
                 onChange={(customValues) => change({ customValues })}
               />
-            </div>
+              <TimelineCard
+                steps={steps}
+                onAdd={() => setAsking({ kind: "step", step: null })}
+                onOpen={(step) => setAsking({ kind: "step", step })}
+              />
+              <NewsCard news={form.news} onChange={(news) => change({ news })} />
+              <ViewsCard kind="place" id={place.id} />
           </>
         }
-        state={
-          <>
-            <AutoSaveWords
-              state={address.saving ? "saving" : auto.state}
-              ready={ready && !address.problem}
-              why={why.words}
-              onFix={why.fix}
-            />
-            <span className="text-muted-foreground">{published ? "Published" : "Draft"}</span>
-          </>
-        }
-        footer={
-          reports.length ? (
-            <>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => settle(() => answerPlaceReports(place.id, "dismissed"))}>
-                Keep it closed
-              </Button>
-              <Button type="button" disabled={busy} onClick={() => setAsking({ kind: "standing", to: "open" })}>
-                It's open
-              </Button>
-            </>
-          ) : late ? (
-            <>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setAsking({ kind: "standing", to: place.status! })}>
-                Move the date
-              </Button>
-              <Button type="button" disabled={busy} onClick={() => setAsking({ kind: "standing", to: "open" })}>
-                It's open
-              </Button>
-            </>
-          ) : disagreement === "listing-open" ? (
-            <Button type="button" disabled={busy} onClick={() => setAsking({ kind: "close-listing" })}>
-              Close the listing
-            </Button>
-          ) : disagreement === "listing-closed" ? (
-            <Button type="button" disabled={busy} onClick={() => setAsking({ kind: "standing", to: "closed" })}>
-              Mark it closed
-            </Button>
-          ) : (
-            <>
-              {place.status === "open" && !listing ? (
-                <Button type="button" variant="outline" disabled={busy} onClick={() => setAsking({ kind: "make-listing" })}>
-                  Make a listing
-                </Button>
-              ) : null}
-              {published ? (
-                <Button type="button" variant="outline" disabled={busy} onClick={() => settle(() => setPlaceState(place.id, "draft"))}>
-                  Unpublish
-                </Button>
-              ) : (
-                <Button type="button" disabled={busy} onClick={publish}>
-                  Publish
-                </Button>
-              )}
-            </>
-          )
-        }
+        footer={<RecordFooter kind="tracker-place" defaults={["publish", "page"]} label="More for this place" actions={actions} />}
       />
       {asking?.kind === "standing" ? (
-        <StandingWindow
+        <StandingForm
           to={asking.to}
           place={place}
           today={today}
@@ -681,7 +585,7 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
         />
       ) : null}
       {asking?.kind === "step" ? (
-        <StepWindow
+        <StepForm
           step={asking.step}
           today={today}
           busy={busy}
@@ -697,48 +601,16 @@ function PlaceForm({ record, kinds, actions, onSaved, onReadAgain }: PlaceRecord
         />
       ) : null}
       {asking?.kind === "close-listing" && listing ? (
-        <CloseListingWindow listingId={listing.id} onCancel={() => setAsking(null)} onClosed={() => settle(async () => undefined)} />
+        <CloseListingQuestion listingId={listing.id} name={listing.title} onCancel={() => setAsking(null)} onClosed={() => settle(async () => undefined)} />
       ) : null}
       {asking?.kind === "make-listing" ? (
-        <MakeListingWindow
+        <MakeListingForm
           placeId={place.id}
           onBefore={auto.flush}
           onClose={() => setAsking(null)}
           onMade={(listingId) => void navigate({ to: "/admin/listings", search: { open: listingId } })}
         />
       ) : null}
-      <Dialog open={asking?.kind === "write-up"} onOpenChange={(open) => !open && setAsking(null)}>
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>Write-up</DialogTitle>
-            <DialogDescription>The long text on its public page. It saves by itself.</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <DocumentEditor value={form.body} onChange={(body) => change({ body })} placeholder="Write about this place…" />
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={() => setAsking(null)}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
-  )
-}
-
-/** Opens a draft as visitors will see it, in a new tab (Part 16). */
-function SeeDraft({ id, onOpen }: { id: string; onOpen: () => void }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button asChild variant="ghost" size="icon-sm">
-          <a href={`/place-preview/${id}`} target="_blank" rel="noreferrer" aria-label="See the draft as a page in a new tab" onPointerDown={onOpen}>
-            <ExternalLinkIcon className="size-4" />
-          </a>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>See it as a page</TooltipContent>
-    </Tooltip>
   )
 }

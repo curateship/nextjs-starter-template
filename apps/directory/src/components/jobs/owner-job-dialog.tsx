@@ -257,7 +257,7 @@ function JobCards({
         {form.kinds.length ? (
           <JobSelect
             id="owner-job-kind"
-            label="Kind of job"
+            label="Type of job"
             value={draft.kindId}
             options={form.kinds.map((kind) => ({ value: kind.id, label: kind.name }))}
             disabled={disabled}

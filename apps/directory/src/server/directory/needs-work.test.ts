@@ -3,12 +3,19 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { hasNoHours, listingGaps } from "@/lib/directory/needs-work"
 import { createCategory } from "@/server/directory/categories"
-import { categoriesForListing, createListing, findListing, setListingCategories, updateListing } from "@/server/directory/listings"
-import { listNeedsWork, needsWorkCount } from "@/server/directory/needs-work"
+import {
+  categoriesForListing,
+  createListing,
+  findListing,
+  listingStatusCounts,
+  listListings,
+  setListingCategories,
+  updateListing,
+} from "@/server/directory/listings"
 import { createTestDatabase, insertWorkspace, type TestDatabase } from "@/server/test-support"
 
 /**
- * The Needs work row: published listings missing a photo, opening hours, a
+ * Needs work in Listings' Filter: published listings missing a photo, opening hours, a
  * write-up or a category, each named, and nothing from another site.
  */
 
@@ -35,6 +42,9 @@ async function published(title: string, on = site) {
   await updateListing(on, listing.id, { status: "published" }, database)
   return listing
 }
+
+/** The published listings that miss something, or one thing. */
+const missing = (gap: "any" | "photo" | "hours" = "any", search?: string) => listListings(site, { status: "published", gap, search }, database)
 
 /** The open listing's own answer, from the same fields its panel holds. */
 async function gapsOnThePanel(id: string) {
@@ -65,7 +75,7 @@ describe("the open listing's amber lines", () => {
     const counts: number[] = []
     for (const step of steps) {
       await step()
-      const row = (await listNeedsWork(site, {}, database)).listings.find((each) => each.id === listing.id)
+      const row = (await missing()).listings.find((each) => each.id === listing.id)
       const panel = await gapsOnThePanel(listing.id)
       expect(panel).toEqual(row?.gaps ?? [])
       // The owner's "no opening hours yet" line on My listings goes by the row's rule too.
@@ -79,7 +89,7 @@ describe("the open listing's amber lines", () => {
   })
 })
 
-describe("the Needs work row", () => {
+describe("the Needs work filter", () => {
   it("names each gap of a published listing, leaves out drafts and complete listings, and lets a fixed gap go", async () => {
     const bare = await published("Bare Cafe")
     const complete = await published("Complete Cafe")
@@ -95,10 +105,10 @@ describe("the Needs work row", () => {
     const elsewhere = (await insertWorkspace(database, { name: "Beta" })).id
     await published("Beta Cafe", elsewhere)
 
-    const page = await listNeedsWork(site, {}, database)
+    const page = await missing()
     expect(page.listings.map((row) => row.title)).toEqual(["Bare Cafe"])
     expect(page.listings[0]!.gaps).toEqual(["photo", "hours", "writeUp", "category"])
-    expect(await needsWorkCount(site, database)).toBe(1)
+    expect((await listingStatusCounts(site, { gap: "any" }, database)).published).toBe(1)
 
     // An empty paragraph is still no write-up, and a half-filled day is still no hours.
     await updateListing(
@@ -111,10 +121,10 @@ describe("the Needs work row", () => {
       },
       database
     )
-    const after = await listNeedsWork(site, {}, database)
+    const after = await missing()
     expect(after.listings[0]!.gaps).toEqual(["hours", "writeUp", "category"])
-    expect((await listNeedsWork(site, { gap: "photo" }, database)).total).toBe(0)
-    expect((await listNeedsWork(site, { gap: "hours" }, database)).total).toBe(1)
-    expect((await listNeedsWork(site, { search: "complete" }, database)).total).toBe(0)
+    expect((await missing("photo")).total).toBe(0)
+    expect((await missing("hours")).total).toBe(1)
+    expect((await missing("any", "complete")).total).toBe(0)
   })
 })

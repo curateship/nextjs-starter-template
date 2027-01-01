@@ -50,6 +50,9 @@ export type NewsletterSearch = {
   size?: number
 }
 
+/** What each row keeps between visits (`useDashboard`). */
+export const NEWSLETTER_FILTERS = ["tab", "view", "sort", "direction", "size"] as const satisfies readonly (keyof NewsletterSearch)[]
+
 const ID = /^[A-Za-z0-9-]{1,36}$/
 /** A block's id is its kind and a random id, so it is longer than a record's. */
 const BLOCK_ID = /^[A-Za-z0-9-]{1,100}$/
@@ -87,3 +90,9 @@ export const newsletterSectionOf = (search: NewsletterSearch): NewsletterSection
 /** The address for a row picked on the left, or a tab in the header: a fresh start there. */
 export const newsletterSectionSearch = (section: NewsletterSection): NewsletterSearch => (section === "newsletters" ? {} : { section })
 export const newsletterTabSearch = (tab: NewsletterTab): NewsletterSearch => (tab === "newsletters" ? {} : { tab })
+
+/** What the browser tab calls the list showing: a tab of the Newsletters row by its own name. */
+export function newsletterListLabel(search: NewsletterSearch) {
+  const section = newsletterSectionOf(search)
+  return section === "newsletters" ? NEWSLETTER_TAB_LABELS[search.tab ?? "newsletters"] : NEWSLETTER_SECTION_LABELS[section]
+}

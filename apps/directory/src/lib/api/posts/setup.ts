@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { newTypeInput, typeIdInput, typeOrderInput } from "@/lib/api/directory/type-doors"
 import { DIRECTORY_FRONT_PAGE_COUNT_MAX } from "@/lib/directory/front-page"
-import { LISTING_TYPE_COLORS, type ListingTypeColor } from "@/lib/directory/listing-types"
+import type { ListingTypeColor } from "@/lib/directory/listing-types"
 import type { PostKind } from "@/lib/posts/post-kinds"
 import type { PostDocument } from "@/lib/posts/post-blocks"
 import type { PostTemplate } from "@/lib/posts/post-templates"
@@ -28,9 +29,10 @@ import {
   type PostExtras,
   type PostSettings,
 } from "@/lib/posts/post-settings"
+import { saveSiteOrder } from "@/server/directory/site-order"
 import { adminGet, adminPost } from "@/server/guards"
 import { postChoicesByIds, searchPublishedPosts, type PostChoice } from "@/server/posts/choices"
-import { createPostKind, deletePostKind, duplicatePostKind, listPostKinds, updatePostKind } from "@/server/posts/kinds"
+import { createPostKind, deletePostKind, listPostKinds, updatePostKind } from "@/server/posts/kinds"
 import {
   createPostTemplate,
   deletePostTemplate,
@@ -53,6 +55,7 @@ import {
   updatePostSeries,
 } from "@/server/posts/series"
 import { readPostSettings, savePostSettings } from "@/server/posts/settings"
+import { postKinds } from "@/server/posts/schema"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 /**
@@ -233,7 +236,7 @@ export function loadPostRowChoices(postIds: string[]) {
 
 export type { PostChoice }
 
-// Kinds
+// Types
 
 const kindsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -245,7 +248,7 @@ export function loadPostKinds() {
 
 const createKindFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ name: z.string().min(1).max(MAX_POST_KIND_NAME), color: z.enum(LISTING_TYPE_COLORS) }))
+  .inputValidator(newTypeInput(MAX_POST_KIND_NAME))
   .handler(async ({ data, context }) => createPostKind(await workspaceIdForRequest(context.user.id), data))
 
 export function saveNewPostKind(input: { name: string; color: ListingTypeColor }) {
@@ -254,33 +257,25 @@ export function saveNewPostKind(input: { name: string; color: ListingTypeColor }
 
 const updateKindFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(
-    idInput.extend({
-      name: z.string().min(1).max(MAX_POST_KIND_NAME).optional(),
-      color: z.enum(LISTING_TYPE_COLORS).optional(),
-      slug: z.string().max(160).optional(),
-    })
-  )
-  .handler(async ({ data: { id, ...input }, context }) =>
-    updatePostKind(await workspaceIdForRequest(context.user.id), id, input)
-  )
+  .inputValidator(typeIdInput.extend({ patch: newTypeInput(MAX_POST_KIND_NAME).extend({ slug: z.string().max(160) }).partial() }))
+  .handler(async ({ data, context }) => updatePostKind(await workspaceIdForRequest(context.user.id), data.id, data.patch))
 
-export function savePostKind(input: { id: string; name?: string; color?: ListingTypeColor; slug?: string }) {
-  return updateKindFn({ data: input })
+export function savePostKind(id: string, patch: { name?: string; color?: ListingTypeColor; slug?: string }) {
+  return updateKindFn({ data: { id, patch } })
 }
 
-const duplicateKindFn = createServerFn({ method: "POST" })
+const orderKindsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(idInput)
-  .handler(async ({ data, context }) => duplicatePostKind(await workspaceIdForRequest(context.user.id), data.id))
+  .inputValidator(typeOrderInput)
+  .handler(async ({ data, context }) => saveSiteOrder(postKinds, await workspaceIdForRequest(context.user.id), data.ids))
 
-export function copyPostKind(id: string) {
-  return duplicateKindFn({ data: { id } })
+export function savePostKindOrder(ids: string[]) {
+  return orderKindsFn({ data: { ids } })
 }
 
 const deleteKindFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(idInput)
+  .inputValidator(typeIdInput)
   .handler(async ({ data, context }) => deletePostKind(await workspaceIdForRequest(context.user.id), data.id))
 
 export function removePostKind(id: string) {

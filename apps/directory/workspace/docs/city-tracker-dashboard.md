@@ -1,19 +1,17 @@
 # The City tracker dashboard
 
-Admin → City tracker, at `/admin/city-tracker`, is laid out as the People
-dashboard is (`people-dashboard.md`). `city-tracker.md` holds the rules.
+Admin → City tracker, at `/admin/city-tracker`. What it shares with the other
+dashboards is in `shared-dashboards.md`, and `city-tracker.md` holds the rules.
 
 - **Getting to it:** no menu links to it until an admin adds
   `/admin/city-tracker` in Settings, the same as every other dashboard.
-- **The rows:** Overview, Places and Custom fields. **Kinds** opens from the ⋮ in
-  the left page's header. A kind has a name for one, a name for many, an icon, a
+- **The rows:** Overview, Places, Place types and Fields. A type has a name for one, a name for many, an icon, a
   colour, an address part, an introduction and a card style.
 
 ## The tabs
 
 - **Published, Needs you, Tips and Draft,** always these four.
-- **Needs you, in this order,** with whoever waited longest first inside each and
-  an amber dot after three days:
+- **Needs you, in this order,** with whoever waited longest first inside each:
   1. Reports that say "It hasn't closed".
   2. Places past their date, "Was due November 2026". The footer has "It's open"
      and "Move the date".
@@ -26,15 +24,14 @@ dashboard is (`people-dashboard.md`). `city-tracker.md` holds the rules.
 
 ## The list
 
-- **Columns:** name with the photo, status with its date, kind, neighbourhood,
-  views and changed. A heading sorts, and the server sorts the whole list.
-  Columns drop out as the panel narrows, neighbourhood and changed first, so a
-  name is not cut. The neighbourhood then stands under the name.
-- **Filter:** status, stage, kind, neighbourhood, Needs work, and the days Views
+- **Columns:** name with the photo, status with its date, type, neighbourhood, views
+  and updated. Type and neighbourhood are changed in their cells. In a narrow list
+  the neighbourhood stands under the name.
+- **Filter:** status, stage, type, neighbourhood, Needs work, and the days Views
   are counted over.
-- **Select:** Set a kind, Set a neighbourhood, Publish, Unpublish and Delete. A
+- **Select:** Set a type, Set a neighbourhood, Publish, Unpublish and Delete. A
   status is changed one place at a time, because each change needs its date.
-- **Needs work:** no photo, no write-up, no neighbourhood, or no news link. A
+- **Needs work:** no photo, no description, no neighbourhood, or no news link. A
   place with a listing doesn't need a news link. Published places only, and it
   never stops a save.
 
@@ -46,9 +43,7 @@ starts at "Not known", because most places added open have been for years.
 
 ## The place on the right
 
-- **Fields are lines,** and it saves itself 700ms after the last change. The line
-  under the header says "Saved", or what stops the save.
-- **The status opens a small window,** because each change asks for its date.
+- **The status opens in the same dropdown,** because each change asks for its date.
 - **"You may have this place already"** shows in amber for the same street
   address with a close name, or the same website. It only warns. The address is
   compared as it is typed, so "Queen Street East" and "Queen St E" are two
@@ -57,8 +52,11 @@ starts at "Not known", because most places added open have been for years.
   is linked until somebody clicks it.
 - **"Make a listing"** shows on an open place with no listing. It looks for a
   listing like it first, and offers "Link this one". A new one is a draft.
-- **The page icon** opens a draft as visitors would see it, at
+- **Preview** in the footer opens a draft as visitors would see it, at
   `/place-preview/<id>`, for admins only.
+- **A click on the photo** opens its credit and card settings, with "Change the
+  photo" under them.
+- **A news link left empty** goes when its box closes.
 - **The news links** are cleaned so only a web address is saved. Nothing checks
   whether one still works.
 
@@ -84,8 +82,7 @@ starts at "Not known", because most places added open have been for years.
   with, and a date. It makes a published place, or a draft when the listing has
   no address. A listing with a place already reads "Mark it closed on City
   tracker".
-- **"Close the listing"** in the Reports row does the same from
-  a "Closed for good" report, and marks every such report on that listing fixed.
+- **"Close the listing"** in Listings' Reports does the same from a "Closed for good" report, and marks every such report on that listing fixed.
 - **It is one save.** If any part fails, nothing changes.
 - **The box is left out** on a site with no places whose City tracker page is
   off.

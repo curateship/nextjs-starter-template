@@ -61,7 +61,7 @@ export function TrackerFiltersPanel({
             ) : null}
             {choices.kinds.length ? (
               <OneOf
-                heading="Kind"
+                heading="Type"
                 options={choices.kinds}
                 value={search.kind}
                 // Another kind has other fields, so the ones ticked for this one go with it.

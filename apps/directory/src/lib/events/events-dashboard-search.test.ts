@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  EVENTS_LIST_SECTIONS,
-  readEventsDashboardSearch,
-  withEveryRow,
-  withoutUnknownEventsSection,
-} from "@/lib/events/events-dashboard-search"
+import { readEventsDashboardSearch, withoutUnknownEventsSection } from "@/lib/events/events-dashboard-search"
 
 describe("an Events dashboard address naming a row that does not exist", () => {
   it("loses the row name and keeps everything else", () => {
@@ -34,20 +29,9 @@ describe("the Festivals row in the address", () => {
   })
 })
 
-describe("a site's own order of the rows", () => {
-  it("puts Festivals after Events when the order was dragged before Festivals existed", () => {
-    expect(withEveryRow(["fields", "signups", "events", "featured"])).toEqual([
-      "fields",
-      "signups",
-      "events",
-      "festivals",
-      "featured",
-    ])
-  })
-
-  it("leaves a full order, and no order, alone", () => {
-    const dragged = [...EVENTS_LIST_SECTIONS].reverse()
-    expect(withEveryRow(dragged)).toEqual(dragged)
-    expect(withEveryRow([])).toEqual([])
+describe("Featured events in the address", () => {
+  it("keeps the spots' own sort, and no other list's", () => {
+    expect(readEventsDashboardSearch({ section: "featured", sort: "paid", spots: "all" })).toEqual({ section: "featured", sort: "paid", spots: "all" })
+    expect(readEventsDashboardSearch({ section: "featured", sort: "views" })).toEqual({ section: "featured" })
   })
 })

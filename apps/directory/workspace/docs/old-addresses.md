@@ -6,8 +6,8 @@ address forwards to the new one. Somebody following last year's link to
 `/directory/joes-diner` lands on `/directory/joes-kitchen`, not on the
 page-not-found page.
 
-The admin never types a rule. Changing the "Address part" in a record's window
-and saving is the whole of it, and the field's tooltip says old links forward.
+The admin never types a rule. Changing "Page address" on an open record
+is the whole of it, and the line's tooltip says old links forward.
 
 ## The rules
 

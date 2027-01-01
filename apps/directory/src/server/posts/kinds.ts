@@ -18,12 +18,12 @@ import { postKinds, sitePosts } from "@/server/posts/schema"
  * for its own public page (Part 55), and an old address forwards.
  */
 
-const KIND_IS_GONE = "That kind no longer exists."
-const KIND_NOUN = { one: "kind", many: "kinds" }
+const KIND_IS_GONE = "That type no longer exists."
+const KIND_NOUN = { one: "type", many: "types" }
 
 function cleanName(raw: string): string {
   const name = raw.trim().slice(0, MAX_POST_KIND_NAME).trim()
-  if (!name) throw new Error("A kind needs a name.")
+  if (!name) throw new Error("A type needs a name.")
   return name
 }
 
@@ -32,7 +32,7 @@ function thisKind(workspaceId: string, id: string) {
 }
 
 function nameTaken(name: string) {
-  return `This site already has a kind called ${name}.`
+  return `This site already has a type called ${name}.`
 }
 
 async function nameIsTaken(workspaceId: string, name: string, exceptId: string | null, database: CustomShellDb) {
@@ -173,22 +173,6 @@ export async function updatePostKind(
   return { slug: row.slug }
 }
 
-/** A copy last in the list: the same colour and the first free "… copy" name. No post has it yet. */
-export async function duplicatePostKind(
-  workspaceId: string,
-  id: string,
-  database: CustomShellDb = db
-): Promise<{ id: string }> {
-  const [source] = await database.select().from(postKinds).where(thisKind(workspaceId, id)).limit(1)
-  if (!source) throw new Error(KIND_IS_GONE)
-  for (let number = 1; ; number += 1) {
-    const ending = number === 1 ? " copy" : ` copy ${number}`
-    const name = `${source.name.slice(0, MAX_POST_KIND_NAME - ending.length)}${ending}`
-    if (await nameIsTaken(workspaceId, name, null, database)) continue
-    return createPostKind(workspaceId, { name, color: readListingTypeColor(source.color) }, database)
-  }
-}
-
 /** Deletes a kind. Its posts stay with none, which the foreign key does; a change waiting on one is told here. */
 export async function deletePostKind(workspaceId: string, id: string, database: CustomShellDb = db): Promise<void> {
   // Loaded here, because content.ts checks a post's kind against this file.
@@ -216,6 +200,6 @@ export async function requirePostKind(
     .from(postKinds)
     .where(thisKind(workspaceId, kindId))
     .limit(1)
-  if (!row) throw new Error("That kind no longer exists. Pick another one.")
+  if (!row) throw new Error("That type no longer exists. Pick another one.")
   return row.id
 }

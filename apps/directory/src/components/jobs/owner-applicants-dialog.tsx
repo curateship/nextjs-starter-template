@@ -3,9 +3,9 @@ import { useRouter } from "@tanstack/react-router"
 import { PaperclipIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { RefusalQuestion } from "@/components/directory/refusal-question"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { JobSelect } from "@/components/jobs/job-form-fields"
-import { NotAFitDialog } from "@/components/jobs/not-a-fit-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -23,7 +23,7 @@ import { getOwnerJobErrorMessage, loadMyApplicants, saveMyApplicantStage, type J
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
-import { APPLICATION_KEEP_DAYS, STAGE_LABELS, STAGES, type Stage } from "@/lib/jobs/application-fields"
+import { APPLICATION_KEEP_DAYS, notAFitWords, STAGE_LABELS, STAGES, type Stage } from "@/lib/jobs/application-fields"
 import { resumeHref } from "@/lib/jobs/resume-files"
 
 /**
@@ -69,61 +69,65 @@ export function OwnerApplicantsDialog({ jobId, onClose }: { jobId: string | unde
   }
 
   return (
-    <>
-      <Dialog open={Boolean(jobId)} onOpenChange={(open) => !open && close()}>
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>
-              {found ? <WrappedTitle>{`Applicants for ${found.job.title}`}</WrappedTitle> : "Applicants"}
-            </DialogTitle>
-            <DialogDescription>Kept until {APPLICATION_KEEP_DAYS} days after the job closes.</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            {found ? (
-              <>
-                {found.applicants.length ? (
-                  found.applicants.map((application) => (
-                    <Applicant
-                      key={application.id}
-                      application={application}
-                      busy={busy}
-                      onStage={(stage) => {
-                        if (stage === application.stage) return
-                        if (stage === "not_a_fit") setRefusing(application)
-                        else setStage(application, stage)
-                      }}
-                    />
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground">Nobody has applied yet.</p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  People who applied never see these stages.
-                  {found.applicants.some((application) => application.resume)
-                    ? " Nothing checks the résumé files for viruses, so open them with care."
-                    : null}
-                </p>
-              </>
-            ) : read.error ? (
-              <ErrorRow message={read.error} onRetry={read.retry} />
-            ) : (
-              <LoadingRow label="Reading the applicants…" />
-            )}
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={close}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <NotAFitDialog
-        application={refusing}
-        busy={busy}
-        onCancel={() => setRefusing(null)}
-        onConfirm={(emailThem) => refusing && setStage(refusing, "not_a_fit", emailThem)}
-      />
-    </>
+    <Dialog open={Boolean(jobId)} onOpenChange={(open) => !open && close()}>
+      <DialogContent variant="admin">
+        <DialogHeader>
+          <DialogTitle>
+            {found ? <WrappedTitle>{`Applicants for ${found.job.title}`}</WrappedTitle> : "Applicants"}
+          </DialogTitle>
+          <DialogDescription>Kept until {APPLICATION_KEEP_DAYS} days after the job closes.</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {found ? (
+            <>
+              {found.applicants.length ? (
+                found.applicants.map((application) => (
+                  <Applicant
+                    key={application.id}
+                    application={application}
+                    busy={busy}
+                    onStage={(stage) => {
+                      if (stage === application.stage) return
+                      if (stage === "not_a_fit") setRefusing(application)
+                      else setStage(application, stage)
+                    }}
+                  />
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">Nobody has applied yet.</p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                People who applied never see these stages.
+                {found.applicants.some((application) => application.resume)
+                  ? " Nothing checks the résumé files for viruses, so open them with care."
+                  : null}
+              </p>
+            </>
+          ) : read.error ? (
+            <ErrorRow message={read.error} onRetry={read.retry} />
+          ) : (
+            <LoadingRow label="Reading the applicants…" />
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" onClick={close}>
+            Done
+          </Button>
+        </DialogFooter>
+        {/* Inside the window, so a click in the question isn't a click outside the window. */}
+        {refusing ? (
+          <RefusalQuestion
+            name={refusing.name}
+            label="Not a fit"
+            words={notAFitWords({ title: refusing.jobTitle, placeName: refusing.placeName })}
+            emailedAt={refusing.refusalSentAt}
+            busy={busy}
+            onClose={() => setRefusing(null)}
+            onConfirm={(emailThem) => setStage(refusing, "not_a_fit", emailThem)}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   )
 }
 

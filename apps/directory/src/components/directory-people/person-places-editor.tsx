@@ -2,8 +2,8 @@ import * as React from "react"
 import { MapPinIcon, StoreIcon } from "lucide-react"
 
 import { ListingPicker } from "@/components/directory/listing-picker"
-import { OrderedRows } from "@/components/directory/ordered-rows"
-import { RowThumbnail } from "@/components/events/events-dashboard/row-thumbnail"
+import { RecordRows } from "@/components/directory/record-rows"
+import { RowThumbnail } from "@/components/directory/row-thumbnail"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -126,7 +126,7 @@ export function PersonPlacesEditor({
   return (
     <div className="grid gap-3">
       {places.length ? (
-        <OrderedRows
+        <RecordRows
           id={`${id}-places`}
           rows={places.map((place) => ({
             id: place.id,
@@ -134,7 +134,6 @@ export function PersonPlacesEditor({
             line: placeLine(place),
             lead: <RowThumbnail url={place.image} icon={place.listingId ? StoreIcon : MapPinIcon} />,
           }))}
-          numbered={false}
           onOrder={(ids) => onChange(ids.map((placeId) => places.find((place) => place.id === placeId)!))}
           onOpen={
             onOpenListing

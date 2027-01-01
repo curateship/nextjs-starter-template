@@ -302,7 +302,7 @@ export type TypicalPriceLine = {
   neighbourhood: string
   /** The neighbourhood's page, when it has one. */
   neighbourhoodSlug: string | null
-  /** The kind's name, or "Other kinds". */
+  /** The kind's name, or "Other types". */
   kind: string
   /** "$899,000" or "$2,400 a month": the middle asking price of the properties counted. */
   typical: string
@@ -375,7 +375,7 @@ export async function readTypicalPrices(
       out[deal].push({
         neighbourhood: area?.name ?? "Other areas",
         neighbourhoodSlug: area?.slug ?? null,
-        kind: kinds.find((each) => each.id === row.kindId)?.name ?? "Other kinds",
+        kind: kinds.find((each) => each.id === row.kindId)?.name ?? "Other types",
         typical: priceText({ deal, priceCents: Math.round(Number(row.typical)) }),
         count: row.count,
       })

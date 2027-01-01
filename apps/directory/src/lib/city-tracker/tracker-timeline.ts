@@ -4,12 +4,15 @@ import {
   hasPassed,
   isLaterThan,
   lastDayOf,
+  shortDay,
   trackerDateInWords,
+  trackerDateShort,
   trackerDateText,
   type TrackerDate,
 } from "@/lib/city-tracker/tracker-date"
 import {
   isUpcoming,
+  standingLabel,
   TRACKER_STAGE_LABELS,
   TRACKER_STATUS_LABELS,
   type TrackerStage,
@@ -111,6 +114,29 @@ export function standingDateText(place: TrackerStanding, today: string): string 
   if (!place.date) return "Opening date not known"
   const verb = place.cancelled ? "Cancelled" : place.status === "closed" ? "Closed" : "Opened"
   return `${verb} ${trackerDateInWords(place.date)}`
+}
+
+/**
+ * The status as the dashboard's list says it: a label, and the date alone
+ * under it, so nothing is said twice.
+ */
+export function standingInList(place: TrackerStanding, today: string): { label: string; date: string } {
+  const label = place.status === "open" ? "Opened" : standingLabel(place)
+  if (!place.status) return { label, date: "" }
+  if (place.lastDay) return { label: "Open", date: `Last day ${shortDay(place.lastDay, today)}` }
+  if (!place.date) return { label, date: isUpcoming(place) ? "No date yet" : "Date not known" }
+  const date = trackerDateShort(place.date)
+  if (isPastItsDate(place, today)) return { label, date: `Was due ${date}` }
+  return { label, date: place.status === "building" ? `Opening ${date}` : date }
+}
+
+/** The same as one line of words: "Opened Oct 15, 2026", "Closed fall 2026". */
+export function standingLine(place: TrackerStanding, today: string): string {
+  const { label, date } = standingInList(place, today)
+  const joined = place.date && !place.lastDay && (place.status === "open" || place.status === "closed")
+  if (joined) return `${label} ${place.date!.exact === "season" ? date.toLowerCase() : date}`
+  if (place.status === "soon" && place.date && !isPastItsDate(place, today)) return `Opening ${place.date.exact === "season" ? date.toLowerCase() : date}`
+  return [label, date].filter(Boolean).join(" · ")
 }
 
 /** A countdown starts this many days out. "Opens in 412 days" helps nobody (Part 21). */

@@ -14,7 +14,7 @@ import {
   type TrackerPatch,
   type TrackerPlace,
 } from "@/lib/api/city-tracker/places"
-import { standingLabel, TRACKER_LINK_MAX, TRACKER_NAME_MAX, type TrackerPhoto } from "@/lib/city-tracker/tracker-fields"
+import { standingLabel, TRACKER_LINK_MAX, TRACKER_NAME_MAX } from "@/lib/city-tracker/tracker-fields"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { useLoad } from "@/lib/hooks/use-load"
 import { POST_CREDIT_MAX } from "@/lib/posts/post-blocks"
@@ -170,69 +170,36 @@ export function LastDayBox({ lastDay, busy, onPick }: { lastDay: string | null; 
   )
 }
 
-type Credits = { photo: string; photoCredit: string; photoCreditUrl: string; gallery: TrackerPhoto[] }
-
-/** Who took each photo (Part 31). */
-export function CreditsBox({ value, onChange }: { value: Credits; onChange: (patch: Partial<Credits>) => void }) {
-  return (
-    <div className="grid gap-4">
-      {value.photo ? (
-        <CreditFields
-          id="credit-main"
-          url={value.photo}
-          name="Main photo"
-          credit={value.photoCredit}
-          link={value.photoCreditUrl}
-          onChange={(photoCredit, photoCreditUrl) => onChange({ photoCredit, photoCreditUrl })}
-        />
-      ) : null}
-      {value.gallery.map((photo, index) => (
-        <CreditFields
-          key={photo.url}
-          id={`credit-${index}`}
-          url={photo.url}
-          name={`Photo ${index + 1}`}
-          credit={photo.credit}
-          link={photo.creditUrl}
-          onChange={(credit, creditUrl) =>
-            onChange({ gallery: value.gallery.map((each, at) => (at === index ? { ...each, credit, creditUrl } : each)) })
-          }
-        />
-      ))}
-    </div>
-  )
-}
-
-function CreditFields({
-  id,
-  url,
-  name,
+/** Who took a photo (Part 31), in the photo's own dropdown. */
+export function CreditFields({
   credit,
   link,
   onChange,
 }: {
-  id: string
-  url: string
-  name: string
   credit: string
   link: string
   onChange: (credit: string, link: string) => void
 }) {
   return (
-    <div role="group" aria-label={name} className="flex items-start gap-3">
-      <img src={url} alt="" className="size-10 shrink-0 rounded-md object-cover" />
-      <div className="grid min-w-0 flex-1 gap-2">
-        <FieldLabel htmlFor={id}>{name}, credit</FieldLabel>
-        <Input id={id} maxLength={POST_CREDIT_MAX} placeholder="Jo Park" value={credit} onChange={(event) => onChange(event.target.value, link)} />
-        <Input
-          aria-label={`${name}, a link for the credit`}
-          inputMode="url"
-          maxLength={TRACKER_LINK_MAX}
-          placeholder="A link, if they have one"
-          value={link}
-          onChange={(event) => onChange(credit, event.target.value)}
-        />
-      </div>
+    <div className="grid gap-2">
+      <FieldLabel htmlFor="photo-credit" hint="Shown small under the photo on the place's page.">
+        Photo by
+      </FieldLabel>
+      <Input
+        id="photo-credit"
+        maxLength={POST_CREDIT_MAX}
+        placeholder="Jo Park"
+        value={credit}
+        onChange={(event) => onChange(event.target.value, link)}
+      />
+      <Input
+        aria-label="A link for the credit"
+        inputMode="url"
+        maxLength={TRACKER_LINK_MAX}
+        placeholder="A link, if they have one"
+        value={link}
+        onChange={(event) => onChange(credit, event.target.value)}
+      />
     </div>
   )
 }

@@ -12,7 +12,6 @@ vi.mock("@tanstack/react-router", async (original) => ({ ...(await original<obje
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
 vi.mock("@/components/posts/post-editor", () => ({ PostEditor: () => null }))
 vi.mock("@/components/shared/image-upload", () => ({ ImageUpload: () => null }))
-vi.mock("@/components/shared/record-preview-link", () => ({ RecordPreviewLink: () => null }))
 vi.mock("@/components/events/event-sign-ups-card", async () => {
   const { Input } = await import("@/components/ui/input")
   return {
@@ -23,6 +22,7 @@ vi.mock("@/components/events/event-sign-ups-card", async () => {
 })
 
 import { EventRecord } from "@/components/events/events-dashboard/event-record"
+import { recordWorkForTests } from "@/components/shared/three-panel/record-work-for-tests"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 /** The open event: its red words lead to the box, and moving it asks first (task polish/38, Parts 4, 14 and 31). */
@@ -107,11 +107,20 @@ afterEach(async () => {
 })
 
 async function open(data: object) {
-  api.loadEventForEdit.mockResolvedValue(data)
   await act(async () =>
     root.render(
       <TooltipProvider>
-        <EventRecord eventId="e1" title="Park concert" categories={[]} onSaved={() => undefined} onOpenEvent={() => undefined} />
+        <EventRecord
+          eventId="e1"
+          title="Park concert"
+          read={async () => data as never}
+          categories={[]}
+          work={recordWorkForTests()}
+          actionsOf={() => []}
+          onSaved={() => undefined}
+          onGone={() => undefined}
+          onOpenEvent={() => undefined}
+        />
       </TooltipProvider>
     )
   )
@@ -132,28 +141,29 @@ const type = (id: string, words: string) =>
     box(id).dispatchEvent(new Event("input", { bubbles: true }))
   })
 const leave = (id: string) => act(async () => box(id).blur())
-const row = (id: string) => document.getElementById(id)!.querySelector("button")!
-async function openRow(id: string) {
-  if (!document.getElementById(id)) await click(button("Event menu"))
-  await click(row(id))
-}
+/** A line of Details, by its name. */
+const line = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>("[data-slot=property-rows] button")].find((each) => each.textContent?.startsWith(label))!
+const openLine = (label: string) => click(line(label))
 const dialog = () => document.querySelector<HTMLElement>("[role=dialog] h2")?.closest<HTMLElement>("[role=dialog]") ?? null
 const lastSave = () => api.saveEvent.mock.lastCall?.[0]
 
 it("opens the title's box from the red words", async () => {
   await open(record())
-  await openRow("event-title-row")
-  await type("event-title", "")
-  await click(button("Event menu"))
+  const titleBox = () => document.querySelector<HTMLInputElement>("[role=dialog] input")
+  await openLine("Name")
+  await type(titleBox()!.id, "")
+  await openLine("Name")
   await wait(300)
-  expect(box("event-title")).toBeNull()
-  await click(button("Give it a title to save"))
-  expect(document.activeElement).toBe(box("event-title"))
+  expect(titleBox()).toBeNull()
+  expect(line("Changes").textContent).toContain("Give it a title to save")
+  await openLine("Changes")
+  expect(document.activeElement).toBe(titleBox())
 })
 
 it("asks before a new time moves people, and emails them only with the tick on", async () => {
   await open(record())
-  await openRow("event-start-time-row")
+  await openLine("Starts")
   // 19:00 to 20:30, by way of 02:00.
   for (const passing of ["02:00", "20:00", "20:30"]) {
     await type("event-start-time", passing)
@@ -179,7 +189,7 @@ it("asks before a new time moves people, and emails them only with the tick on",
 
 it("fixes a typo in the time with the tick off, and tells nobody", async () => {
   await open(record())
-  await openRow("event-start-time-row")
+  await openLine("Starts")
   await type("event-start-time", "19:05")
   await leave("event-start-time")
   await wait(20)
@@ -192,7 +202,7 @@ it("fixes a typo in the time with the tick off, and tells nobody", async () => {
 
 it("puts the old time back on Cancel, and saves nothing", async () => {
   await open(record())
-  await openRow("event-start-time-row")
+  await openLine("Starts")
   await type("event-start-time", "20:30")
   await leave("event-start-time")
   await wait(20)
@@ -200,22 +210,21 @@ it("puts the old time back on Cancel, and saves nothing", async () => {
   await wait()
   expect(api.saveEvent).not.toHaveBeenCalled()
   await wait(300)
-  if (!document.getElementById("event-start-time-row")) await click(button("Event menu"))
-  expect(row("event-start-time-row").textContent).toContain("7:00 PM")
+  expect(line("Starts").textContent).toContain("7:00 PM")
 })
 
-it("asks when the ⋮ closes on a time still being typed", async () => {
+it("asks when the box closes on a time still being typed", async () => {
   await open(record())
-  await openRow("event-start-time-row")
+  await openLine("Starts")
   await type("event-start-time", "20:30")
-  await click(button("Event menu"))
+  await openLine("Starts")
   await wait(300)
   expect(dialog()!.textContent).toContain("Move Park concert?")
 })
 
 it("moves with no question when nobody is on the list, when it is off, and to a time that has gone", async () => {
   await open(record({}, { signUps: [], waitingList: [] }))
-  await openRow("event-start-time-row")
+  await openLine("Starts")
   await type("event-start-time", "20:30")
   await leave("event-start-time")
   await wait()
@@ -225,7 +234,7 @@ it("moves with no question when nobody is on the list, when it is off, and to a 
   await act(async () => root.unmount())
   root = createRoot(host)
   await open(record({ startDate: "2099-06-01", startTime: "13:00" }))
-  await openRow("event-start-time-row")
+  await openLine("Starts")
   await type("event-start-time", "09:00")
   await leave("event-start-time")
   await wait()
@@ -235,7 +244,7 @@ it("moves with no question when nobody is on the list, when it is off, and to a 
 
 it("leaves the start time on Enter without the key press reaching the Move window", async () => {
   await open(record())
-  await openRow("event-start-time-row")
+  await openLine("Starts")
   await type("event-start-time", "20:30")
   // A browser clicks the button the cursor lands on unless the press is stopped.
   const press = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
@@ -247,10 +256,8 @@ it("leaves the start time on Enter without the key press reaching the Move windo
 })
 
 async function pickScheduled() {
-  await click(button("Event menu"))
   await act(async () =>
-    void buttons()
-      .find((each) => each.textContent?.startsWith("Schedule"))!
+    void line("Schedule")
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
   )
   await wait(20)
@@ -280,7 +287,7 @@ it("won't put an event back on at a time that has passed", async () => {
 it("says where to change a repeating event's day when that day has passed", async () => {
   await open(record({ scheduleStatus: "cancelled", startDate: "2099-05-29", repeat: { freq: "weekly", weekdays: [5], until: null } }))
   await pickScheduled()
-  expect(dialog()!.textContent).toContain("Change Start day under When and where first, then put it back on.")
+  expect(dialog()!.textContent).toContain("Change Start day in Details first, then put it back on.")
   await click(button("Put it back on"))
   expect(api.setEventSchedule).not.toHaveBeenCalled()
 })
@@ -300,7 +307,7 @@ const twoFestivals = [
   { id: "f1", title: "Harbour Lights" },
   { id: "f2", title: "Winter Fest" },
 ]
-const festivalLine = () => buttons().find((each) => each.textContent?.startsWith("Festival"))!
+const festivalLine = () => line("Festival")
 const pick = (name: string) =>
   click([...document.querySelectorAll<HTMLElement>("[role^=menuitem]")].find((each) => each.textContent?.trim() === name)!)
 async function openFestivalLine() {
@@ -314,7 +321,6 @@ async function openFestivalLine() {
 it("puts the event in a festival by its own door, never through the event's save", async () => {
   festivalApi.joinFestival.mockResolvedValue({ kind: "added", ids: ["e1"] })
   await open(record({}, { festivals: { choices: twoFestivals, festivalId: null, dates: {} } }))
-  await click(button("Event menu"))
   expect(festivalLine().textContent).toContain("None")
   await openFestivalLine()
   await pick("Harbour Lights")
@@ -326,7 +332,6 @@ it("puts the event in a festival by its own door, never through the event's save
 
 it("takes it out with None", async () => {
   await open(record({}, { festivals: { choices: twoFestivals, festivalId: "f2", dates: {} } }))
-  await click(button("Event menu"))
   expect(festivalLine().textContent).toContain("Winter Fest")
   await openFestivalLine()
   await pick("None")

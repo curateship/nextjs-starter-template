@@ -36,7 +36,7 @@ page is 1152px at its widest.
   addresses (`…@sentry-next.wixpress.com`), template placeholders such as
   `example@domain.com`, and image names such as `account-default@2x.png`.
   `isJunkEmail` in `src/lib/directory/contact-links.ts` drops them whenever a
-  listing's links are read or saved, so they never show and Outreach never
+  listing's links are read or saved, so they never show and Invitations never
   writes to them. `junk-emails.md` has the cleanup that took them out of the
   saved listings.
 - **"Report a problem" is the last of those rows**, not a link at the foot of

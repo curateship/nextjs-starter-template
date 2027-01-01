@@ -1,14 +1,12 @@
 import * as React from "react"
 
-import { WrappedTitle } from "@/components/directory/wrapped-title"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DatePicker } from "@/components/ui/date-picker"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { eventHasStarted, formatEventClock, formatEventShortDay } from "@/lib/events/event-time"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
-import { useLastValue } from "@/lib/hooks/use-last-value"
 
 export type EventStart = { date: string; time: string }
 
@@ -60,7 +58,7 @@ export function TellPeopleTick({
 export function EventMoveQuestion({
   open,
   title,
-  from: fromNow,
+  from,
   to,
   timeZone,
   people,
@@ -88,17 +86,15 @@ export function EventMoveQuestion({
       setTried(false)
     }
   }
-  // The old start stays in the words while the window closes on "Move it".
-  const from = useLastValue(open ? fromNow : null) ?? fromNow
   const whole = Boolean(to.date && to.time)
   const gone = whole && eventHasStarted({ startDate: to.date, startTime: to.time }, timeZone, new Date())
   return (
-    <ConfirmDialog
+    <QuestionDropdown
       open={open}
       onOpenChange={(next) => {
         if (!next) onCancel()
       }}
-      title={<WrappedTitle>Move {title}?</WrappedTitle>}
+      title={`Move ${title}?`}
       description={`It was ${startWords(from)}. Everybody on its list keeps their place.`}
       confirmLabel="Move it"
       destructive={false}
@@ -108,7 +104,7 @@ export function EventMoveQuestion({
         document.getElementById(to.date ? "event-move-time" : "event-move-day")?.focus()
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <div className="grid content-start gap-2">
           <FieldLabel htmlFor="event-move-day">Day</FieldLabel>
           <DatePicker
@@ -129,7 +125,7 @@ export function EventMoveQuestion({
           />
         </div>
         {tried && !whole ? (
-          <p role="alert" className="text-xs text-destructive sm:col-span-2">
+          <p role="alert" className="text-xs text-destructive">
             {to.date ? "Pick the start time." : "Pick the day."}
           </p>
         ) : null}
@@ -139,6 +135,6 @@ export function EventMoveQuestion({
       ) : (
         <TellPeopleTick id="event-move-tell" people={people} from={from} checked={tell} onCheckedChange={setTell} />
       )}
-    </ConfirmDialog>
+    </QuestionDropdown>
   )
 }

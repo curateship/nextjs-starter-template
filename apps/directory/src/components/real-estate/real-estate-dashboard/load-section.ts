@@ -2,6 +2,7 @@ import type { AnyRouter } from "@tanstack/react-router"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { loadCustomSectionRows, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
+import { spotsAsked } from "@/lib/api/directory/featured-spots-input"
 import { loadFeaturedPropertiesPage, type FeaturedPropertiesPage } from "@/lib/api/real-estate/featured"
 import { loadRealEstateKinds, type RealEstateKind } from "@/lib/api/real-estate/kinds"
 import {
@@ -13,8 +14,11 @@ import {
   type ViewingsPage,
 } from "@/lib/api/real-estate/people"
 import { loadRealEstateList, type RealEstateListPage } from "@/lib/api/real-estate/real-estate"
+import { VISITOR_SORT_COLUMNS } from "@/lib/directory/visitor-sort"
+import { readOneOf } from "@/lib/nav/list-search"
 import { ENQUIRY_STAGES } from "@/lib/real-estate/enquiry-fields"
 import { RENTAL_STAGES } from "@/lib/real-estate/rental-application-fields"
+import { REAL_ESTATE_SORT_COLUMNS } from "@/lib/real-estate/real-estate-sort"
 import { realEstateSectionOf, type RealEstateSearch } from "@/lib/real-estate/real-estate-dashboard-search"
 
 /** What the route reads for the Real estate dashboard's row showing. Each row reads only its own records. */
@@ -50,7 +54,14 @@ export function forgetRealEstateLists(router: AnyRouter) {
 export async function loadRealEstateSection(search: RealEstateSearch): Promise<RealEstateLoaded> {
   const section = realEstateSectionOf(search)
   // What the three rows of people share: one property's only, the words searched for, and the page.
-  const people = { propertyId: search.property, q: search.q, page: search.page, limit: search.size }
+  const people = {
+    propertyId: search.property,
+    q: search.q,
+    page: search.page,
+    limit: search.size,
+    sort: readOneOf(search.sort, VISITOR_SORT_COLUMNS),
+    direction: search.direction,
+  }
   switch (section) {
     case "overview":
       return { section }
@@ -74,12 +85,7 @@ export async function loadRealEstateSection(search: RealEstateSearch): Promise<R
     case "featured":
       return {
         section,
-        page: await loadFeaturedPropertiesPage({
-          spots: search.spots ?? "running",
-          q: search.q,
-          page: search.page,
-          limit: search.size,
-        }),
+        page: await loadFeaturedPropertiesPage(spotsAsked(search)),
       }
     case "properties": {
       const [page, kinds] = await Promise.all([
@@ -87,8 +93,9 @@ export async function loadRealEstateSection(search: RealEstateSearch): Promise<R
           tab: search.tab ?? "active",
           kindId: search.kind,
           deal: search.deal,
-          sort: search.sort,
+          sort: readOneOf(search.sort, REAL_ESTATE_SORT_COLUMNS),
           direction: search.direction,
+          days: search.days,
           q: search.q,
           page: search.page,
           limit: search.size,

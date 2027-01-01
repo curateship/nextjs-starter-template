@@ -105,7 +105,7 @@ describe("a property sent through the form", () => {
       lister: { name: "Sam Owner" },
     })
     // In no list an admin sees, and on no page.
-    expect(await realEstateTabCounts(alpha.id, database)).toMatchObject({ waiting: 0, draft: 0, active: 0 })
+    expect(await realEstateTabCounts(alpha.id, {}, database)).toMatchObject({ waiting: 0, draft: 0, active: 0 })
     expect(await readPublicRealEstate(alpha, "brick-house", database)).toBeNull()
 
     expect(await confirmPostedRealEstate("not-the-token", database)).toEqual({ outcome: "unknown" })
@@ -115,7 +115,7 @@ describe("a property sent through the form", () => {
       workspaceId: alpha.id,
       posterName: "Sam Owner",
     })
-    expect((await realEstateTabCounts(alpha.id, database)).waiting).toBe(1)
+    expect((await realEstateTabCounts(alpha.id, {}, database)).waiting).toBe(1)
     expect(await confirmPostedRealEstate(sent.token, database, day(1))).toEqual({ outcome: "already" })
     expect((await getRealEstateRecord(alpha.id, sent.id, database))!.postedBy).toEqual({
       name: "Sam Owner",

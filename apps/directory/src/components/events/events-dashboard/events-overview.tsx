@@ -1,154 +1,85 @@
-import type * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
-import { OverviewFigure } from "@/components/directory/overview-figure"
-import { WidgetCard } from "@/components/shared/widgets/widget-card"
-import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
-import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
-import { ErrorRow } from "@/components/ui/error-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { NumberCard } from "@/components/shared/three-panel/number-card"
+import { DashboardOverview, NeedsYouCard, OverviewList, weekAgainstLast } from "@/components/shared/three-panel/overview"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
-import { getEventsDashboardErrorMessage, loadEventsOverview, type EventsOverview as Overview } from "@/lib/api/events/events-dashboard"
-import { EVENTS_WIDGET_OFFER, findEventsWidget, type EventsWidgetId } from "@/lib/events/events-dashboard-page"
+import { getDashboardErrorMessage } from "@/lib/api/directory/dashboard-pages"
+import { loadEventsOverview, type EventsOverview as Overview } from "@/lib/api/events/events-dashboard"
+import { viewsText } from "@/lib/directory/listing-sort"
 import { formatEventShortDay } from "@/lib/events/event-time"
+import { EVENTS_WIDGET_OFFER, type EventsWidgetId } from "@/lib/events/events-dashboard-page"
+import type { EventsSearch } from "@/lib/events/events-dashboard-search"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 
 /**
- * The Events dashboard's Overview (task events/37, Part 1): the site's
- * widgets in the shell's grid, straight on the dashboard beside the left
- * page, as the Listings dashboard's Overview is. Three figures (coming up
- * this week, sign-ups this week, suggestions waiting) and two lists (most
- * viewed in 30 days, events filling up). A row opens its event, and a figure
- * the list it counts (polish/21, Part 17).
+ * The Events dashboard's Overview (task events/37, Part 1), on the shell's
+ * shared page. Events has no requests tab, so Needs you counts the suggestions
+ * waiting and opens them on their own page.
  */
 export function EventsOverview({ layout, onChange }: { layout: WidgetLayout; onChange: (layout: WidgetLayout) => void }) {
   const navigate = useNavigate()
-  const read = useLoad(loadEventsOverview, getEventsDashboardErrorMessage, { remember: "directory-events-overview" })
-
-  const draw = (id: EventsWidgetId) => {
-    if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
-    if (!read.data) return <Quiet>Reading…</Quiet>
-    const data = read.data
-    switch (id) {
-      case "coming-this-week":
-        return (
-          <OverviewFigure
-            value={data.comingThisWeek}
-            line="Published events today or in the next six days"
-            onPress={() => void navigate({ to: "/admin/events", search: {} })}
-          />
-        )
-      case "signups-this-week":
-        return (
-          <OverviewFigure
-            value={data.signUpsThisWeek}
-            line="People who signed up in the last seven days"
-            onPress={() => void navigate({ to: "/admin/events", search: { section: "signups" } })}
-          />
-        )
-      case "waiting-suggestions":
-        return (
-          <OverviewFigure
-            value={data.waitingSuggestions}
-            line={data.waitingSuggestions ? "Waiting in Event suggestions" : "Nothing waiting in Event suggestions"}
-            onPress={() => void navigate({ to: "/admin/event-submissions" })}
-          />
-        )
-      case "most-viewed":
-        return <MostViewed data={data} />
-      case "filling-up":
-        return <FillingUp data={data} />
-    }
-  }
+  const read = useLoad(loadEventsOverview, getDashboardErrorMessage, { remember: "directory-events-overview" })
+  const go = (search: EventsSearch) => void navigate({ to: "/admin/events", search })
 
   return (
-    <WidgetGrid
+    <DashboardOverview<EventsWidgetId, Overview>
       offer={EVENTS_WIDGET_OFFER}
       layout={layout}
       onChange={onChange}
-      drawWidget={(id) => {
-        const widget = findEventsWidget(id)
-        if (!widget) return null
-        const Icon = widget.icon
-        return (
-          <WidgetCard title={widget.label} icon={<Icon />} menu={<WidgetMenu title={widget.label} />}>
-            {draw(widget.id)}
-          </WidgetCard>
-        )
+      read={read}
+      draw={{
+        "waiting-suggestions": (data) => (
+          <NeedsYouCard waiting={data.waiting} oldest={data.oldestWaiting} onOpen={() => void navigate({ to: "/admin/event-submissions" })} />
+        ),
+        "views-this-week": (data) => (
+          <NumberCard
+            value={data.viewsThisWeek}
+            line={weekAgainstLast(data.viewsThisWeek, data.viewsWeekBefore)}
+            onOpen={() => go({ sort: "views", days: 7 })}
+          />
+        ),
+        "coming-this-week": (data) => (
+          <NumberCard value={data.comingThisWeek} line="Published events today or in the next six days" onOpen={() => go({})} />
+        ),
+        "signups-this-week": (data) => (
+          <NumberCard
+            value={data.signUpsThisWeek}
+            line={weekAgainstLast(data.signUpsThisWeek, data.signUpsWeekBefore)}
+            onOpen={() => go({ section: "signups" })}
+          />
+        ),
+        "most-viewed": (data) => (
+          <OverviewList
+            empty="No event page has been visited in the last 30 days."
+            rows={data.mostViewed.map((row) => ({
+              key: row.id,
+              title: row.title,
+              value: viewsText(row.views),
+              // On its own tab, as the address names it: a past event or a draft
+              // is not in Upcoming's list, where the row would open alone.
+              onOpen: () => go({ open: row.id, tab: row.tab === "upcoming" ? undefined : row.tab }),
+            }))}
+            onSeeAll={() => go({ sort: "views", days: 30 })}
+          />
+        ),
+        "filling-up": (data) => (
+          <OverviewList
+            empty="No event to come takes sign-ups with a seat limit."
+            rows={data.filling.map((row) => {
+              const left = Math.max(0, row.seats - row.taken)
+              return {
+                key: row.id,
+                title: row.title,
+                line: formatEventShortDay(row.startDate),
+                value: left === 0 ? "Full" : `${left} ${plural(left, "seat", "seats")} left`,
+                onOpen: () => go({ open: row.id }),
+              }
+            })}
+            onSeeAll={() => go({})}
+          />
+        ),
       }}
     />
-  )
-}
-
-function Scroll({ children }: { children: React.ReactNode }) {
-  return (
-    <ScrollArea className="min-h-0 flex-1">
-      <div className="grid p-1.5">{children}</div>
-    </ScrollArea>
-  )
-}
-
-function Quiet({ children }: { children: React.ReactNode }) {
-  return <p className="p-3 text-sm text-muted-foreground">{children}</p>
-}
-
-function Row({ title, line, value, onPress }: { title: string; line?: string; value?: string; onPress: () => void }) {
-  return (
-    <button
-      type="button"
-      className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      onClick={onPress}
-    >
-      <span className="grid min-w-0 flex-1">
-        <span className="truncate">{title}</span>
-        {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
-      </span>
-      {value ? (
-        <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums">{value}</span>
-      ) : null}
-    </button>
-  )
-}
-
-function MostViewed({ data }: { data: Overview }) {
-  const navigate = useNavigate()
-  if (!data.mostViewed.length) return <Quiet>No event page has been visited in the last 30 days.</Quiet>
-  return (
-    <Scroll>
-      {data.mostViewed.map((row) => (
-        <Row
-          key={row.id}
-          title={row.title}
-          value={`${row.views.toLocaleString()} ${plural(row.views, "view", "views")}`}
-          // On its own tab, as the address names it: a past event or a draft
-          // is not in Upcoming's list, where the row would open alone.
-          onPress={() =>
-            void navigate({ to: "/admin/events", search: { open: row.id, tab: row.tab === "upcoming" ? undefined : row.tab } })
-          }
-        />
-      ))}
-    </Scroll>
-  )
-}
-
-function FillingUp({ data }: { data: Overview }) {
-  const navigate = useNavigate()
-  if (!data.filling.length) return <Quiet>No event to come takes sign-ups with a seat limit.</Quiet>
-  return (
-    <Scroll>
-      {data.filling.map((row) => {
-        const left = Math.max(0, row.seats - row.taken)
-        return (
-          <Row
-            key={row.id}
-            title={row.title}
-            line={formatEventShortDay(row.startDate)}
-            value={left === 0 ? "Full" : `${left} ${plural(left, "seat", "seats")} left`}
-            onPress={() => void navigate({ to: "/admin/events", search: { open: row.id } })}
-          />
-        )
-      })}
-    </Scroll>
   )
 }

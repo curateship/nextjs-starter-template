@@ -1,4 +1,6 @@
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
+import { type ListingViewRange, readListingViewRange } from "@/lib/directory/listing-sort"
+import { VISITOR_SORT_COLUMNS, type VisitorSortColumn } from "@/lib/directory/visitor-sort"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { STAGES, type Stage } from "@/lib/jobs/application-fields"
 import { JOB_SORT_COLUMNS, JOB_TABS, type JobSortColumn, type JobTab } from "@/lib/jobs/job-sort"
@@ -23,7 +25,7 @@ export const JOBS_SECTION_LABELS: Record<JobsSection, string> = {
   overview: "Overview",
   jobs: "Jobs",
   applications: "Applications",
-  kinds: "Kinds",
+  kinds: "Job types",
   fields: "Custom fields",
 }
 
@@ -36,8 +38,11 @@ export type JobsSearch = {
   tab?: Exclude<JobTab, "open">
   /** Jobs: one kind, picked in the Kinds block or the Filter. */
   kind?: string
-  sort?: JobSortColumn
+  /** The column of the row showing: Applications has its own. */
+  sort?: JobSortColumn | VisitorSortColumn
   direction?: "asc" | "desc"
+  /** Jobs: the days Views are counted over. Without it, all time. */
+  days?: Exclude<ListingViewRange, "all">
   /** Applications: one stage. */
   stage?: Stage
   /** Applications: one job's. */
@@ -45,6 +50,12 @@ export type JobsSearch = {
   page?: number
   size?: number
 }
+
+/** Where the dashboard was, in this browser: its row, filters and open record. */
+export const JOBS_PLACE_KEY = "directory-jobs-place"
+
+/** What each row keeps between visits (`useDashboard`). */
+export const JOBS_FILTERS = ["tab", "kind", "stage", "days", "sort", "direction", "size"] as const satisfies readonly (keyof JobsSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -60,10 +71,12 @@ export function readJobsDashboardSearch(search: Record<string, unknown>): JobsSe
   const tab = readOneOf(search.tab, JOB_TABS)
   if (tab && tab !== "open") out.tab = tab
   if (typeof search.kind === "string" && ID.test(search.kind)) out.kind = search.kind
-  const sort = readOneOf(search.sort, JOB_SORT_COLUMNS)
+  const sort = readOneOf(search.sort, section === "applications" ? VISITOR_SORT_COLUMNS : JOB_SORT_COLUMNS)
   if (sort) out.sort = sort
   const direction = readDirection(search.direction)
   if (direction) out.direction = direction
+  const days = readListingViewRange(search.days)
+  if (days !== undefined && days !== "all") out.days = days
   const stage = readOneOf(search.stage, STAGES)
   if (stage) out.stage = stage
   if (typeof search.job === "string" && ID.test(search.job)) out.job = search.job

@@ -18,6 +18,7 @@ import { BroadcastStatusPanel } from "@/components/broadcasts/broadcast-status-p
 import { SaveTemplateView } from "@/components/broadcasts/save-template-view"
 import { SendBroadcastDialog } from "@/components/broadcasts/send-broadcast-dialog"
 import { SendTestView } from "@/components/broadcasts/send-test-view"
+import { DOT } from "@/components/crm/crm-table"
 import { deleteBroadcastsQuestion, deleteTemplatesQuestion } from "@/components/crm/delete-questions"
 import { EmailDetails, FromNameRow } from "@/components/crm/email-details"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
@@ -246,6 +247,7 @@ function OpenBroadcast({
         // 13 Dec 2026: "there should not be any fallbacks when its empty.
         // there is no such thing as broadcast name. only subject").
         title={fields.subject}
+        status={{ label: BROADCAST_STATUS_LABELS[broadcast.status], dot: DOT.broadcast[broadcast.status] }}
         bare
         body={
           <EmailPage

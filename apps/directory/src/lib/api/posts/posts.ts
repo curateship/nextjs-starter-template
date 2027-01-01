@@ -2,9 +2,10 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { bulkIdsInput, categoryChangeInput, featuredChangeInput, statusChangeInput } from "@/lib/api/bulk-change-input"
-import { withoutType, type BulkChange, type BulkRecordChange } from "@/lib/bulk-change"
+import { type BulkChange } from "@/lib/bulk-change"
+import { withoutType, type BulkRecordChange } from "@/lib/directory/bulk-record-change"
 import type { CustomSection } from "@/lib/directory/custom-fields"
-import type { ListingViewRange } from "@/lib/directory/listing-sort"
+import { type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
 import { POST_COVER_SHAPES, type PostContent } from "@/lib/posts/post-content"
 import {
   MAX_POST_CARD_TITLE,
@@ -20,15 +21,14 @@ import type { PostKind } from "@/lib/posts/post-kinds"
 import { POST_SORT_COLUMNS, type PostSortColumn } from "@/lib/posts/post-sort"
 import { DRAFT_STAGES, POST_TABS, type DraftStage, type PostTab } from "@/lib/posts/post-stages"
 import { POST_SHOWS, type PostGap, type PostShow } from "@/lib/posts/post-upkeep"
+import type { PostViews } from "@/lib/posts/post-views"
 import { siteDay } from "@/lib/posts/site-day"
-import { POST_VIEW_SPANS, type PostViews, type PostViewSpan } from "@/lib/posts/post-views"
 import { now } from "@/server/auth/security"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { siteTimeZone } from "@/server/directory/settings"
 import { pickedPeople, type PickedPerson } from "@/server/directory-people/listing-people"
 import { peopleCardsInPost } from "@/server/directory-people/post-people"
 import { adminGet, adminPost } from "@/server/guards"
-import { readPostViews } from "@/server/posts/addresses"
 import { readFromPlaces, type FromPlaces } from "@/server/posts/from-places"
 import { listPostKinds } from "@/server/posts/kinds"
 import { findPostTemplate } from "@/server/posts/templates"
@@ -119,7 +119,7 @@ const loadPostsPageFn = createServerFn({ method: "GET" })
       categoryId: idInput.optional(),
       seriesId: idInput.optional(),
       show: z.enum(POST_SHOWS).optional(),
-      days: z.union([z.literal("all"), z.literal(7), z.literal(30), z.literal(365)]).optional(),
+      days: viewRangeInput,
       tab: z.enum(POST_TABS).optional(),
       sort: z.enum(POST_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
@@ -412,19 +412,6 @@ const checkedFn = createServerFn({ method: "POST" })
 /** "Still right": clears Time to check again for a year. */
 export function markPostStillRight(id: string) {
   return checkedFn({ data: { id } })
-}
-
-const viewsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(
-    z.object({ id: idInput, days: z.union([z.literal(POST_VIEW_SPANS[0]), z.literal(30), z.literal(365)]) })
-  )
-  .handler(async ({ data, context }): Promise<PostViews> =>
-    readPostViews(await workspaceIdForRequest(context.user.id), data.id, data.days)
-  )
-
-export function loadPostViews(id: string, days: PostViewSpan) {
-  return viewsFn({ data: { id, days } })
 }
 
 const fromPlacesFn = createServerFn({ method: "GET" })

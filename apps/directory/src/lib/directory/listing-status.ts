@@ -39,8 +39,8 @@ export const LISTING_PAGE_STATUSES: readonly ListingStatus[] = [
  * anything else is a broken row and says so rather than passing as a draft.
  */
 export function readListingStatus(value: string): ListingStatus {
-  if ((DIRECTORY_LISTING_STATUSES as readonly string[]).includes(value)) {
-    return value as ListingStatus
-  }
+  if (isListingStatus(value)) return value
   throw new Error(`A listing has a status this app does not know: ${value}.`)
 }
+
+export const isListingStatus = (name: string): name is ListingStatus => (DIRECTORY_LISTING_STATUSES as readonly string[]).includes(name)

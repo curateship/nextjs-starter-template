@@ -82,7 +82,6 @@ it("marks what is wrong when a person is added, and opens again with nothing mar
       savedQuestion=""
       signUps={[]}
       waitingList={[]}
-      disabled={false}
       seatsInvalid={false}
       onTakesSignUpsChange={nothing}
       onSeatsChange={nothing}

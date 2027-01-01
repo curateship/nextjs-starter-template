@@ -1,68 +1,80 @@
 import * as React from "react"
-import { CalendarIcon, CopyIcon, FileTextIcon, Trash2Icon, UsersRoundIcon } from "lucide-react"
+import {
+  CalendarDaysIcon,
+  CalendarIcon,
+  CircleDotIcon,
+  ClockIcon,
+  EyeIcon,
+  FileTextIcon,
+  GlobeIcon,
+  MapPinIcon,
+  RepeatIcon,
+  StarIcon,
+  TagIcon,
+  TentIcon,
+  TextIcon,
+  TicketCheckIcon,
+  TicketIcon,
+  UsersRoundIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
-import { RecordFrame } from "@/components/crm/record-frame"
+import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickedPeople } from "@/components/directory-people/picked-people"
 import { CategoryCombobox } from "@/components/directory/category-combobox"
-import { CustomFieldGroups } from "@/components/directory/custom-field-groups"
+import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
+import { DayTimeRow } from "@/components/directory/day-time-row"
+import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingPicker } from "@/components/directory/listing-picker"
-import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
-import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
-import {
-  AutoSaveWords,
-  PickGroup,
-  RecordMenu,
-  SwitchRow,
-  useAutoSave,
-  useLeaveWhenGone,
-  useOpenInMenu,
-  type MenuAction,
-} from "@/components/directory/listings-dashboard/section-parts"
-import { EventDatesList, EventRepeatFields, SeriesDateNote } from "@/components/events/event-repeat-cards"
+import { ADDRESS_WHY, PageAddressRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
+import { ViewsCard } from "@/components/directory/views-card"
 import { EventMoveQuestion, type EventStart } from "@/components/events/event-move-question"
-import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
+import { EventDatesList, EventRepeatFields, SeriesDateNote } from "@/components/events/event-repeat-cards"
 import { EventScheduleRow } from "@/components/events/event-schedule-row"
 import { EventSignUpsFields } from "@/components/events/event-sign-ups-card"
-import { PostEditor } from "@/components/posts/post-editor"
+import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
 import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
+import { PostEditor } from "@/components/posts/post-editor"
 import { CharacterCount } from "@/components/shared/character-count"
-import { ImageUpload } from "@/components/shared/image-upload"
-import { PickDayRow, PickMenuRow, PickRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
-import { RecordPreviewLink } from "@/components/shared/record-preview-link"
+import { PropertyBoxRow, PropertyFact, PropertyMenuRow, PropertyRows, PropertySaveRow } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordNotice } from "@/components/shared/record-status"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
 import { Button } from "@/components/ui/button"
-import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { Textarea } from "@/components/ui/textarea"
-import type { Category } from "@/lib/api/directory/categories"
 import type { PickedPerson } from "@/lib/api/directory-people/listing-people"
+import type { Category } from "@/lib/api/directory/categories"
 import {
-  getEventErrorMessage,
-  loadEventForEdit,
-  saveEvent,
   type EventForEdit,
   type EventSignUp,
+  type EventSummary,
   type EventWaitingPerson,
+  getEventErrorMessage,
+  saveEvent,
 } from "@/lib/api/events/events"
-import { EVENT_PEOPLE_MAX } from "@/lib/directory-people/person-fields"
 import { getFestivalErrorMessage, leaveFestival } from "@/lib/api/events/festivals"
 import type { ListingChoice } from "@/lib/api/posts/posts"
+import { EVENT_PEOPLE_MAX } from "@/lib/directory-people/person-fields"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
-import { formCustomValues, type CustomValues } from "@/lib/directory/custom-fields"
+import { type CustomValues, formCustomValues } from "@/lib/directory/custom-fields"
 import { describeRepeat, repeatProblem, type RepeatRule } from "@/lib/events/event-repeat"
-import { eventHasStarted, formatEventClock, formatEventShortDay } from "@/lib/events/event-time"
+import { eventHasStarted, formatEventShortDay } from "@/lib/events/event-time"
+import { EVENT_TITLE_MAX, PLACE_ADDRESS_MAX, PLACE_NAME_MAX } from "@/lib/events/field-lengths"
 import { peopleOnTheList } from "@/lib/events/people-on-the-list"
-import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
+import { SCHEDULE_STATUS_LABELS } from "@/lib/events/schedule-status"
 import { readSeats } from "@/lib/events/sign-up-fields"
 import { cleanTicketsUrl, TICKETS_URL_MAX } from "@/lib/events/tickets-url"
-import { EVENT_TITLE_MAX, PLACE_ADDRESS_MAX, PLACE_NAME_MAX } from "@/lib/events/field-lengths"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
-import type { PostBody } from "@/lib/posts/post-body"
+import { type PostBody, postBodyText } from "@/lib/posts/post-body"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 const SUMMARY_MAX = 300
 
@@ -70,83 +82,60 @@ const STATUS_LABELS = { draft: "Draft", published: "Published" } as const
 const NO_FESTIVAL = "none"
 const VISIBILITY_LABELS = { public: "Public", private: "Private, link only" } as const
 
+/** What the actions need to know of an event. `laterDates` is how many a repeat has, which go with it. */
+export type ActionEvent = Pick<EventSummary, "id" | "title" | "slug" | "status"> & { laterDates: number }
+
+type EventRecordProps = {
+  categories: Category[]
+  work: RecordWork
+  /** What can be done to any event, the same from its row. */
+  actionsOf: (event: ActionEvent) => RecordAction[]
+  onSaved: () => void
+  /** Opens another event on the right: a date of this one, or its main. */
+  onOpenEvent: (id: string) => void
+}
+
 /**
  * One event on the right of the Events dashboard (task events/37, Part 1).
- * It is the shell's record frame, and every field saves itself, as the
- * Listing record on the Listings dashboard does.
+ * Every line saves itself 700ms after the last change. Moving an event with
+ * people on its list, cancelling it, and putting it in a festival ask first or
+ * have a door of their own.
  *
- * - **Header:** the cover, the title with its status and address, the public
- *   page's link, the ⋮ and the collapse button.
- * - **The ⋮** holds what were the panel's cards (Tyler, 19 Nov 2026: "Move
- *   all these blocks into the right panel header 3 dot dropdown"). General
- *   has The event, When and where (with Repeat) and Publishing as grey rows,
- *   then Duplicate and Delete. Sign-ups and Later dates are tabs of their
- *   own, because they are lists of people and dates, not single values.
- * - **Body:** a featured spot's card when the row passes one, the
- *   automation's source line, and the Body editor.
- * - **Footer:** whether it is saved, and Publish or Unpublish.
+ * Details holds every single value, the write-up included. Sign-ups, Later
+ * dates and People are cards of their own, because they are lists.
  */
 export function EventRecord({
   eventId,
   title,
-  categories,
-  actions,
-  onSaved,
-  onOpenEvent,
-  extra,
-}: {
+  read: readEvent,
+  onGone,
+  ...rest
+}: EventRecordProps & {
   eventId: string
   /** The row's name, for the header while the record is read. */
   title: string
-  categories: Category[]
-  /**
-   * Duplicate and Delete, from the Events row that owns them. The Sign-ups
-   * and Featured events rows leave them out, so the ⋮ holds the event's
-   * settings alone there.
-   */
-  actions?: { duplicate: () => void; remove: () => void; busy: boolean }
-  onSaved: () => void
-  /** Opens another event on the right: a date of this one, or its main. */
-  onOpenEvent: (id: string) => void
-  /** A card of the row's own above the event's, such as a featured spot. */
-  extra?: React.ReactNode
+  read: (id: string) => Promise<EventForEdit | null>
+  onGone: () => void
 }) {
+  const { version } = rest.work
   // Wrapped, so an event that is gone (an answer of null) is told apart from
   // one still being read.
-  const read = useLoad(() => loadEventForEdit(eventId).then((data) => ({ data })), getEventErrorMessage, {
-    keys: [eventId],
-  })
+  const read = useLoad(() => readEvent(eventId).then((data) => ({ data, version })), getEventErrorMessage, { keys: [eventId, version] })
   const data = read.data?.data
-
   if (!data) {
     return (
-      <RecordFrame
-        avatar={<CalendarIcon aria-hidden />}
+      <OpeningRecord
+        icon={<CalendarIcon aria-hidden />}
         title={title}
-        hideLabel="Hide the event"
-        body={
-          read.error ? (
-            <ErrorRow message={read.error} onRetry={read.retry} />
-          ) : read.data ? (
-            <DetailNote>That event no longer exists.</DetailNote>
-          ) : (
-            <LoadingRow label="Opening the event…" />
-          )
-        }
+        noun="event"
+        error={read.error}
+        onRetry={read.retry}
+        gone={Boolean(read.data)}
+        onGone={onGone}
       />
     )
   }
-  return (
-    <EventForm
-      key={eventId}
-      data={data}
-      categories={categories}
-      actions={actions}
-      onSaved={onSaved}
-      onOpenEvent={onOpenEvent}
-      extra={extra}
-    />
-  )
+  return <EventForm key={`${eventId}-${read.data!.version}`} data={data} {...rest} />
 }
 
 /** "Thu, Oct 29", "Thu, Oct 29 and Thu, Nov 5", "a, b and c". */
@@ -187,43 +176,10 @@ function linkHost(url: string): string {
   }
 }
 
-/** The start time, which is left when its ⋮ closes too: typing 10:30 over 20:00 passes through 01:00. */
-function StartTimeBox({ time, onType, onLeave }: { time: string; onType: (time: string) => void; onLeave: () => void }) {
-  useLeaveWhenGone(onLeave)
-  return (
-    <Input
-      id="event-start-time"
-      type="time"
-      value={time}
-      aria-invalid={!time}
-      onChange={(event) => onType(event.target.value)}
-      onBlur={onLeave}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter") return
-        // Leaving can open the Move window, and the same key press would
-        // then open the calendar its cursor starts on.
-        event.preventDefault()
-        event.currentTarget.blur()
-      }}
-    />
-  )
-}
+/** The lines that something elsewhere opens: what stops a save, and the way to it. */
+type Row = "title" | "start" | "end" | "repeat" | "seats" | "tickets" | "page-address"
 
-function EventForm({
-  data,
-  categories,
-  actions,
-  onSaved,
-  onOpenEvent,
-  extra,
-}: {
-  data: EventForEdit
-  categories: Category[]
-  actions?: { duplicate: () => void; remove: () => void; busy: boolean }
-  onSaved: () => void
-  onOpenEvent: (id: string) => void
-  extra?: React.ReactNode
-}) {
+function EventForm({ data, categories, work, actionsOf, onSaved, onOpenEvent }: EventRecordProps & { data: EventForEdit }) {
   const event = data.event
   const series = data.series
   const isDate = Boolean(series.main)
@@ -281,12 +237,15 @@ function EventForm({
     setStartTime(next.time)
   }
   const typeStart = (next: EventStart) => (asksBeforeMoving ? setStarting(next) : setStart(next))
+  const [openRow, setOpenRow] = React.useState<Row | null>(null)
+  const rowState = (row: Row) => ({ open: openRow === row, onOpenChange: (open: boolean) => setOpenRow(open ? row : null) })
   /** The day was picked, or the time box was left: asks when somebody would be moved. */
   const leaveStart = (next: EventStart = starting) => {
     if (askingMove || (next.date === startDate && next.time === startTime)) return
     if (!asksBeforeMoving) return setStart(next)
     if (!next.date || !next.time) return
     if (eventHasStarted({ startDate: next.date, startTime: next.time }, data.timeZone, new Date())) return setStart(next)
+    setOpenRow(null)
     setAskingMove(true)
   }
 
@@ -299,24 +258,22 @@ function EventForm({
   const endOk = !endTime || !startTime || (endDate && endDate > startDate) || endTime > startTime
   const endDayOk = !endDate || !startDate || endDate >= startDate
   const ready = Boolean(title.trim() && starting.date && starting.time && seatsOk && ticketsOk && repeatOk && endOk && endDayOk)
-  /** What stops the save, and the box in the ⋮ that fixes it. */
-  const stop: { why: string; tab?: string; row?: string; box?: string } | null = !title.trim()
-    ? { why: "Give it a title to save", row: "event-title-row", box: "event-title" }
+  /** What stops the save, and the line that fixes it. */
+  const stop: { words: string; row: Row } | null = !title.trim()
+    ? { words: "Give it a title to save", row: "title" }
     : !starting.date
-      ? { why: "Give it a day and a start time to save", row: "event-start-day-row" }
+      ? { words: "Give it a day to save", row: "start" }
       : !starting.time
-        ? { why: "Give it a day and a start time to save", row: "event-start-time-row", box: "event-start-time" }
-        : !endDayOk
-          ? { why: "The end comes before the start. Fix it to save", row: "event-end-day-row" }
-          : !endOk
-            ? { why: "The end comes before the start. Fix it to save", row: "event-end-time-row", box: "event-end-time" }
-            : !repeatOk
-              ? { why: "Finish the repeat to save", row: "event-repeat-row" }
-              : !seatsOk
-                ? { why: "Fix the seats to save", tab: "sign-ups", box: "event-seats" }
-                : !ticketsOk
-                  ? { why: "Fix the tickets link to save", row: "event-tickets-url-row", box: "event-tickets-url" }
-                  : null
+        ? { words: "Give it a start time to save", row: "start" }
+        : !endDayOk || !endOk
+          ? { words: "The end comes before the start", row: "end" }
+          : !repeatOk
+            ? { words: "Finish the repeat to save", row: "repeat" }
+            : !seatsOk
+              ? { words: "Fix the seats to save", row: "seats" }
+              : !ticketsOk
+                ? { words: "Fix the tickets link to save", row: "tickets" }
+                : null
 
   const value = {
     title,
@@ -343,10 +300,10 @@ function EventForm({
     customValues,
   }
 
-  const auto = useAutoSave({
+  const auto = useFormAutoSave({
     value,
     ready,
-    message: getEventErrorMessage,
+    describeError: getEventErrorMessage,
     save: async (next) => {
       const { seats: typedSeats, repeat: nextRepeat, featured: nextFeatured, ticketsUrl: typedTickets, ...rest } = next
       const saved = await saveEvent({
@@ -401,17 +358,6 @@ function EventForm({
   }
   const festivalTitles = new Map(data.festivals.choices.map((choice) => [choice.id, choice.title]))
   const festivalTitle = festivalId ? festivalTitles.get(festivalId) : undefined
-  /** The festival line's look and choices, on the event and on a repeat's first date. */
-  const festivalPick = {
-    empty: !festivalTitle,
-    options: [
-      { value: NO_FESTIVAL, label: "None" },
-      ...data.festivals.choices.map((choice) => ({ value: choice.id, label: choice.title })),
-    ],
-    selected: festivalId ?? NO_FESTIVAL,
-    onPick: pickFestival,
-  }
-
   const address = useAddressPart({
     id: "event-slug",
     saved: event.slug,
@@ -422,25 +368,30 @@ function EventForm({
     },
     message: getEventErrorMessage,
   })
-  const { menu, openBox } = useOpenInMenu()
+  useOpenForm(work.openForm, event.id, auto.flush)
 
   const orderedCategories = React.useMemo(() => categoryTreeOrder(categories), [categories])
   const checked = React.useMemo(() => new Set(categoryIds), [categoryIds])
 
-  const menuActions: MenuAction[] = actions
-    ? [
-        { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: actions.duplicate, disabled: actions.busy },
-        {
-          label: "Delete event",
-          icon: <Trash2Icon className="size-4" />,
-          destructive: true,
-          onSelect: actions.remove,
-          disabled: actions.busy,
-        },
-      ]
-    : []
+  const categoryNames = orderedCategories.filter((row) => checked.has(row.category.id)).map((row) => row.category.name)
+  const published = status === "published"
+  const shownTitle = title.trim() || "Untitled event"
+  const words = postBodyText(body).trim()
 
-  const pickedCategoryNames = orderedCategories.filter((row) => checked.has(row.category.id)).map((row) => row.category.name)
+  const actions = actionsOf({ id: event.id, title: shownTitle, slug: address.address, status, laterDates: series.dates.length }).map((action) =>
+    // Saved with the rest of the form, which can say which later dates kept their own.
+    action.tick !== "publish"
+      ? action
+      : {
+          ...action,
+          act: () => {
+            if (!published && stop) {
+              showErrorToast(stop.words)
+              setOpenRow(stop.row)
+            } else setStatus(published ? "draft" : "published")
+          },
+        }
+  )
 
   return (
     <>
@@ -448,438 +399,371 @@ function EventForm({
         avatar={
           coverImage ? <img src={coverImage} alt="" className="size-6 rounded-md object-cover" /> : <CalendarIcon aria-hidden />
         }
-        title={title.trim() || "Untitled event"}
-        line={`${STATUS_LABELS[status]}${visibility === "private" ? ", private" : ""}${schedule === "scheduled" ? "" : `, ${schedule}`} · /events/${address.address}`}
+        title={shownTitle}
+        line={[
+          STATUS_LABELS[status],
+          schedule !== "scheduled" ? SCHEDULE_STATUS_LABELS[schedule] : visibility === "private" ? "Private" : startDate ? formatEventShortDay(startDate) : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        onRename={async (next) => setTitle(next.slice(0, EVENT_TITLE_MAX))}
         hideLabel="Hide the event"
-        actions={
-          <>
-            <RecordPreviewLink word="event" path={`/events/${address.address}`} published={status === "published"} />
-            <RecordMenu
-              label="Event menu"
-              menu={menu}
-              actions={menuActions}
-              tabs={[
-                {
-                  value: "sign-ups",
-                  label: "Sign-ups",
-                  content: (
-                    <div className="p-3">
-                      <EventSignUpsFields
-                        eventId={event.id}
-                        takesSignUps={takesSignUps}
-                        seats={seats}
-                        savedSeats={event.seats}
-                        closeHours={closeHours}
-                        question={question}
-                        questionRequired={questionRequired}
-                        savedQuestion={event.signUpQuestion}
-                        signUps={signUps}
-                        waitingList={waitingList}
-                        disabled={false}
-                        seatsInvalid={!seatsOk}
-                        onTakesSignUpsChange={setTakesSignUps}
-                        onSeatsChange={setSeats}
-                        onCloseHoursChange={setCloseHours}
-                        onQuestionChange={setQuestion}
-                        onQuestionRequiredChange={setQuestionRequired}
-                        onListsChange={(lists) => {
-                          setSignUps(lists.signUps)
-                          setWaitingList(lists.waitingList)
-                        }}
-                      />
-                    </div>
-                  ),
-                },
-                ...(series.dates.length
-                  ? [
-                      {
-                        value: "later-dates",
-                        label: "Later dates",
-                        content: (
-                          <div className="p-3">
-                            <EventDatesList
-                              series={series}
-                              disabled={false}
-                              onOpenDate={onOpenEvent}
-                              festivalOf={(id) => festivalTitles.get(data.festivals.dates[id] ?? "")}
-                              firstDate={
-                                festivalTitles.size ? (
-                                  <PickMenuRow
-                                    label={`${formatEventShortDay(startDate)}, ${formatEventClock(startTime)}`}
-                                    value={festivalTitle ?? "No festival"}
-                                    {...festivalPick}
-                                  />
-                                ) : null
-                              }
-                            />
-                          </div>
-                        ),
-                      },
-                    ]
-                  : []),
-              ]}
-              groups={
-                <>
-                  <PickGroup title="The event">
-                    <div id="event-title-row">
-                      <PickRow label="Title" value={title.trim() || "None"} empty={!title.trim()}>
-                        <div className="grid gap-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <FieldLabel htmlFor="event-title">Title</FieldLabel>
-                            <CharacterCount value={title} max={EVENT_TITLE_MAX} />
-                          </div>
-                          <Input
-                            id="event-title"
-                            value={title}
-                            maxLength={EVENT_TITLE_MAX}
-                            aria-invalid={!title.trim()}
-                            onChange={(e) => setTitle(e.target.value)}
-                          />
-                        </div>
-                      </PickRow>
-                    </div>
-                    <AddressPartRow
-                      part={address}
-                      title={title}
-                      hint="The part after /events/ in the event's address. Changing it changes the address. Old links forward to the new one."
-                    />
-                    <PickRow label="Summary" value={summary.trim() || "None"} empty={!summary.trim()}>
-                      <div className="grid gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <FieldLabel
-                            htmlFor="event-summary"
-                            hint="One or two sentences. Shown under the title on the event's page and when it is shared."
-                          >
-                            Summary
-                          </FieldLabel>
-                          <CharacterCount value={summary} max={SUMMARY_MAX} />
-                        </div>
-                        <Textarea
-                          id="event-summary"
-                          rows={4}
-                          maxLength={SUMMARY_MAX}
-                          value={summary}
-                          className="resize-none"
-                          onChange={(e) => setSummary(e.target.value)}
-                        />
-                      </div>
-                    </PickRow>
-                    <PickRow
-                      label="Cover image"
-                      value={coverImage ? <img src={coverImage} alt="" className="size-6 rounded-md object-cover" /> : "None"}
-                      empty={!coverImage}
-                    >
-                      <div className="grid gap-2">
-                        <FieldLabel hint="Shown at the top of the event's page and when it is shared.">Cover image</FieldLabel>
-                        <ImageUpload
-                          label="Cover image"
-                          showLabel={false}
-                          value={coverImage}
-                          onChange={setCoverImage}
-                          aspect="square"
-                          fit="cover"
-                          className="max-w-24"
-                        />
-                      </div>
-                    </PickRow>
-                    <div id="event-tickets-url-row">
-                      <PickRow
-                        label="Tickets link"
-                        value={ticketsOk ? linkHost(ticketsUrl) || "None" : <span className="text-destructive">Not a full address</span>}
-                        empty={ticketsOk && !ticketsUrl.trim()}
-                      >
-                        <div className="grid gap-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <FieldLabel
-                              htmlFor="event-tickets-url"
-                              hint="Where tickets are sold, like Eventbrite or the venue's own page. The event's page shows a Get tickets button, and Google is told where to buy them. Leave empty for none."
-                            >
-                              Tickets link
-                            </FieldLabel>
-                            <CharacterCount value={ticketsUrl} max={TICKETS_URL_MAX} />
-                          </div>
-                          <Input
-                            id="event-tickets-url"
-                            type="url"
-                            inputMode="url"
-                            value={ticketsUrl}
-                            maxLength={TICKETS_URL_MAX}
-                            placeholder="https://www.eventbrite.ca/e/"
-                            aria-invalid={!ticketsOk}
-                            onChange={(e) => setTicketsUrl(e.target.value)}
-                          />
-                          {!ticketsOk ? (
-                            <p className="text-xs text-destructive">The tickets link has to be a full address starting https://.</p>
-                          ) : null}
-                        </div>
-                      </PickRow>
-                    </div>
-                    <PickRow
-                      label="Categories"
-                      value={pickedCategoryNames.length ? pickedCategoryNames.join(", ") : "None"}
-                      empty={!pickedCategoryNames.length}
-                    >
-                      <div className="grid gap-2">
-                        <FieldLabel htmlFor="event-category">Categories</FieldLabel>
-                        <p className="text-sm text-muted-foreground">The same categories listings and posts are filed under.</p>
-                        <CategoryCombobox
-                          idPrefix="event-category"
-                          rows={orderedCategories}
-                          checked={checked}
-                          onToggle={(id) =>
-                            setCategoryIds((current) =>
-                              (current.includes(id) ? current.filter((each) => each !== id) : [...current, id]).sort()
-                            )
-                          }
-                        />
-                      </div>
-                    </PickRow>
-                  </PickGroup>
-
-                  <PickGroup
-                    title="When and where"
-                    after={
-                      <div className="grid gap-1 px-0.5 text-xs text-muted-foreground">
-                        <p>Times are the site's own clock, in the time zone set in Settings → Directory.</p>
-                        {!listingId && placeAddress.trim() ? <p role="status">{mapStatus(placeAddress, data)}</p> : null}
-                      </div>
-                    }
-                  >
-                    <div id="event-start-day-row">
-                      <PickDayRow
-                        label="Start day"
-                        value={starting.date ? formatEventShortDay(starting.date) : "None"}
-                        empty={!starting.date}
-                        day={dayForPicker(starting.date) ?? null}
-                        onPick={(day) => {
-                          const next = { ...starting, date: dayFromPicker(day ?? undefined) }
-                          typeStart(next)
-                          leaveStart(next)
-                        }}
-                      />
-                    </div>
-                    <div id="event-start-time-row">
-                      <PickRow label="Start time" value={starting.time ? formatEventClock(starting.time) : "None"} empty={!starting.time}>
-                        <div className="grid gap-2">
-                          <FieldLabel htmlFor="event-start-time">Start time</FieldLabel>
-                          <StartTimeBox time={starting.time} onType={(time) => typeStart({ ...starting, time })} onLeave={() => leaveStart()} />
-                        </div>
-                      </PickRow>
-                    </div>
-                    <div id="event-end-day-row">
-                      <PickDayRow
-                        label="End day"
-                        value={endDate ? formatEventShortDay(endDate) : "Same day"}
-                        empty={!endDate}
-                        clearLabel="Same day"
-                        day={dayForPicker(endDate) ?? null}
-                        onPick={(day) => setEndDate(dayFromPicker(day ?? undefined))}
-                      />
-                    </div>
-                    <div id="event-end-time-row">
-                      <PickRow label="End time" value={endTime ? formatEventClock(endTime) : "None"} empty={!endTime}>
-                        <div className="grid gap-2">
-                          <FieldLabel
-                            htmlFor="event-end-time"
-                            hint="Optional. With no end time, the page shows only the start, and the event counts as over when its day is over."
-                          >
-                            End time
-                          </FieldLabel>
-                          <Input id="event-end-time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
-                        </div>
-                      </PickRow>
-                    </div>
-                    <PickRow label="Place" value={placeName.trim() || "None"} empty={!placeName.trim()}>
-                      <div className="grid gap-4">
-                        <div className="grid gap-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <FieldLabel htmlFor="event-place-name">Place</FieldLabel>
-                            <CharacterCount value={placeName} max={PLACE_NAME_MAX} />
-                          </div>
-                          <Input
-                            id="event-place-name"
-                            value={placeName}
-                            maxLength={PLACE_NAME_MAX}
-                            placeholder="Trinity Bellwoods Park"
-                            disabled={Boolean(listingId)}
-                            onChange={(e) => setPlaceName(e.target.value)}
-                          />
-                        </div>
-                        <div className="grid gap-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <FieldLabel htmlFor="event-place-address">Street address</FieldLabel>
-                            <CharacterCount value={placeAddress} max={PLACE_ADDRESS_MAX} />
-                          </div>
-                          <Input
-                            id="event-place-address"
-                            value={placeAddress}
-                            maxLength={PLACE_ADDRESS_MAX}
-                            placeholder="790 Queen St W, Toronto"
-                            disabled={Boolean(listingId)}
-                            onChange={(e) => setPlaceAddress(e.target.value)}
-                          />
-                        </div>
-                        {listingId ? (
-                          <div className="grid gap-2">
-                            <p className="text-sm text-muted-foreground">
-                              {picked?.status === "draft"
-                                ? "The place is a draft listing. The event page names it without a link until the listing is published."
-                                : "The place is one of this site's listings. The event page links to it and follows its name, address and map pin."}
-                            </p>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              className="w-fit"
-                              onClick={() => {
-                                setListingId("")
-                                setPicked(null)
-                              }}
-                            >
-                              Type a place instead
-                            </Button>
-                          </div>
-                        ) : (
-                          <ListingPicker
-                            label="Pick a listing"
-                            inputId="event-place-listing-search"
-                            onPick={(listing) => {
-                              setPicked(listing)
-                              setListingId(listing.id)
-                              setPlaceName(listing.title)
-                              setPlaceAddress(listing.address)
-                            }}
-                          />
-                        )}
-                      </div>
-                    </PickRow>
-                    <div id="event-repeat-row">
-                      <PickRow
-                        label="Repeat"
-                        value={
-                          isDate ? (
-                            "One date of a repeat"
-                          ) : !repeat ? (
-                            "None"
-                          ) : repeatOk ? (
-                            describeRepeat(repeat)
-                          ) : (
-                            <span className="text-destructive">Not finished</span>
-                          )
-                        }
-                        empty={!isDate && !repeat}
-                      >
-                        {series.main ? (
-                          <SeriesDateNote
-                            main={series.main}
-                            editedAlone={event.editedAlone}
-                            disabled={false}
-                            onOpenMain={() => onOpenEvent(series.main!.id)}
-                          />
-                        ) : (
-                          <EventRepeatFields repeat={repeat} startDate={startDate} disabled={false} onChange={setRepeat} />
-                        )}
-                      </PickRow>
-                    </div>
-                    {!festivalTitles.size ? (
-                      <PickRow label="Festival" value="None" empty>
-                        <p className="text-sm text-muted-foreground">Make a festival in the Festivals row first.</p>
-                      </PickRow>
-                    ) : series.dates.length ? (
-                      <RowButton
-                        label="Festival"
-                        value="Set on each date"
-                        open={false}
-                        onClick={() => menu.onTabChange("later-dates")}
-                      />
-                    ) : (
-                      <PickMenuRow label="Festival" value={festivalTitle ?? "None"} {...festivalPick} />
-                    )}
-                  </PickGroup>
-
-                  <CustomFieldGroups sections={data.customSections} values={customValues} onChange={setCustomValues} />
-
-                  <PickGroup
-                    title="Publishing"
-                    after={
-                      !isDate && data.paidSpot ? (
-                        <p className="px-0.5 text-xs text-muted-foreground">
-                          {data.paidSpot.buyerEmail} paid to feature it until it ends on {formatDate(data.paidSpot.endsAt)}, so it
-                          stays featured with Featured off. Stop it on the Featured events row.
-                        </p>
-                      ) : null
-                    }
-                  >
-                    <PickMenuRow
-                      label="Status"
-                      value={STATUS_LABELS[status]}
-                      options={(["draft", "published"] as const).map((each) => ({ value: each, label: STATUS_LABELS[each] }))}
-                      selected={status}
-                      onPick={(next) => setStatus(next as typeof status)}
-                    />
-                    <EventScheduleRow
-                      event={{ id: event.id, title, startDate, startTime }}
-                      status={schedule}
-                      repeats={!isDate && Boolean(repeat)}
-                      signedUp={signUps.length}
-                      waiting={waitingList.length}
-                      timeZone={data.timeZone}
-                      onChanged={(saved) => {
-                        setSchedule(saved.scheduleStatus)
-                        // A new date was saved on the server; the form takes it, or
-                        // its next save would put the old one back.
-                        setStart({ date: saved.startDate, time: saved.startTime })
-                        setEndDate(saved.endDate && saved.endDate !== saved.startDate ? saved.endDate : "")
-                        setEndTime(saved.endTime ?? "")
-                        onSaved()
-                      }}
-                    />
-                    <PickMenuRow
-                      label="Who can find it"
-                      value={VISIBILITY_LABELS[visibility]}
-                      options={(["public", "private"] as const).map((each) => ({ value: each, label: VISIBILITY_LABELS[each] }))}
-                      selected={visibility}
-                      onPick={(next) => setVisibility(next as typeof visibility)}
-                    />
-                    {/* A date of a repeat follows its main event, so the switch lives on the main event only. */}
-                    {isDate ? null : (
-                      <SwitchRow
-                        id="event-featured"
-                        label="Featured"
-                        hint="A featured event sits at the top of the Events page's list and is marked in the calendar until it ends. A repeating event puts its next date on top. Free when you switch it on here."
-                        checked={featured}
-                        onCheckedChange={setFeatured}
-                      />
-                    )}
-                  </PickGroup>
-                </>
-              }
-            />
-          </>
-        }
+        status={{
+          label: schedule === "scheduled" ? STATUS_LABELS[status] : `${STATUS_LABELS[status]}, ${SCHEDULE_STATUS_LABELS[schedule].toLowerCase()}`,
+          dot: STATUS_DOT[status === "draft" ? "quiet" : schedule === "scheduled" ? "live" : "wrong"],
+        }}
         body={
           <>
-            {extra}
-            <NewsletterPickLine kind="events" id={event.id} alone />
-            {event.sourceUrl ? (
-              <p className="text-sm text-muted-foreground">
-                An automation drafted this from{" "}
-                <a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2 hover:text-foreground">
-                  {event.sourceUrl}
-                </a>
-                . Check the day and time against that page before publishing.
-              </p>
+            {event.sourceUrl && !published ? (
+              <RecordNotice>
+                <span>
+                  An automation drafted this. Check the day and time against{" "}
+                  <a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                    {linkHost(event.sourceUrl)}
+                  </a>{" "}
+                  before publishing.
+                </span>
+              </RecordNotice>
             ) : null}
-
-            <PanelCard storageId="event-body" icon={<FileTextIcon />} title="Body">
-              <PostEditor
-                flush
-                placeholder="Write about the event…"
-                value={body}
-                listings={listings}
-                onChange={setBody}
-                onListingPicked={(listing) => setListings((current) => new Map(current).set(listing.id, listing))}
+            <RecordDetails storageId="event-details">
+              <PropertyRows>
+                <PropertyTextRow
+                  {...rowState("title")}
+                  icon={<CalendarIcon />}
+                  label="Name"
+                  value={title}
+                  shown={title.trim() ? undefined : "Missing"}
+                  tone={title.trim() ? "plain" : "wrong"}
+                  maxLength={EVENT_TITLE_MAX}
+                  counted
+                  onType={setTitle}
+                />
+                <PropertyFact icon={<CircleDotIcon />} label="Status" value={STATUS_LABELS[status]} />
+                <PropertyBoxRow
+                  icon={<MapPinIcon />}
+                  label="Place"
+                  value={placeName.trim() || "None"}
+                  tone={placeName.trim() ? "plain" : "empty"}
+                >
+                  <>
+                    <div className="grid gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="event-place-name">Place</FieldLabel>
+                        <CharacterCount value={placeName} max={PLACE_NAME_MAX} />
+                      </div>
+                      <Input
+                        id="event-place-name"
+                        value={placeName}
+                        maxLength={PLACE_NAME_MAX}
+                        placeholder="Trinity Bellwoods Park"
+                        disabled={Boolean(listingId)}
+                        onChange={(e) => setPlaceName(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="event-place-address">Street address</FieldLabel>
+                        <CharacterCount value={placeAddress} max={PLACE_ADDRESS_MAX} />
+                      </div>
+                      <Input
+                        id="event-place-address"
+                        value={placeAddress}
+                        maxLength={PLACE_ADDRESS_MAX}
+                        placeholder="790 Queen St W, Toronto"
+                        disabled={Boolean(listingId)}
+                        onChange={(e) => setPlaceAddress(e.target.value)}
+                      />
+                    </div>
+                    {listingId ? (
+                      <div className="grid gap-2">
+                        <p className="text-sm text-muted-foreground">
+                          {picked?.status === "draft"
+                            ? "The place is a draft listing. The event page names it without a link until the listing is published."
+                            : "The place is one of this site's listings. The event page links to it and follows its name, address and map pin."}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-fit"
+                          onClick={() => {
+                            setListingId("")
+                            setPicked(null)
+                          }}
+                        >
+                          Type a place instead
+                        </Button>
+                      </div>
+                    ) : (
+                      <ListingPicker
+                        label="Pick a listing"
+                        inputId="event-place-listing-search"
+                        onPick={(listing) => {
+                          setPicked(listing)
+                          setListingId(listing.id)
+                          setPlaceName(listing.title)
+                          setPlaceAddress(listing.address)
+                        }}
+                      />
+                    )}
+                    {!listingId && placeAddress.trim() ? (
+                      <p role="status" className="text-xs text-muted-foreground">
+                        {mapStatus(placeAddress, data)}
+                      </p>
+                    ) : null}
+                  </>
+                </PropertyBoxRow>
+                <PropertyMenuRow
+                  icon={<TentIcon />}
+                  label="Festival"
+                  value={festivalTitle ?? "None"}
+                  tone={festivalTitle ? "plain" : "empty"}
+                  tip={series.dates.length ? "Each date joins a festival by itself. This is the first date's. Open a later one to pick its own." : undefined}
+                  options={data.festivals.choices.length ? [{ value: NO_FESTIVAL, label: "None" }, ...data.festivals.choices.map((choice) => ({ value: choice.id, label: choice.title }))] : []}
+                  empty="Make a festival in the Festivals row first."
+                  selected={festivalId ?? NO_FESTIVAL}
+                  onPick={pickFestival}
+                />
+                <PropertyBoxRow
+                  icon={<TagIcon />}
+                  label="Categories"
+                  value={categoryNames.join(", ") || "None"}
+                  tone={categoryNames.length ? "plain" : "empty"}
+                >
+                  <div className="grid gap-2">
+                    <FieldLabel htmlFor="event-category" hint="The same categories listings and posts are filed under.">
+                      Categories
+                    </FieldLabel>
+                    <CategoryCombobox
+                      idPrefix="event-category"
+                      rows={orderedCategories}
+                      checked={checked}
+                      onToggle={(id) =>
+                        setCategoryIds((current) => (current.includes(id) ? current.filter((each) => each !== id) : [...current, id]).sort())
+                      }
+                    />
+                  </div>
+                </PropertyBoxRow>
+                <PropertyTextRow
+                  {...rowState("tickets")}
+                  icon={<TicketIcon />}
+                  label="Tickets link"
+                  value={ticketsUrl}
+                  shown={ticketsOk ? linkHost(ticketsUrl) || undefined : "Not a full address"}
+                  tone={!ticketsOk ? "wrong" : ticketsUrl.trim() ? "plain" : "empty"}
+                  tip="A full address starting https://, where tickets are sold. The event's page shows a Get tickets button, and Google is told where to buy them. Leave empty for none."
+                  placeholder="https://www.eventbrite.ca/e/"
+                  inputMode="url"
+                  maxLength={TICKETS_URL_MAX}
+                  counted
+                  onType={setTicketsUrl}
+                />
+                <PropertyMenuRow
+                  icon={<EyeIcon />}
+                  label="Who can find it"
+                  value={VISIBILITY_LABELS[visibility]}
+                  options={(["public", "private"] as const).map((each) => ({ value: each, label: VISIBILITY_LABELS[each] }))}
+                  selected={visibility}
+                  onPick={(next) => setVisibility(next as typeof visibility)}
+                />
+                {/* A date of a repeat follows its main event, so this is on the main event only. */}
+                {isDate ? null : (
+                  <PropertyMenuRow
+                    icon={<StarIcon />}
+                    label="Featured"
+                    value={featured ? "Featured" : data.paidSpot ? `Paid for until ${formatDate(data.paidSpot.endsAt)}` : "Not featured"}
+                    tone={featured || data.paidSpot ? "plain" : "empty"}
+                    tip={
+                      data.paidSpot
+                        ? `${data.paidSpot.buyerEmail} paid to feature it until it ends on ${formatDate(data.paidSpot.endsAt)}, so it stays featured whatever is picked here. Stop it in Featured events.`
+                        : "A featured event is at the top of the Events page until it ends, and marked in the calendar. A repeating one puts its next date on top. It is free when picked here."
+                    }
+                    options={[
+                      { value: "yes", label: "Featured" },
+                      { value: "no", label: "Not featured" },
+                    ]}
+                    selected={featured ? "yes" : "no"}
+                    onPick={(next) => setFeatured(next === "yes")}
+                  />
+                )}
+                {event.sourceUrl && published ? (
+                  <PropertyFact
+                    icon={<GlobeIcon />}
+                    label="Drafted from"
+                    value={
+                      <a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="truncate underline underline-offset-2">
+                        {linkHost(event.sourceUrl)}
+                      </a>
+                    }
+                  />
+                ) : null}
+                <NewsletterPickLine kind="events" id={event.id} />
+                <PropertySaveRow
+                  state={address.saving ? "saving" : auto.state}
+                  stopped={
+                    stop
+                      ? { words: stop.words, fix: () => setOpenRow(stop.row) }
+                      : address.problem
+                        ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
+                        : null
+                  }
+                />
+                <ListingPhotosRow name="Cover photo" main="cover photo" featuredImage={coverImage} gallery={[]} max={0} onFeaturedImage={setCoverImage} onGallery={() => undefined} />
+              </PropertyRows>
+            </RecordDetails>
+            <RecordGroup storageId="event-when" icon={<CalendarDaysIcon />} title="When" openWhen={openRow === "start" || openRow === "end" || openRow === "repeat"}>
+              <EventScheduleRow
+                event={{ id: event.id, title, startDate, startTime }}
+                status={schedule}
+                repeats={!isDate && Boolean(repeat)}
+                signedUp={signUps.length}
+                waiting={waitingList.length}
+                timeZone={data.timeZone}
+                onChanged={(saved) => {
+                  setSchedule(saved.scheduleStatus)
+                  // A new date was saved on the server; the form takes it, or
+                  // its next save would put the old one back.
+                  setStart({ date: saved.startDate, time: saved.startTime })
+                  setEndDate(saved.endDate && saved.endDate !== saved.startDate ? saved.endDate : "")
+                  setEndTime(saved.endTime ?? "")
+                  onSaved()
+                }}
+              />
+              <DayTimeRow
+                {...rowState("start")}
+                id="event-start"
+                icon={<CalendarDaysIcon />}
+                label="Starts"
+                tip="Days and times are the site's own clock, in the time zone set in Settings, Directory."
+                date={starting.date}
+                time={starting.time}
+                empty="Missing"
+                tone={starting.date && starting.time ? "plain" : "wrong"}
+                problem={!starting.date ? "Pick the day it starts." : !starting.time ? "Give it a start time." : undefined}
+                onDate={(date) => {
+                  const next = { ...starting, date }
+                  typeStart(next)
+                  leaveStart(next)
+                }}
+                onTime={(time) => typeStart({ ...starting, time })}
+                onLeaveTime={() => leaveStart()}
+              />
+              <DayTimeRow
+                {...rowState("end")}
+                id="event-end"
+                icon={<ClockIcon />}
+                label="Ends"
+                tip="Leave the day out for one that ends the day it starts."
+                date={endDate}
+                time={endTime}
+                empty="None"
+                tone={!endDayOk || !endOk ? "wrong" : endDate || endTime ? "plain" : "empty"}
+                problem={!endDayOk || !endOk ? "The end comes before the start." : undefined}
+                clearLabel="Same day"
+                timeTip="With no end time, the page shows only the start, and the event counts as over when its day is over."
+                onDate={setEndDate}
+                onTime={setEndTime}
+              />
+              <PropertyBoxRow
+                {...rowState("repeat")}
+                icon={<RepeatIcon />}
+                label="Repeat"
+                value={isDate ? "One date of a repeat" : !repeat ? "None" : repeatOk ? describeRepeat(repeat) : "Not finished"}
+                tone={!repeatOk ? "wrong" : isDate || repeat ? "plain" : "empty"}
+              >
+                {series.main ? (
+                  <SeriesDateNote
+                    main={series.main}
+                    editedAlone={event.editedAlone}
+                    disabled={false}
+                    onOpenMain={() => onOpenEvent(series.main!.id)}
+                  />
+                ) : (
+                  <EventRepeatFields repeat={repeat} startDate={startDate} disabled={false} onChange={setRepeat} />
+                )}
+              </PropertyBoxRow>
+            </RecordGroup>
+            <RecordGroup storageId="event-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
+              <PropertyTextRow
+                icon={<TextIcon />}
+                label="Summary"
+                value={summary}
+                tip="One or two sentences. Shown under the title on the event's page and when it is shared."
+                multiline
+                maxLength={SUMMARY_MAX}
+                counted
+                onType={setSummary}
+              />
+              <PropertyBoxRow
+                icon={<FileTextIcon />}
+                label="Description"
+                value={words.slice(0, 200) || "None"}
+                tone={words ? "plain" : "empty"}
+                wide="writing"
+              >
+                <PostEditor
+                  placeholder="Write about the event…"
+                  value={body}
+                  listings={listings}
+                  onChange={setBody}
+                  onListingPicked={(listing) => setListings((current) => new Map(current).set(listing.id, listing))}
+                />
+              </PropertyBoxRow>
+              <PageAddressRow
+                {...rowState("page-address")}
+                part={address}
+                title={title}
+                hint="The part after /events/ in the event's address. Changing it changes the address. Old links forward to the new one."
+              />
+            </RecordGroup>
+            <PanelCard
+              storageId="event-sign-ups"
+              icon={<TicketCheckIcon />}
+              title="Sign-ups"
+              meta={signUps.length || undefined}
+              tip="Visitors sign up on the event's page with a name and an email. A full event takes names for a waiting list, and a freed seat is offered by email."
+              startShut={!takesSignUps && !signUps.length}
+              openWhen={openRow === "seats"}
+            >
+              <EventSignUpsFields
+                eventId={event.id}
+                takesSignUps={takesSignUps}
+                seats={seats}
+                savedSeats={event.seats}
+                closeHours={closeHours}
+                question={question}
+                questionRequired={questionRequired}
+                savedQuestion={event.signUpQuestion}
+                signUps={signUps}
+                waitingList={waitingList}
+                seatsInvalid={!seatsOk}
+                seatsRow={rowState("seats")}
+                onTakesSignUpsChange={setTakesSignUps}
+                onSeatsChange={setSeats}
+                onCloseHoursChange={setCloseHours}
+                onQuestionChange={setQuestion}
+                onQuestionRequiredChange={setQuestionRequired}
+                onListsChange={(lists) => {
+                  setSignUps(lists.signUps)
+                  setWaitingList(lists.waitingList)
+                }}
               />
             </PanelCard>
+            {series.dates.length ? (
+              <PanelCard
+                storageId="event-later-dates"
+                icon={<CalendarDaysIcon />}
+                title="Later dates"
+                meta={series.dates.length}
+                tip="This event is the first date. Open a later one to change it on its own."
+              >
+                <EventDatesList
+                  series={series}
+                  disabled={false}
+                  onOpenDate={onOpenEvent}
+                  festivalOf={(id) => festivalTitles.get(data.festivals.dates[id] ?? "")}
+                />
+              </PanelCard>
+            ) : null}
             <PanelCard storageId="event-people" icon={<UsersRoundIcon />} title="People" meta={people.length || undefined}>
               <PickedPeople
                 id="event-people"
@@ -892,29 +776,13 @@ function EventForm({
                 onRemove={(id) => setPeople((current) => current.filter((person) => person.id !== id))}
               />
             </PanelCard>
+            <ListingCustomCards noun="event" sections={data.customSections} values={customValues} onChange={setCustomValues} />
+            <ViewsCard kind="event" id={event.id} />
           </>
         }
-        state={
-          <AutoSaveWords
-            state={address.saving ? "saving" : auto.state}
-            ready={!stop && !address.problem}
-            why={stop?.why ?? ADDRESS_WHY}
-            onFix={() => openBox(stop ?? { row: `${address.id}-row`, box: address.id })}
-          />
-        }
-        footer={
-          status === "published" ? (
-            <Button type="button" variant="outline" onClick={() => setStatus("draft")}>
-              Unpublish
-            </Button>
-          ) : (
-            <Button type="button" onClick={() => setStatus("published")}>
-              Publish
-            </Button>
-          )
-        }
+        footer={<RecordFooter kind="event" defaults={["publish", "page"]} label="More for this event" actions={actions} />}
       />
-      {joining.window}
+      {joining.question}
       <EventMoveQuestion
         open={askingMove}
         title={title.trim() || "this event"}

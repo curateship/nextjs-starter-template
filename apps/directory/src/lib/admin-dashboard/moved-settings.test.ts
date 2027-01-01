@@ -28,11 +28,15 @@ describe("orderSections", () => {
     expect(orderSections(all, undefined)).toEqual(all)
   })
 
-  it("puts the saved ones first in their order, Overview always first", () => {
-    expect(orderSections(all, ["users", "overview", "pages"])).toEqual(["overview", "users", "pages", "styling", "media"])
+  it("keeps the saved ones in their order, Overview always first", () => {
+    expect(orderSections(all, ["users", "overview", "pages", "users"])).toEqual(["overview", "users", "media", "pages", "styling"])
+  })
+
+  it("puts a row added since the drag after the one it follows, not last", () => {
+    expect(orderSections(all, ["media", "users", "pages"])).toEqual(["overview", "media", "users", "pages", "styling"])
   })
 
   it("drops a saved name the dashboard no longer has", () => {
-    expect(orderSections(all, ["gone", "media"])).toEqual(["overview", "media", "pages", "styling", "users"])
+    expect(orderSections(all, ["gone", "media"])).toEqual(["overview", "pages", "styling", "users", "media"])
   })
 })

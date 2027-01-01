@@ -27,6 +27,7 @@ import {
   type TrackerStatus,
 } from "@/lib/city-tracker/tracker-fields"
 import { trackerSortDirection, type TrackerSortColumn } from "@/lib/city-tracker/tracker-sort"
+import { copyName } from "@/lib/directory/copy-name"
 import { cleanCustomValues, type CustomValues } from "@/lib/directory/custom-fields"
 import { duplicateAddressKey } from "@/lib/directory/listing-duplicates"
 import type { ListingViewRange } from "@/lib/directory/listing-sort"
@@ -332,8 +333,8 @@ export type TrackerListRow = Pick<
   views: number
 }
 
-export type TrackerQuery = {
-  state: TrackerState
+/** What narrows the list, and with it the count on both tabs of places. */
+export type TrackerNarrowing = {
   search?: string
   status?: TrackerStatus
   stage?: TrackerStage
@@ -341,6 +342,10 @@ export type TrackerQuery = {
   kindId?: string
   neighbourhoodId?: string
   gap?: TrackerGap | "any"
+}
+
+export type TrackerQuery = TrackerNarrowing & {
+  state: TrackerState
   views?: ListingViewRange
   sort?: TrackerSortColumn
   direction?: "asc" | "desc"
@@ -356,6 +361,19 @@ export function matchesPlaceWords(typed: string): SQL {
   return sql`(${cityTrackerPlaces.name} ilike ${pattern} or ${cityTrackerPlaces.address} ilike ${pattern})`
 }
 
+function narrowed(workspaceId: string, today: string, narrowing: TrackerNarrowing) {
+  const { search, status, stage, kindId, neighbourhoodId, gap } = narrowing
+  return and(
+    onSite(workspaceId),
+    search?.trim() ? matchesPlaceWords(search) : undefined,
+    status ? sql`${statusNow(today)} = ${status}` : undefined,
+    stage ? eq(cityTrackerPlaces.stage, stage) : undefined,
+    kindId === "none" ? sql`${cityTrackerPlaces.kindId} is null` : kindId ? eq(cityTrackerPlaces.kindId, kindId) : undefined,
+    neighbourhoodId ? filedUnder(neighbourhoodId) : undefined,
+    gap ? hasTrackerGap(gap) : undefined
+  )
+}
+
 /** One tab of the Places list, a page of it, with the total. The server sorts the whole list. */
 export async function listTrackerPlaces(
   workspaceId: string,
@@ -364,16 +382,7 @@ export async function listTrackerPlaces(
   at: Date = now()
 ): Promise<{ places: TrackerListRow[]; total: number }> {
   const today = await trackerToday(workspaceId, database, at)
-  const where = and(
-    onSite(workspaceId),
-    eq(cityTrackerPlaces.state, query.state),
-    query.search?.trim() ? matchesPlaceWords(query.search) : undefined,
-    query.status ? sql`${statusNow(today)} = ${query.status}` : undefined,
-    query.stage ? eq(cityTrackerPlaces.stage, query.stage) : undefined,
-    query.kindId === "none" ? sql`${cityTrackerPlaces.kindId} is null` : query.kindId ? eq(cityTrackerPlaces.kindId, query.kindId) : undefined,
-    query.neighbourhoodId ? filedUnder(query.neighbourhoodId) : undefined,
-    query.gap ? hasTrackerGap(query.gap) : undefined
-  )
+  const where = and(narrowed(workspaceId, today, query), eq(cityTrackerPlaces.state, query.state))
   const totals = placeViewTotals(workspaceId, query.views ?? "all", database, at)
   const views = sql<number>`coalesce(${totals.views}, 0)::int`.mapWith(Number)
   const sort = query.sort ?? "changed"
@@ -430,11 +439,18 @@ export async function placesByIds(workspaceId: string, ids: string[], today: str
   return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
-export async function trackerStateCounts(workspaceId: string, database: CustomShellDb = db): Promise<Record<TrackerState, number>> {
+/** How many places each state holds, among those the search and Filter leave. */
+export async function trackerStateCounts(
+  workspaceId: string,
+  narrowing: TrackerNarrowing = {},
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<Record<TrackerState, number>> {
+  const today = await trackerToday(workspaceId, database, at)
   const rows = await database
     .select({ state: cityTrackerPlaces.state, total: count() })
     .from(cityTrackerPlaces)
-    .where(onSite(workspaceId))
+    .where(narrowed(workspaceId, today, narrowing))
     .groupBy(cityTrackerPlaces.state)
   const of = (state: TrackerState) => rows.find((row) => row.state === state)?.total ?? 0
   return { draft: of("draft"), published: of("published") }
@@ -900,7 +916,7 @@ export async function duplicateTrackerPlace(
     const made = await writeNewTrackerPlace(
       tx,
       workspaceId,
-      { ...details, name: `${source.name.slice(0, TRACKER_NAME_MAX - 7)} (copy)`, photo: "", gallery: [] },
+      { ...details, name: copyName(source.name, TRACKER_NAME_MAX), photo: "", gallery: [] },
       {
         kindId: source.kind?.id,
         neighbourhoodId: source.neighbourhood?.id,

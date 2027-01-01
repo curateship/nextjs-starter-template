@@ -3,10 +3,15 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { ListingsDashboard } from "@/components/directory/listings-dashboard/listings-dashboard"
 import { loadListingsSection } from "@/components/directory/listings-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { getListingsDashboardErrorMessage } from "@/lib/api/directory/listings-dashboard"
-import { titleHere } from "@/lib/api/directory/page-title"
-import { readListingsSearch, withoutUnknownSection } from "@/lib/directory/listings-dashboard-search"
-import { LISTINGS_PLACE_KEY } from "@/lib/directory/listings-panel-keys"
+import { getDashboardErrorMessage } from "@/lib/api/directory/dashboard-pages"
+import { dashboardTitle } from "@/lib/api/directory/page-title"
+import {
+  LISTINGS_PLACE_KEY,
+  LISTINGS_SECTION_LABELS,
+  readListingsSearch,
+  sectionOf,
+  withoutUnknownSection,
+} from "@/lib/directory/listings-dashboard-search"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 
 /**
@@ -39,9 +44,9 @@ export const Route = createFileRoute("/_authenticated/admin/listings")({
   // one never reads the list underneath again, and nor does opening the ⋮.
   loaderDeps: ({ search: { open: _open, menu: _menu, ...rest } }) => rest,
   loader: ({ deps }) => loadListingsSection(deps),
-  head: async ({ matches }) => ({ meta: [await titleHere("Listings", matches)] }),
+  head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Listings", LISTINGS_SECTION_LABELS[sectionOf(match.search)], matches)] }),
   component: AdminListingsRoute,
-  errorComponent: routeErrorComponent(getListingsDashboardErrorMessage),
+  errorComponent: routeErrorComponent(getDashboardErrorMessage),
 })
 
 function AdminListingsRoute() {

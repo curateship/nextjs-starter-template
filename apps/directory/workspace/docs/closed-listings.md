@@ -32,11 +32,11 @@ with no refund, and the admin is told before the save.
   "Closing ends its featured spot, paid until Nov 12, 2026. No money is
   refunded." The end date is asked of the server the moment Closed is picked,
   because the open record can be a copy read before the spot was bought. The
-  window opens at once and the sentence arrives with the answer. When the
-  answer cannot be read, the window says so and still warns.
+  question opens at once and the sentence arrives with the answer. When the
+  answer cannot be read, the question says so and still warns.
 - **On save:** every spot the listing holds, including one bought to start
   later, is marked revoked in the same database write as the status. The
-  Placements row of the Listings dashboard keeps it, with the note "Ended because the listing
+  Featured listings tab of the Listings dashboard keeps it, with the note "Ended because the listing
   was marked permanently closed. No refund."
 - **Reopening does not bring the spot back.** The owner buys a new one.
 - **A closed listing cannot be bought a spot**, because buying needs a
@@ -79,10 +79,10 @@ save. `city-tracker-dashboard.md` says when the box shows and what it makes.
   find the "closed" for a while.
 - **Linked from:** an event held at the place, and the listing link in an
   automation email, because the page they point to still opens.
-- **Named on Admin screens:** Admin → Promotions marks a deal "Listing is
+- **Named on Admin screens:** Admin → Listings → Deals marks a deal "Listing is
   closed", a submission matching a closed listing says "already listed and
-  marked permanently closed.", the listing picker in the post, event and deal
-  windows marks it "Closed".
+  marked permanently closed.", the listing picker of a post, an event or a deal
+  marks it "Closed".
 
 ## Where it lives
 

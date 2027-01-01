@@ -9,32 +9,32 @@ import {
 } from "@/lib/city-tracker/tracker-fields"
 import { TRACKER_SORT_COLUMNS, TRACKER_TABS, type TrackerSortColumn, type TrackerTab } from "@/lib/city-tracker/tracker-sort"
 import { readListingViewRange, type ListingViewRange } from "@/lib/directory/listing-sort"
+import { REQUEST_SORTS, type RequestSort } from "@/lib/directory/request-sort"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 
 /**
  * What the City tracker dashboard's address holds (task city-tracker/01, Part
  * 1), so a reload, Back or a pasted link opens the same row, tab, filters and
- * record. Places is the row with no `section`. Kinds has no row on the left:
- * the ⋮ beside "City tracker" opens it.
+ * record. Places is the row with no `section`.
  */
 
 export const TRACKER_SECTIONS = ["overview", "places", "fields", "kinds"] as const
 export type TrackerSection = (typeof TRACKER_SECTIONS)[number]
 
 /** The rows of the Dashboards block. */
-export const TRACKER_ROWS = ["overview", "places", "fields"] as const
+export const TRACKER_ROWS = ["overview", "places", "kinds", "fields"] as const
 export type TrackerRow = (typeof TRACKER_ROWS)[number]
 
 /** A row the Dashboards block can hide or move: every one but Overview. */
 export type TrackerListSection = Exclude<TrackerRow, "overview">
-export const TRACKER_LIST_SECTIONS: readonly TrackerListSection[] = ["places", "fields"]
+export const TRACKER_LIST_SECTIONS: readonly TrackerListSection[] = ["places", "kinds", "fields"]
 
 export const TRACKER_SECTION_LABELS: Record<TrackerSection, string> = {
   overview: "Overview",
   places: "Places",
   fields: "Custom fields",
-  kinds: "Kinds",
+  kinds: "Place types",
 }
 
 /** The Filter's Needs work choice: any gap, or one. */
@@ -54,11 +54,18 @@ export type TrackerSearch = {
   neighbourhood?: string
   gap?: TrackerGapFilter
   days?: Exclude<ListingViewRange, "all">
-  sort?: TrackerSortColumn
+  /** Needs you and Tips take a name or a wait. */
+  sort?: TrackerSortColumn | RequestSort["sort"]
   direction?: "asc" | "desc"
   page?: number
   size?: number
 }
+
+/** Where the dashboard was, in this browser: its row, filters and open record. */
+export const TRACKER_PLACE_KEY = "city-tracker-place"
+
+/** What each row keeps between visits (`useDashboard`). */
+export const TRACKER_FILTERS = ["tab", "status", "stage", "kind", "neighbourhood", "gap", "days", "sort", "direction", "size"] as const satisfies readonly (keyof TrackerSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 const readId = (value: unknown) => (typeof value === "string" && ID.test(value) ? value : undefined)
@@ -79,7 +86,7 @@ export function readTrackerDashboardSearch(search: Record<string, unknown>): Tra
     neighbourhood: readId(search.neighbourhood),
     gap: readOneOf(search.gap, ["any", ...TRACKER_GAPS] as const),
     days: days === "all" ? undefined : days,
-    sort: readOneOf(search.sort, TRACKER_SORT_COLUMNS),
+    sort: readOneOf(search.sort, [...TRACKER_SORT_COLUMNS, ...REQUEST_SORTS]),
     direction: readDirection(search.direction),
     page: readPage(search.page),
     size: readOneOf(String(search.size), DASHBOARD_ROWS_PER_PAGE_OPTIONS.map(String)) ? Number(search.size) : undefined,
@@ -103,7 +110,7 @@ export function trackerSectionSearch(section: TrackerSection): TrackerSearch {
   return section === "places" ? {} : { section }
 }
 
-/** The address for a tab of Places. */
-export function trackerTabSearch(tab: TrackerTab): TrackerSearch {
-  return tab === "published" ? {} : { tab }
+/** The address for a tab of Places. What was searched for stays, so it is found in the next tab too. */
+export function trackerTabSearch(tab: TrackerTab, q?: string): TrackerSearch {
+  return { ...(q ? { q } : null), ...(tab === "published" ? null : { tab }) }
 }

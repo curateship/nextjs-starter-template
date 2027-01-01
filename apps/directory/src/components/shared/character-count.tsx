@@ -21,6 +21,9 @@ import { cn } from "@/lib/utils"
  */
 const NEARLY_FULL = 20
 
+/** Whether a field has little enough room left that its count is worth a look. */
+export const isNearlyFull = (value: string, max: number) => max - value.length <= NEARLY_FULL
+
 export function CharacterCount({
   value,
   max,
@@ -34,7 +37,7 @@ export function CharacterCount({
 }) {
   const used = value.length
   const left = max - used
-  const nearlyFull = left <= NEARLY_FULL
+  const nearlyFull = isNearlyFull(value, max)
 
   return (
     <span className={cn("flex items-center gap-1 text-xs", className)}>

@@ -17,9 +17,10 @@ vi.mock("@/lib/api/directory/duplicates", () => ({ ...api, getDuplicateErrorMess
 vi.mock("@/lib/api/directory/featured", () => ({ ...api, getFeaturedErrorMessage: String }))
 vi.mock("@/lib/api/directory/saves", () => ({ ...api, getSaveErrorMessage: String, SAVED_COLLECTION_SORT_COLUMNS: ["name"] }))
 vi.mock("@/lib/api/directory/outreach", () => ({ ...api, getOutreachErrorMessage: String }))
-vi.mock("@/lib/api/directory/listings-dashboard", () => ({ loadListingSends: async () => [], getListingsDashboardErrorMessage: String }))
+vi.mock("@/lib/api/directory/listings-dashboard", () => ({ loadListingSends: async () => [] }))
+vi.mock("@/lib/api/directory/dashboard-pages", () => ({ getDashboardErrorMessage: String }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
-vi.mock("@/components/directory/listings-dashboard/listings-tabs", () => ({ ListingsTabs: () => null }))
+vi.mock("@/components/shared/three-panel/list-tabs", () => ({ ListTabs: () => null }))
 vi.mock("@tanstack/react-router", async (original) => ({ ...(await original<object>()), useNavigate: () => vi.fn() }))
 vi.mock("@/lib/nav/list-search", async (original) => ({
   ...(await original<object>()),
@@ -79,10 +80,11 @@ const draw = (Section: unknown, data: object, open: string) =>
       </TooltipProvider>
     )
   })
-const asked = () => document.querySelector("[role=dialog]")?.textContent ?? null
+/** The question that is up, never a line's own box. */
+const asked = () => document.querySelector("[role=dialog] h2")?.closest("[role=dialog]")?.textContent ?? null
 const button = (name: string, within = "body") =>
   [...document.querySelectorAll<HTMLButtonElement>(`${within} button, ${within} [role=menuitem]`)].find(
-    (each) => each.getAttribute("aria-label") === name || each.textContent?.trim() === name
+    (each) => !each.closest("[inert]") && (each.getAttribute("aria-label") === name || each.textContent?.trim() === name)
   )
 const click = (name: string, within?: string) =>
   act(async () => {
@@ -108,6 +110,8 @@ it("asks before two listings are said to be different places, from the footer an
   await click("Cancel", "[role=dialog]")
   expect(api.markPairNotDuplicate).not.toHaveBeenCalled()
 
+  // The question gives the keyboard back a moment after it shuts, which would shut the menu.
+  await act(async () => void (await new Promise((done) => setTimeout(done, 20))))
   await rightClick()
   await click("Not a duplicate", "[role=menu]")
   expect(api.markPairNotDuplicate).not.toHaveBeenCalled()
@@ -116,20 +120,21 @@ it("asks before two listings are said to be different places, from the footer an
   expect(asked()).toBeNull()
 })
 
-it("names the placement about to be revoked, and who bought it", async () => {
-  const placement = {
+it("names the featured spot about to end, and who bought it", async () => {
+  const spot = {
     id: "p1", kind: "listing", listingId: "l1", eventId: null, promotionId: null, propertyId: null, planId: "plan", title: "Cafe Uno",
     buyerEmail: "ana@x.com", planName: "Top spot", amountTotal: 4900, currency: "cad", status: "active",
-    startsAt: new Date("2099-01-01T12:00:00Z"), endsAt: new Date("2099-02-01T12:00:00Z"), revokeNote: "", renewal: null, paidThrough: null,
+    startsAt: new Date("2099-01-01T12:00:00Z"), endsAt: new Date("2099-02-01T12:00:00Z"), revokeNote: "", renewal: null, paidThrough: null, revokedAt: null,
   }
-  await draw(PlacementsSection, { ...page, plans: [], entitlements: [placement], entitlementsTotal: 1, activeCount: 1, revenue: [], spotsTaken: {}, soldPlanIds: [] }, "p1")
+  await draw(PlacementsSection, { ...page, plans: [], entitlements: [spot], entitlementsTotal: 1, activeCount: 1, revenue: [], spotsTaken: {}, soldPlanIds: [] }, "p1")
   await rightClick()
-  await click("Revoke", "[role=menu]")
-  expect(asked()).toContain("Revoke Cafe Uno's placement?")
-  expect(asked()).toContain("ana@x.com bought it.")
+  await click("End the spot", "[role=menu]")
+  expect(asked()).toContain("End the spot for Cafe Uno?")
+  expect(asked()).toContain("ana@x.com paid for it. Nothing is refunded.")
+  expect(api.revokeFeatured).not.toHaveBeenCalled()
 })
 
-const savedList = { id: "s1", name: "Date night", ownerName: "Ana", ownerEmail: "ana@x.com", isPublic: true, itemCount: 2, profileUrl: "https://x.test/ana" }
+const savedList = { id: "s1", name: "Date night", ownerId: "u1", ownerName: "Ana", ownerEmail: "ana@x.com", isPublic: true, itemCount: 2, profileUrl: "https://x.test/ana" }
 
 it("asks before a place comes out of a visitor's list, and names the list about to be deleted", async () => {
   api.loadAdminSavedList.mockResolvedValue({
@@ -154,12 +159,12 @@ it("asks before a place comes out of a visitor's list, and names the list about 
   await rightClick()
   await click("Delete", "[role=menu]")
   expect(asked()).toContain("Delete Date night?")
-  expect(asked()).toContain("Ana made it and loses it, and its public page stops existing.")
+  expect(asked()).toContain("Ana made it and loses it, and its public page stops existing. What is saved in it stays on the site.")
 })
 
 it("offers a right-clicked listing the invitations its panel does", async () => {
   const row = (id: string, over: object) => ({
-    id, title: `Place ${id}`, slug: id, email: `${id}@x.com`, status: "ready", sentAt: null, sendStatus: null, error: "", property: null, ...over,
+    id, title: `Place ${id}`, slug: id, image: "", email: `${id}@x.com`, status: "ready", sentAt: null, sendStatus: null, error: "", property: null, ...over,
   })
   await draw(OutreachSection, { ...page, listings: [row("a", { property: { sentAt: null, sendStatus: null } })] }, "a")
   await rightClick()

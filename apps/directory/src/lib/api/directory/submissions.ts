@@ -2,26 +2,22 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { REVIEW_STATUSES, type ReviewStatus } from "@/lib/directory/review-status"
+import { requestSortInput, type RequestSort } from "@/lib/directory/request-sort"
 import { requireAppOrigin } from "@/server/auth/origin"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { adminGet, adminPost } from "@/server/guards"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import {
   createSubmission,
-  listSubmissions,
-  listingTitlesFor,
-  pendingSubmissionCount,
-  possibleDuplicatesFor,
   resendSubmissionVerification,
   reviewSubmission,
   submissionDecisionEmail,
-  type SubmissionSummary,
 } from "@/server/directory/submissions"
-import type { DuplicateMatch } from "@/lib/directory/submission-duplicates"
+import { type SubmissionRow, submissionRows } from "@/server/directory/listing-requests"
 import { publicCategories, visitorSite } from "@/server/directory/public"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
-export type { SubmissionSummary }
+export type { SubmissionRow }
 
 import { createErrorMessage, describeAuthError } from "../error-message"
 
@@ -194,21 +190,7 @@ export function resendSubmissionEmail(contactEmail: string) {
   return resendSubmissionEmailFn({ data: { contactEmail } })
 }
 
-export type SubmissionsPage = {
-  submissions: SubmissionSummary[]
-  total: number
-  page: number
-  pageSize: number
-  waiting: number
-  /** The listing an approved submission became, so the row can link to it. */
-  listings: Record<string, { title: string; slug: string }>
-  /**
-   * Existing listings each waiting submission looks like, by submission id.
-   * Only the ones waiting for a decision are checked: a decided one is a
-   * record, and a warning on it would be noise.
-   */
-  duplicates: Record<string, DuplicateMatch[]>
-}
+export type SubmissionsPage = { submissions: SubmissionRow[]; total: number; page: number; pageSize: number }
 
 const loadSubmissionsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -218,56 +200,16 @@ const loadSubmissionsPageFn = createServerFn({ method: "GET" })
       search: z.string().max(120).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
+      ...requestSortInput,
     })
   )
-  .handler(async ({ data, context }): Promise<SubmissionsPage> => {
+  .handler(async ({ data: { page = 1, limit: pageSize = 50, ...options }, context }): Promise<SubmissionsPage> => {
     const site = await workspaceIdForRequest(context.user.id)
-    const pageSize = data.limit ?? 50
-    const page = data.page ?? 1
-
-    const [{ submissions, total }, waiting] = await Promise.all([
-      listSubmissions(site, {
-        status: data.status,
-        search: data.search,
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      }),
-      pendingSubmissionCount(site),
-    ])
-
-    // One query each for the whole page, never one per row.
-    const [titles, duplicates] = await Promise.all([
-      listingTitlesFor(
-        site,
-        submissions
-          .map((submission) => submission.listingId)
-          .filter((id): id is string => Boolean(id))
-      ),
-      possibleDuplicatesFor(
-        site,
-        submissions.filter(
-          (submission) => submission.status === "pending_review"
-        )
-      ),
-    ])
-
-    return {
-      submissions,
-      total,
-      page,
-      pageSize,
-      waiting,
-      listings: Object.fromEntries(titles),
-      duplicates: Object.fromEntries(duplicates),
-    }
+    const found = await submissionRows(site, { ...options, limit: pageSize, offset: (page - 1) * pageSize })
+    return { ...found, page, pageSize }
   })
 
-export function loadSubmissionsPage(input: {
-  status?: ReviewStatus
-  search?: string
-  page?: number
-  limit?: number
-}) {
+export function loadSubmissionsPage(input: { status?: ReviewStatus; search?: string; page?: number; limit?: number } & RequestSort) {
   return loadSubmissionsPageFn({ data: input })
 }
 

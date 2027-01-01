@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
 import { cleanContactLinks } from "@/lib/directory/contact-links"
 import {
@@ -11,6 +11,7 @@ import {
   type DuplicateMatch,
 } from "@/lib/directory/submission-duplicates"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
+import type { RequestSort } from "@/lib/directory/request-sort"
 import type { ReviewStatus } from "@/lib/directory/review-status"
 import { cleanWrittenPageBody } from "@/lib/pages/written-page-body"
 import {
@@ -20,6 +21,7 @@ import {
   uuid,
 } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { requestOrder } from "@/server/directory/request-order"
 import { directorySettingsFor } from "@/server/directory/settings"
 import { directorySiteUrl } from "@/server/directory/site-url"
 import { customShellWorkspaces } from "@/server/schema"
@@ -286,9 +288,11 @@ export async function listSubmissions(
     status?: ReviewStatus
     /** Matches the business name or the contact email. */
     search?: string
+    /** One of them alone. */
+    id?: string
     limit?: number
     offset?: number
-  } = {},
+  } & RequestSort = {},
   database: CustomShellDb = db
 ): Promise<{ submissions: SubmissionSummary[]; total: number }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
@@ -306,6 +310,7 @@ export async function listSubmissions(
           "approved",
           "rejected",
         ]),
+    options.id ? eq(directorySubmissions.id, options.id) : undefined,
   ]
   const search = options.search?.trim()
   if (search) {
@@ -323,11 +328,13 @@ export async function listSubmissions(
       .select()
       .from(directorySubmissions)
       .where(where)
-      // Newest first, with the id breaking ties so a page boundary cannot land
-      // mid-tie and show the same submission twice or skip one.
       .orderBy(
-        desc(directorySubmissions.createdAt),
-        asc(directorySubmissions.id)
+        ...requestOrder(options, {
+          name: directorySubmissions.businessName,
+          // It waits from the day its sender confirmed their email.
+          at: sql`coalesce(${directorySubmissions.verifiedAt}, ${directorySubmissions.createdAt})`,
+          id: directorySubmissions.id,
+        })
       )
       .limit(limit)
       .offset(offset),

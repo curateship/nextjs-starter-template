@@ -12,6 +12,7 @@ vi.mock("@/lib/api/newsletters/picks", () => ({
 
 import { NewsletterPickLine, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
 import type { SelectedMenuControls } from "@/components/shared/mass-select"
+import { PropertyRows } from "@/components/shared/property-rows"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -19,7 +20,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const menu = { close: () => {}, step: () => {} } as unknown as SelectedMenuControls
 
 function Menu({ ids }: { ids: string[] }) {
-  return useNewsletterPicks("people").page(ids).content(menu)
+  return useNewsletterPicks("people").pick(ids).content(menu)
 }
 
 /** The Newsletters page of the "N selected" menu (task newsletters/01, Part 33). */
@@ -44,7 +45,7 @@ it("offers each way back only for the records that have it, and changes only tho
   await act(async () => root.unmount())
 })
 
-/** Listings, Needs work has no menu that reads the picks, and its open record says them all the same. */
+/** The picks are read once, by the open record or by the list beside it, whichever is drawn first. */
 it("reads the picks for an open record by itself, and once beside a list that reads them too", async () => {
   api.read.mockClear()
   const container = document.body.appendChild(document.createElement("div"))
@@ -52,7 +53,7 @@ it("reads the picks for an open record by itself, and once beside a list that re
   await act(async () =>
     root.render(
       <TooltipProvider>
-        <NewsletterPickLine kind="jobs" id="a" alone />
+        <PropertyRows><NewsletterPickLine kind="jobs" id="a" /></PropertyRows>
       </TooltipProvider>
     )
   )
@@ -61,7 +62,7 @@ it("reads the picks for an open record by itself, and once beside a list that re
 
   function ListAndRecord() {
     useNewsletterPicks("events")
-    return <NewsletterPickLine kind="events" id="b" alone />
+    return <PropertyRows><NewsletterPickLine kind="events" id="b" /></PropertyRows>
   }
   await act(async () =>
     root.render(

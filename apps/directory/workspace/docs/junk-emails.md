@@ -14,7 +14,7 @@ and a website's source holds addresses that are not the restaurant's. On
   `example@mail.com`, `info@mysite.com`, `hi@mystore.com`.
 - **66 image names** that happen to contain an @: `account-default@2x.png`.
 
-On a listing page they read as the restaurant's email, and Outreach wrote to
+On a listing page they read as the restaurant's email, and invitations went to
 them.
 
 ## The rule
@@ -34,7 +34,7 @@ the stored row says.
 
 ## Taking them out of the saved listings
 
-The page hides them either way, but Outreach finds a listing's address with a
+The page hides them either way, but Invitations finds a listing's address with a
 query over the stored links, and the admin's edit form shows what is stored. A
 one-off command makes the stored rows match:
 
@@ -50,4 +50,4 @@ It reads `CUSTOM_SHELL_DATABASE_URL` from `.env.local`, changes nothing without
   listings, and a second run found 0.
 - **Live (eatdrinktoronto.com):** owed. Run it once against the live database
   after the next deploy, look at the list first, then run it with `--write`.
-  The Outreach count on the left page drops by about the same number.
+  The Invitations count on the left drops by about the same number.

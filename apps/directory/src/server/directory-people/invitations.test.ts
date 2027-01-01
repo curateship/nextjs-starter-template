@@ -46,6 +46,19 @@ describe("invitations", () => {
     expect(await list()).toEqual([["Ria Ready", "ready"]])
   })
 
+  it("sorts by last name or the day invited, and one never invited is last", async () => {
+    const [ann, bob] = [await addPerson(world, "Ann Zed", { privateEmail: "ann@x.test" }), await addPerson(world, "Bob Young", { privateEmail: "bob@x.test" })]
+    await addPerson(world, "Cy Xu", { privateEmail: "cy@x.test" })
+    await invite([bob.id])
+    await new Promise((later) => setTimeout(later, 5))
+    await invite([ann.id])
+    const order = async (options: Parameters<typeof listInvitations>[1]) => (await listInvitations(world.alpha, options, world.database)).people.map((each) => each.firstName)
+    expect(await order({})).toEqual(["Cy", "Bob", "Ann"])
+    expect(await order({ sort: "name", direction: "desc" })).toEqual(["Ann", "Bob", "Cy"])
+    expect(await order({ sort: "invited" })).toEqual(["Ann", "Bob", "Cy"])
+    expect(await order({ sort: "invited", direction: "asc" })).toEqual(["Bob", "Ann", "Cy"])
+  })
+
   it("links to claim and to take down, and writes to one address once", async () => {
     const { database, alpha } = world
     const ria = await addPerson(world, "Ria Ready", { privateEmail: "ria@x.test" })

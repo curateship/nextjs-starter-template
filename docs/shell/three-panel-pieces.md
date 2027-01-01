@@ -1,0 +1,133 @@
+# The pieces of a three-panel dashboard
+
+Tyler, 31 Dec 2026: "We need all 3 panels dashboard to share the Ui so one
+change for one changes for all". A dashboard hands over its records, its words and
+what can be done to them. The shell draws everything else, so a change to one
+piece reaches every dashboard.
+
+- **Files:** `src/components/shared/three-panel/`, unless a line says otherwise.
+- **A whole dashboard to read first:** Directory's Jobs, the smallest one that uses
+  every piece: `apps/directory/src/components/jobs/jobs-dashboard/jobs-dashboard.tsx`
+  and `sections/jobs-section.tsx`.
+- **Who uses them:** Directory's eight content dashboards use all of them. Admin,
+  the CRM and Automations share the left panel, the Dashboards block, the tables,
+  the footer and the dropdowns, and keep frames of their own.
+- **How the panels size, fold and remember:** `three-column-dashboards.md`.
+- **How a dropdown behaves:** `apps/shell/workspace/docs/ui/dropdowns-that-replaced-windows.md`.
+- **Building one:** the skill `.agents/skills/Design/admin-3-panel-design/SKILL.md`.
+
+## Which piece draws what
+
+| Part of the dashboard | Piece | File |
+| --- | --- | --- |
+| The three panels, the rows, where you were last time | `useDashboard`, `ThreePanelDashboard` | `dashboard.tsx` |
+| Left panel: header, +, ⋮, page and cover | `DashboardPagePanel`, drawn by the frame | `page-panel.tsx` |
+| The Dashboards block | `dashboardsBlock` | `dashboards-block.tsx` |
+| A list: header, table, pages, right-click | `useRecordsList`, `RecordsList` | `records-list.tsx` |
+| Tabs of a list | `DashboardTabs`; `ListTabs` when more lists belong under it | `shared/dashboard-tabs.tsx`, `list-tabs.tsx` |
+| The New button and its questions | `NewRecord`, `NewText`, `NewChoice`, `NewQuestion` | `new-record.tsx` |
+| What can be done to a record | `useRecordWork`, `pageAction`, `publishAction`, `duplicateAction`, `moveActions`, `deleteAction` | `record-actions.tsx` |
+| Changes to many records | `list.ask`, `list.change`, `list.deleteMany` | `records-list.tsx` |
+| The open record | `RecordFrame`, `RecordDetails`, `PanelCard` | `crm/record-frame.tsx`, `shared/` |
+| Its fields | the rows in `property-rows.tsx`, `PropertyTextRow` | `shared/` |
+| Its buttons and ⋮ | `RecordFooter` | `shared/record-footer.tsx` |
+| A field changed in the table | `ChoiceCell`, `DayCell`, `TextCell`, `BoxCell`, `LinkCell`, `NoneCell` | `shared/table-cells.tsx` |
+| Things sent in that wait for an answer | `useRequests`, `RequestsList`, `RequestRecord` | `requests-list.tsx` |
+| The note that goes with an answer | `useKeptNotes`, `NoteBackCard`, `answerActions` | `request-answer.tsx` |
+| Somebody who used a form on the site | `VisitorRecord`, `emailAction` | `visitor-record.tsx`, `email-them.tsx` |
+| Overview | `DashboardOverview`, `NumberCard`, `NeedsYouCard`, `OverviewList` | `overview.tsx`, `number-card.tsx` |
+| Saving while somebody types | `useFormAutoSave`, `PropertySaveRow` | `lib/hooks/use-auto-save.ts`, `shared/property-rows.tsx` |
+
+## The left panel
+
+- **Header:** the button that hides the panel, the dashboard's name, a + that adds a
+  record, and the ⋮. When the name and the + don't both fit, the + becomes the first
+  row of the ⋮.
+- **The ⋮ is the same everywhere.** Its Settings tab holds the cover photo, whose view also
+  has "Use on every dashboard", then the dashboard's own rows (`settings`) and
+  any toggle of its own (`settingsToggles`), and Lock blocks at the foot. Widgets, always
+  the last tab, holds Overview's layout. A dashboard's own `tabs` go between the two.
+- **Each row has an icon.** `icon` can't be left out of a menu row.
+- **A form in it has the same toggles.** `MenuBand` with `form` gives boxes more room than
+  rows need, and `openWhen` opens a folded one that holds a wrong box.
+- **Nothing in it leaves it** (Tyler, 31 Dec 2026: "Never put direct redirect links in this
+  3 dot dropdown"). Every row opens in the same box.
+- **The Dashboards block** has a row for each list and its count. Its ⋮ hides rows
+  and drags them into order for the whole site. Overview is never hidden.
+- **Every dashboard drawn by this frame shares one saved width** for each side panel.
+
+## A list
+
+- **Header, left to right:** the tabs or the list's name, "N selected" while rows are
+  ticked, the search, Select, Filter, then New.
+- **Tabs that don't fit** go into a ⋮ after them. That ⋮ lists every tab, and
+  dragging one above the line makes it a tab, for the whole site. A tab from below
+  the line is drawn while it shows, so the header still says where you are.
+- **The search box says "Search"** when its whole words don't fit.
+- **The ⋮ at the end of the headings** hides, shows and drags columns (Tyler,
+  31 Dec 2026: "Every table should have a 3 dot dropdown here to hide/unhide and
+  rearrange cols").
+  - It is saved for the whole site, under the table's `name`. That name is never
+    changed, or every site's choice is lost.
+  - The name column is always first and can't be hidden.
+  - Hiding the column the list is sorted by puts the list back in its usual order.
+  - A column with no room keeps its tick and says "Needs more room".
+  - A row must draw one cell for each column, in the same order. In development the
+    console says when one doesn't.
+- **A row's icons, its right-click menu and the record's footer** take the same list
+  of actions, so they never offer different things. On a phone the icons hide,
+  and the actions are in the open record's ⋮.
+- **The keyboard:** Tab stops once in the list. Up and down move between rows, and
+  Enter opens one.
+- **Shift and a click** while Select is on ticks every row in between.
+- **After a change to many,** what couldn't be changed stays ticked, and the message
+  names each one with its reason. After Delete, the row below opens.
+- **A search or filter that finds nothing** says so, with Clear filters, in the list
+  and in the right panel.
+
+## New
+
+- **The questions drop from the button.** What is typed stays after a click outside,
+  and goes once the record is made.
+- **Create with an answer missing** marks the box, says why under it and puts the
+  cursor there. Nothing is marked before that.
+- **The record opens** as soon as it is made.
+
+## Things sent in
+
+- **One list, one record and one footer** for everything that waits for a yes or
+  no: submissions, claims, changes, reports, tips.
+- **A list opens on the ones waiting,** and says how long each has. From three days it is
+  orange. Status in Filter shows the answered ones.
+- **Approve is one at a time,** read first. Select offers only the other answer.
+- **Reject and Approve have no eye in the ⋮,** so they can't be hidden.
+- **A note being written stays with its request** when another row is opened, until
+  that request is answered.
+- **An answer whose email didn't go** is still saved, and an orange message says the
+  person wasn't reached.
+
+## Somebody who used a form
+
+- **Email them** writes from the site's own address, and the conversation is kept in
+  the CRM's Inbox. It waits 10 seconds before it goes, with Undo. A site with no
+  address for mail to arrive at opens the admin's mail app instead.
+- **The Email line in Details** always opens the mail app.
+
+## Overview
+
+- **A number card is a button** that opens the list it counts. Without a list behind
+  it, it isn't one.
+- **"See all" stays in sight** while a widget's rows scroll.
+- **Number cards start short,** a quarter of the height, only on a site that never
+  arranged its Overview.
+- **A widget's id is saved** in every site's layout, so only its title is ever changed.
+
+## Rules for using them
+
+- **Never draw a second one.** No `ThreePanels`, `CrmTable`, ⋮ or window in a
+  dashboard's own file. Directory has a test that fails and names the file:
+  `src/components/directory/dashboards-share-their-ui.test.ts`.
+- **A gap in a piece is fixed in the shell,** so every dashboard gets it.
+- **Never rename** a table's `name`, an action's `tick`, a card's `storageId`, a
+  widget's id, or a block's `node` and `kind`. Each is saved for a site or in a
+  browser.

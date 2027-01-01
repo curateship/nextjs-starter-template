@@ -53,13 +53,13 @@ its place in the category for as long as it keeps renewing.
   "Featured spot ending" automation skips a monthly spot too, unless the owner
   has cancelled it, because then it really is ending.
 
-## What the admin sees on Placements
+## What the admin sees on Featured listings
 
 A renewing spot's date chip reads "Renews Jan 4, 2027" and is never tinted
-amber as ending soon. Its record adds **Renews** (Every month, Cancelled, or
+orange as ending soon. Its record adds **Renews** (Every month, Cancelled, or
 Stopped) and **Paid through**, and **Paid** adds up every month collected.
 
-Revoking a monthly spot also stops its charge. So does marking its listing
+Ending a monthly spot also stops its charge. So does marking its listing
 permanently closed. Deleting a listing stops the charge before the delete, and
 refuses to delete if Stripe can't be reached.
 

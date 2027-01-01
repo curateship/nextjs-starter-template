@@ -57,7 +57,7 @@ vi.mock("@tanstack/react-router", async (original) => ({
 
 import type * as React from "react"
 
-import { useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
+import { useOpenFirstRow } from "@/components/shared/three-panel/list-parts"
 import { SavedListings } from "@/components/directory/saved-listings"
 import { OwnerApplicantsDialog } from "@/components/jobs/owner-applicants-dialog"
 import { DirectorySettings } from "@/components/settings/directory-settings"

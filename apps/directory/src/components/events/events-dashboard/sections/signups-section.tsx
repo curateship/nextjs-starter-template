@@ -1,51 +1,43 @@
-import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
 import {
   CalendarDaysIcon,
-  CheckIcon,
   CircleDotIcon,
   ClockIcon,
-  MailIcon,
-  MessageCircleQuestionIcon,
   Trash2Icon,
   UsersIcon,
 } from "lucide-react"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
-import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
-import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import {
-  ListPager,
-  NO_MATCH_LINE,
-  NoMatches,
-  RecordMenu,
-  useOpenFirstRow,
-} from "@/components/directory/listings-dashboard/section-parts"
-import { PropertyButton, PropertyFact, PropertyRows, PropertyText } from "@/components/directory/property-rows"
+import { EmptyRecord } from "@/components/crm/record-frame"
 import type { EventsLoaded, EventsSectionProps } from "@/components/events/events-dashboard/load-section"
 import { FilterPopover } from "@/components/shared/filter-popover"
-import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { batchOutcome } from "@/components/directory/listings-dashboard/batch-outcome"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { PropertyButton, PropertyDate, PropertyFact } from "@/components/shared/property-rows"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { STATUS_DOT, StatusLabel } from "@/components/shared/status-label"
+import { LinkCell } from "@/components/shared/table-cells"
+import { emailAction } from "@/components/shared/three-panel/email-them"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { deleteAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
+import { AnswerRow, EmailRow, VisitorRecord } from "@/components/shared/three-panel/visitor-record"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TableCell } from "@/components/ui/table"
 import type { SignUpRow } from "@/lib/api/events/events-dashboard"
 import { getSignUpErrorMessage, removeEventSignUp } from "@/lib/api/events/sign-ups"
-import { SIGN_UP_FILTER_LABELS, SIGN_UP_FILTERS } from "@/lib/events/events-dashboard-search"
-import { initialsFor } from "@/lib/crm/inbox-time"
 import { wallClockWithYear } from "@/lib/events/event-time"
-import { SPARE_WIDTH_CELL } from "@/lib/layout/spare-width-cell"
+import {
+  type EventsSearch,
+  SIGN_UP_FILTER_LABELS,
+  SIGN_UP_FILTERS,
+  SIGN_UP_SORT_COLUMNS,
+  type SignUpSortColumn,
+  signUpSortDirection,
+} from "@/lib/events/events-dashboard-search"
 import { formatDate } from "@/lib/format/format-time"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useLastValue } from "@/lib/hooks/use-last-value"
-import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import { readOneOf, useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 type Data = Extract<EventsLoaded, { section: "signups" }>
+
+const NOUN = { one: "sign-up", many: "sign-ups" }
 
 const STATUS_WORDS: Record<SignUpRow["status"], string> = {
   confirmed: "Coming",
@@ -58,273 +50,183 @@ function statusWords(row: SignUpRow): string {
   return row.over && row.status === "confirmed" ? "Signed up" : STATUS_WORDS[row.status]
 }
 
+/** Coming and Seat held are good news, a wait is a wait, and an event that is over is quiet. */
+const statusTone = (row: SignUpRow) => (row.over ? "quiet" : row.status === "waiting" ? "waiting" : row.status === "offered" ? "coming" : "live")
+
 /**
  * The Sign-ups row (task events/37, Part 1): everyone signed up across the
  * site's events, newest first, with the event they are for. Filter shows who
  * is coming (the default), who is waiting for a seat, or both. A row opens
- * the person on the right (polish/16, Part 21), with a line that opens their
- * event, where its Sign-ups card is; that is where somebody is added by hand.
- * Removing somebody here is the same as the bin in that card: their seat is
- * freed, and the waiting list is offered it.
+ * the person on the right (polish/16, Part 21), and the event in either opens
+ * the event, where somebody is added by hand.
+ *
+ * Removing somebody here is the same as the bin in the event's Sign-ups card:
+ * their seat is freed, and the waiting list is offered it.
  */
 export function SignUpsSection({ data, search, frame, onChanged }: EventsSectionProps<Data>) {
   const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
-  const page = data.page
+  const { page } = data
+  const { rows } = page
   const q = search.q ?? ""
   const who = search.who ?? "coming"
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [confirm, setConfirm] = React.useState<SignUpRow[] | null>(null)
-  // Held through the window's closing fade, so its words stay.
-  const lastConfirm = useLastValue(confirm)
-  const [run, busy] = useAsyncAction(getSignUpErrorMessage)
-  const [pressedId, setPressedId] = React.useState<string>()
-
-  const listKey = `${q}|${who}|${page.page}|${page.pageSize}`
-  useClearSelectionOnListChange(selection.setSelected, listKey)
-  const rows = page.rows
-  const ids = rows.map((row) => row.id)
+  const sort = readOneOf(search.sort, SIGN_UP_SORT_COLUMNS) ?? "when"
+  const direction = search.direction ?? signUpSortDirection(sort)
+  const toggleSort = useListSort<SignUpSortColumn>({ sort, direction }, signUpSortDirection)
   const openId = search.open
-  useOpenFirstRow(ids, openId)
-  const openRow = rows.find((row) => row.id === openId) ?? null
-  const ticked = rows.filter((row) => selection.selected.has(row.id))
-  const rightClicked = rightClick ? rows.find((row) => row.id === rightClick.id) : undefined
+  const filterKey = [q, who].join("|")
+  const work = useRecordWork({ describeError: getSignUpErrorMessage, refresh: onChanged })
+  const list = useRecordsList({
+    noun: NOUN,
+    rows,
+    openId,
+    filterKey,
+    listKey: [filterKey, sort, direction, page.page, page.pageSize].join("|"),
+    work,
+    describeError: getSignUpErrorMessage,
+  })
+  const ticked = rows.filter((row) => list.ticked.includes(row.id))
+  const openRow = rows.find((row) => row.id === openId)
 
-  const toggleMassSelect = (tickId?: string) => {
-    if (massSelect) {
-      selection.clear()
-      setMassSelect(false)
-      return
-    }
-    setMassSelect(true)
-    if (tickId) selection.setSelected(new Set([tickId]))
-  }
+  /** A past event is under Past, not in Upcoming's list. */
+  const eventLink = (row: SignUpRow): EventsSearch => ({ open: row.eventId, ...(row.over ? { tab: "past" } : {}) })
+  const actionsOf = (row: SignUpRow): RecordAction[] => [
+    emailAction({ name: row.name, email: row.email, subject: row.eventTitle }),
+    deleteAction({
+      label: "Remove from the list",
+      confirmLabel: "Remove",
+      title: `Take ${row.name} off the list?`,
+      description: `They come off the list for ${row.eventTitle}, and their seat is freed. They can sign up again while a seat is free.`,
+      describeError: getSignUpErrorMessage,
+      work: () => list.deleteMany(() => removeSignUps([row])),
+    }),
+  ]
+  const narrowed = Boolean(q.trim() || who === "waiting")
 
   const middle = (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <CrmListHeader
-        tabs={<MiddleHeading icon={UsersIcon} label="Sign-ups" />}
-        end={<PanelReopenButton side="right" label="Show the sign-up" />}
-        selected={
-          massSelect && ticked.length ? (
-            <SelectedMenu
-              count={ticked.length}
-              busy={busy}
-              onClear={selection.clear}
-              pages={{}}
-              main={(menu) => (
-                <SelectedMenuRow
-                  className="text-destructive"
-                  onClick={() => {
-                    menu.close()
-                    setConfirm(ticked)
-                  }}
-                >
-                  <Trash2Icon className="size-4" />
-                  Remove from the list
-                </SelectedMenuRow>
-              )}
-            />
-          ) : null
-        }
-        menuLabel="More for sign-ups"
-        search={{
-          name: "sign-up-search",
-          label: "Search sign-ups by name, email or event",
-          placeholder: "Search sign-ups",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined, page: undefined }),
-        }}
-        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        filter={
-          <FilterPopover
-            contentClassName="w-60"
-            count={who === "coming" ? 0 : 1}
-            onClear={() => setListSearch({ who: undefined, page: undefined })}
-            save={null}
-          >
-            <FilterRow id="sign-ups-who" label="Show">
-              <Select
-                value={who}
-                onValueChange={(value) => setListSearch({ who: value === "coming" ? undefined : value, page: undefined })}
-              >
-                <SelectTrigger id="sign-ups-who" className="h-8 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SIGN_UP_FILTERS.map((each) => (
-                    <SelectItem key={each} value={each}>
-                      {SIGN_UP_FILTER_LABELS[each]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterRow>
-          </FilterPopover>
-        }
-        primary={null}
-      />
-      <CrmTable<"person">
-        columns={[
-          { key: "person", label: "Person", column: "main", className: "w-auto min-w-40", sortable: false },
-          { key: "event", label: "Event", column: "meta", className: "hidden w-auto md:hidden @lg:table-cell", sortable: false },
-          { key: "when", label: "Signed up", column: "meta", className: "hidden md:hidden @2xl:table-cell", sortable: false },
-          { key: "status", label: "Status", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
-        ]}
-        sort="person"
-        direction="asc"
-        onSort={() => undefined}
-        select={
-          massSelect
-            ? {
-                noun: "sign-ups",
-                disabled: ids.length === 0,
-                checked: selection.selectAllState(ids),
-                onToggle: () => selection.toggleVisible(ids),
-              }
-            : null
-        }
-        empty={
-          // "Waiting for a seat" narrows the list, so an empty one offers the
-          // way back; Clear turns it off with the search, as Events' does.
-          rows.length > 0 ? null : q.trim() || who === "waiting" ? (
-            <NoMatches words={q} noun="sign-ups" onClear={() => setListSearch({ q: undefined, who: undefined, page: undefined })} />
-          ) : (
-            "Nobody has signed up yet. Switch on Take sign-ups in the Sign-ups tab of an event's ⋮."
-          )
-        }
-      >
-        {rows.map((row) => (
-          <CrmTableRow
-            key={row.id}
-            open={row.id === openId}
-            label={row.name}
-            tick={{ shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) }}
-            onOpen={() => {
-              setPressedId(row.id)
-              setOpen(row.id)
-            }}
-            onDelete={() => setConfirm([row])}
-            onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
-          >
-            <MainCell avatar={{ name: row.name, email: row.email }} name={row.name} line={row.answer ? `${row.email} · ${row.answer}` : row.email} />
-            <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-              <span className={SPARE_WIDTH_CELL}>
-                {row.eventTitle}, {wallClockWithYear(row.eventStart, page.today)}
-              </span>
-            </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
-              {formatDate(row.createdAt)}
-            </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
-              <Badge variant={row.status === "confirmed" && !row.over ? "secondary" : "outline"}>{statusWords(row)}</Badge>
-            </TableCell>
-          </CrmTableRow>
-        ))}
-      </CrmTable>
-      <ListPager page={page.page} pageSize={page.pageSize} total={page.total} />
-      {rightClick && rightClicked ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={[
-            {
-              label: "Remove from the list",
-              icon: <Trash2Icon className="size-4" />,
-              destructive: true,
-              onSelect: () => setConfirm([rightClicked]),
-            },
-          ]}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
-    </div>
+    <RecordsList<SignUpRow, SignUpSortColumn>
+      name="event-sign-ups"
+      list={list}
+      rows={rows}
+      heading={{ icon: UsersIcon, label: "Sign-ups" }}
+      search={{ value: q, label: "Search sign-ups by name, email or event" }}
+      filter={
+        <FilterPopover
+          contentClassName="w-60"
+          count={who === "coming" ? 0 : 1}
+          onClear={() => setListSearch({ who: undefined, page: undefined })}
+          save={null}
+        >
+          <FilterRow id="sign-ups-who" label="Show">
+            <Select value={who} onValueChange={(value) => setListSearch({ who: value === "coming" ? undefined : value, page: undefined })}>
+              <SelectTrigger id="sign-ups-who" className="h-8 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SIGN_UP_FILTERS.map((each) => (
+                  <SelectItem key={each} value={each}>
+                    {SIGN_UP_FILTER_LABELS[each]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FilterRow>
+        </FilterPopover>
+      }
+      main={{
+        key: "person",
+        label: "Person",
+        cell: (row) => ({
+          avatar: { name: row.name, email: row.email },
+          name: row.name,
+          narrow: row.eventTitle,
+          line: row.answer ? `${row.email} · ${row.answer}` : row.email,
+        }),
+      }}
+      columns={[
+        {
+          key: "event",
+          label: "Event",
+          className: "hidden md:hidden @lg:table-cell",
+          cell: (row) => (
+            <LinkCell to="/admin/events" search={eventLink(row)}>
+              {`${row.eventTitle}, ${wallClockWithYear(row.eventStart, page.today)}`}
+            </LinkCell>
+          ),
+        },
+        {
+          key: "status",
+          label: "Status",
+          className: "hidden md:hidden @xl:table-cell",
+          cell: (row) => <StatusLabel tone={statusTone(row)}>{statusWords(row)}</StatusLabel>,
+        },
+        { key: "when", label: "Signed up", className: "hidden md:hidden @2xl:table-cell", cell: (row) => formatDate(row.createdAt) },
+      ]}
+      sort={sort}
+      direction={direction}
+      onSort={toggleSort}
+      actions={actionsOf}
+      bulk={{
+        actions: [
+          list.ask({
+            tick: "delete",
+            label: "Remove from the list",
+            icon: Trash2Icon,
+            destructive: true,
+            title: `Take ${ticked.length === 1 ? "1 person" : `${ticked.length} people`} off their lists?`,
+            description: "Each comes off their event's list, and their seats are freed for the waiting lists.",
+            confirmLabel: "Remove",
+            job: () => list.deleteMany(() => removeSignUps(ticked)),
+          }),
+        ],
+      }}
+      empty={
+        // "Waiting for a seat" narrows the list, so an empty one offers the way back.
+        narrowed ? (
+          <NoMatches words={q} noun="sign-ups" onClear={() => setListSearch({ q: undefined, who: undefined, page: undefined })} />
+        ) : (
+          "Nobody has signed up yet. Open an event and set Take sign-ups to Yes."
+        )
+      }
+      pager={page}
+    />
   )
 
   return frame({
-    ids,
-    showMiddleFor: listKey,
-    showRightFor: pressedId && pressedId === openId ? pressedId : undefined,
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
     middle,
     right: {
       label: "Sign-up",
       showLabel: "Show the sign-up",
       content: openRow ? (
-        <SignUpRecord
-          signUp={openRow}
-          today={page.today}
-          busy={busy}
-          onRemove={() => setConfirm([openRow])}
-          onOpenEvent={() =>
-            void setListSearch({
-              section: undefined,
-              // A past event is under Past, not in Upcoming's list.
-              tab: openRow.over ? "past" : undefined,
-              open: openRow.eventId,
-              q: undefined,
-              who: undefined,
-              page: undefined,
-            })
-          }
-        />
+        <SignUpRecord signUp={openRow} today={page.today} eventLink={eventLink(openRow)} actions={actionsOf(openRow)} />
       ) : (
         <EmptyRecord
           title="Sign-up"
           icon={<UsersIcon aria-hidden />}
-          line={
-            rows.length
-              ? "Click a sign-up to see the person here."
-              : q.trim() || who === "waiting"
-                ? NO_MATCH_LINE
-                : "Nobody has signed up yet."
-          }
+          line={narrowed ? NO_MATCH_LINE : "Nobody has signed up yet."}
           hideLabel="Hide the sign-up"
         />
       ),
     },
-    windows: (
-      <ConfirmDialog
-        open={confirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirm(null)
-        }}
-        title={lastConfirm && lastConfirm.length === 1 ? "Take them off the list?" : `Take ${lastConfirm?.length ?? 0} people off their lists?`}
-        description={
-          lastConfirm && lastConfirm.length === 1
-            ? `${lastConfirm[0]!.name} (${lastConfirm[0]!.email}) comes off the list for ${lastConfirm[0]!.eventTitle}, and their seat is freed. They can sign up again while a seat is free.`
-            : "Each comes off their event's list, and their seats are freed for the waiting lists."
-        }
-        confirmLabel="Remove"
-        destructive
-        loading={busy}
-        onConfirm={() =>
-          void run(async () => {
-            if (!confirm) return
-            // Every one is tried, and the list is read again whatever
-            // happened. It used to stop at the first failure and say nothing,
-            // with the people already removed still on screen.
-            const refused: { row: (typeof confirm)[number]; error: unknown }[] = []
-            for (const row of confirm) {
-              try {
-                await removeEventSignUp({ eventId: row.eventId, signUpId: row.id })
-              } catch (error) {
-                refused.push({ row, error })
-              }
-            }
-            const asked = confirm
-            selection.setSelected(new Set(refused.map(({ row }) => row.id)))
-            setConfirm(null)
-            await onChanged()
-            const problem = batchOutcome({ asked, refused, verb: "removed", nameOf: (row) => row.name })
-            if (problem) throw problem
-          })
-        }
-      />
-    ),
   })
+}
+
+/** Takes these off their lists one by one. One that would not go doesn't stop the rest. */
+async function removeSignUps(rows: SignUpRow[]) {
+  const done: string[] = []
+  const refused: { id: string; error: unknown }[] = []
+  for (const row of rows) {
+    try {
+      await removeEventSignUp({ eventId: row.eventId, signUpId: row.id })
+      done.push(row.id)
+    } catch (error) {
+      refused.push({ id: row.id, error })
+    }
+  }
+  if (!done.length && refused[0]) throw refused[0].error
+  return { done, kept: refused.map(({ id }) => id) }
 }
 
 /**
@@ -334,84 +236,48 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
 function SignUpRecord({
   signUp,
   today,
-  busy,
-  onRemove,
-  onOpenEvent,
+  eventLink,
+  actions,
 }: {
   signUp: SignUpRow
   /** The site's day, so a date in another year says so. */
   today: string
-  busy: boolean
-  onRemove: () => void
-  onOpenEvent: () => void
+  eventLink: EventsSearch
+  actions: RecordAction[]
 }) {
+  const navigate = useNavigate()
+  const event = `${signUp.eventTitle}, ${wallClockWithYear(signUp.eventStart, today)}`
   return (
-    <RecordFrame
-      avatar={initialsFor(signUp.name, signUp.email)}
-      title={signUp.name}
-      line={signUp.email}
-      hideLabel="Hide the sign-up"
-      actions={
-        <RecordMenu
-          label="Sign-up menu"
-          actions={[
-            {
-              label: "Remove from the list",
-              icon: <Trash2Icon className="size-4" />,
-              destructive: true,
-              onSelect: onRemove,
-              disabled: busy,
-            },
-          ]}
-        />
-      }
-      bodyClassName="gap-4 pt-2"
-      body={
-        <PropertyRows>
-          <PropertyFact icon={<CircleDotIcon />} label="Status" value={statusWords(signUp)} />
-          <PropertyButton
-            icon={<CalendarDaysIcon />}
-            label="Event"
-            value={<PropertyText>{`${signUp.eventTitle}, ${wallClockWithYear(signUp.eventStart, today)}`}</PropertyText>}
-            onClick={onOpenEvent}
-          />
-          <PropertyFact icon={<ClockIcon />} label="Signed up" value={formatDate(signUp.createdAt)} />
-          <PropertyFact
-            icon={<MailIcon />}
-            label="Email"
-            value={
-              <a href={`mailto:${signUp.email}`} className="underline underline-offset-2">
-                {signUp.email}
-              </a>
-            }
-          />
-          {signUp.question ? (
-            <PropertyFact icon={<MessageCircleQuestionIcon />} label="Question" value={signUp.question} />
-          ) : null}
-          {signUp.question || signUp.answer ? (
-            <PropertyFact
-              icon={<CheckIcon />}
-              label="Answer"
-              value={signUp.answer || "Not answered"}
-              tone={signUp.answer ? "plain" : "empty"}
-            />
-          ) : null}
-        </PropertyRows>
-      }
-      state={
-        <span className="text-muted-foreground">
-          {signUp.over
+    <VisitorRecord
+      kind="event-sign-up"
+      noun="sign-up"
+      name={signUp.name}
+      email={signUp.email}
+      line={`${statusWords(signUp)} · ${signUp.eventTitle}`}
+      status={{ label: statusWords(signUp), dot: STATUS_DOT[statusTone(signUp)] }}
+      actions={actions}
+    >
+      <PropertyFact
+        icon={<CircleDotIcon />}
+        label="Status"
+        value={<StatusLabel tone={statusTone(signUp)}>{statusWords(signUp)}</StatusLabel>}
+        tip={
+          signUp.over
             ? "The event is over."
             : signUp.status === "waiting"
               ? "Waiting for a seat to come free."
-              : "Removing them frees their seat for the waiting list."}
-        </span>
-      }
-      footer={
-        <Button asChild variant="outline">
-          <a href={`mailto:${signUp.email}?subject=${encodeURIComponent(signUp.eventTitle)}`}>Email them</a>
-        </Button>
-      }
-    />
+              : "Removing them frees their seat for the waiting list."
+        }
+      />
+      <PropertyButton
+        icon={<CalendarDaysIcon />}
+        label="Event"
+        value={event}
+        onClick={() => void navigate({ to: "/admin/events", search: eventLink })}
+      />
+      <PropertyFact icon={<ClockIcon />} label="Signed up" value={<PropertyDate value={signUp.createdAt} time />} />
+      <EmailRow email={signUp.email} subject={signUp.eventTitle} />
+      <AnswerRow question={signUp.question} answer={signUp.answer} />
+    </VisitorRecord>
   )
 }

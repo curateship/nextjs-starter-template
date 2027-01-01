@@ -1,9 +1,4 @@
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  PlusIcon,
-  XIcon,
-} from "lucide-react"
+import { PlusIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -38,19 +33,9 @@ import { choiceProblems } from "@/lib/directory/custom-fields-draft"
 import { CharacterCount } from "@/components/shared/character-count"
 
 /**
- * One section's invented fields, edited in place in the section's record on
- * the right of the Listings dashboard (`sections/fields-section.tsx`). It
- * was a window with Save until the Listings pages became one dashboard on
- * 18 Nov 2026; these are its parts.
- *
- * The fields are edited in place rather than each opening a window of its own.
- * Somebody defining a section is thinking about all of it at once, and a
- * window per field would put a modal over a modal to change one word.
- *
- * Removing a field that listings or events have already filled in asks first, and says
- * how many would lose an answer. That question is the only thing standing
- * between "I renamed a section" and a hundred businesses quietly losing their
- * opening times.
+ * The settings of a site's own fields, edited in place in their section's
+ * record (`listings-dashboard/records/custom-section-record.tsx`). Each field
+ * is a row there, and its settings drop from it.
  */
 
 export function newField(): CustomSimpleField {
@@ -71,20 +56,26 @@ function newOption(): CustomFieldOption {
   return { id: crypto.randomUUID(), label: "", value: "" }
 }
 
-export function FieldRow({
+/** What a field's row says under its name: "Choice, 3 · Filter". */
+export function fieldLine(field: CustomField): string {
+  const parts = field.type === "repeater" ? field.fields : field.type === "select" ? field.options : null
+  return [
+    parts?.length ? `${CUSTOM_FIELD_TYPE_LABELS[field.type]}, ${parts.length}` : CUSTOM_FIELD_TYPE_LABELS[field.type],
+    field.type !== "repeater" && field.filter ? "Filter" : "",
+    field.type !== "repeater" && field.card ? "On the card" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}
+
+/** One field's settings, in the box that drops from its row. */
+export function FieldBox({
   field,
-  index,
-  count,
   filterHint,
   audience,
-  disabled,
   onChange,
-  onMove,
-  onRemove,
 }: {
   field: CustomField
-  index: number
-  count: number
   /**
    * What "Use as a filter" narrows, in the words of whose field this is, or
    * null where it is not offered. A listing's fields filter the directory and
@@ -93,130 +84,63 @@ export function FieldRow({
   filterHint: string | null
   /** Who the field can be for: "For" and "Show on the card" (task people/01, Parts 7 and 21; city-tracker/01, Part 6). */
   audience?: FieldAudience
-  disabled: boolean
   onChange: (patch: Partial<CustomField>) => void
-  onMove: (by: -1 | 1) => void
-  onRemove: () => void
 }) {
   const labelId = `custom-field-label-${field.id}`
   const typeId = `custom-field-type-${field.id}`
   const filterId = `custom-field-filter-${field.id}`
-
   return (
-    <div className="@container/field grid gap-4 rounded-md border p-3">
-      <div className="flex flex-col gap-4 @md/field:flex-row @md/field:items-end">
-        <div className="grid flex-1 gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor={labelId}>Field name</Label>
-            <CharacterCount value={field.label} max={CUSTOM_FIELD_LABEL_MAX} />
-          </div>
-          <Input
-            id={labelId}
-            value={field.label}
-            maxLength={CUSTOM_FIELD_LABEL_MAX}
-            placeholder="Grape"
-            disabled={disabled}
-            aria-invalid={field.label.trim() === "" ? true : undefined}
-            onChange={(event) => onChange({ label: event.target.value })}
-          />
+    <>
+      <div className="grid gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={labelId}>Field name</Label>
+          <CharacterCount value={field.label} max={CUSTOM_FIELD_LABEL_MAX} />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor={typeId}>Kind</Label>
-          <Select
-            value={field.type}
-            disabled={disabled}
-            onValueChange={(value) =>
-              onChange(patchForType(field, value as CustomFieldType))
-            }
-          >
-            {/* A set width rather than content-width: these sit in a column of
-                identical rows, and letting each one size to its own words
-                leaves every row's name box a different length. */}
-            <SelectTrigger id={typeId} className="w-full @md/field:w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CUSTOM_FIELD_TYPES.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {CUSTOM_FIELD_TYPE_LABELS[type]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex items-center">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled={disabled || index === 0}
-            aria-label={`Move ${field.label || "this field"} up`}
-            onClick={() => onMove(-1)}
-          >
-            <ChevronUpIcon className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled={disabled || index === count - 1}
-            aria-label={`Move ${field.label || "this field"} down`}
-            onClick={() => onMove(1)}
-          >
-            <ChevronDownIcon className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled={disabled}
-            aria-label={`Remove ${field.label || "this field"}`}
-            onClick={onRemove}
-          >
-            <XIcon className="size-4" />
-          </Button>
-        </div>
+        <Input
+          id={labelId}
+          autoFocus
+          value={field.label}
+          maxLength={CUSTOM_FIELD_LABEL_MAX}
+          placeholder="Grape"
+          aria-invalid={field.label.trim() === "" ? true : undefined}
+          onChange={(event) => onChange({ label: event.target.value })}
+        />
       </div>
-
+      <div className="grid gap-2">
+        <Label htmlFor={typeId}>Type</Label>
+        <Select value={field.type} onValueChange={(value) => onChange(patchForType(field, value as CustomFieldType))}>
+          <SelectTrigger id={typeId} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CUSTOM_FIELD_TYPES.map((type) => (
+              <SelectItem key={type} value={type}>
+                {CUSTOM_FIELD_TYPE_LABELS[type]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       {filterHint && field.type !== "repeater" && canFilterByType(field.type) ? (
         <div className="flex items-center gap-2">
           <Checkbox
             id={filterId}
             checked={field.filter}
-            disabled={disabled}
-            onCheckedChange={(checked) =>
-              onChange({ filter: checked === true } as Partial<CustomField>)
-            }
+            onCheckedChange={(checked) => onChange({ filter: checked === true } as Partial<CustomField>)}
           />
-          <FieldLabel
-            htmlFor={filterId}
-            hint={filterHint}
-          >
+          <FieldLabel htmlFor={filterId} hint={filterHint}>
             Use as a filter
           </FieldLabel>
         </div>
       ) : null}
-
-      {audience ? <FieldAudienceChoices field={field} audience={audience} disabled={disabled} onChange={onChange} /> : null}
-
+      {audience ? <FieldAudienceChoices field={field} audience={audience} onChange={onChange} /> : null}
       {field.type === "select" ? (
-        <OptionsEditor
-          field={field}
-          disabled={disabled}
-          onChange={(options) => onChange({ options } as Partial<CustomField>)}
-        />
+        <OptionsEditor field={field} onChange={(options) => onChange({ options } as Partial<CustomField>)} />
       ) : null}
-
       {field.type === "repeater" ? (
-        <RepeaterEditor
-          field={field}
-          disabled={disabled}
-          onChange={(rowFields) =>
-            onChange({ fields: rowFields } as Partial<CustomField>)
-          }
-        />
+        <RepeaterEditor field={field} onChange={(rowFields) => onChange({ fields: rowFields } as Partial<CustomField>)} />
       ) : null}
-    </div>
+    </>
   )
 }
 
@@ -225,13 +149,13 @@ export type FieldAudience = { key: CustomFieldForKey; options: { id: string; nam
 
 const AUDIENCE_WORDS: Record<CustomFieldForKey, { every: string; gone: string; card: string }> = {
   roles: {
-    every: "Every role",
+    every: "All roles",
     gone: "Its role was deleted, so nobody has this field now.",
     card: "Under the name, on the card of anybody whose main role this is for. A card has room for one answer.",
   },
   kinds: {
-    every: "Every kind",
-    gone: "Its kind was deleted, so no place has this field now.",
+    every: "All types",
+    gone: "Its type was deleted, so no place has this field now.",
     card: "On the first line of the card, for every place this is for. A card has room for one answer.",
   },
 }
@@ -240,12 +164,10 @@ const AUDIENCE_WORDS: Record<CustomFieldForKey, { every: string; gone: string; c
 function FieldAudienceChoices({
   field,
   audience: { key, options },
-  disabled,
   onChange,
 }: {
   field: CustomField
   audience: FieldAudience
-  disabled: boolean
   onChange: (patch: Partial<CustomField>) => void
 }) {
   const words = AUDIENCE_WORDS[key]
@@ -260,14 +182,13 @@ function FieldAudienceChoices({
         <Label id={id}>For</Label>
         <div role="group" aria-labelledby={id} className="flex flex-wrap gap-x-4 gap-y-2">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={!picked} disabled={disabled || !picked} onCheckedChange={() => setPicked([])} />
+            <Checkbox checked={!picked} disabled={!picked} onCheckedChange={() => setPicked([])} />
             {words.every}
           </label>
           {options.map((option) => (
             <label key={option.id} className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={known.includes(option.id)}
-                disabled={disabled}
                 onCheckedChange={(checked) =>
                   setPicked(checked === true ? [...known, option.id] : known.filter((each) => each !== option.id))
                 }
@@ -285,7 +206,6 @@ function FieldAudienceChoices({
           <Checkbox
             id={`custom-field-card-${field.id}`}
             checked={field.card === true}
-            disabled={disabled}
             onCheckedChange={(checked) => onChange({ card: checked === true ? true : undefined } as Partial<CustomField>)}
           />
           <FieldLabel
@@ -331,11 +251,9 @@ function NearlyFull({ value }: { value: string }) {
 
 function OptionsEditor({
   field,
-  disabled,
   onChange,
 }: {
   field: CustomSimpleField
-  disabled: boolean
   onChange: (options: CustomFieldOption[]) => void
 }) {
   const full = field.options.length >= MAX_CUSTOM_OPTIONS
@@ -356,7 +274,6 @@ function OptionsEditor({
               value={option.label}
               maxLength={CUSTOM_FIELD_LABEL_MAX}
               placeholder="Red"
-              disabled={disabled}
               aria-label={`Choice ${index + 1}`}
               aria-invalid={problems.has(option.id) || undefined}
               aria-describedby={problems.has(option.id) ? `custom-choice-${option.id}-problem` : undefined}
@@ -374,7 +291,6 @@ function OptionsEditor({
               type="button"
               variant="ghost"
               size="icon"
-              disabled={disabled}
               aria-label={`Remove choice ${option.label || index + 1}`}
               onClick={() =>
                 onChange(field.options.filter((entry) => entry.id !== option.id))
@@ -399,7 +315,8 @@ function OptionsEditor({
           <Button
             type="button"
             variant="outline"
-            disabled={disabled || full}
+            size="sm"
+            disabled={full}
             onClick={() => onChange([...field.options, newOption()])}
           >
             <PlusIcon className="size-4" />
@@ -413,11 +330,9 @@ function OptionsEditor({
 
 function RepeaterEditor({
   field,
-  disabled,
   onChange,
 }: {
   field: Extract<CustomField, { type: "repeater" }>
-  disabled: boolean
   onChange: (fields: CustomSimpleField[]) => void
 }) {
   const full = field.fields.length >= MAX_CUSTOM_REPEATER_FIELDS
@@ -432,13 +347,12 @@ function RepeaterEditor({
       ) : null}
       {field.fields.map((rowField, index) => (
         <div key={rowField.id} className="grid gap-2">
-          <div className="flex flex-col gap-2 @md/field:flex-row">
+          <div className="flex items-center gap-2">
             <Input
-              className="@md/field:flex-1"
+              className="min-w-0 flex-1"
               value={rowField.label}
               maxLength={CUSTOM_FIELD_LABEL_MAX}
               placeholder="Class"
-              disabled={disabled}
               aria-label={`Row field ${index + 1} name`}
               aria-invalid={Boolean(rowField.key) && rowField.label.trim() === "" ? true : undefined}
               onChange={(event) =>
@@ -454,7 +368,6 @@ function RepeaterEditor({
             <div className="flex items-center gap-2">
               <Select
                 value={rowField.type}
-                disabled={disabled}
                 onValueChange={(value) =>
                   onChange(
                     field.fields.map((entry) =>
@@ -470,8 +383,8 @@ function RepeaterEditor({
                 }
               >
                 <SelectTrigger
-                  className="w-full @md/field:w-40"
-                  aria-label={`Row field ${index + 1} kind`}
+                  className="w-28 shrink-0"
+                  aria-label={`Row field ${index + 1} type`}
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -487,7 +400,6 @@ function RepeaterEditor({
                 type="button"
                 variant="ghost"
                 size="icon"
-                disabled={disabled}
                 aria-label={`Remove row field ${rowField.label || index + 1}`}
                 onClick={() =>
                   onChange(field.fields.filter((entry) => entry.id !== rowField.id))
@@ -508,7 +420,8 @@ function RepeaterEditor({
           <Button
             type="button"
             variant="outline"
-            disabled={disabled || full}
+            size="sm"
+            disabled={full}
             onClick={() => onChange([...field.fields, newField()])}
           >
             <PlusIcon className="size-4" />

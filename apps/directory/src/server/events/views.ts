@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, like, sql } from "drizzle-orm"
 
-import type { EventViewRange } from "@/lib/events/event-sort"
+import type { ListingViewRange } from "@/lib/directory/listing-sort"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { customShellTrafficDailyFacts } from "@/server/schema"
@@ -31,7 +31,7 @@ function firstTrafficDay(days: number, at: Date): string {
  */
 export function eventViewTotals(
   workspaceId: string,
-  days: EventViewRange,
+  days: ListingViewRange,
   database: CustomShellDb = db,
   at: Date = now()
 ) {

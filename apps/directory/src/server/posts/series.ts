@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNull, max, ne, or, sql } from "drizzle-orm"
 
+import { copyName } from "@/lib/directory/copy-name"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import { siteSearchPattern } from "@/lib/pages/site-search"
 import { MAX_SERIES_INTRO, MAX_SERIES_POSTS, MAX_SERIES_TITLE } from "@/lib/posts/post-limits"
@@ -34,7 +35,6 @@ import { postSeries, sitePosts } from "@/server/posts/schema"
 const SERIES_NOUN = { one: "series", many: "series" }
 const GONE = "That series no longer exists."
 const POST_GONE = "That post is not on this site any more."
-const COPY_SUFFIX = " (copy)"
 
 const thisSeries = (workspaceId: string, id: string) =>
   and(eq(postSeries.id, id), eq(postSeries.workspaceId, workspaceId))
@@ -174,7 +174,7 @@ export async function duplicatePostSeries(workspaceId: string, id: string, datab
   return insertSeries(
     workspaceId,
     {
-      title: `${source.title.slice(0, MAX_SERIES_TITLE - COPY_SUFFIX.length)}${COPY_SUFFIX}`,
+      title: copyName(source.title, MAX_SERIES_TITLE),
       intro: source.intro,
       coverImage: source.coverImage,
     },

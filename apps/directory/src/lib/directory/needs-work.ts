@@ -3,12 +3,12 @@ import type { ListingStatus } from "@/lib/directory/listing-status"
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
 
 /**
- * What a published listing can be missing, for the Needs work row of the
- * Listings dashboard (Tyler's pick, 24 Nov 2026: "Needs work list"). The
+ * What a published listing can be missing, for Needs work in the
+ * Filter of Listings (Tyler's pick, 24 Nov 2026: "Needs work list"). The
  * server finds the listings with SQL that says the same four things, and a
  * test holds the two together.
  *
- * - **Photo:** no featured photo.
+ * - **Photo:** no main photo.
  * - **Hours:** no day with both an opening and a closing time.
  * - **Write-up:** the long text on the listing's page has no words in it.
  * - **Category:** filed under no category.
@@ -17,20 +17,15 @@ export const NEEDS_WORK_GAPS = ["photo", "hours", "writeUp", "category"] as cons
 
 export type NeedsWorkGap = (typeof NEEDS_WORK_GAPS)[number]
 
+/** What Listings' Filter can ask for: any gap, or one. */
+export const NEEDS_WORK_PICKS = ["any", ...NEEDS_WORK_GAPS] as const
+
 /** The chip on a row: what is missing. */
 export const NEEDS_WORK_GAP_LABELS: Record<NeedsWorkGap, string> = {
   photo: "No photo",
   hours: "No opening hours",
-  writeUp: "No write-up",
+  writeUp: "No description",
   category: "No category",
-}
-
-/** The Filter's choices: what the row is narrowed to. */
-export const NEEDS_WORK_FILTER_LABELS: Record<NeedsWorkGap, string> = {
-  photo: "A photo",
-  hours: "Opening hours",
-  writeUp: "A write-up",
-  category: "A category",
 }
 
 /** True when any node of the write-up is text. The editor only writes one that holds letters. */

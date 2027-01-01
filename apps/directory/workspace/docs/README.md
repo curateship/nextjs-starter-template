@@ -12,21 +12,20 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 
 - `launch.md` — where the live site runs (server1, eatdrinktoronto.com, admin
   at directory.barelycompany.com), every live value, and the release record.
-- `listings-dashboard.md` — the one three-panel Listings dashboard: its rows
-  (Listings, Categories, Types, Custom fields and Outreach), the six tabs of
-  Listings' header and the ⋮ where they are dragged into order, the featured
-  plans in the left page's ⋮, the left page and its blocks, the open listing's
-  lines,
-  how a map pin fills in from the street address, the
-  right-click and Select menus, records that save themselves, and where the
-  old Listings pages' addresses go.
-- `listing-types.md` — a listing's Type, such as Restaurant or Dentist: the
-  Types row where a site makes its own list, giving one listing or many a type,
-  and what deleting a type does.
+- `shared-dashboards.md`: what Listings, Events, Jobs, Posts, Real estate, People, City
+  tracker and Newsletters share: the left panel, Needs you, the open record, copies,
+  featured spots, types, and the test that keeps them the same. Read it before any
+  dashboard's own file.
+- `listings-dashboard.md` — what only the Listings dashboard does: its lists and tabs,
+  the featured plans, requests, the open listing's lines, how a map pin fills in from
+  the street address, and where the old Listings pages' addresses go.
+- `listing-types.md` — a listing's Type, such as Restaurant or Dentist: where a site
+  makes its own list, giving one listing or many a type, and what deleting a type
+  does.
 - `shell-integration.md` — shell updates, storage settings, CMS extensions, site branding
   and the database and worker commands needed after an update.
 - `directory-saves-featured-outreach.md` — saved collections, featured
-  placement, owner card status, and the outreach that goes with them.
+  spots, owner card status, and the invitations that go with them.
 - `featured-spot-in-one-category.md` — the cheaper featured plan that sells the
   top of one category page, its spot limit, and how the last spot is held when
   two people buy at once.
@@ -66,7 +65,7 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   computer.
 - `readers-choice-vote.md` — the readers' choice awards: Tyler's rules for them,
   the Awards page and an award's page, voting by email link, what stops
-  stuffing, the Awards row on the Listings dashboard, the owner's "Vote for us"
+  stuffing, Awards on the Listings dashboard, the owner's "Vote for us"
   link, QR poster and emails, and the Winner and Finalist badges.
 - `import-eatdrinktoronto.md` — the one-off command that copies one old
   Directory site into one CMS site, and the second command that loads the
@@ -98,19 +97,17 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `posts.md`: Tyler's rules for posts, what a post is, listing cards in a post,
   featured posts, how views are counted across a rename, and where posts appear
   once published.
-- `posts-dashboard.md`: Admin → Posts as one three-panel dashboard: its Overview,
-  Posts, Series, Kinds, Post templates and Custom fields rows, the four stages,
-  how a change to a published post waits for Update, the blocks a post can
-  hold, and which posts need work.
+- `posts-dashboard.md`: what only Admin → Posts does: the four stages, how a change to
+  a published post waits for Update, the blocks a post can hold, and which posts need
+  work.
 - `post-pages.md`: what readers see: the Posts page and its settings, a post's
-  page with its extras, the kind and series pages, the card, More to read, a
+  page with its extras, the type and series pages, the card, More to read, a
   shared link's picture, and the newsletter sign-up box.
 - `festivals.md` — one page for many events: making a festival, the three ways
   an event joins one, the Festivals page, its one line on the Events page, the
   calendar file, and Tyler's rules for all of it.
-- `events-dashboard.md` — Admin → Events as one three-panel dashboard: its
-  Overview, Events, Festivals, Sign-ups, Featured events and Custom fields rows, the
-  left page and its blocks, and the event record that saves itself.
+- `events-dashboard.md` — what only Admin → Events does: its tabs, Festivals, Sign-ups,
+  and the open event with its sign-ups and later dates.
 - `events.md` — each site's events: writing them, the Events page's list and
   month and its category, date and distance filters, featured events, the site's time zone and why times are stored as a day and a clock
   time, when an event counts as over, the event page, where events appear in
@@ -127,8 +124,8 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `newsletters.md`: a newsletter written from the site's own content: Tyler's rules,
   what it shares with the CRM, what a site needs before a first send, and what
   Canada's anti-spam law asks.
-- `newsletters-dashboard.md`: Admin → Newsletters: a draft and what To check
-  lists, Needs you, Subscribers, the right-click choices and the settings.
+- `newsletters-dashboard.md`: what only Admin → Newsletters does: a draft and what To
+  check lists, Subscribers, the right-click choices and the settings.
 - `newsletter-templates-and-blocks.md`: templates, every block and its settings, and
   how the next content type gets a block.
 - `newsletter-drafts-and-the-ai.md`: which places go in a draft, what the AI does,
@@ -136,26 +133,25 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `people.md`: people listed on a site, such as dentists and restaurant owners:
   Tyler's rules for them, what a person holds, publishing, leaving the lists,
   and what deleting, merging and copying do to them.
-- `people-dashboard.md`: Admin → People as one three-panel dashboard: its tabs,
-  Roles, the open person, and how each thing that waits is answered.
+- `people-dashboard.md`: what only Admin → People does: Roles, the open person, and how
+  each thing that waits is answered.
 - `people-pages.md`: what visitors see: the People page, a role's page, one
   person's page, and every other page people show on.
 - `people-claims.md`: "Is this you?", changing your own page, Suggest a person,
   invitations, messages, featured people and the badge.
 - `city-tracker.md`: what is opening, open, being built and closed in a site's
   city: Tyler's rules, statuses, rough dates, stages and the timeline.
-- `city-tracker-dashboard.md`: Admin → City tracker: what waits, tips, and closing
-  a listing into it.
+- `city-tracker-dashboard.md`: what only Admin → City tracker does: what waits, tips,
+  and closing a listing into it.
 - `city-tracker-pages.md`: what visitors see: the City tracker page, the status,
-  kind, month, year and neighbourhood pages, Send a tip, and every other page
+  type, month, year and neighbourhood pages, Send a tip, and every other page
   places show on.
 - `jobs.md`: each site's jobs: Tyler's rules for them, pay and the switch that
   requires it, how a job opens and closes, owners posting jobs from My
   listings, applying with no account, how a résumé stays private, the 90 days
   an application is kept, where jobs appear, and what Google and Ontario ask.
-- `jobs-dashboard.md`: Admin → Jobs as one three-panel dashboard: its Overview,
-  Jobs, Applications, Kinds and Custom fields rows, the left page and its
-  blocks, and the job record that saves itself.
+- `jobs-dashboard.md`: what only Admin → Jobs does: Applications, the open job, and
+  answering a job an owner sent.
 - `real-estate.md`: each site's properties for sale and for rent: Tyler's
   rules for them, what a property holds, a rental's extra answers, a building
   with units, the price that must always show, how a property goes up and
@@ -179,35 +175,30 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   saved property, the one real estate email a day, the Real estate emails
   card on the Saved page, and the stop link.
 - `real-estate-featured.md`: featured properties: the admin's free switch,
-  a plan an agent pays for, the top of one neighbourhood, the Featured
-  properties row, and why a spot ends.
+  a plan an agent pays for, the top of one neighbourhood, Featured
+  properties, and why a spot ends.
 - `real-estate-posting.md`: who posts properties and what they pay: the
   Settings card, an agent's properties on My listings with what Ontario asks,
   the Post a property form, the confirm link, the private link, approving and
   paying, the unpaid return, the emails, and the invitation to post
   properties.
-- `real-estate-dashboard.md`: Admin → Real estate as one three-panel
-  dashboard: its Overview, Properties, Enquiries, Viewings, Rental
-  applications, Featured properties, Kinds and Custom fields rows, the left
-  page and its blocks, the property record that saves itself, and why the list
-  is read again before the open property moves.
+- `real-estate-dashboard.md`: what only Admin → Real estate does: its tabs, Messages,
+  the open property, and why the list is read again before the open property moves.
 - `closed-listings.md` — marking a listing permanently closed: what its page
   keeps and hides, the lists it leaves, why it stays in the sitemap, and how
   closing ends a featured spot with no refund.
-- `changing-many-records.md` — the Change button beside Delete on Listings,
-  Events, Posts, Promotions and People: which actions each screen offers and
+- `changing-many-records.md` — what Select offers on each dashboard's lists and
   why, what "add" and "replace" do to a record's categories, how a part-done
-  batch is counted and reported, and why featuring a listing is not among them.
+  batch is reported, and why featuring a listing is not among them.
 - `old-addresses.md` — why a renamed listing, event, post, deal, person or category still opens
   at its old address: the permanent forward, one hop, reuse, and what deleting
   does to it.
 - `the-root-address.md` — what `/` is on a site's address and on the
   deployment's own, and why "no page" never means "send them to sign in".
-- `record-windows.md` — what the listing, event, post and deal windows share:
-  the link to the public page, the categories combobox, the listing picker, the
-  square cover image, and why a weekday's opening hours are one stretch and no
+- `record-windows.md` — what open listings, events, posts and deals share: the
+  categories box, and why a weekday's opening hours are one stretch and no
   longer two.
-- `promotions.md` — each site's deals: writing them in Admin → Promotions,
+- `promotions.md` — each site's deals: writing them in Admin → Listings → Deals,
   the Deals page with its band, its search, its "when" chips and its Cuisine
   and Neighbourhood buttons, each deal's page, deal types and headlines, the times
   of day a deal runs and how "On now" is worked out, the rules Tyler set, how
@@ -222,10 +213,10 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 
 One file per subject, named after the subject, plus its line above in the same
 turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
-- `duplicate-listings.md` — the Duplicates row: which two listings count as
+- `duplicate-listings.md` — Duplicates on the Listings dashboard: which two listings count as
   the same place and why the rule needs the same street address, Not a
   duplicate, and everything a merge moves, refuses and forwards.
-- `needs-work.md` — the Needs work row: the four gaps a published listing can
+- `needs-work.md` — Needs work in Listings' Filter: the four gaps a published listing can
   have, filling them in place, and the two gaps an owner sees on My listings.
 - `owner-opening-hours.md` — the Opening hours box on My listings: what an
   owner sends, the day that is refused for missing a time, what the server

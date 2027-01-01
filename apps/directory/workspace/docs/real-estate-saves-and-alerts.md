@@ -61,8 +61,7 @@ Admin → Listings → Saved lists.
 - **The count column is Saved,** and counts listings and properties together.
 - **An open list has a Properties card** when it holds a property, with a
   remove button on each. An ended property is greyed there too.
-- **The line on top says "10 in the list"** when the list holds both, because each
-  card already counts its own and the longer words do not fit on one line.
+- **Each card counts its own.**
 - **Another site's admin sees none of it.**
 
 ## Alerts: "Email me new ones"

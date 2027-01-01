@@ -1,6 +1,7 @@
-import { and, asc, count, eq, ilike, inArray, not, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, ilike, inArray, not, or, sql } from "drizzle-orm"
 
-import { personName } from "@/lib/directory-people/person-fields"
+import { type InvitationSort, type InvitationSortColumn, invitationSortDirection } from "@/lib/directory/invitation-sort"
+import { personName, type PhotoFocus } from "@/lib/directory-people/person-fields"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { listedPeopleOnSite, peopleArePublic } from "@/server/directory-people/access"
@@ -25,8 +26,11 @@ import { customShellWorkspaces } from "@/server/schema"
 export type PersonInvitation = {
   id: string
   name: string
+  firstName: string
+  lastName: string
   slug: string
   photo: string
+  photoFocus: PhotoFocus
   email: string
   status: "ready" | "sent" | "opted_out"
   sentAt: Date | null
@@ -53,9 +57,21 @@ async function whyNot(siteId: string, database: CustomShellDb): Promise<string |
   return null
 }
 
+/** When the person's address was written to. Written out: in a single-table select a bare column loses its table's name. */
+const SENT_AT = sql<string | null>`(
+  select sent.sent_at from directory_person_invitations sent
+  where sent.person_id = "directory_people"."id" and lower(sent.email) = "directory_people"."private_email"
+)`
+
+/** Somebody never invited is last, whichever way the dates run. */
+function invitationOrder(sort: InvitationSortColumn, direction: "asc" | "desc") {
+  const turned = direction === "desc" ? desc : asc
+  return sort === "invited" ? [sql`${turned(SENT_AT)} nulls last`, ...BY_NAME] : BY_NAME.map((part) => turned(part))
+}
+
 export async function listInvitations(
   siteId: string,
-  options: { search?: string; page?: number; limit?: number } = {},
+  options: { search?: string; page?: number; limit?: number } & InvitationSort = {},
   database: CustomShellDb = db
 ): Promise<InvitationsPage> {
   const pageSize = Math.min(Math.max(options.limit ?? 50, 1), 200)
@@ -65,6 +81,7 @@ export async function listInvitations(
     invitable(siteId),
     search ? or(matchesPersonName(search), ilike(directoryPeople.privateEmail, `%${search}%`)) : undefined
   )
+  const { sort = "name", direction = invitationSortDirection(sort) } = options
   const [rows, [counted], problem] = await Promise.all([
     database
       .select({
@@ -74,18 +91,16 @@ export async function listInvitations(
         slug: directoryPeople.slug,
         photo: directoryPeople.photo,
         email: directoryPeople.privateEmail,
-        // Written out: in a single-table select a bare column loses its table's name.
-        sentAt: sql<string | null>`(
-          select sent.sent_at from directory_person_invitations sent
-          where sent.person_id = "directory_people"."id" and lower(sent.email) = "directory_people"."private_email"
-        )`,
+        photoFocusX: directoryPeople.photoFocusX,
+        photoFocusY: directoryPeople.photoFocusY,
+        sentAt: SENT_AT,
         optedOut: sql<boolean>`exists (
           select 1 from directory_claim_outreach_opt_outs gone where lower(gone.email) = "directory_people"."private_email"
         )`,
       })
       .from(directoryPeople)
       .where(where)
-      .orderBy(...BY_NAME, asc(directoryPeople.id))
+      .orderBy(...invitationOrder(sort, direction), asc(directoryPeople.id))
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     database.select({ total: count() }).from(directoryPeople).where(where),
@@ -95,8 +110,11 @@ export async function listInvitations(
     people: rows.map((row) => ({
       id: row.id,
       name: personName(row),
+      firstName: row.firstName,
+      lastName: row.lastName,
       slug: row.slug,
       photo: row.photo,
+      photoFocus: row.photoFocusX === null || row.photoFocusY === null ? null : { x: row.photoFocusX, y: row.photoFocusY },
       email: row.email,
       status: row.optedOut ? "opted_out" : row.sentAt ? "sent" : "ready",
       sentAt: row.sentAt ? new Date(row.sentAt) : null,

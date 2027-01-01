@@ -8,8 +8,12 @@ import {
 import { DIRECTORY_LISTING_STATUSES, type ListingStatus } from "@/lib/directory/listing-status"
 import { LISTING_REPORT_STATUSES, REPORT_KINDS, type ReportKind } from "@/lib/directory/report-reasons"
 import { EDIT_REQUEST_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-status"
-import { NEEDS_WORK_GAPS, type NeedsWorkGap } from "@/lib/directory/needs-work"
+import { NEEDS_WORK_PICKS, type NeedsWorkGap } from "@/lib/directory/needs-work"
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
+import { SPOT_SORTS, type SpotSort } from "@/lib/directory/featured-spots"
+import { LISTING_REQUEST_KINDS } from "@/lib/directory/listing-requests"
+import { INVITATION_SORTS } from "@/lib/directory/invitation-sort"
+import { REQUEST_SORTS } from "@/lib/directory/request-sort"
 import { PROMOTION_SORT_COLUMNS, type PromotionSortColumn } from "@/lib/promotions/promotion-sort"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
@@ -22,18 +26,9 @@ import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/li
  * Listings is the row with no `section`, so `/admin/listings` alone still
  * lands on it.
  *
- * The rows, in Tyler's order (records first, then the queues): Overview,
- * Listings, Categories, Types, Custom fields, Promotions, Votes, Submissions,
- * Claims, Owner changes, Deals from owners, Reports, Duplicates, Needs work,
- * Placements, Saved lists, Outreach. Featured plans was a row too, until it
- * moved into General of the left ⋮ on 21 Dec 2026 (Tyler: "move feature plans
- * into the 3 dot dropdown", then "the plans should be in general, not a tab"). Votes, the readers'
- * choice vote, joined after Promotions on 13 Dec 2026 (directory task 50), and
- * Types after Categories on 21 Dec 2026 (polish task 15). Duplicates and Needs
- * work joined the queues on 24 Nov 2026 (Tyler's picks: "Merge duplicate
- * listings", "Needs work list"). Promotions and Deals from owners moved
- * in on 18 Nov 2026 too (Tyler: "we have to move promotions in the new
- * dashboard too").
+ * Featured plans was a row until 21 Dec 2026, and is a toggle in the left ⋮
+ * (Tyler, 31 Dec 2026: "move plans into settings tab as a parent toggle"). Needs work
+ * was one until 31 Dec 2026, when it became a pick in Listings' Filter.
  */
 
 export const LISTINGS_SECTIONS = [
@@ -44,13 +39,13 @@ export const LISTINGS_SECTIONS = [
   "fields",
   "promotions",
   "votes",
+  "needs",
   "submissions",
   "claims",
   "changes",
   "dealRequests",
   "reports",
   "duplicates",
-  "needsWork",
   "placements",
   "saved",
   "outreach",
@@ -67,23 +62,25 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
   overview: "Overview",
   listings: "Listings",
   categories: "Categories",
-  types: "Types",
+  types: "Listing types",
   fields: "Custom fields",
-  promotions: "Promotions",
+  promotions: "Deals",
   // The readers' choice awards. The address keeps `section=votes`; the name
   // says Awards, because the row lists awards and visitors cast the votes
   // (Tyler, 14 Dec 2026: "vote is a vote and awards is the prize").
   votes: "Awards",
+  needs: "Needs you",
   submissions: "Submissions",
   claims: "Claims",
   changes: "Owner changes",
   dealRequests: "Deals from owners",
   reports: "Reports",
   duplicates: "Duplicates",
-  needsWork: "Needs work",
-  placements: "Placements",
+  // The address and the database keep `placements`.
+  placements: "Featured listings",
   saved: "Saved lists",
-  outreach: "Outreach",
+  // The address and the database keep `outreach`.
+  outreach: "Invitations",
 }
 
 /**
@@ -92,22 +89,22 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
  * these should be moved from the dashboard links to the listings tabs").
  * Saved lists joined them on 21 Dec 2026 (Tyler: "move saved list, guides into
  * listings dropdown"; Guides became posts on 29 Dec 2026), and Promotions, Awards, Deals from owners
- * and Placements the same day ("move all these into the dropdown as well").
+ * and Featured listings the same day ("move all these into the dropdown as well").
  * Each keeps its own `section` in the address, so its links, filters and
  * open record work as before.
  */
 export const LISTINGS_TAB_SECTIONS = [
+  "needs",
+  "promotions",
+  "votes",
+  "saved",
+  "placements",
   "submissions",
   "claims",
   "changes",
+  "dealRequests",
   "reports",
   "duplicates",
-  "needsWork",
-  "saved",
-  "promotions",
-  "votes",
-  "dealRequests",
-  "placements",
 ] as const
 export type ListingsTabSection = (typeof LISTINGS_TAB_SECTIONS)[number]
 
@@ -117,8 +114,14 @@ export function isListingsTab(section: ListingsSection): section is ListingsTabS
 
 /** One tab of the Listings header: a listing status, or a row that moved under it. */
 export type ListingsTab = ListingStatus | ListingsTabSection
-/** Every tab, in the order a site starts with. */
-export const LISTINGS_TABS: readonly ListingsTab[] = ["published", "draft", "closed", ...LISTINGS_TAB_SECTIONS]
+/** Every tab, in the order a site starts with: Needs you beside Published, and each kind of request it holds in the ⋮. */
+export const LISTINGS_TABS: readonly ListingsTab[] = [
+  "published",
+  "needs",
+  "closed",
+  "draft",
+  ...LISTINGS_TAB_SECTIONS.filter((section) => section !== "needs"),
+]
 /**
  * How many of them the header shows; the rest are in its ⋮, where the order is
  * dragged (Tyler, 21 Dec 2026: "have 6 tabs shown and I want to be able to
@@ -149,7 +152,9 @@ const SORTS = [
     ...LISTING_SORT_COLUMNS,
     ...PROMOTION_SORT_COLUMNS,
     ...AWARD_SORT_COLUMNS,
-    "name",
+    ...REQUEST_SORTS,
+    ...INVITATION_SORTS,
+    ...SPOT_SORTS,
     "owner",
     "visibility",
     "listings",
@@ -167,23 +172,33 @@ export type ListingsSearch = {
   menu?: "plans"
   /** Words to find, in the row showing. */
   q?: string
-  /** The row's status filter. Its default is that row's own: Waiting on Submissions and Claims, Open on Reports. */
+  /** The row's status filter. A list of requests opens on the ones waiting. */
   status?: string
   /** Reports: listing, event or deal. */
   kind?: ReportKind
-  sort?: ListingSortColumn | PromotionSortColumn | "name" | "owner" | "visibility" | "listings"
+  sort?: ListingSortColumn | PromotionSortColumn | (typeof REQUEST_SORTS)[number] | (typeof INVITATION_SORTS)[number] | SpotSort | "owner" | "visibility" | "listings"
   direction?: "asc" | "desc"
   /** Listings: the range the Views column counts. */
   days?: ListingViewRange
-  /** Listings: one category, picked in the Categories block or from a category's count. */
+  /** Listings: one category, picked in Filter or from a category's count. */
   category?: string
+  /** Listings: one type, picked in Filter or from a type's count. */
+  type?: string
   /** Listings: only the ones with no person linked to them (task people/01, Part 12). */
   people?: "none"
-  /** Needs work: only listings missing this. */
-  gap?: NeedsWorkGap
+  /** Listings: only the ones missing this, or missing anything (Needs work in Filter). */
+  gap?: NeedsWorkGap | "any"
+  /** Featured listings: ended spots too. Without it, the ones running now. */
+  spots?: "all"
   page?: number
   size?: number
 }
+
+/** Where the dashboard was, in this browser: its row, filters and open record. */
+export const LISTINGS_PLACE_KEY = "directory-listings-place"
+
+/** What each row keeps between visits (`useDashboard`). */
+export const LISTINGS_FILTERS = ["status", "kind", "category", "type", "gap", "spots", "days", "sort", "direction", "size"] as const satisfies readonly (keyof ListingsSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -191,6 +206,8 @@ const ID = /^[A-Za-z0-9-]{1,36}$/
 export function readListingsSearch(search: Record<string, unknown>): ListingsSearch {
   // Featured plans was a row until 21 Dec 2026; its old links open the ⋮ that holds the plans.
   if (search.section === "plans") return { menu: "plans" }
+  // Needs work was a tab until 31 Dec 2026. It is a pick in Listings' Filter now.
+  if (search.section === "needsWork") return readListingsSearch({ ...search, section: undefined, gap: search.gap ?? "any" })
   const out: ListingsSearch = {}
   if (search.menu === "plans") out.menu = "plans"
   const section = readOneOf(search.section, LISTINGS_SECTIONS)
@@ -210,9 +227,11 @@ export function readListingsSearch(search: Record<string, unknown>): ListingsSea
   const days = readListingViewRange(search.days)
   if (days !== undefined && days !== "all") out.days = days
   if (typeof search.category === "string" && ID.test(search.category)) out.category = search.category
+  if (typeof search.type === "string" && ID.test(search.type)) out.type = search.type
   if (search.people === "none") out.people = "none"
-  const gap = readOneOf(search.gap, NEEDS_WORK_GAPS)
+  const gap = readOneOf(search.gap, NEEDS_WORK_PICKS)
   if (gap) out.gap = gap
+  if (search.spots === "all") out.spots = "all"
   const page = readPage(search.page)
   if (page) out.page = page
   if (readOneOf(String(search.size), DASHBOARD_ROWS_PER_PAGE_OPTIONS.map(String))) out.size = Number(search.size)
@@ -257,40 +276,6 @@ export function forwardedSearch(section: ListingsSection, old: Record<string, un
     return { section: "changes", open: old.request, status: "all" }
   }
   const read = readListingsSearch({ ...old, section })
-  if (read.open && WAITING_STATUS[section] && !read.status) return { ...read, status: "all" }
+  if (read.open && !read.status && (LISTING_REQUEST_KINDS as readonly string[]).includes(section)) return { ...read, status: "all" }
   return read
-}
-
-/** The rows that wait on somebody, which open on their waiting rows. */
-export const WAITING_STATUS: Partial<Record<ListingsSection, string>> = {
-  submissions: "pending_review",
-  claims: "pending_review",
-  changes: "pending",
-  dealRequests: "pending",
-  reports: "open",
-}
-
-/**
- * A site's dragged row order with any row it has never seen put back in its
- * own place, after the row it follows in `LISTINGS_SECTIONS`, rather than at
- * the end: Promotions after Custom fields, Deals from owners after Owner changes.
- */
-export function withNewRows(saved: readonly ListingsListSection[]): ListingsListSection[] {
-  return saved.length === 0 ? [] : withMissing(LISTINGS_LIST_SECTIONS, saved)
-}
-
-/** The Listings header's tabs in the site's dragged order, every tab there once. */
-export function listingsTabOrder(saved: readonly ListingsTab[]): ListingsTab[] {
-  return saved.length === 0 ? [...LISTINGS_TABS] : withMissing(LISTINGS_TABS, saved)
-}
-
-/** A dragged order with everything it lacks put back after what it follows in `all`. */
-export function withMissing<T>(all: readonly T[], saved: readonly T[]): T[] {
-  const order = [...saved]
-  all.forEach((item, index) => {
-    if (order.includes(item)) return
-    const before = all.slice(0, index).reverse().find((earlier) => order.includes(earlier))
-    order.splice(before === undefined ? 0 : order.indexOf(before) + 1, 0, item)
-  })
-  return order
 }

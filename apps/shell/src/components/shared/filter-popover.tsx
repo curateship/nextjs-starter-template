@@ -46,7 +46,7 @@ export function FilterPopover({
           aria-label={count ? `Filter, ${count} set` : "Filter"}
         >
           <ListFilterIcon className="size-4" />
-          <span className="@max-3xl:sr-only">Filter</span>
+          <span className="in-data-[tight=true]:sr-only @max-3xl:sr-only">Filter</span>
           {count ? <span className="text-muted-foreground">{count}</span> : null}
         </DashboardToolbarButton>
       </PopoverTrigger>

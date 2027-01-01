@@ -4,6 +4,7 @@ import {
   readListingStatus,
   type ListingStatus,
 } from "@/lib/directory/listing-status"
+import { copyName } from "@/lib/directory/copy-name"
 import { isValidDateString } from "@/lib/events/calendar-grid"
 import { slugFromTitle, slugProblem } from "@/lib/directory/slugs"
 import {
@@ -565,7 +566,7 @@ export async function createPromotion(
 /**
  * A copy to start from (Tyler, 18 Nov 2026, his right-click rule: "Make sure
  * right click is enabled for mass select, duplicates and delete"): the same
- * listing, words, days, times and code, a free address from "Copy of …", and
+ * listing, words, days, times and code, a free address from its own "(copy)" title, and
  * always a draft. It is the admin's own, so an owner who sent the original
  * cannot change or end the copy, and it has not been ended.
  */
@@ -582,7 +583,7 @@ export async function duplicatePromotion(
     .limit(1)
   if (!source) throw new Error("That deal no longer exists.")
 
-  const title = `Copy of ${source.title}`.slice(0, 200)
+  const title = copyName(source.title, MAX_PROMOTION_TITLE)
   const slug = await firstFreeSlugRule(
     slugFromTitle(title),
     (candidate) => slugIsTaken(workspaceId, candidate, null, database),

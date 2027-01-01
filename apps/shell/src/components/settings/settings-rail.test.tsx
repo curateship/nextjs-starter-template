@@ -124,8 +124,9 @@ describe("Settings rail", () => {
         '[aria-label="1 more link"]'
       )
       expect(overflowButton).not.toBeNull()
-      expect(overflowButton?.className).toContain("bg-muted/60")
-      expect(overflowButton?.className).toContain("border")
+      // Bare like every other ⋮ (Tyler, 31 Dec 2026: "Remove the border and bg").
+      expect(overflowButton?.dataset.variant).toBe("ghost")
+      expect(overflowButton?.className).not.toContain("bg-muted/60")
       const trigger = host.querySelector<HTMLButtonElement>(
         "#top-left-nav-limit"
       )!

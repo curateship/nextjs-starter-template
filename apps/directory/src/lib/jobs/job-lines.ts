@@ -19,7 +19,7 @@ function linesOf(job: JobDetails, kindName: string, sections: CustomSection[]): 
   const link = job.applyBy === "link"
   return [
     { label: "Title", text: job.title },
-    { label: "Kind", text: kindName || NO_KIND },
+    { label: "Type", text: kindName || NO_KIND },
     { label: "Pay", text: payText(job) },
     { label: "Full or part time", text: job.hours ? JOB_HOURS_LABELS[job.hours] : "" },
     { label: "Shifts", text: shiftsText(job.shifts) },

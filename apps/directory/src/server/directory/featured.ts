@@ -19,6 +19,7 @@ import type Stripe from "stripe"
 
 import { daysUntil, reminderDue } from "@/lib/directory/featured"
 import { FEATURED_GRACE_MS } from "@/lib/directory/featured-renewal"
+import { DEFAULT_SPOT_SORT, type SpotFilter, type SpotSort, spotSortDirection } from "@/lib/directory/featured-spots"
 import { cleanListingHours } from "@/lib/directory/listing-details"
 import { eventEndMoment } from "@/lib/events/calendar-file"
 import {
@@ -258,6 +259,7 @@ export type FeaturedEntitlement = {
   status: "active" | "expired" | "revoked"
   startsAt: Date
   endsAt: Date
+  revokedAt: Date | null
   revokeNote: string
   /** Where a monthly spot's renewal stands, or null on a one-off spot. */
   renewal: FeaturedRenewal | null
@@ -539,6 +541,10 @@ export async function featuredAdminOverview(
   options: {
     /** Matches the listing's, event's or deal's title, or the buyer's email. */
     search?: string
+    /** Only the spots running now. Left out, the ended ones too. */
+    spots?: SpotFilter
+    sort?: SpotSort
+    direction?: "asc" | "desc"
     limit?: number
     offset?: number
   } = {},
@@ -563,7 +569,26 @@ export async function featuredAdminOverview(
     )
     if (searchFilter) filters.push(searchFilter)
   }
+  const isRunning = sql`(${directoryFeaturedEntitlements.status} <> 'revoked' and ${directoryFeaturedEntitlements.endsAt} > now())`
+  if (options.spots === "running") filters.push(isRunning)
   const where = and(...filters)
+  const title = sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteRealEstate.title}, nullif(${featuredPersonName}, ''), '')`
+  const sort = options.sort ?? DEFAULT_SPOT_SORT
+  const way = (options.direction ?? spotSortDirection(sort)) === "asc" ? { on: asc, back: desc } : { on: desc, back: asc }
+  // As `pageOfSpots` orders the other Featured lists: running first, the one
+  // ending next on top and the ended ones from the latest. A monthly spot that
+  // renews ends when its owner says so, after the ones with a last day.
+  const order = {
+    name: [way.on(sql`lower(${title})`)],
+    plan: [way.on(sql`lower(${directoryFeaturedPlans.name})`)],
+    paid: [way.on(directoryFeaturedEntitlements.amountTotal)],
+    ends: [
+      desc(isRunning),
+      asc(sql`case when ${isRunning} and ${directoryFeaturedEntitlements.renewal} = 'on' then 1 else 0 end`),
+      way.on(sql`case when ${isRunning} then ${directoryFeaturedEntitlements.endsAt} end`),
+      way.back(sql`coalesce(${directoryFeaturedEntitlements.revokedAt}, ${directoryFeaturedEntitlements.endsAt})`),
+    ],
+  }[sort]
 
   const [plans, rows, [countRow], [activeRow], revenueRows] = await Promise.all([
     listFeaturedPlans(workspaceId, {}, database),
@@ -577,7 +602,7 @@ export async function featuredAdminOverview(
         propertyId: directoryFeaturedEntitlements.propertyId,
         personId: directoryFeaturedEntitlements.personId,
         planId: directoryFeaturedEntitlements.planId,
-        title: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteRealEstate.title}, nullif(${featuredPersonName}, ''), '')`,
+        title,
         buyerEmail: customShellUsers.email,
         planName: directoryFeaturedPlans.name,
         amountTotal: directoryFeaturedEntitlements.amountTotal,
@@ -585,6 +610,7 @@ export async function featuredAdminOverview(
         status: derivedStatus,
         startsAt: directoryFeaturedEntitlements.startsAt,
         endsAt: directoryFeaturedEntitlements.endsAt,
+        revokedAt: directoryFeaturedEntitlements.revokedAt,
         revokeNote: directoryFeaturedEntitlements.revokeNote,
         renewal: directoryFeaturedEntitlements.renewal,
         paidThrough: directoryFeaturedEntitlements.paidThrough,
@@ -600,10 +626,7 @@ export async function featuredAdminOverview(
       .where(where)
       // The id breaks ties so a page boundary cannot land mid-tie and show the
       // same placement twice or skip one.
-      .orderBy(
-        desc(directoryFeaturedEntitlements.createdAt),
-        asc(directoryFeaturedEntitlements.id)
-      )
+      .orderBy(...order, asc(directoryFeaturedEntitlements.id))
       .limit(limit)
       .offset(offset),
     // The same joins as the page above it, because the search reaches the
@@ -713,7 +736,7 @@ export async function revokeFeaturedEntitlement(
       )
     )
     .returning({ id: directoryFeaturedEntitlements.id })
-  if (!updated) throw new Error("That placement is no longer active.")
+  if (!updated) throw new Error("That spot is no longer active.")
   // The Events and Deals pages and the listing sorts are cached, and the
   // badge should go now rather than when the cache runs out.
   clearPublicDirectoryCache(workspaceId)

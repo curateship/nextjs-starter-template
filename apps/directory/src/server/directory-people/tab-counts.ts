@@ -13,15 +13,10 @@ export const isWaitingNeed = (need: PersonNeed) => need.kind === "suggestion" ||
 /** The number on every tab of the People row, and on the three lists its ⋮ holds. */
 export type PeopleTabCounts = Record<PeopleTab | PeopleTabSection, number>
 
-/** `reading` is the Needs you list, when the caller reads it anyway. */
-export async function peopleTabCounts(
-  workspaceId: string,
-  database: CustomShellDb = db,
-  reading: Promise<PersonNeed[]> = peopleNeedingYou(workspaceId, database)
-): Promise<PeopleTabCounts> {
+export async function peopleTabCounts(workspaceId: string, database: CustomShellDb = db): Promise<PeopleTabCounts> {
   const [needs, statuses, invitations, featured] = await Promise.all([
-    reading,
-    peopleStatusCounts(workspaceId, database),
+    peopleNeedingYou(workspaceId, database),
+    peopleStatusCounts(workspaceId, {}, database),
     countInvitations(workspaceId, database),
     countFeaturedPeople(workspaceId, database),
   ])

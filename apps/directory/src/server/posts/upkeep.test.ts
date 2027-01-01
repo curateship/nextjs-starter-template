@@ -7,7 +7,7 @@ import { uuid } from "@/server/auth/security"
 import { createCategory } from "@/server/directory/categories"
 import { createListing, updateListing } from "@/server/directory/listings"
 import { listPosts, createPost, countPostsByStage } from "@/server/posts/posts"
-import { postsOverview, postsPageBlocks } from "@/server/posts/posts-dashboard"
+import { postsOverview, postsSectionCounts } from "@/server/posts/posts-dashboard"
 import { savePostContent, setPostsStatus, updatePublishedPost } from "@/server/posts/publishing"
 import { postAddresses, sitePosts } from "@/server/posts/schema"
 import { postsNeedingYou, postsToShow, readPostUpkeep } from "@/server/posts/upkeep"
@@ -168,6 +168,6 @@ describe("Overview and the left page", () => {
     expect(overview.falling).toMatchObject([{ title: "Down", change: -2 }])
     expect(overview.unfinished).toEqual({ idea: 1, writing: 0, ready: 0 })
     expect(overview.mostRead.map((row) => row.title)).toEqual(["New", "Up", "Down"])
-    expect((await postsPageBlocks(site, database)).counts.posts).toBe(4)
+    expect((await postsSectionCounts(site, database)).posts).toBe(4)
   })
 })

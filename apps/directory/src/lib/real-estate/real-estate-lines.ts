@@ -49,7 +49,7 @@ function linesOf(property: WithUnits, kindName: string, areaName: string, sectio
     { label: "Title", text: property.title },
     { label: "Price", text: priceText(property) },
     { label: "Units", text: (property.units ?? []).map(unitText).join("\n") },
-    { label: "Kind", text: kindName || NO_KIND },
+    { label: "Type", text: kindName || NO_KIND },
     { label: "Bedrooms", text: bedsText(property.beds) },
     { label: "Bathrooms", text: property.baths === null ? "" : String(property.baths) },
     { label: "Size", text: sizeText(property.sizeSqft) },
@@ -74,7 +74,7 @@ function linesOf(property: WithUnits, kindName: string, areaName: string, sectio
     { label: "Enquiries go to", text: property.enquiryEmail },
     { label: "Brokerage", text: property.brokerageName },
     { label: "Agent's title", text: property.agentTitle ? AGENT_TITLE_LABELS[property.agentTitle] : "" },
-    { label: "Write-up", text: property.description },
+    { label: "Description", text: property.description },
   ]
 }
 

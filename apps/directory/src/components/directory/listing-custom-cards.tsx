@@ -1,15 +1,29 @@
-import { ListPlusIcon, TextCursorInputIcon } from "lucide-react"
+import {
+  AlignLeftIcon,
+  FileTextIcon,
+  HashIcon,
+  ImageIcon,
+  LinkIcon,
+  ListIcon,
+  ListPlusIcon,
+  Rows3Icon,
+  TagsIcon,
+  ToggleRightIcon,
+  TypeIcon,
+  type LucideIcon,
+} from "lucide-react"
 
 import { CustomFieldControl } from "@/components/directory/listing-custom-fields"
-import { PropertyBoxRow, PropertyRows, PropertyText } from "@/components/directory/property-rows"
 import { PanelCard } from "@/components/shared/panel-card"
-import { answerText, isBlankValue, type CustomSection, type CustomValues } from "@/lib/directory/custom-fields"
+import { PropertyBoxRow, PropertyRows } from "@/components/shared/property-rows"
+import { answerText, isBlankValue, type CustomField, type CustomFieldType, type CustomSection, type CustomFieldValue, type CustomValues } from "@/lib/directory/custom-fields"
 
 /**
  * The fields a site invented, in the open listing or job: the panel's standard
  * folding card for each section (Tyler, 21 Dec 2026: "should be the standard
  * collapsible card"), its fields as lines inside, in the same order as on the
- * public page. A section with no fields yet is left out.
+ * public page. A section with no fields yet is left out, and one with nothing
+ * filled in starts folded.
  */
 export function ListingCustomCards({
   sections,
@@ -20,24 +34,32 @@ export function ListingCustomCards({
   sections: CustomSection[]
   values: CustomValues
   onChange: (values: CustomValues) => void
-  noun?: "listing" | "job" | "property" | "person" | "place"
+  noun?: "listing" | "event" | "job" | "property" | "person" | "place" | "post"
 }) {
   return sections
     .filter((section) => section.fields.length > 0)
     .map((section) => {
       const answers = values[section.slug] ?? {}
       return (
-        <PanelCard key={section.id} storageId={`${noun}-fields-${section.id}`} icon={<ListPlusIcon />} title={section.name}>
+        <PanelCard
+          key={section.id}
+          storageId={`${noun}-fields-${section.id}`}
+          icon={<ListPlusIcon />}
+          title={section.name}
+          tip={`Only what is filled in shows on the ${noun}'s page.`}
+          startShut={section.fields.every((field) => isEmpty(field, answers[field.key]))}
+        >
           <PropertyRows>
             {section.fields.map((field) => {
               const value = answers[field.key]
-              const blank = value === undefined || isBlankValue(field, value)
+              const blank = isEmpty(field, value)
+              const Icon = FIELD_ICONS[field.type]
               return (
                 <PropertyBoxRow
                   key={field.id}
-                  icon={<TextCursorInputIcon />}
+                  icon={<Icon />}
                   label={field.label}
-                  value={blank ? "None" : <PropertyText>{answerText(field, value)}</PropertyText>}
+                  value={blank ? "None" : answerText(field, value!)}
                   tone={blank ? "empty" : "plain"}
                   wide={field.type === "richText" || field.type === "repeater"}
                 >
@@ -55,8 +77,23 @@ export function ListingCustomCards({
               )
             })}
           </PropertyRows>
-          <p className="text-xs text-muted-foreground">Only what is filled in shows on the {noun}'s page.</p>
         </PanelCard>
       )
     })
+}
+
+const isEmpty = (field: CustomField, value: CustomFieldValue | undefined) => value === undefined || isBlankValue(field, value)
+
+/** What a field holds, as its icon. */
+const FIELD_ICONS: Record<CustomFieldType, LucideIcon> = {
+  text: TypeIcon,
+  textarea: AlignLeftIcon,
+  richText: FileTextIcon,
+  image: ImageIcon,
+  link: LinkIcon,
+  number: HashIcon,
+  tags: TagsIcon,
+  toggle: ToggleRightIcon,
+  select: ListIcon,
+  repeater: Rows3Icon,
 }

@@ -2,7 +2,7 @@ import * as React from "react"
 
 import { PersonPhoto } from "@/components/directory-people/person-photo"
 import { FindRecord } from "@/components/directory/find-record"
-import { OrderedRows } from "@/components/directory/ordered-rows"
+import { RecordRows } from "@/components/directory/record-rows"
 import type { PickedPerson } from "@/lib/api/directory-people/listing-people"
 import { getPersonErrorMessage, loadPeoplePage, type PersonListRow } from "@/lib/api/directory-people/people"
 import { PERSON_STATUS_LABELS } from "@/lib/directory-people/person-fields"
@@ -112,9 +112,8 @@ export function PickedPeople({
   return (
     <div className="grid gap-3">
       {people.length ? (
-        <OrderedRows
+        <RecordRows
           id={id}
-          numbered={false}
           busy={busy}
           rows={people.map((person) => ({
             id: person.id,

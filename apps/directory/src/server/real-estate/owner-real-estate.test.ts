@@ -91,7 +91,7 @@ describe("an agent's new property", () => {
       brokerageName: "Harbour Realty Inc., Brokerage",
       agentTitle: "broker",
     })
-    expect((await realEstateTabCounts(alpha.id, database)).waiting).toBe(1)
+    expect((await realEstateTabCounts(alpha.id, {}, database)).waiting).toBe(1)
     // The listing is who listed it, and the agent is who posted it.
     expect(await getRealEstateRecord(alpha.id, id, database)).toMatchObject({
       property: { lister: { name: "Harbour Realty" } },
@@ -115,7 +115,7 @@ describe("an agent's new property", () => {
 
     await saveRealEstateSettings(alpha.id, { posterTypeIds: [] }, database)
     expect(problemOf(await send())).toContain("does not take properties")
-    expect((await realEstateTabCounts(alpha.id, database)).waiting).toBe(0)
+    expect((await realEstateTabCounts(alpha.id, {}, database)).waiting).toBe(0)
   })
 
   it("needs the brokerage, the title and the owner's consent that Ontario asks for", async () => {

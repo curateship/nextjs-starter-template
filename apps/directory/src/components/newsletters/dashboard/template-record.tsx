@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CopyIcon, HistoryIcon, LayoutTemplateIcon, MailCheckIcon, PenLineIcon, StarIcon, Trash2Icon, TypeIcon } from "lucide-react"
+import { HistoryIcon, LayoutTemplateIcon, MailCheckIcon, PenLineIcon, StarIcon, Trash2Icon, TypeIcon } from "lucide-react"
 
 import { SendTestView } from "@/components/broadcasts/send-test-view"
 import { EmailDetails } from "@/components/crm/email-details"
@@ -12,6 +12,7 @@ import { ActionQuestion } from "@/components/shared/action-question"
 import { PropertyDate, PropertyFact } from "@/components/shared/property-rows"
 import { PropertyTextRow } from "@/components/shared/property-text-row"
 import { RecordFooter } from "@/components/shared/record-footer"
+import { duplicateAction, type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
 import { getBroadcastErrorMessage, setDefaultBroadcastTemplate, updateBroadcastTemplate } from "@/lib/api/email/broadcasts"
 import { getNewsletterErrorMessage } from "@/lib/api/newsletters/errors"
 import type { NewsletterJobRow } from "@/lib/api/newsletters/newsletters"
@@ -28,8 +29,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 export const MAIN_STAYS = "This is the main template. Make another one main first."
 
 /** What a deleted template asks, the same from a row and from its record. */
-export const deleteTemplateQuestion = (names: string[]) => ({
-  title: names.length === 1 ? `Delete ${quoteOneLine(names[0])}?` : `Delete ${names.length} templates?`,
+export const deleteTemplateQuestion = (name: string) => ({
+  title: `Delete ${quoteOneLine(name)}?`,
   description: "Drafts and newsletters written from it stay as they are.",
   confirmLabel: "Delete",
 })
@@ -37,6 +38,7 @@ export const deleteTemplateQuestion = (names: string[]) => ({
 type Props = {
   templateId: string
   myAddress: string
+  openForm: RecordWork["openForm"]
   onChanged: () => Promise<unknown>
   onCopied: (id: string) => Promise<unknown>
   onDelete: () => Promise<void>
@@ -78,7 +80,7 @@ function useSettled<T>(value: T, ms: number): T {
   return settled
 }
 
-function OpenTemplate({ template, templateId, myAddress, onChanged, onCopied, onDelete, onDraftStarted, onReadAgain }: Props & { template: NewsletterTemplate; onReadAgain: () => void }) {
+function OpenTemplate({ template, templateId, myAddress, openForm, onChanged, onCopied, onDelete, onDraftStarted, onReadAgain }: Props & { template: NewsletterTemplate; onReadAgain: () => void }) {
   const [name, setName] = React.useState(template.name)
   const { blockDefaults, choices, entries } = useNewsletterEditorReads()
   const [run] = useAsyncAction(getNewsletterErrorMessage)
@@ -101,6 +103,7 @@ function OpenTemplate({ template, templateId, myAddress, onChanged, onCopied, on
     [templateId]
   )
   const { fields, change, saveNow } = useEmailDraft({ incoming, version: 0, onSave: save })
+  useOpenForm(openForm, templateId, saveNow)
 
   const filling = useSettled(fillingKey(fields.blocks), 800)
   const blocks = React.useRef(fields.blocks)
@@ -219,13 +222,9 @@ function OpenTemplate({ template, templateId, myAddress, onChanged, onCopied, on
                         }),
                     },
                   ]),
-              {
-                tick: "copy",
-                label: "Make a copy",
-                short: "Copy",
-                icon: CopyIcon,
-                act: () => void run(async () => onCopied((await addNewsletterTemplate({ name: `${name} copy`, blocks: blocks.current, numbered: true })).id)),
-              },
+              duplicateAction(
+                () => void run(async () => onCopied((await addNewsletterTemplate({ name, blocks: fields.blocks, copy: true })).id))
+              ),
               {
                 tick: "delete",
                 label: "Delete",
@@ -233,7 +232,7 @@ function OpenTemplate({ template, templateId, myAddress, onChanged, onCopied, on
                 destructive: true,
                 refusal: template.isMain ? MAIN_STAYS : null,
                 view: (dropdown) => (
-                  <ActionQuestion {...dropdown} {...deleteTemplateQuestion([name])} destructive describeError={getBroadcastErrorMessage} work={onDelete} />
+                  <ActionQuestion {...dropdown} {...deleteTemplateQuestion(name)} destructive describeError={getBroadcastErrorMessage} work={onDelete} />
                 ),
               },
             ]}

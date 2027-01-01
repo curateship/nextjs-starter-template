@@ -1,8 +1,8 @@
 # The Posts dashboard
 
-Admin → Posts, at `/admin/posts`, is one three-panel dashboard laid out as the
-Events dashboard is (`events-dashboard.md`). Task posts/01, built 29 Dec 2026
-from its mock (https://claude.ai/artifact/VVACFtX2edyEC2ywuGDENq). `posts.md`
+Admin → Posts, at `/admin/posts`. Task posts/01, built 29 Dec 2026 from its mock
+(https://claude.ai/artifact/VVACFtX2edyEC2ywuGDENq). What it shares with the other
+dashboards is in `shared-dashboards.md`. `posts.md`
 holds Tyler's rules and what a post is. `post-pages.md` holds what readers see.
 
 - **Getting to it:** no menu links to it until an admin adds `/admin/posts` in
@@ -16,9 +16,9 @@ holds Tyler's rules and what a post is. `post-pages.md` holds what readers see.
 
 ## The rows
 
-- **Overview:** widgets, no right panel. Published this month, Views this week
-  and Unfinished posts on top, then Rising and falling and Nobody opens. Most
-  read in 30 days can be swapped in.
+- **Overview:** Needs you, Views this week, Published this month and Unfinished posts on
+  top, then Rising and falling and Nobody opens. Most viewed in 30 days can be swapped
+  in.
   - **Rising and falling** sets the last 7 days against the 7 before: the five
     posts that gained most and the five that lost most. A post up for less than
     14 days is left out, because it has no week before to compare.
@@ -27,13 +27,13 @@ holds Tyler's rules and what a post is. `post-pages.md` holds what readers see.
   - Published starts with the newest date. Ready, Writing and Idea start with the
     last saved.
   - **Needs you** holds the posts waiting on an admin, each with its reason in
-    amber: Ready to publish, Change waiting, what is missing, or Time to check
+    orange: Ready to publish, Change waiting, what is missing, or Time to check
     again. Ready posts come first, then a change waiting for Update, then ones
     that need work, then ones due a check. They stay in
     Published or Ready too, so the tab counts add up to more than the posts.
     It was a block on the left page until Tyler asked for the tab on 29 Dec 2026.
     Every heading sorts, and the server sorts the whole list.
-  - **Status** is a column of chips left of Kind: an amber one for each reason the
+  - **Status** is a column of chips left of Type: an orange one for each reason the
     post is on Needs you, or a green "Ready" when a published post needs nothing
     (Tyler, 29 Dec 2026).
     A post says the same on every tab. Idea and Writing posts aren't checked, so
@@ -41,26 +41,23 @@ holds Tyler's rules and what a post is. `post-pages.md` holds what readers see.
     the status under the title, in coloured words.
   - **Search** finds a post by its title or its address. A new title waiting for
     Update is found too, and so is the title readers still see.
-  - **Filter:** Show (Needs work, Time to check again, Nobody opens), kind,
+  - **Filter:** Show (Needs work, Time to check again, Nobody opens), type,
     category, series, and which days the Views column counts.
-  - **Mass select:** Set a category, Set a kind, Publish, Unpublish, Feature,
+  - **Select:** Set a category, Set a type, Publish, Unpublish, Feature,
     Stop featuring, Delete (`changing-many-records.md`).
   - **A copy** is a draft called "Best patios (copy)", with no views and no
     published date.
 - **Series:** several posts told in order. Each has a title, an introduction, a
-  cover, and its posts, which are dragged or moved with the arrows. A post is in
+  cover, and its posts, which are dragged by a grip or moved with the arrow keys. A post is in
   one series at most, so adding it to a second one asks first. Deleting a series
   leaves its posts alone.
-- **Kinds:** the site's own list, such as News or Interviews, each a name, a
-  colour and an address for its page. Deleting one leaves its posts with no
-  kind, and the question counts them first.
-- **Post templates:** headings, and any words under them, that a new post can start
+- **Post types**, a row on the left: the site's own list, such as News or
+  Interviews, each a name, a colour and an address for its page. Deleting one
+  leaves its posts with none, and the question counts them first.
+- **Templates:** headings, and any words under them, that a new post can start
   from. A site holds up to 50. A post never changes when its
   template does.
-- **Custom fields:** the site's own post fields. It is the Listings dashboard's
-  Custom fields row with a list of its own.
-
-The Dashboards block's ⋮ hides any row but Overview and drags them into order.
+- **Fields:** the site's own post fields.
 
 ## Stages
 
@@ -69,26 +66,24 @@ The Dashboards block's ⋮ hides any row but Overview and drags them into order.
   every public read goes by that alone. `stage` says how far a draft has got.
 - **Drafts from before the stages** are at Writing. A post taken down goes to
   Ready.
-- **Stage, in the post's ⋮,** moves it. Between the first three it saves at once.
+- **Status, a line in Details,** moves it. Between the first three it saves at once.
   Into Published it asks "Publish Best patios?" and out of it "Take down Best
   patios?" (Tyler: "Ask first").
 - **There is no board** (Tyler, 29 Dec 2026: "remove the board feature"). The
   tabs show the same stages.
 
-## The left page
+## No ideas list
 
-One page of blocks per site, shared by its admins, in `directory_post_pages`.
-
-- **Dashboards:** the rows above. It cannot be deleted.
-- **Categories:** a click narrows the Posts row to one.
-- **Nothing suggests what to write.** A What to write next block and widget did,
-  until Tyler had them removed on 29 Dec 2026: one click made a post, and the
-  list changed under him.
+Nothing suggests what to write. A What to write next block and widget did, until Tyler
+had them removed on 29 Dec 2026: one click made a post, and the list changed under him.
 
 ## The post on the right
 
-- **The panel is the words**, edge to edge. Everything else is in the header's
-  ⋮, on three tabs: General, Cards and Google, and Views.
+- **The cards, top to bottom:** Details, Words, Cover, Where it shows, Cards and Google,
+  the site's own fields, and Views. Until 31 Dec 2026 everything but the words was in a
+  ⋮ in the header.
+- **Details** has Name, Status, Type, Categories, Summary, Published, Series, Page
+  address and Changes.
 - **"/" on an empty line** opens the list of blocks. There is no Add button on a
   post or a post template (Tyler, 29 Dec 2026: "remove add button").
 - **The big window** opens from "Big window" at the foot, beside the Outline. It has a wide column
@@ -96,17 +91,15 @@ One page of blocks per site, shared by its admins, in `directory_post_pages`.
 - **There is one editor, not two.** The panel and the big window draw the same
   one, so there is one copy of the words, one undo and one save
   (`usePostEditor` in `src/components/posts/post-document-editor.tsx`).
-- **It saves itself** 700ms after the last change. The line on top of the words
-  says "Saved", "Readers still see the old version", or what is stopping the
-  save, with the word count beside it (Tyler, 29 Dec 2026: "Put it on top
-  instead"). A post with no title is not saved, and neither is
+- **It saves itself** 700ms after the last change. Changes, the last
+  line of Details, says "Saved", "Readers still see the old version", or what is
+  stopping the save. A post with no title is not saved, and neither is
   an address that is half typed or taken.
 - **Publish, Update and the rest save first.** When something can't be saved, the
-  question shuts and nothing goes up, because the line on top says what to fix.
-- **What a post still needs** is one amber sentence under that line, such as "No
-  cover, no category". It wraps when it runs out of room and is never a row per
-  reason (Tyler, 29 Dec 2026: "this shouldnt be 2 row. text should wrap").
-- **The icon beside the ⋮** opens the post as readers will see it. A draft opens
+  question shuts and nothing goes up, because Changes says what to fix.
+- **What a post still needs** is behind the dot after its name, which is orange
+  while there is something: one sentence, such as "No cover, no category".
+- **Page** in the footer opens the post as readers see it, and Preview as they will. A draft opens
   a page only admins can open, with a bar on top saying so and what readers
   won't see, such as a card whose place is a draft. A live post with a change
   waiting opens the same page, showing the change.
@@ -116,10 +109,10 @@ One page of blocks per site, shared by its admins, in `directory_post_pages`.
 - **Typing on a published post never changes what readers see.** It is kept
   beside the post, in `pending`, until Update is pressed (Tyler: "Everything
   readers see").
-- **The arrow beside Update** offers "Small fix", which puts the change up and
+- **The ⋮ in the footer** has "Update as a small fix", which puts the change up and
   leaves the Updated date alone, and "Throw away changes", which asks first.
 - **What waits:** title, address, words, cover with its focus, shape, video and
-  credit, summary, categories, kind, the site's own fields, the short title and
+  credit, summary, categories, type, the site's own fields, the short title and
   the two boxes for Google.
 - **What works at once:** Featured, Pin, Keep off the home page, the series, the
   published date and Unpublish. They say where a post shows, not what it says.
@@ -153,7 +146,7 @@ One page of blocks per site, shared by its admins, in `directory_post_pages`.
   drops every one of these blocks from an event
   (`src/lib/posts/post-blocks.test.ts`).
 
-## The ⋮
+## The cards
 
 - **Categories:** over the box are up to six chips, the categories this post's
   places share most. One click adds one, and nothing is added by itself.
@@ -203,5 +196,5 @@ One page of blocks per site, shared by its admins, in `directory_post_pages`.
   confirm link.
 - `drizzle/0186_cms_guides_into_posts.sql`: turns each old guide into a post.
 - **All three are owed on live** until the next deploy runs them.
-- **Copying a site** takes the kinds, post templates, own fields and settings. No post
+- **Copying a site** takes the types, templates, own fields and settings. No post
   and no series comes across.

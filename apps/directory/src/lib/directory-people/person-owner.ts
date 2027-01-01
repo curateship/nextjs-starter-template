@@ -17,7 +17,7 @@ export const PERSON_OWNER_FIELDS = [
   { key: "tagline", label: "One line" },
   { key: "photo", label: "Main photo" },
   { key: "gallery", label: "More photos" },
-  { key: "body", label: "Write-up" },
+  { key: "body", label: "Description" },
   { key: "phone", label: "Phone" },
   { key: "website", label: "Website" },
   { key: "socialLinks", label: "Social links" },

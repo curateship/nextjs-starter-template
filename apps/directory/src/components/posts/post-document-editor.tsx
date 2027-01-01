@@ -230,12 +230,17 @@ function TableToolbar({ editor }: { editor: Editor }) {
   )
 }
 
+/** "23 words", for a heading with no room for how long it takes to read. */
+export function wordsText(body: PostDocument): string {
+  const words = postWordCount(body)
+  return `${words.toLocaleString()} ${plural(words, "word", "words")}`
+}
+
 /** "640 words, 3 min read", by the same rule as a card's reading time. */
 export function PostWordCount({ body, className }: { body: PostDocument; className?: string }) {
-  const words = postWordCount(body)
   return (
     <span className={cn("text-xs text-muted-foreground tabular-nums", className)}>
-      {words.toLocaleString()} {plural(words, "word", "words")}, {readMinutes(body)} min read
+      {wordsText(body)}, {readMinutes(body)} min read
     </span>
   )
 }

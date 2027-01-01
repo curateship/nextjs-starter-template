@@ -41,10 +41,11 @@ because it is the Workspaces dashboard's form.
   and a red message says why.
 - **Folds are remembered.** A heading left folded is folded in the first frame
   the next time, so its arrow doesn't turn again on every switch of tab.
-- **An arrow** on a heading or a row, here and in the right panel's Details,
+- **An arrow** on a heading here, and on a line in the right panel's Details,
   shows only while the mouse is on that row or the keyboard is (Tyler, 30 Dec
   2026: "show arrow on hover over only"). A touch screen always shows it. The
-  classes are `HOVER_ARROW` in `lib/layout/hover-arrow.ts`.
+  classes are `HOVER_ARROW` in `lib/layout/hover-arrow.ts`. A plain row in a ⋮ has none
+  (Tyler, 31 Dec 2026: "remove arrow").
 
 - **It hangs from what was clicked.** A question asked from a menu's row hangs
   from the button that menu dropped from, and one from a right-click hangs from
@@ -71,14 +72,21 @@ because it is the Workspaces dashboard's form.
   panels must have a "Details" toggle"). Every field is a line, changed right
   there. A line that can't be changed says why behind its "i". A long list, such as
   who an email went to, is a section that starts folded and is read when it opens.
+  Three or more lines about one thing are a section of their own (`RecordGroup`), and
+  photos are the last line of Details.
+- **A dot after the record's name** has the colour of its status, and is orange when
+  something needs a look. A click on it shows the status and why, with any button for it
+  (Tyler, 31 Dec 2026: "Remove all alerts here and instead add a color dot status").
+  `RecordFrame` draws it from `status`, and each `RecordNotice` in the record is
+  collected into it (`shared/record-status.tsx`).
 - **An announcement's What you want to say** opens by itself for a new one, or when
   its title or message is missing.
 - **The footer** holds the record's actions with the ⋮ last. Each line of the ⋮
-  has a checkbox that shows or hides its button, for every admin of the site. The
+  has an eye that shows or hides its button, for every admin of the site. The
   row never becomes two: it shows icons with whole names, then whole names, then
   icons with short names, then short names, then icons alone. When even the icons
-  don't fit, the last ticked ones leave the row and stay in the ⋮.
-- **Save, Approve, Reject and Send have no checkbox**, because hiding them would
+  don't fit, the last shown ones leave the row and stay in the ⋮.
+- **Save, Approve, Reject and Send have no eye**, because hiding them would
   leave the panel with no way to finish.
 - **Every footer is light grey**, in the right panel and in a dropdown (Tyler, 30
   Dec 2026: "make sure all the footer bg is light gray too").
@@ -101,7 +109,12 @@ because it is the Workspaces dashboard's form.
 | A long form in parts, each in its own panel | `MenuPanelRow`, as in `plan-view.tsx` |
 | Lines in a right panel | `PropertyRows` and the rows in `property-rows.tsx`, inside a `PanelCard` with `main` |
 | A typed value as one of those lines | `PropertyTextRow` |
+| A New button that asks its questions | `NewRecord`, with `NewText`, `NewChoice` and `NewQuestion` |
+| A line that says "Saved" or what stops it | `PropertySaveRow`, the last in Details |
+| A list picked from rows, in Select's menu | `BulkPickRows` |
 | A tip behind an "i", which a click shows and pointing at it does not | `InfoTip`, or `hint` on `FieldLabel` |
+
+The other pieces of a dashboard are in the repo's `docs/shell/three-panel-pieces.md`.
 
 `TabbedMenu` without `flat` keeps the older boxed look, for an app screen that
 has not moved yet.

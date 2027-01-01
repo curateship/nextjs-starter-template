@@ -1,3 +1,5 @@
+import { z } from "zod"
+
 /**
  * The listings dashboard's list state, named once so the route's address
  * reader, the API and the table headers all agree on what may appear in the
@@ -27,6 +29,9 @@ export const LISTING_VIEW_RANGES = ["all", 7, 30, 365] as const
 
 export type ListingViewRange = (typeof LISTING_VIEW_RANGES)[number]
 
+/** The range as a door takes it. */
+export const viewRangeInput = z.union([z.literal("all"), z.literal(7), z.literal(30), z.literal(365)]).optional()
+
 export const LISTING_VIEW_RANGE_LABELS: Record<ListingViewRange, string> = {
   all: "All",
   7: "7 days",
@@ -48,7 +53,7 @@ export const LISTING_STATUS_FILTERS = ["draft", "published"] as const
 
 export type ListingStatusFilter = (typeof LISTING_STATUS_FILTERS)[number]
 
-export const LISTING_STATUS_LABELS: Record<ListingStatusFilter, string> = {
-  draft: "Draft",
-  published: "Published",
+/** "1 view" or "1,204 views". */
+export function viewsText(views: number): string {
+  return views === 1 ? "1 view" : `${views.toLocaleString()} views`
 }

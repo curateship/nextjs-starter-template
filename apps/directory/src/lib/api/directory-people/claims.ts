@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { CLAIM_MESSAGE_MAX } from "@/lib/directory/field-lengths"
+import { type RequestSort, requestSortInput } from "@/lib/directory/request-sort"
 import { REVIEW_STATUSES } from "@/lib/directory/review-status"
 import {
   PERSON_AREAS_MAX,
@@ -264,6 +265,7 @@ const loadClaimsFn = createServerFn({ method: "GET" })
       search: z.string().max(120).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
+      ...requestSortInput,
     })
   )
   .handler(async ({ data, context }): Promise<PersonClaimsPage> => {
@@ -272,6 +274,8 @@ const loadClaimsFn = createServerFn({ method: "GET" })
     const found = await listPersonClaims(await workspaceIdForRequest(context.user.id), {
       status: data.status,
       search: data.search,
+      sort: data.sort,
+      direction: data.direction,
       limit: pageSize,
       offset: (page - 1) * pageSize,
     })
@@ -283,7 +287,7 @@ export function loadPersonClaims(input: {
   search?: string
   page?: number
   limit?: number
-}) {
+} & RequestSort) {
   return loadClaimsFn({ data: input })
 }
 

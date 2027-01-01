@@ -67,7 +67,7 @@ export const CMS_FRONT_PAGE_ROW_LABELS: Record<CmsFrontPageRowKey, string> = {
   spotlight: "Spotlight",
   roles: "Role cards",
   tracker: "City tracker",
-  "tracker-kinds": "Kind cards",
+  "tracker-kinds": "Type cards",
   "tracker-numbers": "City tracker numbers",
   newsletter: "Newsletter sign-up",
 }
@@ -89,13 +89,13 @@ export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
   people:
     "Cards for the people on the site, one role or every role, in the order picked below. Left off the page while there are none.",
   spotlight:
-    "One person, large, with the start of their write-up. Somebody you pick, or somebody new every Monday.",
+    "One person, large, with the start of their description. Somebody you pick, or somebody new every Monday.",
   roles:
     "A card per role, with a photo and how many people hold it. Left off the page while there are none.",
   tracker:
-    "Cards for what is opening, open, going up and closing, one status or every one, one kind or every one. Left off the page while there are none.",
+    "Cards for what is opening, open, going up and closing, one status or every one, one type or every one. Left off the page while there are none.",
   "tracker-kinds":
-    "A card per City tracker kind, such as Condos, with a photo and how many places it has. Left off the page while there are none.",
+    "A card per City tracker type, such as Condos, with a photo and how many places it has. Left off the page while there are none.",
   "tracker-numbers":
     "One line: how many places opened and closed this month, and how many are being built. Left off the page while this month and last month are both empty.",
   newsletter:

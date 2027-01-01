@@ -2,23 +2,24 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { ClipboardCheckIcon } from "lucide-react"
 
-import { CrmListHeader } from "@/components/crm/crm-row"
-import { Chip, CrmTable, CrmTableRow, Dot, MainCell } from "@/components/crm/crm-table"
+import { Chip, Dot } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { NO_MATCH_LINE, NoMatches, useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
 import { DraftRecord } from "@/components/newsletters/dashboard/draft-record"
 import type { NewsletterLoaded, NewsletterSectionProps } from "@/components/newsletters/dashboard/load-section"
-import { NewslettersTabs } from "@/components/newsletters/dashboard/newsletters-tabs"
 import { TemplateRecord } from "@/components/newsletters/dashboard/template-record"
 import { WriteDraftDropdown } from "@/components/newsletters/dashboard/write-draft"
-import { PanelReopenButton } from "@/components/shared/three-panels"
-import { TableCell } from "@/components/ui/table"
-import type { NewsletterCounts, NewsletterNeed } from "@/lib/api/newsletters/dashboard"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { ListTabs } from "@/components/shared/three-panel/list-tabs"
+import { useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
+import type { NewsletterNeed } from "@/lib/api/newsletters/dashboard"
+import { getNewsletterErrorMessage } from "@/lib/api/newsletters/errors"
 import type { NewsletterJobRow } from "@/lib/api/newsletters/newsletters"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 
 type Data = Extract<NewsletterLoaded, { tab: "needs" }>
 
+const NOUN = { one: "newsletter", many: "newsletters" }
 const KINDS: Record<NewsletterNeed["kind"], string> = { draft: "Draft", name: "Name", change: "Changed", pick: "No block", who: "Settings" }
 
 /** The record a line opens beside the list. Add who is writing leads to Settings instead. */
@@ -34,18 +35,26 @@ export function NeedsSection({
   search,
   frame,
   myAddress,
-  counts,
   onStarted,
   onChanged,
-}: NewsletterSectionProps<Data> & { counts: NewsletterCounts | undefined; onStarted: (job: NewsletterJobRow) => Promise<unknown> }) {
+}: NewsletterSectionProps<Data> & { onStarted: (job: NewsletterJobRow) => Promise<unknown> }) {
   const setListSearch = useListSearchNavigate()
   const navigate = useNavigate()
   const q = search.q ?? ""
   const words = q.trim().toLowerCase()
   const needs = data.needs.filter((need) => !words || `${need.title} ${need.line}`.toLowerCase().includes(words))
-  const ids = [...new Set(needs.flatMap((need) => recordOf(need) ?? []))]
   const openId = search.open
-  useOpenFirstRow(ids, openId, q)
+  const work = useRecordWork({ describeError: getNewsletterErrorMessage, refresh: onChanged })
+  const list = useRecordsList({
+    noun: NOUN,
+    // Two lines can lead to one draft.
+    rows: [...new Set(needs.flatMap((need) => recordOf(need) ?? []))].map((id) => ({ id, name: id })),
+    openId,
+    filterKey: q,
+    listKey: q,
+    work,
+    describeError: getNewsletterErrorMessage,
+  })
 
   // Two lines can lead to one draft, so which one is lit is the one clicked.
   const [clicked, setClicked] = React.useState<string | null>(null)
@@ -69,49 +78,35 @@ export function NeedsSection({
     setListSearch({ open: undefined, at: undefined })
   }
 
+  const middle = (
+    <RecordsList<NewsletterNeed, "what">
+      name="newsletter-needs"
+      // The rows are lines, and what opens is the draft or the template one leads to.
+      list={{ ...list, openId: lit?.id, open: (id) => open(needs.find((need) => need.id === id)!) }}
+      rows={needs}
+      tabs={<ListTabs value="needs" />}
+      search={{ value: q, label: "Search what needs you" }}
+      primary={<WriteDraftDropdown onStarted={(job) => void onStarted(job)} />}
+      main={{
+        key: "what",
+        label: "What",
+        sortable: false,
+        cell: (need) => ({ name: need.title, line: need.line, lead: <Dot className="bg-amber-500" /> }),
+      }}
+      columns={[{ key: "kind", label: "Kind", sortable: false, cell: (need) => <Chip muted>{KINDS[need.kind]}</Chip> }]}
+      sort="what"
+      direction="asc"
+      onSort={() => undefined}
+      bulk={null}
+      empty={words ? <NoMatches words={q} noun="lines" onClear={() => setListSearch({ q: undefined })} /> : "Nothing needs you."}
+    />
+  )
+
   return frame({
-    ids,
+    ids: list.ids,
     showMiddleFor: q,
     showRightFor: openId,
-    middle: (
-      <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
-        <CrmListHeader
-          tabs={<NewslettersTabs tab="needs" counts={counts} />}
-          end={<PanelReopenButton side="right" label="Show the newsletter" />}
-          menuLabel="More for Needs you"
-          search={{
-            name: "newsletter-needs-search",
-            label: "Search what needs you",
-            placeholder: "Search",
-            value: q,
-            onChange: (next) => setListSearch({ q: next.trim() ? next : undefined }),
-          }}
-          massSelect={null}
-          primary={<WriteDraftDropdown onStarted={(job) => void onStarted(job)} />}
-        />
-        <CrmTable<"what">
-          columns={[
-            { key: "what", label: "What", column: "main", className: "min-w-40", sortable: false },
-            { key: "kind", label: "Kind", column: "meta", sortable: false },
-          ]}
-          sort="what"
-          direction="asc"
-          onSort={() => undefined}
-          select={null}
-          actions={false}
-          empty={needs.length ? null : words ? <NoMatches words={q} noun="lines" onClear={() => setListSearch({ q: undefined })} /> : "Nothing needs you."}
-        >
-          {needs.map((need) => (
-            <CrmTableRow key={need.id} open={need === lit} label={`${need.title}, ${need.line}`} onOpen={() => open(need)}>
-              <MainCell name={need.title} line={need.line} lead={<Dot className="bg-amber-500" />} />
-              <TableCell column="meta">
-                <Chip muted>{KINDS[need.kind]}</Chip>
-              </TableCell>
-            </CrmTableRow>
-          ))}
-        </CrmTable>
-      </div>
-    ),
+    middle,
     right: {
       label: template ? "Template" : "Newsletter",
       showLabel: template ? "Show the template" : "Show the newsletter",
@@ -127,15 +122,15 @@ export function NeedsSection({
           key={openId}
           templateId={openId}
           myAddress={myAddress}
+          openForm={work.openForm}
           onChanged={onChanged}
           onCopied={(id) => navigate({ to: "/admin/newsletters", search: { tab: "templates", open: id } })}
           onDelete={letGo}
           onDraftStarted={(job) => void onStarted(job)}
         />
       ) : (
-        <DraftRecord key={openId} draftId={openId} at={search.at} myAddress={myAddress} onListChanged={() => void onChanged()} onDeleted={letGo} />
+        <DraftRecord key={openId} draftId={openId} at={search.at} myAddress={myAddress} openForm={work.openForm} onListChanged={() => void onChanged()} onDeleted={letGo} />
       ),
     },
-    windows: null,
   })
 }

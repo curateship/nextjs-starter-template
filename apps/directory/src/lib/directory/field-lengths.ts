@@ -15,6 +15,9 @@
 /** A listing's title. */
 export const LISTING_TITLE_MAX = 200
 
+/** The last part of a listing's address, "joes-diner". */
+export const LISTING_SLUG_MAX = 160
+
 /** A category's name, and the description on its own page. */
 export const CATEGORY_NAME_MAX = 120
 export const CATEGORY_DESCRIPTION_MAX = 500

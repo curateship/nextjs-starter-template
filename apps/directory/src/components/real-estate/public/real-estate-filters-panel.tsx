@@ -103,7 +103,7 @@ export function RealEstateFiltersPanel({
 
             {choices.kinds.length ? (
               <OneOf
-                heading="Kind"
+                heading="Type"
                 options={choices.kinds.map((kind) => ({ value: kind.id, label: kind.name }))}
                 value={search.kind}
                 onChange={(kind) => onChange({ kind })}

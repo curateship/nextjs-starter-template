@@ -23,6 +23,9 @@ export type ShellBackground = {
   color: string
 }
 
+/** The columns of one table: every key in its order, and the ones not shown. */
+export type TableColumns = { order: string[]; hidden: string[] }
+
 export type ShellStyling = {
   /** Outer padding + gap between cards, in px (0–48). 0 = flat mode. */
   gutter: number
@@ -185,6 +188,12 @@ export type ShellStyling = {
    * dashboards"). A kind not named shows its own starting buttons.
    */
   recordFooterButtons?: Record<string, string[]>
+  /**
+   * A table's columns as an admin arranged them, by the table's name, for the
+   * whole site (Tyler, 31 Dec 2026: "Every table should have a 3 dot dropdown
+   * here to hide/unhide and rearrange cols"). A table not named shows its own.
+   */
+  tableColumns?: Record<string, TableColumns>
   /** The same for the CRM's Dashboards block (Tyler, 9 Nov 2026: "apply all the design pattern we did for dashboard to crm"). */
   hiddenCrmSections?: string[]
   /** The CRM's section order, as `adminSectionOrder` (9 Nov 2026). */
@@ -538,19 +547,20 @@ export function clampStepListWidth(value: unknown): number {
   return clampInt(value, MIN_STEP_LIST_WIDTH, MAX_STEP_LIST_WIDTH, DEFAULT_STEP_LIST_WIDTH)
 }
 
-/** A Dashboards block's hidden sections: names only, once each, never Overview. */
 /**
- * The sections in the order saved, Overview first whatever was saved, and any
- * the saved order does not name after the named ones in their own order.
+ * The sections in the order saved, Overview first whatever was saved. One the
+ * saved order does not name, such as a row added since, goes after the one it
+ * follows in `all`, not last. One that is gone is let go.
  */
 export function orderSections<T extends string>(all: readonly T[], saved: readonly string[] | undefined): T[] {
   const rest = all.filter((section) => section !== "overview")
-  const named = (saved ?? []).filter((section): section is T => (rest as readonly string[]).includes(section))
-  return [
-    ...all.filter((section) => section === "overview"),
-    ...named,
-    ...rest.filter((section) => !named.includes(section)),
-  ]
+  const order = [...new Set(saved)].filter((section): section is T => (rest as readonly string[]).includes(section))
+  rest.forEach((section, index) => {
+    if (order.includes(section)) return
+    const before = rest[index - 1]
+    order.splice(before === undefined ? 0 : order.indexOf(before) + 1, 0, section)
+  })
+  return [...all.filter((section) => section === "overview"), ...order]
 }
 
 /** The buttons a person's footer starts with, until an admin ticks others. */
@@ -561,8 +571,26 @@ function cleanFooterButtons(saved: object): Record<string, string[]> {
   return Object.fromEntries(
     Object.entries(saved)
       .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
-      .slice(0, 40)
+      .slice(0, MAX_SAVED_TABLES)
       .map(([kind, ticks]) => [kind, cleanHiddenSections(ticks)])
+  )
+}
+
+/** Enough for every table of the largest app, with room to spare. */
+const MAX_SAVED_TABLES = 200
+export const MAX_SAVED_COLUMNS = 40
+
+const cleanColumnKeys = (keys: unknown): string[] =>
+  Array.isArray(keys)
+    ? [...new Set(keys.filter((key): key is string => typeof key === "string" && key !== ""))].slice(0, MAX_SAVED_COLUMNS)
+    : []
+
+function cleanTableColumns(saved: object): Record<string, TableColumns> {
+  return Object.fromEntries(
+    Object.entries(saved)
+      .filter((entry): entry is [string, Partial<TableColumns>] => Boolean(entry[1]) && typeof entry[1] === "object")
+      .slice(0, MAX_SAVED_TABLES)
+      .map(([table, columns]) => [table, { order: cleanColumnKeys(columns.order), hidden: cleanColumnKeys(columns.hidden) }])
   )
 }
 
@@ -718,6 +746,9 @@ export function normalizeStyling(value: unknown): ShellStyling {
       : {}),
     ...(styling.recordFooterButtons && typeof styling.recordFooterButtons === "object" && !Array.isArray(styling.recordFooterButtons)
       ? { recordFooterButtons: cleanFooterButtons(styling.recordFooterButtons) }
+      : {}),
+    ...(styling.tableColumns && typeof styling.tableColumns === "object" && !Array.isArray(styling.tableColumns)
+      ? { tableColumns: cleanTableColumns(styling.tableColumns) }
       : {}),
     ...(Array.isArray(styling.crmSectionOrder)
       ? { crmSectionOrder: cleanHiddenSections(styling.crmSectionOrder) }

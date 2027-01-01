@@ -41,6 +41,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }))
 
 import { ListingRecord } from "@/components/directory/listings-dashboard/records/listing-record"
+import { publishAction } from "@/components/shared/three-panel/record-actions"
+import { recordWorkForTests } from "@/components/shared/three-panel/record-work-for-tests"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { Category } from "@/lib/api/directory/categories"
 import type { ListingForEdit } from "@/lib/api/directory/listings"
@@ -93,13 +95,15 @@ function record(changes: Partial<ListingForEdit["listing"]> = {}, categoryIds: s
   }
 }
 
+/** The list's own Publish, which the open record swaps for its own. */
+const actionsOf = ({ status }: { status: string }) => [publishAction(status === "published", () => undefined)]
+
 const FACTS: ListingRecordFacts = {
   owner: null,
   waitingClaims: [],
   reports: [],
   saves: 0,
   savedBy: 0,
-  views: { week: 38, month: 90, year: 900, all: 1204 },
   posts: [],
   events: [],
   deals: [],
@@ -139,19 +143,27 @@ async function open(listing: ListingForEdit, facts: Partial<ListingRecordFacts> 
           categories={CATEGORIES}
           types={types}
           customSections={[]}
-          actions={{ duplicate: vi.fn(), remove: vi.fn(), busy: false }}
+          work={recordWorkForTests()}
+          actionsOf={actionsOf}
           onSaved={vi.fn()}
+          onGone={vi.fn()}
         />
       </TooltipProvider>
     )
   )
 }
 
-const buttons = () => Array.from(document.querySelectorAll<HTMLElement>("button, [role=menuitem]"))
+// The footer keeps hidden copies of its buttons, to measure them.
+const buttons = () => Array.from(document.querySelectorAll<HTMLElement>("button, [role=menuitem]")).filter((button) => !button.closest("[inert]"))
 /** A line by its name; the value is whatever follows it. */
-const line = (label: string) => buttons().find((button) => button.textContent!.startsWith(label))!
-const openMenu = () => press(document.querySelector<HTMLElement>("[aria-label='Listing menu']")!)
-const named = (words: string) => buttons().find((button) => button.textContent!.trim() === words)!
+const line = (label: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>("[data-slot=property-rows] button, [data-slot=property-rows] > div")).find((row) =>
+    row.textContent!.startsWith(label)
+  )!
+/** A row of the cards under Details. */
+const row = (words: string) => buttons().find((button) => button.textContent!.startsWith(words))!
+const named = (words: string) =>
+  buttons().find((button) => button.textContent!.trim() === words || button.getAttribute("aria-label") === words)!
 const press = (element: HTMLElement) =>
   act(async () => {
     // Radix menus open on the press and everything else on the click.
@@ -168,22 +180,25 @@ const type = (input: HTMLInputElement, text: string) =>
 describe("the open listing's lines", () => {
   it("shows what a published listing is missing in amber, and a draft's in grey", async () => {
     await open(record())
-    for (const label of ["Hours", "Categories", "Write-up"]) {
-      expect(line(label).textContent).toBe(`${label}None`)
+    for (const label of ["Hours", "Categories", "Description"]) {
+      expect(line(label).textContent).toBe(`${label}Missing`)
       expect(line(label).innerHTML).toContain("text-amber-700")
     }
-    expect(host.textContent).toContain("No photo")
-    // Nothing on the Needs work row asks for an address.
-    expect(line("Street address").innerHTML).not.toContain("text-amber-700")
+    // The same said once, behind the dot after its name.
+    await press(named("Status: Published, needs a look"))
+    expect(document.body.textContent).toContain("No photo, no opening hours, no description, no category")
+    await press(named("Status: Published, needs a look"))
+    // Nothing on the Needs work list asks for an address.
+    expect(line("Address").innerHTML).not.toContain("text-amber-700")
 
     await press(named("Unpublish"))
     expect(line("Hours").innerHTML).not.toContain("text-amber-700")
-    expect(host.textContent).not.toContain("No photo")
+    expect(named("Status: Draft")).toBeDefined()
   })
 
   it("says what the place is in the header, and saves a picked type", async () => {
     await open(record({}, ["food", "dov"]))
-    expect(host.textContent).toContain("Portuguese · Dovercourt Village")
+    expect(host.textContent).toContain("Published · Portuguese · Dovercourt Village")
     await press(line("Type"))
     await press(named("Restaurant"))
     await wait(800)
@@ -204,7 +219,7 @@ describe("the open listing's lines", () => {
   it("says where to make types when there are none", async () => {
     await open(record(), {}, [])
     await press(line("Type"))
-    expect(document.body.textContent).toContain("Make types in the Types row.")
+    expect(document.body.textContent).toContain("Make a type first, under Listing types on the left.")
   })
 
   it("asks before closing, names the paid spot, and Cancel changes nothing", async () => {
@@ -213,7 +228,7 @@ describe("the open listing's lines", () => {
     await open(record())
     await press(line("Status"))
     await press(buttons().find((button) => button.role === "menuitem" && button.textContent === "Closed")!)
-    expect(document.body.textContent).toContain("Close this listing?")
+    expect(document.body.textContent).toContain("Close Stop BBQ?")
     expect(document.body.textContent).not.toContain("No money is refunded")
     await act(async () => answer(new Date("2099-01-12T12:00:00Z")))
     expect(document.body.textContent).toContain("Closing ends its featured spot, paid until")
@@ -230,25 +245,38 @@ describe("the open listing's lines", () => {
     expect(line("Status").textContent).toBe("StatusClosed")
   })
 
-  it("opens the field that stops the save from the footer's words", async () => {
+  it("opens the field that stops the save from the Changes line", async () => {
     await open(record({ latitude: 43.6, longitude: -79.4 }))
     await press(line("Rating"))
     await type(document.querySelector<HTMLInputElement>("#listing-rating")!, "9")
     expect(line("Rating").textContent).toBe("RatingNot a rating")
     await press(line("Rating"))
     expect(document.querySelector("#listing-rating")).toBeNull()
-    await press(named("Fix the rating to save"))
+    expect(line("Changes").textContent).toBe("ChangesFix the rating to save")
+    await press(line("Changes"))
     expect(document.querySelector("#listing-rating")).not.toBeNull()
     await wait(800)
     expect(api.saveListing).not.toHaveBeenCalled()
   })
 
-  it("keeps the address part until its box is left", async () => {
+  it("opens a folded card when the line that stops the save is in it", async () => {
+    await open(record({ latitude: 43.6, longitude: null }))
+    await press(named("Visit"))
+    expect(line("Map pin")).toBeUndefined()
+    expect(line("Changes").textContent).toBe("ChangesFix the map pin to save")
+    await press(line("Changes"))
+    expect(line("Map pin").textContent).toBe("Map pinNot finished")
+  })
+
+  it("keeps its photos under every other line of Details", async () => {
     await open(record())
-    // One of the three fields the ⋮ holds, not a line of the panel.
-    expect(line("Address part")).toBeUndefined()
-    await openMenu()
-    await press(line("Address part"))
+    const details = document.querySelector("[data-slot=property-rows]")!
+    expect(details.lastElementChild!.textContent).toMatch(/^Photos/)
+  })
+
+  it("keeps the page address until its box is left", async () => {
+    await open(record())
+    await press(line("Page address"))
     const box = document.querySelector<HTMLInputElement>("#listing-slug")!
     await act(async () => box.focus())
     await type(box, "stop-b")
@@ -288,10 +316,6 @@ describe("what the rest of the site knows", () => {
       await press(line(label))
       expect(api.navigate).toHaveBeenLastCalledWith({ to: "/admin/listings", search })
     }
-    // Owner and Views are in the ⋮, not lines of the panel.
-    expect(line("Views")).toBeUndefined()
-    await openMenu()
-    expect(line("Views").textContent).toBe("Views1,204 · 38 this week")
     await goes("Owner", { section: "outreach", q: "Stop BBQ", open: "l1" })
     await goes("Featured", { section: "placements", q: "Stop BBQ", open: "spot" })
     expect(line("Looks like").textContent).toBe("Looks likeStop Barbecue")
@@ -300,32 +324,29 @@ describe("what the rest of the site knows", () => {
 
   it("keeps Not claimed as plain words without an email, and leaves out an empty card", async () => {
     await open(record())
-    await openMenu()
     expect(line("Owner").textContent).toBe("OwnerNot claimed")
-    expect((line("Owner") as HTMLButtonElement).disabled).toBe(true)
+    expect(line("Owner").tagName).toBe("DIV")
     expect(host.textContent).not.toContain("Claims and reports")
     expect(host.textContent).not.toContain("Looks like")
     expect(host.textContent).not.toContain("Where it appears")
-    expect(line("Posts, events and deals").textContent).toBe("Posts, events and dealsNone")
   })
 
-  it("opens each post, event and deal that names it from the ⋮", async () => {
+  it("opens each post, event and deal that names it", async () => {
     await open(record(), {
       posts: [{ id: "p1", title: "Best ribs", tab: undefined }, { id: "p2", title: "Smoke", tab: "ready" }],
       events: [{ id: "e1", title: "Rib night", startDate: "2099-09-18" }],
       deals: [{ id: "d1", title: "Two for one", endDate: null }],
     })
-    await openMenu()
-    const goes = async (label: string, to: string, search: object) => {
-      await press(line(label))
+    const goes = async (name: string, to: string, search: object) => {
+      await press(row(name))
       expect(api.navigate).toHaveBeenLastCalledWith({ to, search })
     }
-    await goes("Post", "/admin/posts", { tab: undefined, open: "p1" })
-    await goes("Post, Ready", "/admin/posts", { tab: "ready", open: "p2" })
+    await goes("Best ribs", "/admin/posts", { tab: undefined, open: "p1" })
+    await goes("Smoke", "/admin/posts", { tab: "ready", open: "p2" })
     // The event's own calendar day, never the day before.
-    expect(line("Event").textContent).toBe("Event, Fri, Sep 18Rib night")
-    await goes("Event", "/admin/events", { open: "e1" })
-    await goes("Deal", "/admin/listings", { section: "promotions", open: "d1" })
+    expect(row("Rib night").textContent).toBe("Rib nightEvent, Fri, Sep 18")
+    await goes("Rib night", "/admin/events", { open: "e1" })
+    await goes("Two for one", "/admin/listings", { section: "promotions", open: "d1" })
   })
 
   it("shows the last category and how many more, and the star only on a lone primary one", async () => {
@@ -334,16 +355,16 @@ describe("what the rest of the site knows", () => {
     expect(line("Categories").querySelector("[aria-label='Primary']")).toBeNull()
   })
 
-  it("shows how the write-up begins", async () => {
+  it("shows how the description begins", async () => {
     await open(record({ body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ribs since 1998." }] }] } }))
-    expect(line("Write-up").textContent).toBe("Write-upRibs since 1998.")
+    expect(line("Description").textContent).toBe("DescriptionRibs since 1998.")
   })
 
   it("shows the pin its address was given, and never sends that back as one placed by hand", async () => {
     await open(record())
     expect(line("Map pin").textContent).toBe("Map pinNone")
     api.saveListing.mockImplementation(async () => ({ latitude: 43.81, longitude: -79.46 }))
-    await press(line("Street address"))
+    await press(line("Address"))
     const box = document.querySelector<HTMLInputElement>("#listing-address")!
     await act(async () => box.focus())
     await type(box, "1416 Centre St")
@@ -370,7 +391,6 @@ describe("what the rest of the site knows", () => {
       waitingClaims: [{ id: "c2", name: "Rui", at: new Date("2026-12-20T12:00:00Z") }],
       reports: [{ id: "r1", reason: "closed", at: new Date("2026-12-20T12:00:00Z") }],
     })
-    await openMenu()
     expect(line("Owner").textContent).toBe("OwnerAna")
     expect(host.textContent).toContain("Claims and reports · 3")
     expect(host.textContent).toContain("Rui's claim")
@@ -388,8 +408,10 @@ describe("what the rest of the site knows", () => {
             categories={[]}
             types={[]}
             customSections={[]}
-            actions={{ duplicate: vi.fn(), remove: vi.fn(), busy: false }}
+            work={recordWorkForTests()}
+            actionsOf={actionsOf}
             onSaved={vi.fn()}
+            onGone={vi.fn()}
           />
         </TooltipProvider>
       )

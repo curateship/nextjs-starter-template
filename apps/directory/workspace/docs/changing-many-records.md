@@ -1,6 +1,6 @@
 # Changing many records at once
 
-Tick several rows on Listings, Events, Posts, Promotions or People and change them
+Tick several rows on Listings, Events, Posts, Deals, People and the other dashboards' lists and change them
 together. Deleting many already worked this way. Now setting a category,
 setting a type, publishing, unpublishing and featuring do too.
 
@@ -10,12 +10,9 @@ and saved.
 
 ## Where it is
 
-The changes are rows of the shell's "N selected" menu, with Delete last
-(`listings-dashboard.md`, `events-dashboard.md`, `posts-dashboard.md`). They
-appear the moment one row is ticked and are gone again when none are, and are
-never on screen
-greyed out. The questions they ask are `useBulkChangeAsk` in
-`src/components/shared/bulk-change-menu.tsx`, one copy for all four.
+The changes are rows of the "Mass select" menu, with Delete last. They work once a row
+is ticked, and Shift with a click ticks every row in between. The words they use, and the questions they ask, are in
+`src/components/directory/record-bulk.tsx`, one copy for every list.
 
 ## What each screen offers
 
@@ -23,16 +20,16 @@ greyed out. The questions they ask are `useBulkChangeAsk` in
 | --- | --- | --- | --- | --- | --- |
 | Listings | yes | yes | yes | no | no |
 | Events | yes | no | yes | yes | yes |
-| Posts | yes | no | yes | yes | no |
-| Promotions | no | no | yes | no | no |
+| Posts | yes | yes | yes | yes | no |
+| Deals | no | no | yes | no | no |
 
 People have their own set: Set a role, Publish, Unpublish, Feature, Stop
 featuring and Delete (`people-dashboard.md`). Set a role makes it the main one and
 keeps the others. Publish leaves out anybody with no role, anybody off the
 lists, and anybody who asked for their page to come down, and says why.
 
-- **Only listings have a type** (`listing-types.md`). It joined on 21 Dec 2026,
-  because every listing from before then starts with none.
+- **A listing's type** (`listing-types.md`) joined on 21 Dec 2026, because every listing
+  from before then starts with none.
 - **Deals have no categories.** A deal is filed under its listing, not under the
   site's categories, so the action is missing from that menu rather than
   present and doing nothing.
@@ -47,16 +44,16 @@ lists, and anybody who asked for their page to come down, and says why.
 - **A post's featured switch is free too** (`posts.md`). Feature from the menu
   has no end date. A post whose last featured day has passed goes back on, and
   one featured every year keeps its days. Stop featuring clears any dates.
-- **Only posts have a kind here.** Set a kind joined on 29 Dec 2026. One of the
-  choices is no kind.
+- **Posts, Jobs, Real estate and City tracker have a type too.** One of the choices is
+  None on all but City tracker.
 - **Publish leaves a post that is already up as it is.** A change waiting on it
   stays waiting, because that goes up with Update.
-- **A category or a kind set here shows at once**, and goes into a waiting change
+- **A category or a type set here shows at once**, and goes into a waiting change
   as well, so Update doesn't put the old one back.
 - **Only events join a festival** (`festivals.md`). It joined on 26 Dec 2026.
-  It is a page of the "N selected" menu that lists the site's festivals.
+  It is a page of the menu that lists the site's festivals.
 
-- **"Newsletters" is in every one of these menus,** on Promotions, People, Jobs,
+- **"Newsletters" is in every one of these menus,** on Deals, People, Jobs,
   Real estate and City tracker too. It opens a page of the menu with "Put in the
   next newsletter" and "Keep out of newsletters", and the way back from each once
   one of the ticked rows has it. It asks nothing first, because it changes no
@@ -79,20 +76,16 @@ The question stays on screen with a spinner until the change has actually gone
 through, the way Delete beside it does, so a batch of forty does not look like
 nothing happened. A failure leaves the question up to be pressed again.
 
-Setting a category is its own window rather than a picker followed by a
-confirmation, because a modal over a modal is worse than one window that says
-everything. It holds the category, the choice between adding and replacing, and
-a button that names both: "Add Cafés to 40 listings", or "Replace the categories
-on 40 listings".
+Setting a category is a page of the same menu that says everything at once, with no
+question after it. It holds the category, and whether the categories they have now stay
+or go. Its button names the count: "Set 40 listings".
 
-Setting a type is its own window for the same reason. It picks one type, or
-None, and its button names it: "Set Restaurant on 40 listings", or "Take the
-type off 40 listings". A listing has one type, so the new one always replaces
-the old.
+Setting a type lists the site's types and None. A click on one asks "Set 40 listings to
+Restaurant?" first. A listing has one type, so the new one always replaces the old.
 
 ## Add or replace
 
-The two are different actions and the window says which is running.
+The two are different actions and the page says which is running.
 
 - **Add** files the records under the chosen category and leaves the categories
   they already have. A listing's primary category, the one its breadcrumb
@@ -106,20 +99,11 @@ written to it and it is not reported as a failure.
 
 ## What the result says
 
-One line, through `describeBulkResult` in `src/lib/format/bulk-result.ts`:
-
-> 36 listings published, 3 were already published, 1 could not be published.
-
-Three piles, and the wording is chosen so all three read correctly. That is why
-switching featuring off reports "taken off the featured list" rather than
-"unfeatured", and why a replace says "filed under Cafés only". The word "only"
-is what tells the two category actions apart afterwards.
-
-When something was refused, a second message names it: "Joe's Diner could not be
-changed: it no longer exists." The refused rows stay ticked, so what is still
-selected is exactly what that message is about. A run that changed nothing at
-all is reported as a failure, not as a success line reading "0 listings
-published".
+- **Nothing, when it worked.** The rows show it, the same as everywhere else in the
+  app.
+- **What was refused is named:** "Joe's Diner could not be changed: it no longer
+  exists." The refused rows stay ticked, so what is still selected is exactly what that
+  message is about.
 
 ## What can be refused
 
@@ -128,7 +112,7 @@ loading and the button being pressed. The rest of the batch still goes through.
 
 Publishing is deliberately **not** blocked for a half-finished record. Nothing
 in the app stops a single save from publishing one, so a bulk publish refusing
-where the window allows would be two different rules for the same act. In
+where one record allows would be two different rules for the same act. In
 particular a deal at a draft listing publishes normally: the Deals page only
 shows deals at published listings, so the deal waits for its listing, and the
 row already says "Listing is a draft". Publishing the deals and then the listing
@@ -137,10 +121,10 @@ is the usual order of work.
 ## Repeating events
 
 The Events screen lists main events only; a repeat's later dates open from the
-main event's window. A status or category change made from the action bar is
+main event's Later dates card. A status or category change made from the action bar is
 copied onto the future dates that still follow their main event. Dates already
 past, and dates an admin saved by themselves, are left alone. That is the same
-rule editing the main event in its window follows.
+rule editing the main event follows.
 
 Both halves happen in one transaction, in `changeEventsAndDates` in
 `src/server/events/repeats.ts`. They cannot be allowed to come apart. If the copy
@@ -157,7 +141,7 @@ reads its main event's.
   `changeListings`, `changeEvents`, `changePosts`, `changePromotions`. Each
   takes the ids and one change object, and each is admin-guarded like every
   other write.
-- **Each door takes only what its screen offers.** The Promotions door accepts a
+- **Each door takes only what its screen offers.** The deals' door accepts a
   status change and nothing else; Posts accepts status, category, kind and
   featured;
   Listings accepts status, category and a type; Events accepts status, category,

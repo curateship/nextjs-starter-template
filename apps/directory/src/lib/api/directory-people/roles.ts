@@ -10,10 +10,11 @@ import {
   deletePeopleRoles,
   listPeopleRoles,
   peopleRoleDeleteImpact,
-  reorderPeopleRoles,
   updatePeopleRole,
   type PeopleRolePatch,
 } from "@/server/directory-people/roles"
+import { directoryPeopleRoles } from "@/server/directory-people/schema"
+import { saveSiteOrder } from "@/server/directory/site-order"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
@@ -34,10 +35,18 @@ export function loadPeopleRoles() {
 
 const createFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ name, pluralName: name.optional(), color: z.enum(LISTING_TYPE_COLORS) }))
+  .inputValidator(
+    z.object({
+      name,
+      pluralName: name.optional(),
+      color: z.enum(LISTING_TYPE_COLORS),
+      intro: z.string().max(PERSON_ROLE_INTRO_MAX).optional(),
+      cardStyle: z.enum(PERSON_CARD_STYLES).optional(),
+    })
+  )
   .handler(async ({ data, context }) => createPeopleRole(await workspaceIdForRequest(context.user.id), data))
 
-export function saveNewPeopleRole(input: { name: string; pluralName?: string; color: PeopleRole["color"] }) {
+export function saveNewPeopleRole(input: Pick<PeopleRole, "name" | "color"> & Partial<Pick<PeopleRole, "pluralName" | "intro" | "cardStyle">>) {
   return createFn({ data: input })
 }
 
@@ -69,7 +78,7 @@ export function savePeopleRole(id: string, patch: PeopleRolePatch) {
 const orderFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(z.object({ ids: bulkIdsInput }))
-  .handler(async ({ data, context }) => reorderPeopleRoles(await workspaceIdForRequest(context.user.id), data.ids))
+  .handler(async ({ data, context }) => saveSiteOrder(directoryPeopleRoles, await workspaceIdForRequest(context.user.id), data.ids))
 
 export function savePeopleRoleOrder(ids: string[]) {
   return orderFn({ data: { ids } })

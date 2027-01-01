@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm"
 
 import { countBulkChange, noBulkChange, type BulkChange } from "@/lib/bulk-change"
+import { type VisitorSort } from "@/lib/directory/visitor-sort"
 import {
   APPLICANT_ANSWER_MAX,
   APPLICANT_EMAIL_MAX,
@@ -14,6 +15,7 @@ import {
   type ApplicationInput,
   type ApplicationProblems,
   type Stage,
+  STAGES,
 } from "@/lib/jobs/application-fields"
 import { readJobStatus, type JobStatus } from "@/lib/jobs/job-fields"
 import { resumeProblem, resumeTypeOf } from "@/lib/jobs/resume-files"
@@ -22,6 +24,7 @@ import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
 import { safeFileName } from "@/server/crm/attachments"
 import { db, type CustomShellDb } from "@/server/db"
+import { stageOrder, visitorOrder } from "@/server/directory/visitor-order"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { directoryListings } from "@/server/directory/schema"
 import { mailApplicationReceived, mailApplicationToEmployer, mailNotAFit, type SendJobMail } from "@/server/jobs/job-mail"
@@ -262,7 +265,7 @@ const applicationColumns = {
 async function readApplications(
   where: SQL | undefined,
   database: CustomShellDb,
-  options: { limit?: number; offset?: number } = {}
+  options: { limit?: number; offset?: number } & VisitorSort = {}
 ): Promise<JobApplication[]> {
   let query = database
     .select(applicationColumns)
@@ -270,7 +273,15 @@ async function readApplications(
     .innerJoin(siteJobs, eq(siteJobs.id, jobApplications.jobId))
     .leftJoin(directoryListings, listingOfJob)
     .where(where)
-    .orderBy(desc(jobApplications.createdAt), asc(jobApplications.id))
+    .orderBy(
+      ...visitorOrder(options, {
+        person: jobApplications.name,
+        about: siteJobs.title,
+        stage: stageOrder(jobApplications.stage, STAGES),
+        when: jobApplications.createdAt,
+        id: jobApplications.id,
+      })
+    )
     .$dynamic()
   if (options.limit !== undefined) query = query.limit(options.limit)
   if (options.offset) query = query.offset(options.offset)
@@ -284,7 +295,7 @@ async function readApplications(
 
 export async function listApplications(
   workspaceId: string,
-  query: { stage?: Stage; jobId?: string; search?: string; limit?: number; offset?: number },
+  query: { stage?: Stage; jobId?: string; search?: string; limit?: number; offset?: number } & VisitorSort,
   database: CustomShellDb = db
 ): Promise<{ applications: JobApplication[]; total: number }> {
   const pattern = query.search?.trim() ? `%${query.search.trim()}%` : null
@@ -297,7 +308,7 @@ export async function listApplications(
       : undefined
   )
   const [applications, [found]] = await Promise.all([
-    readApplications(where, database, { limit: query.limit ?? 50, offset: query.offset }),
+    readApplications(where, database, { ...query, limit: query.limit ?? 50 }),
     database
       .select({ total: count() })
       .from(jobApplications)

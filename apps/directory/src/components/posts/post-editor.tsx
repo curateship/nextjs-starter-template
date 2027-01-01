@@ -84,7 +84,7 @@ export const WRITING_STYLES = `
   .post-rte .tiptap li { margin: 0.2em 0; }
   .post-rte .tiptap blockquote { border-left: 3px solid var(--border); padding-left: 0.9em; color: var(--muted-foreground); margin: 0 0 0.8em 0; }
   .post-rte .tiptap a { color: var(--primary); text-decoration: underline; }
-  .post-rte-flush .tiptap { padding: 0 16px 16px; }
+  .post-rte-short .tiptap { min-height: 5.5rem; }
   .post-rte .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
 `
 
@@ -94,7 +94,6 @@ export function PostEditor({
   listings,
   onListingPicked,
   disabled,
-  flush = false,
   placeholder = "Write…",
 }: {
   value: PostBody
@@ -104,14 +103,7 @@ export function PostEditor({
   /** A listing was picked for a new card, so the form can remember its name. */
   onListingPicked: (listing: ListingChoice) => void
   disabled?: boolean
-  /**
-   * No box of its own: the text and the Listing card row run to the edges of
-   * the panel card around it, as the event's Body card has them (Tyler, 20
-   * Nov 2026: "remove the container so the editor is edge to edge"), and the
-   * Listing card row sits under the text.
-   */
-  flush?: boolean
-  /** The grey words in an empty editor. An event's Body says "Write about the event…". */
+  /** The grey words in an empty editor. An event's Description says "Write about the event…". */
   placeholder?: string
 }) {
   /** Same reason as the shell's editor: tidying "" is not an edit. */
@@ -141,12 +133,7 @@ export function PostEditor({
   }, [editor, disabled])
 
   const cardRow = editor ? (
-    <div
-      className={cn(
-        "flex items-center gap-2",
-        flush ? "border-t px-4 py-3" : "border-b p-2"
-      )}
-    >
+    <div className="flex items-center gap-2 border-b p-2">
       <ListingPicker
         label="Listing card"
         inputId="post-listing-card-search"
@@ -178,26 +165,20 @@ export function PostEditor({
   return (
     <ListingChoicesContext.Provider value={listings}>
       <div
-        className={cn(
-          // Out past the panel card's 16px tile, to its sides and bottom.
-          flush ? "post-rte-flush -mx-4 -mb-4" : "rounded-md border bg-background",
-          disabled && "opacity-60"
-        )}
+        className={cn("rounded-md border bg-background", disabled && "opacity-60")}
       >
         {/* The shell's page editor sizes, so a post reads like a page. */}
         <style>{WRITING_STYLES}</style>
         {editor && !disabled ? (
           <>
-            {flush ? null : cardRow}
+            {cardRow}
             <SelectionToolbar editor={editor} />
           </>
         ) : null}
-        <div className="post-rte">
+        {/* Short while it is empty, and as tall as its words after that. */}
+        <div className="post-rte post-rte-short">
           <EditorContent editor={editor} />
         </div>
-        {/* Under the text in the event's Body card (Tyler, 20 Nov 2026: "add
-            the listing card button below the editor"). */}
-        {editor && !disabled && flush ? cardRow : null}
       </div>
     </ListingChoicesContext.Provider>
   )

@@ -9,7 +9,6 @@ import {
   listClaims,
   listEditRequests,
   listingsOwnedBy,
-  pendingEditRequestCount,
   requestOwnerEdit,
   resendClaim,
   unconfirmedClaimOf,
@@ -365,9 +364,9 @@ describe("changes an owner asks for", () => {
     expect((await findListing(alpha, listingId, database))?.title).toBe(
       "Joe's Diner"
     )
-    expect(await pendingEditRequestCount(alpha, database)).toBe(1)
+    expect((await listEditRequests(alpha, { status: "pending" }, database)).total).toBe(1)
 
-    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+    const [waiting] = (await listEditRequests(alpha, { status: "pending" }, database)).requests
     await reviewEditRequest(
       alpha,
       waiting?.id ?? "",
@@ -383,7 +382,7 @@ describe("changes an owner asks for", () => {
   it("leave the page alone when the admin says no", async () => {
     const claimId = await ownItAll()
     await requestOwnerEdit(joe, claimId, { title: "Something else" }, database)
-    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+    const [waiting] = (await listEditRequests(alpha, { status: "pending" }, database)).requests
 
     await reviewEditRequest(
       alpha,
@@ -395,7 +394,7 @@ describe("changes an owner asks for", () => {
     expect((await findListing(alpha, listingId, database))?.title).toBe(
       "Joe's Diner"
     )
-    expect(await pendingEditRequestCount(alpha, database)).toBe(0)
+    expect((await listEditRequests(alpha, { status: "pending" }, database)).total).toBe(0)
   })
 
   it("replace the one already waiting rather than stacking up", async () => {
@@ -403,7 +402,7 @@ describe("changes an owner asks for", () => {
     await requestOwnerEdit(joe, claimId, { title: "First go" }, database)
     await requestOwnerEdit(joe, claimId, { title: "Second go" }, database)
 
-    const waiting = await listEditRequests(alpha, { status: "pending" }, database)
+    const waiting = (await listEditRequests(alpha, { status: "pending" }, database)).requests
     expect(waiting).toHaveLength(1)
     expect(waiting[0]?.changes.title).toBe("Second go")
   })
@@ -418,7 +417,7 @@ describe("changes an owner asks for", () => {
   it("cannot be applied twice", async () => {
     const claimId = await ownItAll()
     await requestOwnerEdit(joe, claimId, { title: "Joe's Cafe" }, database)
-    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+    const [waiting] = (await listEditRequests(alpha, { status: "pending" }, database)).requests
 
     await reviewEditRequest(
       alpha,
@@ -472,7 +471,7 @@ describe("changes an owner asks for", () => {
       database
     )
 
-    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+    const [waiting] = (await listEditRequests(alpha, { status: "pending" }, database)).requests
     expect(waiting?.changes).toEqual({
       hours: {
         ...closedWeek,
@@ -489,7 +488,7 @@ describe("changes an owner asks for", () => {
   it("put the hours on the listing once an admin approves them", async () => {
     const claimId = await ownItAll()
     await requestOwnerEdit(joe, claimId, { hours: { monday: weekdays, friday: weekdays } }, database)
-    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+    const [waiting] = (await listEditRequests(alpha, { status: "pending" }, database)).requests
 
     await reviewEditRequest(alpha, waiting?.id ?? "", { decision: "approve", reviewerId: admin }, database)
 
@@ -506,7 +505,7 @@ describe("changes an owner asks for", () => {
     await updateListing(alpha, listingId, { hours: { monday: weekdays } }, database)
     // Every day switched off, which an owner may ask for.
     await requestOwnerEdit(joe, claimId, { hours: closedWeek }, database)
-    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+    const [waiting] = (await listEditRequests(alpha, { status: "pending" }, database)).requests
     expect(waiting?.changes).toEqual({ hours: closedWeek })
 
     await reviewEditRequest(alpha, waiting?.id ?? "", { decision: "reject", reviewerId: admin }, database)
@@ -519,7 +518,7 @@ describe("changes an owner asks for", () => {
     await requestOwnerEdit(joe, claimId, { hours: { monday: weekdays } }, database)
     await requestOwnerEdit(joe, claimId, { title: "Joe's Cafe" }, database)
 
-    const waiting = await listEditRequests(alpha, { status: "pending" }, database)
+    const waiting = (await listEditRequests(alpha, { status: "pending" }, database)).requests
     expect(waiting).toHaveLength(1)
     expect(waiting[0]?.changes).toEqual({ title: "Joe's Cafe" })
   })
@@ -552,10 +551,10 @@ describe("changes an owner asks for", () => {
     const claimId = await ownItAll()
     const { id } = await requestOwnerEdit(joe, claimId, { title: "Joe's Cafe" }, database)
     expect(await withdrawOwnerEdit(sam, id, database)).toMatchObject({ withdrawn: false })
-    expect(await pendingEditRequestCount(alpha, database)).toBe(1)
+    expect((await listEditRequests(alpha, { status: "pending" }, database)).total).toBe(1)
 
     expect(await withdrawOwnerEdit(joe, id, database)).toEqual({ withdrawn: true })
-    expect(await pendingEditRequestCount(alpha, database)).toBe(0)
+    expect((await listEditRequests(alpha, { status: "pending" }, database)).total).toBe(0)
     expect((await findListing(alpha, listingId, database))?.title).toBe("Joe's Diner")
     // The admin's screen still showed it, and neither answer goes through.
     for (const decision of ["approve", "reject"] as const) {

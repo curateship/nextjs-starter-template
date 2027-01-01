@@ -1,11 +1,8 @@
 import { createErrorMessage } from "@/lib/api/error-message"
-import { NEWSLETTER_PAGE_ERRORS } from "@/lib/newsletters/dashboard-page"
 
 /** What a Newsletters endpoint's error says, in one list for the dashboard, its records and Settings. */
 export const getNewsletterErrorMessage = createErrorMessage(
   {
-    [NEWSLETTER_PAGE_ERRORS.tooLong]: NEWSLETTER_PAGE_ERRORS.tooLong,
-    [NEWSLETTER_PAGE_ERRORS.locked]: NEWSLETTER_PAGE_ERRORS.locked,
     NEWSLETTER_BEING_WRITTEN: "A newsletter is being written already. Wait for it to finish.",
     NEWSLETTER_TEMPLATE_NOT_FOUND: "That template was deleted. Pick another one.",
     TEMPLATE_NOT_FOUND: "That template was deleted.",

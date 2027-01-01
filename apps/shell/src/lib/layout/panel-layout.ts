@@ -200,6 +200,10 @@ export const panelLayoutKey = {
   // Not a layout: where Admin was, for `useDashboardPlace`: the section, the
   // range, and on the other sections the list and the record open.
   adminPlace: "admin-place",
+  // Every dashboard an app draws with `ThreePanelDashboard`: one width for each
+  // side panel, whichever dashboard it was dragged on. Overview is two panels.
+  dashboards: "dashboards-horizontal-1",
+  dashboardsOverview: "dashboards-overview-horizontal-1",
   // One key: the front page editor has no bottom panel, so there is no second
   // group whose height needs remembering.
   frontPageEditor: "front-page-editor-horizontal-2",

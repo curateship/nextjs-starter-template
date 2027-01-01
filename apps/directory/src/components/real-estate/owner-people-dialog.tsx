@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 import { PaperclipIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { NotGoingAheadDialog } from "@/components/real-estate/not-going-ahead-dialog"
+import { RefusalQuestion } from "@/components/directory/refusal-question"
 import { RealEstateSelect } from "@/components/real-estate/real-estate-form-fields"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -38,6 +38,7 @@ import {
 } from "@/lib/real-estate/enquiry-fields"
 import type { RealEstateViewing } from "@/lib/real-estate/real-estate-times"
 import {
+  notGoingAheadWords,
   RENTAL_APPLICATION_KEEP_DAYS,
   RENTAL_STAGE_LABELS,
   RENTAL_STAGES,
@@ -130,74 +131,78 @@ export function OwnerPeopleDialog({
 
   const list = found ? found[kind] : []
   return (
-    <>
-      <Dialog open={open !== null} onOpenChange={(next) => !next && close()}>
-        <DialogContent variant="admin">
-          <DialogHeader>
-            {/* The property's name sits in the line under the title, where a long one wraps and is not cut short. */}
-            <DialogTitle>{words.name}</DialogTitle>
-            <DialogDescription>
-              {found ? `${found.property.title}. ` : ""}
-              {words.kept}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            {found ? (
-              <>
-                {list.length === 0 ? <p className="text-sm text-muted-foreground">{words.none}</p> : null}
-                {kind === "enquiries"
-                  ? found.enquiries.map((enquiry) => (
-                      <Enquiry
-                        key={enquiry.id}
-                        enquiry={enquiry}
-                        busy={busy}
-                        onStage={(stage) => stage !== enquiry.stage && setEnquiryStage(enquiry, stage)}
-                      />
-                    ))
-                  : null}
-                {kind === "viewings" ? found.viewings.map((viewing) => <Viewing key={viewing.id} viewing={viewing} />) : null}
-                {kind === "applications"
-                  ? found.applications.map((application) => (
-                      <Application
-                        key={application.id}
-                        application={application}
-                        busy={busy}
-                        onStage={(stage) => {
-                          if (stage === application.stage) return
-                          if (stage === "not_going_ahead") setRefusing(application)
-                          else setRentalStage(application, stage)
-                        }}
-                      />
-                    ))
-                  : null}
-                {kind === "viewings" ? null : (
-                  <p className="text-xs text-muted-foreground">
-                    {kind === "applications"
-                      ? "People who applied never see these stages. Nothing checks their files for viruses, so open them with care."
-                      : "People who asked never see these stages."}
-                  </p>
-                )}
-              </>
-            ) : read.error ? (
-              <ErrorRow message={read.error} onRetry={read.retry} />
-            ) : (
-              <LoadingRow label="Reading them…" />
-            )}
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={close}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <NotGoingAheadDialog
-        application={refusing}
-        busy={busy}
-        onCancel={() => setRefusing(null)}
-        onConfirm={(emailThem) => refusing && setRentalStage(refusing, "not_going_ahead", emailThem)}
-      />
-    </>
+    <Dialog open={open !== null} onOpenChange={(next) => !next && close()}>
+      <DialogContent variant="admin">
+        <DialogHeader>
+          {/* The property's name sits in the line under the title, where a long one wraps and is not cut short. */}
+          <DialogTitle>{words.name}</DialogTitle>
+          <DialogDescription>
+            {found ? `${found.property.title}. ` : ""}
+            {words.kept}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {found ? (
+            <>
+              {list.length === 0 ? <p className="text-sm text-muted-foreground">{words.none}</p> : null}
+              {kind === "enquiries"
+                ? found.enquiries.map((enquiry) => (
+                    <Enquiry
+                      key={enquiry.id}
+                      enquiry={enquiry}
+                      busy={busy}
+                      onStage={(stage) => stage !== enquiry.stage && setEnquiryStage(enquiry, stage)}
+                    />
+                  ))
+                : null}
+              {kind === "viewings" ? found.viewings.map((viewing) => <Viewing key={viewing.id} viewing={viewing} />) : null}
+              {kind === "applications"
+                ? found.applications.map((application) => (
+                    <Application
+                      key={application.id}
+                      application={application}
+                      busy={busy}
+                      onStage={(stage) => {
+                        if (stage === application.stage) return
+                        if (stage === "not_going_ahead") setRefusing(application)
+                        else setRentalStage(application, stage)
+                      }}
+                    />
+                  ))
+                : null}
+              {kind === "viewings" ? null : (
+                <p className="text-xs text-muted-foreground">
+                  {kind === "applications"
+                    ? "People who applied never see these stages. Nothing checks their files for viruses, so open them with care."
+                    : "People who asked never see these stages."}
+                </p>
+              )}
+            </>
+          ) : read.error ? (
+            <ErrorRow message={read.error} onRetry={read.retry} />
+          ) : (
+            <LoadingRow label="Reading them…" />
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" onClick={close}>
+            Done
+          </Button>
+        </DialogFooter>
+        {/* Inside the window, so a click in the question isn't a click outside the window. */}
+        {refusing ? (
+          <RefusalQuestion
+            name={refusing.name}
+            label="Not going ahead"
+            words={notGoingAheadWords({ title: refusing.propertyTitle })}
+            emailedAt={refusing.refusalSentAt}
+            busy={busy}
+            onClose={() => setRefusing(null)}
+            onConfirm={(emailThem) => setRentalStage(refusing, "not_going_ahead", emailThem)}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   )
 }
 

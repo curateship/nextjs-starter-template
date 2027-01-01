@@ -8,7 +8,7 @@ import { CustomFieldControl } from "@/components/directory/listing-custom-fields
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { CategoryTicks } from "@/components/directory/public/category-ticks"
 import { FormTextField } from "@/components/directory/public/form-text-field"
-import { ViewsTab } from "@/components/directory/views-tab"
+import { ViewsChart } from "@/components/directory/views-card"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { OtherNamesFields } from "@/components/directory-people/other-names-fields"
 import { PersonPlacesEditor } from "@/components/directory-people/person-places-editor"
@@ -85,7 +85,7 @@ export function OwnPersonPageCards({
           <CardTitle>Views of {page.name}'s page</CardTitle>
         </CardHeader>
         <CardContent className="px-1">
-          <ViewsTab id={page.claimId} load={loadMyPersonViews} message={() => "The views could not be loaded."} />
+          <ViewsChart id={page.claimId} load={loadMyPersonViews} message={() => "The views could not be loaded."} />
         </CardContent>
       </Card>
     </section>
@@ -184,8 +184,6 @@ function OwnPageCard({ page, featuredOnSale, onUnsent }: React.ComponentProps<ty
 
         <Group id={`own-page-photos-${claimId}`} label="Photos">
           <ListingPhotosRow
-            main="main photo"
-            one="more photo"
             max={PERSON_GALLERY_MAX}
             featuredImage={form.photo}
             gallery={form.gallery}
@@ -194,7 +192,7 @@ function OwnPageCard({ page, featuredOnSale, onUnsent }: React.ComponentProps<ty
           />
         </Group>
 
-        <Group id={`own-page-body-${claimId}`} label="Write-up">
+        <Group id={`own-page-body-${claimId}`} label="Description">
           <DocumentEditor value={form.body} onChange={(body) => change({ body })} disabled={sending} placeholder="Write about yourself…" />
         </Group>
 

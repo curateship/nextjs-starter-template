@@ -63,7 +63,7 @@ export const NARROW_LABELS: Record<NarrowKey, string> = {
   neighbourhood: "Neighbourhood",
   type: "Type",
   deal: "For sale or rent",
-  kind: "Kind",
+  kind: "Type",
   role: "Role",
   status: "Status",
 }

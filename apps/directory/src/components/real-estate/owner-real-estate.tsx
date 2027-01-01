@@ -42,6 +42,7 @@ import {
   type OwnerProperties,
   type OwnerProperty,
 } from "@/lib/api/real-estate/owner"
+import { viewsText } from "@/lib/directory/listing-sort"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -54,7 +55,6 @@ import {
   priceText,
   REAL_ESTATE_DAYS,
   unitsFreeText,
-  viewsText,
 } from "@/lib/real-estate/real-estate-fields"
 import { feeText, UNPAID_DAYS } from "@/lib/real-estate/real-estate-settings"
 

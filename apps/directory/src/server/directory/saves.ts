@@ -157,6 +157,7 @@ export type AdminSavedCollectionSummary = {
   id: string
   name: string
   isPublic: boolean
+  ownerId: string
   ownerName: string
   ownerEmail: string
   itemCount: number
@@ -954,6 +955,7 @@ export async function savedCollectionPageForWorkspace(
         id: directorySaveCollections.id,
         name: directorySaveCollections.name,
         isPublic: directorySaveCollections.isPublic,
+        ownerId: directorySaveCollections.userId,
         ownerName: customShellUsers.name,
         ownerEmail: customShellUsers.email,
         itemCount,

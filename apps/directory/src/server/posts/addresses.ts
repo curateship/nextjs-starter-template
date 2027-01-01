@@ -156,6 +156,5 @@ export async function readPostViews(
     daily,
     total: sum(daily),
     previousTotal: sum(rows.filter((row) => row.day < from)),
-    busiestDay: daily.reduce<PostViews["busiestDay"]>((best, row) => (!best || row.views > best.views ? row : best), null),
   }
 }

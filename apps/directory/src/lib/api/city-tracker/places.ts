@@ -22,8 +22,8 @@ import { TRACKER_SORT_COLUMNS, TRACKER_TABS, type TrackerSortColumn, type Tracke
 import type { StepBefore, TrackerStep } from "@/lib/city-tracker/tracker-timeline"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { LISTING_VIEW_RANGES, type ListingViewRange } from "@/lib/directory/listing-sort"
+import { REQUEST_SORTS, type RequestSort, sortRequests } from "@/lib/directory/request-sort"
 import { now } from "@/server/auth/security"
-import { trackerNeeds } from "@/server/city-tracker/needs"
 import {
   changeTrackerPlaces,
   createTrackerPlace,
@@ -55,13 +55,11 @@ import {
   type StandingChange,
 } from "@/server/city-tracker/steps"
 import { stepsToday, trackerToday } from "@/server/city-tracker/status-now"
-import { trackerTabCounts, type TrackerTabCounts } from "@/server/city-tracker/tracker-dashboard"
-import { readPlaceViews } from "@/server/city-tracker/views"
+import { trackerTabs, type TrackerTabCounts } from "@/server/city-tracker/tracker-dashboard"
 import { pickedPeople, type PickedPerson } from "@/server/directory-people/listing-people"
 import { siteNeighbourhoods } from "@/server/directory-people/people"
 import { listCategories } from "@/server/directory/categories"
 import { listCustomSections } from "@/server/directory/custom-sections"
-import type { PageViews } from "@/server/directory/page-views"
 import { directorySettingsFor } from "@/server/directory/settings"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
@@ -120,33 +118,33 @@ const loadPlacesFn = createServerFn({ method: "GET" })
       neighbourhoodId: idInput.optional(),
       gap: z.enum(["any", ...TRACKER_GAPS]).optional(),
       views: z.union([z.literal("all"), z.number().int()]).optional(),
-      sort: z.enum(TRACKER_SORT_COLUMNS).optional(),
+      sort: z.union([z.enum(TRACKER_SORT_COLUMNS), z.enum(REQUEST_SORTS)]).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
     })
   )
   .handler(async ({ data, context }): Promise<TrackerPlacesPage> => {
-    const { tab, q, page = 1, limit: pageSize = 50, views, ...filters } = data
+    const { tab, q, page = 1, limit: pageSize = 50, views, sort, direction, ...filters } = data
+    const narrowing = { ...filters, search: q }
     const offset = (page - 1) * pageSize
     const site = await workspaceIdForRequest(context.user.id)
-    const reading = trackerNeeds(site)
-    const [needs, tabCounts, neighbourhoods, today] = await Promise.all([
-      reading,
-      trackerTabCounts(site, undefined, reading),
+    const [{ counts: tabCounts, needs }, neighbourhoods, today] = await Promise.all([
+      trackerTabs(site, narrowing),
       siteNeighbourhoods(site),
       trackerToday(site),
     ])
     const same = { page, pageSize, tabCounts, neighbourhoods, today }
     if (tab === "needs" || tab === "tips") {
-      const words = q?.trim().toLowerCase()
-      const list = needs.filter((need) => (tab === "needs" || need.kind === "tip") && (!words || need.name.toLowerCase().includes(words)))
-      return { ...same, places: [], needs: list.slice(offset, offset + pageSize), total: list.length }
+      const list = needs.filter((need) => tab === "needs" || need.kind === "tip")
+      const sorted = sortRequests(list, { sort: REQUEST_SORTS.find((each) => each === sort), direction })
+      return { ...same, places: [], needs: sorted.slice(offset, offset + pageSize), total: list.length }
     }
     const found = await listTrackerPlaces(site, {
-      ...filters,
+      ...narrowing,
+      sort: TRACKER_SORT_COLUMNS.find((each) => each === sort),
+      direction,
       state: tab,
-      search: q,
       views: LISTING_VIEW_RANGES.find((range) => range === views),
       limit: pageSize,
       offset,
@@ -163,7 +161,8 @@ export function loadTrackerPlacesPage(input: {
   neighbourhoodId?: string
   gap?: "any" | TrackerGap
   views?: ListingViewRange
-  sort?: TrackerSortColumn
+  /** Needs you is sorted by a name or a wait, and the lists by their own columns. */
+  sort?: TrackerSortColumn | RequestSort["sort"]
   direction?: "asc" | "desc"
   page?: number
   limit?: number
@@ -401,19 +400,6 @@ const deleteFn = createServerFn({ method: "POST" })
 
 export function removeTrackerPlaces(ids: string[]) {
   return deleteFn({ data: { ids } })
-}
-
-const viewsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(oneId.extend({ days: z.union([z.literal(7), z.literal(30), z.literal(365)]) }))
-  .handler(async ({ data, context }): Promise<PageViews> => {
-    const site = await workspaceIdForRequest(context.user.id)
-    const place = await findTrackerPlace(site, data.id)
-    return place ? readPlaceViews(site, place.slug, data.days) : { days: data.days, daily: [], total: 0, previousTotal: 0 }
-  })
-
-export function loadPlaceViews(id: string, days: 7 | 30 | 365) {
-  return viewsFn({ data: { id, days } })
 }
 
 const likeFn = createServerFn({ method: "GET" })

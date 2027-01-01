@@ -1,11 +1,12 @@
 import * as React from "react"
-import { MailIcon, MailMinusIcon, MailPlusIcon, MailXIcon } from "lucide-react"
+import { type LucideIcon, MailIcon, MailMinusIcon, MailPlusIcon, MailXIcon } from "lucide-react"
 
-import type { RowMenuItem } from "@/components/crm/crm-row"
-import { PropertyFact, PropertyRows } from "@/components/directory/property-rows"
-import { SelectedMenuRow, type SelectedMenuControls } from "@/components/shared/mass-select"
+import { type SelectedMenuControls, SelectedMenuRow } from "@/components/shared/mass-select"
+import { PropertyFact } from "@/components/shared/property-rows"
+import type { RecordAction } from "@/components/shared/record-footer"
+import type { BulkPick } from "@/components/shared/three-panel/records-list"
 import { getNewsletterErrorMessage } from "@/lib/api/newsletters/errors"
-import { loadNewsletterPicks, setNewsletterPicks, type PickChoice } from "@/lib/api/newsletters/picks"
+import { loadNewsletterPicks, type PickChoice, setNewsletterPicks } from "@/lib/api/newsletters/picks"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { PlaceKind } from "@/lib/newsletters/block-types"
 
@@ -51,10 +52,14 @@ function useChoices(kind: PlaceKind, read: boolean): Choices {
 }
 
 const ICON = "size-4"
-const PUT_IN = { label: "Put in the next newsletter", icon: <MailPlusIcon className={ICON} />, choice: "in" } as const
-const DROP = { label: "Not in the next newsletter", icon: <MailMinusIcon className={ICON} />, choice: null } as const
-const KEEP_OUT = { label: "Keep out of newsletters", icon: <MailXIcon className={ICON} />, choice: "out" } as const
-const ALLOW = { label: "Allow in newsletters", icon: <MailIcon className={ICON} />, choice: null } as const
+const PUT_IN = { label: "Put in the next newsletter", icon: MailPlusIcon, choice: "in" } as const
+const DROP = { label: "Not in the next newsletter", icon: MailMinusIcon, choice: null } as const
+const KEEP_OUT = { label: "Keep out of newsletters", icon: MailXIcon, choice: "out" } as const
+const ALLOW = { label: "Allow in newsletters", icon: MailIcon, choice: null } as const
+
+const actionOf = ({ label, icon }: { label: string; icon: LucideIcon }) => ({ label, icon })
+
+export type NewsletterPicks = ReturnType<typeof useNewsletterPicks>
 
 export function useNewsletterPicks(kind: PlaceKind) {
   const known = useChoices(kind, true)
@@ -67,16 +72,16 @@ export function useNewsletterPicks(kind: PlaceKind) {
     })
 
   return {
-    /** The two rows of a right-click menu. The one that is set offers its way back. */
-    items: (id: string): RowMenuItem[] =>
-      [known[id] === "in" ? DROP : PUT_IN, known[id] === "out" ? ALLOW : KEEP_OUT].map(({ label, icon, choice }) => ({
-        label,
-        icon,
-        onSelect: () => set([id], choice),
-      })),
-    /** The page of a "N selected" menu that `NewsletterMenuRow` steps into. */
-    page: (ids: string[]) => ({
-      title: "Newsletters",
+    /** A record's two actions, in its footer and its right-click menu. The one that is set offers its way back. */
+    actions: (id: string): RecordAction[] => [
+      { tick: "newsletter", short: "Newsletter", ...actionOf(known[id] === "in" ? DROP : PUT_IN), act: () => set([id], known[id] === "in" ? null : "in") },
+      { tick: "keep-out", short: "Keep out", ...actionOf(known[id] === "out" ? ALLOW : KEEP_OUT), act: () => set([id], known[id] === "out" ? null : "out") },
+    ],
+    /** The same for the ticked rows. */
+    pick: (ids: string[]): BulkPick => ({
+      key: "newsletters",
+      label: "Newsletters",
+      icon: MailIcon,
       content: (menu: SelectedMenuControls) => {
         const now = (choice: PickChoice) => ids.filter((id) => known[id] === choice)
         // Each way back is there, and clears, only for the records it is about.
@@ -86,7 +91,7 @@ export function useNewsletterPicks(kind: PlaceKind) {
           { ...KEEP_OUT, about: ids },
           { ...ALLOW, about: now("out") },
         ]
-        return rows.flatMap(({ label, icon, choice, about }) =>
+        return rows.flatMap(({ label, icon: Icon, choice, about }) =>
           about.length === 0 ? [] : [
             <SelectedMenuRow
               key={label}
@@ -95,7 +100,7 @@ export function useNewsletterPicks(kind: PlaceKind) {
                 set(about, choice)
               }}
             >
-              {icon}
+              <Icon className={ICON} />
               {label}
             </SelectedMenuRow>,
           ]
@@ -105,26 +110,10 @@ export function useNewsletterPicks(kind: PlaceKind) {
   }
 }
 
-export function NewsletterMenuRow({ menu }: { menu: SelectedMenuControls }) {
-  return (
-    <SelectedMenuRow page="newsletters" onClick={() => menu.step("newsletters")}>
-      <MailIcon className={ICON} />
-      Newsletters
-    </SelectedMenuRow>
-  )
-}
-
-/** The open record's line, only while one of the two is set. `alone` is for a record with no lines beside it. */
-export function NewsletterPickLine({ kind, id, alone = false }: { kind: PlaceKind; id: string; alone?: boolean }) {
-  // Some lists, such as Needs work, have no menu that reads them first.
+/** The open record's line, only while one of the two is set. */
+export function NewsletterPickLine({ kind, id }: { kind: PlaceKind; id: string }) {
+  // A record opened from a link can be drawn before its list has read them.
   const choice = useChoices(kind, !choices.has(kind))[id]
   if (!choice) return null
-  const line = (
-    <PropertyFact
-      icon={<MailIcon />}
-      label="Newsletters"
-      value={choice === "in" ? "Goes in the next one" : "Kept out"}
-    />
-  )
-  return alone ? <PropertyRows>{line}</PropertyRows> : line
+  return <PropertyFact icon={<MailIcon />} label="Newsletters" value={choice === "in" ? "Goes in the next one" : "Kept out"} />
 }

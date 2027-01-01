@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm"
 
 import { countBulkChange, noBulkChange, type BulkChange } from "@/lib/bulk-change"
+import { type VisitorSort } from "@/lib/directory/visitor-sort"
 import {
   cleanEnquiry,
   ENQUIRIES_CLOSED,
@@ -14,11 +15,13 @@ import {
   type EnquiryStage,
   type MyEnquiry,
   type RealEstateEnquiry,
+  ENQUIRY_STAGES,
 } from "@/lib/real-estate/enquiry-fields"
 import { endedWordsFor, type RealEstateSource } from "@/lib/real-estate/real-estate-fields"
 import { appUrlFor } from "@/server/app-url"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { stageOrder, visitorOrder } from "@/server/directory/visitor-order"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import type { SendRealEstateMail } from "@/server/real-estate/real-estate-mail"
 import {
@@ -180,14 +183,22 @@ const enquiryColumns = {
 async function readEnquiries(
   where: SQL | undefined,
   database: CustomShellDb,
-  options: { limit?: number; offset?: number } = {}
+  options: { limit?: number; offset?: number } & VisitorSort = {}
 ): Promise<RealEstateEnquiry[]> {
   let query = database
     .select(enquiryColumns)
     .from(realEstateEnquiries)
     .innerJoin(siteRealEstate, eq(siteRealEstate.id, realEstateEnquiries.propertyId))
     .where(where)
-    .orderBy(desc(realEstateEnquiries.createdAt), asc(realEstateEnquiries.id))
+    .orderBy(
+      ...visitorOrder(options, {
+        person: realEstateEnquiries.name,
+        about: siteRealEstate.title,
+        stage: stageOrder(realEstateEnquiries.stage, ENQUIRY_STAGES),
+        when: realEstateEnquiries.createdAt,
+        id: realEstateEnquiries.id,
+      })
+    )
     .$dynamic()
   if (options.limit !== undefined) query = query.limit(options.limit)
   if (options.offset) query = query.offset(options.offset)
@@ -200,7 +211,7 @@ async function readEnquiries(
 
 export async function listEnquiries(
   workspaceId: string,
-  query: { stage?: EnquiryStage; propertyId?: string; search?: string; limit?: number; offset?: number },
+  query: { stage?: EnquiryStage; propertyId?: string; search?: string; limit?: number; offset?: number } & VisitorSort,
   database: CustomShellDb = db
 ): Promise<{ enquiries: RealEstateEnquiry[]; total: number }> {
   const pattern = query.search?.trim() ? `%${query.search.trim()}%` : null
@@ -217,7 +228,7 @@ export async function listEnquiries(
       : undefined
   )
   const [enquiries, [found]] = await Promise.all([
-    readEnquiries(where, database, { limit: query.limit ?? 50, offset: query.offset }),
+    readEnquiries(where, database, { ...query, limit: query.limit ?? 50 }),
     database
       .select({ total: count() })
       .from(realEstateEnquiries)

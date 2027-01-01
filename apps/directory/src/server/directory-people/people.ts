@@ -402,19 +402,35 @@ export type PersonListRow = {
   updatedAt: Date
 }
 
-export type PeopleQuery = {
-  tab: PeopleListTab
+/** What narrows the list, and with it the count on every tab of people. */
+type PeopleNarrowing = {
   search?: string
   roleId?: string
   listingId?: string
   gap?: PersonGap | "any"
   /** Whether somebody looks after their own page. */
   claimed?: boolean
+}
+
+export type PeopleQuery = PeopleNarrowing & {
+  tab: PeopleListTab
   views?: ListingViewRange
   sort?: PeopleSortColumn
   direction?: "asc" | "desc"
   limit?: number
   offset?: number
+}
+
+function narrowed(workspaceId: string, { search, roleId, listingId, claimed, gap }: PeopleNarrowing, database: CustomShellDb) {
+  return and(
+    eq(directoryPeople.workspaceId, workspaceId),
+    search?.trim() ? matchesPersonName(search) : undefined,
+    roleId ? holdsRole(roleId, database) : undefined,
+    listingId ? worksAt(listingId, database) : undefined,
+    claimed === undefined ? undefined : claimed ? isClaimed : not(isClaimed),
+    // Only published people need work: a draft is still being written.
+    gap ? and(eq(directoryPeople.status, "published"), hasGap(gap)) : undefined
+  )
 }
 
 /** One tab of the People list, a page of it, with the total. The server sorts the whole list. */
@@ -423,16 +439,7 @@ export async function listPeople(
   query: PeopleQuery,
   database: CustomShellDb = db
 ): Promise<{ people: PersonListRow[]; total: number }> {
-  const where = and(
-    eq(directoryPeople.workspaceId, workspaceId),
-    eq(directoryPeople.status, query.tab),
-    query.search?.trim() ? matchesPersonName(query.search) : undefined,
-    query.roleId ? holdsRole(query.roleId, database) : undefined,
-    query.listingId ? worksAt(query.listingId, database) : undefined,
-    query.claimed === undefined ? undefined : query.claimed ? isClaimed : not(isClaimed),
-    // Only published people need work: a draft is still being written.
-    query.gap ? and(eq(directoryPeople.status, "published"), hasGap(query.gap)) : undefined
-  )
+  const where = and(narrowed(workspaceId, query, database), eq(directoryPeople.status, query.tab))
   const totals = personViewTotals(workspaceId, query.views ?? "all", database)
   const views = sql<number>`coalesce(${totals.views}, 0)::int`.mapWith(Number)
   const sort = query.sort ?? (query.tab === "published" ? "name" : "changed")
@@ -487,12 +494,16 @@ export async function listPeople(
   }
 }
 
-/** How many people each status holds. */
-export async function peopleStatusCounts(workspaceId: string, database: CustomShellDb = db): Promise<Record<PersonStatus, number>> {
+/** How many people each status holds, among those the search and Filter leave. */
+export async function peopleStatusCounts(
+  workspaceId: string,
+  narrowing: PeopleNarrowing = {},
+  database: CustomShellDb = db
+): Promise<Record<PersonStatus, number>> {
   const rows = await database
     .select({ status: directoryPeople.status, total: count() })
     .from(directoryPeople)
-    .where(eq(directoryPeople.workspaceId, workspaceId))
+    .where(narrowed(workspaceId, narrowing, database))
     .groupBy(directoryPeople.status)
   const of = (status: PersonStatus) => rows.find((row) => row.status === status)?.total ?? 0
   return { published: of("published"), draft: of("draft"), left: of("left") }

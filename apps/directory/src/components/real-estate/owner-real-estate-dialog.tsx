@@ -184,27 +184,21 @@ export function OwnerRealEstateDialog({
                     units={{ count: units.length, onOpen: () => setUnitsOpen(true) }}
                     photos={
                       <>
-                        <div className="grid gap-2">
-                          <span className="text-sm font-medium">Photos</span>
-                          <ListingPhotosRow
-                            featuredImage={draft.featuredImage}
-                            gallery={draft.gallery}
-                            max={MAX_REAL_ESTATE_GALLERY_IMAGES}
-                            onFeaturedImage={(featuredImage) => update({ featuredImage })}
-                            onGallery={(gallery) => update({ gallery })}
-                          />
-                        </div>
-                        <div className="grid gap-2">
-                          <span className="text-sm font-medium">Floor plans</span>
-                          <ListingPhotosRow
-                            name="Floor plans"
-                            one="floor plan"
-                            gallery={draft.floorPlans}
-                            max={MAX_REAL_ESTATE_FLOOR_PLANS}
-                            onGallery={(floorPlans) => update({ floorPlans })}
-                          />
-                          <p className="text-xs text-muted-foreground">Pictures only. Save the plan as a picture first.</p>
-                        </div>
+                        <ListingPhotosRow
+                          featuredImage={draft.featuredImage}
+                          gallery={draft.gallery}
+                          max={MAX_REAL_ESTATE_GALLERY_IMAGES}
+                          onFeaturedImage={(featuredImage) => update({ featuredImage })}
+                          onGallery={(gallery) => update({ gallery })}
+                        />
+                        <ListingPhotosRow
+                          name="Floor plans"
+                          one="floor plan"
+                          tip="Pictures only. Save the plan as a picture first."
+                          gallery={draft.floorPlans}
+                          max={MAX_REAL_ESTATE_FLOOR_PLANS}
+                          onGallery={(floorPlans) => update({ floorPlans })}
+                        />
                       </>
                     }
                   >

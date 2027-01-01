@@ -1,11 +1,10 @@
 import * as React from "react"
 
 import { FindPost, PostOrderList } from "@/components/posts/post-order-list"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { getPostErrorMessage } from "@/lib/api/posts/posts"
 import { findPostsForSeries, putPostsInSeries, saveSeriesOrder, takePostFromSeries } from "@/lib/api/posts/setup"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useLastValue } from "@/lib/hooks/use-last-value"
 import type { SeriesPost, SeriesPostChoice } from "@/lib/posts/post-series"
 import { POST_STAGE_LABELS } from "@/lib/posts/post-stages"
 
@@ -77,7 +76,6 @@ export function SeriesPosts({
 function AddPost({ seriesId, picked, onAdded }: { seriesId: string; picked: string[]; onAdded: () => Promise<unknown> }) {
   const [open, setOpen] = React.useState(false)
   const [asks, setAsks] = React.useState<SeriesPostChoice | null>(null)
-  const lastAsks = useLastValue(asks)
   const [run, busy] = useAsyncAction(getPostErrorMessage)
 
   const add = (post: SeriesPostChoice, agreed: boolean) =>
@@ -107,13 +105,13 @@ function AddPost({ seriesId, picked, onAdded }: { seriesId: string; picked: stri
         }
         nothing="Every post is in this series already."
       />
-      <ConfirmDialog
+      <QuestionDropdown
         open={asks !== null}
         onOpenChange={(next) => {
           if (!next) setAsks(null)
         }}
-        title="Move this post here?"
-        description={`${lastAsks?.title ?? "The post"} is in ${lastAsks?.series?.title ?? "another series"} now. A post is in one series, so it leaves that one.`}
+        title={`Move ${asks?.title ?? "the post"} here?`}
+        description={`It is in ${asks?.series?.title ?? "another series"} now. A post is in one series, so it leaves that one.`}
         confirmLabel="Move it here"
         destructive={false}
         loading={busy}

@@ -98,7 +98,7 @@ describe("the agent's windows of people", () => {
     doors.saveMyRentalApplicationStage.mockResolvedValue({ emailed: false })
     await open("applications")
     await click("Not going ahead")
-    await act(async () => document.getElementById("not-going-ahead-email")!.click())
+    await act(async () => document.getElementById("refusal-email")!.click())
     await click("Not going ahead")
     expect(doors.saveMyRentalApplicationStage).toHaveBeenCalledWith({
       propertyId: "p1",

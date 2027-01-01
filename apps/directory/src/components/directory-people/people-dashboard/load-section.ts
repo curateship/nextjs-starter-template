@@ -1,5 +1,6 @@
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { loadCustomSectionRows, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
+import { spotsAsked } from "@/lib/api/directory/featured-spots-input"
 import { loadPersonClaims, type PersonClaimsPage } from "@/lib/api/directory-people/claims"
 import { loadFeaturedPeoplePage, type FeaturedPeoplePage } from "@/lib/api/directory-people/featured"
 import { loadInvitations, type InvitationsPage } from "@/lib/api/directory-people/invitations"
@@ -7,6 +8,9 @@ import { loadPeoplePage, type PeoplePage } from "@/lib/api/directory-people/peop
 import { loadPeopleRoles } from "@/lib/api/directory-people/roles"
 import { peopleSectionOf, type PeopleSearch } from "@/lib/directory-people/people-dashboard-search"
 import type { PeopleRole } from "@/lib/directory-people/person-roles"
+import { PEOPLE_SORT_COLUMNS } from "@/lib/directory-people/person-sort"
+import { invitationSortOf } from "@/lib/directory/invitation-sort"
+import { REQUEST_SORTS, requestSortOf } from "@/lib/directory/request-sort"
 
 /** What the route reads for the People dashboard's row showing. Each row reads only its own records. */
 export type PeopleLoaded =
@@ -36,6 +40,7 @@ export async function loadPeopleSection(search: PeopleSearch): Promise<PeopleLoa
       return {
         section,
         page: await loadPersonClaims({
+          ...requestSortOf(search, search.status !== undefined),
           status: search.status === "all" ? undefined : (search.status ?? "pending_review"),
           search: search.q,
           page: search.page,
@@ -43,11 +48,11 @@ export async function loadPeopleSection(search: PeopleSearch): Promise<PeopleLoa
         }),
       }
     case "invitations":
-      return { section, page: await loadInvitations({ search: search.q, page: search.page, limit: search.size }) }
+      return { section, page: await loadInvitations({ search: search.q, page: search.page, limit: search.size, ...invitationSortOf(search) }) }
     case "featured":
       return {
         section,
-        page: await loadFeaturedPeoplePage({ spots: search.spots ?? "running", q: search.q, page: search.page, limit: search.size }),
+        page: await loadFeaturedPeoplePage(spotsAsked(search)),
       }
     case "roles":
       return { section, roles: await loadPeopleRoles() }
@@ -65,7 +70,7 @@ export async function loadPeopleSection(search: PeopleSearch): Promise<PeopleLoa
           gap: search.gap,
           claimed: search.claimed && search.claimed === "yes",
           views: search.days,
-          sort: search.sort,
+          sort: [...PEOPLE_SORT_COLUMNS, ...REQUEST_SORTS].find((each) => each === search.sort),
           direction: search.direction,
           page: search.page,
           limit: search.size,

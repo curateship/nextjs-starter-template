@@ -1,7 +1,10 @@
-import { HistoryIcon, NewspaperIcon, PlusIcon, UsersRoundIcon, XIcon } from "lucide-react"
+import * as React from "react"
+import { HistoryIcon, NewspaperIcon, PlusIcon, UsersRoundIcon } from "lucide-react"
 
 import { PickedPeople } from "@/components/directory-people/picked-people"
+import { RecordRows } from "@/components/directory/record-rows"
 import { PanelCard } from "@/components/shared/panel-card"
+import { RecordNotice } from "@/components/shared/record-status"
 import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -60,78 +63,48 @@ export function TimelineCard({ steps, onAdd, onOpen }: { steps: TrackerStep[]; o
   )
 }
 
-/** Up to ten links to where the news came from (Part 23). */
+/** Up to ten links to where the news came from (Part 23), a row to each. A click changes one. */
 export function NewsCard({ news, onChange }: { news: TrackerNewsLink[]; onChange: (news: TrackerNewsLink[]) => void }) {
-  const change = (index: number, patch: Partial<TrackerNewsLink>) =>
-    onChange(news.map((link, at) => (at === index ? { ...link, ...patch } : link)))
+  const [openId, setOpenId] = React.useState<string | null>(null)
   return (
     <PanelCard storageId="tracker-news" icon={<NewspaperIcon />} title="In the news" meta={news.length || undefined}>
-      <div className="grid gap-4">
-        {news.map((link, index) => (
-          <div key={index} role="group" aria-label={`Link ${index + 1}`} className="grid gap-2">
-            <div className="flex items-end gap-2">
-              <div className="grid min-w-0 flex-1 gap-2">
-                <FieldLabel htmlFor={`news-url-${index}`}>Web address</FieldLabel>
-                <Input
-                  id={`news-url-${index}`}
-                  inputMode="url"
-                  maxLength={TRACKER_LINK_MAX}
-                  placeholder="thestar.com/…"
-                  value={link.url}
-                  onChange={(event) => {
-                    const url = event.target.value
-                    // The site's name follows the address until somebody types their own.
-                    const follows = !link.source || link.source === sourceOf(link.url)
-                    change(index, { url, ...(follows ? { source: sourceOf(url) } : {}) })
-                  }}
+      <div className="grid gap-3">
+        {news.length ? (
+          <RecordRows
+            id="tracker-news"
+            rows={news.map((link, index) => ({
+              id: String(index),
+              name: link.title.trim() || link.url.trim() || "New link",
+              line: [link.source.trim(), link.date ? formatDate(dayForPicker(link.date)!) : ""].filter(Boolean).join(" · "),
+            }))}
+            box={{
+              openId,
+              onOpenChange: (id) => {
+                setOpenId(id)
+                // One closed with no address was never a link.
+                if (!id && news.some((link) => !link.url.trim())) onChange(news.filter((link) => link.url.trim()))
+              },
+              content: (id) => (
+                <NewsLinkFields
+                  link={news[Number(id)]}
+                  onChange={(patch) => onChange(news.map((link, at) => (at === Number(id) ? { ...link, ...patch } : link)))}
                 />
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove link ${index + 1}`}
-                onClick={() => onChange(news.filter((_, at) => at !== index))}
-              >
-                <XIcon className="size-4" />
-              </Button>
-            </div>
-            <div className="grid gap-2">
-              <FieldLabel htmlFor={`news-title-${index}`}>Headline</FieldLabel>
-              <Input
-                id={`news-title-${index}`}
-                maxLength={TRACKER_NEWS_TITLE_MAX}
-                value={link.title}
-                onChange={(event) => change(index, { title: event.target.value })}
-              />
-            </div>
-            <div className="grid gap-2">
-              <FieldLabel htmlFor={`news-source-${index}`}>Site's name</FieldLabel>
-              <Input
-                id={`news-source-${index}`}
-                maxLength={TRACKER_NEWS_SOURCE_MAX}
-                value={link.source}
-                onChange={(event) => change(index, { source: event.target.value })}
-              />
-            </div>
-            <div className="grid gap-2">
-              <FieldLabel htmlFor={`news-date-${index}`}>Date</FieldLabel>
-              <DatePicker
-                id={`news-date-${index}`}
-                short
-                value={dayForPicker(link.date)}
-                onChange={(date) => change(index, { date: dayFromPicker(date) })}
-              />
-            </div>
-          </div>
-        ))}
+              ),
+            }}
+            onRemove={(id) => onChange(news.filter((_, at) => at !== Number(id)))}
+            removeLabel={(row) => `Remove ${row.name}`}
+          />
+        ) : null}
         {news.length < TRACKER_NEWS_MAX ? (
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="w-fit"
-            onClick={() => onChange([...news, { url: "", title: "", source: "", date: "" }])}
+            onClick={() => {
+              onChange([...news, { url: "", title: "", source: "", date: "" }])
+              setOpenId(String(news.length))
+            }}
           >
             <PlusIcon className="size-4" />
             Add a link
@@ -141,6 +114,52 @@ export function NewsCard({ news, onChange }: { news: TrackerNewsLink[]; onChange
         )}
       </div>
     </PanelCard>
+  )
+}
+
+/** One link's own boxes. They save while you type, as the rest of the place does. */
+function NewsLinkFields({ link, onChange }: { link: TrackerNewsLink; onChange: (patch: Partial<TrackerNewsLink>) => void }) {
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-2">
+        <FieldLabel htmlFor="news-url">Web address</FieldLabel>
+        <Input
+          id="news-url"
+          inputMode="url"
+          maxLength={TRACKER_LINK_MAX}
+          placeholder="thestar.com/…"
+          value={link.url}
+          onChange={(event) => {
+            const url = event.target.value
+            // The site's name follows the address until somebody types their own.
+            const follows = !link.source || link.source === sourceOf(link.url)
+            onChange({ url, ...(follows ? { source: sourceOf(url) } : {}) })
+          }}
+        />
+      </div>
+      <div className="grid gap-2">
+        <FieldLabel htmlFor="news-title">Headline</FieldLabel>
+        <Input
+          id="news-title"
+          maxLength={TRACKER_NEWS_TITLE_MAX}
+          value={link.title}
+          onChange={(event) => onChange({ title: event.target.value })}
+        />
+      </div>
+      <div className="grid gap-2">
+        <FieldLabel htmlFor="news-source">Site's name</FieldLabel>
+        <Input
+          id="news-source"
+          maxLength={TRACKER_NEWS_SOURCE_MAX}
+          value={link.source}
+          onChange={(event) => onChange({ source: event.target.value })}
+        />
+      </div>
+      <div className="grid gap-2">
+        <FieldLabel htmlFor="news-date">Date</FieldLabel>
+        <DatePicker id="news-date" short value={dayForPicker(link.date)} onChange={(date) => onChange({ date: dayFromPicker(date) })} />
+      </div>
+    </div>
   )
 }
 
@@ -167,7 +186,7 @@ export function PeopleBehindCard({ people, onChange }: { people: PickedPerson[];
 /** "It hasn't closed", on top of the place it is about (Part 8). Its page stays as it is until the admin answers. */
 export function NotClosedCard({ reports }: { reports: PlaceReport[] }) {
   return (
-    <div role="note" className="grid gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+    <RecordNotice>
       <p className="font-medium">
         {reports.length === 1 ? "Somebody says this place hasn't closed." : `${reports.length} people say this place hasn't closed.`}
       </p>
@@ -179,9 +198,9 @@ export function NotClosedCard({ reports }: { reports: PlaceReport[] }) {
             </a>{" "}
             on {formatDate(report.createdAt)}
           </p>
-          {report.note ? <p className="whitespace-pre-line text-muted-foreground wrap-anywhere">{report.note}</p> : null}
+          {report.note ? <p className="whitespace-pre-line">{report.note}</p> : null}
         </div>
       ))}
-    </div>
+    </RecordNotice>
   )
 }

@@ -80,7 +80,7 @@ export function TrackerSettingsCard() {
           <div className="grid gap-2">
             <FieldLabel
               htmlFor="tracker-card-style"
-              hint="For lists of several kinds, such as the City tracker page. A list of one kind uses the look picked on that kind, in City tracker, ⋮, Kinds."
+              hint="For lists of several types, such as the City tracker page. A list of one type uses the look picked on that type, in City tracker, ⋮, Place types."
             >
               Cards
             </FieldLabel>

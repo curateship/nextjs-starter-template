@@ -60,7 +60,8 @@ export function PhotoFocusPicker({
             if (event.currentTarget.hasPointerCapture(event.pointerId)) follow(event)
           }}
         >
-          <img src={url} srcSet={mediaImageSrcSet(url)} sizes="296px" alt="" draggable={false} className="block w-full" />
+          {/* Holds room while the photo loads, so a dropdown opens where the whole of it fits. */}
+          <img src={url} srcSet={mediaImageSrcSet(url)} sizes="296px" alt="" draggable={false} className="block w-full [aspect-ratio:auto_4/3]" />
           <button
             type="button"
             aria-label={`Focus, ${x}% across and ${y}% down. Move it with the arrow keys.`}

@@ -14,7 +14,7 @@ import {
   getFeaturedErrorMessage,
   type FeaturedPlanOffer,
 } from "@/lib/api/directory/featured"
-import { formatMoney } from "@/lib/format/money"
+import { namedMoney } from "@/lib/directory/named-money"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type PurchaseState = {
@@ -140,7 +140,7 @@ export function FeaturedPlansPopover({
                       {starting === plan.id ? (
                         <Loader2Icon className="animate-spin" />
                       ) : (
-                        `${formatMoney(plan.priceCents, plan.currency)}${plan.renewsMonthly ? " a month" : ""}`
+                        `${namedMoney(plan.priceCents, plan.currency)}${plan.renewsMonthly ? " a month" : ""}`
                       )}
                     </span>
                   </Button>

@@ -554,7 +554,7 @@ describe("Typical prices by area", () => {
     )
     const page = await readTypicalPrices(alpha, database, AT)
     expect(page.lines.rent).toEqual([
-      { neighbourhood: "Other areas", neighbourhoodSlug: null, kind: "Other kinds", typical: "$3,000 a month", count: 5 },
+      { neighbourhood: "Other areas", neighbourhoodSlug: null, kind: "Other types", typical: "$3,000 a month", count: 5 },
     ])
   })
 })

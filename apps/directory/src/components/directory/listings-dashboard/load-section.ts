@@ -1,12 +1,13 @@
 import { loadAwardsPage, type AwardsPage } from "@/lib/api/directory/awards"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
-import { loadClaimsScreen, type ClaimsScreen } from "@/lib/api/directory/claims"
+import { type ClaimsPage, type EditRequestsPage, loadClaimsPage, loadEditRequestsPage } from "@/lib/api/directory/claims"
 import { loadCustomSectionRows, loadCustomSections } from "@/lib/api/directory/custom-sections"
 import { loadDuplicatesPage, type DuplicatesPage } from "@/lib/api/directory/duplicates"
 import { loadFeaturedAdmin } from "@/lib/api/directory/featured"
+import { spotsAsked } from "@/lib/api/directory/featured-spots-input"
 import { loadListingTypes, type ListingType } from "@/lib/api/directory/listing-types"
 import { loadListingsPage, type ListingsPage } from "@/lib/api/directory/listings"
-import { loadNeedsWorkPage, type NeedsWorkPage } from "@/lib/api/directory/needs-work"
+import { type ListingNeedsPage, loadListingNeeds } from "@/lib/api/directory/listing-requests"
 import { loadOutreach } from "@/lib/api/directory/outreach"
 import { loadListingReportsPage } from "@/lib/api/directory/reports"
 import { loadSavesAdmin, SAVED_COLLECTION_SORT_COLUMNS } from "@/lib/api/directory/saves"
@@ -22,9 +23,11 @@ import { PROMOTION_REQUEST_STATUSES } from "@/lib/promotions/request-status"
 import {
   sectionOf,
   statusIn,
-  WAITING_STATUS,
   type ListingsSearch,
 } from "@/lib/directory/listings-dashboard-search"
+import { type ListingRequestKind, requestStatus } from "@/lib/directory/listing-requests"
+import { invitationSortOf } from "@/lib/directory/invitation-sort"
+import { requestSortOf } from "@/lib/directory/request-sort"
 import { LISTING_REPORT_STATUSES } from "@/lib/directory/report-reasons"
 import { EDIT_REQUEST_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-status"
 
@@ -42,20 +45,20 @@ export type ListingsLoaded =
   | { section: "promotions"; page: PromotionsPage }
   | { section: "votes"; page: AwardsPage; categories: Category[] }
   | { section: "submissions"; page: Awaited<ReturnType<typeof loadSubmissionsPage>> }
-  | { section: "claims"; screen: ClaimsScreen }
-  | { section: "changes"; screen: ClaimsScreen }
+  | { section: "needs"; page: ListingNeedsPage }
+  | { section: "claims"; page: ClaimsPage }
+  | { section: "changes"; page: EditRequestsPage }
   | { section: "dealRequests"; page: PromotionRequestsPage }
   | { section: "reports"; page: Awaited<ReturnType<typeof loadListingReportsPage>> }
   | { section: "duplicates"; page: DuplicatesPage }
-  | { section: "needsWork"; page: NeedsWorkPage; categories: Category[]; types: ListingType[]; customSections: CustomSection[] }
   | { section: "placements"; featured: Awaited<ReturnType<typeof loadFeaturedAdmin>> }
   | { section: "saved"; saves: Awaited<ReturnType<typeof loadSavesAdmin>> }
   | { section: "outreach"; outreach: Awaited<ReturnType<typeof loadOutreach>> }
 
-/** Which status a queue shows: the one in the address, its waiting one when there is none, or every one for "all". */
-function queueStatus<const T extends string>(search: ListingsSearch, section: keyof typeof WAITING_STATUS, allowed: readonly T[]) {
-  if (search.status === "all") return undefined
-  return statusIn(search.status, allowed) ?? (WAITING_STATUS[section] as T)
+/** Which requests one kind's list shows, and their order. */
+function requestsAsked<const T extends string>(search: ListingsSearch, kind: ListingRequestKind, allowed: readonly T[]) {
+  const { picked, asked } = requestStatus(kind, search.status)
+  return { status: statusIn(asked, allowed), ...requestSortOf(search, picked !== undefined) }
 }
 
 const pick = <const T extends string>(value: string | undefined, allowed: readonly T[]) => statusIn(value, allowed)
@@ -75,7 +78,9 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
           direction: search.direction,
           days: search.days,
           categoryId: search.category,
+          typeId: search.type,
           nobodyLinked: search.people === "none" || undefined,
+          gap: search.gap,
         }),
         loadCategories(),
         loadListingTypes(),
@@ -112,52 +117,25 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
       ])
       return { section, page, categories }
     }
+    case "needs":
+      return { section, page: await loadListingNeeds({ ...paging, ...requestSortOf(search) }) }
     case "dealRequests":
-      return {
-        section,
-        page: await loadPromotionRequestsPage({
-          ...paging,
-          status: search.status === "all" ? "all" : queueStatus(search, "dealRequests", PROMOTION_REQUEST_STATUSES),
-        }),
-      }
+      return { section, page: await loadPromotionRequestsPage({ ...paging, ...requestsAsked(search, section, PROMOTION_REQUEST_STATUSES) }) }
     case "submissions":
-      return {
-        section,
-        page: await loadSubmissionsPage({ ...paging, status: queueStatus(search, "submissions", REVIEW_STATUSES) }),
-      }
+      return { section, page: await loadSubmissionsPage({ ...paging, ...requestsAsked(search, section, REVIEW_STATUSES) }) }
     case "claims":
-      return {
-        section,
-        screen: await loadClaimsScreen({ ...paging, status: queueStatus(search, "claims", REVIEW_STATUSES) }),
-      }
+      return { section, page: await loadClaimsPage({ ...paging, ...requestsAsked(search, section, REVIEW_STATUSES) }) }
     case "changes":
-      return {
-        section,
-        screen: await loadClaimsScreen({ limit: 1, requestStatus: queueStatus(search, "changes", EDIT_REQUEST_STATUSES) }),
-      }
+      return { section, page: await loadEditRequestsPage({ ...paging, ...requestsAsked(search, section, EDIT_REQUEST_STATUSES) }) }
     case "reports":
       return {
         section,
-        page: await loadListingReportsPage({
-          ...paging,
-          status: queueStatus(search, "reports", LISTING_REPORT_STATUSES),
-          kind: search.kind,
-        }),
+        page: await loadListingReportsPage({ ...paging, ...requestsAsked(search, section, LISTING_REPORT_STATUSES), kind: search.kind }),
       }
     case "duplicates":
-      return { section, page: await loadDuplicatesPage(paging) }
-    case "needsWork": {
-      // The open listing is the one the Listings row opens, so it needs what that one needs.
-      const [page, categories, types, customSections] = await Promise.all([
-        loadNeedsWorkPage({ ...paging, gap: search.gap }),
-        loadCategories(),
-        loadListingTypes(),
-        loadCustomSections("listing"),
-      ])
-      return { section, page, categories, types, customSections }
-    }
+      return { section, page: await loadDuplicatesPage({ ...paging, direction: search.direction }) }
     case "placements":
-      return { section, featured: await loadFeaturedAdmin(paging) }
+      return { section, featured: await loadFeaturedAdmin(spotsAsked(search)) }
     case "saved":
       return {
         section,
@@ -168,6 +146,6 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
         }),
       }
     case "outreach":
-      return { section, outreach: await loadOutreach(paging) }
+      return { section, outreach: await loadOutreach({ ...paging, ...invitationSortOf(search) }) }
   }
 }

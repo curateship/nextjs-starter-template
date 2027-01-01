@@ -1,497 +1,256 @@
 import * as React from "react"
-import { CopyIcon, ShapesIcon, Trash2Icon, UsersIcon } from "lucide-react"
+import { ShapesIcon, UsersIcon } from "lucide-react"
 
-import { FilterRow } from "@/components/admin-dashboard/list-parts"
-import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
-import { CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import type { PeopleLoaded, PeopleSectionProps } from "@/components/directory-people/people-dashboard/load-section"
 import { NewPersonDropdown } from "@/components/directory-people/people-dashboard/new-person-dropdown"
-import { NeedRecord } from "@/components/directory-people/people-dashboard/need-records"
-import { PeopleTabs } from "@/components/directory-people/people-dashboard/people-tabs"
 import { PersonRecord } from "@/components/directory-people/people-dashboard/person-record"
+import { personCache, usePersonActions } from "@/components/directory-people/people-dashboard/person-actions"
 import { PersonPhoto } from "@/components/directory-people/person-photo"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
-import {
-  ListPager,
-  makeRecordCache,
-  NO_MATCH_LINE,
-  NoMatches,
-  prefetchHandlers,
-  PrefetchMark,
-  useOpenFirstRow,
-} from "@/components/directory/listings-dashboard/section-parts"
-import { useKeptNotes } from "@/components/directory/listings-dashboard/queue-parts"
-import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
-import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
+import { ViewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
+import { deleteBulk, featureBulk, publishBulk } from "@/components/directory/record-bulk"
+import { useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
+import { FilterChoice } from "@/components/shared/filter-choice"
 import { FilterPopover } from "@/components/shared/filter-popover"
-import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
-import { PanelReopenButton } from "@/components/shared/three-panels"
+import { ChoiceCell, NoneCell } from "@/components/shared/table-cells"
+import { NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { ListTabs } from "@/components/shared/three-panel/list-tabs"
+import { changeOne, useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { type BulkPick, BulkPickRows, RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TableCell } from "@/components/ui/table"
-import {
-  changeManyPeople,
-  copyPerson,
-  getPersonErrorMessage,
-  loadPerson,
-  removePeople,
-  type PeopleBulkChange,
-  type PersonListRow,
-} from "@/lib/api/directory-people/people"
-import type { BulkRecordChange } from "@/lib/bulk-change"
-import { LISTING_VIEW_RANGE_LABELS, LISTING_VIEW_RANGES, readListingViewRange } from "@/lib/directory/listing-sort"
-import { waitedText, waitedTooLong } from "@/lib/directory/listings-dashboard-page"
+import { changeManyPeople, getPersonErrorMessage, type PersonListRow, removePeople } from "@/lib/api/directory-people/people"
 import type { PeopleGapFilter, PeopleSearch } from "@/lib/directory-people/people-dashboard-search"
 import { LEFT_REASON_LABELS, PERSON_GAP_LABELS, PERSON_GAPS } from "@/lib/directory-people/person-fields"
-import type { PersonNeed } from "@/lib/directory-people/person-needs"
 import type { PeopleRole } from "@/lib/directory-people/person-roles"
-import {
-  isPeopleListTab,
-  peopleSortDirection,
-  type PeopleSortColumn,
-  type PeopleTab,
-} from "@/lib/directory-people/person-sort"
+import { PEOPLE_SORT_COLUMNS, type PeopleListTab, type PeopleSortColumn, peopleSortDirection } from "@/lib/directory-people/person-sort"
 import { formatDate } from "@/lib/format/format-time"
-import { plural } from "@/lib/format/plural"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useBulkChange } from "@/lib/hooks/use-bulk-change"
-import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useLastValue } from "@/lib/hooks/use-last-value"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
+import { useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 type Data = Extract<PeopleLoaded, { section: "people" }>
-
-/** One read per person, shared by a hover and the open, and dropped when the row is left. */
-const personCache = makeRecordCache((id: string) => loadPerson(id))
 
 /** What Clear empties: the filters, and never the tab or the sort. */
 const NO_FILTERS = { role: undefined, place: undefined, gap: undefined, claimed: undefined, days: undefined, page: undefined } satisfies PeopleSearch
 
-/** A change waiting for a yes. */
-type Ask = { kind: "delete"; ids: string[]; name: string | null } | { kind: "role"; roleId: string; name: string }
+const NOUN = { one: "person", many: "people" }
 
 /**
  * The People row (task people/01, Part 1): the site's people behind their
  * tabs, searched, sorted and paged on the server.
  *
- * - **Published, Draft and Left** list people. Select sets a role, publishes,
+ * - **Published, Off the lists and Draft** list people. Select sets a role, publishes,
  *   unpublishes, features and deletes.
- * - **Needs you and Waiting** list what waits for an answer: who, why, and
- *   since when, amber from three days.
+ * - **Needs you and Waiting** are `person-needs-section.tsx`.
  * - **Right:** the open person, saving themselves (`person-record.tsx`).
  */
 export function PeopleSection({ data, search, frame, onChanged }: PeopleSectionProps<Data>) {
   const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
   const q = search.q ?? ""
-  const tab: PeopleTab = search.tab ?? "published"
-  const listing = isPeopleListTab(tab)
+  const tab = (search.tab ?? "published") as PeopleListTab
   const viewDays = search.days ?? "all"
-  const sort: PeopleSortColumn = search.sort ?? "changed"
+  const sort = PEOPLE_SORT_COLUMNS.find((each) => each === search.sort) ?? "changed"
   const direction = search.direction ?? peopleSortDirection(sort)
   const toggleSort = useListSort<PeopleSortColumn>({ sort, direction }, peopleSortDirection)
 
-  const [selecting, setSelecting] = React.useState(false)
-  const massSelect = selecting && listing
-  const selection = useSelection()
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const newsletters = useNewsletterPicks("people")
-  const [ask, setAsk] = React.useState<Ask | null>(null)
-  // Held through the window's closing fade, so its words stay.
-  const lastAsk = useLastValue(ask)
-  const [run, busy] = useAsyncAction(getPersonErrorMessage)
-  const [pressedId, setPressedId] = React.useState<string>()
-  /** Bumped when something outside the open person's lines changed them, so they are read again. */
-  const [recordRead, setRecordRead] = React.useState(0)
-
-  const { people: rows, needs, tabCounts } = data.page
-  const filterKey = `${q}|${search.role ?? ""}|${search.place ?? ""}|${search.gap ?? ""}|${search.claimed ?? ""}`
-  const listKey = `${filterKey}|${tab}|${sort}|${direction}|${viewDays}|${data.page.page}|${data.page.pageSize}`
-  useClearSelectionOnListChange(selection.setSelected, listKey)
-
-  const notes = useKeptNotes()
-  const ids = listing ? rows.map((person) => person.id) : needs.map((need) => need.id)
+  const { people, tabCounts } = data.page
   const openId = search.open
-  useOpenFirstRow(ids, openId, listKey)
-  const openNeed = needs.find((need) => need.id === openId)
-  const openName = rows.find((person) => person.id === openId)?.name ?? openNeed?.name
+  const filterKey = [tab, q, search.role, search.place, search.gap, search.claimed].join("|")
+  const work = useRecordWork({
+    describeError: getPersonErrorMessage,
+    refresh: () => {
+      personCache.forget()
+      return onChanged()
+    },
+  })
+  const list = useRecordsList({
+    noun: NOUN,
+    rows: people,
+    openId,
+    filterKey,
+    listKey: [filterKey, sort, direction, viewDays, data.page.page, data.page.pageSize].join("|"),
+    work,
+    describeError: getPersonErrorMessage,
+  })
+  const { ticked, these } = list
+  const newsletters = useNewsletterPicks("people")
   React.useEffect(() => () => personCache.forget(), [])
 
-  const refresh = async () => {
-    personCache.forget()
-    await onChanged()
-  }
-  const readOpenAgain = async () => {
-    await refresh()
-    setRecordRead((count) => count + 1)
-  }
+  const openName = people.find((person) => person.id === openId)?.name
 
-  const bulk = useBulkChange<PeopleBulkChange | BulkRecordChange>({
-    one: "person",
-    rows: rows.map((person) => ({ ...person, title: person.name })),
-    send: (list, change) => changeManyPeople(list, change as PeopleBulkChange),
-    describeError: getPersonErrorMessage,
-    onChanged: refresh,
-    setSelected: selection.setSelected,
-  })
-  const ticked = [...selection.selected]
-  const runBulk = async (next: PeopleBulkChange | BulkRecordChange) => {
-    const went = await bulk.run(ticked, next)
-    if (openId && ticked.includes(openId)) setRecordRead((count) => count + 1)
-    return went
-  }
-  const change = useBulkChangeAsk({
-    count: ticked.length,
-    one: "person",
-    many: "people",
-    busy: bulk.busy,
-    categories: null,
-    featuredOn: "the People page",
-    onRun: runBulk,
-  })
+  const actionsOf = usePersonActions({ work, list, newsletters })
 
-  const duplicate = (id: string) =>
-    void run(async () => {
-      const made = await copyPerson(id)
-      await refresh()
-      setListSearch({ tab: "draft", open: made.id, page: undefined })
-    })
-
-  const remove = (list: string[]) =>
-    void run(async () => {
-      const { done, kept } = await removePeople(list)
-      // The list is read again first: moving to another record at the same
-      // moment would call that reading off and leave the row there.
-      await refresh()
-      // The open person gone, the first row opens in their place.
-      if (openId && done.includes(openId)) setOpen(undefined)
-      selection.setSelected(new Set(kept))
-      if (done.length === 0) {
-        throw new Error("Nobody was deleted. They may already be gone, and the list has been read again.")
-      }
-      setAsk(null)
-    })
-
-  const answer = () => {
-    if (!ask) return
-    if (ask.kind === "delete") remove(ask.ids)
-    else {
-      void runBulk({ kind: "role", roleId: ask.roleId }).then((went) => {
-        if (went) setAsk(null)
-      })
-    }
-  }
-
-  const toggleMassSelect = (tickId?: string) => {
-    if (selecting) {
-      selection.clear()
-      setSelecting(false)
-      return
-    }
-    setSelecting(true)
-    if (tickId) selection.setSelected(new Set([tickId]))
+  const bulk = {
+    picks: [
+      {
+        key: "role",
+        label: "Set a role",
+        icon: ShapesIcon,
+        content: (menu) => (
+          <BulkPickRows
+            menu={menu}
+            none={NO_ROLES}
+            rows={data.roles.map((role) => ({ key: role.id, label: <ListingTypeChip type={role} />, value: role }))}
+            onPick={(role) =>
+              list.rowActions.start(
+                list.ask({
+                  tick: "role",
+                  label: "Set a role",
+                  icon: ShapesIcon,
+                  title: `Set ${these} to ${role.name}?`,
+                  description: `${role.name} becomes the main role of each. The roles they have now stay, after it. Visitors see it at once.`,
+                  confirmLabel: `Set ${these}`,
+                  job: () => list.changeMany(ticked, () => changeManyPeople(ticked, { kind: "role", roleId: role.id })),
+                })
+              )
+            }
+          />
+        ),
+      },
+      newsletters.pick(ticked),
+    ] satisfies BulkPick[],
+    actions: [
+      ...publishBulk(
+        list,
+        (status) => changeManyPeople(ticked, { kind: "status", status }),
+        "Visitors can see each of them at once. One with no name or no role stays a draft, and is named."
+      ),
+      ...featureBulk(list, "the People page", (featured) => changeManyPeople(ticked, { kind: "featured", featured })),
+      deleteBulk(list, "They go for good, and their pages stop existing. The places they are linked to stay.", () => removePeople(ticked)),
+    ],
   }
 
   const filterCount = [search.role, search.place, search.gap, search.claimed, search.days].filter(Boolean).length
-  const narrowed = Boolean(q.trim() || (listing && filterCount))
-  const clearAll = () => setListSearch({ q: undefined, ...NO_FILTERS })
-  const rightClicked = rightClick ? rows.find((person) => person.id === rightClick.id) : undefined
+  const narrowed = Boolean(q.trim() || filterCount)
   const anybody = tabCounts.published + tabCounts.draft + tabCounts.left > 0
-  const open = (id: string) => {
-    setPressedId(id)
-    setOpen(id)
+  const empty = narrowed ? (
+    <NoMatches words={q} noun="people" onClear={() => setListSearch({ q: undefined, ...NO_FILTERS })} />
+  ) : anybody ? (
+    EMPTY_TAB[tab]
+  ) : (
+    "Nobody here yet. Add the first one with New person."
+  )
+  const frameProps = {
+    list,
+    tabs: <ListTabs value={tab} counts={tabCounts} />,
+    search: { value: q, label: "Search people by name, other names included" },
+    primary: <NewPersonDropdown />,
+    empty,
+    pager: data.page,
+    prefetch: (id: string) => personCache.prefetch(id),
   }
-  const askToDelete = (list: string[], name: string | null) => setAsk({ kind: "delete", ids: list, name })
-  const step = (then: () => void) => (menu: { close: () => void }) => () => {
-    menu.close()
-    then()
-  }
-  const empty =
-    ids.length > 0 ? null : narrowed ? (
-      <NoMatches words={q} noun="people" onClear={clearAll} />
-    ) : anybody || !listing ? (
-      EMPTY_TAB[tab]
-    ) : (
-      "Nobody here yet. Add the first one with New person."
-    )
 
   const middle = (
-    <div
-      className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card"
-      {...prefetchHandlers((id) => personCache.prefetch(id))}
-    >
-      <CrmListHeader
-        tabs={<PeopleTabs value={tab} counts={tabCounts} />}
-        end={<PanelReopenButton side="right" label="Show the person" />}
-        selected={
-          massSelect && ticked.length ? (
-            <SelectedMenu
-              count={ticked.length}
-              busy={busy || bulk.busy}
-              onClear={selection.clear}
-              pages={{
-                newsletters: newsletters.page(ticked),
-                role: {
-                  title: "Set a role",
-                  content: (menu) => (
-                    <RoleRows
-                      roles={data.roles}
-                      onPick={(role) => {
-                        menu.close()
-                        setAsk({ kind: "role", roleId: role.id, name: role.name })
-                      }}
-                    />
-                  ),
-                },
-              }}
-              main={(menu) => (
-                <>
-                  <SelectedMenuRow page="role" onClick={() => menu.step("role")}>
-                    <ShapesIcon className="size-4" />
-                    Set a role
-                  </SelectedMenuRow>
-                  <SelectedMenuRow onClick={step(() => change.ask.status("published"))(menu)}>Publish</SelectedMenuRow>
-                  <SelectedMenuRow onClick={step(() => change.ask.status("draft"))(menu)}>Unpublish</SelectedMenuRow>
-                  <SelectedMenuRow onClick={step(() => change.ask.featured(true))(menu)}>Feature</SelectedMenuRow>
-                  <SelectedMenuRow onClick={step(() => change.ask.featured(false))(menu)}>Stop featuring</SelectedMenuRow>
-                  <NewsletterMenuRow menu={menu} />
-                  <SelectedMenuSeparator />
-                  <SelectedMenuRow className="text-destructive" onClick={step(() => askToDelete(ticked, null))(menu)}>
-                    <Trash2Icon className="size-4" />
-                    Delete
-                  </SelectedMenuRow>
-                </>
-              )}
-            />
-          ) : null
-        }
-        menuLabel="More for people"
-        search={{
-          name: "people-search",
-          label: "Search people by name, other names included",
-          placeholder: "Search people",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined, page: undefined }),
-        }}
-        massSelect={listing ? { on: massSelect, onToggle: () => toggleMassSelect() } : null}
-        filter={
-          listing ? (
-            <PeopleFilter search={search} roles={data.roles} count={filterCount} onPick={(patch) => setListSearch({ ...patch, page: undefined })} />
-          ) : undefined
-        }
-        primary={<NewPersonDropdown />}
-      />
-      {listing ? (
-        <CrmTable<PeopleSortColumn>
-          columns={[
-            { key: "name", label: "Name", column: "main", className: "min-w-40" },
-            { key: "role", label: "Roles", column: "meta", className: "hidden md:hidden @md:table-cell" },
-            { key: "place", label: "Places", column: "meta", className: "hidden md:hidden @xl:table-cell" },
-            {
-              key: "views",
-              label: viewDays === "all" ? "Views" : viewDays === 365 ? "Views this year" : `${viewDays}-day views`,
-              column: "meta",
-              className: "hidden md:hidden @3xl:table-cell",
-            },
-            { key: "changed", label: "Changed", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-          ]}
-          sort={sort}
-          direction={direction}
-          onSort={toggleSort}
-          select={
-            massSelect
-              ? {
-                  noun: "people",
-                  disabled: ids.length === 0,
-                  checked: selection.selectAllState(ids),
-                  onToggle: () => selection.toggleVisible(ids),
-                }
-              : null
-          }
-          empty={empty}
-        >
-          {rows.map((person) => (
-            <CrmTableRow
-              key={person.id}
-              open={person.id === openId}
-              label={person.name}
-              tick={{ shown: massSelect, ticked: selection.selected.has(person.id), onToggle: () => selection.toggle(person.id) }}
-              onOpen={() => open(person.id)}
-              buttons={[
-                { label: `Duplicate ${person.name}`, icon: <CopyIcon className="size-4" />, onPress: () => duplicate(person.id) },
-              ]}
-              onDelete={() => askToDelete([person.id], person.name)}
-              onRightClick={(x, y) => setRightClick({ id: person.id, x, y })}
+    <RecordsList<PersonListRow, PeopleSortColumn>
+      {...frameProps}
+      name="people"
+      rows={people}
+      sort={sort}
+      direction={direction}
+      onSort={toggleSort}
+      filter={
+        <PeopleFilter search={search} roles={data.roles} count={filterCount} onPick={(patch) => setListSearch({ ...patch, page: undefined })} />
+      }
+      main={{
+        key: "name",
+        label: "Person",
+        cell: (person) => ({
+          lead: <PersonPhoto person={person} color={person.roles[0]?.color} sizes="28px" className="size-7 rounded-full text-xs" />,
+          name: person.name,
+          narrow: person.roles.map((role) => role.name).join(", ") || "No role",
+          line: person.leftReason ? LEFT_REASON_LABELS[person.leftReason] : undefined,
+        }),
+      }}
+      columns={[
+        {
+          key: "role",
+          label: "Roles",
+          className: "hidden md:hidden @md:table-cell",
+          cell: (person) => (
+            <ChoiceCell
+              label={`Main role of ${person.name}`}
+              value={person.roles[0]?.id ?? ""}
+              options={data.roles.map((role) => ({ value: role.id, label: role.name }))}
+              empty={NO_ROLES}
+              onPick={(roleId) => work.saves(person.id, () => changeOne(changeManyPeople([person.id], { kind: "role", roleId })))}
             >
-              <PersonCell person={person} />
-              <TableCell column="meta" className="hidden md:hidden @md:table-cell">
-                <RoleChips roles={person.roles} />
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden max-w-44 truncate md:hidden @xl:table-cell">
-                {placesText(person) || "-"}
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @3xl:table-cell">
-                {person.views.toLocaleString()}
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
-                {formatDate(person.updatedAt)}
-              </TableCell>
-            </CrmTableRow>
-          ))}
-        </CrmTable>
-      ) : (
-        <NeedsTable needs={needs} openId={openId} empty={empty} onOpen={open} />
-      )}
-      <ListPager page={data.page.page} pageSize={data.page.pageSize} total={data.page.total} />
-      {rightClick && rightClicked ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={[
-            { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => duplicate(rightClicked.id) },
-            ...newsletters.items(rightClicked.id),
-            {
-              label: "Delete",
-              icon: <Trash2Icon className="size-4" />,
-              destructive: true,
-              onSelect: () => askToDelete([rightClicked.id], rightClicked.name),
-            },
-          ]}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
-    </div>
+              {(roleId) => <RoleChips main={data.roles.find((role) => role.id === roleId)} more={person.roles.filter((role) => role.id !== roleId)} />}
+            </ChoiceCell>
+          ),
+        },
+        {
+          key: "place",
+          label: "Places",
+          className: "hidden md:hidden @xl:table-cell",
+          cellClassName: "max-w-44 truncate",
+          cell: (person) => (person.place ? `${person.place}${person.morePlaces ? ` +${person.morePlaces}` : ""}` : <NoneCell />),
+        },
+        {
+          key: "views",
+          label: viewsHeading(viewDays),
+          className: "hidden md:hidden @3xl:table-cell",
+          cellClassName: "tabular-nums",
+          cell: (person) => person.views.toLocaleString(),
+        },
+        { key: "changed", label: "Updated", className: "hidden md:hidden @4xl:table-cell", cell: (person) => formatDate(person.updatedAt) },
+      ]}
+      actions={actionsOf}
+      bulk={bulk}
+    />
   )
 
-  const words = lastAsk ? askWords(lastAsk, ticked.length) : null
   return frame({
-    ids,
-    showMiddleFor: listKey,
-    showRightFor: pressedId && pressedId === openId ? pressedId : undefined,
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
     middle,
     right: {
       label: "Person",
       showLabel: "Show the person",
-      content: openNeed && openNeed.kind !== "takeDown" ? (
-        <NeedRecord
-          key={openNeed.id}
-          kind={openNeed.kind}
-          id={openNeed.id}
-          name={openNeed.name}
-          {...notes.noteFor(openNeed.id)}
-          onDecided={(draftId) => {
-            notes.drop([openNeed.id])
-            void refresh().then(() => (draftId ? setListSearch({ tab: "draft", open: draftId, q: undefined, page: undefined }) : setOpen(undefined)))
-          }}
-        />
-      ) : openId ? (
+      content: openId ? (
         <PersonRecord
           key={openId}
           personId={openId}
-          version={recordRead}
           name={openName ?? "Person"}
           read={personCache.get.bind(personCache)}
           roles={data.roles}
-          actions={{
-            busy,
-            duplicate: () => duplicate(openId),
-            remove: () => askToDelete([openId], openName ?? null),
-          }}
+          work={work}
+          actionsOf={actionsOf}
           onSaved={() => {
             personCache.forget(openId)
             void onChanged()
           }}
-          onReadAgain={readOpenAgain}
-          onAnswered={async () => {
-            await readOpenAgain()
-            if (!listing) setOpen(undefined)
-          }}
+          onGone={list.skip}
         />
       ) : (
         <EmptyRecord
           title="Person"
           icon={<UsersIcon aria-hidden />}
           line={
-            ids.length
+            list.ids.length
               ? "Click a person to see them here."
               : narrowed
                 ? NO_MATCH_LINE
-                : listing
-                  ? "Add somebody with New person to see them here."
-                  : "What waits for your answer shows here."
+                : "Add somebody with New person to see them here."
           }
           hideLabel="Hide the person"
         />
       ),
     },
-    windows: (
-      <>
-        {change.windows}
-        <ConfirmDialog
-          open={ask !== null}
-          onOpenChange={(next) => {
-            if (!next) setAsk(null)
-          }}
-          title={words?.title ?? ""}
-          description={words?.description ?? null}
-          confirmLabel={words?.label ?? ""}
-          destructive={lastAsk?.kind === "delete"}
-          loading={busy || bulk.busy}
-          onConfirm={answer}
-        />
-      </>
-    ),
   })
 }
 
-const EMPTY_TAB: Record<PeopleTab, string> = {
+const NO_ROLES = "Make a role first, under Roles on the left."
+
+const EMPTY_TAB: Record<PeopleListTab, string> = {
   published: "Nobody is on the site yet.",
-  needs: "Nothing needs you.",
-  waiting: "Nothing is waiting.",
   draft: "No drafts.",
   left: "Nobody is off the lists.",
 }
 
-function placesText(person: Pick<PersonListRow, "place" | "morePlaces">): string {
-  return person.morePlaces ? `${person.place} +${person.morePlaces}` : person.place
-}
-
-/** The photo and the name, and under it what the columns beside it have no room for. */
-function PersonCell({ person }: { person: PersonListRow }) {
-  const roles = person.roles.map((role) => role.name).join(", ")
-  const places = placesText(person)
-  const reason = person.leftReason ? LEFT_REASON_LABELS[person.leftReason] : null
-  return (
-    <TableCell column="main" className="min-w-40">
-      <span className="flex min-w-0 items-center gap-2">
-        <OpenBar />
-        <PersonPhoto person={person} color={person.roles[0]?.color} sizes="28px" className="size-7 rounded-full text-xs" />
-        <span className="grid min-w-0 leading-tight">
-          <span data-row-name="" className="line-clamp-1 min-w-0 font-medium break-all whitespace-normal">
-            {person.name}
-          </span>
-          <span className="line-clamp-1 min-w-0 text-xs break-all whitespace-normal text-muted-foreground empty:hidden">
-            {reason}
-            <span className="@md:hidden">{[reason ? "" : null, roles || "No role"].filter((part) => part !== null).join(" · ")}</span>
-            <span className="@xl:hidden">{places ? ` · ${places}` : null}</span>
-          </span>
-        </span>
-        <PrefetchMark id={person.id} />
-      </span>
-    </TableCell>
-  )
-}
-
 /** The main role and how many more there are, so the column keeps one line. */
-function RoleChips({ roles }: { roles: PersonListRow["roles"] }) {
-  const [main, ...more] = roles
-  if (!main) return <span className="text-amber-700 dark:text-amber-300">No role</span>
+function RoleChips({ main, more }: { main: PeopleRole | undefined; more: PersonListRow["roles"] }) {
+  if (!main) return <NoneCell />
   return (
     <span className="flex items-center gap-1.5">
       <ListingTypeChip small type={main} />
@@ -502,63 +261,6 @@ function RoleChips({ roles }: { roles: PersonListRow["roles"] }) {
         </span>
       ) : null}
     </span>
-  )
-}
-
-/** Needs you and Waiting: who, why, and how long. Their order is by urgency, so the headings don't sort. */
-function NeedsTable({
-  needs,
-  openId,
-  empty,
-  onOpen,
-}: {
-  needs: PersonNeed[]
-  openId: string | undefined
-  empty: React.ReactNode
-  onOpen: (id: string) => void
-}) {
-  return (
-    <CrmTable<"name">
-      columns={[
-        { key: "name", label: "Name", column: "main", className: "min-w-40", sortable: false },
-        { key: "waited", label: "Waiting", column: "meta", sortable: false },
-      ]}
-      sort="name"
-      direction="asc"
-      onSort={() => undefined}
-      select={null}
-      empty={empty}
-    >
-      {needs.map((need) => {
-        return (
-          <CrmTableRow key={`${need.kind}-${need.id}`} open={need.id === openId} label={need.name} onOpen={() => onOpen(need.id)}>
-            <TableCell column="main" className="min-w-40">
-              <span className="flex min-w-0 items-center gap-2">
-                <OpenBar />
-                <PersonPhoto
-                  person={need.face}
-                  color={need.face.color ?? undefined}
-                  sizes="28px"
-                  className="size-7 rounded-full text-xs"
-                />
-                <span className="grid min-w-0 leading-tight">
-                  <span data-row-name="" className="line-clamp-1 min-w-0 font-medium break-all whitespace-normal">
-                    {need.name}
-                  </span>
-                  <span className="line-clamp-2 min-w-0 text-xs wrap-anywhere whitespace-normal text-muted-foreground">{need.why}</span>
-                </span>
-              </span>
-            </TableCell>
-            <TableCell column="mutedMeta">
-              <span className="flex items-center gap-1.5 whitespace-nowrap">
-                {waitedTooLong(need.waitingSince) ? <span aria-hidden className="size-1.5 rounded-full bg-amber-500" /> : null}
-                {waitedText(need.waitingSince)}
-              </span>
-            </TableCell>
-          </CrmTableRow>
-        )
-      })}
-    </CrmTable>
   )
 }
 
@@ -578,21 +280,14 @@ function PeopleFilter({
   const [placeName, setPlaceName] = React.useState<{ id: string; name: string } | null>(null)
   return (
     <FilterPopover contentClassName="w-64" count={count} onClear={() => onPick(NO_FILTERS)} save={null}>
-      <FilterRow id="people-role" label="Role">
-        <Select value={search.role ?? "all"} onValueChange={(role) => onPick({ role: role === "all" ? undefined : role })}>
-          <SelectTrigger id="people-role" className="h-8 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Every role</SelectItem>
-            {roles.map((role) => (
-              <SelectItem key={role.id} value={role.id}>
-                {role.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FilterRow>
+      <FilterChoice
+        id="people-role"
+        label="Role"
+        value={search.role}
+        all="All roles"
+        options={roles.map((role) => ({ value: role.id, label: role.name }))}
+        onPick={(role) => onPick({ role })}
+      />
       <div className="grid gap-2">
         <span className="text-sm font-medium">Place</span>
         {search.place ? (
@@ -601,7 +296,7 @@ function PeopleFilter({
               {placeName?.id === search.place ? placeName.name : "One listing"}
             </span>
             <Button type="button" variant="ghost" size="sm" onClick={() => onPick({ place: undefined })}>
-              Any place
+              All places
             </Button>
           </div>
         ) : (
@@ -615,95 +310,26 @@ function PeopleFilter({
           />
         )}
       </div>
-      <FilterRow id="people-gap" label="Needs work">
-        <Select value={search.gap ?? "all"} onValueChange={(gap) => onPick({ gap: gap === "all" ? undefined : (gap as PeopleGapFilter) })}>
-          <SelectTrigger id="people-gap" className="h-8 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Everybody</SelectItem>
-            <SelectItem value="any">Anything missing</SelectItem>
-            {PERSON_GAPS.map((gap) => (
-              <SelectItem key={gap} value={gap}>
-                {PERSON_GAP_LABELS[gap]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FilterRow>
-      <FilterRow id="people-claimed" label="Looked after by">
-        <Select
-          value={search.claimed ?? "all"}
-          onValueChange={(claimed) => onPick({ claimed: claimed === "yes" || claimed === "no" ? claimed : undefined })}
-        >
-          <SelectTrigger id="people-claimed" className="h-8 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Anybody</SelectItem>
-            <SelectItem value="yes">Themselves</SelectItem>
-            <SelectItem value="no">Nobody yet</SelectItem>
-          </SelectContent>
-        </Select>
-      </FilterRow>
-      <FilterRow id="people-views" label="Views counted over">
-        <Select
-          value={String(search.days ?? "all")}
-          onValueChange={(value) => {
-            const days = readListingViewRange(value)
-            onPick({ days: days === "all" ? undefined : days })
-          }}
-        >
-          <SelectTrigger id="people-views" className="h-8 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {LISTING_VIEW_RANGES.map((days) => (
-              <SelectItem key={days} value={String(days)}>
-                {LISTING_VIEW_RANGE_LABELS[days]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FilterRow>
+      <FilterChoice
+        id="people-gap"
+        label="Needs work"
+        value={search.gap}
+        all="All people"
+        options={[{ value: "any", label: "Anything missing" }, ...PERSON_GAPS.map((gap) => ({ value: gap, label: PERSON_GAP_LABELS[gap] }))]}
+        onPick={(gap) => onPick({ gap: gap as PeopleGapFilter | undefined })}
+      />
+      <FilterChoice
+        id="people-claimed"
+        label="Looked after by"
+        value={search.claimed}
+        all="All people"
+        options={[
+          { value: "yes", label: "Themselves" },
+          { value: "no", label: "Nobody yet" },
+        ]}
+        onPick={(claimed) => onPick({ claimed: claimed as PeopleSearch["claimed"] })}
+      />
+      <ViewsFilter id="people-views" days={search.days} onPick={(days) => onPick({ days })} />
     </FilterPopover>
   )
-}
-
-function RoleRows({ roles, onPick }: { roles: PeopleRole[]; onPick: (role: PeopleRole) => void }) {
-  if (!roles.length) {
-    return <p className="px-1.5 py-1 text-sm text-muted-foreground">Make a role first, in the ⋮ beside People on the left.</p>
-  }
-  return (
-    <ScrollArea viewportClassName="max-h-64">
-      {roles.map((role) => (
-        <SelectedMenuRow key={role.id} onClick={() => onPick(role)}>
-          <ListingTypeChip type={role} />
-        </SelectedMenuRow>
-      ))}
-    </ScrollArea>
-  )
-}
-
-function askWords(ask: Ask, ticked: number): { title: string; description: string; label: string } {
-  if (ask.kind === "role") {
-    const these = `${ticked} ${plural(ticked, "person", "people")}`
-    return {
-      title: `Set ${these} to ${ask.name}?`,
-      description: `${ask.name} becomes the main role of each. The roles they have now stay, after it. Visitors see it at once.`,
-      label: `Set ${these} to ${ask.name}`,
-    }
-  }
-  if (ask.ids.length > 1) {
-    return {
-      title: `Delete ${ask.ids.length} people?`,
-      description: `${ask.ids.length} people go for good, and their pages stop existing. The places they are linked to stay.`,
-      label: `Delete ${ask.ids.length} people`,
-    }
-  }
-  return {
-    title: "Delete this person?",
-    description: `${ask.name ?? "The person"} goes for good, and their page stops existing. The places they are linked to stay.`,
-    label: "Delete person",
-  }
 }

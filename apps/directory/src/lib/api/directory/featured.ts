@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { spotQueryOf, type SpotsInput, spotsInput } from "@/lib/api/directory/featured-spots-input"
 import { describeAuthError } from "@/lib/api/error-message"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import {
@@ -52,30 +53,13 @@ const id = z.string().uuid()
 
 const loadFeaturedAdminFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(
-    z.object({
-      search: z.string().max(120).optional(),
-      page: z.number().int().min(1).max(10_000).optional(),
-      limit: z.number().int().min(1).max(200).optional(),
-    })
-  )
+  .inputValidator(spotsInput)
   .handler(async ({ data, context }) => {
-    const pageSize = data.limit ?? 50
-    const page = data.page ?? 1
-    const overview = await featuredAdminOverview(
-      await workspaceIdForRequest(context.user.id),
-      {
-        search: data.search,
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      }
-    )
-    return { ...overview, page, pageSize }
+    const { query, page, pageSize } = spotQueryOf(data)
+    return { ...(await featuredAdminOverview(await workspaceIdForRequest(context.user.id), query)), page, pageSize }
   })
 
-export function loadFeaturedAdmin(
-  input: { search?: string; page?: number; limit?: number } = {}
-) {
+export function loadFeaturedAdmin(input: SpotsInput) {
   return loadFeaturedAdminFn({ data: input })
 }
 

@@ -140,7 +140,10 @@ describe("the list", () => {
     expect(await names({ kindId: world.shop })).toEqual(["A Tower"])
     expect(await names({ search: "cafe, tor" })).toEqual(["Overdue Cafe"])
     expect(await find(gone.id)).toMatchObject({ status: "closed", date: { start: "2026-12-29" } })
-    expect(await trackerStateCounts(world.alpha, world.database)).toEqual({ draft: 0, published: 5 })
+    expect(await trackerStateCounts(world.alpha, {}, world.database)).toEqual({ draft: 0, published: 5 })
+    // The counts on the tabs follow the search and Filter.
+    expect(await trackerStateCounts(world.alpha, { search: "soon" }, world.database, AT)).toEqual({ draft: 0, published: 3 })
+    expect(await trackerStateCounts(world.alpha, { status: "closed" }, world.database, AT)).toEqual({ draft: 0, published: 1 })
   })
 
   it("says what a published place still needs, the same in the list and in the record", async () => {

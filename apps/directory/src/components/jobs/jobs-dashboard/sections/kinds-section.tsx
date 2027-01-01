@@ -1,36 +1,45 @@
 import { BriefcaseBusinessIcon } from "lucide-react"
 
-import { ColorNamesSection, type ColorNames } from "@/components/directory/listings-dashboard/color-names-section"
+import { oneByOne } from "@/components/directory/record-bulk"
+import type { SiteTypes } from "@/components/directory/types/site-types"
+import { SiteTypesSection } from "@/components/directory/types/site-types-section"
 import type { JobsSectionProps } from "@/components/jobs/jobs-dashboard/load-section"
+import { getTypeErrorMessage } from "@/lib/api/directory/type-doors"
 import {
-  copyJobKind,
-  getJobKindErrorMessage,
+  type JobKind,
+  loadJobKinds,
   removeJobKind,
   saveJobKind,
+  saveJobKindOrder,
   saveNewJobKind,
-  type JobKind,
 } from "@/lib/api/jobs/kinds"
 import { JOB_KIND_NAME_MAX } from "@/lib/jobs/job-kinds"
 
-const KINDS: ColorNames<JobKind> = {
-  one: "kind",
-  many: "kinds",
+const TYPES: SiteTypes<JobKind> = {
+  key: "job-types",
+  title: "Job types",
+  noun: { one: "type", many: "types" },
   nameMax: JOB_KIND_NAME_MAX,
   example: "Server",
-  counted: { one: "job", many: "jobs", label: "Jobs", icon: BriefcaseBusinessIcon, of: (kind) => kind.jobCount },
+  counted: {
+    one: "job",
+    many: "jobs",
+    label: "Jobs",
+    icon: BriefcaseBusinessIcon,
+    of: (type) => type.jobCount,
+    link: (type) => ({ to: "/admin/jobs", search: { kind: type.id } }),
+  },
   api: {
+    load: loadJobKinds,
     create: saveNewJobKind,
     save: saveJobKind,
-    copy: copyJobKind,
-    remove: removeJobKind,
-    message: getJobKindErrorMessage,
+    order: saveJobKindOrder,
+    remove: (ids) => oneByOne(ids, removeJobKind),
+    message: getTypeErrorMessage,
   },
 }
 
-/**
- * The Kinds row: the kinds of job a site lists, such as Server and Cook
- * (Tyler, 21 Dec 2026: "Their own list"), the same list as Types on Listings.
- */
+/** Job types, such as Server and Cook (task jobs/01, Part 1). The code and the database call them kinds. */
 export function KindsSection(props: JobsSectionProps<JobKind[]>) {
-  return <ColorNamesSection names={KINDS} {...props} />
+  return <SiteTypesSection types={TYPES} {...props} />
 }

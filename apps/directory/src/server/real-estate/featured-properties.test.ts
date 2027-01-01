@@ -183,7 +183,7 @@ describe("the admin's switch", () => {
     // Another site's admin cannot switch it.
     await expect(setRealEstateFeatured(beta.id, id, true, database)).rejects.toThrow("up on the site")
     await setRealEstateFeatured(alpha.id, id, true, database)
-    expect((await realEstateCounts(alpha.id, database)).counts.featured).toBe(1)
+    expect((await realEstateCounts(alpha.id, database)).tabs.featured).toBe(1)
     expect((await featuredProperties(alpha.id, { spots: "running", limit: 50, offset: 0 }, database)).rows).toEqual([
       expect.objectContaining({ id, kind: "admin", title: "Brick house", running: true, plan: null, amount: null }),
     ])
@@ -192,7 +192,7 @@ describe("the admin's switch", () => {
     await markRealEstateEnded(alpha.id, id, { how: "done", showAsEnded: true, by: "admin" }, database)
     expect((await propertyRow(database, id))!.featured).toBe(false)
     expect((await featuredProperties(alpha.id, { spots: "all", limit: 50, offset: 0 }, database)).rows).toEqual([])
-    expect((await realEstateCounts(alpha.id, database)).counts.featured).toBe(0)
+    expect((await realEstateCounts(alpha.id, database)).tabs.featured).toBe(0)
   })
 
   it("is switched off from the Featured properties row", async () => {
@@ -315,7 +315,7 @@ describe("an agent paying", () => {
       }),
     ])
     expect((await propertyFeaturedState(alpha.id, id, database)).paid).toMatchObject({ plan: "Featured, 30 days", neighbourhood: null })
-    // The Listings dashboard's Placements row and the plans window count it too.
+    // The Listings dashboard's Featured listings and the plans window count it too.
     const overview = await featuredAdminOverview(alpha.id, {}, database)
     expect(overview.entitlements[0]).toMatchObject({ kind: "property", propertyId: id, title: "Agent's house" })
     expect(overview.spotsTaken[wholePage]).toBe(1)
@@ -420,7 +420,7 @@ describe("an agent paying", () => {
     expect(await page()).toEqual([["Agent's house", false]])
     // The dashboard says what the page does: the spot is not running, and why.
     expect((await featuredProperties(alpha.id, { spots: "running", limit: 50, offset: 0 }, database)).rows).toEqual([])
-    expect((await realEstateCounts(alpha.id, database)).counts.featured).toBe(0)
+    expect((await realEstateCounts(alpha.id, database)).tabs.featured).toBe(0)
     expect((await propertyFeaturedState(alpha.id, id, database)).paid).toBeNull()
     expect((await featuredProperties(alpha.id, { spots: "all", limit: 50, offset: 0 }, database)).rows).toEqual([
       expect.objectContaining({

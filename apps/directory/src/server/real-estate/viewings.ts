@@ -1,5 +1,6 @@
-import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm"
+import { and, count, eq, ilike, or, sql, type SQL } from "drizzle-orm"
 
+import { type VisitorSort } from "@/lib/directory/visitor-sort"
 import { toClock } from "@/lib/events/event-time"
 import { cleanApplicantLine } from "@/lib/jobs/application-fields"
 import { ENQUIRY_EMAIL_MAX, ENQUIRY_NAME_MAX, isOneEmail } from "@/lib/real-estate/enquiry-fields"
@@ -15,6 +16,7 @@ import {
 } from "@/lib/real-estate/real-estate-times"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { visitorOrder } from "@/server/directory/visitor-order"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { posterLinkFor } from "@/server/real-estate/enquiries"
@@ -231,16 +233,27 @@ async function readViewings(
   where: SQL | undefined,
   wallClock: string,
   database: CustomShellDb,
-  options: { latestFirst?: boolean; limit?: number; offset?: number } = {}
+  options: { latestFirst?: boolean; limit?: number; offset?: number } & VisitorSort = {}
 ): Promise<RealEstateViewing[]> {
-  const order = options.latestFirst ? desc : asc
+  const { sort = "when", direction = sort === "when" && !options.latestFirst ? "asc" : undefined } = options
   let query = database
     .select(viewingColumns)
     .from(realEstateViewingBookings)
     .innerJoin(realEstateViewingTimes, eq(realEstateViewingTimes.id, realEstateViewingBookings.timeId))
     .innerJoin(siteRealEstate, eq(siteRealEstate.id, realEstateViewingBookings.propertyId))
     .where(where)
-    .orderBy(order(realEstateViewingTimes.day), order(realEstateViewingTimes.starts), asc(realEstateViewingBookings.id))
+    .orderBy(
+      ...visitorOrder(
+        { sort, direction },
+        {
+          person: realEstateViewingBookings.name,
+          about: siteRealEstate.title,
+          when: sql`(${realEstateViewingTimes.day}, ${realEstateViewingTimes.starts})`,
+          booked: realEstateViewingBookings.createdAt,
+          id: realEstateViewingBookings.id,
+        }
+      )
+    )
     .$dynamic()
   if (options.limit !== undefined) query = query.limit(options.limit)
   if (options.offset) query = query.offset(options.offset)
@@ -258,7 +271,7 @@ async function readViewings(
  */
 export async function listViewings(
   workspaceId: string,
-  query: { passed?: boolean; propertyId?: string; search?: string; limit?: number; offset?: number },
+  query: { passed?: boolean; propertyId?: string; search?: string; limit?: number; offset?: number } & VisitorSort,
   database: CustomShellDb = db,
   at: Date = now()
 ): Promise<{ viewings: RealEstateViewing[]; total: number }> {
@@ -279,6 +292,8 @@ export async function listViewings(
   )
   const [viewings, [found]] = await Promise.all([
     readViewings(where, wallClock, database, {
+      sort: query.sort,
+      direction: query.direction,
       latestFirst: query.passed,
       limit: query.limit ?? 50,
       offset: query.offset,

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { broadcastBlocksSchema, type BroadcastBlock } from "@/lib/broadcasts/blocks"
+import { NEWSLETTER_TEMPLATE_NAME_MAX } from "@/lib/newsletters/settings"
 import { adminGet, adminPost } from "@/server/guards"
 import { sanitizeBlocks } from "@/server/email/broadcasts"
 import { readNewsletterSettings } from "@/server/newsletters/settings"
@@ -23,7 +24,7 @@ import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 export type { NewsletterTemplateRow, TemplateView }
 
 const ID = z.object({ id: z.string().trim().min(1).max(36) })
-const NAME = z.string().trim().min(1).max(255)
+const NAME = z.string().trim().min(1).max(NEWSLETTER_TEMPLATE_NAME_MAX)
 
 const listFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -37,11 +38,11 @@ const loadFn = createServerFn({ method: "GET" })
 /** A new template starts with a Header, an Intro and a Footer. One made from an email keeps its layout. */
 const createFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ name: NAME, blocks: broadcastBlocksSchema.optional(), numbered: z.boolean().optional() }))
+  .inputValidator(z.object({ name: NAME, blocks: broadcastBlocksSchema.optional(), copy: z.boolean().optional() }))
   .handler(async ({ data, context }) =>
     createNewsletterTemplate(await workspaceIdForRequest(context.user.id), {
       name: data.name,
-      numbered: data.numbered,
+      copy: data.copy,
       blocks: data.blocks ? sanitizeBlocks(data.blocks) : startingBlocks(),
     })
   )
@@ -76,7 +77,7 @@ export function loadNewsletterTemplates() {
 export function loadNewsletterTemplate(id: string) {
   return loadFn({ data: { id } })
 }
-export function addNewsletterTemplate(input: { name: string; blocks?: BroadcastBlock[]; numbered?: boolean }) {
+export function addNewsletterTemplate(input: { name: string; blocks?: BroadcastBlock[]; copy?: boolean }) {
   return createFn({ data: input })
 }
 /** What a draft written today would hold, without the AI. */

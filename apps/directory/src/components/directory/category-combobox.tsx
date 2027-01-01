@@ -9,11 +9,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Input } from "@/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import type { Category } from "@/lib/api/directory/categories"
 import { cn } from "@/lib/utils"
 
 /**
- * The categories a listing, a post or an event is filed under.
+ * The categories a listing, a post, an event or a place is filed under, and the
+ * areas a person serves.
  *
  * It replaced a column of checkboxes on 25 Sep 2026. A site with sixty
  * neighbourhoods in it turned three record windows into a page of ticks that
@@ -34,19 +34,23 @@ export function CategoryCombobox({
   rows,
   checked,
   disabled,
+  noun = "category",
   onToggle,
   primary,
 }: {
   /** Keeps the field's `id` unique to its form. */
   idPrefix: string
   /** The tree in drawing order, from `categoryTreeOrder`. */
-  rows: { category: Category; depth: number }[]
+  rows: { category: { id: string; name: string; parentId: string | null }; depth: number }[]
   checked: ReadonlySet<string>
   disabled?: boolean
+  /** The areas somebody serves are picked the same way. */
+  noun?: "category" | "area"
   onToggle: (categoryId: string) => void
   /** The primary category, and choosing another. Null when the starred one is clicked again. */
   primary?: { id: string | null; onChange: (categoryId: string | null) => void }
 }) {
+  const many = noun === "area" ? "areas" : "categories"
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
 
@@ -77,8 +81,8 @@ export function CategoryCombobox({
   if (rows.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No categories exist yet. Create them on the Categories screen and they
-        appear here.
+        No categories yet. Make them in the Categories row of the Listings
+        dashboard.
       </p>
     )
   }
@@ -98,7 +102,7 @@ export function CategoryCombobox({
           type="button"
           id={`${idPrefix}-field`}
           disabled={disabled}
-          aria-label="Categories"
+          aria-label={noun === "area" ? "Areas" : "Categories"}
           className={cn(
             "flex min-h-8 w-full cursor-pointer items-center gap-1.5 rounded-lg border border-input bg-transparent px-2.5 py-1 text-left text-sm transition-colors outline-none",
             "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -108,7 +112,7 @@ export function CategoryCombobox({
         >
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
             {chosen.length === 0 ? (
-              <span className="text-muted-foreground">Choose categories</span>
+              <span className="text-muted-foreground">Choose {many}</span>
             ) : (
               chosen.map((option) => (
                 <span
@@ -149,13 +153,13 @@ export function CategoryCombobox({
       >
         <Input
           value={search}
-          placeholder="Search categories"
-          aria-label="Search categories"
+          placeholder={`Search ${many}`}
+          aria-label={`Search ${many}`}
           onChange={(event) => setSearch(event.target.value)}
         />
         {matches.length === 0 ? (
           <p className="px-2 py-1.5 text-sm text-muted-foreground">
-            No category matches that.
+            No {noun} matches that.
           </p>
         ) : (
           <ScrollArea viewportClassName="max-h-64">

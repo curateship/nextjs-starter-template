@@ -274,7 +274,8 @@ export function BlockCard({
       <BlockHeadingContext.Provider value={heading}>
         <FoldHeading
           band
-          icon={icon}
+          // No room for both in a panel at its narrowest, and the name says more.
+          icon={<span className="contents @max-[11rem]/left-panel:hidden">{icon}</span>}
           title={title}
           count={count || undefined}
           open={open}
@@ -309,7 +310,8 @@ export function BlockCard({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`More for ${title}`}
-                  className="text-muted-foreground opacity-0 group-hover/fold:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+                  // It takes room only while it shows, so the title is read whole in a narrow panel.
+                  className="hidden text-muted-foreground group-hover/fold:flex group-has-[:focus-visible]/fold:flex data-[state=open]:flex [@media(hover:none)]:flex"
                 >
                   <EllipsisVerticalIcon className="size-4" />
                 </Button>

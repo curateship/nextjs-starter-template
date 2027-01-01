@@ -88,8 +88,8 @@ for the rest of it.
 
 ## The queue
 
-The Reports row of the Listings dashboard, at
-`/admin/listings?section=reports`.
+Reports, in the ⋮ after the Listings tabs, at
+`/admin/listings?section=reports`. What waits is in Listings' Needs you too.
 
 The screen opens on the reports still waiting, because the only question an
 admin has here is what is left to do. Choosing All in the status filter is what
@@ -111,7 +111,7 @@ Two answers close a report.
 - **Dismiss** means "there is nothing to correct".
 
 Neither touches the listing. The correction happens in the listing's own editor,
-which is what the Edit the listing button opens. A window that offered to apply
+which is what the Edit the listing button opens. A button that offered to apply
 a stranger's words to a public page would be the thing this whole feature exists
 to avoid.
 
@@ -121,12 +121,6 @@ support ticket.
 **Somebody asking for their own page to come down** is different. It is answered
 on Admin → People, first under Needs you, and its answer is emailed to them
 (`people-dashboard.md`).
-
-The count of what is still waiting sits in the queue's own toolbar, the same
-place the claims and submissions queues put theirs, and it drops the moment a
-report is closed without anybody reloading. It is not a badge in the sidebar:
-the sidebar is a shell file, its nav items carry no counts, and an app that
-edited one would have forked the shell.
 
 ## Two admins, one report
 

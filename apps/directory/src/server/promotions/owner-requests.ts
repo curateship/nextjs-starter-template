@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
 import { cleanListingHours, type ListingHours } from "@/lib/directory/listing-details"
 import { DEFAULT_SITE_TIME_ZONE, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import { dealStage } from "@/lib/promotions/deal-times"
+import type { RequestSort } from "@/lib/directory/request-sort"
 import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
 import {
@@ -13,6 +14,7 @@ import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
 import { featuredDealIds, fitDealSpotsToDeal } from "@/server/directory/featured"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
+import { requestOrder } from "@/server/directory/request-order"
 import { directoryClaims, directoryListings } from "@/server/directory/schema"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { siteTimeZone } from "@/server/directory/settings"
@@ -669,6 +671,8 @@ export type PromotionRequest = {
   /** The owner's listing, for the request's "Open the listing". */
   listingId: string
   listingTitle: string
+  /** The listing's photo, for the row of a deal with none. */
+  listingImage: string
   /** Empty once the owner's account is gone. */
   ownerName: string
   ownerEmail: string
@@ -737,9 +741,11 @@ export async function listPromotionRequests(
     /** None is every status: the dashboard row's All filter. */
     status?: RequestStatus
     search?: string
+    /** One of them alone. */
+    id?: string
     limit?: number
     offset?: number
-  },
+  } & RequestSort,
   database: CustomShellDb = db
 ): Promise<{ requests: PromotionRequest[]; total: number }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
@@ -749,6 +755,7 @@ export async function listPromotionRequests(
   const where = and(
     eq(promotionRequests.workspaceId, workspaceId),
     options.status ? eq(promotionRequests.status, options.status) : undefined,
+    options.id ? eq(promotionRequests.id, options.id) : undefined,
     pattern
       ? or(
           ilike(promotionRequests.title, pattern),
@@ -762,6 +769,7 @@ export async function listPromotionRequests(
       .select({
         row: promotionRequests,
         listingTitle: directoryListings.title,
+        listingImage: directoryListings.featuredImage,
         ownerName: customShellUsers.name,
         ownerEmail: customShellUsers.email,
       })
@@ -775,8 +783,7 @@ export async function listPromotionRequests(
         eq(customShellUsers.id, promotionRequests.ownerUserId)
       )
       .where(where)
-      // The id breaks ties so a page boundary never repeats or skips a row.
-      .orderBy(desc(promotionRequests.createdAt), asc(promotionRequests.id))
+      .orderBy(...requestOrder(options, { name: promotionRequests.title, at: promotionRequests.createdAt, id: promotionRequests.id }))
       .limit(limit)
       .offset(offset),
     database
@@ -810,7 +817,7 @@ export async function listPromotionRequests(
   const liveById = new Map(liveRows.map((deal) => [deal.id, deal]))
 
   return {
-    requests: rows.map(({ row, listingTitle, ownerName, ownerEmail }) => {
+    requests: rows.map(({ row, listingTitle, listingImage, ownerName, ownerEmail }) => {
       const live =
         row.kind === "change" && row.promotionId
           ? liveById.get(row.promotionId)
@@ -821,6 +828,7 @@ export async function listPromotionRequests(
         status: row.status as RequestStatus,
         listingId: row.listingId,
         listingTitle,
+        listingImage,
         ownerName: ownerName ?? "",
         ownerEmail: ownerEmail ?? "",
         content: contentOf(row),
@@ -833,23 +841,6 @@ export async function listPromotionRequests(
     }),
     total: countRow?.total ?? 0,
   }
-}
-
-/** How many are waiting, for the Pending tab and Admin → Promotions. */
-export async function pendingPromotionRequestCount(
-  workspaceId: string,
-  database: CustomShellDb = db
-): Promise<number> {
-  const [row] = await database
-    .select({ total: sql<number>`count(*)::int` })
-    .from(promotionRequests)
-    .where(
-      and(
-        eq(promotionRequests.workspaceId, workspaceId),
-        eq(promotionRequests.status, "pending")
-      )
-    )
-  return row?.total ?? 0
 }
 
 /**

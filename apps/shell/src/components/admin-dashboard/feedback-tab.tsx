@@ -28,7 +28,7 @@ import {
   type listFeedback,
   updateFeedback,
 } from "@/lib/api/feedback"
-import { FEEDBACK_STATUSES, feedbackStatusLabels, type FeedbackStatus } from "@/lib/feedback/feedback-status"
+import { FEEDBACK_STATUSES, feedbackStatusDot, feedbackStatusLabels } from "@/lib/feedback/feedback-status"
 import { feedbackTagLabels } from "@/lib/feedback/feedback-tags"
 import { FEEDBACK_TYPES, feedbackTypeLabels } from "@/lib/feedback/feedback-type"
 import { formatRelativeTime } from "@/lib/format/format-time"
@@ -46,14 +46,6 @@ export type FeedbackLoaded = Awaited<ReturnType<typeof listFeedback>>
 
 const TYPE_CHOICES = FEEDBACK_TYPES.map((type) => ({ value: type, label: feedbackTypeLabels[type] }))
 const STATUS_CHOICES = FEEDBACK_STATUSES.map((status) => ({ value: status, label: feedbackStatusLabels[status] }))
-
-/** A row's dot, in Project's palette: amber waiting, violet planned, blue under way, green done. */
-const STATUS_DOT: Record<FeedbackStatus, string> = {
-  open: "bg-amber-500",
-  planned: "bg-violet-500",
-  in_progress: "bg-blue-500",
-  done: "bg-green-600",
-}
 
 /**
  * The Admin dashboard's Feedback tab (Tyler, 8 Nov 2026,
@@ -307,6 +299,9 @@ export function FeedbackTab({
     middle: (
       <div className="@container flex min-h-0 flex-1 flex-col">
         <CrmTable<FeedbackSortColumn>
+          name="feedback"
+          listKey={listKey}
+          onSortReset={() => setListSearch({ sort: undefined, direction: undefined })}
           columns={columns}
           sort={sort}
           direction={direction}
@@ -346,7 +341,7 @@ export function FeedbackTab({
               label={quoteOneLine(item.message)}
               tick={
                 massSelect
-                  ? { shown: true, ticked: selection.selected.has(item.id), onToggle: () => selection.toggle(item.id) }
+                  ? { shown: true, ticked: selection.selected.has(item.id), onToggle: (shift: boolean) => selection.toggle(item.id, shift ? shownIds : undefined) }
                   : null
               }
               onOpen={() => setOpen(item.id)}
@@ -359,7 +354,7 @@ export function FeedbackTab({
               <TableCell column="main" className="w-full max-w-0 min-w-40">
                 <span className="flex min-w-0 items-center gap-2">
                   <OpenBar />
-                  <Dot className={STATUS_DOT[item.status]} label={feedbackStatusLabels[item.status]} />
+                  <Dot className={feedbackStatusDot[item.status]} label={feedbackStatusLabels[item.status]} />
                   <span data-row-name="" className="truncate font-medium">
                     {item.message.replace(/\s+/g, " ").trim()}
                   </span>

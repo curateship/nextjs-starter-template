@@ -12,6 +12,7 @@ import {
   findPerson,
   gapsOf,
   listPeople,
+  peopleStatusCounts,
   publishPerson,
   putPersonBack,
   takePersonOffLists,
@@ -226,6 +227,16 @@ describe("the list", () => {
     expect(gapsOf((await findPerson(world.alpha, whole.id, world.database))!)).toEqual([])
     expect((await listPeople(world.alpha, { tab: "draft", gap: "any" }, world.database)).total).toBe(0)
     expect(draft.id).toBeTruthy()
+  })
+
+  it("counts every tab by what the search and Filter leave", async () => {
+    await addPerson(world, "Anna Lee")
+    await addPerson(world, "Anna Kim", { status: "draft" })
+    await addPerson(world, "Marco Diaz")
+    await addPerson(world, "Anna Beta", { site: world.beta })
+    expect(await peopleStatusCounts(world.alpha, {}, world.database)).toEqual({ published: 2, draft: 1, left: 0 })
+    expect(await peopleStatusCounts(world.alpha, { search: "anna" }, world.database)).toEqual({ published: 1, draft: 1, left: 0 })
+    expect(await peopleStatusCounts(world.alpha, { search: "anna", gap: "any" }, world.database)).toEqual({ published: 1, draft: 0, left: 0 })
   })
 })
 

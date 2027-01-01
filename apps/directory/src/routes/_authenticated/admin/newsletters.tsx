@@ -3,11 +3,15 @@ import { createFileRoute, getRouteApi, redirect } from "@tanstack/react-router"
 import { loadNewsletterSection } from "@/components/newsletters/dashboard/load-section"
 import { NewslettersDashboard } from "@/components/newsletters/dashboard/newsletters-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { titleHere } from "@/lib/api/directory/page-title"
+import { dashboardTitle } from "@/lib/api/directory/page-title"
 import { getNewsletterErrorMessage } from "@/lib/api/newsletters/errors"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 import { NEWSLETTER_PLACE_KEY } from "@/lib/newsletters/dashboard-page"
-import { readNewsletterSearch, withoutUnknownNewsletterSection } from "@/lib/newsletters/dashboard-search"
+import {
+  newsletterListLabel,
+  readNewsletterSearch,
+  withoutUnknownNewsletterSection,
+} from "@/lib/newsletters/dashboard-search"
 
 /**
  * The Newsletters dashboard (task newsletters/01, Part 4). `?open=<id>` opens one
@@ -30,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/admin/newsletters")({
     return rest
   },
   loader: ({ deps }) => loadNewsletterSection(deps),
-  head: async ({ matches }) => ({ meta: [await titleHere("Newsletters", matches)] }),
+  head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Newsletters", newsletterListLabel(match.search), matches)] }),
   component: AdminNewslettersRoute,
   errorComponent: routeErrorComponent(getNewsletterErrorMessage),
 })

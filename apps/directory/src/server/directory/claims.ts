@@ -10,6 +10,7 @@ import type {
   EditRequestStatus,
   ReviewStatus,
 } from "@/lib/directory/review-status"
+import type { RequestSort } from "@/lib/directory/request-sort"
 import { CLAIM_MESSAGE_MAX } from "@/lib/directory/field-lengths"
 import { cleanListingHours, type ListingHours } from "@/lib/directory/listing-details"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
@@ -33,6 +34,7 @@ import {
 } from "@/server/directory/schema"
 import { awardsForOwnedListings, type OwnedListingAwards } from "@/server/directory/awards"
 import { directorySiteUrl } from "@/server/directory/site-url"
+import { requestOrder } from "@/server/directory/request-order"
 import { isUniqueClash } from "@/server/directory/unique-clash"
 import { listingCategoryRank } from "@/server/directory/views"
 import type { ListingRank } from "@/lib/directory/listing-rank"
@@ -80,6 +82,8 @@ export type DirectoryClaim = {
 export type ClaimSummary = DirectoryClaim & {
   listingTitle: string
   listingSlug: string
+  /** The listing's photo, for the row. Empty for none. */
+  listingImage: string
   accountEmail: string
   accountName: string
 }
@@ -437,9 +441,11 @@ export async function listClaims(
     status?: ReviewStatus
     /** Matches the listing's title, the claimant's name or their email. */
     search?: string
+    /** One of them alone. */
+    id?: string
     limit?: number
     offset?: number
-  } = {},
+  } & RequestSort = {},
   database: CustomShellDb = db
 ): Promise<{ claims: ClaimSummary[]; total: number }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
@@ -456,6 +462,7 @@ export async function listClaims(
           "approved",
           "rejected",
         ]),
+    options.id ? eq(directoryClaims.id, options.id) : undefined,
   ]
   const search = options.search?.trim()
   if (search) {
@@ -475,6 +482,7 @@ export async function listClaims(
         claim: directoryClaims,
         listingTitle: directoryListings.title,
         listingSlug: directoryListings.slug,
+        listingImage: directoryListings.featuredImage,
         accountEmail: customShellUsers.email,
         accountName: customShellUsers.name,
       })
@@ -485,7 +493,7 @@ export async function listClaims(
       )
       .innerJoin(customShellUsers, eq(customShellUsers.id, directoryClaims.userId))
       .where(where)
-      .orderBy(desc(directoryClaims.createdAt), asc(directoryClaims.id))
+      .orderBy(...requestOrder(options, { name: directoryListings.title, at: directoryClaims.createdAt, id: directoryClaims.id }))
       .limit(limit)
       .offset(offset),
     // The same join as the page above it, because the search reaches the
@@ -506,27 +514,12 @@ export async function listClaims(
       ...toClaim(row.claim),
       listingTitle: row.listingTitle,
       listingSlug: row.listingSlug,
+      listingImage: row.listingImage,
       accountEmail: row.accountEmail,
       accountName: row.accountName,
     })),
     total: countRow?.total ?? 0,
   }
-}
-
-export async function pendingClaimCount(
-  workspaceId: string,
-  database: CustomShellDb = db
-): Promise<number> {
-  const [row] = await database
-    .select({ total: sql<number>`count(*)::int` })
-    .from(directoryClaims)
-    .where(
-      and(
-        eq(directoryClaims.workspaceId, workspaceId),
-        eq(directoryClaims.status, "pending_review")
-      )
-    )
-  return row?.total ?? 0
 }
 
 /**
@@ -996,6 +989,7 @@ export type EditRequestSummary = {
   listingId: string
   listingTitle: string
   listingSlug: string
+  listingImage: string
   ownerName: string
   ownerEmail: string
   changes: OwnerChanges
@@ -1007,18 +1001,37 @@ export type EditRequestSummary = {
 
 export async function listEditRequests(
   workspaceId: string,
-  options: { status?: EditRequestStatus; limit?: number } = {},
+  options: {
+    status?: EditRequestStatus
+    /** Matches the listing's title, the owner's name or their email. */
+    search?: string
+    /** One of them alone. */
+    id?: string
+    limit?: number
+    offset?: number
+  } & RequestSort = {},
   database: CustomShellDb = db
-): Promise<EditRequestSummary[]> {
+): Promise<{ requests: EditRequestSummary[]; total: number }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
+  const pattern = options.search?.trim() ? `%${options.search.trim()}%` : null
+  const where = and(
+    eq(directoryOwnerEditRequests.workspaceId, workspaceId),
+    options.status ? eq(directoryOwnerEditRequests.status, options.status) : undefined,
+    options.id ? eq(directoryOwnerEditRequests.id, options.id) : undefined,
+    pattern
+      ? or(ilike(directoryListings.title, pattern), ilike(customShellUsers.name, pattern), ilike(customShellUsers.email, pattern))
+      : undefined
+  )
 
   const rows = await database
     .select({
       request: directoryOwnerEditRequests,
       listingTitle: directoryListings.title,
       listingSlug: directoryListings.slug,
+      listingImage: directoryListings.featuredImage,
       ownerName: customShellUsers.name,
       ownerEmail: customShellUsers.email,
+      total: sql<number>`count(*) over ()::int`,
     })
     .from(directoryOwnerEditRequests)
     .innerJoin(
@@ -1030,25 +1043,23 @@ export async function listEditRequests(
       eq(directoryClaims.id, directoryOwnerEditRequests.claimId)
     )
     .innerJoin(customShellUsers, eq(customShellUsers.id, directoryClaims.userId))
-    .where(
-      and(
-        eq(directoryOwnerEditRequests.workspaceId, workspaceId),
-        options.status
-          ? eq(directoryOwnerEditRequests.status, options.status)
-          : undefined
-      )
-    )
+    .where(where)
     .orderBy(
-      desc(directoryOwnerEditRequests.createdAt),
-      asc(directoryOwnerEditRequests.id)
+      ...requestOrder(options, {
+        name: directoryListings.title,
+        at: directoryOwnerEditRequests.createdAt,
+        id: directoryOwnerEditRequests.id,
+      })
     )
     .limit(limit)
+    .offset(Math.max(options.offset ?? 0, 0))
 
-  return rows.map((row) => ({
+  const requests = rows.map((row) => ({
     id: row.request.id,
     listingId: row.request.listingId,
     listingTitle: row.listingTitle,
     listingSlug: row.listingSlug,
+    listingImage: row.listingImage,
     ownerName: row.ownerName,
     ownerEmail: row.ownerEmail,
     changes: (row.request.changes ?? {}) as OwnerChanges,
@@ -1057,22 +1068,7 @@ export async function listEditRequests(
     createdAt: row.request.createdAt,
     reviewedAt: row.request.reviewedAt,
   }))
-}
-
-export async function pendingEditRequestCount(
-  workspaceId: string,
-  database: CustomShellDb = db
-): Promise<number> {
-  const [row] = await database
-    .select({ total: sql<number>`count(*)::int` })
-    .from(directoryOwnerEditRequests)
-    .where(
-      and(
-        eq(directoryOwnerEditRequests.workspaceId, workspaceId),
-        eq(directoryOwnerEditRequests.status, "pending")
-      )
-    )
-  return row?.total ?? 0
+  return { requests, total: rows[0]?.total ?? 0 }
 }
 
 /**

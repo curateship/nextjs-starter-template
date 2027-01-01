@@ -20,7 +20,7 @@ export function alertSearchOf(search: RealEstatePageSearch): RealEstateAlertSear
 }
 
 /** What an alert keeps, in words, for the button's hint. */
-export const ALERT_KEEPS = "this tab, kind, neighbourhood, price and bedrooms"
+export const ALERT_KEEPS = "this tab, type, neighbourhood, price and bedrooms"
 
 /** The filters in view that an alert leaves behind, by the names the page gives them. */
 export function leftOutOfAlert(search: RealEstatePageSearch): string[] {

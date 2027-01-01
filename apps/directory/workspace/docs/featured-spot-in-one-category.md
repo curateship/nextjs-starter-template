@@ -10,8 +10,8 @@ already did. This file covers only what a category adds.
 
 ## What an admin sets
 
-The featured plans are in General of the ⋮ on the Listings dashboard's left
-page. A plan opens in a window, which holds both fields below.
+The featured plans are under Plans in the ⋮ of the Listings dashboard's left panel. A
+plan opens in the same dropdown, which holds both fields below.
 
 - **Top of.** The whole directory, or one category.
   Blank is the whole directory, which is what every plan sold before, so a

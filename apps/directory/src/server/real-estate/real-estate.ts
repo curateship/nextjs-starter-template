@@ -1,14 +1,17 @@
-import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm"
 import { alias, type PgUpdateSetSource } from "drizzle-orm/pg-core"
 
 import { countBulkChange, noBulkChange, type BulkChange } from "@/lib/bulk-change"
+import { copyName } from "@/lib/directory/copy-name"
 import { cleanCustomValues, type CustomValues } from "@/lib/directory/custom-fields"
 import {
   cleanListingGallery,
   MAX_REAL_ESTATE_FLOOR_PLANS,
   MAX_REAL_ESTATE_GALLERY_IMAGES,
 } from "@/lib/directory/listing-details"
+import type { ListingViewRange } from "@/lib/directory/listing-sort"
 import { readListingTypeColor } from "@/lib/directory/listing-types"
+import type { PropertyReportReason } from "@/lib/directory/report-reasons"
 import type { RealEstateKindChip } from "@/lib/real-estate/real-estate-kinds"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import {
@@ -45,8 +48,10 @@ import {
 } from "@/lib/real-estate/real-estate-sort"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { REAL_ESTATE_PATH_PREFIX } from "@/server/real-estate/views"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { locateAddress } from "@/server/directory/geocode"
+import { pageViewsOf } from "@/server/directory/page-views"
 import { forgetAddressesOf, releaseAddress, saveKeepingOldAddress } from "@/server/directory/old-addresses"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { noteRealEstatePrice } from "@/server/real-estate/price-changes"
@@ -62,14 +67,18 @@ import {
   spotBelongsTo,
   type RealEstateNeighbourhood,
 } from "@/server/real-estate/neighbourhoods"
+import { realEstateNeedingYou, urgentPropertyReports } from "@/server/real-estate/needs-you"
 import { closeOpenCheckouts, feeAtApproval, type PostingStripe } from "@/server/real-estate/posting-fee"
 import { deleteUploads, keepUploads } from "@/server/real-estate/uploads"
-import { isAProperty, listingOfRealEstate, realEstateListerName } from "@/server/real-estate/lister"
+import { isAProperty, listingOfRealEstate, narrowedRealEstate, type RealEstateNarrowing, realEstateListerName } from "@/server/real-estate/lister"
 import {
+  realEstateApplications,
+  realEstateEnquiries,
   realEstateKinds,
-  realEstateUnits,
-  siteRealEstate,
   type RealEstateRow,
+  realEstateUnits,
+  realEstateViewingBookings,
+  siteRealEstate,
 } from "@/server/real-estate/schema"
 import { customShellUsers } from "@/server/schema"
 
@@ -379,7 +388,7 @@ const TAB_DATE: Record<RealEstateTab, SQL> = {
   draft: sql`${siteRealEstate.updatedAt}`,
 }
 
-function sortBy(tab: RealEstateTab, column: RealEstateSortColumn): SQL {
+function sortBy(workspaceId: string, { tab, viewDays }: RealEstateQuery, column: RealEstateSortColumn, database: CustomShellDb): SQL {
   switch (column) {
     case "title":
       return sql`lower(${siteRealEstate.title})`
@@ -387,16 +396,17 @@ function sortBy(tab: RealEstateTab, column: RealEstateSortColumn): SQL {
       return sql`lower(${realEstateKinds.name})`
     case "price":
       return sql`${siteRealEstate.priceCents}`
+    case "views":
+      return pageViewsOf(REAL_ESTATE_PATH_PREFIX, workspaceId, siteRealEstate.slug, viewDays ?? "all", database)
     case "date":
       return TAB_DATE[tab]
   }
 }
 
-export type RealEstateQuery = {
+export type RealEstateQuery = RealEstateNarrowing & {
   tab: RealEstateTab
-  search?: string
-  kindId?: string
-  deal?: Deal
+  /** The days Views are counted over, when the list is sorted by them. */
+  viewDays?: ListingViewRange
   sort?: RealEstateSortColumn
   direction?: "asc" | "desc"
   limit?: number
@@ -409,24 +419,15 @@ export async function listRealEstate(
   query: RealEstateQuery,
   database: CustomShellDb = db
 ): Promise<{ properties: SiteRealEstate[]; total: number }> {
-  const pattern = query.search?.trim() ? `%${query.search.trim()}%` : null
-  const where = and(
-    eq(siteRealEstate.workspaceId, workspaceId),
-    onTab(query.tab),
-    query.kindId ? eq(siteRealEstate.kindId, query.kindId) : undefined,
-    query.deal ? eq(siteRealEstate.deal, query.deal) : undefined,
-    pattern
-      ? or(
-          ilike(siteRealEstate.title, pattern),
-          ilike(siteRealEstate.address, pattern),
-          sql`${realEstateListerName} ilike ${pattern}`
-        )
-      : undefined
-  )
+  const where = and(eq(siteRealEstate.workspaceId, workspaceId), onTab(query.tab), narrowedRealEstate(query))
   const sort = query.sort ?? "date"
-  const by = sortBy(query.tab, sort)
+  const by = sortBy(workspaceId, query, sort, database)
   const direction = query.direction ?? realEstateSortDirection(sort, query.tab)
-  const order = [direction === "desc" ? sql`${by} desc nulls last` : sql`${by} asc nulls last`]
+  const order = [
+    // What waits for the admin stands above what waits for the owner.
+    ...(query.tab === "waiting" ? [sql`${siteRealEstate.status} = 'unpaid'`] : []),
+    direction === "desc" ? sql`${by} desc nulls last` : sql`${by} asc nulls last`,
+  ]
   const [properties, [found]] = await Promise.all([
     readRealEstate(where, database, { order, limit: query.limit ?? 50, offset: query.offset ?? 0 }),
     database.select({ total: count() }).from(siteRealEstate).leftJoin(directoryListings, listingOfRealEstate).where(where),
@@ -434,20 +435,50 @@ export async function listRealEstate(
   return { properties, total: found?.total ?? 0 }
 }
 
-/** How many properties each tab holds, changes counted under Waiting. */
+/**
+ * A report that cannot wait, as a row of Needs you: the property it is about,
+ * under the report's own id, for one property can have two.
+ */
+export type ReportedProperty = SiteRealEstate & { report: { reason: PropertyReportReason; at: Date } }
+
+export async function reportedProperties(
+  workspaceId: string,
+  query: RealEstateNarrowing,
+  database: CustomShellDb = db
+): Promise<ReportedProperty[]> {
+  const reports = await urgentPropertyReports(workspaceId, query, database)
+  if (!reports.length) return []
+  const properties = await readRealEstate(theseRealEstate(workspaceId, [...new Set(reports.map((report) => report.propertyId))]), database)
+  return reports.flatMap(({ id, reason, createdAt, propertyId }) => {
+    const property = properties.find((each) => each.id === propertyId)
+    return property ? [{ ...property, id, report: { reason, at: createdAt } }] : []
+  })
+}
+
+/**
+ * How many properties each tab holds, among those the search and Filter
+ * leave. Needs you counts the properties and
+ * changes that wait for an admin, never for the owner, and the reports that
+ * cannot wait.
+ */
 export async function realEstateTabCounts(
   workspaceId: string,
+  narrowing: RealEstateNarrowing = {},
   database: CustomShellDb = db
 ): Promise<Record<RealEstateTab, number>> {
-  const rows = await database
-    .select({ status: siteRealEstate.status, total: count() })
-    .from(siteRealEstate)
-    .where(eq(siteRealEstate.workspaceId, workspaceId))
-    .groupBy(siteRealEstate.status)
+  const [rows, needs] = await Promise.all([
+    database
+      .select({ status: siteRealEstate.status, total: count() })
+      .from(siteRealEstate)
+      .leftJoin(directoryListings, listingOfRealEstate)
+      .where(and(eq(siteRealEstate.workspaceId, workspaceId), narrowedRealEstate(narrowing)))
+      .groupBy(siteRealEstate.status),
+    realEstateNeedingYou(workspaceId, narrowing, database),
+  ])
   const of = (status: string) => rows.find((row) => row.status === status)?.total ?? 0
   return {
     active: of("active"),
-    waiting: WAITING_STATUSES.reduce((sum, status) => sum + of(status), 0),
+    waiting: needs.total,
     ended: of("ended"),
     draft: of("draft"),
   }
@@ -788,7 +819,7 @@ export async function publishRealEstate(
 /**
  * A new draft with another property's details, who listed it, its pin and its
  * units. `again` keeps the title, for an ended property posted again;
- * otherwise it is "Copy of …".
+ * otherwise it ends with "(copy)".
  */
 export async function copyRealEstate(
   workspaceId: string,
@@ -811,7 +842,7 @@ export async function copyRealEstate(
     })
     .from(siteRealEstate)
     .where(thisRealEstate(workspaceId, id))
-  const title = options.again ? source.title : `Copy of ${source.title}`.slice(0, REAL_ESTATE_TITLE_MAX)
+  const title = options.again ? source.title : copyName(source.title, REAL_ESTATE_TITLE_MAX)
   const slug = await freeRealEstateSlug(workspaceId, title, database)
   const at = now()
   const copyId = uuid()
@@ -851,16 +882,37 @@ export async function realEstateDeleteImpact(
   workspaceId: string,
   ids: string[],
   database: CustomShellDb = db
-): Promise<{ properties: number; changes: number }> {
-  if (!ids.length) return { properties: 0, changes: 0 }
-  const [rows] = await database
-    .select({
-      properties: sql<number>`count(*) filter (where ${siteRealEstate.changesPropertyId} is null)::int`,
-      changes: sql<number>`count(*) filter (where ${siteRealEstate.changesPropertyId} is not null)::int`,
-    })
-    .from(siteRealEstate)
-    .where(theseRealEstate(workspaceId, ids))
-  return { properties: rows?.properties ?? 0, changes: rows?.changes ?? 0 }
+): Promise<{ properties: number; changes: number; enquiries: number; viewings: number; applications: number }> {
+  if (!ids.length) return { properties: 0, changes: 0, enquiries: 0, viewings: 0, applications: 0 }
+  // The people go by foreign key, so what is counted is what is on file now.
+  const [[rows], enquiries, viewings, applications] = await Promise.all([
+    database
+      .select({
+        properties: sql<number>`count(*) filter (where ${siteRealEstate.changesPropertyId} is null)::int`,
+        // A change ticked by itself, and one that goes with the property it is to.
+        changes: sql<number>`count(*) filter (where ${siteRealEstate.changesPropertyId} is not null)::int`,
+      })
+      .from(siteRealEstate)
+      .where(
+        and(
+          eq(siteRealEstate.workspaceId, workspaceId),
+          or(inArray(siteRealEstate.id, ids), inArray(siteRealEstate.changesPropertyId, ids))
+        )
+      ),
+    database.$count(
+      realEstateEnquiries,
+      and(eq(realEstateEnquiries.workspaceId, workspaceId), inArray(realEstateEnquiries.propertyId, ids))
+    ),
+    database.$count(
+      realEstateViewingBookings,
+      and(eq(realEstateViewingBookings.workspaceId, workspaceId), inArray(realEstateViewingBookings.propertyId, ids))
+    ),
+    database.$count(
+      realEstateApplications,
+      and(eq(realEstateApplications.workspaceId, workspaceId), inArray(realEstateApplications.propertyId, ids))
+    ),
+  ])
+  return { properties: rows?.properties ?? 0, changes: rows?.changes ?? 0, enquiries, viewings, applications }
 }
 
 /** How many changes wait to these active properties. Ending a property drops the one that waits to it. */

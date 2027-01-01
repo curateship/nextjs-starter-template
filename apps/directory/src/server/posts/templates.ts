@@ -1,5 +1,6 @@
 import { and, asc, count, eq, max } from "drizzle-orm"
 
+import { copyName } from "@/lib/directory/copy-name"
 import { cleanPostDocument, type PostDocument } from "@/lib/posts/post-blocks"
 import { templateBody, type PostTemplate } from "@/lib/posts/post-templates"
 import { MAX_TEMPLATE_NAME, MAX_POST_TEMPLATES } from "@/lib/posts/post-limits"
@@ -12,7 +13,6 @@ import { postTemplates } from "@/server/posts/schema"
 /** A site's starting templates (task posts/01, Part 11). A post copies one when it is made and never changes with it. */
 
 const GONE = "That template no longer exists."
-const COPY_SUFFIX = " (copy)"
 
 const thisTemplate = (workspaceId: string, id: string) =>
   and(eq(postTemplates.id, id), eq(postTemplates.workspaceId, workspaceId))
@@ -102,7 +102,7 @@ export async function updatePostTemplate(
 export async function duplicatePostTemplate(workspaceId: string, id: string, database: CustomShellDb = db) {
   const source = await findPostTemplate(workspaceId, id, database)
   if (!source) throw new Error(GONE)
-  const name = `${source.name.slice(0, MAX_TEMPLATE_NAME - COPY_SUFFIX.length)}${COPY_SUFFIX}`
+  const name = copyName(source.name, MAX_TEMPLATE_NAME)
   return createPostTemplate(workspaceId, { name, body: source.body }, database)
 }
 

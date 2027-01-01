@@ -1,25 +1,12 @@
 import * as React from "react"
-import { useNavigate, useRouter } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 
-import { useCrmFrame } from "@/components/crm/crm-frame"
-import { ClaimSettingsTab } from "@/components/directory/listings-dashboard/claim-settings-tab"
-import { DashboardPagePanel, type DashboardPageApi } from "@/components/directory/listings-dashboard/dashboard-page-panel"
-import {
-  FeaturedPlanDialog,
-  FeaturedPlansGroup,
-  type FeaturedPlanWindow,
-} from "@/components/directory/listings-dashboard/featured-plans"
-import {
-  LISTINGS_APP_BLOCKS,
-  ListingsBlocksProvider,
-  ListingsSectionsBlock,
-  type ListingsBlocks,
-} from "@/components/directory/listings-dashboard/listings-blocks"
-import { ListingsTabsProvider, type ListingsTabsApi } from "@/components/directory/listings-dashboard/listings-tabs"
+import { COVER_EVERYWHERE, usePageOffNotice } from "@/components/directory/dashboard-extras"
+import { ClaimSettings } from "@/components/directory/listings-dashboard/claim-settings"
+import { FeaturedPlans } from "@/components/directory/listings-dashboard/featured-plans"
 import { ListingsOverview } from "@/components/directory/listings-dashboard/listings-overview"
 import type { ListingsLoaded } from "@/components/directory/listings-dashboard/load-section"
 import { NewListingDropdown } from "@/components/directory/listings-dashboard/new-listing-dropdown"
-import { useRememberedFilters } from "@/components/directory/listings-dashboard/section-parts"
 import { CategoriesSection } from "@/components/directory/listings-dashboard/sections/categories-section"
 import { ChangesSection } from "@/components/directory/listings-dashboard/sections/changes-section"
 import { ClaimsSection } from "@/components/directory/listings-dashboard/sections/claims-section"
@@ -27,7 +14,7 @@ import { DealRequestsSection } from "@/components/directory/listings-dashboard/s
 import { DuplicatesSection } from "@/components/directory/listings-dashboard/sections/duplicates-section"
 import { FieldsSection } from "@/components/directory/listings-dashboard/sections/fields-section"
 import { ListingsSection as ListingsRow } from "@/components/directory/listings-dashboard/sections/listings-section"
-import { NeedsWorkSection } from "@/components/directory/listings-dashboard/sections/needs-work-section"
+import { NeedsSection } from "@/components/directory/listings-dashboard/sections/needs-section"
 import { OutreachSection } from "@/components/directory/listings-dashboard/sections/outreach-section"
 import { PlacementsSection } from "@/components/directory/listings-dashboard/sections/placements-section"
 import { PromotionsSection } from "@/components/directory/listings-dashboard/sections/promotions-section"
@@ -36,235 +23,75 @@ import { ReportsSection } from "@/components/directory/listings-dashboard/sectio
 import { SavedSection } from "@/components/directory/listings-dashboard/sections/saved-section"
 import { SubmissionsSection } from "@/components/directory/listings-dashboard/sections/submissions-section"
 import { TypesSection } from "@/components/directory/listings-dashboard/sections/types-section"
-import { RightCoverProvider } from "@/components/shared/notes/page-cover"
-import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
-import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
-import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
-import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
-import { ErrorRow } from "@/components/ui/error-row"
-import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
-import { loadCategories } from "@/lib/api/directory/categories"
-import {
-  getListingsDashboardErrorMessage,
-  loadListingsCounts,
-  loadListingsDashboardPage,
-  loadListingsWidgets,
-  lockListingsDashboardPage,
-  saveListingsDashboardPage,
-  saveListingsDashboardSections,
-  saveListingsWidgetLayout,
-  setListingsDashboardCover,
-  type ListingsSections,
-  type NeedsYouRow,
-} from "@/lib/api/directory/listings-dashboard"
-import { LISTINGS_WIDGET_OFFER } from "@/lib/directory/listings-dashboard-page"
+import { ThreePanelDashboard, useDashboard, type DashboardApi } from "@/components/shared/three-panel/dashboard"
+import { dashboardsBlock } from "@/components/shared/three-panel/dashboards-block"
+import { dashboardDoors } from "@/lib/api/directory/dashboard-pages"
+import { loadListingsCounts, loadListingsDashboardPage } from "@/lib/api/directory/listings-dashboard"
+import { DIRECTORY_LISTING_STATUS_LABELS, isListingStatus } from "@/lib/directory/listing-status"
+import { LISTINGS_SECTIONS_NODE, LISTINGS_WIDGET_OFFER } from "@/lib/directory/listings-dashboard-page"
 import {
   blockRowOf,
-  listingsTabOrder,
+  LISTINGS_FILTERS,
+  LISTINGS_PLACE_KEY,
   LISTINGS_SECTION_LABELS,
+  LISTINGS_TABS,
+  LISTINGS_TABS_SHOWN,
   sectionOf,
   sectionSearch,
-  withNewRows,
   type ListingsSearch,
   type ListingsSection,
+  type ListingsTab,
 } from "@/lib/directory/listings-dashboard-search"
-import {
-  LISTINGS_DASHBOARD_LAYOUT_KEY,
-  LISTINGS_OVERVIEW_LAYOUT_KEY,
-  LISTINGS_PAGE_READ,
-  LISTINGS_PLACE_KEY,
-} from "@/lib/directory/listings-panel-keys"
-import { useLoad } from "@/lib/hooks/use-load"
-import type { StoredPage } from "@/lib/notes/page-body"
-import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
+import { useListSearchNavigate } from "@/lib/nav/list-search"
 
-const PAGE_API: DashboardPageApi = {
-  save: saveListingsDashboardPage,
-  lock: lockListingsDashboardPage,
-  setCover: setListingsDashboardCover,
-  message: getListingsDashboardErrorMessage,
+const API: DashboardApi<Awaited<ReturnType<typeof loadListingsDashboardPage>>> = {
+  remember: "directory-listings-page",
+  load: loadListingsDashboardPage,
+  counts: loadListingsCounts,
+  ...dashboardDoors("listings"),
 }
 
-/** Overview's layout is the site's own, kept with its Listings page. */
-const WIDGETS: WidgetStore = {
-  load: loadListingsWidgets,
-  save: saveListingsWidgetLayout,
-  message: getListingsDashboardErrorMessage,
-}
+const BLOCKS = [dashboardsBlock({ key: "listingsSections", node: LISTINGS_SECTIONS_NODE, kind: "directory-listings-sections" })]
 
 /**
- * The Listings dashboard (Tyler, 18 Nov 2026: "Cosolidate listings into one
- * 3 panel dashboard. Match design pattern of the shell 1 to 1"). Every
- * Listings page that stood on its own (Listings, Categories, Custom fields,
- * Submissions, Claims and owner changes, Reports, Featured, Saves and
- * Outreach) is a row of one dashboard, laid out as the shell's Admin, CRM and
- * Automations dashboards are.
+ * Admin → Listings (Tyler, 18 Nov 2026: "Cosolidate listings into one 3 panel
+ * dashboard. Match design pattern of the shell 1 to 1"), drawn in the shell's
+ * dashboard frame (`shared/three-panel/dashboard.tsx`). What is its own:
  *
- * - **Left:** the site's page of blocks. Its fixed Dashboards block picks
- *   the row and counts each one. Needs you lists the oldest waiting records,
- *   and Categories narrows Listings to one category. Its ⋮ holds General
- *   (cover, Lock the notes), Widgets (Overview's spots) and Claims (what the
- *   site says about claiming). The + adds a listing.
- * - **Middle:** Overview's widgets straight on the dashboard, taking the
- *   right panel's room too; or a row's one header and table.
- * - **Right:** the record open (`?open=`), in the shell's record frame. The
- *   first row opens on arrival, and the dashboard goes back to where it was.
- *
- * The frame stays while the row changes (`useCrmFrame`), so the left page,
- * its ⋮ and anything typed there carry on across a switch.
+ * - The + adds a listing. The ⋮ has Claims, which is what the
+ *   site says about claiming, and a Plans toggle with what listings and deals
+ *   are featured on.
+ * - Listings' header has its tabs, and a ⋮ with every list that is one.
  */
 export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; search: ListingsSearch }) {
   const navigate = useNavigate({ from: "/admin/listings" })
-  const router = useRouter()
   const section = sectionOf(search)
-  const overview = section === "overview"
+  const dash = useDashboard(API, { section, loaded, search, filters: LISTINGS_FILTERS, filterName: "directory-listings-filter" })
+  const { read, menu, recall } = dash
+  const counts = read?.counts
+  const setListSearch = useListSearchNavigate()
+  const goTo = (next: ListingsSearch) => void navigate({ search: next })
+  const props = { search, frame: dash.frame, onChanged: dash.onChanged }
 
-  const pageRead = useLoad(loadListingsDashboardPage, getListingsDashboardErrorMessage, { remember: LISTINGS_PAGE_READ })
-  const leftPage = pageRead.data?.page ?? null
-  const setLeftPage = (next: StoredPage) => pageRead.setData((current) => (current ? { ...current, page: next } : current))
-
-  // Every change reads the counts and Needs you again, so a pill on the left
-  // never disagrees with the list beside it. Only the newest answer counts.
-  const setPageRead = pageRead.setData
-  const countsAsked = React.useRef(0)
-  const refreshCounts = React.useCallback(() => {
-    const asked = ++countsAsked.current
-    loadListingsCounts()
-      .then((next) => {
-        if (asked !== countsAsked.current) return
-        setPageRead((current) => (current ? { ...current, ...next } : current))
-      })
-      .catch(() => undefined)
-  }, [setPageRead])
-  const categoryRead = useLoad(loadCategories, getListingsDashboardErrorMessage, { remember: "directory-listings-categories" })
-  const refreshCategories = categoryRead.retry
-  // The counts come with the section read again, in the effect below.
-  const onChanged = React.useCallback(async () => {
-    // `sync` waits for the list. Without it the router reads the list behind the
-    // scenes and answers at once, so a deleted record could be opened again as
-    // the old list's first row. Real estate's dashboard does the same.
-    await router.invalidate({ sync: true })
-  }, [router])
-  // A section read again (a filter, a page, a change) brings the counts with it.
-  const firstLoad = React.useRef(loaded)
-  React.useEffect(() => {
-    if (loaded === firstLoad.current) return
-    refreshCounts()
-    if (loaded.section === "categories" || loaded.section === "listings") refreshCategories()
-  }, [loaded, refreshCounts, refreshCategories])
-
-  // Hidden and dragged rows show at once and save behind; a refused save puts them back.
-  const sections: ListingsSections = pageRead.data?.sections ?? { hidden: [], order: [], tabs: [] }
-  const changeSections = (next: ListingsSections) => {
-    const was = sections
-    pageRead.setData((current) => (current ? { ...current, sections: next } : current))
-    saveListingsDashboardSections(next).catch((error: unknown) => {
-      pageRead.setData((current) => (current ? { ...current, sections: was } : current))
-      showErrorToast(getListingsDashboardErrorMessage(error))
-    })
-  }
-
-  const widgets = useWidgetLayout(WIDGETS, null)
-  const leftMenu = useTabbedMenuState()
-  const { openAt: openLeftMenuAt } = leftMenu
-  const manageWidgets = React.useCallback(() => openLeftMenuAt("widgets"), [openLeftMenuAt])
-
-  // The featured plans are in the ⋮'s General tab, and one plan is a window.
-  const [planShown, setPlanShown] = React.useState<FeaturedPlanWindow | null>(null)
-  const [plansVersion, setPlansVersion] = React.useState(0)
-  // An old link to the Featured plans row opens the ⋮ at General, which holds the plans, once.
+  // An old link to the Featured plans row opens the ⋮ at Settings, which holds them, once.
+  const { openAt } = menu
   const menuAsked = search.menu
   React.useEffect(() => {
     if (!menuAsked) return
-    openLeftMenuAt("general")
+    openAt("settings")
     void navigate({ search: (was: ListingsSearch) => ({ ...was, menu: undefined }), replace: true })
-  }, [menuAsked, openLeftMenuAt, navigate])
+  }, [menuAsked, openAt, navigate])
 
-  // Each row keeps its own filters (Tyler's polish pick, 18 Nov 2026), and
-  // the Dashboards block opens a row with them.
-  const filters = useRememberedFilters()
-  const { remember } = filters
-  React.useEffect(() => {
-    if (section !== "overview") remember(section, search)
-  }, [remember, search, section])
-
-  const goTo = (next: ListingsSearch) => void navigate({ search: next })
-  const counts = pageRead.data?.counts
-  // Every category, empty ones last at 0, so "Show all" really is all of them.
-  const categoriesShown = [...(categoryRead.data ?? [])].sort((a, b) => b.listingCount - a.listingCount || a.name.localeCompare(b.name))
-
-  const blocks: ListingsBlocks = {
-    // Everything in the ⋮ of Listings' header belongs under Listings.
-    section: blockRowOf(section),
-    onPickSection: (next: ListingsSection) => goTo(sectionSearch(next, next === "overview" ? {} : filters.recall(next))),
-    hiddenSections: sections.hidden,
-    // A row added since the site dragged its rows goes in its own place, not last.
-    sectionOrder: withNewRows(sections.order),
-    onSectionsChange: (next) => changeSections({ ...sections, ...next }),
-    counts: {
-      overview: widgets.layout ? widgetsShown(widgets.layout) : null,
-      listings: counts?.listings ?? null,
-      categories: counts?.categories ?? null,
-      types: counts?.types ?? null,
-      fields: counts?.fields ?? null,
-      promotions: counts?.promotions ?? null,
-      votes: counts?.votes ?? null,
-      submissions: counts?.submissions ?? null,
-      claims: counts?.claims ?? null,
-      changes: counts?.changes ?? null,
-      dealRequests: counts?.dealRequests ?? null,
-      reports: counts?.reports ?? null,
-      duplicates: counts?.duplicates ?? null,
-      needsWork: counts?.needsWork ?? null,
-      placements: counts?.placements ?? null,
-      saved: counts?.saved ?? null,
-      outreach: counts?.outreach ?? null,
-    },
-    needs: pageRead.data?.needs ?? null,
-    onOpenNeed: (row: NeedsYouRow) => goTo(sectionSearch(row.section, { open: row.id })),
-    categories: categoriesShown.map((category) => ({ id: category.id, name: category.name, count: category.listingCount })),
-    activeCategory: section === "listings" ? (search.category ?? "") : "",
-    // On Listings it narrows in place and keeps the other filters; elsewhere
-    // it opens Listings narrowed (the Admin 3 panel design, "Left blocks that
-    // point at a section").
-    onCategory: (categoryId: string) =>
-      goTo(
-        section === "listings"
-          ? { ...search, category: categoryId || undefined, open: undefined, page: undefined }
-          : sectionSearch("listings", { ...filters.recall("listings"), category: categoryId || undefined })
-      ),
+  /** On Listings a status keeps the search and the filters. A list in the ⋮ opens with the ones it was left with. */
+  const pickTab = (tab: ListingsTab) => {
+    if (!isListingStatus(tab)) return goTo(sectionSearch(tab, recall(tab)))
+    const status = tab === "published" ? undefined : tab
+    if (section === "listings") setListSearch({ status, page: undefined })
+    else goTo({ ...recall("listings"), status })
   }
 
-  // The Listings header's tabs: a status opens Listings with its own filters,
-  // a row in the ⋮ opens with its own.
-  const tabs: ListingsTabsApi = {
-    counts: counts ?? null,
-    order: listingsTabOrder(sections.tabs),
-    // Not before the site's saved rows are read: saving then would write
-    // empty lists over them.
-    onReorder: pageRead.data ? (order) => changeSections({ ...sections, tabs: order }) : undefined,
-    onPick: (tab) =>
-      tab === "published" || tab === "draft" || tab === "closed"
-        ? goTo(
-            sectionSearch("listings", {
-              ...filters.recall("listings"),
-              status: tab === "published" ? undefined : tab,
-              open: undefined,
-              page: undefined,
-            })
-          )
-        : goTo(sectionSearch(tab, filters.recall(tab))),
-  }
-
-  const { place, frame, setRightSpot } = useCrmFrame<ListingsSection>(section)
-  const props = { search, frame, onChanged }
-
-  let middle: React.ReactNode
-  if (loaded.section !== section) {
-    // The address moved on and its row is still being read.
-    middle = null
-  } else if (loaded.section === "listings") {
+  let middle: React.ReactNode = null
+  if (loaded.section === "listings") {
     middle = <ListingsRow key="listings" {...props} data={loaded} />
   } else if (loaded.section === "categories") {
     middle = <CategoriesSection key="categories" {...props} data={loaded.categories} />
@@ -276,128 +103,67 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
     middle = <PromotionsSection key="promotions" {...props} data={loaded.page} />
   } else if (loaded.section === "votes") {
     middle = <VotesSection key="votes" {...props} data={loaded.page} categories={loaded.categories} />
+  } else if (loaded.section === "needs") {
+    middle = <NeedsSection key="needs" {...props} data={loaded.page} />
   } else if (loaded.section === "dealRequests") {
     middle = <DealRequestsSection key="dealRequests" {...props} data={loaded.page} />
   } else if (loaded.section === "submissions") {
     middle = <SubmissionsSection key="submissions" {...props} data={loaded.page} />
   } else if (loaded.section === "claims") {
-    middle = <ClaimsSection key="claims" {...props} data={loaded.screen} />
+    middle = <ClaimsSection key="claims" {...props} data={loaded.page} />
   } else if (loaded.section === "changes") {
-    middle = <ChangesSection key="changes" {...props} data={loaded.screen} />
+    middle = <ChangesSection key="changes" {...props} data={loaded.page} />
   } else if (loaded.section === "reports") {
     middle = <ReportsSection key="reports" {...props} data={loaded.page} />
   } else if (loaded.section === "duplicates") {
     middle = <DuplicatesSection key="duplicates" {...props} data={loaded.page} />
-  } else if (loaded.section === "needsWork") {
-    middle = <NeedsWorkSection key="needsWork" {...props} data={loaded} />
   } else if (loaded.section === "placements") {
     middle = <PlacementsSection key="placements" {...props} data={loaded.featured} />
   } else if (loaded.section === "saved") {
     middle = <SavedSection key="saved" {...props} data={loaded.saves} />
   } else if (loaded.section === "outreach") {
     middle = <OutreachSection key="outreach" {...props} data={loaded.outreach} />
-  } else {
-    middle = widgets.layout ? (
-      <ListingsOverview layout={widgets.layout} onChange={widgets.change} />
-    ) : widgets.error ? (
-      <ErrorRow message={widgets.error} onRetry={widgets.retry} />
-    ) : null
   }
 
-  const recordLabel = place?.rightLabel || "Record"
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {/* The left page's cover carries on behind the record on the right. */}
-      <RightCoverProvider value={leftPage?.coverUrl ?? null}>
-        <ManageWidgetsProvider value={manageWidgets}>
-          <ThreePanels
-            // Overview is two panels, with a layout of its own.
-            layoutKey={overview ? LISTINGS_OVERVIEW_LAYOUT_KEY : LISTINGS_DASHBOARD_LAYOUT_KEY}
-            place={{
-              key: LISTINGS_PLACE_KEY,
-              search,
-              ids: place?.ids ?? [],
-              // Until the row showing has said which records it shows.
-              ready: overview || place !== null,
-              section,
-            }}
-            showMiddleFor={`${section}|${place?.showMiddleFor ?? ""}`}
-            showRightFor={place?.showRightFor}
-            reopenInHeader={!overview}
-            left={{
-              label: "Page",
-              showLabel: "Show the page",
-              content: (
-                <DashboardPagePanel
-                  title="Listings"
-                  page={leftPage}
-                  error={pageRead.error}
-                  onRetry={pageRead.retry}
-                  api={PAGE_API}
-                  appBlocks={LISTINGS_APP_BLOCKS}
-                  blocks={(children) => <ListingsBlocksProvider value={blocks}>{children}</ListingsBlocksProvider>}
-                  sectionsBlock={<ListingsSectionsBlock />}
-                  menuState={leftMenu}
-                  onPageChange={setLeftPage}
-                  actions={<NewListingDropdown left />}
-                  widgets={
-                    <WidgetSettings
-                      offer={LISTINGS_WIDGET_OFFER}
-                      layout={widgets.layout}
-                      error={widgets.error}
-                      onRetry={widgets.retry}
-                      onChange={widgets.change}
-                    />
-                  }
-                  extraTabs={[{ value: "claims", label: "Claims", content: <ClaimSettingsTab /> }]}
-                  general={<FeaturedPlansGroup version={plansVersion} onOpen={setPlanShown} />}
-                />
-              ),
-            }}
-            middle={{
-              label: LISTINGS_SECTION_LABELS[section],
-              bare: overview,
-              content: (
-                // The container its tables measure, so their columns drop out as the middle narrows.
-                // A list's empty line wraps, so a phone never scrolls sideways to read it.
-                <div
-                  className={cn(
-                    "@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal",
-                    !overview && ["bg-card", middleGutterClassName],
-                    // The search box beside the six tabs is 160px rather than
-                    // 192, which is what lets all six fit on a 1920px screen.
-                    "[&_[data-slot=dashboard-card-header]:has([data-listings-tabs])_input]:!w-40"
-                  )}
-                >
-                  <ListingsTabsProvider value={tabs}>{middle}</ListingsTabsProvider>
-                </div>
-              ),
-            }}
-            right={
-              overview
-                ? undefined
-                : {
-                    label: recordLabel,
-                    showLabel: place?.rightShowLabel || `Show the ${recordLabel.toLowerCase()}`,
-                    content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
-                  }
-            }
-          />
-          <FeaturedPlanDialog
-            key={planShown ? (planShown.plan?.id ?? "new") : "closed"}
-            shown={planShown}
-            categories={categoryRead.data ?? []}
-            onClose={() => setPlanShown(null)}
-            onSaved={() => {
-              setPlanShown(null)
-              setPlansVersion((was) => was + 1)
-              // Placements name the plan they were bought on.
-              void onChanged()
-            }}
-          />
-        </ManageWidgetsProvider>
-      </RightCoverProvider>
-    </div>
+    <ThreePanelDashboard
+      dash={dash}
+      title="Listings"
+      placeKey={LISTINGS_PLACE_KEY}
+      sectionLabel={LISTINGS_SECTION_LABELS[section]}
+      rows={[
+        { key: "listings", label: "Listings", count: counts?.listings },
+        { key: "categories", label: "Categories", count: counts?.categories },
+        { key: "types", label: LISTINGS_SECTION_LABELS.types, count: counts?.types },
+        { key: "fields", label: "Fields", count: counts?.fields },
+        { key: "outreach", label: LISTINGS_SECTION_LABELS.outreach, count: counts?.outreach },
+      ]}
+      // Everything in the ⋮ of Listings' header belongs under Listings.
+      current={blockRowOf(section)}
+      onPick={(row, filters) => goTo(sectionSearch(row as ListingsSection, filters))}
+      add={<NewListingDropdown left />}
+      addLabel="New listing"
+      settings={<ClaimSettings />}
+      settingsToggles={<FeaturedPlans kinds={["listing", "deal"]} onSaved={() => void dash.onChanged()} />}
+      listTabs={{
+        name: "Listings",
+        shown: LISTINGS_TABS_SHOWN,
+        tabs: LISTINGS_TABS.map((tab) =>
+          isListingStatus(tab)
+            ? { key: tab, label: DIRECTORY_LISTING_STATUS_LABELS[tab], count: counts?.listingStatuses[tab] }
+            : { key: tab, label: LISTINGS_SECTION_LABELS[tab], count: counts?.[tab] }
+        ),
+        onPick: (tab) => pickTab(tab as ListingsTab),
+      }}
+      offer={LISTINGS_WIDGET_OFFER}
+      coverEverywhere={COVER_EVERYWHERE}
+      appBlocks={BLOCKS}
+      overview={(layout, onChange) => <ListingsOverview layout={layout} onChange={onChange} />}
+      recordLabel="Record"
+      notice={usePageOffNotice("/directory", "Listings", loaded)}
+    >
+      {middle}
+    </ThreePanelDashboard>
   )
 }

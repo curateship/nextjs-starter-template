@@ -1,21 +1,11 @@
 import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { LISTINGS_NEEDS_NODE, LISTINGS_PAGE_ERRORS, LISTINGS_SECTIONS_NODE } from "@/lib/directory/listings-dashboard-page"
 import { uuid } from "@/server/auth/security"
 import { createListing, updateListing } from "@/server/directory/listings"
-import {
-  getListingsPage,
-  getListingsWidgets,
-  listingRecordFacts,
-  listingsSectionCounts,
-  needsYou,
-  saveListingsPageBody,
-  saveListingsSections,
-  saveListingsWidgets,
-  setListingsPageLock,
-} from "@/server/directory/listings-dashboard"
+import { listingRecordFacts, listingsOverview, listingsSectionCounts } from "@/server/directory/listings-dashboard"
 import { saveFeaturedPlan } from "@/server/directory/featured"
+import { listingNeeds, listingRequest } from "@/server/directory/listing-requests"
 import { createListingType } from "@/server/directory/listing-types"
 import { outreachListings } from "@/server/directory/outreach"
 import {
@@ -28,10 +18,8 @@ import { promotionRequests } from "@/server/promotions/schema"
 import { createTestDatabase, insertUser, insertWorkspace, type TestDatabase } from "@/server/test-support"
 
 /**
- * The Listings dashboard's own records: one left page per site that always
- * keeps its Dashboards block and refuses a save while locked, the Dashboards
- * block's rows, Overview's layout, every row's count, and what waits on an
- * admin, oldest first.
+ * What the Listings dashboard reads: every row's count, what waits on an admin
+ * with the oldest first, Overview's numbers, and the open listing's own lines.
  */
 
 let client: PGlite
@@ -64,50 +52,6 @@ async function waitingSubmission(name: string, daysAgo: number) {
     updatedAt: at,
   })
 }
-
-describe("the left page", () => {
-  it("starts with its blocks, keeps the Dashboards block on every save, and refuses a save while locked", async () => {
-    const first = await getListingsPage(site, database)
-    expect(first.page.body).toContain(LISTINGS_SECTIONS_NODE)
-    expect(first.page.body).toContain(LISTINGS_NEEDS_NODE)
-
-    // A page saved without the Dashboards block gets it back.
-    await saveListingsPageBody(site, JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] }), database)
-    const saved = await getListingsPage(site, database)
-    expect(saved.page.body).toContain(LISTINGS_SECTIONS_NODE)
-    expect(saved.page.body).not.toContain(LISTINGS_NEEDS_NODE)
-
-    await setListingsPageLock(site, true, database)
-    await expect(saveListingsPageBody(site, saved.page.body, database)).rejects.toThrow(LISTINGS_PAGE_ERRORS.locked)
-  })
-
-  it("keeps only real rows in the Dashboards block's lists and the header's tabs", async () => {
-    await saveListingsSections(
-      site,
-      // Overview and a made-up row are not rows the block can hide or move.
-      {
-        hidden: ["claims", "overview" as never, "nonsense" as never],
-        order: ["reports", "reports", "listings"],
-        tabs: ["saved", "published", "saved", "categories" as never, "guides" as never],
-      },
-      database
-    )
-    const { sections } = await getListingsPage(site, database)
-    expect(sections).toEqual({ hidden: ["claims"], order: ["reports", "listings"], tabs: ["saved", "published"] })
-  })
-
-  it("starts Overview with five widgets and drops a widget it does not know", async () => {
-    const start = await getListingsWidgets(site, database)
-    expect([...start.top.spots, ...start.bottom.spots]).toHaveLength(5)
-    const saved = await saveListingsWidgets(
-      site,
-      { top: { columns: 1, spots: ["made-up-widget"] }, bottom: { columns: 1, spots: ["most-saved"] } },
-      database
-    )
-    expect(saved.top.spots).toEqual([null])
-    expect(saved.bottom.spots).toEqual(["most-saved"])
-  })
-})
 
 describe("the counts and Needs you", () => {
   it("counts every listing but only the waiting queue records", async () => {
@@ -151,13 +95,33 @@ describe("the counts and Needs you", () => {
       updatedAt: reportedAt,
     })
 
-    const needs = await needsYou(site, database)
-    expect(needs.rows.map((row) => [row.section, row.name])).toEqual([
+    // Another site's never joins them.
+    const other = (await insertWorkspace(database, { name: "Beta" })).id
+    const read = async (options?: Parameters<typeof listingNeeds>[1], on = site) => {
+      const { needs, total } = await listingNeeds(on, options, database)
+      return { total, rows: needs.map((row) => [row.kind, row.name]) }
+    }
+    const [older, reported, newer] = [
       ["submissions", "Older Cafe"],
       ["reports", "Reported Diner"],
       ["submissions", "Newer Cafe"],
-    ])
-    expect(needs.total).toBe(3)
+    ]
+    expect(await read()).toEqual({ total: 3, rows: [older, reported, newer] })
+    expect((await listingsSectionCounts(site, database)).needs).toBe(3)
+    // Overview's first card is the same number, with the day the oldest was sent.
+    const overview = await listingsOverview(site, database)
+    expect(overview.waiting).toBe(3)
+    expect(overview.oldestWaiting!.getTime()).toBeLessThan(Date.now() - 8 * DAY)
+    expect(await listingsOverview(other, database)).toMatchObject({ waiting: 0, oldestWaiting: null, viewsThisWeek: 0 })
+    expect(await read({}, other)).toEqual({ total: 0, rows: [] })
+
+    // Searched, sorted and paged by the database, and each one read by its id on its own site only.
+    expect(await read({ search: "cafe", sort: "name", direction: "asc" })).toEqual({ total: 2, rows: [newer, older] })
+    expect(await read({ limit: 1, offset: 1 })).toEqual({ total: 3, rows: [reported] })
+    const [first] = (await listingNeeds(site, {}, database)).needs
+    expect(await listingRequest(site, first!.id, undefined, database)).toMatchObject({ kind: "submissions", row: { businessName: "Older Cafe" } })
+    expect(await listingRequest(site, first!.id, "claims", database)).toBeNull()
+    expect(await listingRequest(other, first!.id, undefined, database)).toBeNull()
   })
 })
 
@@ -186,8 +150,8 @@ describe("the deal rows", () => {
     const counts = await listingsSectionCounts(site, database)
     expect(counts.dealRequests).toBe(1)
     expect(counts.promotions).toBe(0)
-    const needs = await needsYou(site, database)
-    expect(needs.rows.map((row) => [row.section, row.name])).toEqual([["dealRequests", "Deal pending"]])
+    const needs = await listingNeeds(site, {}, database)
+    expect(needs.needs.map((row) => [row.kind, row.name])).toEqual([["dealRequests", "Deal pending"]])
     expect(needs.total).toBe(1)
   })
 })

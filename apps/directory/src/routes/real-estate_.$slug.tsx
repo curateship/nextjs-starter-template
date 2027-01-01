@@ -409,7 +409,7 @@ function Facts({
         </Fact>
       ))}
       {property.kind ? (
-        <Fact icon={ShapesIcon} under="Kind of property">
+        <Fact icon={ShapesIcon} under="Type of property">
           {property.kind.name}
         </Fact>
       ) : null}

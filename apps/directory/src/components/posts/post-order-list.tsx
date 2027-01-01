@@ -1,7 +1,7 @@
 import type * as React from "react"
 
 import { FindRecord } from "@/components/directory/find-record"
-import { OrderedRows } from "@/components/directory/ordered-rows"
+import { RecordRows } from "@/components/directory/record-rows"
 import { getPostErrorMessage } from "@/lib/api/posts/posts"
 import { POST_STAGE_LABELS, type PostStage } from "@/lib/posts/post-stages"
 
@@ -32,13 +32,14 @@ export function PostOrderList<Post extends OrderedPost>({
 }) {
   const find = (postId: string) => posts.find((post) => post.id === postId)!
   return (
-    <OrderedRows
+    <RecordRows
+      numbered
       id={id}
       busy={busy}
       rows={posts.map((post) => ({
         id: post.id,
         name: post.title,
-        line: post.stage === "published" ? undefined : `${POST_STAGE_LABELS[post.stage]}, so readers don't see it`,
+        warning: post.stage === "published" ? undefined : `${POST_STAGE_LABELS[post.stage]}, so readers don't see it`,
       }))}
       onOrder={(ids) => onOrder(ids.map(find))}
       onOpen={onOpen ? (postId) => onOpen(find(postId)) : undefined}

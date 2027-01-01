@@ -500,8 +500,19 @@ export async function pendingEventSubmissionCount(
   workspaceId: string,
   database: CustomShellDb = db
 ): Promise<number> {
+  return (await waitingEventSubmissions(workspaceId, database)).total
+}
+
+/** How many suggestions wait, and since when the longest has, for Overview's Needs you. */
+export async function waitingEventSubmissions(
+  workspaceId: string,
+  database: CustomShellDb = db
+): Promise<{ total: number; since: Date | null }> {
   const [row] = await database
-    .select({ total: sql<number>`count(*)::int` })
+    .select({
+      total: sql<number>`count(*)::int`,
+      since: sql`min(${eventSubmissions.createdAt})`.mapWith(eventSubmissions.createdAt),
+    })
     .from(eventSubmissions)
     .where(
       and(
@@ -509,7 +520,8 @@ export async function pendingEventSubmissionCount(
         eq(eventSubmissions.status, "pending")
       )
     )
-  return row?.total ?? 0
+  // The first of nothing is null, which the column's own reading would call 1970.
+  return { total: row?.total ?? 0, since: row?.total ? row.since : null }
 }
 
 /**

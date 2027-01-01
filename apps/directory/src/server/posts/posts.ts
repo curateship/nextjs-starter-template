@@ -1,5 +1,6 @@
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm"
 
+import { copyName } from "@/lib/directory/copy-name"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import type { ListingViewRange } from "@/lib/directory/listing-sort"
 import { readListingStatus, type ListingStatus } from "@/lib/directory/listing-status"
@@ -355,7 +356,6 @@ export async function createPost(
   })
 }
 
-const COPY_SUFFIX = " (copy)"
 
 /**
  * A draft copy with everything the post says, the waiting change included. It
@@ -372,8 +372,7 @@ export async function duplicatePost(
   return database.transaction(async (tx) => {
     const made = await createPost(
       workspaceId,
-      // Trimmed before the suffix, so a title at the limit still says "(copy)".
-      { title: `${title.slice(0, MAX_POST_TITLE - COPY_SUFFIX.length)}${COPY_SUFFIX}` },
+      { title: copyName(title, MAX_POST_TITLE) },
       tx
     )
     const post = await lockPost(workspaceId, made.id, tx)

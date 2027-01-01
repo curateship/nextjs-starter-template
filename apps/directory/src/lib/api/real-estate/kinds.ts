@@ -1,23 +1,17 @@
 import { createServerFn } from "@tanstack/react-start"
-import { z } from "zod"
 
-import { LISTING_TYPE_COLORS, type ListingTypeColor } from "@/lib/directory/listing-types"
+import { newTypeInput, typeIdInput, typeOrderInput, typePatchInput } from "@/lib/api/directory/type-doors"
+import type { ListingTypeColor } from "@/lib/directory/listing-types"
 import { REAL_ESTATE_KIND_NAME_MAX, type RealEstateKind } from "@/lib/real-estate/real-estate-kinds"
+import { saveSiteOrder } from "@/server/directory/site-order"
 import { adminGet, adminPost } from "@/server/guards"
-import { createRealEstateKind, deleteRealEstateKind, duplicateRealEstateKind, listRealEstateKinds, updateRealEstateKind } from "@/server/real-estate/kinds"
+import { createRealEstateKind, deleteRealEstateKind, listRealEstateKinds, updateRealEstateKind } from "@/server/real-estate/kinds"
+import { realEstateKinds } from "@/server/real-estate/schema"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
-
-import { describeAuthError } from "../error-message"
 
 export type { RealEstateKind }
 
-/** The Kinds row's doors, all admin-only. The server's refusals are already sentences, so they pass through. */
-export function getRealEstateKindErrorMessage(error: unknown) {
-  const message = typeof error === "string" ? error : error instanceof Error ? error.message : ""
-  return describeAuthError(message) ?? (message || "That could not be done. Please try again.")
-}
-
-const idInput = z.object({ id: z.string().min(1).max(36) })
+/** The doors of a site's property types, all admin-only. */
 
 const loadFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -29,7 +23,7 @@ export function loadRealEstateKinds() {
 
 const createFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ name: z.string().min(1).max(REAL_ESTATE_KIND_NAME_MAX), color: z.enum(LISTING_TYPE_COLORS) }))
+  .inputValidator(newTypeInput(REAL_ESTATE_KIND_NAME_MAX))
   .handler(async ({ data, context }) => createRealEstateKind(await workspaceIdForRequest(context.user.id), data))
 
 export function saveNewRealEstateKind(input: { name: string; color: ListingTypeColor }) {
@@ -38,32 +32,25 @@ export function saveNewRealEstateKind(input: { name: string; color: ListingTypeC
 
 const updateFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(
-    idInput.extend({
-      name: z.string().min(1).max(REAL_ESTATE_KIND_NAME_MAX).optional(),
-      color: z.enum(LISTING_TYPE_COLORS).optional(),
-    })
-  )
-  .handler(async ({ data: { id, ...input }, context }) =>
-    updateRealEstateKind(await workspaceIdForRequest(context.user.id), id, input)
-  )
+  .inputValidator(typePatchInput(REAL_ESTATE_KIND_NAME_MAX))
+  .handler(async ({ data, context }) => updateRealEstateKind(await workspaceIdForRequest(context.user.id), data.id, data.patch))
 
-export function saveRealEstateKind(input: { id: string; name?: string; color?: ListingTypeColor }) {
-  return updateFn({ data: input })
+export function saveRealEstateKind(id: string, patch: { name?: string; color?: ListingTypeColor }) {
+  return updateFn({ data: { id, patch } })
 }
 
-const duplicateFn = createServerFn({ method: "POST" })
+const orderFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(idInput)
-  .handler(async ({ data, context }) => duplicateRealEstateKind(await workspaceIdForRequest(context.user.id), data.id))
+  .inputValidator(typeOrderInput)
+  .handler(async ({ data, context }) => saveSiteOrder(realEstateKinds, await workspaceIdForRequest(context.user.id), data.ids))
 
-export function copyRealEstateKind(id: string) {
-  return duplicateFn({ data: { id } })
+export function saveRealEstateKindOrder(ids: string[]) {
+  return orderFn({ data: { ids } })
 }
 
 const deleteFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(idInput)
+  .inputValidator(typeIdInput)
   .handler(async ({ data, context }) => deleteRealEstateKind(await workspaceIdForRequest(context.user.id), data.id))
 
 export function removeRealEstateKind(id: string) {

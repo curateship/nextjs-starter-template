@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm"
+import { and, countDistinct, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm"
 
-import type { FeaturedPropertyRow, PropertyFeaturedState } from "@/lib/real-estate/real-estate-featured"
+import { FREE_SPOT, pageOfSpots, type SpotQuery } from "@/lib/directory/featured-spots"
+import { type FeaturedPropertyRow, type PropertyFeaturedState, propertySpotEnds } from "@/lib/real-estate/real-estate-featured"
 import { readDeal } from "@/lib/real-estate/real-estate-fields"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -96,12 +97,11 @@ function whyEnded(
 
 /**
  * The site's featured properties: the admin's free switch on a property that
- * is up, then every spot an agent paid for, newest first. "running" keeps the
- * paid spots that put their property first now (`spotRuns`).
+ * is up, and every spot an agent paid for. "running" keeps the paid spots that put their property first now (`spotRuns`).
  */
 export async function featuredProperties(
   workspaceId: string,
-  options: { spots: "running" | "all"; search?: string; limit: number; offset: number },
+  options: SpotQuery,
   database: CustomShellDb = db,
   at: Date = now()
 ): Promise<{ rows: FeaturedPropertyRow[]; total: number }> {
@@ -114,8 +114,7 @@ export async function featuredProperties(
         propertyEndsAt: siteRealEstate.endsAt,
       })
       .from(siteRealEstate)
-      .where(and(eq(siteRealEstate.workspaceId, workspaceId), isAProperty, eq(siteRealEstate.featured, true), isUp(at)))
-      .orderBy(asc(siteRealEstate.title), asc(siteRealEstate.id)),
+      .where(and(eq(siteRealEstate.workspaceId, workspaceId), isAProperty, eq(siteRealEstate.featured, true), isUp(at))),
     database
       .select({
         id: directoryFeaturedEntitlements.id,
@@ -130,6 +129,7 @@ export async function featuredProperties(
           isNotNull(directoryClaims.id)
         )}, false)`,
         running: sql<boolean>`coalesce(${spotRuns(at)}, false)`,
+        startsAt: directoryFeaturedEntitlements.startsAt,
         endsAt: directoryFeaturedEntitlements.endsAt,
         paidEndsAt: directoryFeaturedEntitlements.paidEndsAt,
         status: directoryFeaturedEntitlements.status,
@@ -152,28 +152,21 @@ export async function featuredProperties(
           isNotNull(directoryFeaturedEntitlements.propertyId),
           options.spots === "running" ? spotRuns(at) : undefined
         )
-      )
-      .orderBy(desc(directoryFeaturedEntitlements.endsAt), asc(directoryFeaturedEntitlements.id)),
+      ),
   ])
-  const words = options.search?.trim().toLowerCase()
   const all: FeaturedPropertyRow[] = [
     ...admin.map((row) => ({
+      ...FREE_SPOT,
       id: row.id,
-      kind: "admin" as const,
       propertyId: row.id,
       title: row.title,
       deal: readDeal(row.deal),
-      plan: null,
-      endsAt: null,
       propertyEndsAt: row.propertyEndsAt,
       neighbourhood: null,
       running: true,
       propertyUp: true,
       endedWords: "",
       endedAt: null,
-      amount: null,
-      currency: null,
-      buyerEmail: null,
     })),
     ...paid.map((row) => ({
       id: row.id,
@@ -182,6 +175,7 @@ export async function featuredProperties(
       title: row.title,
       deal: readDeal(row.deal),
       plan: row.plan,
+      startsAt: row.startsAt,
       endsAt: row.endsAt,
       propertyEndsAt: row.propertyEndsAt,
       neighbourhood: row.neighbourhood,
@@ -193,11 +187,10 @@ export async function featuredProperties(
       buyerEmail: row.buyerEmail,
     })),
   ]
-  const rows = words ? all.filter((row) => row.title.toLowerCase().includes(words)) : all
-  return { rows: rows.slice(options.offset, options.offset + options.limit), total: rows.length }
+  return pageOfSpots(all, options, propertySpotEnds)
 }
 
-/** How many spots run now, for the row's pill on the left. */
+/** How many spots run now, for the number on Featured properties. */
 export async function featuredPropertiesRunning(
   workspaceId: string,
   database: CustomShellDb = db,
@@ -244,6 +237,29 @@ export async function propertyFeaturedState(
   return { on: property?.featured ?? false, paid: paid ?? null }
 }
 
+/** How many of these properties have a spot running that somebody paid for. Deleting a property ends its spot. */
+export async function propertiesWithPaidSpot(
+  workspaceId: string,
+  propertyIds: string[],
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<number> {
+  if (!propertyIds.length) return 0
+  const [row] = await database
+    .select({ total: countDistinct(directoryFeaturedEntitlements.propertyId) })
+    .from(directoryFeaturedEntitlements)
+    .innerJoin(siteRealEstate, eq(siteRealEstate.id, directoryFeaturedEntitlements.propertyId))
+    .leftJoin(directoryClaims, agentsClaim)
+    .where(
+      and(
+        eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
+        inArray(directoryFeaturedEntitlements.propertyId, propertyIds),
+        spotRuns(at)
+      )
+    )
+  return row?.total ?? 0
+}
+
 /** The admin's free switch. Only a property that is up can be switched on; any can be switched off. */
 export async function setRealEstateFeatured(
   workspaceId: string,
@@ -269,9 +285,9 @@ export async function setRealEstateFeatured(
 }
 
 /**
- * "Stop featuring" on the Featured properties row: switches the admin's off,
- * or revokes a paid spot with no refund, the same as Revoke on the Listings
- * dashboard's Placements row.
+ * "End the spot" on Featured properties: switches the admin's off,
+ * or revokes a paid spot with no refund, the same as on the Listings
+ * dashboard's Featured listings.
  */
 export async function stopFeaturingProperty(
   workspaceId: string,
@@ -295,6 +311,6 @@ export async function stopFeaturingProperty(
       )
     )
     .limit(1)
-  if (!own) throw new Error("That placement is no longer active.")
+  if (!own) throw new Error("That spot is no longer active.")
   await revokeFeaturedEntitlement(workspaceId, spot.id, adminId, "", database)
 }

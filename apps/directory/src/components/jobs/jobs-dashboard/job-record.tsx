@@ -7,50 +7,32 @@ import {
   CalendarClockIcon,
   CalendarIcon,
   CalendarXIcon,
+  CircleDotIcon,
   ClockIcon,
-  CopyIcon,
   DollarSignIcon,
   FileTextIcon,
   InfoIcon,
   ListIcon,
   MapPinIcon,
   MessageCircleQuestionIcon,
+  MessageSquareTextIcon,
   SendIcon,
   ShapesIcon,
   SunIcon,
-  Trash2Icon,
   TypeIcon,
   UsersIcon,
 } from "lucide-react"
-import { toast } from "sonner"
 
-import { RecordFrame } from "@/components/crm/record-frame"
+import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
-import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
-import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
-import {
-  AutoSaveWords,
-  PickGroup,
-  RecordMenu,
-  SavesWhenLeft,
-  useAutoSave,
-  useOpenInMenu,
-  type MenuAction,
-} from "@/components/directory/listings-dashboard/section-parts"
-import { PostedByLine } from "@/components/directory/posted-by-line"
-import {
-  PropertyBoxRow,
-  PropertyButton,
-  PropertyChange,
-  PropertyFact,
-  PropertyMenuRow,
-  PropertyRows,
-  PropertyText,
-  type PropertyTone,
-} from "@/components/directory/property-rows"
-import { WrappedTitle } from "@/components/directory/wrapped-title"
+import { ADDRESS_WHY, PageAddressRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
+import { SavesWhenLeft } from "@/components/directory/listings-dashboard/section-parts"
+import { MissingNotice } from "@/components/directory/missing-notice"
+import { PostedByLines } from "@/components/directory/posted-by-line"
+import { ViewsCard } from "@/components/directory/views-card"
+import { JobDescriptionField } from "@/components/jobs/job-description-field"
 import {
   JobApplyFields,
   JobExperienceFields,
@@ -59,46 +41,39 @@ import {
   JobShiftTicks,
   JobStartFields,
 } from "@/components/jobs/job-form-fields"
-import { JobDescriptionField } from "@/components/jobs/job-description-field"
 import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import { CharacterCount } from "@/components/shared/character-count"
-import { RowButton } from "@/components/shared/notes/pick-rows"
-import { RecordPreviewLink } from "@/components/shared/record-preview-link"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { ErrorRow } from "@/components/ui/error-row"
+  PropertyBoxRow,
+  PropertyButton,
+  PropertyChange,
+  PropertyFact,
+  PropertyLong,
+  PropertyMenuRow,
+  PropertyRows,
+  PropertySaveRow,
+  type PropertyTone,
+} from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordNotice } from "@/components/shared/record-status"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { pageAction, type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
+import { answerActions, type KeptNote, NoteBackCard, warnNotEmailed } from "@/components/shared/three-panel/request-answer"
+import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { Textarea } from "@/components/ui/textarea"
-import {
-  answerJob,
-  closeJobsNow,
-  getJobErrorMessage,
-  loadJob,
-  publishDraftJob,
-  saveJob,
-  type JobForAdmin,
-  type JobPatch,
-} from "@/lib/api/jobs/jobs"
+import { answerJob, getJobErrorMessage, type JobForAdmin, type JobPatch, publishDraftJob, saveJob, type SiteJob } from "@/lib/api/jobs/jobs"
 import type { JobKind } from "@/lib/api/jobs/kinds"
 import { formCustomValues } from "@/lib/directory/custom-fields"
 import { NO_KIND } from "@/lib/directory/listing-types"
-import { waitedText } from "@/lib/directory/listings-dashboard-page"
+import { waitedText } from "@/lib/format/waiting"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
-import { changedJobParts, jobDraft, readJobDraft, type JobDraft } from "@/lib/jobs/job-draft"
+import { changedJobParts, type JobDraft, jobDraft, readJobDraft } from "@/lib/jobs/job-draft"
 import {
   APPLY_BY_LABELS,
   applyHost,
@@ -123,18 +98,23 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 const NONE = "none"
 
-/** What the list that owns the record does for it. */
-export type JobRecordActions = {
-  busy: boolean
-  duplicate: () => void
-  remove: () => void
-  /** The record left the list showing: where it is now, or null when it is in none of the tabs. */
-  moved: (to: { open: string; tab?: "closed" } | null) => Promise<void>
+/** What the actions need to know of a job. */
+export type ActionJob = Pick<SiteJob, "id" | "title" | "slug" | "status" | "changesJobId">
+
+type JobRecordProps = {
+  kinds: JobKind[]
+  work: RecordWork
+  /** What can be done to any job, the same from its row. */
+  actionsOf: (job: ActionJob) => RecordAction[]
+  /** The note being written back to the owner. */
+  note: KeptNote
+  onSaved: () => void
+  /** It was approved or rejected, so it leaves Needs you and the next opens. */
+  onAnswered: () => Promise<void>
 }
 
 /**
- * One job on the right of the Jobs dashboard (task jobs/01, Part 1), in the
- * shell's record frame, its fields as lines the way an open listing's are.
+ * One job on the right of the Jobs dashboard (task jobs/01, Part 1).
  *
  * - **A draft, open or closed job** saves itself 700ms after the last change.
  * - **A job an owner sent** is read as it was sent, and the footer answers it.
@@ -144,43 +124,39 @@ export type JobRecordActions = {
 export function JobRecord({
   jobId,
   title,
-  kinds,
-  actions,
-  onSaved,
-}: {
+  read: readJob,
+  onGone,
+  ...rest
+}: JobRecordProps & {
   jobId: string
   /** The row's name, for the header while the record is read. */
   title: string
-  kinds: JobKind[]
-  actions: JobRecordActions
-  onSaved: () => void
+  read: (id: string) => Promise<JobForAdmin | null>
+  onGone: () => void
 }) {
+  const { version } = rest.work
   // Wrapped, so a job that is gone (an answer of null) is told apart from one
   // still being read.
-  const read = useLoad(() => loadJob(jobId).then((record) => ({ record })), getJobErrorMessage, { keys: [jobId] })
+  const read = useLoad(() => readJob(jobId).then((record) => ({ record, version })), getJobErrorMessage, { keys: [jobId, version] })
   const record = read.data?.record
   if (!record) {
     return (
-      <RecordFrame
-        avatar={<BriefcaseBusinessIcon aria-hidden />}
+      <OpeningRecord
+        icon={<BriefcaseBusinessIcon aria-hidden />}
         title={title}
-        hideLabel="Hide the job"
-        body={
-          read.error ? (
-            <ErrorRow message={read.error} onRetry={read.retry} />
-          ) : read.data ? (
-            <DetailNote>That job no longer exists.</DetailNote>
-          ) : (
-            <LoadingRow label="Opening the job…" />
-          )
-        }
+        noun="job"
+        error={read.error}
+        onRetry={read.retry}
+        gone={Boolean(read.data)}
+        onGone={onGone}
       />
     )
   }
+  const key = `${jobId}-${read.data!.version}`
   return record.live ? (
-    <ChangeRecord key={jobId} record={record} live={record.live} kinds={kinds} actions={actions} />
+    <ChangeRecord key={key} record={record} live={record.live} {...rest} />
   ) : (
-    <JobForm key={jobId} record={record} kinds={kinds} actions={actions} onSaved={onSaved} />
+    <JobForm key={key} record={record} {...rest} />
   )
 }
 
@@ -188,63 +164,25 @@ function PlacePhoto({ url }: { url: string }) {
   return url ? <img src={url} alt="" className="size-6 rounded-md object-cover" /> : <BriefcaseBusinessIcon aria-hidden />
 }
 
-/** Reject and Approve, for a job or a change, with the window that asks for a note. */
-function useAnswer(record: JobForAdmin, moved: JobRecordActions["moved"]) {
-  const change = record.live !== null
-  const [asking, setAsking] = React.useState(false)
-  const [note, setNote] = React.useState("")
-  const [run, busy] = useAsyncAction(getJobErrorMessage)
-  const answer = (approve: boolean) =>
-    void run(async () => {
-      const { jobId, emailed } = await answerJob({ id: record.job.id, approve, note: approve ? undefined : note })
-      setAsking(false)
-      // Amber, not green, when the owner was not reached: the answer held, but it is not finished.
-      if (!emailed) toast.warning(`${approve ? "Approved" : "Rejected"}, but the owner could not be emailed.`)
-      await moved(approve ? { open: jobId } : null)
-    })
-  return {
-    busy,
-    reject: () => setAsking(true),
-    approve: () => answer(true),
-    window: (
-      <Dialog open={asking} onOpenChange={(open) => !busy && setAsking(open)}>
-        <DialogContent variant="admin" className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{change ? "Reject this change?" : "Reject this job?"}</DialogTitle>
-            <DialogDescription>
-              {change
-                ? "The live job stays as it was. The owner is emailed."
-                : "The owner is emailed, and can fix it and send it again."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <FieldLabel htmlFor="job-review-note">Note to the owner (optional)</FieldLabel>
-                <CharacterCount value={note} max={JOB_REVIEW_NOTE_MAX} />
-              </div>
-              <Textarea
-                id="job-review-note"
-                rows={4}
-                maxLength={JOB_REVIEW_NOTE_MAX}
-                value={note}
-                disabled={busy}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </div>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setAsking(false)}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" disabled={busy} onClick={() => answer(false)}>
-              Reject
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    ),
+/** Reject and Approve, for a job or a change. The owner is emailed either way. */
+function useAnswer({ job, live }: JobForAdmin, { work, note, onAnswered }: Pick<JobRecordProps, "work" | "note" | "onAnswered">) {
+  const send = async (approve: boolean) => {
+    const { emailed } = await answerJob({ id: job.id, approve, note: approve ? undefined : note.note })
+    if (!emailed) warnNotEmailed()
+    await onAnswered()
   }
+  return answerActions({
+    approve: { label: live ? "Approve the change" : "Approve and publish", short: "Approve", act: () => void work.run(() => send(true)) },
+    reject: {
+      title: live ? `Reject the change to ${live.title}?` : `Reject ${job.title}?`,
+      description: live
+        ? "The live job stays as it was. The owner is emailed your note."
+        : "The owner is emailed your note, and can fix it and send it again.",
+      work: () => send(false),
+    },
+    busy: work.busy,
+    describeError: getJobErrorMessage,
+  })
 }
 
 function sentAgo(since: Date | string | null) {
@@ -253,20 +191,10 @@ function sentAgo(since: Date | string | null) {
   return text === "Today" ? "Sent today" : `Sent ${text} ago`
 }
 
-function deleteAction(label: string, actions: JobRecordActions): MenuAction {
-  return {
-    label,
-    icon: <Trash2Icon className="size-4" />,
-    destructive: true,
-    onSelect: actions.remove,
-    disabled: actions.busy,
-  }
-}
-
 /** Each changed line's icon, the same one the job's own line has. A site's own field gets the list icon. */
 const CHANGE_ICONS: Record<string, React.ReactNode> = {
   Title: <TypeIcon />,
-  Kind: <ShapesIcon />,
+  Type: <ShapesIcon />,
   Pay: <DollarSignIcon />,
   "Full or part time": <ClockIcon />,
   Shifts: <SunIcon />,
@@ -283,80 +211,58 @@ const CHANGE_ICONS: Record<string, React.ReactNode> = {
 }
 
 /** An owner's change to a live job: who sent it, then only the lines it would move. */
-function ChangeRecord({
-  record,
-  live,
-  kinds,
-  actions,
-}: {
-  record: JobForAdmin
-  live: NonNullable<JobForAdmin["live"]>
-  kinds: JobKind[]
-  actions: JobRecordActions
-}) {
+function ChangeRecord({ record, live, ...rest }: JobRecordProps & { record: JobForAdmin; live: NonNullable<JobForAdmin["live"]> }) {
   const { job, sections } = record
-  const answer = useAnswer(record, actions.moved)
+  const { kinds, work, note, actionsOf } = rest
+  const answer = useAnswer(record, rest)
   const differences = jobDifferences(live, job, kinds, sections)
   return (
-    <>
-      <RecordFrame
-        avatar={<PlacePhoto url={job.place.image} />}
-        title={live.title}
-        line={`Change to a live job, ${job.place.name}`}
-        hideLabel="Hide the change"
-        actions={
-          <>
-            <RecordPreviewLink word="job" path={`/jobs/${live.slug}`} published={live.status !== "draft"} />
-            <RecordMenu label="Change menu" actions={[deleteAction("Delete change", actions)]} />
-          </>
-        }
-        bodyClassName="gap-3 pt-2"
-        body={
-          <>
+    <RecordFrame
+      avatar={<PlacePhoto url={job.place.image} />}
+      title={live.title}
+      line={["Change to a live job", job.place.name].filter(Boolean).join(" · ")}
+      hideLabel="Hide the change"
+      status={{ label: JOB_STATUS_LABELS.waiting, dot: STATUS_DOT.waiting }}
+      body={
+        <>
+          <RecordDetails storageId="job-change-details">
             <PropertyRows>
-              <PostedByLine postedBy={record.postedBy} />
+              <PropertyFact
+                icon={<CircleDotIcon />}
+                label="Status"
+                value={sentAgo(job.submittedAt)}
+                tip="Approving publishes it. The live job stays as it was until then, and the change adds no days."
+              />
               {differences.map((line) => (
                 <PropertyChange key={line.label} icon={CHANGE_ICONS[line.label] ?? <ListIcon />} label={line.label} was={line.was} now={line.now} />
               ))}
+              {differences.length ? null : <PropertyFact icon={<ListIcon />} label="Changes" value="The live job says all of it already" tone="empty" />}
+              <PostedByLines postedBy={record.postedBy} />
             </PropertyRows>
-            {differences.length ? null : <DetailNote>The live job already says all of this.</DetailNote>}
-          </>
-        }
-        state={
-          <span className="text-muted-foreground">
-            {sentAgo(job.submittedAt)}. The live job stays as it was, and the change adds no days.
-          </span>
-        }
-        footer={
-          <>
-            <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
-              Reject
-            </Button>
-            <Button type="button" disabled={answer.busy} onClick={answer.approve}>
-              Approve the change
-            </Button>
-          </>
-        }
-      />
-      {answer.window}
-    </>
+          </RecordDetails>
+          <NoteBackCard {...note} max={JOB_REVIEW_NOTE_MAX} onlyWithReject busy={work.busy} />
+        </>
+      }
+      footer={
+        <RecordFooter
+          kind="job-change"
+          defaults={[]}
+          label="More for this change"
+          actions={[
+            ...answer,
+            pageAction({ word: "job", path: `/jobs/${live.slug}`, published: live.status !== "draft" }),
+            ...actionsOf({ ...job, title: live.title }),
+          ]}
+        />
+      }
+    />
   )
 }
 
 /** Everything the open job saves by itself, as it is typed. */
 type Form = JobDraft & { listingId: string | null; placeName: string; placeAddress: string }
 
-function JobForm({
-  record,
-  kinds,
-  actions,
-  onSaved,
-}: {
-  record: JobForAdmin
-  kinds: JobKind[]
-  actions: JobRecordActions
-  onSaved: () => void
-}) {
+function JobForm({ record, kinds, work, actionsOf, note, onSaved, onAnswered }: JobRecordProps & { record: JobForAdmin }) {
   const { job, sections, payRequired } = record
   const navigate = useNavigate()
   const editable = job.status === "draft" || job.status === "open" || job.status === "closed"
@@ -397,10 +303,10 @@ function JobForm({
     saved.current = next
     onSaved()
   }
-  const auto = useAutoSave({
+  const auto = useFormAutoSave({
     value: form,
     ready: !why,
-    message: getJobErrorMessage,
+    describeError: getJobErrorMessage,
     save: async () => {
       if (patch) await save(patch)
     },
@@ -416,33 +322,30 @@ function JobForm({
     },
     message: getJobErrorMessage,
   })
-  const { menu: recordMenu, openBox } = useOpenInMenu()
+  useOpenForm(work.openForm, job.id, auto.flush)
+  const answer = useAnswer(record, { work, note, onAnswered })
+  const [openRow, setOpenRow] = React.useState<"title" | "pay" | "apply" | "page-address" | null>(null)
+  const rowState = (row: NonNullable<typeof openRow>) => ({
+    open: openRow === row,
+    onOpenChange: (open: boolean) => setOpenRow(open ? row : null),
+  })
+  /** The line that stops the save, for a click on why. */
+  const stops = !form.title.trim() ? "title" : read.problem && (read.field === "pay" || read.field === "apply") ? read.field : null
 
-  const answer = useAnswer(record, actions.moved)
-  const [run, busy] = useAsyncAction(getJobErrorMessage)
-  const [writing, setWriting] = React.useState(false)
-  const [closing, setClosing] = React.useState(false)
-
-  const publish = () =>
-    void run(async () => {
-      if (why) throw new Error(why)
-      // The last words typed go first, so what is published is what is on screen.
-      if (patch) await save(patch)
-      await publishDraftJob(job.id)
-      await actions.moved({ open: job.id })
-    })
-  const close = () =>
-    void run(async () => {
-      await closeJobsNow([job.id])
-      setClosing(false)
-      await actions.moved({ open: job.id, tab: "closed" })
-    })
+  const publish = () => {
+    if (why) {
+      showErrorToast(why)
+      if (stops) setOpenRow(stops)
+      return
+    }
+    work.act(job.id, () => publishDraftJob(job.id))
+  }
 
   const fields = { idPrefix: "job", draft: form, update }
   const pay = read.details ? payText(read.details) : ""
   const kind = kinds.find((each) => each.id === form.kindId) ?? null
   const tone = (value: string): PropertyTone => (value ? "plain" : "empty")
-  const words = (value: string) => (value ? <PropertyText>{value}</PropertyText> : "None")
+  const words = (value: string | null | undefined) => (value || "None")
   const onSite = form.applyBy === "form"
   const applyWords = onSite
     ? `${APPLY_BY_LABELS.form}${form.applyEmail ? `, to ${form.applyEmail}` : ""}`
@@ -451,24 +354,34 @@ function JobForm({
 
   /** A line with a small box behind it, or plain words on a job that waits for an answer. */
   const box = (
-    look: { icon: React.ReactNode; label: string; value: React.ReactNode; tone?: PropertyTone },
+    look: { icon: React.ReactNode; label: string; value: React.ReactNode; tone?: PropertyTone; wide?: "writing" } & Partial<ReturnType<typeof rowState>>,
     children: React.ReactNode
-  ) => (editable ? <PropertyBoxRow {...look}>{children}</PropertyBoxRow> : <PropertyFact {...look} />)
+  ) => {
+    if (editable) return <PropertyBoxRow {...look}>{children}</PropertyBoxRow>
+    const { icon, label, value, tone } = look
+    return <PropertyFact icon={icon} label={label} value={value} tone={tone} />
+  }
   /** The same for a line whose choices drop at once. */
   const menu = (
     look: { icon: React.ReactNode; label: string; value: React.ReactNode; tone?: PropertyTone },
     choices: Pick<React.ComponentProps<typeof PropertyMenuRow>, "options" | "selected" | "onPick" | "empty">
   ) => (editable ? <PropertyMenuRow {...look} {...choices} /> : <PropertyFact {...look} />)
 
-  const postedBy = record.postedBy?.name || record.postedBy?.email || (job.fromOwner ? "The owner" : "An admin")
+  const always = actionsOf({ ...job, title: form.title, slug: address.address }).map((action) =>
+    // Here it can say which line is missing, and go to it.
+    action.tick === "publish" ? { ...action, act: publish } : action
+  )
 
   return (
-    <>
       <RecordFrame
         avatar={<PlacePhoto url={job.place.image} />}
         title={form.title}
-        line={`${JOB_STATUS_LABELS[job.status]}, ${place.name || "no employer yet"}`}
+        line={`${JOB_STATUS_LABELS[job.status]} · ${place.name || "No employer yet"}`}
         hideLabel="Hide the job"
+        status={{
+          label: JOB_STATUS_LABELS[job.status],
+          dot: STATUS_DOT[job.status === "open" ? "live" : job.status === "waiting" || job.status === "unpaid" ? "waiting" : "quiet"],
+        }}
         onRename={
           editable
             ? async (name) => {
@@ -482,54 +395,41 @@ function JobForm({
               }
             : undefined
         }
-        actions={
-          <>
-            <RecordPreviewLink
-              word="job"
-              path={`/jobs/${address.address}`}
-              published={job.status === "open" || job.status === "closed"}
-            />
-            <RecordMenu
-              label="Job menu"
-              menu={recordMenu}
-              groups={
-                <PickGroup title="The job">
-                  {editable ? (
-                    <AddressPartRow
-                      part={address}
-                      title={form.title}
-                      hint="The part after /jobs/ in the job's address. Changing it changes the address. Old links forward to the new one."
-                    />
-                  ) : (
-                    <RowButton label="Address part" value={address.address} disabled open={false} />
-                  )}
-                  <RowButton label="Posted by" value={postedBy} disabled open={false} />
-                  <RowButton label="Status" value={JOB_STATUS_LABELS[job.status]} disabled open={false} />
-                </PickGroup>
-              }
-              actions={[
-                ...(editable
-                  ? [{ label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: actions.duplicate, disabled: actions.busy }]
-                  : []),
-                deleteAction("Delete job", actions),
-              ]}
-            />
-          </>
-        }
-        bodyClassName="gap-3 pt-2"
         body={
           <>
             {record.sameJob ? <SameJobNote record={record} /> : null}
-            {job.status === "refused" && job.reviewNote ? <DetailNote>You said: {job.reviewNote}</DetailNote> : null}
             {record.waitingChangeId ? (
-              <DetailNote>The owner has sent a change to this job. It is under Waiting.</DetailNote>
+              <RecordNotice onClick={() => void navigate({ to: "/admin/jobs", search: { tab: "waiting", open: record.waitingChangeId! } })}>
+                A change is waiting
+              </RecordNotice>
             ) : null}
+            <MissingNotice lines={job.status === "open" && payRequired && !pay ? ["No pay"] : []} />
+            <RecordDetails storageId="job-details" openWhen={openRow === "title" || openRow === "page-address"}>
             <PropertyRows>
-              {job.fromOwner ? <PostedByLine postedBy={record.postedBy} /> : null}
+              {editable ? (
+                <PropertyTextRow
+                  {...rowState("title")}
+                  icon={<BriefcaseBusinessIcon />}
+                  label="Name"
+                  value={form.title}
+                  shown={form.title.trim() ? undefined : "Missing"}
+                  tone={form.title.trim() ? "plain" : "wrong"}
+                  maxLength={JOB_TITLE_MAX}
+                  onType={(title) => update({ title })}
+                />
+              ) : (
+                <PropertyFact icon={<BriefcaseBusinessIcon />} label="Name" value={form.title} />
+              )}
+              <PropertyFact
+                icon={<CircleDotIcon />}
+                label="Status"
+                value={job.status === "waiting" ? sentAgo(job.submittedAt) : JOB_STATUS_LABELS[job.status]}
+                tip={job.status === "waiting" ? "Approving publishes it." : undefined}
+              />
               {menu(
                 {
                   icon: <ShapesIcon />,
-                  label: "Kind",
+                  label: "Type",
                   value: kind ? <ListingTypeChip type={kind} /> : NO_KIND,
                   tone: kind ? "plain" : "empty",
                 },
@@ -540,14 +440,87 @@ function JobForm({
                   ],
                   selected: form.kindId ?? NONE,
                   onPick: (next) => update({ kindId: next === NONE ? null : next }),
-                  empty: "Make kinds in the Kinds row.",
+                  empty: "Make a type first, under Job types on the left.",
                 }
               )}
+              {box(
+                {
+                  icon: <MapPinIcon />,
+                  label: "Place",
+                  value: [place.name, place.address].filter(Boolean).join(", ") || "Missing",
+                  tone: place.name ? "plain" : "missing",
+                },
+                <PlaceFields
+                  listing={listing}
+                  form={form}
+                  update={update}
+                  onListing={(next) => {
+                    setListing(next)
+                    update({ listingId: next?.id ?? null })
+                  }}
+                />
+              )}
+              {job.status === "open" && job.closesAt ? (
+                <PropertyFact icon={<CalendarClockIcon />} label="Closes" value={formatDate(job.closesAt)} />
+              ) : null}
+              {job.status === "closed" && job.closedAt ? (
+                <PropertyFact
+                  icon={<CalendarXIcon />}
+                  label="Closed"
+                  value={`${formatDate(job.closedAt)}${job.closeReason ? `. ${JOB_CLOSE_REASON_LABELS[job.closeReason]}` : ""}`}
+                />
+              ) : null}
+              {editable ? (
+                <PropertyBoxRow
+                  icon={<FileTextIcon />}
+                  label="Description"
+                  value={words(form.description.trim())}
+                  tone={tone(form.description.trim())}
+                  wide="writing"
+                >
+                  <JobDescriptionField id="job-description" value={form.description} rows={14} onChange={(description) => update({ description })} />
+                </PropertyBoxRow>
+              ) : (
+                <PropertyLong icon={<FileTextIcon />} label="Description">
+                  {form.description.trim() || "None"}
+                </PropertyLong>
+              )}
+              {job.status === "refused" && job.reviewNote ? (
+                <PropertyLong icon={<MessageSquareTextIcon />} label="Your note">
+                  {job.reviewNote}
+                </PropertyLong>
+              ) : null}
+              {editable ? (
+                <PageAddressRow
+                  {...rowState("page-address")}
+                  part={address}
+                  title={form.title}
+                  hint="The part after /jobs/ in the job's address. Changing it changes the address. Old links forward to the new one."
+                />
+              ) : null}
+              {job.fromOwner ? <PostedByLines postedBy={record.postedBy} /> : null}
+              <NewsletterPickLine kind="jobs" id={job.id} />
+              {editable ? (
+                <PropertySaveRow
+                  state={address.saving ? "saving" : auto.state}
+                  stopped={
+                    why
+                      ? { words: why, fix: () => setOpenRow(stops) }
+                      : address.problem
+                        ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
+                        : null
+                  }
+                />
+              ) : null}
+            </PropertyRows>
+            </RecordDetails>
+            <RecordGroup storageId="job-work" icon={<ClockIcon />} title="Work" openWhen={openRow === "pay"}>
               {box(
                 {
                   icon: <DollarSignIcon />,
                   label: "Pay",
                   value: read.problem && read.field === "pay" ? "Not finished" : pay ? words(pay) : payRequired ? "Missing" : "None",
+                  ...rowState("pay"),
                   tone: read.problem && read.field === "pay" ? "wrong" : pay ? "plain" : payRequired ? "missing" : "empty",
                 },
                 <JobPayFields {...fields} />
@@ -562,7 +535,7 @@ function JobForm({
                 {
                   options: [
                     ...JOB_HOURS.map((each) => ({ value: each, label: JOB_HOURS_LABELS[each] })),
-                    { value: NONE, label: "Not said" },
+                    { value: NONE, label: "None" },
                   ],
                   selected: form.hours ?? NONE,
                   onPick: (next) => update({ hours: readJobHours(next) }),
@@ -580,28 +553,14 @@ function JobForm({
                 { icon: <CalendarIcon />, label: "Starts", value: words(startText(form)), tone: tone(startText(form)) },
                 <JobStartFields {...fields} />
               )}
-              {box(
-                {
-                  icon: <MapPinIcon />,
-                  label: "Place",
-                  value: words([place.name, place.address].filter(Boolean).join(", ")),
-                  tone: place.name ? "plain" : "missing",
-                },
-                <PlaceFields
-                  listing={listing}
-                  form={form}
-                  update={update}
-                  onListing={(next) => {
-                    setListing(next)
-                    update({ listingId: next?.id ?? null })
-                  }}
-                />
-              )}
+            </RecordGroup>
+            <RecordGroup storageId="job-applying" icon={<SendIcon />} title="Applying" openWhen={openRow === "apply"}>
               {box(
                 {
                   icon: <SendIcon />,
                   label: "Apply",
-                  value: read.problem && read.field === "apply" ? "Not finished" : <PropertyText>{applyWords}</PropertyText>,
+                  value: read.problem && read.field === "apply" ? "Not finished" : applyMissing ? "Missing" : applyWords,
+                  ...rowState("apply"),
                   tone: read.problem && read.field === "apply" ? "wrong" : applyMissing ? "missing" : "plain",
                 },
                 <JobApplyFields {...fields} labels={APPLY_BY_LABELS} />
@@ -639,16 +598,6 @@ function JobForm({
                   onPick: (next) => update({ usesAi: next === "yes" }),
                 }
               )}
-              {job.status === "open" && job.closesAt ? (
-                <PropertyFact icon={<CalendarClockIcon />} label="Closes" value={formatDate(job.closesAt)} />
-              ) : null}
-              {job.status === "closed" && job.closedAt ? (
-                <PropertyFact
-                  icon={<CalendarXIcon />}
-                  label="Closed"
-                  value={`${formatDate(job.closedAt)}${job.closeReason ? `. ${JOB_CLOSE_REASON_LABELS[job.closeReason]}` : ""}`}
-                />
-              ) : null}
               {job.status === "open" || job.status === "closed" ? (
                 job.applications ? (
                   <PropertyButton
@@ -658,34 +607,10 @@ function JobForm({
                     onClick={() => void navigate({ to: "/admin/jobs", search: { section: "applications", job: job.id } })}
                   />
                 ) : (
-                  <PropertyFact
-                    icon={<UsersIcon />}
-                    label="Applications"
-                    value={onSite ? "Nobody yet" : "Taken on their site"}
-                    tone="empty"
-                  />
+                  <PropertyFact icon={<UsersIcon />} label="Applications" value={onSite ? "None" : "Taken on their site"} tone="empty" />
                 )
               ) : null}
-              {editable ? (
-                <PropertyButton
-                  icon={<FileTextIcon />}
-                  label="Description"
-                  value={words(form.description.trim())}
-                  tone={tone(form.description.trim())}
-                  aria-haspopup="dialog"
-                  open={writing}
-                  onClick={() => setWriting(true)}
-                />
-              ) : null}
-              <NewsletterPickLine kind="jobs" id={job.id} />
-            </PropertyRows>
-            {editable ? null : (
-              <section className="grid gap-1 text-sm">
-                <h3 className="text-muted-foreground">Description</h3>
-                <p className="whitespace-pre-line [overflow-wrap:anywhere]">{form.description.trim() || "None"}</p>
-              </section>
-            )}
-            <div className="grid grid-cols-[minmax(0,1fr)]">
+            </RecordGroup>
               {/* `inert` on a job that waits: it is answered as it was sent. */}
               <div inert={!editable} className="grid grid-cols-[minmax(0,1fr)]">
                 <ListingCustomCards
@@ -695,73 +620,23 @@ function JobForm({
                   onChange={(customValues) => update({ customValues })}
                 />
               </div>
-            </div>
+            {job.status === "waiting" ? (
+              <NoteBackCard {...note} max={JOB_REVIEW_NOTE_MAX} onlyWithReject busy={work.busy} />
+            ) : (
+              <ViewsCard kind="job" id={job.id} />
+            )}
           </>
         }
-        state={
-          editable ? (
-            <AutoSaveWords
-              state={address.saving ? "saving" : auto.state}
-              ready={!why && !address.problem}
-              why={why ?? ADDRESS_WHY}
-              onFix={why ? undefined : () => openBox({ row: `${address.id}-row`, box: address.id })}
-            />
-          ) : (
-            <span className="text-muted-foreground">
-              {job.status === "waiting" ? sentAgo(job.submittedAt) : JOB_STATUS_LABELS[job.status]}
-            </span>
-          )
-        }
         footer={
-          job.status === "waiting" ? (
-            <>
-              <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
-                Reject
-              </Button>
-              <Button type="button" disabled={answer.busy} onClick={answer.approve}>
-                Approve and publish
-              </Button>
-            </>
-          ) : job.status === "draft" ? (
-            <Button type="button" disabled={busy} onClick={publish}>
-              Publish
-            </Button>
-          ) : job.status === "open" ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setClosing(true)}>
-              Close job
-            </Button>
-          ) : null
+          <RecordFooter
+            // What waits has its own ticks, so Reject and Approve keep their words.
+            kind={job.status === "waiting" ? "job-waiting" : "job"}
+            defaults={job.status === "waiting" ? [] : ["publish", "close", "again", "page"]}
+            label="More for this job"
+            actions={[...(job.status === "waiting" ? answer : []), ...always]}
+          />
         }
       />
-      {answer.window}
-      <ConfirmDialog
-        open={closing}
-        onOpenChange={setClosing}
-        title="Close this job?"
-        description={closeJobsWords(1)}
-        confirmLabel="Close job"
-        loading={busy}
-        onConfirm={close}
-      />
-      <Dialog open={writing} onOpenChange={setWriting}>
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>
-              <WrappedTitle>{form.title}</WrappedTitle>
-            </DialogTitle>
-            <DialogDescription>It saves itself as you type.</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <JobDescriptionField id="job-description" value={form.description} rows={14} onChange={(description) => update({ description })} />
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={() => setWriting(false)}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
   )
 }
 
@@ -778,21 +653,11 @@ function SameJobNote({ record }: { record: JobForAdmin }) {
   const same = record.sameJob
   if (!same) return null
   return (
-    <div role="note" className="grid justify-items-start gap-2 rounded-lg border p-3 text-sm">
-      <p>
-        {record.job.place.name} already has {same.status === "open" ? "an open" : "a waiting"} job called {same.title}.
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          void navigate({ to: "/admin/jobs", search: { tab: same.status === "open" ? undefined : "waiting", open: same.id } })
-        }
-      >
-        Open it
-      </Button>
-    </div>
+    <RecordNotice
+      onClick={() => void navigate({ to: "/admin/jobs", search: { tab: same.status === "open" ? undefined : "waiting", open: same.id } })}
+    >
+      {record.job.place.name} already has {same.status === "open" ? "an open" : "a waiting"} job called {same.title}
+    </RecordNotice>
   )
 }
 

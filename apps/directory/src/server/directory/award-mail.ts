@@ -197,6 +197,56 @@ export async function runAwardsPass(
 type AwardRow = typeof directoryAwards.$inferSelect
 type Site = { id: string; name: string; url: string }
 
+/** Who has a listing on one of this award's ballots, by owner, with the questions each listing is on. */
+async function openingOwners(award: { id: string }, siteId: string, database: CustomShellDb) {
+  const questions = await database
+    .select({ title: directoryAwardQuestions.title, categoryId: directoryAwardQuestions.categoryId })
+    .from(directoryAwardQuestions)
+    .where(and(eq(directoryAwardQuestions.workspaceId, siteId), eq(directoryAwardQuestions.awardId, award.id)))
+    .orderBy(directoryAwardQuestions.position)
+
+  // Each listing on any ballot, with the questions it is on.
+  const onWhich = new Map<string, string[]>()
+  for (const question of questions) {
+    if (!question.categoryId) continue
+    for (const id of await ballotListingIds(siteId, question.categoryId, database)) {
+      onWhich.set(id, [...(onWhich.get(id) ?? []), question.title])
+    }
+  }
+  return { onWhich, owners: byOwner(await ownersOf(siteId, [...onWhich.keys()], database)) }
+}
+
+/**
+ * How many owners will be emailed that voting is open once these drafts are
+ * published, for the question Publish asks. An award whose email has gone, or
+ * whose voting is over, tells nobody.
+ */
+export async function awardOpeningEmails(
+  siteId: string,
+  ids: string[],
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<number> {
+  const awards = await database
+    .select()
+    .from(directoryAwards)
+    .where(
+      and(
+        eq(directoryAwards.workspaceId, siteId),
+        inArray(directoryAwards.id, ids),
+        eq(directoryAwards.status, "draft"),
+        isNull(directoryAwards.openingMailAt)
+      )
+    )
+  const timeZone = await siteTimeZone(siteId, database)
+  const emails = new Set<string>()
+  for (const award of awards) {
+    if (awardStage(award, timeZone, at) === "closed") continue
+    for (const email of (await openingOwners(award, siteId, database)).owners.keys()) emails.add(email)
+  }
+  return emails.size
+}
+
 async function sendOpening(
   award: AwardRow,
   site: Site,
@@ -204,23 +254,9 @@ async function sendOpening(
   database: CustomShellDb,
   send: Send
 ): Promise<number> {
-  const questions = await database
-    .select({ title: directoryAwardQuestions.title, categoryId: directoryAwardQuestions.categoryId })
-    .from(directoryAwardQuestions)
-    .where(eq(directoryAwardQuestions.awardId, award.id))
-    .orderBy(directoryAwardQuestions.position)
-
-  // Each listing on any ballot, with the questions it is on.
-  const onWhich = new Map<string, string[]>()
-  for (const question of questions) {
-    if (!question.categoryId) continue
-    for (const id of await ballotListingIds(site.id, question.categoryId, database)) {
-      onWhich.set(id, [...(onWhich.get(id) ?? []), question.title])
-    }
-  }
-  const owners = await ownersOf(site.id, [...onWhich.keys()], database)
+  const { onWhich, owners } = await openingOwners(award, site.id, database)
   let sent = 0
-  for (const [email, rows] of byOwner(owners)) {
+  for (const [email, rows] of owners) {
     const message = openingEmail({
       siteName: site.name,
       siteUrl: site.url,

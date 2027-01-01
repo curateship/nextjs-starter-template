@@ -24,3 +24,6 @@ export function categoryTreeOrder<Category extends { id: string; parentId: strin
   walk(null, 0)
   return rows
 }
+
+/** The picks with one more, or with it taken off. */
+export const toggled = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((each) => each !== id) : [...ids, id])

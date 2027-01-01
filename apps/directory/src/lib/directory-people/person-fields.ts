@@ -213,7 +213,7 @@ export type PersonGap = (typeof PERSON_GAPS)[number]
 
 export const PERSON_GAP_LABELS: Record<PersonGap, string> = {
   photo: "No photo",
-  writeUp: "No write-up",
+  writeUp: "No description",
   role: "No role",
   closed: "Every place is closed",
 }

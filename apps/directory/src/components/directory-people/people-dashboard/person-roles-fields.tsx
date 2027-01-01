@@ -1,7 +1,7 @@
 import { PlusIcon } from "lucide-react"
 
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
-import { OrderedRows } from "@/components/directory/ordered-rows"
+import { RecordRows } from "@/components/directory/record-rows"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { PERSON_ROLES_MAX } from "@/lib/directory-people/person-fields"
@@ -23,17 +23,16 @@ export function PersonRolesFields({
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">The first is their main role, the one a card shows. Their page shows them all.</p>
       {held.length ? (
-        <OrderedRows
+        <RecordRows
           id="person-roles"
           rows={held.map((role, index) => ({ id: role.id, name: role.name, line: index === 0 ? "Main role" : undefined }))}
-          numbered={false}
           onOrder={onChange}
           onRemove={(id) => onChange(picked.filter((each) => each !== id))}
           removeLabel={(row) => `Take ${row.name} off`}
         />
       ) : null}
       {!roles.length ? (
-        <p className="text-sm">No roles yet. Make one under Roles, in the ⋮ beside People on the left.</p>
+        <p className="text-sm">No roles yet. Make one under Roles on the left.</p>
       ) : held.length >= PERSON_ROLES_MAX ? (
         <p className="text-sm">A person can have up to {PERSON_ROLES_MAX} roles.</p>
       ) : free.length ? (

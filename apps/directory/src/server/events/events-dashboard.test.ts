@@ -1,19 +1,14 @@
 import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { EVENTS_PAGE_ERRORS } from "@/lib/events/events-dashboard-page"
 import { createCategory } from "@/server/directory/categories"
 import { setContentCategories } from "@/server/directory/content-categories"
 import { createEvent, listEvents, updateEvent } from "@/server/events/events"
 import {
-  comingUp,
-  eventCategoryCounts,
   eventsSectionCounts,
+  eventsTabCounts,
   featuredEvents,
-  getEventsPage,
   listAllSignUps,
-  saveEventsPageBody,
-  setEventsPageLock,
 } from "@/server/events/events-dashboard"
 import { saveEventAndDates } from "@/server/events/repeats"
 import { EVENT_CONTENT_TYPE } from "@/server/events/schema"
@@ -59,6 +54,17 @@ describe("the Events row's tabs", () => {
     expect((await listEvents(siteId, {}, database)).tabCounts).toEqual({ upcoming: 1, past: 1, draft: 1 })
   })
 
+  it("starts Upcoming with the soonest, and Past with the newest", async () => {
+    await event("Later", "2099-06-01")
+    await event("Sooner", "2099-05-01")
+    await event("Long over", "2019-05-01")
+    await event("Just over", "2020-05-01")
+    const titles = (tab: "upcoming" | "past") =>
+      listEvents(siteId, { tab }, database).then((found) => found.events.map((row) => row.title))
+    expect(await titles("upcoming")).toEqual(["Sooner", "Later"])
+    expect(await titles("past")).toEqual(["Just over", "Long over"])
+  })
+
   it("narrows to one category and counts the tabs inside it", async () => {
     const food = await createCategory(siteId, { name: "Food" }, database)
     const market = await event("Night market", "2099-05-01")
@@ -67,30 +73,17 @@ describe("the Events row's tabs", () => {
     const found = await listEvents(siteId, { tab: "upcoming", categoryId: food.id }, database)
     expect(found.events.map((row) => row.id)).toEqual([market.id])
     expect(found.tabCounts.upcoming).toBe(1)
-    expect(await eventCategoryCounts(siteId, database)).toEqual([{ id: food.id, name: "Food", count: 1 }])
   })
 })
 
 describe("the left page", () => {
-  it("starts with Dashboards, Coming up and Categories, and refuses a save while locked", async () => {
-    const first = await getEventsPage(siteId, database)
-    expect(first.page.body).toContain("noteEventsSections")
-    expect(first.page.body).toContain("noteEventsComing")
-    // A page saved without the Dashboards block gets it back.
-    await saveEventsPageBody(siteId, JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] }), database)
-    expect((await getEventsPage(siteId, database)).page.body).toContain("noteEventsSections")
-    await setEventsPageLock(siteId, true, database)
-    await expect(saveEventsPageBody(siteId, first.page.body, database)).rejects.toThrow(EVENTS_PAGE_ERRORS.locked)
-  })
-
-  it("lists what is coming up, soonest first, and counts each row", async () => {
+  it("counts each row", async () => {
     const later = await event("Later", "2099-06-01", { takesSignUps: true })
-    const sooner = await event("Sooner", "2099-05-01")
+    await event("Sooner", "2099-05-01")
     await event("Over", "2020-05-01")
-    const coming = await comingUp(siteId, 5, database)
-    expect(coming.rows.map((row) => row.id)).toEqual([sooner.id, later.id])
     await signUpForEvent(siteId, later.id, { name: "Sam", email: "sam@example.com" }, { ip: "10.0.0.1" }, database)
-    expect(await eventsSectionCounts(siteId, database)).toEqual({ events: 3, festivals: 0, signups: 1, featured: 0, fields: 0 })
+    expect(await eventsSectionCounts(siteId, database)).toEqual({ events: 3, festivals: 0, signups: 1, fields: 0 })
+    expect(await eventsTabCounts(siteId, database)).toEqual({ upcoming: 2, past: 1, draft: 0, featured: 0 })
   })
 })
 
@@ -119,6 +112,18 @@ describe("the Sign-ups row", () => {
     expect((await read(new Date("2099-05-02T14:00:00Z"))).over).toBe(true)
   })
 
+  it("sorts by the person, both ways", async () => {
+    const one = await event("Cooking class", "2099-05-01", { takesSignUps: true })
+    await signUpForEvent(siteId, one.id, { name: "Sam", email: "sam@example.com" }, { ip: "10.0.0.1" }, database)
+    await signUpForEvent(siteId, one.id, { name: "Lee", email: "lee@example.com" }, { ip: "10.0.0.2" }, database)
+    const names = (direction: "asc" | "desc") =>
+      listAllSignUps(siteId, { who: "all", sort: "person", direction, limit: 50, offset: 0 }, database).then((found) =>
+        found.rows.map((row) => row.name)
+      )
+    expect(await names("asc")).toEqual(["Lee", "Sam"])
+    expect(await names("desc")).toEqual(["Sam", "Lee"])
+  })
+
   it("never shows another site's sign-ups", async () => {
     const mine = await event("Mine", "2099-05-01", { takesSignUps: true })
     await signUpForEvent(siteId, mine.id, { name: "Sam", email: "sam@example.com" }, { ip: "10.0.0.1" }, database)
@@ -135,9 +140,12 @@ describe("the Featured events row", () => {
     expect(running.rows.map((row) => [row.eventId, row.kind])).toEqual([[live.id, "admin"]])
     const all = await featuredEvents(siteId, { spots: "all", limit: 50, offset: 0 }, database)
     expect(all.total).toBe(2)
-    expect(all.rows.find((row) => row.eventTitle === "Old night")?.running).toBe(false)
+    expect(all.rows.map((row) => [row.title, row.running, row.endedWords])).toEqual([
+      ["Big night", true, ""],
+      ["Old night", false, "The event is over"],
+    ])
     const found = await featuredEvents(siteId, { spots: "all", search: "big", limit: 50, offset: 0 }, database)
-    expect(found.rows.map((row) => row.eventTitle)).toEqual(["Big night"])
+    expect(found.rows.map((row) => row.title)).toEqual(["Big night"])
   })
 
   it("keeps a repeating event featured while any of its dates is to come", async () => {

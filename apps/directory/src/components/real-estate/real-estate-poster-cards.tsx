@@ -131,7 +131,7 @@ export function RealEstatePosterCards({
           {kinds.length ? (
             <RealEstateSelect
               id={`${idPrefix}-kind`}
-              label="Kind"
+              label="Type"
               value={draft.kindId}
               options={kinds.map((kind) => ({ value: kind.id, label: kind.name }))}
               none={NO_KIND}

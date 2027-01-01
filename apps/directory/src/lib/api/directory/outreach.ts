@@ -2,11 +2,11 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { describeAuthError } from "@/lib/api/error-message"
+import { type InvitationSort, invitationSortInput } from "@/lib/directory/invitation-sort"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { db } from "@/server/db"
 import {
   OUTREACH_KINDS,
-  outreachHistory,
   outreachListings,
   sendClaimOutreach,
   type OutreachKind,
@@ -24,7 +24,7 @@ export function getOutreachErrorMessage(error: unknown) {
   }
   return (
     describeAuthError(message) ??
-    (message || "Claim outreach is unavailable right now. Please try again.")
+    (message || "Invitations are unavailable right now. Please try again.")
   )
 }
 
@@ -35,49 +35,17 @@ const loadOutreachFn = createServerFn({ method: "GET" })
       search: z.string().max(120).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
-      historyPage: z.number().int().min(1).max(10_000).optional(),
+      ...invitationSortInput,
     })
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data: { search, page = 1, limit: pageSize = 50, sort, direction }, context }) => {
     const site = await workspaceIdForRequest(context.user.id)
-    const pageSize = data.limit ?? 50
-    const page = data.page ?? 1
-    const historyPage = data.historyPage ?? 1
-
-    // One search box drives both tables, so a term typed to find a business
-    // finds what was already written to it as well as what has not been.
-    const [ready, history] = await Promise.all([
-      outreachListings(site, {
-        search: data.search,
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      }),
-      outreachHistory(site, {
-        search: data.search,
-        limit: pageSize,
-        offset: (historyPage - 1) * pageSize,
-      }),
-    ])
-
-    return {
-      listings: ready.listings,
-      total: ready.total,
-      page,
-      history: history.history,
-      historyTotal: history.total,
-      historyPage,
-      pageSize,
-    }
+    const ready = await outreachListings(site, { search, sort, direction, limit: pageSize, offset: (page - 1) * pageSize })
+    return { ...ready, page, pageSize }
   })
 
-export function loadOutreach(
-  input: {
-    search?: string
-    page?: number
-    limit?: number
-    historyPage?: number
-  } = {}
-) {
+/** One page of the listings whose owners can be invited. */
+export function loadOutreach(input: { search?: string; page?: number; limit?: number } & InvitationSort = {}) {
   return loadOutreachFn({ data: input })
 }
 
@@ -109,7 +77,6 @@ export function sendOutreach(listingIds: string[], kind: OutreachKind = "claim")
 }
 
 export type {
-  OutreachHistoryItem,
   OutreachKind,
   OutreachListing,
   OutreachSendResult,

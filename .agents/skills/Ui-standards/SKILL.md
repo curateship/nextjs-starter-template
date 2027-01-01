@@ -228,9 +228,11 @@ Trade's recipe editor, the front page editor, and Trade's exchange desk.
   (`src/lib/layout/panel-layout.ts`). Each panel is a `WorkspacePanel`. The
   reference is `ThreePanels` in
   `apps/project/src/components/project/three-panels.tsx`.
-- **Under 1280px, one panel at a time.** A pill row of the three panel names
-  sits above them; all three stay mounted and the hidden two are `inert`.
-  Opening a record switches to the right panel. This row is navigation, not
+- **Under 1280px the side panels give way.** From 1000 to 1280px, a tablet on its
+  side, the list and a 320px right panel stand side by side, and the left one is behind
+  a pill (31 Dec 2026). Under 1000px one panel shows at a time, behind a pill row of
+  the three names. All three stay mounted, and the hidden ones are `display: none`, so
+  the keyboard can't reach them. Opening a record switches to the right panel. This row is navigation, not
   content tabs, so it stays pills whatever the tab rule below says. Trade's
   dashboard at `/trade` is the one exception: under 1280px it is the chart with
   a bar of four buttons along the bottom (Left panel, Positions, Browse, Right
@@ -484,13 +486,29 @@ in this file on those screens. The Settings pages, the account pages, the front
 page editor, the media picker, the workspace switcher and the member's own
 feedback window are still windows: ask before changing one. Other apps get the
 pieces with their next shell merge. How each part behaves is in
-`apps/shell/workspace/docs/ui/dropdowns-that-replaced-windows.md`.
+`apps/shell/workspace/docs/ui/dropdowns-that-replaced-windows.md`, and which piece
+draws which part of a dashboard is in `docs/shell/three-panel-pieces.md`. Build a
+dashboard from those pieces, never by hand.
 
 ### Right panel: the record's fields
 
 - **Every record's first section is "Details"** (Tyler, 30 Dec 2026: "every panels must
   have a "Details" toggle"). Use `RecordDetails`
   (`src/components/shared/record-details.tsx`). Every field shows once.
+- **Three or more related fields get a card of their own** after Details, named for
+  what they are: Visit, Contact, Page (Tyler, 31 Dec 2026, of a listing with nineteen
+  lines in Details: "it must be in a toggle like this"). Use `RecordGroup`. One or two
+  stay in Details. When a line in it can stop the save, give the card `openWhen`, so
+  the words in Changes open it.
+- **Photos are the last line of Details** (Tyler, 31 Dec 2026: "Photos should always be
+  in the bottom of the block so it doesnt break the rows").
+- **Long words sit beside their name** like every other value, and wrap
+  (`PropertyLong`). Only photos go under it (`stacked`).
+- **No strip of words over the record.** A dot after its name has the colour of its
+  status, and turns orange when something needs a look. A click on it says the status
+  and why (Tyler, 31 Dec 2026: "Remove all alerts here and instead add a color dot
+  status"). Give `RecordFrame` a `status`, and put what needs a look in a
+  `RecordNotice` (`src/components/shared/record-status.tsx`).
 - **Every section is a `PanelCard`** (`src/components/shared/panel-card.tsx`) with an
   icon and a name, such as Details, Plan or a subscriber's Activity. Never build a
   plain fold heading instead: one was tried on 30 Dec 2026 and Tyler had the cards
@@ -549,32 +567,47 @@ pieces with their next shell merge. How each part behaves is in
 - **Actions are in the footer, not in a ⋮ in the header.** The ⋮ is last, at the
   right, and lists every action the record has. Its dropdown opens above the
   footer, never beside it.
-- **Each action in the ⋮ has a checkbox** that shows or hides its button in the
-  footer. A click on the name does the action.
+- **Each action in the ⋮ has an eye** that shows or hides its button in the footer,
+  crossed out while it is hidden (Tyler, 31 Dec 2026: "Replace checkbox with eye icon to
+  hide and unhide"). A click on the name does the action. The list has no heading.
 - **The footer is always one row.** As room runs out, all the buttons change
   together: whole names with icons, whole names alone, short words with icons,
   short words alone, icons alone. An icon is never under 32px: past that the last
-  ticked ones leave the row and stay in the ⋮. The ⋮ always has the whole names. Measure the
+  shown ones leave the row and stay in the ⋮. The ⋮ always has the whole names. Measure the
   room, as `useRowFit` does; never guess it from the screen's width.
 - **Use `RecordFooter`** (`src/components/shared/record-footer.tsx`): one
-  `RecordAction` for each thing, and `defaults` for the ones ticked at first. What
+  `RecordAction` for each thing, and `defaults` for the ones shown at first. What
   an action asks is its `view`, drawn in the ⋮'s own box.
-- **The button that finishes the job has no checkbox**: Save, Approve, Reject,
+- **The button that finishes the job has no eye**: Save, Approve, Reject,
   Send.
 - **Every footer is light grey** (`bg-muted/50`), in a panel and in a dropdown.
   `RecordFrame` and `DropdownView` draw it.
 - **Under a reply box, use the same `RecordFooter`**, Send as the main button and
-  nothing ticked. Icons that help write, such as Draft with AI and Attach, go
+  nothing else shown. Icons that help write, such as Draft with AI and Attach, go
   inside the box, at the right of its last line. Send later is its own button.
 
 ### The left ⋮
 
 - **`TabbedMenu` with `flat`**, 18.4rem wide.
-- **Headings run edge to edge and fold** (`MenuBand`): light grey while open,
-  white while folded.
-- **Rows are plain**, a name and its value (`MenuViewRow`, `MenuChoiceRow`), and
-  open inside the same box.
-- **A long form is split into panels**, not folds. The form lists its groups
+- **The first tab is Settings**, never General, and the last is Widgets.
+- **Toggles run edge to edge and fold** (`MenuBand`): light grey while open,
+  white while folded. Each holds rows that belong together: Plans, Top row.
+- **One or two odd rows get no toggle** (Tyler, 31 Dec 2026: "1 or 2 off fields should
+  not be in a toggle"). They stand in the tab on their own.
+- **Rows are plain**, an icon, a name and a value (`MenuViewRow`,
+  `MenuChoiceRow`), with no arrow, and open inside the same box.
+- **No link that leaves the dropdown** (Tyler, 31 Dec 2026: "Never put direct redirect
+  links in this 3 dot dropdown"). A list, such as a dashboard's types, is a row in the
+  left panel. Settings are behind the gear in the top bar.
+- **Several fields about one thing are one row** that opens them all (Tyler, 31 Dec
+  2026: "claims should be one button, clicking on it shows all the fields and options").
+- **A form's parts are the same toggles** (`MenuBand` with `form`; Tyler, 31 Dec 2026, of
+  a featured plan's Basics and What it sells: "These should be toggles with same ui").
+  One `i` sits beside the toggle's name, never a second one on the first box under it. `openWhen`
+  opens a folded one that holds the box stopping the save.
+- **What acts on the whole record is in the footer**: Duplicate and Delete as icons on the
+  left, Cancel and Save on the right.
+- **A form too long for that is split into panels.** The form lists its groups
   (`MenuPanelRow`), and each opens in the same box with a back button. What is
   typed stays while moving between them, and Save, in every panel, saves them
   all. The reference is `src/components/admin/plan-view.tsx`.

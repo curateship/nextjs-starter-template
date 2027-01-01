@@ -1,4 +1,4 @@
-import { PropertyChip } from "@/components/directory/property-rows"
+import { PropertyChip } from "@/components/shared/property-rows"
 import { LISTING_TYPE_COLOR_CHIPS, type ListingType } from "@/lib/directory/listing-types"
 
 /** A listing type's name on a light wash of its colour, wherever a type is named. */

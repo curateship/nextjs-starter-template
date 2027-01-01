@@ -2,14 +2,15 @@ import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-o
 
 import { sanitizeContactHref } from "@/lib/directory/contact-links"
 import { CLAIM_MESSAGE_MAX } from "@/lib/directory/field-lengths"
+import type { RequestSort } from "@/lib/directory/request-sort"
 import type { ReviewStatus } from "@/lib/directory/review-status"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
-import { PERSON_EMAIL_MAX, personName } from "@/lib/directory-people/person-fields"
+import { PERSON_EMAIL_MAX, personName, type PhotoFocus } from "@/lib/directory-people/person-fields"
 import type { PersonClaimDoor } from "@/lib/directory-people/person-owner"
 import { hashToken, now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { peoplePagesOnSite } from "@/server/directory-people/access"
-import { matchesPersonName } from "@/server/directory-people/people"
+import { BY_NAME, detailsOfRow, matchesPersonName } from "@/server/directory-people/people"
 import {
   directoryPeople,
   directoryPersonClaims,
@@ -19,6 +20,7 @@ import {
 import { emailMatchesWebsite, freshLink } from "@/server/directory/claims"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { directoryClaims, directoryListings } from "@/server/directory/schema"
+import { requestOrder } from "@/server/directory/request-order"
 import { isUniqueClash } from "@/server/directory/unique-clash"
 import { customShellUsers } from "@/server/schema"
 
@@ -337,7 +339,7 @@ export type PersonClaimSummary = {
   personId: string
   personName: string
   personSlug: string
-  photo: string
+  face: { firstName: string; lastName: string; photo: string; photoFocus: PhotoFocus }
   contactEmail: string
   proofUrl: string
   message: string
@@ -354,8 +356,17 @@ export type PersonClaimSummary = {
   createdAt: Date
 }
 
+function faceOf(person: Parameters<typeof detailsOfRow>[0]): PersonClaimSummary["face"] {
+  const { firstName, lastName, photo, photoFocus } = detailsOfRow(person)
+  return { firstName, lastName, photo, photoFocus }
+}
+
 /** What an admin reads. A claim nobody has confirmed the email of is not work, so it is left out. */
-async function readClaims(where: SQL | undefined, database: CustomShellDb, page: { limit: number; offset: number }): Promise<PersonClaimSummary[]> {
+async function readClaims(
+  where: SQL | undefined,
+  database: CustomShellDb,
+  { limit, offset, ...order }: { limit: number; offset: number } & RequestSort
+): Promise<PersonClaimSummary[]> {
   const rows = await database
     .select({
       claim: directoryPersonClaims,
@@ -369,15 +380,15 @@ async function readClaims(where: SQL | undefined, database: CustomShellDb, page:
     .innerJoin(customShellUsers, eq(customShellUsers.id, directoryPersonClaims.userId))
     .leftJoin(directoryListings, eq(directoryListings.id, directoryPersonClaims.provedByListingId))
     .where(where)
-    .orderBy(desc(directoryPersonClaims.createdAt), asc(directoryPersonClaims.id))
-    .limit(page.limit)
-    .offset(page.offset)
+    .orderBy(...requestOrder(order, { name: BY_NAME[0]!, at: directoryPersonClaims.createdAt, id: directoryPersonClaims.id }))
+    .limit(limit)
+    .offset(offset)
   return rows.map(({ claim, person, listingTitle, accountName, accountEmail }) => ({
     id: claim.id,
     personId: person.id,
     personName: personName(person),
     personSlug: person.slug,
-    photo: person.photo,
+    face: faceOf(person),
     contactEmail: claim.contactEmail,
     proofUrl: claim.proofUrl,
     message: claim.message,
@@ -407,7 +418,7 @@ export async function approvedPersonClaim(siteId: string, personId: string, data
 
 export async function listPersonClaims(
   siteId: string,
-  options: { status?: Exclude<ReviewStatus, "pending_verification">; search?: string; limit?: number; offset?: number } = {},
+  options: { status?: Exclude<ReviewStatus, "pending_verification">; search?: string; limit?: number; offset?: number } & RequestSort = {},
   database: CustomShellDb = db
 ): Promise<{ claims: PersonClaimSummary[]; total: number }> {
   const search = options.search?.trim()
@@ -425,7 +436,7 @@ export async function listPersonClaims(
       : undefined
   )
   const [claims, [counted]] = await Promise.all([
-    readClaims(where, database, { limit: Math.min(Math.max(options.limit ?? 50, 1), 200), offset: Math.max(options.offset ?? 0, 0) }),
+    readClaims(where, database, { sort: options.sort, direction: options.direction, limit: Math.min(Math.max(options.limit ?? 50, 1), 200), offset: Math.max(options.offset ?? 0, 0) }),
     database
       .select({ total: sql<number>`count(*)::int` })
       .from(directoryPersonClaims)

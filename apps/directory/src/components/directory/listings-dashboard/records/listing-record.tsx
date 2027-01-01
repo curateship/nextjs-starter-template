@@ -1,77 +1,70 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
+  ArrowDownNarrowWideIcon,
+  BookmarkIcon,
   CircleDotIcon,
   ClockIcon,
+  ContactIcon,
   CopyIcon,
   FileTextIcon,
   FlagIcon,
   GlobeIcon,
+  LinkIcon,
   MailIcon,
   MapIcon,
   MapPinIcon,
   PhoneIcon,
+  SearchIcon,
   ShapesIcon,
+  SignpostIcon,
   SparklesIcon,
   StarIcon,
   StoreIcon,
   TagIcon,
-  Trash2Icon,
+  UserIcon,
 } from "lucide-react"
 
-import { RecordFrame } from "@/components/crm/record-frame"
+import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
+import { ListingPeopleCard } from "@/components/directory-people/listing-people-card"
 import { CategoryCombobox } from "@/components/directory/category-combobox"
 import { MenuLinksFields, SocialLinksFields } from "@/components/directory/contact-links-fields"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { MapPinFields } from "@/components/directory/listing-details-fields"
-import { ListingPeopleCard } from "@/components/directory-people/listing-people-card"
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
-import { CloseListingWindow } from "@/components/directory/listings-dashboard/close-listing-window"
-import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
-import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
-import {
-  AutoSaveWords,
-  PickGroup,
-  RecordMenu,
-  SavesWhenLeft,
-  useAutoSave,
-  useOpenInMenu,
-  type MenuAction,
-} from "@/components/directory/listings-dashboard/section-parts"
-import { RowText } from "@/components/directory/pick-search-row"
+import { ADDRESS_WHY, PageAddressRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
+import { CloseListingQuestion } from "@/components/directory/listings-dashboard/close-listing-question"
+import { SavesWhenLeft } from "@/components/directory/listings-dashboard/section-parts"
+import type { ActionListing } from "@/components/directory/listings-dashboard/use-listing-actions"
+import { MissingNotice } from "@/components/directory/missing-notice"
+import { ViewsCard } from "@/components/directory/views-card"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
+import { PanelCard } from "@/components/shared/panel-card"
 import {
   PropertyBoxRow,
   PropertyButton,
-  PropertyChip,
+  PropertyFact,
   PropertyMenuRow,
   PropertyRows,
-  PropertyText,
+  PropertySaveRow,
   type PropertyTone,
-} from "@/components/directory/property-rows"
-import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
-import { CharacterCount } from "@/components/shared/character-count"
-import { PickRow, RowButton } from "@/components/shared/notes/pick-rows"
-import { PanelCard } from "@/components/shared/panel-card"
-import { RecordPreviewLink } from "@/components/shared/record-preview-link"
+} from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
 import { WeekdayHoursFields } from "@/components/shared/weekday-hours-fields"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { Textarea } from "@/components/ui/textarea"
-import { capitalise } from "@/lib/app-options"
+import { getDashboardErrorMessage } from "@/lib/api/directory/dashboard-pages"
 import type { Category } from "@/lib/api/directory/categories"
 import type { ListingType } from "@/lib/api/directory/listing-types"
 import { getListingErrorMessage, saveListing, type ListingForEdit } from "@/lib/api/directory/listings"
-import {
-  getListingsDashboardErrorMessage,
-  loadListingRecordFacts,
-  type ListingRecordFacts,
-} from "@/lib/api/directory/listings-dashboard"
+import { loadListingRecordFacts, type ListingRecordFacts } from "@/lib/api/directory/listings-dashboard"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import type { MenuLink, MenuLinkType, SocialLink } from "@/lib/directory/contact-links"
 import { formCustomValues, type CustomSection, type CustomValues } from "@/lib/directory/custom-fields"
@@ -87,29 +80,18 @@ import {
   writeUpStart,
 } from "@/lib/directory/listing-lines"
 import { LISTING_RATING_ERROR, listingRatingFromText } from "@/lib/directory/listing-rating"
-import {
-  DIRECTORY_LISTING_STATUSES,
-  DIRECTORY_LISTING_STATUS_LABELS,
-  type ListingStatus,
-} from "@/lib/directory/listing-status"
-import { LISTING_TYPE_COLOR_CHIPS } from "@/lib/directory/listing-types"
-import { waitedText, waitingWords } from "@/lib/directory/listings-dashboard-page"
+import { DIRECTORY_LISTING_STATUSES, DIRECTORY_LISTING_STATUS_LABELS, type ListingStatus } from "@/lib/directory/listing-status"
+import { waitedText, waitingWords } from "@/lib/format/waiting"
 import type { ListingsSection } from "@/lib/directory/listings-dashboard-search"
-import { hasWords, listingGaps, type NeedsWorkGap } from "@/lib/directory/needs-work"
+import { hasWords, listingGaps, NEEDS_WORK_GAP_LABELS, type NeedsWorkGap } from "@/lib/directory/needs-work"
 import { LISTING_REPORT_REASON_LABELS } from "@/lib/directory/report-reasons"
 import { formatEventShortDay } from "@/lib/events/event-time"
 import { plural } from "@/lib/format/plural"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { POST_STAGE_LABELS } from "@/lib/posts/post-stages"
-
-/** Published stands out, closed reads as shut, and a draft stays quiet. */
-const STATUS_CHIPS: Record<ListingStatus, string> = {
-  published: LISTING_TYPE_COLOR_CHIPS.green,
-  draft: LISTING_TYPE_COLOR_CHIPS.slate,
-  closed: LISTING_TYPE_COLOR_CHIPS.red,
-}
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 /** The link lines, in order. The other kinds and the social profiles are in the same box. */
 const LINK_LINES: { type: MenuLinkType; label: string; icon: React.ReactNode }[] = [
@@ -119,91 +101,65 @@ const LINK_LINES: { type: MenuLinkType; label: string; icon: React.ReactNode }[]
 ]
 
 const NO_TYPE = "none"
-const RATING_LINE = "listing-line-rating"
-const MAP_PIN_LINE = "listing-line-map-pin"
+const HIGHEST_ORDER = 1_000_000
+
+/** A line another one can open, because it stops the save. */
+type OpenRow = "title" | "rating" | "map-pin" | "page-address"
 
 type Facts = { data: ListingRecordFacts | null; error: string | null; retry: () => void }
 
+type ListingRecordProps = {
+  categories: Category[]
+  types: ListingType[]
+  customSections: CustomSection[]
+  work: RecordWork
+  /** What can be done to any listing, the same from its row. */
+  actionsOf: (listing: ActionListing) => RecordAction[]
+  onSaved: () => void
+}
+
 /**
- * One listing on the right of the Listings dashboard (Tyler, 18 Nov 2026:
- * "Match design pattern of the shell 1 to 1"), in the shell's record frame,
- * and every field saves itself, as the shell's contact and lead records do.
- *
- * - **Header:** the featured photo, the name, which a click renames, what the
- *   place is ("Portuguese · Dovercourt Village"), the public page's link, the
- *   ⋮ and the collapse button. The ⋮ holds Search description, Address part
- *   and Display order (Tyler, 21 Dec 2026: "these can stay in the 3 dot
- *   dropdown"), Owner, Saved by and Views, and Where it appears, then Duplicate and Delete listing.
- * - **Body:** every other field as a line, the way Travel's open activity reads
- *   (Tyler, 21 Dec 2026: "Too much of essestinals info is hidden in the 3 dot
- *   dropdown. I want to bring it out into the right panel. I want to list
- *   things like this"). That replaced his 24 Nov 2026 rule that kept every
- *   field in the ⋮. A line opens a small box, or a window for the write-up.
- *   Then the folding cards: one for each of the site's own sections, People, Claims
- *   and reports, left out when it has no rows.
- * - **Footer:** whether it is saved, and Publish or Unpublish. When a field
- *   stops the save, its words open that field.
+ * One listing on the right of the Listings dashboard. Every field is a line of
+ * Details and saves itself, 700ms after the last change (Tyler, 21 Dec 2026:
+ * "I want to bring it out into the right panel. I want to list things like
+ * this"). Then who works there, where it appears, its claims and reports, the
+ * site's own fields and its views.
  *
  * `workspace/docs/listings-dashboard.md` has the order of the lines.
  */
 export function ListingRecord({
   listingId,
   title,
-  categories,
-  types,
-  customSections,
-  actions,
-  onSaved,
-}: {
+  onGone,
+  ...rest
+}: ListingRecordProps & {
   listingId: string
   /** The row's name, for the header while the record is read. */
   title: string
-  categories: Category[]
-  types: ListingType[]
-  customSections: CustomSection[]
-  /** Duplicate and Delete, from the list that owns them. */
-  actions: { duplicate: () => void; remove: () => void; busy: boolean }
-  onSaved: () => void
+  onGone: () => void
 }) {
+  const { version } = rest.work
   // Wrapped, so a listing that is gone (an answer of null) is told apart
   // from one still being read.
-  const read = useLoad(() => getListing(listingId).then((record) => ({ record })), getListingErrorMessage, {
-    keys: [listingId],
+  const read = useLoad(() => getListing(listingId).then((record) => ({ record, version })), getListingErrorMessage, {
+    keys: [listingId, version],
   })
-  const facts = useLoad(() => loadListingRecordFacts(listingId), getListingsDashboardErrorMessage, { keys: [listingId] })
+  const facts = useLoad(() => loadListingRecordFacts(listingId), getDashboardErrorMessage, { keys: [listingId, version] })
   const record = read.data?.record
-
   if (!record) {
     return (
-      <RecordFrame
-        avatar={<StoreIcon aria-hidden />}
+      <OpeningRecord
+        icon={<StoreIcon aria-hidden />}
         title={title}
-        hideLabel="Hide the listing"
-        body={
-          read.error ? (
-            <ErrorRow message={read.error} onRetry={read.retry} />
-          ) : read.data ? (
-            <DetailNote>That listing no longer exists.</DetailNote>
-          ) : (
-            <LoadingRow label="Opening the listing…" />
-          )
-        }
+        noun="listing"
+        error={read.error}
+        onRetry={read.retry}
+        gone={Boolean(read.data)}
+        onGone={onGone}
       />
     )
   }
-
-  return (
-    <ListingForm
-      key={listingId}
-      record={record}
-      categories={categories}
-      types={types}
-      customSections={customSections}
-      facts={facts}
-      actions={actions}
-      onSaved={onSaved}
-    />
-  )
+  return <ListingForm key={`${listingId}-${read.data!.version}`} record={record} facts={facts} {...rest} />
 }
 
 function ratingTextIsInvalid(value: string) {
@@ -230,17 +186,10 @@ function ListingForm({
   types,
   customSections,
   facts,
-  actions,
+  work,
+  actionsOf,
   onSaved,
-}: {
-  record: ListingForEdit
-  categories: Category[]
-  types: ListingType[]
-  customSections: CustomSection[]
-  facts: Facts
-  actions: { duplicate: () => void; remove: () => void; busy: boolean }
-  onSaved: () => void
-}) {
+}: ListingRecordProps & { record: ListingForEdit; facts: Facts }) {
   const listing = record.listing
   const [title, setTitle] = React.useState(listing.title)
   const [metaDescription, setMetaDescription] = React.useState(listing.metaDescription)
@@ -263,13 +212,15 @@ function ListingForm({
   const [categoryIds, setCategoryIds] = React.useState<Set<string>>(() => new Set(record.categoryIds))
   const [primaryCategoryId, setPrimaryCategoryId] = React.useState<string | null>(record.primaryCategoryId)
   const [closing, setClosing] = React.useState(false)
-  const [writing, setWriting] = React.useState(false)
-  /** The line the state line's words opened. Every other line opens itself. */
-  const [fixing, setFixing] = React.useState<typeof RATING_LINE | typeof MAP_PIN_LINE | null>(null)
+  /** The line that "Changes" opened, because it stops the save. Every other line opens itself. */
+  const [openRow, setOpenRow] = React.useState<OpenRow | null>(null)
+  const rowState = (row: OpenRow) => ({ open: openRow === row, onOpenChange: (open: boolean) => setOpenRow(open ? row : null) })
 
   const ratingInvalid = ratingTextIsInvalid(rating)
   const mapProblem = coordinatesProblem(latitude, longitude)
-  const ready = !ratingInvalid && !mapProblem
+  // One that had no name when it opened still saves its other fields.
+  const nameless = !title.trim() && Boolean(listing.title.trim())
+  const ready = !nameless && !ratingInvalid && !mapProblem
 
   const value = {
     title,
@@ -297,10 +248,10 @@ function ListingForm({
   const factsHangOn = (from: typeof value) => JSON.stringify([from.title, from.status, from.contactLinks, from.latitude, from.longitude])
   const factsReadFor = React.useRef(factsHangOn(value))
 
-  const auto = useAutoSave({
+  const auto = useFormAutoSave({
     value,
     ready,
-    message: getListingErrorMessage,
+    describeError: getListingErrorMessage,
     save: async (next) => {
       const coordinates = requireListingCoordinates(next.latitude, next.longitude)
       const { rating: ratingText, latitude: _latitude, longitude: _longitude, typeId: nextTypeId, ...rest } = next
@@ -349,11 +300,12 @@ function ListingForm({
     },
     message: getListingErrorMessage,
   })
-  const { menu, openBox } = useOpenInMenu()
+  useOpenForm(work.openForm, listing.id, auto.flush)
 
   const orderedCategories = React.useMemo(() => categoryTreeOrder(categories), [categories])
   const chosenCategories = orderedCategories.map(({ category }) => category).filter((category) => categoryIds.has(category.id))
   const type = types.find((each) => each.id === typeId) ?? null
+  const name = title.trim() || "Untitled listing"
 
   const pickStatus = (next: ListingStatus) => {
     // Closing ends a paid spot, so it asks before anything changes.
@@ -362,221 +314,175 @@ function ListingForm({
   }
 
   const gaps = listingGaps({ status, featuredImage, hours, body, categories: chosenCategories.length })
-  /** Amber for a gap the Needs work row lists, grey for anything else left empty. */
-  const emptyTone = (gap: NeedsWorkGap): PropertyTone => (gaps.includes(gap) ? "missing" : "empty")
+  /** "Missing" in orange for a gap the Needs work list counts, a grey "None" for anything else left empty. */
+  const empty = (gap: NeedsWorkGap): { value: string; tone: PropertyTone } =>
+    gaps.includes(gap) ? { value: "Missing", tone: "missing" } : { value: "None", tone: "empty" }
+  const plainOr = (words: string): { value: string; tone: PropertyTone } => (words ? { value: words, tone: "plain" } : { value: "None", tone: "empty" })
   const todaysHours = todaysHoursWords(hours, record.site.timeZone, new Date())
-  const written = hasWords(body)
   const pinned = !mapProblem && Boolean(latitude.trim() && longitude.trim())
-
-  /** The state line's words open the field that stops the save, wherever the panel is scrolled to. */
-  const fix = () => {
-    const line = ratingInvalid ? RATING_LINE : MAP_PIN_LINE
-    document.getElementById(line)?.scrollIntoView({ block: "nearest" })
-    setFixing(line)
-  }
-  const fixable = (line: typeof RATING_LINE | typeof MAP_PIN_LINE) => ({
-    id: line,
-    open: fixing === line,
-    onOpenChange: (open: boolean) => setFixing(open ? line : null),
-  })
-
-  const menuActions: MenuAction[] = [
-    { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: actions.duplicate, disabled: actions.busy },
-    {
-      label: "Delete listing",
-      icon: <Trash2Icon className="size-4" />,
-      destructive: true,
-      onSelect: actions.remove,
-      disabled: actions.busy,
-    },
-  ]
 
   return (
     <>
       <RecordFrame
-        avatar={
-          featuredImage ? (
-            <img src={featuredImage} alt="" className="size-6 rounded-md object-cover" />
-          ) : (
-            <StoreIcon aria-hidden />
-          )
-        }
-        title={title.trim() || "Untitled listing"}
-        line={whatThePlaceIs(chosenCategories, primaryCategoryId, record.site.neighbourhoodCategoryId)}
+        avatar={featuredImage ? <img src={featuredImage} alt="" className="size-6 rounded-md object-cover" /> : <StoreIcon aria-hidden />}
+        title={name}
+        line={[DIRECTORY_LISTING_STATUS_LABELS[status], whatThePlaceIs(chosenCategories, primaryCategoryId, record.site.neighbourhoodCategoryId)]
+          .filter(Boolean)
+          .join(" · ")}
         hideLabel="Hide the listing"
-        onRename={async (name) => {
-          if (name.length > LISTING_TITLE_MAX) {
-            const words = `A name can hold ${LISTING_TITLE_MAX} letters. This one has ${name.length}.`
+        status={{ label: DIRECTORY_LISTING_STATUS_LABELS[status], dot: STATUS_DOT[status === "published" ? "live" : "quiet"] }}
+        onRename={async (next) => {
+          if (next.length > LISTING_TITLE_MAX) {
+            const words = `A name can hold ${LISTING_TITLE_MAX} letters. This one has ${next.length}.`
             showErrorToast(words)
             // Thrown so the header's box stays open on what was typed.
             throw new Error(words)
           }
-          setTitle(name)
+          setTitle(next)
         }}
-        actions={
-          <>
-            {/* A closed listing still has its page, so the link opens it. */}
-            <RecordPreviewLink word="listing" path={`/directory/${pagePart.address}`} published={status !== "draft"} />
-            <RecordMenu
-              label="Listing menu"
-              menu={menu}
-              actions={menuActions}
-              groups={
-                <>
-                  <PickGroup title="The listing">
-                    <PickRow
-                      label="Search description"
-                      value={metaDescription.trim() ? <RowText>{metaDescription.trim()}</RowText> : "None"}
-                      empty={!metaDescription.trim()}
-                    >
-                      <div className="grid gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <FieldLabel htmlFor="listing-meta" hint="What a search result shows under the title. A sentence or two.">
-                            Search description
-                          </FieldLabel>
-                          <CharacterCount value={metaDescription} max={LISTING_META_DESCRIPTION_MAX} />
-                        </div>
-                        <Textarea
-                          id="listing-meta"
-                          rows={4}
-                          maxLength={LISTING_META_DESCRIPTION_MAX}
-                          value={metaDescription}
-                          className="resize-none"
-                          onChange={(event) => setMetaDescription(event.target.value)}
-                        />
-                      </div>
-                    </PickRow>
-                    <AddressPartRow
-                      part={pagePart}
-                      title={title}
-                      hint="The public page's address part, like joes-diner. Changing it changes the page's address. Old links forward to the new one."
-                    />
-                    <PickRow label="Display order" value={displayOrder.toLocaleString()}>
-                      <div className="grid gap-2">
-                        <FieldLabel htmlFor="listing-display-order">Display order</FieldLabel>
-                        <SavesWhenLeft
-                          id="listing-display-order"
-                          inputMode="numeric"
-                          value={String(displayOrder)}
-                          onSave={(next) => setDisplayOrder(Math.max(-1_000_000, Math.min(1_000_000, Number.parseInt(next, 10) || 0)))}
-                        />
-                        <p className="text-xs text-muted-foreground">Lower numbers show first.</p>
-                      </div>
-                    </PickRow>
-                  </PickGroup>
-                  <PickGroup title="Owner and visitors">
-                    <FactRows facts={facts} listingId={listing.id} title={title} />
-                  </PickGroup>
-                  <PickGroup title="Where it appears">
-                    <ElsewhereRows facts={facts} />
-                  </PickGroup>
-                </>
-              }
-            />
-          </>
-        }
-        bodyClassName="gap-3 pt-2"
         body={
           <>
-            <PropertyRows>
-              <PropertyMenuRow
-                icon={<ShapesIcon />}
-                label="Type"
-                value={type ? <ListingTypeChip type={type} /> : "None"}
-                tone={type ? "plain" : "empty"}
-                options={[
-                  ...types.map((each) => ({ value: each.id, label: <ListingTypeChip type={each} /> })),
-                  ...(types.length ? [{ value: NO_TYPE, label: "No type" }] : []),
-                ]}
-                selected={type?.id ?? NO_TYPE}
-                onPick={(next) => setTypeId(next === NO_TYPE ? null : next)}
-                empty="Make types in the Types row."
-              />
-              <PropertyMenuRow
-                icon={<CircleDotIcon />}
-                label="Status"
-                value={<PropertyChip className={STATUS_CHIPS[status]}>{DIRECTORY_LISTING_STATUS_LABELS[status]}</PropertyChip>}
-                options={DIRECTORY_LISTING_STATUSES.map((each) => ({
-                  value: each,
-                  label: <PropertyChip className={STATUS_CHIPS[each]}>{DIRECTORY_LISTING_STATUS_LABELS[each]}</PropertyChip>,
-                }))}
-                selected={status}
-                onPick={(next) => pickStatus(next as ListingStatus)}
-              />
-              <PropertyBoxRow
-                icon={<TagIcon />}
-                label="Categories"
-                value={chosenCategories.length ? <CategoryChips categories={chosenCategories} primaryId={primaryCategoryId} /> : "None"}
-                tone={chosenCategories.length ? "plain" : emptyTone("category")}
-              >
-                <div className="grid gap-2">
-                  <FieldLabel htmlFor="listing-category-field">Categories</FieldLabel>
-                  <p className="text-sm text-muted-foreground">
-                    Where visitors find it when browsing. The starred one is the primary, the category its breadcrumb names.
-                  </p>
-                  <CategoryCombobox
-                    idPrefix="listing-category"
-                    rows={orderedCategories}
-                    checked={categoryIds}
-                    primary={{ id: primaryCategoryId, onChange: setPrimaryCategoryId }}
-                    onToggle={(id) => {
-                      const next = new Set(categoryIds)
-                      if (next.delete(id)) {
-                        if (id === primaryCategoryId) setPrimaryCategoryId(null)
-                      } else next.add(id)
-                      setCategoryIds(next)
-                    }}
-                  />
-                </div>
-              </PropertyBoxRow>
-              <PropertyBoxRow
-                {...fixable(RATING_LINE)}
-                icon={<StarIcon />}
-                label="Rating"
-                value={ratingInvalid ? "Not a rating" : rating.trim() || "None"}
-                tone={ratingInvalid ? "wrong" : rating.trim() ? "plain" : "empty"}
-              >
-                <div className="grid gap-2">
-                  <FieldLabel htmlFor="listing-rating" hint="Use a rating from a trusted editorial source. This is not a visitor review score.">
-                    Rating
-                  </FieldLabel>
-                  <Input
-                    id="listing-rating"
-                    inputMode="decimal"
-                    placeholder="4.3"
-                    className="max-w-32"
-                    value={rating}
-                    aria-invalid={ratingInvalid}
-                    onChange={(event) => setRating(event.target.value)}
-                  />
-                  {ratingInvalid ? <p className="text-xs text-destructive">{LISTING_RATING_ERROR}</p> : null}
-                </div>
-              </PropertyBoxRow>
-              <PropertyBoxRow
-                wide
-                icon={<ClockIcon />}
-                label="Hours"
-                value={todaysHours ?? "None"}
-                tone={todaysHours ? "plain" : emptyTone("hours")}
-              >
-                <p className="text-sm text-muted-foreground">
-                  Turn on each open day. Closed days stay off and show as closed publicly.
-                </p>
-                <WeekdayHoursFields
-                  idPrefix="listing-hours"
-                  words={{ start: "Opens", end: "Closes" }}
-                  newDay={{ open: "09:00", close: "17:00" }}
-                  hours={hours}
-                  disabled={false}
-                  onChange={setHours}
+            <MissingNotice lines={gaps.map((gap) => NEEDS_WORK_GAP_LABELS[gap])} />
+            <RecordDetails storageId="listing-details">
+              <PropertyRows>
+                <PropertyTextRow
+                  {...rowState("title")}
+                  icon={<StoreIcon />}
+                  label="Name"
+                  value={title}
+                  shown={title.trim() ? undefined : "Missing"}
+                  tone={title.trim() ? "plain" : "wrong"}
+                  maxLength={LISTING_TITLE_MAX}
+                  onType={setTitle}
                 />
+                <PropertyMenuRow
+                  icon={<CircleDotIcon />}
+                  label="Status"
+                  value={DIRECTORY_LISTING_STATUS_LABELS[status]}
+                  options={DIRECTORY_LISTING_STATUSES.map((each) => ({ value: each, label: DIRECTORY_LISTING_STATUS_LABELS[each] }))}
+                  selected={status}
+                  onPick={(next) => pickStatus(next as ListingStatus)}
+                />
+                <PropertyMenuRow
+                  icon={<ShapesIcon />}
+                  label="Type"
+                  value={type ? <ListingTypeChip type={type} /> : "None"}
+                  tone={type ? "plain" : "empty"}
+                  options={[
+                    ...types.map((each) => ({ value: each.id, label: <ListingTypeChip type={each} /> })),
+                    ...(types.length ? [{ value: NO_TYPE, label: "None" }] : []),
+                  ]}
+                  selected={type?.id ?? NO_TYPE}
+                  onPick={(next) => setTypeId(next === NO_TYPE ? null : next)}
+                  empty="Make a type first, under Listing types on the left."
+                />
+                <PropertyBoxRow
+                  icon={<TagIcon />}
+                  label="Categories"
+                  {...(chosenCategories.length
+                    ? { value: <CategoryWords categories={chosenCategories} primaryId={primaryCategoryId} /> }
+                    : empty("category"))}
+                >
+                  <div className="grid gap-2">
+                    <FieldLabel
+                      htmlFor="listing-category-field"
+                      hint="Where visitors find it when browsing. The starred one is the primary, the category its breadcrumb names."
+                    >
+                      Categories
+                    </FieldLabel>
+                    <CategoryCombobox
+                      idPrefix="listing-category"
+                      rows={orderedCategories}
+                      checked={categoryIds}
+                      primary={{ id: primaryCategoryId, onChange: setPrimaryCategoryId }}
+                      onToggle={(id) => {
+                        const next = new Set(categoryIds)
+                        if (next.delete(id)) {
+                          if (id === primaryCategoryId) setPrimaryCategoryId(null)
+                        } else next.add(id)
+                        setCategoryIds(next)
+                      }}
+                    />
+                  </div>
+                </PropertyBoxRow>
+                <PropertyBoxRow
+                  {...rowState("rating")}
+                  icon={<StarIcon />}
+                  label="Rating"
+                  {...(ratingInvalid ? { value: "Not a rating", tone: "wrong" } : plainOr(rating.trim()))}
+                >
+                  <div className="grid gap-2">
+                    <FieldLabel htmlFor="listing-rating" hint="Use a rating from a trusted editorial source. This is not a visitor review score.">
+                      Rating
+                    </FieldLabel>
+                    <Input
+                      id="listing-rating"
+                      autoFocus
+                      inputMode="decimal"
+                      placeholder="4.3"
+                      className="max-w-32"
+                      value={rating}
+                      aria-invalid={ratingInvalid}
+                      onChange={(event) => setRating(event.target.value)}
+                    />
+                    {ratingInvalid ? <p className="text-xs text-destructive">{LISTING_RATING_ERROR}</p> : null}
+                  </div>
+                </PropertyBoxRow>
+                <FactLines facts={facts} listingId={listing.id} title={title} />
+                <PropertyBoxRow icon={<ArrowDownNarrowWideIcon />} label="Display order" value={displayOrder.toLocaleString()}>
+                  <div className="grid gap-2">
+                    <FieldLabel htmlFor="listing-display-order" hint="Lower numbers show first.">
+                      Display order
+                    </FieldLabel>
+                    <SavesWhenLeft
+                      id="listing-display-order"
+                      inputMode="numeric"
+                      value={String(displayOrder)}
+                      onSave={(next) =>
+                        setDisplayOrder(Math.max(-HIGHEST_ORDER, Math.min(HIGHEST_ORDER, Number.parseInt(next, 10) || 0)))
+                      }
+                    />
+                  </div>
+                </PropertyBoxRow>
+                <NewsletterPickLine kind="listings" id={listing.id} />
+                <PropertySaveRow
+                  state={pagePart.saving ? "saving" : auto.state}
+                  stopped={
+                    nameless
+                      ? { words: "Give it a name to save", fix: () => setOpenRow("title") }
+                      : ratingInvalid
+                      ? { words: "Fix the rating to save", fix: () => setOpenRow("rating") }
+                      : mapProblem
+                        ? { words: "Fix the map pin to save", fix: () => setOpenRow("map-pin") }
+                        : pagePart.problem
+                          ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
+                          : null
+                  }
+                />
+                <ListingPhotosRow
+                  featuredImage={featuredImage}
+                  gallery={gallery}
+                  missing={gaps.includes("photo")}
+                  onFeaturedImage={setFeaturedImage}
+                  onGallery={setGallery}
+                />
+              </PropertyRows>
+            </RecordDetails>
+            <RecordGroup storageId="listing-visit" icon={<MapIcon />} title="Visit" openWhen={openRow === "map-pin"}>
+              <PropertyBoxRow wide icon={<ClockIcon />} label="Hours" {...(todaysHours ? { value: todaysHours } : empty("hours"))}>
+                <div className="grid gap-2">
+                  <FieldLabel hint="Turn on each open day. Closed days stay off and show as closed publicly.">Hours</FieldLabel>
+                  <WeekdayHoursFields
+                    idPrefix="listing-hours"
+                    words={{ start: "Opens", end: "Closes" }}
+                    newDay={{ open: "09:00", close: "17:00" }}
+                    hours={hours}
+                    disabled={false}
+                    onChange={setHours}
+                  />
+                </div>
               </PropertyBoxRow>
-              <PropertyBoxRow
-                icon={<MapIcon />}
-                label="Street address"
-                value={address.trim() ? <PropertyText>{address.trim()}</PropertyText> : "None"}
-                tone={address.trim() ? "plain" : "empty"}
-              >
+              <PropertyBoxRow icon={<SignpostIcon />} label="Address" {...plainOr(address.trim())}>
                 <div className="grid gap-2">
                   <FieldLabel
                     htmlFor="listing-address"
@@ -589,11 +495,10 @@ function ListingForm({
                 </div>
               </PropertyBoxRow>
               <PropertyBoxRow
-                {...fixable(MAP_PIN_LINE)}
+                {...rowState("map-pin")}
                 icon={<MapPinIcon />}
                 label="Map pin"
-                value={mapProblem ? "Not finished" : pinned ? "Pinned" : "None"}
-                tone={mapProblem ? "wrong" : pinned ? "plain" : "empty"}
+                {...(mapProblem ? { value: "Not finished", tone: "wrong" } : plainOr(pinned ? "Pinned" : ""))}
               >
                 <MapPinFields
                   latitude={latitude}
@@ -604,6 +509,8 @@ function ListingForm({
                   onLongitudeChange={setLongitude}
                 />
               </PropertyBoxRow>
+            </RecordGroup>
+            <RecordGroup storageId="listing-contact" icon={<ContactIcon />} title="Contact">
               {LINK_LINES.map((line) => {
                 const link = firstLinkOfKind(menuLinks, line.type)
                 return (
@@ -614,67 +521,65 @@ function ListingForm({
                     wide
                     icon={line.icon}
                     label={line.label}
-                    value={link ? <PropertyText>{link.more ? `${link.words} · ${link.more} more` : link.words}</PropertyText> : "None"}
-                    tone={link ? "plain" : "empty"}
+                    {...plainOr(link ? (link.more ? `${link.words} · ${link.more} more` : link.words) : "")}
                   >
                     <MenuLinksFields links={menuLinks} disabled={false} onChange={setMenuLinks} />
                     <SocialLinksFields links={socialLinks} disabled={false} onChange={setSocialLinks} />
                   </PropertyBoxRow>
                 )
               })}
-              <PropertyButton
+            </RecordGroup>
+            <RecordGroup storageId="listing-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "page-address"}>
+              <PropertyBoxRow
+                wide="writing"
                 icon={<FileTextIcon />}
-                label="Write-up"
-                value={written ? <PropertyText>{writeUpStart(body)}</PropertyText> : "None"}
-                tone={written ? "plain" : emptyTone("writeUp")}
-                aria-haspopup="dialog"
-                open={writing}
-                onClick={() => setWriting(true)}
+                label="Description"
+                {...(hasWords(body) ? { value: writeUpStart(body) } : empty("writeUp"))}
+              >
+                <DocumentEditor value={body} onChange={setBody} placeholder="Write about this place…" />
+              </PropertyBoxRow>
+              <PropertyTextRow
+                icon={<SearchIcon />}
+                label="Search description"
+                tip="What a search result shows under the title. A sentence or two."
+                value={metaDescription}
+                multiline
+                maxLength={LISTING_META_DESCRIPTION_MAX}
+                counted
+                onType={setMetaDescription}
               />
-              <NewsletterPickLine kind="listings" id={listing.id} />
-            </PropertyRows>
-
-            <ListingPhotosRow
-              featuredImage={featuredImage}
-              gallery={gallery}
-              missing={gaps.includes("photo")}
-              onFeaturedImage={setFeaturedImage}
-              onGallery={setGallery}
-            />
-
-            <FactLines facts={facts} title={title} />
-
-            <div className="grid grid-cols-[minmax(0,1fr)]">
-              {/* In the site's own order, the same place they sit on the public page. */}
-              <ListingCustomCards sections={customSections} values={customValues} onChange={setCustomValues} />
-              <ListingPeopleCard listingId={listing.id} />
-              <ClaimsCard facts={facts} />
-            </div>
+              <PageAddressRow
+                {...rowState("page-address")}
+                part={pagePart}
+                title={title}
+                hint="The part after /directory/ in the page's address, like joes-diner. Old links forward to the new one."
+              />
+            </RecordGroup>
+            {facts.error ? <ErrorRow message={facts.error} onRetry={facts.retry} /> : null}
+            <ListingPeopleCard listingId={listing.id} />
+            <AppearsCard facts={facts} />
+            <ClaimsCard facts={facts} />
+            {/* In the site's own order, the same place they sit on the public page. */}
+            <ListingCustomCards sections={customSections} values={customValues} onChange={setCustomValues} />
+            <ViewsCard kind="listing" id={listing.id} />
           </>
         }
-        state={
-          <AutoSaveWords
-            state={pagePart.saving ? "saving" : auto.state}
-            ready={ready && !pagePart.problem}
-            why={ratingInvalid ? "Fix the rating to save" : mapProblem ? "Fix the map pin to save" : ADDRESS_WHY}
-            onFix={ready ? () => openBox({ row: `${pagePart.id}-row`, box: pagePart.id }) : fix}
-          />
-        }
         footer={
-          status === "published" ? (
-            <Button type="button" variant="outline" onClick={() => pickStatus("draft")}>
-              Unpublish
-            </Button>
-          ) : (
-            <Button type="button" onClick={() => pickStatus("published")}>
-              Publish
-            </Button>
-          )
+          <RecordFooter
+            kind="listing"
+            defaults={["publish", "page"]}
+            label="More for this listing"
+            actions={actionsOf({ id: listing.id, title: name, slug: pagePart.address, status }).map((action) =>
+              // The status is one of the fields the open record saves by itself.
+              action.tick === "publish" ? { ...action, act: () => pickStatus(status === "published" ? "draft" : "published") } : action
+            )}
+          />
         }
       />
       {closing ? (
-        <CloseListingWindow
+        <CloseListingQuestion
           listingId={listing.id}
+          name={title}
           onBefore={auto.flush}
           onCancel={() => setClosing(false)}
           onClosed={() => {
@@ -683,39 +588,26 @@ function ListingForm({
           }}
         />
       ) : null}
-      <Dialog open={writing} onOpenChange={setWriting}>
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>Write-up</DialogTitle>
-            <DialogDescription>The long text on the listing's public page. It saves by itself.</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <DocumentEditor value={body} onChange={setBody} placeholder="Write about this place…" />
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={() => setWriting(false)}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }
 
 /** The last category, then how many more there are (Tyler, 21 Dec 2026: "It should select the last one and says +3 more"). Its box lists them all. */
-function CategoryChips({ categories, primaryId }: { categories: Category[]; primaryId: string | null }) {
+function CategoryWords({ categories, primaryId }: { categories: Category[]; primaryId: string | null }) {
   const last = [...categories].sort((a, b) => Number(b.id === primaryId) - Number(a.id === primaryId)).at(-1)
   if (!last) return null
   const more = categories.length - 1
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      <PropertyChip className="bg-secondary text-secondary-foreground">
-        {last.id === primaryId ? <StarIcon className="size-3 shrink-0 fill-current" aria-label="Primary" /> : null}
-        <span className="truncate">{last.name}</span>
-      </PropertyChip>
-      {more ? <span className="shrink-0 text-muted-foreground">+{more} more</span> : null}
-    </span>
+    <>
+      {last.id === primaryId ? <StarIcon className="size-3.5 shrink-0 fill-current" aria-label="Primary" /> : null}
+      <span className="truncate">{last.name}</span>
+      {more ? (
+        <span className="shrink-0 text-muted-foreground">
+          +{more}
+          <span className="hidden @[14.75rem]/details:inline"> more</span>
+        </span>
+      ) : null}
+    </>
   )
 }
 
@@ -729,150 +621,109 @@ function useOpenRecordIn() {
     })
 }
 
-/** A fact that opens its own record in another row of the dashboard. */
-function OpenRow({
-  name,
-  line,
-  section,
-  id,
-  search,
-}: {
-  name: string
-  line?: string
-  section: ListingsSection
-  id: string
-  /** The row's own filter, so a record that is not waiting is still in its list. */
-  search?: Record<string, string>
-}) {
-  const openRecord = useOpenRecordIn()
+/** A row of a card that opens its own record, with what it is on the right. */
+function LinkedRow({ name, line, onOpen }: { name: string; line: string; onOpen: () => void }) {
   return (
     <button
       type="button"
-      className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      onClick={() => openRecord(section, id, search)}
+      className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+      onClick={onOpen}
     >
       <span className="min-w-0 flex-1 truncate">{name}</span>
-      {line ? <span className="shrink-0 text-xs text-muted-foreground">{line}</span> : null}
+      <span className="shrink-0 text-xs text-muted-foreground">{line}</span>
     </button>
   )
 }
 
-/** Who looks after it, who saved it and its views, in the ⋮ (Tyler, 21 Dec 2026: "move these back into the 3 dot dropdown"). */
-function FactRows({ facts, listingId, title }: { facts: Facts; listingId: string; title: string }) {
+/** What the rest of the site knows about it: its paid spot, any listing it looks like, who looks after it and who saved it. */
+function FactLines({ facts, listingId, title }: { facts: Facts; listingId: string; title: string }) {
   const openRecord = useOpenRecordIn()
   const data = facts.data
-  if (!data) {
-    const value = facts.error ? "Could not be read" : "Reading…"
-    return ["Owner", "Saved by", "Views"].map((label) => <RowButton key={label} label={label} value={value} empty disabled open={false} />)
-  }
-  // Only a listing the Outreach row holds opens there. Any other owner is plain words.
-  const invites = data.canInvite && !data.owner
+  if (!data) return null
+  // Those lists show a page at a time, so the listing's name finds the record on them.
+  const q = searchForTitle(title)
+  const owner = { icon: <UserIcon />, label: "Owner" }
   return (
     <>
-      <RowButton
-        label="Owner"
-        value={data.owner ? <RowText>{data.owner.name}</RowText> : "Not claimed"}
-        empty={!data.owner}
-        disabled={!invites}
-        open={false}
-        aria-label={invites ? "Owner: Not claimed. Open its invitation" : undefined}
-        onClick={() => openRecord("outreach", listingId, { q: searchForTitle(title) })}
-      />
-      <RowButton
-        label="Saved by"
-        value={data.saves ? `${data.savedBy.toLocaleString()} ${plural(data.savedBy, "person", "people")}` : "Nobody yet"}
-        empty={!data.saves}
-        disabled
-        open={false}
-      />
-      <PickRow
-        label="Views"
-        value={data.views.all ? `${data.views.all.toLocaleString()} · ${data.views.week.toLocaleString()} this week` : "None yet"}
-        empty={!data.views.all}
-      >
-        <DetailRows>
-          <DetailRow label="Last 7 days" value={data.views.week.toLocaleString()} />
-          <DetailRow label="Last 30 days" value={data.views.month.toLocaleString()} />
-          <DetailRow label="Last year" value={data.views.year.toLocaleString()} />
-          <DetailRow label="All time" value={data.views.all.toLocaleString()} />
-        </DetailRows>
-      </PickRow>
-    </>
-  )
-}
-
-/** Its paid spot and any listing it looks like. Most listings have neither, and then there is no line. */
-function FactLines({ facts, title }: { facts: Facts; title: string }) {
-  const openRecord = useOpenRecordIn()
-  const data = facts.data
-  if (!data) return facts.error ? <ErrorRow message={facts.error} onRetry={facts.retry} /> : null
-  const { featured, looksLike } = data
-  if (!featured && !looksLike.length) return null
-  // Those rows show a page at a time, so the listing's name finds the record on them.
-  const q = searchForTitle(title)
-  return (
-    <PropertyRows>
-      {featured ? (
+      {data.featured ? (
         <PropertyButton
           icon={<SparklesIcon />}
           label="Featured"
-          value={featuredLineWords(featured)}
-          onClick={() => openRecord("placements", featured.id, { q })}
+          value={featuredLineWords(data.featured)}
+          onClick={() => openRecord("placements", data.featured!.id, { q })}
         />
       ) : null}
-      {looksLike.map((pair) => (
+      {data.looksLike.map((pair) => (
         <PropertyButton
           key={pair.pairId}
           icon={<CopyIcon />}
           label="Looks like"
-          value={<PropertyText>{pair.title}</PropertyText>}
+          value={pair.title}
           onClick={() => openRecord("duplicates", pair.pairId, { q })}
         />
       ))}
-    </PropertyRows>
+      {/* Only a listing Outreach holds opens there. Any other owner is plain words. */}
+      {data.canInvite && !data.owner ? (
+        <PropertyButton
+          {...owner}
+          value="Not claimed"
+          tone="empty"
+          aria-label="Owner: Not claimed. Open its invitation"
+          onClick={() => openRecord("outreach", listingId, { q })}
+        />
+      ) : (
+        <PropertyFact {...owner} value={data.owner?.name ?? "Not claimed"} tone={data.owner ? "plain" : "empty"} />
+      )}
+      <PropertyFact
+        icon={<BookmarkIcon />}
+        label="Saved by"
+        value={data.saves ? `${data.savedBy.toLocaleString()} ${plural(data.savedBy, "person", "people")}` : "Nobody yet"}
+        tone={data.saves ? "plain" : "empty"}
+      />
+    </>
   )
 }
 
-/** The posts with its card in, its upcoming events and its live deals, in the ⋮. Each row opens its own record. */
-function ElsewhereRows({ facts }: { facts: Facts }) {
+/** The posts with its card in, its upcoming events and its live deals. Each row opens its own record. Left out when there are none. */
+function AppearsCard({ facts }: { facts: Facts }) {
   const openRecord = useOpenRecordIn()
   const navigate = useNavigate()
   const data = facts.data
-  if (!data) return <RowButton label="Posts, events and deals" value={facts.error ? "Could not be read" : "Reading…"} empty disabled open={false} />
-  if (!data.posts.length && !data.events.length && !data.deals.length) {
-    return <RowButton label="Posts, events and deals" value="None" empty disabled open={false} />
-  }
+  if (!data) return null
+  const count = data.posts.length + data.events.length + data.deals.length
+  if (!count) return null
   return (
-    <>
-      {data.posts.map(({ id, title, tab }) => (
-        <RowButton
-          key={id}
-          label={tab ? `Post, ${POST_STAGE_LABELS[tab]}` : "Post"}
-          value={<RowText>{title}</RowText>}
-          open={false}
-          onClick={() => void navigate({ to: "/admin/posts", search: { tab, open: id } })}
-        />
-      ))}
-      {data.events.map((event) => (
-        <RowButton
-          key={event.id}
-          // The events' own day, read as a calendar day. `formatDate` read the
-          // stored "2026-09-18" as midnight in London, the day before in Toronto.
-          label={`Event, ${formatEventShortDay(event.startDate)}`}
-          value={<RowText>{event.title}</RowText>}
-          open={false}
-          onClick={() => void navigate({ to: "/admin/events", search: { open: event.id } })}
-        />
-      ))}
-      {data.deals.map((deal) => (
-        <RowButton key={deal.id} label="Deal" value={<RowText>{deal.title}</RowText>} open={false} onClick={() => openRecord("promotions", deal.id)} />
-      ))}
-    </>
+    <PanelCard storageId="listing-appears" icon={<LinkIcon />} title="Where it appears" meta={count}>
+      <div className="-mx-1.5 grid">
+        {data.posts.map(({ id, title, tab }) => (
+          <LinkedRow
+            key={id}
+            name={title}
+            line={tab ? `Post, ${POST_STAGE_LABELS[tab]}` : "Post"}
+            onOpen={() => void navigate({ to: "/admin/posts", search: { tab, open: id } })}
+          />
+        ))}
+        {data.events.map((event) => (
+          <LinkedRow
+            key={event.id}
+            name={event.title}
+            // The event's own day, read as a calendar day. `formatDate` read the
+            // stored "2026-09-18" as midnight in London, the day before in Toronto.
+            line={`Event, ${formatEventShortDay(event.startDate)}`}
+            onOpen={() => void navigate({ to: "/admin/events", search: { open: event.id } })}
+          />
+        ))}
+        {data.deals.map((deal) => (
+          <LinkedRow key={deal.id} name={deal.title} line="Deal" onOpen={() => openRecord("promotions", deal.id)} />
+        ))}
+      </div>
+    </PanelCard>
   )
 }
 
 /** What people have asked about it: the owner's claim, waiting claims and open reports. Left out when there are none. */
 function ClaimsCard({ facts }: { facts: Facts }) {
+  const openRecord = useOpenRecordIn()
   const data = facts.data
   if (!data) return null
   const asked = (data.owner ? 1 : 0) + data.waitingClaims.length + data.reports.length
@@ -881,18 +732,17 @@ function ClaimsCard({ facts }: { facts: Facts }) {
     <PanelCard storageId="listing-claims-reports" icon={<FlagIcon />} title="Claims and reports" meta={asked}>
       <div className="-mx-1.5 grid">
         {data.owner ? (
-          <OpenRow name={`${data.owner.name}'s claim`} line="Approved" section="claims" id={data.owner.id} search={{ status: "all" }} />
+          <LinkedRow name={`${data.owner.name}'s claim`} line="Approved" onOpen={() => openRecord("claims", data.owner!.id, { status: "all" })} />
         ) : null}
         {data.waitingClaims.map((claim) => (
-          <OpenRow key={claim.id} name={`${claim.name}'s claim`} line={capitalise(waitingWords(claim.at))} section="claims" id={claim.id} />
+          <LinkedRow key={claim.id} name={`${claim.name}'s claim`} line={waitingWords(claim.at)} onOpen={() => openRecord("claims", claim.id)} />
         ))}
         {data.reports.map((report) => (
-          <OpenRow
+          <LinkedRow
             key={report.id}
             name={LISTING_REPORT_REASON_LABELS[report.reason as keyof typeof LISTING_REPORT_REASON_LABELS] ?? "Report"}
             line={waitedText(report.at)}
-            section="reports"
-            id={report.id}
+            onOpen={() => openRecord("reports", report.id)}
           />
         ))}
       </div>

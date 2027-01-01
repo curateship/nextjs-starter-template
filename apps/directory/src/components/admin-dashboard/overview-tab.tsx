@@ -38,7 +38,7 @@ import { sortRows, useTableSort, type SortKey } from "@/lib/hooks/use-table-sort
  * ⋮ swaps or removes it; an empty spot is pressed to add one there. Saved
  * for the site ("Take it widgets out of its overview container").
  *
- * Every figure counts the range picked in the Admin ⋮'s General tab.
+ * Every figure counts the range picked in the Admin ⋮'s Settings tab.
  */
 export function OverviewTab({
   figures,

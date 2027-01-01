@@ -1,9 +1,9 @@
 import * as React from "react"
 
 /**
- * The boxes a New … window can't be made without (task polish/38, Part 16).
+ * The boxes a New … dropdown or window can't be made without.
  * `missing` holds what is wrong with each now, by the box's id, from the top
- * of the window down. Nothing is marked until Create is clicked; then every
+ * of the form down. Nothing is marked until Create is clicked; then every
  * wrong box is, and the cursor goes to the first.
  */
 export function useNeededBoxes(missing: Record<string, string | undefined>) {

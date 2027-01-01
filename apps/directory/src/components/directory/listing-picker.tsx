@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils"
  */
 export function ListingPicker({
   label,
+  button,
   inputId,
   size,
   disabled,
@@ -40,6 +41,8 @@ export function ListingPicker({
 }: {
   /** The button's words, like "Listing card". */
   label: string
+  /** The button's own id and marks, for a form that points at it. */
+  button?: Pick<React.ComponentProps<"button">, "id" | "aria-invalid" | "aria-describedby">
   /** The search box's id, unique on the page. */
   inputId: string
   size?: "sm" | "default"
@@ -93,7 +96,7 @@ export function ListingPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size={size} disabled={disabled}>
+        <Button {...button} type="button" variant="outline" size={size} disabled={disabled}>
           {changes ? <ReplaceIcon className="size-4" /> : <PlusIcon className="size-4" />}
           {label}
         </Button>

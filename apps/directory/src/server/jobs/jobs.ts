@@ -2,7 +2,9 @@ import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQ
 import { alias, type PgUpdateSetSource } from "drizzle-orm/pg-core"
 
 import { countBulkChange, noBulkChange, type BulkChange } from "@/lib/bulk-change"
+import { copyName } from "@/lib/directory/copy-name"
 import { cleanCustomValues, type CustomValues } from "@/lib/directory/custom-fields"
+import type { ListingViewRange } from "@/lib/directory/listing-sort"
 import { readListingTypeColor, type ListingTypeColor } from "@/lib/directory/listing-types"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import {
@@ -35,6 +37,7 @@ import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { locateAddress } from "@/server/directory/geocode"
+import { pageViewCounts, pageViewsOf } from "@/server/directory/page-views"
 import { forgetAddressesOf, releaseAddress, saveKeepingOldAddress } from "@/server/directory/old-addresses"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { directoryListings } from "@/server/directory/schema"
@@ -79,6 +82,9 @@ const CLOSED_CHANGE_NOTES: Record<JobCloseReason, string> = {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Every job's page sits under this, and that address is what its views are counted under. */
+export const JOB_PATH_PREFIX = "/jobs/"
 
 export type JobPlace = {
   listingId: string | null
@@ -255,7 +261,7 @@ function theseJobs(workspaceId: string, ids: string[]) {
 // The list
 // ---------------------------------------------------------------------------
 
-/** Waiting for an admin, or approved and waiting to be paid for: both are on the Waiting tab. */
+/** Waiting for an admin, or approved and waiting for the owner to pay: both are listed under Needs you, and only the first is counted. */
 const WAITING_STATUSES = ["waiting", "unpaid"] as const
 
 function onTab(tab: JobTab): SQL {
@@ -272,7 +278,7 @@ const TAB_DATE: Record<JobTab, SQL> = {
   draft: sql`${siteJobs.updatedAt}`,
 }
 
-function sortBy(tab: JobTab, column: JobSortColumn): SQL {
+function sortBy(workspaceId: string, { tab, viewDays }: JobsQuery, column: JobSortColumn, database: CustomShellDb): SQL {
   switch (column) {
     case "title":
       return sql`lower(${siteJobs.title})`
@@ -282,56 +288,79 @@ function sortBy(tab: JobTab, column: JobSortColumn): SQL {
       return yearOfPay
     case "applications":
       return applicationCount
+    case "views":
+      return pageViewsOf(JOB_PATH_PREFIX, workspaceId, siteJobs.slug, viewDays ?? "all", database)
     case "date":
       return TAB_DATE[tab]
   }
 }
 
-export type JobsQuery = {
+/** What narrows the list, and with it every tab's count. */
+type JobsNarrowing = { search?: string; kindId?: string }
+
+export type JobsQuery = JobsNarrowing & {
   tab: JobTab
-  search?: string
-  kindId?: string
+  /** The days Views are counted over, all of them when left out. */
+  viewDays?: ListingViewRange
   sort?: JobSortColumn
   direction?: "asc" | "desc"
   limit?: number
   offset?: number
 }
 
-/** One tab of the Jobs list, a page of it, with the total. */
+/** Read with the listing joined, whose name is part of the words searched. */
+function narrowed(workspaceId: string, { search, kindId }: JobsNarrowing) {
+  const pattern = search?.trim() ? `%${search.trim()}%` : null
+  return and(
+    eq(siteJobs.workspaceId, workspaceId),
+    kindId ? eq(siteJobs.kindId, kindId) : undefined,
+    pattern ? or(ilike(siteJobs.title, pattern), sql`${jobPlaceName} ilike ${pattern}`) : undefined
+  )
+}
+
+/** One tab of the Jobs list, a page of it, with the total and each job's views. */
 export async function listJobs(
   workspaceId: string,
   query: JobsQuery,
   database: CustomShellDb = db
-): Promise<{ jobs: SiteJob[]; total: number }> {
-  const pattern = query.search?.trim() ? `%${query.search.trim()}%` : null
-  const where = and(
-    eq(siteJobs.workspaceId, workspaceId),
-    onTab(query.tab),
-    query.kindId ? eq(siteJobs.kindId, query.kindId) : undefined,
-    pattern ? or(ilike(siteJobs.title, pattern), sql`${jobPlaceName} ilike ${pattern}`) : undefined
-  )
+): Promise<{ jobs: (SiteJob & { views: number })[]; total: number }> {
+  const where = and(narrowed(workspaceId, query), onTab(query.tab))
   const sort = query.sort ?? "date"
-  const by = sortBy(query.tab, sort)
+  const by = sortBy(workspaceId, query, sort, database)
   const direction = query.direction ?? jobSortDirection(sort, query.tab)
-  const order = [direction === "desc" ? sql`${by} desc nulls last` : sql`${by} asc nulls last`]
+  const order = [
+    // What waits for the admin stands above what waits for the owner.
+    ...(query.tab === "waiting" ? [sql`${siteJobs.status} = 'unpaid'`] : []),
+    direction === "desc" ? sql`${by} desc nulls last` : sql`${by} asc nulls last`,
+  ]
   const [jobs, [found]] = await Promise.all([
     readJobs(where, database, { order, limit: query.limit ?? 50, offset: query.offset ?? 0 }),
     database.select({ total: count() }).from(siteJobs).leftJoin(directoryListings, listingOfJob).where(where),
   ])
-  return { jobs, total: found?.total ?? 0 }
+  const slugs = jobs.map((job) => job.slug)
+  const views = await pageViewCounts(JOB_PATH_PREFIX, workspaceId, slugs, query.viewDays ?? "all", database)
+  return { jobs: jobs.map((job) => ({ ...job, views: views.get(job.slug) ?? 0 })), total: found?.total ?? 0 }
 }
 
-/** How many jobs each tab holds, changes counted under Waiting. */
-export async function jobTabCounts(workspaceId: string, database: CustomShellDb = db): Promise<Record<JobTab, number>> {
+/**
+ * How many jobs each tab holds, among those the search and the type leave.
+ * Needs you counts jobs and changes that wait for an admin, never for the owner.
+ */
+export async function jobTabCounts(
+  workspaceId: string,
+  narrowing: JobsNarrowing = {},
+  database: CustomShellDb = db
+): Promise<Record<JobTab, number>> {
   const rows = await database
     .select({ status: siteJobs.status, total: count() })
     .from(siteJobs)
-    .where(eq(siteJobs.workspaceId, workspaceId))
+    .leftJoin(directoryListings, listingOfJob)
+    .where(narrowed(workspaceId, narrowing))
     .groupBy(siteJobs.status)
   const of = (status: string) => rows.find((row) => row.status === status)?.total ?? 0
   return {
     open: of("open"),
-    waiting: WAITING_STATUSES.reduce((sum, status) => sum + of(status), 0),
+    waiting: of("waiting"),
     closed: of("closed"),
     draft: of("draft"),
   }
@@ -617,7 +646,7 @@ export async function duplicateJob(
     })
     .from(siteJobs)
     .where(thisJob(workspaceId, id))
-  const title = `Copy of ${source.title}`.slice(0, JOB_TITLE_MAX)
+  const title = copyName(source.title, JOB_TITLE_MAX)
   const slug = await freeJobSlug(workspaceId, title, database)
   const at = now()
   const copyId = uuid()

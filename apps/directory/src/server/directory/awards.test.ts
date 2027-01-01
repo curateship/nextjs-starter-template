@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { rankAwardCounts } from "@/lib/directory/awards"
-import { runAwardsPass } from "@/server/directory/award-mail"
+import { awardOpeningEmails, runAwardsPass } from "@/server/directory/award-mail"
 import {
   awardsForOwnedListings,
   castBallot,
@@ -13,6 +13,7 @@ import {
   listingAwardBadges,
   readPublicAward,
   searchBallot,
+  setAwardsStatus,
   settleAward,
   updateAward,
 } from "@/server/directory/awards"
@@ -750,6 +751,55 @@ describe("the owners' emails", () => {
     expect(sent[0]!.lines).toContain("Cafe Uno: Winner, Best patio 2026.")
     expect(await runAwardsPass(database, AFTER, send)).toEqual({ opening: 0, results: 0 })
   })
+})
+
+it("publishes many at once, keeps back one that is not ready, and says who is emailed first (task polish/40, Part 100)", async () => {
+  const patios = await category(alpha, "Patios")
+  const uno = await place(alpha, "Cafe Uno", [patios.id])
+  const user = await insertUser(database, { email: "uno@example.com" })
+  await database.insert(directoryClaims).values({
+    id: crypto.randomUUID(),
+    workspaceId: alpha.id,
+    listingId: uno.id,
+    userId: user.id,
+    contactEmail: "uno@example.com",
+    claimantName: "Owner",
+    status: "approved",
+    createdAt: BEFORE,
+    updatedAt: BEFORE,
+  })
+  const up = await vote(alpha, [["Best patio", patios.id]])
+  const ready = await createAward(alpha.id, { title: "Ready" }, database, BEFORE)
+  await updateAward(alpha.id, ready.id, { ...WHEN, questions: [{ title: "Best patio", categoryId: patios.id }] }, database, BEFORE)
+  const empty = await createAward(alpha.id, { title: "Empty" }, database, BEFORE)
+  const half = await createAward(alpha.id, { title: "Half" }, database, BEFORE)
+  await updateAward(
+    alpha.id,
+    half.id,
+    { questions: [{ title: "Best patio", categoryId: patios.id }, { title: "Best brunch", categoryId: null }] },
+    database,
+    BEFORE
+  )
+  const ids = [up.id, ready.id, empty.id, half.id, "gone"]
+
+  expect(await awardOpeningEmails(alpha.id, [ready.id], database, BEFORE)).toBe(1)
+  // One already up, one with nobody on its ballot, one whose voting is over, and another site's.
+  expect(await awardOpeningEmails(alpha.id, [up.id, empty.id], database, BEFORE)).toBe(0)
+  expect(await awardOpeningEmails(alpha.id, [ready.id], database, AFTER)).toBe(0)
+  expect(await awardOpeningEmails(beta.id, [ready.id], database, BEFORE)).toBe(0)
+
+  // Another site's admin changes nothing here.
+  expect((await setAwardsStatus(beta.id, ids, "draft", database, BEFORE)).done).toEqual([])
+  expect(await setAwardsStatus(alpha.id, ids, "published", database, BEFORE)).toEqual({
+    done: [ready.id],
+    same: [up.id],
+    kept: expect.arrayContaining([
+      { id: empty.id, reason: "it has no question with a category" },
+      { id: half.id, reason: "a question of it has no category" },
+      { id: "gone", reason: "it no longer exists" },
+    ]),
+  })
+  expect((await setAwardsStatus(alpha.id, [up.id, ready.id], "draft", database, BEFORE)).done.sort()).toEqual([up.id, ready.id].sort())
 })
 
 it("keeps a new question's id the form named, so a second save changes nothing", async () => {

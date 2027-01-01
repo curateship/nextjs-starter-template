@@ -77,13 +77,13 @@ export function PostsListPage({
             </div>
             <Pick
               label="Category"
-              any="Any category"
+              any="All categories"
               value={search.category}
               choices={data.categories}
               onPick={(category) => change({ category })}
             />
             {kind ? null : (
-              <Pick label="Kind" any="Any kind" value={search.kind} choices={data.kinds} onPick={(next) => change({ kind: next })} />
+              <Pick label="Type" any="All types" value={search.kind} choices={data.kinds} onPick={(next) => change({ kind: next })} />
             )}
             <Select
               value={search.sort ?? "newest"}

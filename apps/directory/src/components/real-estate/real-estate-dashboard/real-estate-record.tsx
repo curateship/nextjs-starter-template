@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
 import {
   BadgeCheckIcon,
   BathIcon,
@@ -8,68 +9,49 @@ import {
   CalendarClockIcon,
   CalendarIcon,
   CalendarXIcon,
+  CircleDotIcon,
   ClipboardListIcon,
   ClockIcon,
-  CopyIcon,
+  ContactIcon,
   CreditCardIcon,
   DollarSignIcon,
   DoorOpenIcon,
-  EyeIcon,
-  EyeOffIcon,
   FileTextIcon,
   HouseIcon,
   ImagesIcon,
   KeyRoundIcon,
   LayoutGridIcon,
-  LinkIcon,
   ListChecksIcon,
   ListIcon,
   MailIcon,
   MapIcon,
   MapPinIcon,
   MessageSquareIcon,
+  MessageSquareTextIcon,
   PawPrintIcon,
   RulerIcon,
+  SendIcon,
   ShapesIcon,
   SofaIcon,
   StarIcon,
   TagIcon,
-  Trash2Icon,
   TypeIcon,
   UserIcon,
+  UsersIcon,
   VideoIcon,
 } from "lucide-react"
-import { Link, useNavigate } from "@tanstack/react-router"
-import { toast } from "sonner"
 
-import { RecordFrame } from "@/components/crm/record-frame"
+import { OpeningRecord, RecordFrame } from "@/components/crm/record-frame"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
-import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
-import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
-import {
-  AutoSaveWords,
-  PickGroup,
-  RecordMenu,
-  SavesWhenLeft,
-  useAutoSave,
-  useOpenInMenu,
-  type MenuAction,
-} from "@/components/directory/listings-dashboard/section-parts"
-import { PostedByLine } from "@/components/directory/posted-by-line"
-import {
-  PropertyBoxRow,
-  PropertyButton,
-  PropertyChange,
-  PropertyFact,
-  PropertyMenuRow,
-  PropertyRows,
-  PropertyText,
-  type PropertyTone,
-} from "@/components/directory/property-rows"
-import { WrappedTitle } from "@/components/directory/wrapped-title"
+import { ADDRESS_WHY, PageAddressRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
+import { SavesWhenLeft } from "@/components/directory/listings-dashboard/section-parts"
+import { MissingNotice } from "@/components/directory/missing-notice"
+import { PostedByLines } from "@/components/directory/posted-by-line"
+import { ViewsCard } from "@/components/directory/views-card"
+import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
 import {
   RealEstateEnquiryEmailField,
   RealEstateFreeFromField,
@@ -80,58 +62,51 @@ import {
   RealEstateVideoField,
   RealEstateWhereFields,
 } from "@/components/real-estate/real-estate-form-fields"
-import { RealEstateTimesDialog } from "@/components/real-estate/real-estate-times-dialog"
-import { RealEstateUnitsDialog } from "@/components/real-estate/real-estate-units-dialog"
+import { RealEstateTimesDropdown } from "@/components/real-estate/real-estate-times-dialog"
+import { RealEstateUnitsDropdown } from "@/components/real-estate/real-estate-units-dialog"
 import { RealEstateWriteUpField } from "@/components/real-estate/real-estate-write-up-field"
-import { NewsletterPickLine } from "@/components/newsletters/newsletter-picks"
-import { CharacterCount } from "@/components/shared/character-count"
-import { RowButton } from "@/components/shared/notes/pick-rows"
-import { RecordPreviewLink } from "@/components/shared/record-preview-link"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { ErrorRow } from "@/components/ui/error-row"
+  PropertyBoxRow,
+  PropertyButton,
+  PropertyChange,
+  PropertyFact,
+  PropertyLong,
+  PropertyMenuRow,
+  PropertyRows,
+  PropertySaveRow,
+  type PropertyTone,
+} from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
+import { RecordDetails, RecordGroup } from "@/components/shared/record-details"
+import { RecordNotice } from "@/components/shared/record-status"
+import { type RecordAction, RecordFooter } from "@/components/shared/record-footer"
+import { STATUS_DOT } from "@/components/shared/status-label"
+import { pageAction, type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
+import { answerActions, type KeptNote, NoteBackCard, warnNotEmailed } from "@/components/shared/three-panel/request-answer"
+import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { LoadingRow } from "@/components/ui/loading-row"
-import { Textarea } from "@/components/ui/textarea"
+import { setPropertyFeatured } from "@/lib/api/real-estate/featured"
 import type { RealEstateKind } from "@/lib/api/real-estate/kinds"
 import { loadRealEstateTimes, saveRealEstateTimesFor } from "@/lib/api/real-estate/people"
-import { setPropertyFeatured } from "@/lib/api/real-estate/featured"
 import {
   answerRealEstate,
   getRealEstateErrorMessage,
-  loadRealEstate,
-  markRealEstateDone,
-  postRealEstateAgain,
   publishDraftRealEstate,
-  saveRealEstate,
-  saveRealEstateUnitList,
-  sendNewPrivateLink,
-  stopShowingRealEstateAsEnded,
-  takeRealEstateDown,
   type RealEstateForAdmin,
   type RealEstatePatch,
+  saveRealEstate,
+  saveRealEstateUnitList,
+  type SiteRealEstate,
 } from "@/lib/api/real-estate/real-estate"
 import { formCustomValues } from "@/lib/directory/custom-fields"
 import { MAX_REAL_ESTATE_FLOOR_PLANS, MAX_REAL_ESTATE_GALLERY_IMAGES } from "@/lib/directory/listing-details"
 import { NO_KIND } from "@/lib/directory/listing-types"
-import { waitedText } from "@/lib/directory/listings-dashboard-page"
+import { waitedText } from "@/lib/format/waiting"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 import { useLoad } from "@/lib/hooks/use-load"
-import { focusRing } from "@/lib/layout/focus-ring"
 import {
   changedRealEstateParts,
   readRealEstateDraft,
@@ -169,41 +144,29 @@ import {
 } from "@/lib/real-estate/real-estate-fields"
 import { realEstateDifferences } from "@/lib/real-estate/real-estate-lines"
 import { feeText, UNPAID_DAYS } from "@/lib/real-estate/real-estate-settings"
-import { realEstateTabOf, type RealEstateTab } from "@/lib/real-estate/real-estate-sort"
+import { realEstateTabOf } from "@/lib/real-estate/real-estate-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 
 const NONE = "none"
 
-/** What the list that owns the record does for it. */
-export type RealEstateRecordActions = {
-  busy: boolean
-  duplicate: () => void
-  /** Asks before deleting it, by the name it has on screen. */
-  remove: (title: string) => void
-  /** The record left the list showing: where it is now, or null when it is in none of the tabs. */
-  moved: (to: { open: string; tab?: Exclude<RealEstateTab, "active"> } | null) => Promise<void>
-  /** Something the record does not hold itself changed, such as its units: it is read again. */
-  reread: () => Promise<void>
-  /** A link to another property was clicked, so a phone shows that one and not its list. */
-  followed: (id: string) => void
-}
+/** What the actions need to know of a property. */
+export type ActionProperty = Pick<SiteRealEstate, "id" | "title" | "slug" | "status" | "changesPropertyId" | "deal" | "source" | "showAsEnded">
 
-/** What taking a property down does, said before it happens. Used by the open property and by Select. */
-export const TAKEN_DOWN_WORDS =
-  'It leaves the site at once, with no review. Its page then says "No longer available" and drops its photos, floor plans, video and street number.'
-
-/** The sentence after it when changes wait to what is ending. `one` is a single property, whose change needs no count. */
-export function droppedChangesWords(changes: number, one: boolean): string {
-  if (!changes) return ""
-  if (one) return " The change that is waiting is dropped."
-  return changes === 1 ? " 1 change that is waiting is dropped." : ` ${changes} changes that are waiting are dropped.`
+type RealEstateRecordProps = {
+  kinds: RealEstateKind[]
+  work: RecordWork
+  /** What can be done to any property, the same from its row. */
+  actionsOf: (property: ActionProperty) => RecordAction[]
+  /** The note being written back to whoever sent it. */
+  note: KeptNote
+  onSaved: () => void
+  /** It was approved or rejected, so it leaves Needs you and the next opens. */
+  onAnswered: () => Promise<void>
 }
 
 /**
  * One property on the right of the Real estate dashboard (task
- * real-estate/01, Parts 1 to 8), in the shell's record frame, its fields as
- * lines the way an open listing's are.
+ * real-estate/01, Parts 1 to 8).
  *
  * - **A draft, active or ended property** saves itself 700ms after the last
  *   change.
@@ -215,45 +178,41 @@ export function droppedChangesWords(changes: number, one: boolean): string {
 export function RealEstateRecord({
   propertyId,
   title,
-  kinds,
-  actions,
-  onSaved,
-}: {
+  read: readProperty,
+  onGone,
+  ...rest
+}: RealEstateRecordProps & {
   propertyId: string
   /** The row's name, for the header while the record is read. */
   title: string
-  kinds: RealEstateKind[]
-  actions: RealEstateRecordActions
-  onSaved: () => void
+  read: (id: string) => Promise<RealEstateForAdmin | null>
+  onGone: () => void
 }) {
+  const { version } = rest.work
   // Wrapped, so a property that is gone (an answer of null) is told apart
   // from one still being read.
-  const read = useLoad(() => loadRealEstate(propertyId).then((record) => ({ record })), getRealEstateErrorMessage, {
-    keys: [propertyId],
+  const read = useLoad(() => readProperty(propertyId).then((record) => ({ record, version })), getRealEstateErrorMessage, {
+    keys: [propertyId, version],
   })
   const record = read.data?.record
   if (!record) {
     return (
-      <RecordFrame
-        avatar={<HouseIcon aria-hidden />}
+      <OpeningRecord
+        icon={<HouseIcon aria-hidden />}
         title={title}
-        hideLabel="Hide the property"
-        body={
-          read.error ? (
-            <ErrorRow message={read.error} onRetry={read.retry} />
-          ) : read.data ? (
-            <DetailNote>That property no longer exists.</DetailNote>
-          ) : (
-            <LoadingRow label="Opening the property…" />
-          )
-        }
+        noun="property"
+        error={read.error}
+        onRetry={read.retry}
+        gone={Boolean(read.data)}
+        onGone={onGone}
       />
     )
   }
+  const key = `${propertyId}-${read.data!.version}`
   return record.live ? (
-    <ChangeRecord key={propertyId} record={record} live={record.live} kinds={kinds} actions={actions} />
+    <ChangeRecord key={key} record={record} live={record.live} {...rest} />
   ) : (
-    <RealEstateForm key={propertyId} record={record} kinds={kinds} actions={actions} onSaved={onSaved} />
+    <RealEstateForm key={key} record={record} {...rest} />
   )
 }
 
@@ -261,70 +220,34 @@ function Photo({ url }: { url: string }) {
   return url ? <img src={url} alt="" className="size-6 rounded-md object-cover" /> : <HouseIcon aria-hidden />
 }
 
-/** Don't approve and Approve, for a property or a change, with the window that asks for a note. */
-function useAnswer(record: RealEstateForAdmin, moved: RealEstateRecordActions["moved"]) {
-  const change = record.live !== null
-  const [asking, setAsking] = React.useState(false)
-  const [note, setNote] = React.useState("")
-  const [run, busy] = useAsyncAction(getRealEstateErrorMessage)
-  const answer = (approve: boolean) =>
-    void run(async () => {
-      const answered = await answerRealEstate({ id: record.property.id, approve, note: approve ? undefined : note })
-      setAsking(false)
-      // One its poster pays for waits under Waiting until the payment arrives.
-      await moved(approve ? { open: answered.propertyId, tab: answered.unpaid ? "waiting" : undefined } : null)
-      // Amber, not red: the answer held, only its email did not go. An admin's own property has nobody to email.
-      if (record.property.source !== "admin" && !answered.emailed) {
-        toast.warning("That is saved, but the email to whoever sent it did not go. Tell them yourself.")
-      }
-    })
-  return {
-    busy,
-    reject: () => setAsking(true),
-    approve: () => answer(true),
-    window: (
-      <Dialog open={asking} onOpenChange={(open) => !busy && setAsking(open)}>
-        <DialogContent variant="admin" className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              <WrappedTitle>
-                {record.live ? `Don't approve the change to ${record.live.title}?` : `Don't approve ${record.property.title}?`}
-              </WrappedTitle>
-            </DialogTitle>
-            <DialogDescription>
-              {change
-                ? "The property on the site stays as it was."
-                : "It stays off the site. Whoever sent it can fix it and send it again."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <FieldLabel htmlFor="property-review-note">Note to whoever sent it (optional)</FieldLabel>
-                <CharacterCount value={note} max={REAL_ESTATE_REVIEW_NOTE_MAX} />
-              </div>
-              <Textarea
-                id="property-review-note"
-                rows={4}
-                maxLength={REAL_ESTATE_REVIEW_NOTE_MAX}
-                value={note}
-                disabled={busy}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </div>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setAsking(false)}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" disabled={busy} onClick={() => answer(false)}>
-              Don't approve
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    ),
+/** Reject and Approve, for a property or a change. Whoever sent it is emailed either way. */
+function useAnswer(
+  { property, live }: RealEstateForAdmin,
+  { work, note, onAnswered }: Pick<RealEstateRecordProps, "work" | "note" | "onAnswered">
+) {
+  const send = async (approve: boolean) => {
+    const { emailed } = await answerRealEstate({ id: property.id, approve, note: approve ? undefined : note.note })
+    // An admin's own property has nobody to email.
+    if (property.source !== "admin" && !emailed) warnNotEmailed()
+    await onAnswered()
   }
+  return answerActions({
+    approve: {
+      // One its poster pays for waits under Needs you until the payment arrives.
+      label: live ? "Approve the change" : property.pays ? "Approve" : "Approve and publish",
+      short: "Approve",
+      act: () => void work.run(() => send(true)),
+    },
+    reject: {
+      title: live ? `Reject the change to ${live.title}?` : `Reject ${property.title}?`,
+      description: live
+        ? "The property on the site stays as it was. Whoever sent the change is emailed your note."
+        : "It stays off the site. Whoever sent it is emailed your note, and can fix it and send it again.",
+      work: () => send(false),
+    },
+    busy: work.busy,
+    describeError: getRealEstateErrorMessage,
+  })
 }
 
 function sentAgo(since: Date | string | null) {
@@ -333,47 +256,13 @@ function sentAgo(since: Date | string | null) {
   return text === "Today" ? "Sent today" : `Sent ${text} ago`
 }
 
-function deleteAction(label: string, title: string, actions: RealEstateRecordActions): MenuAction {
-  return {
-    label,
-    icon: <Trash2Icon className="size-4" />,
-    destructive: true,
-    onSelect: () => actions.remove(title),
-    disabled: actions.busy,
-  }
-}
-
-/** Another property named in a note, opened on the tab its row is on. */
-function PropertyLink({
-  id,
-  tab,
-  actions,
-  children,
-}: {
-  id: string
-  tab: Exclude<RealEstateTab, "active"> | undefined
-  actions: RealEstateRecordActions
-  children: React.ReactNode
-}) {
-  return (
-    <Link
-      to="/admin/real-estate"
-      search={{ tab, open: id }}
-      onClick={() => actions.followed(id)}
-      className={cn("rounded-sm text-foreground underline underline-offset-2", focusRing)}
-    >
-      {children}
-    </Link>
-  )
-}
-
 /** Each changed line's icon, the same one the property's own line has. A site's own field gets the list icon. */
 const CHANGE_ICONS: Record<string, React.ReactNode> = {
   "For sale or for rent": <TagIcon />,
   Title: <TypeIcon />,
   Price: <DollarSignIcon />,
   Units: <Building2Icon />,
-  Kind: <ShapesIcon />,
+  Type: <ShapesIcon />,
   Bedrooms: <BedDoubleIcon />,
   Bathrooms: <BathIcon />,
   Size: <RulerIcon />,
@@ -392,67 +281,59 @@ const CHANGE_ICONS: Record<string, React.ReactNode> = {
   "Enquiries go to": <MailIcon />,
   Brokerage: <BriefcaseBusinessIcon />,
   "Agent's title": <BadgeCheckIcon />,
-  "Write-up": <FileTextIcon />,
+  Description: <FileTextIcon />,
 }
 
 /** A change to an active property: who sent it, then only the lines it would move. */
 function ChangeRecord({
   record,
   live,
-  kinds,
-  actions,
-}: {
-  record: RealEstateForAdmin
-  live: NonNullable<RealEstateForAdmin["live"]>
-  kinds: RealEstateKind[]
-  actions: RealEstateRecordActions
-}) {
+  ...rest
+}: RealEstateRecordProps & { record: RealEstateForAdmin; live: NonNullable<RealEstateForAdmin["live"]> }) {
   const { property, sections } = record
-  const answer = useAnswer(record, actions.moved)
+  const { kinds, work, note, actionsOf } = rest
+  const answer = useAnswer(record, rest)
   const differences = realEstateDifferences(live, property, kinds, sections, record.neighbourhoods)
   return (
-    <>
-      <RecordFrame
-        avatar={<Photo url={live.featuredImage} />}
-        title={live.title}
-        line="Change to an active property"
-        hideLabel="Hide the change"
-        actions={
-          <>
-            <RecordPreviewLink word="property" path={`/real-estate/${live.slug}`} published={live.status !== "draft"} />
-            <RecordMenu label="Change menu" actions={[deleteAction("Delete change", live.title, actions)]} />
-          </>
-        }
-        bodyClassName="gap-3 pt-2"
-        body={
-          <>
+    <RecordFrame
+      avatar={<Photo url={live.featuredImage} />}
+      title={live.title}
+      line={`Change to an active property · ${DEAL_LABELS[live.deal]}`}
+      hideLabel="Hide the change"
+      status={{ label: REAL_ESTATE_STATUS_LABELS.waiting, dot: STATUS_DOT.waiting }}
+      body={
+        <>
+          <RecordDetails storageId="property-change-details">
             <PropertyRows>
-              <PostedByLine postedBy={record.postedBy} />
+              <PropertyFact
+                icon={<CircleDotIcon />}
+                label="Status"
+                value={sentAgo(property.submittedAt)}
+                tip="The property on the site stays as it was until you approve, and the change adds no days."
+              />
               {differences.map((line) => (
                 <PropertyChange key={line.label} icon={CHANGE_ICONS[line.label] ?? <ListIcon />} label={line.label} was={line.was} now={line.now} />
               ))}
+              {differences.length ? null : <PropertyFact icon={<ListIcon />} label="Changes" value="The property already says all of it" tone="empty" />}
+              <PostedByLines postedBy={record.postedBy} />
             </PropertyRows>
-            {differences.length ? null : <DetailNote>The property on the site already says all of this.</DetailNote>}
-          </>
-        }
-        state={
-          <span className="text-muted-foreground">
-            {sentAgo(property.submittedAt)}. The property on the site stays as it was, and the change adds no days.
-          </span>
-        }
-        footer={
-          <>
-            <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
-              Don't approve
-            </Button>
-            <Button type="button" disabled={answer.busy} onClick={answer.approve}>
-              Approve the change
-            </Button>
-          </>
-        }
-      />
-      {answer.window}
-    </>
+          </RecordDetails>
+          <NoteBackCard {...note} max={REAL_ESTATE_REVIEW_NOTE_MAX} onlyWithReject busy={work.busy} />
+        </>
+      }
+      footer={
+        <RecordFooter
+          kind="property-change"
+          defaults={[]}
+          label="More for this change"
+          actions={[
+            ...answer,
+            pageAction({ word: "property", path: `/real-estate/${live.slug}`, published: live.status !== "draft" }),
+            ...actionsOf({ ...property, title: live.title }),
+          ]}
+        />
+      }
+    />
   )
 }
 
@@ -461,10 +342,13 @@ type Form = RealEstateDraft & { listingId: string | null; listerName: string }
 
 type Look = { icon: React.ReactNode; label: string; value: React.ReactNode; tone?: PropertyTone }
 
+/** A line another one can open: the box that stops a save, or what Publish is missing. */
+type OpenRow = "title" | "address" | "page-address" | RealEstateDraftField
+
 const YES_NO = [
   { value: "yes", label: "Yes" },
   { value: "no", label: "No" },
-  { value: NONE, label: "Not said" },
+  { value: NONE, label: "None" },
 ]
 const APPLICATIONS_ON = [
   { value: "yes", label: "On its page" },
@@ -477,17 +361,7 @@ const FEATURED_CHOICES = [
 const yesNoPicked = (value: boolean | null) => (value === null ? NONE : value ? "yes" : "no")
 const readYesNo = (picked: string) => (picked === NONE ? null : picked === "yes")
 
-function RealEstateForm({
-  record,
-  kinds,
-  actions,
-  onSaved,
-}: {
-  record: RealEstateForAdmin
-  kinds: RealEstateKind[]
-  actions: RealEstateRecordActions
-  onSaved: () => void
-}) {
+function RealEstateForm({ record, work, actionsOf, note, onSaved, onAnswered, kinds }: RealEstateRecordProps & { record: RealEstateForAdmin }) {
   const { property, sections } = record
   const editable = property.status === "draft" || property.status === "active" || property.status === "ended"
   /** A building for rent: its rent, rooms and free days are its units'. */
@@ -530,10 +404,10 @@ function RealEstateForm({
     saved.current = next
     onSaved()
   }
-  const auto = useAutoSave({
+  const auto = useFormAutoSave({
     value: form,
     ready: !why,
-    message: getRealEstateErrorMessage,
+    describeError: getRealEstateErrorMessage,
     save: async () => {
       if (patch) await save(patch)
     },
@@ -549,13 +423,16 @@ function RealEstateForm({
     },
     message: getRealEstateErrorMessage,
   })
-  const { menu: recordMenu, openBox } = useOpenInMenu()
-
-  const answer = useAnswer(record, actions.moved)
-  const [run, busy] = useAsyncAction(getRealEstateErrorMessage)
-  const [writing, setWriting] = React.useState(false)
+  useOpenForm(work.openForm, property.id, auto.flush)
+  const answer = useAnswer(record, { work, note, onAnswered })
+  const [openRow, setOpenRow] = React.useState<OpenRow | null>(null)
+  const rowState = (row: OpenRow) => ({
+    open: openRow === row,
+    onOpenChange: (open: boolean) => setOpenRow(open ? row : null),
+  })
   const [units, setUnits] = React.useState(false)
-  const [timesOpen, setTimesOpen] = React.useState(false)
+  /** The line the times were opened from. Both open the same form. */
+  const [timesOpen, setTimesOpen] = React.useState<"houses" | "viewings" | null>(null)
   const navigate = useNavigate()
   /** Opens one of the three rows of people, narrowed to this property. */
   const openPeople = (section: "enquiries" | "viewings" | "applications") =>
@@ -568,60 +445,52 @@ function RealEstateForm({
         when: section === "viewings" && property.status === "ended" ? "passed" : undefined,
       },
     })
-  const [ending, setEnding] = React.useState<"done" | "down" | null>(null)
-  const [showAsEnded, setShowAsEnded] = React.useState(false)
-
   const rent = form.deal === "rent"
-  const doneWord = rent ? "Rented" : "Sold"
 
-  const publish = () =>
-    void run(async () => {
-      if (why) throw new Error(why)
-      const problem = read.details
-        ? publishProblem(building ? { ...read.details, priceCents: property.priceCents } : read.details)
-        : null
-      if (problem) throw new Error(problem)
-      // The last words typed go first, so what is published is what is on screen.
-      if (patch) await save(patch)
-      await publishDraftRealEstate(property.id)
-      await actions.moved({ open: property.id })
-    })
-  const end = () =>
-    void run(async () => {
-      if (ending === "done") await markRealEstateDone(property.id, showAsEnded)
-      else await takeRealEstateDown(property.id)
-      setEnding(null)
-      await actions.moved({ open: property.id, tab: "ended" })
-    })
-  const stopShowing = () =>
-    void run(async () => {
-      await stopShowingRealEstateAsEnded(property.id)
-      await actions.moved({ open: property.id, tab: "ended" })
-    })
-  const postAgain = () =>
-    void run(async () => {
-      const made = await postRealEstateAgain(property.id)
-      await actions.moved({ open: made.id, tab: "draft" })
-    })
+  /** The line to open for what is missing or wrong. */
+  const stops: OpenRow = !form.title.trim()
+    ? "title"
+    : read.problem
+      ? read.field
+      : read.details?.priceCents === null && !building
+        ? "price"
+        : !form.address.trim()
+          ? "address"
+          : "email"
+
+  const publish = () => {
+    const problem =
+      why ??
+      (read.details ? publishProblem(building ? { ...read.details, priceCents: property.priceCents } : read.details) : null)
+    if (problem) {
+      showErrorToast(problem)
+      setOpenRow(stops)
+      return
+    }
+    work.act(property.id, () => publishDraftRealEstate(property.id))
+  }
 
   const fields = { idPrefix: "property", draft: form, update }
   const kind = kinds.find((each) => each.id === form.kindId) ?? null
   const tone = (value: string): PropertyTone => (value ? "plain" : "empty")
   const toComeWords = (count: number) => (count ? `${count} to come` : "None")
-  const words = (value: string) => (value ? <PropertyText>{value}</PropertyText> : "None")
+  const words = (value: string) => value || "None"
   /** A typed line: what it reads as, or "Not finished" in red while its box holds something that cannot be saved. */
   const typed = (field: RealEstateDraftField, text: string, missing = false): Pick<Look, "value" | "tone"> =>
     wrong(field)
       ? { value: "Not finished", tone: "wrong" }
       : text
-        ? { value: <PropertyText>{text}</PropertyText>, tone: "plain" }
+        ? { value: text, tone: "plain" }
         : missing
           ? { value: "Missing", tone: "missing" }
           : { value: "None", tone: "empty" }
 
   /** A line with a small box behind it, or plain words on a property that waits for an answer. */
-  const box = (look: Look, children: React.ReactNode) =>
-    editable ? <PropertyBoxRow {...look}>{children}</PropertyBoxRow> : <PropertyFact {...look} />
+  const box = (look: Look & { wide?: "writing" } & Partial<ReturnType<typeof rowState>>, children: React.ReactNode) => {
+    if (editable) return <PropertyBoxRow {...look}>{children}</PropertyBoxRow>
+    const { icon, label, value, tone } = look
+    return <PropertyFact icon={icon} label={label} value={value} tone={tone} />
+  }
   /** The same for a line whose choices drop at once. */
   const menu = (look: Look, choices: Pick<React.ComponentProps<typeof PropertyMenuRow>, "options" | "selected" | "onPick" | "empty">) =>
     editable ? <PropertyMenuRow {...look} {...choices} /> : <PropertyFact {...look} />
@@ -629,21 +498,7 @@ function RealEstateForm({
   const details = read.details
   const price = building ? priceText(property) : details ? priceText(details) : ""
   const address = fullAddressText(form)
-  const photos = (form.featuredImage ? 1 : 0) + form.gallery.length
-  const poster = [record.postedBy?.name, record.postedBy?.email].filter(Boolean).join(", ")
-  const postedBy =
-    property.source === "form"
-      ? `${poster}, through Post a property`
-      : property.source === "listing"
-        ? `${poster}, the listing's owner`
-        : poster || "An admin"
   const fee = property.feeCents && property.feeCurrency ? feeText(property.feeCents, property.feeCurrency) : ""
-  const newLink = () =>
-    void run(async () => {
-      const { emailed } = await sendNewPrivateLink(property.id)
-      if (!emailed) throw new Error("The old link no longer works, but the email with the new one did not go. Try again.")
-    })
-  const statusWords = `${REAL_ESTATE_STATUS_LABELS[property.status]}, ${DEAL_LABELS[form.deal].toLowerCase()}`
   const { paid } = record.featured
   /** The admin's own switch, then a spot its agent paid for, which runs whatever the switch says. */
   const featuredWords = [
@@ -653,13 +508,177 @@ function RealEstateForm({
     .filter(Boolean)
     .join(", and ")
 
+  /** An active property that lacks something. It stops nothing. */
+  const missing = property.status === "active" ? [form.featuredImage ? "" : "No photo", form.description.trim() ? "" : "No description"].filter(Boolean) : []
+  const statusTip =
+    property.status === "waiting"
+      ? property.pays
+        ? "Approving asks its poster to pay, and it goes up when they do."
+        : "Approving publishes it."
+      : property.status === "unpaid"
+        ? `Approved, and waiting for its poster to pay ${fee}. After ${UNPAID_DAYS} days unpaid it goes back to them and nothing is charged.`
+        : undefined
+
+  const always = actionsOf({ ...property, title: form.title, slug: pagePart.address, deal: form.deal }).map((action) =>
+    // Here it can say which line is missing, and go to it.
+    action.tick === "publish" ? { ...action, act: publish } : action
+  )
+
+  // Cards of three lines or more. With fewer today, the lines stay in Details.
+  const contactLines = (
+    <>
+      {box(
+        { icon: <UserIcon />, label: "Listed by", value: words(listerName), tone: tone(listerName) },
+        <ListerFields
+          listing={listing}
+          form={form}
+          update={update}
+          onListing={(next) => {
+            setListing(next)
+            update({ listingId: next?.id ?? null })
+          }}
+        />
+      )}
+      {/* The form is for owners and landlords, so a property from it has no agent's lines. */}
+      {property.source === "form"
+        ? null
+        : box(
+            {
+              icon: <BriefcaseBusinessIcon />,
+              label: "Brokerage",
+              value: words(form.brokerageName.trim()),
+              tone: tone(form.brokerageName.trim()),
+            },
+            <RealEstateTextField
+              id="property-brokerage"
+              label="Brokerage"
+              hint="An agent's brokerage, by its registered name. Ontario asks for it on every agent's ad. Leave it empty for an owner or a landlord."
+              maxLength={REAL_ESTATE_BROKERAGE_MAX}
+              value={form.brokerageName}
+              onChange={(brokerageName) => update({ brokerageName })}
+            />
+          )}
+      {property.source === "form"
+        ? null
+        : menu(
+            {
+              icon: <BadgeCheckIcon />,
+              label: "Agent's title",
+              value: form.agentTitle ? AGENT_TITLE_LABELS[form.agentTitle] : "None",
+              tone: form.agentTitle ? "plain" : "empty",
+            },
+            {
+              options: [
+                ...AGENT_TITLES.map((title) => ({ value: title, label: AGENT_TITLE_LABELS[title] })),
+                { value: NONE, label: "None" },
+              ],
+              selected: form.agentTitle ?? NONE,
+              onPick: (next) => update({ agentTitle: next === NONE ? null : readAgentTitle(next) }),
+            }
+          )}
+      {box(
+        { icon: <MailIcon />, label: "Enquiries to", ...rowState("email"), ...typed("email", form.enquiryEmail.trim(), true) },
+        <RealEstateEnquiryEmailField {...fields} problem={wrong("email")} />
+      )}
+    </>
+  )
+  const contactCard = property.source !== "form"
+  const visitorLines = (
+    <>
+      {record.counts && (property.status === "active" || property.status === "ended") ? (
+        <>
+          <PropertyButton
+            icon={<MessageSquareIcon />}
+            label="Enquiries"
+            value={record.counts.enquiries.toLocaleString()}
+            onClick={() => openPeople("enquiries")}
+          />
+          <PropertyButton
+            icon={<CalendarClockIcon />}
+            label="Viewings"
+            value={record.counts.viewings.toLocaleString()}
+            onClick={() => openPeople("viewings")}
+          />
+          {rent ? (
+            <PropertyButton
+              icon={<ClipboardListIcon />}
+              label="Applications"
+              value={record.counts.applications.toLocaleString()}
+              onClick={() => openPeople("applications")}
+            />
+          ) : null}
+        </>
+      ) : null}
+      {property.status === "draft" || property.status === "active" ? (
+        <>
+          <PropertyButton
+            icon={<DoorOpenIcon />}
+            label="Open houses"
+            value={toComeWords(record.timesToCome.openHouses)}
+            tone={tone(record.timesToCome.openHouses ? "some" : "")}
+            aria-haspopup="dialog"
+            open={timesOpen === "houses"}
+            onClick={() => setTimesOpen("houses")}
+          />
+          <PropertyButton
+            icon={<ClockIcon />}
+            label="Viewing times"
+            value={toComeWords(record.timesToCome.viewingTimes)}
+            tone={tone(record.timesToCome.viewingTimes ? "some" : "")}
+            aria-haspopup="dialog"
+            open={timesOpen === "viewings"}
+            onClick={() => setTimesOpen("viewings")}
+          />
+        </>
+      ) : null}
+    </>
+  )
+  const live = property.status === "active"
+  const visitorCount =
+    (record.counts && (live || property.status === "ended") ? (rent ? 3 : 2) : 0) + (live || property.status === "draft" ? 2 : 0)
+  const pageLines = (
+    <>
+      {box(
+        { icon: <VideoIcon />, label: "Video tour", ...rowState("video"), ...typed("video", form.videoUrl.trim()) },
+        <RealEstateVideoField {...fields} problem={wrong("video")} />
+      )}
+      {editable ? (
+        <PropertyBoxRow
+          icon={<FileTextIcon />}
+          label="Description"
+          value={form.description.trim() || (property.status === "active" ? "Missing" : "None")}
+          tone={form.description.trim() ? "plain" : property.status === "active" ? "missing" : "empty"}
+          wide="writing"
+        >
+          <RealEstateWriteUpField id="property-write-up" value={form.description} rows={14} onChange={(description) => update({ description })} />
+        </PropertyBoxRow>
+      ) : (
+        <PropertyLong icon={<FileTextIcon />} label="Description">
+          {form.description.trim() || "None"}
+        </PropertyLong>
+      )}
+      {editable ? (
+        <PageAddressRow
+          {...rowState("page-address")}
+          part={pagePart}
+          title={form.title}
+          hint="The part after /real-estate/ in the property's address. Changing it changes the address. Old links forward to the new one."
+        />
+      ) : null}
+    </>
+  )
+
   return (
     <>
       <RecordFrame
         avatar={<Photo url={form.featuredImage} />}
         title={form.title}
-        line={statusWords}
+        line={`${REAL_ESTATE_STATUS_LABELS[property.status]} · ${DEAL_LABELS[form.deal]}`}
         hideLabel="Hide the property"
+        status={{
+          label: REAL_ESTATE_STATUS_LABELS[property.status],
+          dot: STATUS_DOT[property.status === "active" ? "live" : property.status === "waiting" || property.status === "unpaid" ? "waiting" : "quiet"],
+        }}
         onRename={
           editable
             ? async (name) => {
@@ -673,98 +692,50 @@ function RealEstateForm({
               }
             : undefined
         }
-        actions={
-          <>
-            <RecordPreviewLink
-              word="property"
-              path={`/real-estate/${pagePart.address}`}
-              published={property.status === "active" || property.status === "ended"}
-            />
-            <RecordMenu
-              label="Property menu"
-              menu={recordMenu}
-              groups={
-                <PickGroup title="The property">
-                  {editable ? (
-                    <AddressPartRow
-                      part={pagePart}
-                      title={form.title}
-                      hint="The part after /real-estate/ in the property's address. Changing it changes the address. Old links forward to the new one."
-                    />
-                  ) : (
-                    <RowButton label="Address part" value={pagePart.address} disabled open={false} />
-                  )}
-                  <RowButton label="Posted by" value={postedBy} disabled open={false} />
-                  <RowButton label="Status" value={REAL_ESTATE_STATUS_LABELS[property.status]} disabled open={false} />
-                </PickGroup>
-              }
-              actions={[
-                ...(editable
-                  ? [
-                      {
-                        label: "Duplicate",
-                        icon: <CopyIcon className="size-4" />,
-                        onSelect: actions.duplicate,
-                        disabled: actions.busy,
-                      },
-                    ]
-                  : []),
-                ...(property.source === "form" && property.status !== "refused"
-                  ? [
-                      {
-                        label: "Email a new private link",
-                        icon: <LinkIcon className="size-4" />,
-                        onSelect: newLink,
-                        disabled: busy,
-                      },
-                    ]
-                  : []),
-                ...(property.status === "ended" && property.showAsEnded
-                  ? [
-                      {
-                        label: `Stop showing as ${doneWord}`,
-                        icon: <EyeOffIcon className="size-4" />,
-                        onSelect: stopShowing,
-                        disabled: busy,
-                      },
-                    ]
-                  : []),
-                deleteAction("Delete property", form.title, actions),
-              ]}
-            />
-          </>
-        }
-        bodyClassName="gap-3 pt-2"
         body={
           <>
-            {property.status === "refused" && property.reviewNote ? <DetailNote>You said: {property.reviewNote}</DetailNote> : null}
-            {record.waitingChangeId ? (
-              <DetailNote>
-                <PropertyLink id={record.waitingChangeId} tab="waiting" actions={actions}>
-                  A change to this property
-                </PropertyLink>{" "}
-                has been sent. It is under Waiting.
-              </DetailNote>
-            ) : null}
             {record.same ? (
-              <DetailNote>
-                Another property is at this address:{" "}
-                <PropertyLink id={record.same.id} tab={realEstateTabOf(record.same.status)} actions={actions}>
-                  {record.same.title}
-                </PropertyLink>
-                , which is{" "}
-                {REAL_ESTATE_STATUS_LABELS[record.same.status].toLowerCase()}. Approve this one only if it is not the same
-                property posted twice.
-              </DetailNote>
+              <RecordNotice
+                onClick={() =>
+                  void navigate({ to: "/admin/real-estate", search: { tab: realEstateTabOf(record.same!.status), open: record.same!.id } })
+                }
+              >
+                Another property is at this address: {record.same.title}, {REAL_ESTATE_STATUS_LABELS[record.same.status].toLowerCase()}
+              </RecordNotice>
             ) : null}
-            {property.status === "unpaid" ? (
-              <DetailNote>
-                Approved, and waiting for its poster to pay {fee}. It goes up when they do. After {UNPAID_DAYS} days unpaid
-                it goes back to them and nothing is charged.
-              </DetailNote>
+            {record.waitingChangeId ? (
+              <RecordNotice
+                onClick={() => void navigate({ to: "/admin/real-estate", search: { tab: "waiting", open: record.waitingChangeId! } })}
+              >
+                A change is waiting
+              </RecordNotice>
             ) : null}
+            <MissingNotice lines={missing} />
+            <RecordDetails
+              storageId="property-details"
+              openWhen={openRow === "title" || openRow === "price" || openRow === "address" || (openRow === "email" && !contactCard)}
+            >
             <PropertyRows>
-              {!editable && property.source !== "admin" ? <PostedByLine postedBy={record.postedBy} /> : null}
+              {editable ? (
+                <PropertyTextRow
+                  {...rowState("title")}
+                  icon={<HouseIcon />}
+                  label="Name"
+                  value={form.title}
+                  shown={form.title.trim() ? undefined : "Missing"}
+                  tone={form.title.trim() ? "plain" : "wrong"}
+                  maxLength={REAL_ESTATE_TITLE_MAX}
+                  onType={(title) => update({ title })}
+                />
+              ) : (
+                <PropertyFact icon={<HouseIcon />} label="Name" value={form.title} />
+              )}
+              <PropertyFact
+                icon={<CircleDotIcon />}
+                label="Status"
+                value={property.status === "waiting" ? sentAgo(property.submittedAt) : REAL_ESTATE_STATUS_LABELS[property.status]}
+                tip={statusTip}
+              />
               {building ? (
                 <PropertyFact icon={<TagIcon />} label="For" value="For rent, a building with units" />
               ) : (
@@ -785,7 +756,7 @@ function RealEstateForm({
                 <PropertyFact icon={<DollarSignIcon />} label="Rent" value={price || "None"} tone={tone(price)} />
               ) : (
                 box(
-                  { icon: <DollarSignIcon />, label: rent ? "Rent" : "Price", ...typed("price", price, true) },
+                  { icon: <DollarSignIcon />, label: rent ? "Rent" : "Price", ...rowState("price"), ...typed("price", price, true) },
                   <RealEstatePriceField {...fields} problem={wrong("price")} />
                 )
               )}
@@ -807,7 +778,7 @@ function RealEstateForm({
               {menu(
                 {
                   icon: <ShapesIcon />,
-                  label: "Kind",
+                  label: "Type",
                   value: kind ? <ListingTypeChip type={kind} /> : NO_KIND,
                   tone: kind ? "plain" : "empty",
                 },
@@ -818,214 +789,44 @@ function RealEstateForm({
                   ],
                   selected: form.kindId ?? NONE,
                   onPick: (next) => update({ kindId: next === NONE ? null : next }),
-                  empty: "Make kinds in the Kinds row.",
+                  empty: "Make a type first, under Property types on the left.",
                 }
-              )}
-              {building ? null : (
-                <>
-                  {box(
-                    { icon: <BedDoubleIcon />, label: "Beds", ...typed("beds", details ? bedsText(details.beds) : form.beds) },
-                    <RealEstateTextField
-                      id="property-beds"
-                      label="Beds"
-                      hint="Leave it empty for land or a shop. 0 is a studio."
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={form.beds}
-                      problem={wrong("beds")}
-                      onChange={(beds) => update({ beds })}
-                    />
-                  )}
-                  {box(
-                    { icon: <BathIcon />, label: "Baths", ...typed("baths", form.baths.trim()) },
-                    <RealEstateTextField
-                      id="property-baths"
-                      label="Baths"
-                      hint="A half counts, such as 2.5."
-                      inputMode="decimal"
-                      maxLength={4}
-                      value={form.baths}
-                      problem={wrong("baths")}
-                      onChange={(baths) => update({ baths })}
-                    />
-                  )}
-                  {box(
-                    { icon: <RulerIcon />, label: "Size", ...typed("size", details ? sizeText(details.sizeSqft) : form.size) },
-                    <RealEstateTextField
-                      id="property-size"
-                      label="Size"
-                      hint="In square feet."
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={form.size}
-                      problem={wrong("size")}
-                      onChange={(size) => update({ size })}
-                    />
-                  )}
-                </>
               )}
               {box(
                 {
                   icon: <MapPinIcon />,
                   label: "Address",
-                  value: address ? (
-                    <PropertyText>{form.hideAddress ? `${address}, hidden from visitors` : address}</PropertyText>
-                  ) : (
-                    "Missing"
-                  ),
+                  ...rowState("address"),
+                  value: address ? (form.hideAddress ? `${address}, hidden from visitors` : address) : "Missing",
                   tone: address ? "plain" : "missing",
                 },
                 <AddressFields form={form} update={update} neighbourhoods={record.neighbourhoods} />
               )}
-              {box(
-                { icon: <UserIcon />, label: "Listed by", value: words(listerName), tone: tone(listerName) },
-                <ListerFields
-                  listing={listing}
-                  form={form}
-                  update={update}
-                  onListing={(next) => {
-                    setListing(next)
-                    update({ listingId: next?.id ?? null })
-                  }}
-                />
-              )}
-              {/* The form is for owners and landlords, so a property from it has no agent's lines. */}
-              {property.source === "form"
-                ? null
-                : box(
-                    {
-                      icon: <BriefcaseBusinessIcon />,
-                      label: "Brokerage",
-                      value: words(form.brokerageName.trim()),
-                      tone: tone(form.brokerageName.trim()),
-                    },
-                    <RealEstateTextField
-                      id="property-brokerage"
-                      label="Brokerage"
-                      hint="An agent's brokerage, by its registered name. Ontario asks for it on every agent's ad. Leave it empty for an owner or a landlord."
-                      maxLength={REAL_ESTATE_BROKERAGE_MAX}
-                      value={form.brokerageName}
-                      onChange={(brokerageName) => update({ brokerageName })}
-                    />
-                  )}
-              {property.source === "form"
-                ? null
-                : menu(
-                    {
-                      icon: <BadgeCheckIcon />,
-                      label: "Agent's title",
-                      value: form.agentTitle ? AGENT_TITLE_LABELS[form.agentTitle] : "None",
-                      tone: form.agentTitle ? "plain" : "empty",
-                    },
-                    {
-                      options: [
-                        ...AGENT_TITLES.map((title) => ({ value: title, label: AGENT_TITLE_LABELS[title] })),
-                        { value: NONE, label: "No title" },
-                      ],
-                      selected: form.agentTitle ?? NONE,
-                      onPick: (next) => update({ agentTitle: next === NONE ? null : readAgentTitle(next) }),
-                    }
-                  )}
-              {box(
-                { icon: <MailIcon />, label: "Enquiries to", ...typed("email", form.enquiryEmail.trim(), true) },
-                <RealEstateEnquiryEmailField {...fields} problem={wrong("email")} />
-              )}
+              {contactCard ? null : contactLines}
               {property.pays ? (
                 <PropertyFact
                   icon={<CreditCardIcon />}
                   label="Paid for"
                   value={
-                    <PropertyText>
-                      {property.paidAt
-                        ? `${fee ? `${fee}, ` : ""}paid ${formatDate(property.paidAt)}`
-                        : property.status === "unpaid"
-                          ? `${fee}, not paid yet`
-                          : "Its poster pays before it goes up"}
-                    </PropertyText>
+                    property.paidAt
+                      ? `${fee ? `${fee}, ` : ""}paid ${formatDate(property.paidAt)}`
+                      : property.status === "unpaid"
+                        ? `${fee}, not paid yet`
+                        : "Its poster pays before it goes up"
                   }
                 />
               ) : null}
-              {rent ? (
-                <>
-                  {building
-                    ? null
-                    : box(
-                        {
-                          icon: <CalendarIcon />,
-                          label: "Free from",
-                          value: form.freeFrom ? dayText(form.freeFrom) : "None",
-                          tone: tone(form.freeFrom ?? ""),
-                        },
-                        <RealEstateFreeFromField {...fields} />
-                      )}
-                  {box(
-                    {
-                      icon: <KeyRoundIcon />,
-                      label: "Lease",
-                      ...typed("lease", details ? leaseText(details) : form.leaseMonthly ? "Month to month" : form.lease),
-                    },
-                    <RealEstateLeaseFields {...fields} problem={wrong("lease")} />
-                  )}
-                  {menu(
-                    {
-                      icon: <SofaIcon />,
-                      label: "Furnished",
-                      value: yesNoText(form.furnished) || "None",
-                      tone: tone(yesNoText(form.furnished)),
-                    },
-                    {
-                      options: YES_NO,
-                      selected: yesNoPicked(form.furnished),
-                      onPick: (next) => update({ furnished: readYesNo(next) }),
-                    }
-                  )}
-                  {menu(
-                    { icon: <PawPrintIcon />, label: "Pets", value: yesNoText(form.pets) || "None", tone: tone(yesNoText(form.pets)) },
-                    { options: YES_NO, selected: yesNoPicked(form.pets), onPick: (next) => update({ pets: readYesNo(next) }) }
-                  )}
-                  {box(
-                    {
-                      icon: <ListChecksIcon />,
-                      label: "Rent includes",
-                      value: words(includesText(form.includes)),
-                      tone: tone(includesText(form.includes)),
-                    },
-                    <RealEstateIncludesTicks {...fields} />
-                  )}
-                  {menu(
-                    {
-                      icon: <ClipboardListIcon />,
-                      label: "Apply form",
-                      value: form.applicationsOn ? "On its page" : "Off",
-                      tone: form.applicationsOn ? "plain" : "empty",
-                    },
-                    {
-                      options: APPLICATIONS_ON,
-                      selected: form.applicationsOn ? "yes" : "no",
-                      onPick: (next) => update({ applicationsOn: next === "yes" }),
-                    }
-                  )}
-                </>
-              ) : null}
-              {box(
-                { icon: <VideoIcon />, label: "Video tour", ...typed("video", form.videoUrl.trim()) },
-                <RealEstateVideoField {...fields} problem={wrong("video")} />
-              )}
               {property.status === "active" ? (
                 <PropertyMenuRow
                   icon={<StarIcon />}
                   label="Featured"
-                  value={<PropertyText>{featuredWords}</PropertyText>}
+                  value={featuredWords}
                   tone={record.featured.on || record.featured.paid ? "plain" : "empty"}
                   options={FEATURED_CHOICES}
                   selected={record.featured.on ? "yes" : "no"}
                   onPick={(next) =>
-                    void run(async () => {
-                      // Not one of the fields the record saves by itself: the switch is the admin's alone.
-                      await setPropertyFeatured(property.id, next === "yes")
-                      await actions.reread()
-                      onSaved()
-                    })
+                    // Not one of the fields the record saves by itself: the switch is the admin's alone.
+                    work.act(property.id, () => setPropertyFeatured(property.id, next === "yes"))
                   }
                 />
               ) : null}
@@ -1037,8 +838,7 @@ function RealEstateForm({
                   icon={<CalendarXIcon />}
                   label="Ended"
                   value={
-                    <PropertyText>
-                      {[
+                    [
                         formatDate(property.endedAt),
                         property.endReason ? END_REASON_LABELS[property.endReason].toLowerCase() : "",
                         property.endReason === "sold" || property.endReason === "rented"
@@ -1048,104 +848,179 @@ function RealEstateForm({
                           : "",
                       ]
                         .filter(Boolean)
-                        .join(", ")}
-                    </PropertyText>
+                        .join(", ")
                   }
                 />
               ) : null}
-              {record.counts && (property.status === "active" || property.status === "ended") ? (
+              {visitorCount < 3 ? visitorLines : null}
+              {editable ? null : pageLines}
+              {property.status === "refused" && property.reviewNote ? (
+                <PropertyLong icon={<MessageSquareTextIcon />} label="Your note">
+                  {property.reviewNote}
+                </PropertyLong>
+              ) : null}
+              {property.source === "admin" ? null : (
                 <>
-                  <PropertyFact icon={<EyeIcon />} label="Views" value={record.counts.views.toLocaleString()} />
-                  <PropertyButton
-                    icon={<MessageSquareIcon />}
-                    label="Enquiries"
-                    value={record.counts.enquiries.toLocaleString()}
-                    onClick={() => openPeople("enquiries")}
-                  />
-                  <PropertyButton
-                    icon={<CalendarClockIcon />}
-                    label="Viewings"
-                    value={record.counts.viewings.toLocaleString()}
-                    onClick={() => openPeople("viewings")}
-                  />
-                  {rent ? (
-                    <PropertyButton
-                      icon={<ClipboardListIcon />}
-                      label="Applications"
-                      value={record.counts.applications.toLocaleString()}
-                      onClick={() => openPeople("applications")}
-                    />
-                  ) : null}
+                  <PostedByLines postedBy={record.postedBy} />
+                  <PropertyFact icon={<SendIcon />} label="Sent from" value={property.source === "form" ? "Post a property" : "Their listing"} />
                 </>
-              ) : null}
-              {property.status === "draft" || property.status === "active" ? (
-                <>
-                  <PropertyButton
-                    icon={<DoorOpenIcon />}
-                    label="Open houses"
-                    value={toComeWords(record.timesToCome.openHouses)}
-                    tone={tone(record.timesToCome.openHouses ? "some" : "")}
-                    aria-haspopup="dialog"
-                    open={timesOpen}
-                    onClick={() => setTimesOpen(true)}
-                  />
-                  <PropertyButton
-                    icon={<ClockIcon />}
-                    label="Viewing times"
-                    value={toComeWords(record.timesToCome.viewingTimes)}
-                    tone={tone(record.timesToCome.viewingTimes ? "some" : "")}
-                    aria-haspopup="dialog"
-                    open={timesOpen}
-                    onClick={() => setTimesOpen(true)}
-                  />
-                </>
-              ) : null}
-              {editable ? (
-                <PropertyButton
-                  icon={<FileTextIcon />}
-                  label="Write-up"
-                  value={words(form.description.trim())}
-                  tone={tone(form.description.trim())}
-                  aria-haspopup="dialog"
-                  open={writing}
-                  onClick={() => setWriting(true)}
-                />
-              ) : null}
+              )}
               <NewsletterPickLine kind="real-estate" id={property.id} />
+              {editable ? (
+                <PropertySaveRow
+                  state={pagePart.saving ? "saving" : auto.state}
+                  stopped={
+                    why
+                      ? { words: why, fix: () => setOpenRow(stops) }
+                      : pagePart.problem
+                        ? { words: ADDRESS_WHY, fix: () => setOpenRow("page-address") }
+                        : null
+                  }
+                />
+              ) : null}
+              <ListingPhotosRow
+                featuredImage={form.featuredImage}
+                gallery={form.gallery}
+                max={MAX_REAL_ESTATE_GALLERY_IMAGES}
+                missing={property.status === "active" && !form.featuredImage}
+                readOnly={!editable}
+                onFeaturedImage={(featuredImage) => update({ featuredImage })}
+                onGallery={(gallery) => update({ gallery })}
+              />
+              <ListingPhotosRow
+                name="Floor plans"
+                one="floor plan"
+                tip="Pictures only. Save the plan as a picture first."
+                gallery={form.floorPlans}
+                max={MAX_REAL_ESTATE_FLOOR_PLANS}
+                readOnly={!editable}
+                onGallery={(floorPlans) => update({ floorPlans })}
+              />
             </PropertyRows>
-            {editable ? null : (
-              <section className="grid gap-1 text-sm">
-                <h3 className="text-muted-foreground">Write-up</h3>
-                <p className="[overflow-wrap:anywhere] whitespace-pre-line">{form.description.trim() || "None"}</p>
-              </section>
+            </RecordDetails>
+            {building ? null : (
+              <RecordGroup storageId="property-rooms" icon={<RulerIcon />} title="Rooms and size" openWhen={openRow === "beds" || openRow === "baths" || openRow === "size"}>
+                {box(
+                  { icon: <BedDoubleIcon />, label: "Beds", ...rowState("beds"), ...typed("beds", details ? bedsText(details.beds) : form.beds) },
+                  <RealEstateTextField
+                    id="property-beds"
+                    label="Beds"
+                    hint="Leave it empty for land or a shop. 0 is a studio."
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={form.beds}
+                    problem={wrong("beds")}
+                    onChange={(beds) => update({ beds })}
+                  />
+                )}
+                {box(
+                  { icon: <BathIcon />, label: "Baths", ...rowState("baths"), ...typed("baths", form.baths.trim()) },
+                  <RealEstateTextField
+                    id="property-baths"
+                    label="Baths"
+                    hint="A half counts, such as 2.5."
+                    inputMode="decimal"
+                    maxLength={4}
+                    value={form.baths}
+                    problem={wrong("baths")}
+                    onChange={(baths) => update({ baths })}
+                  />
+                )}
+                {box(
+                  { icon: <RulerIcon />, label: "Size", ...rowState("size"), ...typed("size", details ? sizeText(details.sizeSqft) : form.size) },
+                  <RealEstateTextField
+                    id="property-size"
+                    label="Size"
+                    hint="In square feet."
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={form.size}
+                    problem={wrong("size")}
+                    onChange={(size) => update({ size })}
+                  />
+                )}
+              </RecordGroup>
             )}
+            {rent ? (
+              <RecordGroup storageId="property-renting" icon={<KeyRoundIcon />} title="Renting" openWhen={openRow === "lease"}>
+                {building
+                  ? null
+                  : box(
+                      {
+                        icon: <CalendarIcon />,
+                        label: "Free from",
+                        value: form.freeFrom ? dayText(form.freeFrom) : "None",
+                        tone: tone(form.freeFrom ?? ""),
+                      },
+                      <RealEstateFreeFromField {...fields} />
+                    )}
+                {box(
+                  {
+                    icon: <KeyRoundIcon />,
+                    label: "Lease",
+                    ...rowState("lease"),
+                    ...typed("lease", details ? leaseText(details) : form.leaseMonthly ? "Month to month" : form.lease),
+                  },
+                  <RealEstateLeaseFields {...fields} problem={wrong("lease")} />
+                )}
+                {menu(
+                  {
+                    icon: <SofaIcon />,
+                    label: "Furnished",
+                    value: yesNoText(form.furnished) || "None",
+                    tone: tone(yesNoText(form.furnished)),
+                  },
+                  {
+                    options: YES_NO,
+                    selected: yesNoPicked(form.furnished),
+                    onPick: (next) => update({ furnished: readYesNo(next) }),
+                  }
+                )}
+                {menu(
+                  { icon: <PawPrintIcon />, label: "Pets", value: yesNoText(form.pets) || "None", tone: tone(yesNoText(form.pets)) },
+                  { options: YES_NO, selected: yesNoPicked(form.pets), onPick: (next) => update({ pets: readYesNo(next) }) }
+                )}
+                {box(
+                  {
+                    icon: <ListChecksIcon />,
+                    label: "Rent includes",
+                    value: words(includesText(form.includes)),
+                    tone: tone(includesText(form.includes)),
+                  },
+                  <RealEstateIncludesTicks {...fields} />
+                )}
+                {menu(
+                  {
+                    icon: <ClipboardListIcon />,
+                    label: "Apply form",
+                    value: form.applicationsOn ? "On its page" : "Off",
+                    tone: form.applicationsOn ? "plain" : "empty",
+                  },
+                  {
+                    options: APPLICATIONS_ON,
+                    selected: form.applicationsOn ? "yes" : "no",
+                    onPick: (next) => update({ applicationsOn: next === "yes" }),
+                  }
+                )}
+              </RecordGroup>
+            ) : null}
+            {contactCard ? (
+              <RecordGroup storageId="property-contact" icon={<ContactIcon />} title="Contact" openWhen={openRow === "email"}>
+                {contactLines}
+              </RecordGroup>
+            ) : null}
+            {visitorCount < 3 ? null : (
+              <RecordGroup storageId="property-visitors" icon={<UsersIcon />} title="Visitors">
+                {visitorLines}
+              </RecordGroup>
+            )}
+            {editable ? (
+              <RecordGroup storageId="property-page" icon={<FileTextIcon />} title="Page" openWhen={openRow === "video" || openRow === "page-address"}>
+                {pageLines}
+              </RecordGroup>
+            ) : null}
             {/* `inert` on a property that waits: it is answered as it was sent. */}
-            <div inert={!editable} className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              <section className="grid gap-2">
-                <h3 className="text-sm text-muted-foreground">
-                  Photos, {photos} of {MAX_REAL_ESTATE_GALLERY_IMAGES + 1}
-                </h3>
-                <ListingPhotosRow
-                  featuredImage={form.featuredImage}
-                  gallery={form.gallery}
-                  max={MAX_REAL_ESTATE_GALLERY_IMAGES}
-                  onFeaturedImage={(featuredImage) => update({ featuredImage })}
-                  onGallery={(gallery) => update({ gallery })}
-                />
-              </section>
-              <section className="grid gap-2">
-                <h3 className="text-sm text-muted-foreground">
-                  Floor plans, {form.floorPlans.length} of {MAX_REAL_ESTATE_FLOOR_PLANS}
-                </h3>
-                <ListingPhotosRow
-                  name="Floor plans"
-                  one="floor plan"
-                  gallery={form.floorPlans}
-                  max={MAX_REAL_ESTATE_FLOOR_PLANS}
-                  onGallery={(floorPlans) => update({ floorPlans })}
-                />
-                <p className="text-xs text-muted-foreground">Pictures only. Save the plan as a picture first.</p>
-              </section>
+            <div inert={!editable} className="grid grid-cols-[minmax(0,1fr)]">
               <ListingCustomCards
                 noun="property"
                 sections={sections}
@@ -1153,159 +1028,44 @@ function RealEstateForm({
                 onChange={(customValues) => update({ customValues })}
               />
             </div>
+            {property.status === "waiting" ? (
+              <NoteBackCard {...note} max={REAL_ESTATE_REVIEW_NOTE_MAX} onlyWithReject busy={work.busy} />
+            ) : (
+              <ViewsCard kind="property" id={property.id} />
+            )}
           </>
         }
-        state={
-          editable ? (
-            <AutoSaveWords
-              state={pagePart.saving ? "saving" : auto.state}
-              ready={!why && !pagePart.problem}
-              why={why ?? ADDRESS_WHY}
-              onFix={why ? undefined : () => openBox({ row: `${pagePart.id}-row`, box: pagePart.id })}
-            />
-          ) : (
-            <span className="text-muted-foreground">
-              {property.status === "waiting" ? sentAgo(property.submittedAt) : REAL_ESTATE_STATUS_LABELS[property.status]}
-            </span>
-          )
-        }
         footer={
-          property.status === "waiting" ? (
-            <>
-              <Button type="button" variant="outline" disabled={answer.busy} onClick={answer.reject}>
-                Don't approve
-              </Button>
-              <Button type="button" disabled={answer.busy} onClick={answer.approve}>
-                {property.pays ? "Approve" : "Approve and publish"}
-              </Button>
-            </>
-          ) : property.status === "draft" ? (
-            <Button type="button" disabled={busy} onClick={publish}>
-              Publish
-            </Button>
-          ) : property.status === "active" ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  setShowAsEnded(false)
-                  setEnding("done")
-                }}
-              >
-                Mark as {doneWord.toLowerCase()}
-              </Button>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setEnding("down")}>
-                Take it down
-              </Button>
-            </>
-          ) : property.status === "ended" ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={postAgain}>
-              Post again
-            </Button>
-          ) : null
+          <RecordFooter
+            // What waits has its own ticks, so Reject and Approve keep their words.
+            kind={property.status === "waiting" ? "property-waiting" : "property"}
+            defaults={property.status === "waiting" ? [] : ["publish", "done", "again", "page"]}
+            label="More for this property"
+            actions={[...(property.status === "waiting" ? answer : []), ...always]}
+          />
         }
       />
-      {answer.window}
-      <ConfirmDialog
-        open={ending === "down"}
-        onOpenChange={(open) => !open && setEnding(null)}
-        title={<WrappedTitle>Take {form.title} down?</WrappedTitle>}
-        description={TAKEN_DOWN_WORDS + droppedChangesWords(record.waitingChangeId ? 1 : 0, true)}
-        confirmLabel="Take it down"
-        loading={busy}
-        onConfirm={end}
-      />
-      <Dialog open={ending === "done"} onOpenChange={(open) => !busy && !open && setEnding(null)}>
-        <DialogContent variant="admin" className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              <WrappedTitle>
-                Mark {form.title} as {doneWord.toLowerCase()}?
-              </WrappedTitle>
-            </DialogTitle>
-            <DialogDescription>
-              It leaves the Real estate page at once, with no review.
-              {droppedChangesWords(record.waitingChangeId ? 1 : 0, true)}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="grid gap-2">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="property-show-as-ended"
-                checked={showAsEnded}
-                disabled={busy}
-                onCheckedChange={(next) => setShowAsEnded(next === true)}
-              />
-              <Label htmlFor="property-show-as-ended" className="font-normal">
-                Show it as {doneWord} on the site.
-              </Label>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {showAsEnded
-                ? `Its page stays up saying ${doneWord} and keeps its photos. No price shows there.`
-                : 'Unticked, its page says "No longer available" and drops its photos, floor plans, video and street number.'}
-            </p>
-            {rent ? null : (
-              <p className="text-sm text-muted-foreground">Ontario asks agents for written consent to advertise a sale.</p>
-            )}
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setEnding(null)}>
-              Cancel
-            </Button>
-            <Button type="button" disabled={busy} onClick={end}>
-              Mark as {doneWord.toLowerCase()}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={writing} onOpenChange={setWriting}>
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>
-              <WrappedTitle>{form.title}</WrappedTitle>
-            </DialogTitle>
-            <DialogDescription>It saves itself as you type.</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <RealEstateWriteUpField
-              id="property-write-up"
-              value={form.description}
-              rows={14}
-              onChange={(description) => update({ description })}
-            />
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={() => setWriting(false)}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <RealEstateTimesDialog
-        propertyId={timesOpen ? property.id : undefined}
-        title={form.title}
-        load={loadRealEstateTimes}
-        save={saveRealEstateTimesFor}
-        message={getRealEstateErrorMessage}
-        onClose={() => setTimesOpen(false)}
-        onSaved={() => void actions.reread()}
-      />
+      {timesOpen ? (
+        <RealEstateTimesDropdown
+          propertyId={property.id}
+          title={form.title}
+          load={loadRealEstateTimes}
+          save={(id, times) => work.many([id], () => saveRealEstateTimesFor(id, times))}
+          message={getRealEstateErrorMessage}
+          onClose={() => setTimesOpen(null)}
+          onSaved={() => void work.readAgain([property.id])}
+        />
+      ) : null}
       {units ? (
-        <RealEstateUnitsDialog
-          open
+        <RealEstateUnitsDropdown
           title={form.title}
           units={property.units}
           message={getRealEstateErrorMessage}
           onClose={() => setUnits(false)}
+          // What was typed on the record goes first, so reading it again loses nothing.
           onSave={async (next) => {
-            // What was typed on the record goes first, so reading it again loses nothing.
-            if (patch && !why) await save(patch)
-            await saveRealEstateUnitList(property.id, next)
+            await work.work(property.id, () => saveRealEstateUnitList(property.id, next))
             setUnits(false)
-            await actions.reread()
           }}
         />
       ) : null}

@@ -4,6 +4,7 @@ import { z } from "zod"
 import { bulkIdsInput, statusChangeInput } from "@/lib/api/bulk-change-input"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { LISTING_VIEW_RANGES, type ListingViewRange } from "@/lib/directory/listing-sort"
+import { REQUEST_SORTS, type RequestSort, sortRequests } from "@/lib/directory/request-sort"
 import {
   LEFT_REASONS,
   PERSON_AREAS_MAX,
@@ -29,7 +30,7 @@ import { previewPerson, type PublicPersonPage } from "@/server/directory-people/
 import { approvedPersonClaim } from "@/server/directory-people/claims"
 import { personFeaturedState } from "@/server/directory-people/featured-people"
 import { peopleNeedingYou } from "@/server/directory-people/needs"
-import { isWaitingNeed, peopleTabCounts, type PeopleTabCounts } from "@/server/directory-people/tab-counts"
+import { isWaitingNeed } from "@/server/directory-people/tab-counts"
 import {
   answerTakeDown,
   changePeople,
@@ -39,6 +40,7 @@ import {
   findPerson,
   gapsOf,
   listPeople,
+  peopleStatusCounts,
   publishPerson,
   putPersonBack,
   siteNeighbourhoods,
@@ -55,7 +57,6 @@ import {
   type SitePerson,
   type TakeDownRequest,
 } from "@/server/directory-people/people"
-import { readPersonViews, type PersonViews } from "@/server/directory-people/views"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
@@ -69,8 +70,6 @@ export type {
   PersonPatch,
   PersonPlace,
   PersonPlaceInput,
-  PeopleTabCounts,
-  PersonViews,
   SitePerson,
   TakeDownRequest,
 }
@@ -92,7 +91,8 @@ export type PeoplePage = {
   total: number
   page: number
   pageSize: number
-  tabCounts: PeopleTabCounts
+  /** How many each tab holds among what the search and Filter leave. */
+  tabCounts: Record<PeopleTab, number>
 }
 
 const loadPeopleFn = createServerFn({ method: "GET" })
@@ -106,7 +106,7 @@ const loadPeopleFn = createServerFn({ method: "GET" })
       gap: z.enum(["any", ...PERSON_GAPS]).optional(),
       claimed: z.boolean().optional(),
       views: z.union([z.literal("all"), z.number().int()]).optional(),
-      sort: z.enum(PEOPLE_SORT_COLUMNS).optional(),
+      sort: z.union([z.enum(PEOPLE_SORT_COLUMNS), z.enum(REQUEST_SORTS)]).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
@@ -117,24 +117,24 @@ const loadPeopleFn = createServerFn({ method: "GET" })
     const page = data.page ?? 1
     const offset = (page - 1) * pageSize
     const site = await workspaceIdForRequest(context.user.id)
-    const reading = peopleNeedingYou(site)
-    const [needs, tabCounts] = await Promise.all([reading, peopleTabCounts(site, undefined, reading)])
+    const narrowing = { search: data.q, roleId: data.roleId, listingId: data.listingId, gap: data.gap, claimed: data.claimed }
+    const [everyNeed, statuses] = await Promise.all([peopleNeedingYou(site), peopleStatusCounts(site, narrowing)])
+    // What waits is searched by name. The filters are about people, so they leave it alone.
+    const words = data.q?.trim().toLowerCase()
+    const needs = everyNeed.filter((need) => !words || need.name.toLowerCase().includes(words))
     const waiting = needs.filter(isWaitingNeed)
+    const tabCounts = { ...statuses, needs: needs.length, waiting: waiting.length }
     if (data.tab === "needs" || data.tab === "waiting") {
-      const words = data.q?.trim().toLowerCase()
-      const list = (data.tab === "needs" ? needs : waiting).filter((need) => !words || need.name.toLowerCase().includes(words))
-      return { people: [], needs: list.slice(offset, offset + pageSize), total: list.length, page, pageSize, tabCounts }
+      const list = data.tab === "needs" ? needs : waiting
+      const sorted = sortRequests(list, { sort: REQUEST_SORTS.find((each) => each === data.sort), direction: data.direction })
+      return { people: [], needs: sorted.slice(offset, offset + pageSize), total: list.length, page, pageSize, tabCounts }
     }
     const views = LISTING_VIEW_RANGES.find((range) => range === data.views)
     const found = await listPeople(site, {
+      ...narrowing,
       tab: data.tab,
-      search: data.q,
-      roleId: data.roleId,
-      listingId: data.listingId,
-      gap: data.gap,
-      claimed: data.claimed,
       views,
-      sort: data.sort,
+      sort: PEOPLE_SORT_COLUMNS.find((each) => each === data.sort),
       direction: data.direction,
       limit: pageSize,
       offset,
@@ -150,7 +150,8 @@ export function loadPeoplePage(input: {
   gap?: "any" | PersonGap
   claimed?: boolean
   views?: ListingViewRange
-  sort?: PeopleSortColumn
+  /** Needs you is sorted by a name or a wait, and the lists by their own columns. */
+  sort?: PeopleSortColumn | RequestSort["sort"]
   direction?: "asc" | "desc"
   page?: number
   limit?: number
@@ -351,19 +352,4 @@ const deleteFn = createServerFn({ method: "POST" })
 
 export function removePeople(ids: string[]) {
   return deleteFn({ data: { ids } })
-}
-
-const viewsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(oneId.extend({ days: z.union([z.literal(7), z.literal(30), z.literal(365)]) }))
-  .handler(async ({ data, context }): Promise<PersonViews> => {
-    const site = await workspaceIdForRequest(context.user.id)
-    const person = await findPerson(site, data.id)
-    return person
-      ? readPersonViews(site, person.slug, data.days)
-      : { days: data.days, daily: [], total: 0, previousTotal: 0 }
-  })
-
-export function loadPersonViews(id: string, days: 7 | 30 | 365) {
-  return viewsFn({ data: { id, days } })
 }

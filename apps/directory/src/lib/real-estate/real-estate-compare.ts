@@ -76,7 +76,7 @@ export const COMPARE_ROWS: { label: string; key: ComparedAnswer }[] = [
   { label: "Bedrooms", key: "beds" },
   { label: "Bathrooms", key: "baths" },
   { label: "Size", key: "size" },
-  { label: "Kind", key: "kind" },
+  { label: "Type", key: "kind" },
   { label: "Neighbourhood", key: "neighbourhood" },
   { label: "Units", key: "units" },
   { label: "Free from", key: "freeFrom" },

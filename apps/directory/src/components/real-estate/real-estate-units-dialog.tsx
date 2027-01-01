@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { RealEstateTextField } from "@/components/real-estate/real-estate-form-fields"
+import { FormDropdown, WIDE_DROPDOWN } from "@/components/shared/clicked-dropdown"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -93,29 +94,23 @@ function readUnit(unit: UnitDraft): { unit: RealEstateUnitInput | null; wrong: P
 /** "Unit 204", or "Unit 2" for the second one while it has no name. */
 const unitName = (unit: UnitDraft, index: number) => `Unit ${unit.name.trim() || index + 1}`
 
-/**
- * The Units window (task real-estate/01, Part 8): a building for rent is one
- * property with its units under it. Each unit has its own rent, rooms, size,
- * the day it is free, and whether it is rented. The list is saved whole with
- * Save changes, and the building's rent on the site becomes its cheapest free
- * unit's.
- */
-export function RealEstateUnitsDialog({
-  open,
-  title,
-  units,
-  message,
-  onClose,
-  onSave,
-}: {
-  open: boolean
-  /** The property's title, for the window's heading. */
+type UnitsProps = {
+  /** The property's title, for the heading. */
   title: string
   units: RealEstateUnit[]
   message: (error: unknown) => string
   onClose: () => void
   onSave: (units: RealEstateUnitInput[]) => Promise<void>
-}) {
+}
+
+/**
+ * A building's units (task real-estate/01, Part 8): a building for rent is one
+ * property with its units under it. Each unit has its own rent, rooms, size,
+ * the day it is free, and whether it is rented. The list is saved whole with
+ * Save changes, and the building's rent on the site becomes its cheapest free
+ * unit's.
+ */
+function useUnitsForm({ units, message, onSave }: UnitsProps) {
   const [rows, setRows] = React.useState<UnitDraft[]>(() => units.map(draftOf))
   const [made, setMade] = React.useState(0)
   /** The units a refused Save read, so a box says what is wrong until it is put right, and a unit added after it starts clean. */
@@ -156,15 +151,140 @@ export function RealEstateUnitsDialog({
     void run(() => onSave(ready))
   }
 
+  const body = (
+    <div className="grid gap-6">
+        {rows.length === 0 ? <p className="text-sm text-muted-foreground">No units yet. Add the first one.</p> : null}
+        {rows.map((row, index) => {
+          const id = `property-unit-${row.key}`
+          const wrong = checked.has(row.key) ? readUnit(row).wrong : {}
+          return (
+            <Card key={row.key} size="sm">
+              <CardHeader>
+                <CardTitle className="wrap-anywhere">{unitName(row, index)}</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <RealEstateTextField
+                    id={`${id}-name`}
+                    label="Name or number"
+                    maxLength={REAL_ESTATE_UNIT_NAME_MAX}
+                    placeholder="204"
+                    value={row.name}
+                    problem={wrong.name}
+                    disabled={busy}
+                    onChange={(name) => change(row.key, { name })}
+                  />
+                  <RealEstateTextField
+                    id={`${id}-rent`}
+                    label="Rent"
+                    hint="For one month, in dollars."
+                    inputMode="decimal"
+                    maxLength={16}
+                    placeholder="2100"
+                    value={row.rent}
+                    problem={wrong.rent}
+                    disabled={busy}
+                    onChange={(rent) => change(row.key, { rent })}
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <RealEstateTextField
+                    id={`${id}-beds`}
+                    label="Beds"
+                    hint="0 is a studio."
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={row.beds}
+                    problem={wrong.beds}
+                    disabled={busy}
+                    onChange={(beds) => change(row.key, { beds })}
+                  />
+                  <RealEstateTextField
+                    id={`${id}-baths`}
+                    label="Baths"
+                    hint="A half counts, such as 1.5."
+                    inputMode="decimal"
+                    maxLength={4}
+                    value={row.baths}
+                    problem={wrong.baths}
+                    disabled={busy}
+                    onChange={(baths) => change(row.key, { baths })}
+                  />
+                  <RealEstateTextField
+                    id={`${id}-size`}
+                    label="Size"
+                    hint="In square feet."
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={row.size}
+                    problem={wrong.size}
+                    disabled={busy}
+                    onChange={(size) => change(row.key, { size })}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <FieldLabel htmlFor={`${id}-free`} hint={'A day that has come reads "Now" on the site.'}>
+                    Free from
+                  </FieldLabel>
+                  <DatePicker
+                    id={`${id}-free`}
+                    value={dayForPicker(row.freeFrom ?? "")}
+                    disabled={busy}
+                    onChange={(day) => change(row.key, { freeFrom: dayFromPicker(day) || null })}
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id={`${id}-rented`}
+                    checked={row.rented}
+                    disabled={busy}
+                    onCheckedChange={(next) => change(row.key, { rented: next === true })}
+                  />
+                  <Label htmlFor={`${id}-rented`} className="font-normal">
+                    Rented
+                  </Label>
+                </div>
+                <div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => setRows((current) => current.filter((each) => each.key !== row.key))}
+                  >
+                    <Trash2Icon className="size-4" />
+                    Remove unit
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )
+        })}
+        {rows.length < REAL_ESTATE_UNITS_MAX ? (
+          <div>
+            <Button type="button" variant="outline" disabled={busy} onClick={add}>
+              <PlusIcon className="size-4" />
+              Add a unit
+            </Button>
+          </div>
+        ) : null}
+    </div>
+  )
+  return { body, dirty, busy, save }
+}
+
+const WHAT = "A building is one property with its units under it. Its rent on the site is its cheapest free unit."
+
+/** For the agent who posted it, over the window they post in. */
+export function RealEstateUnitsDialog({ open, ...props }: UnitsProps & { open: boolean }) {
+  const { body, dirty, busy, save } = useUnitsForm(props)
   return (
-    <FormDialog open={open} dirty={dirty} busy={busy} onClose={onClose}>
+    <FormDialog open={open} dirty={dirty} busy={busy} onClose={props.onClose}>
       {(requestClose) => (
         <DialogContent variant="admin">
           <DialogHeader>
-            <DialogTitle>Units at {title}</DialogTitle>
-            <DialogDescription>
-              A building is one property with its units under it. Its rent on the site is its cheapest free unit.
-            </DialogDescription>
+            <DialogTitle>Units at {props.title}</DialogTitle>
+            <DialogDescription>{WHAT}</DialogDescription>
           </DialogHeader>
           <form
             className="flex min-h-0 flex-1 flex-col"
@@ -173,123 +293,7 @@ export function RealEstateUnitsDialog({
               save()
             }}
           >
-            <DialogBody className="grid gap-6">
-              {rows.length === 0 ? <p className="text-sm text-muted-foreground">No units yet. Add the first one.</p> : null}
-              {rows.map((row, index) => {
-                const id = `property-unit-${row.key}`
-                const wrong = checked.has(row.key) ? readUnit(row).wrong : {}
-                return (
-                  <Card key={row.key} size="sm">
-                    <CardHeader>
-                      <CardTitle className="wrap-anywhere">{unitName(row, index)}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-4">
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <RealEstateTextField
-                          id={`${id}-name`}
-                          label="Name or number"
-                          maxLength={REAL_ESTATE_UNIT_NAME_MAX}
-                          placeholder="204"
-                          value={row.name}
-                          problem={wrong.name}
-                          disabled={busy}
-                          onChange={(name) => change(row.key, { name })}
-                        />
-                        <RealEstateTextField
-                          id={`${id}-rent`}
-                          label="Rent"
-                          hint="For one month, in dollars."
-                          inputMode="decimal"
-                          maxLength={16}
-                          placeholder="2100"
-                          value={row.rent}
-                          problem={wrong.rent}
-                          disabled={busy}
-                          onChange={(rent) => change(row.key, { rent })}
-                        />
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-3">
-                        <RealEstateTextField
-                          id={`${id}-beds`}
-                          label="Beds"
-                          hint="0 is a studio."
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={row.beds}
-                          problem={wrong.beds}
-                          disabled={busy}
-                          onChange={(beds) => change(row.key, { beds })}
-                        />
-                        <RealEstateTextField
-                          id={`${id}-baths`}
-                          label="Baths"
-                          hint="A half counts, such as 1.5."
-                          inputMode="decimal"
-                          maxLength={4}
-                          value={row.baths}
-                          problem={wrong.baths}
-                          disabled={busy}
-                          onChange={(baths) => change(row.key, { baths })}
-                        />
-                        <RealEstateTextField
-                          id={`${id}-size`}
-                          label="Size"
-                          hint="In square feet."
-                          inputMode="numeric"
-                          maxLength={10}
-                          value={row.size}
-                          problem={wrong.size}
-                          disabled={busy}
-                          onChange={(size) => change(row.key, { size })}
-                        />
-                      </div>
-                      <div className="grid gap-2">
-                        <FieldLabel htmlFor={`${id}-free`} hint={'A day that has come reads "Now" on the site.'}>
-                          Free from
-                        </FieldLabel>
-                        <DatePicker
-                          id={`${id}-free`}
-                          value={dayForPicker(row.freeFrom ?? "")}
-                          disabled={busy}
-                          onChange={(day) => change(row.key, { freeFrom: dayFromPicker(day) || null })}
-                        />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          id={`${id}-rented`}
-                          checked={row.rented}
-                          disabled={busy}
-                          onCheckedChange={(next) => change(row.key, { rented: next === true })}
-                        />
-                        <Label htmlFor={`${id}-rented`} className="font-normal">
-                          Rented
-                        </Label>
-                      </div>
-                      <div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => setRows((current) => current.filter((each) => each.key !== row.key))}
-                        >
-                          <Trash2Icon className="size-4" />
-                          Remove unit
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )
-              })}
-              {rows.length < REAL_ESTATE_UNITS_MAX ? (
-                <div>
-                  <Button type="button" variant="outline" disabled={busy} onClick={add}>
-                    <PlusIcon className="size-4" />
-                    Add a unit
-                  </Button>
-                </div>
-              ) : null}
-            </DialogBody>
+            <DialogBody>{body}</DialogBody>
             <DialogFooter>
               <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
                 Cancel
@@ -303,5 +307,25 @@ export function RealEstateUnitsDialog({
         </DialogContent>
       )}
     </FormDialog>
+  )
+}
+
+/** The same on the dashboard, where forms drop from the line that was clicked. */
+export function RealEstateUnitsDropdown(props: UnitsProps) {
+  const { body, dirty, busy, save } = useUnitsForm(props)
+  return (
+    <FormDropdown
+      open
+      title={`Units at ${props.title}`}
+      tip={WHAT}
+      width={WIDE_DROPDOWN}
+      dirty={dirty}
+      busy={busy}
+      submitLabel="Save changes"
+      onSubmit={save}
+      onClose={props.onClose}
+    >
+      {body}
+    </FormDropdown>
   )
 }

@@ -1,6 +1,7 @@
 import * as React from "react"
-import { CheckIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react"
+import { CheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
 
+import { RecordRows } from "@/components/directory/record-rows"
 import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
 import { keepOpenForInnerBoxes } from "@/components/shared/notes/pick-rows"
 import { Button } from "@/components/ui/button"
@@ -69,41 +70,24 @@ export function FestivalEvents({
         byDay(events).map((day) => (
           <section key={day.date} className="grid gap-2">
             <h3 className="text-sm font-medium text-muted-foreground">{formatEventShortDay(day.date)}</h3>
-            <ul className="grid gap-2">
-              {day.events.map((event) => {
-                const leftOut = festivalLeavesOut(event)
-                return (
-                  <li key={event.id} className="flex min-w-0 items-center gap-2 rounded-lg border bg-background p-2">
-                    <div className="grid min-w-0 flex-1 gap-0.5 pl-1">
-                      <button
-                        type="button"
-                        className={cn("w-fit max-w-full cursor-pointer truncate rounded-sm text-left text-sm font-medium hover:underline", focusRing)}
-                        onClick={() => onOpenEvent(event)}
-                      >
-                        {event.title}
-                      </button>
-                      <p className="truncate text-xs text-muted-foreground">{lineOf(event)}</p>
-                      {leftOut ? <p className="text-xs text-amber-700 dark:text-amber-300">{leftOut}</p> : null}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={busy}
-                      aria-label={`Take ${event.title} out of the festival`}
-                      onClick={() =>
-                        void run(async () => {
-                          await leaveFestival(event.id)
-                          await onChanged()
-                        })
-                      }
-                    >
-                      <XIcon className="size-4" />
-                    </Button>
-                  </li>
-                )
-              })}
-            </ul>
+            <RecordRows
+              id={`festival-${day.date}`}
+              busy={busy}
+              rows={day.events.map((event) => ({
+                id: event.id,
+                name: event.title,
+                line: lineOf(event),
+                warning: festivalLeavesOut(event) || undefined,
+              }))}
+              onOpen={(id) => onOpenEvent(day.events.find((event) => event.id === id)!)}
+              onRemove={(id) =>
+                void run(async () => {
+                  await leaveFestival(id)
+                  await onChanged()
+                })
+              }
+              removeLabel={(row) => `Take ${row.name} out of the festival`}
+            />
           </section>
         ))
       ) : (
@@ -139,7 +123,7 @@ function AddAnEvent({
   /** Try again: the same words, looked for once more. */
   const [tries, setTries] = React.useState(0)
   const [run, leaving] = useAsyncAction(getFestivalErrorMessage)
-  const { join, busy, window: question } = useJoinFestival({ onJoined: onChanged })
+  const { join, busy, question } = useJoinFestival({ onJoined: onChanged })
   // The list keeps what it found while events join, so a tick lands under the
   // pointer and the row does not jump away. The next search reads them fresh.
   const ids = new Set(inIt.map((event) => event.id))

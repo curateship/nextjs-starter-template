@@ -3,10 +3,15 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { JobsDashboard } from "@/components/jobs/jobs-dashboard/jobs-dashboard"
 import { loadJobsSection } from "@/components/jobs/jobs-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { titleHere } from "@/lib/api/directory/page-title"
-import { getJobsDashboardErrorMessage } from "@/lib/api/jobs/jobs-dashboard"
-import { readJobsDashboardSearch, withoutUnknownJobsSection } from "@/lib/jobs/jobs-dashboard-search"
-import { JOBS_PLACE_KEY } from "@/lib/jobs/jobs-panel-keys"
+import { dashboardTitle } from "@/lib/api/directory/page-title"
+import { getDashboardErrorMessage } from "@/lib/api/directory/dashboard-pages"
+import {
+  JOBS_PLACE_KEY,
+  JOBS_SECTION_LABELS,
+  jobsSectionOf,
+  readJobsDashboardSearch,
+  withoutUnknownJobsSection,
+} from "@/lib/jobs/jobs-dashboard-search"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 
 /**
@@ -30,9 +35,9 @@ export const Route = createFileRoute("/_authenticated/admin/jobs")({
   // reads the list underneath again.
   loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
   loader: ({ deps }) => loadJobsSection(deps),
-  head: async ({ matches }) => ({ meta: [await titleHere("Jobs", matches)] }),
+  head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Jobs", JOBS_SECTION_LABELS[jobsSectionOf(match.search)], matches)] }),
   component: AdminJobsRoute,
-  errorComponent: routeErrorComponent(getJobsDashboardErrorMessage),
+  errorComponent: routeErrorComponent(getDashboardErrorMessage),
 })
 
 function AdminJobsRoute() {

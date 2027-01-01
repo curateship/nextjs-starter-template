@@ -1,14 +1,15 @@
 import * as React from "react"
+import { LinkIcon } from "lucide-react"
 
 import { useLeaveWhenGone } from "@/components/directory/listings-dashboard/section-parts"
-import { PickRow } from "@/components/shared/notes/pick-rows"
+import { PropertyBoxRow } from "@/components/shared/property-rows"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { slugFromTitle, slugProblem } from "@/lib/directory/slugs"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * A record's Address part, saved on its own when its box is left.
+ * A record's web address, saved on its own when its box is left.
  *
  * It is never part of the record's own save. When it was, an address that was
  * already taken made the server refuse everything sent with it, so nothing
@@ -16,11 +17,11 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * record that saves itself draws its address with these.
  *
  * - `address` is the one the server last took. The header, the page link and
- *   the ⋮'s row show it, so they never point at a page that isn't there.
+ *   its line in Details show it, so they never point at a page that isn't there.
  * - A refused one stays in the box with the reason under it.
  */
 type AddressPart = {
-  /** The box's id. Its row in a ⋮ is this and "-row". */
+  /** The box's id. */
   id: string
   address: string
   /** What the box shows: the words being typed, or the address. */
@@ -153,7 +154,7 @@ export function AddressPartBox({
   return (
     <div className="grid gap-2">
       <FieldLabel htmlFor={part.id} hint={hint}>
-        Address part
+        Page address
       </FieldLabel>
       {/* Never mid-word: a half-typed address would move the public page with every key. */}
       <Input
@@ -177,17 +178,27 @@ export function AddressPartBox({
   )
 }
 
-/** The address as a row of a record's ⋮, red while the one in its box was refused. */
-export function AddressPartRow(props: React.ComponentProps<typeof AddressPartBox>) {
-  const { part } = props
+/**
+ * The web address as a line of Details, red while the one in its box was
+ * refused. "Address" means the street, so this one is "Page address" (Tyler's
+ * polish pick, 31 Dec 2026).
+ */
+export function PageAddressRow({
+  open,
+  onOpenChange,
+  ...box
+}: React.ComponentProps<typeof AddressPartBox> & { open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  const { part } = box
   return (
-    <div id={`${part.id}-row`}>
-      <PickRow
-        label="Address part"
-        value={part.problem ? <span className="text-destructive">Not saved</span> : part.address}
-      >
-        <AddressPartBox {...props} />
-      </PickRow>
-    </div>
+    <PropertyBoxRow
+      icon={<LinkIcon />}
+      label="Page address"
+      value={part.problem ? "Not saved" : part.address}
+      tone={part.problem ? "wrong" : "plain"}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <AddressPartBox {...box} />
+    </PropertyBoxRow>
   )
 }

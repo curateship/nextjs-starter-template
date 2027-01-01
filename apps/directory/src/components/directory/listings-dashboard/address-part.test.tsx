@@ -9,9 +9,10 @@ vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: api.showErrorToast, 
 
 import * as React from "react"
 
-import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
-import { AutoSaveWords, PickGroup, RecordMenu, useAutoSave, useOpenInMenu } from "@/components/directory/listings-dashboard/section-parts"
+import { ADDRESS_WHY, PageAddressRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
+import { PropertyRows, PropertySaveRow } from "@/components/shared/property-rows"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 
 /** A refused address is marked and stops nothing else, and the red words lead to it (task polish/38, Parts 3 and 14). */
 
@@ -30,7 +31,7 @@ let settled: () => Promise<boolean>
 
 function Record() {
   const [title, setTitle] = React.useState("Coffee")
-  const auto = useAutoSave({ value: { title }, ready: true, save: saveRest, message: String })
+  const auto = useFormAutoSave({ value: { title }, ready: true, save: saveRest, describeError: String })
   const address = useAddressPart({
     id: "thing-slug",
     saved: "coffee",
@@ -40,27 +41,18 @@ function Record() {
   React.useEffect(() => {
     settled = address.settled
   }, [address.settled])
-  const { menu, openBox } = useOpenInMenu()
+  const [open, setOpen] = React.useState(false)
   return (
     <>
       <p id="line">/things/{address.address}</p>
       <input id="title" value={title} onChange={(event) => setTitle(event.target.value)} />
-      <RecordMenu
-        label="Thing menu"
-        menu={menu}
-        actions={[]}
-        groups={
-          <PickGroup title="The thing">
-            <AddressPartRow part={address} title={title} hint="Its address." />
-          </PickGroup>
-        }
-      />
-      <AutoSaveWords
-        state={address.saving ? "saving" : auto.state}
-        ready={!address.problem}
-        why={ADDRESS_WHY}
-        onFix={() => openBox({ row: "thing-slug-row", box: "thing-slug" })}
-      />
+      <PropertyRows>
+        <PageAddressRow part={address} title={title} hint="Its address." open={open} onOpenChange={setOpen} />
+        <PropertySaveRow
+          state={address.saving ? "saving" : auto.state}
+          stopped={address.problem ? { words: ADDRESS_WHY, fix: () => setOpen(true) } : null}
+        />
+      </PropertyRows>
     </>
   )
 }
@@ -101,8 +93,7 @@ async function type(target: HTMLInputElement, words: string) {
   })
 }
 async function leave(words: string) {
-  await click(button("Thing menu"))
-  await click(button("Address part"))
+  await click(button("Page address"))
   await act(async () => box().focus())
   await type(box(), words)
   await act(async () => box().blur())
@@ -126,15 +117,14 @@ it("marks an address that is taken, and still saves everything else", async () =
   expect(saveRest).toHaveBeenCalledWith({ title: "Coffee and cake" })
 })
 
-it("opens the ⋮ and the box from the red words, with what was typed still there", async () => {
+it("opens the box from the red words, with what was typed still there", async () => {
   saveAddress.mockRejectedValue(new Error("Taken."))
   await leave("tea")
-  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
   await settle(300)
   expect(box()).toBeNull()
 
-  await click(button(ADDRESS_WHY))
+  await click(button("Changes"))
   await settle(20)
   expect(box().value).toBe("tea")
   expect(document.activeElement).toBe(box())

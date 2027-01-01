@@ -22,6 +22,7 @@ import { SaveTemplateView } from "@/components/broadcasts/save-template-view"
 import { SendBroadcastDialog } from "@/components/broadcasts/send-broadcast-dialog"
 import { SendTestView } from "@/components/broadcasts/send-test-view"
 import { BROADCAST_STATUS_LABELS, broadcastProgress } from "@/components/crm/broadcast-records"
+import { DOT } from "@/components/crm/crm-table"
 import { EmailDetails, FromNameRow } from "@/components/crm/email-details"
 import { EmailPage } from "@/components/crm/email-page"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
@@ -33,6 +34,7 @@ import { ActionQuestion } from "@/components/shared/action-question"
 import { QuestionDropdown } from "@/components/shared/clicked-dropdown"
 import { PropertyDate, PropertyFact } from "@/components/shared/property-rows"
 import { RecordFooter, type RecordAction } from "@/components/shared/record-footer"
+import { type RecordWork, useOpenForm } from "@/components/shared/three-panel/record-actions"
 import { cancelBroadcastScheduleSend, deleteBroadcasts, getBroadcast, getBroadcastErrorMessage, loadBroadcastBlockDefaults, sendTestEmail, type BroadcastDetail } from "@/lib/api/email/broadcasts"
 import { getNewsletterErrorMessage } from "@/lib/api/newsletters/errors"
 import { loadNewsletterChanges, loadNewsletterDetails, skipNewsletter, type NewsletterDetails, type PlaceChange } from "@/lib/api/newsletters/newsletters"
@@ -75,6 +77,7 @@ export function DraftRecord({
   draftId,
   at,
   myAddress,
+  openForm,
   onListChanged,
   onDeleted,
 }: {
@@ -83,6 +86,7 @@ export function DraftRecord({
   at?: string
   /** The signed-in address, which Send a test starts on. */
   myAddress: string
+  openForm: RecordWork["openForm"]
   onListChanged: () => void
   onDeleted: () => Promise<void>
 }) {
@@ -101,7 +105,7 @@ export function DraftRecord({
     )
   }
   return (
-    <OpenDraft initial={email.data} details={details.data} at={at} myAddress={myAddress} onListChanged={onListChanged} onDetailsChanged={details.retry} onDeleted={onDeleted} />
+    <OpenDraft initial={email.data} details={details.data} at={at} myAddress={myAddress} openForm={openForm} onListChanged={onListChanged} onDetailsChanged={details.retry} onDeleted={onDeleted} />
   )
 }
 
@@ -110,6 +114,7 @@ function OpenDraft({
   details,
   at,
   myAddress,
+  openForm,
   onListChanged,
   onDetailsChanged,
   onDeleted,
@@ -118,12 +123,14 @@ function OpenDraft({
   details: NewsletterDetails
   at?: string
   myAddress: string
+  openForm: RecordWork["openForm"]
   onListChanged: () => void
   /** What it cost, or whether it is skipped, is not what Details says any more. */
   onDetailsChanged: () => void
   onDeleted: () => Promise<void>
 }) {
   const { broadcast, fields, change, saveNow, adopt, editable } = useOpenBroadcast(initial, onListChanged)
+  useOpenForm(openForm, initial.id, saveNow)
   const { blockDefaults, choices, choicesError, readChoices, entries } = useNewsletterEditorReads()
   const segments = useLoad(loadSegmentChoices, getBroadcastErrorMessage, { remember: "newsletter-segments" })
   const [run] = useAsyncAction(getNewsletterErrorMessage)
@@ -295,6 +302,7 @@ function OpenDraft({
         hideLabel="Hide the newsletter"
         avatar={<MailIcon aria-hidden />}
         title={fields.subject}
+        status={{ label: skipped ? "Skipped" : BROADCAST_STATUS_LABELS[broadcast.status], dot: skipped ? DOT.quiet : DOT.broadcast[broadcast.status] }}
         bare
         body={
           <EmailPage

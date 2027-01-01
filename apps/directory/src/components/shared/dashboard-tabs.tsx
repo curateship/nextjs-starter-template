@@ -86,7 +86,7 @@ export function DashboardTabs({
                   aria-label={tab.ariaLabel}
                 >
                   {tab.label}
-                  {tab.count !== undefined ? <TabsCount>{tab.count}</TabsCount> : null}
+                  {tab.count !== undefined ? <TabsCount>{tab.count.toLocaleString()}</TabsCount> : null}
                 </TabsTrigger>
               ))}
               {after}
@@ -135,7 +135,7 @@ function UnderlineTabs({
             className={underlineTabClassName}
           >
             {tab.label}
-            {tab.count !== undefined ? <TabsCount>{tab.count}</TabsCount> : null}
+            {tab.count !== undefined ? <TabsCount>{tab.count.toLocaleString()}</TabsCount> : null}
           </TabsPrimitive.Trigger>
         ))}
       </UnderlineTabsTrack>

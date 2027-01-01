@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import type { BulkChange } from "@/lib/bulk-change"
 import {
   AWARD_SORT_COLUMNS,
   MAX_AWARD_INTRO,
@@ -24,6 +25,7 @@ import {
   readPublicAward,
   readPublicAwards,
   searchBallot,
+  setAwardsStatus,
   updateAward,
   type AwardForEdit,
   type AwardSummary,
@@ -33,12 +35,14 @@ import {
   type PublicAward,
   type PublicAwardPage,
 } from "@/server/directory/awards"
+import { awardOpeningEmails } from "@/server/directory/award-mail"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { visitorSite } from "@/server/directory/public"
 import type { PublicSite } from "@/server/directory/public"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
+import { bulkIdsInput } from "../bulk-change-input"
 import { createErrorMessage } from "../error-message"
 import { getListingErrorMessage } from "./listings"
 
@@ -187,6 +191,30 @@ export function saveAward(input: {
   questions?: { id?: string; title: string; categoryId: string | null }[]
 }) {
   return updateAwardFn({ data: input })
+}
+
+const setAwardsStatusFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ ids: bulkIdsInput, status: statusInput }))
+  .handler(async ({ data, context }): Promise<BulkChange> => {
+    return setAwardsStatus(await workspaceIdForRequest(context.user.id), data.ids, data.status)
+  })
+
+/** Publishes or unpublishes these, one request for all of them. */
+export function changeAwardsStatus(ids: string[], status: AwardStatus) {
+  return setAwardsStatusFn({ data: { ids, status } })
+}
+
+const loadAwardOpeningEmailsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ ids: bulkIdsInput }))
+  .handler(async ({ data, context }): Promise<number> => {
+    return awardOpeningEmails(await workspaceIdForRequest(context.user.id), data.ids)
+  })
+
+/** How many owners are emailed about these once they are published and voting opens. */
+export function loadAwardOpeningEmails(ids: string[]) {
+  return loadAwardOpeningEmailsFn({ data: { ids } })
 }
 
 const deleteAwardsFn = createServerFn({ method: "POST" })

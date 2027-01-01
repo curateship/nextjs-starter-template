@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { CLAIM_BUTTON_LABEL_MAX, CLAIM_MESSAGE_TEXT_MAX } from "@/lib/directory/field-lengths"
+import { requestSortInput, type RequestSort } from "@/lib/directory/request-sort"
 import {
   EDIT_REQUEST_STATUSES,
   REVIEW_STATUSES,
@@ -14,8 +15,6 @@ import {
   listClaims,
   listEditRequests,
   listingsOwnedBy,
-  pendingClaimCount,
-  pendingEditRequestCount,
   requestOwnerEdit,
   resendClaim,
   reviewClaim,
@@ -31,7 +30,6 @@ import { tellAdminsAboutEditRequest } from "@/server/directory/notify"
 import { visitorSite } from "@/server/directory/public"
 import {
   directorySettingsFor,
-  savedDirectorySettings,
   saveDirectorySettings,
   type DirectorySettings,
 } from "@/server/directory/settings"
@@ -172,68 +170,40 @@ export function submitClaim(input: {
   return claimClaimFn({ data: input })
 }
 
-export type ClaimsScreen = {
-  claims: ClaimSummary[]
-  total: number
-  page: number
-  pageSize: number
-  waitingClaims: number
-  waitingRequests: number
-  requests: EditRequestSummary[]
-  settings: DirectorySettings
+const pageInput = {
+  search: z.string().max(120).optional(),
+  page: z.number().int().min(1).max(10_000).optional(),
+  limit: z.number().int().min(1).max(200).optional(),
+  ...requestSortInput,
 }
+type PageInput = { search?: string; page?: number; limit?: number } & RequestSort
 
-const loadClaimsScreenFn = createServerFn({ method: "GET" })
+export type ClaimsPage = { claims: ClaimSummary[]; total: number; page: number; pageSize: number }
+
+const loadClaimsPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(
-    z.object({
-      status: z.enum(REVIEW_STATUSES).optional(),
-      requestStatus: z.enum(EDIT_REQUEST_STATUSES).optional(),
-      search: z.string().max(120).optional(),
-      page: z.number().int().min(1).max(10_000).optional(),
-      limit: z.number().int().min(1).max(200).optional(),
-    })
-  )
-  .handler(async ({ data, context }): Promise<ClaimsScreen> => {
+  .inputValidator(z.object({ status: z.enum(REVIEW_STATUSES).optional(), ...pageInput }))
+  .handler(async ({ data: { page = 1, limit: pageSize = 50, ...options }, context }): Promise<ClaimsPage> => {
     const site = await workspaceIdForRequest(context.user.id)
-    const pageSize = data.limit ?? 50
-    const page = data.page ?? 1
-
-    const [{ claims, total }, waitingClaims, waitingRequests, requests, settings] =
-      await Promise.all([
-        listClaims(site, {
-          status: data.status,
-          search: data.search,
-          limit: pageSize,
-          offset: (page - 1) * pageSize,
-        }),
-        pendingClaimCount(site),
-        pendingEditRequestCount(site),
-        // No status is every change: the Owner changes row's All filter.
-        listEditRequests(site, { status: data.requestStatus }),
-        savedDirectorySettings(site),
-      ])
-
-    return {
-      claims,
-      total,
-      page,
-      pageSize,
-      waitingClaims,
-      waitingRequests,
-      requests,
-      settings,
-    }
+    return { ...(await listClaims(site, { ...options, limit: pageSize, offset: (page - 1) * pageSize })), page, pageSize }
   })
 
-export function loadClaimsScreen(input: {
-  status?: ReviewStatus
-  requestStatus?: EditRequestStatus
-  search?: string
-  page?: number
-  limit?: number
-}) {
-  return loadClaimsScreenFn({ data: input })
+export function loadClaimsPage(input: PageInput & { status?: ReviewStatus }) {
+  return loadClaimsPageFn({ data: input })
+}
+
+export type EditRequestsPage = { requests: EditRequestSummary[]; total: number; page: number; pageSize: number }
+
+const loadEditRequestsPageFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ status: z.enum(EDIT_REQUEST_STATUSES).optional(), ...pageInput }))
+  .handler(async ({ data: { page = 1, limit: pageSize = 50, ...options }, context }): Promise<EditRequestsPage> => {
+    const site = await workspaceIdForRequest(context.user.id)
+    return { ...(await listEditRequests(site, { ...options, limit: pageSize, offset: (page - 1) * pageSize })), page, pageSize }
+  })
+
+export function loadEditRequestsPage(input: PageInput & { status?: EditRequestStatus }) {
+  return loadEditRequestsPageFn({ data: input })
 }
 
 const decideClaimFn = createServerFn({ method: "POST" })

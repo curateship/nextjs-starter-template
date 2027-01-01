@@ -50,7 +50,7 @@ export function deleteWords(confirm: DeleteImpact) {
       ? `${plural(confirm.pendingFeatured, "One featured checkout is still open", `${confirm.pendingFeatured} featured checkouts are still open`)}, so deleting waits until ${confirm.pendingFeatured === 1 ? "it finishes or expires" : "they finish or expire"}.`
       : null,
     confirm.activeFeatured
-      ? `${plural(confirm.activeFeatured, "One paid featured placement is still running", `${confirm.activeFeatured} paid featured placements are still running`)}, and deleting now ends ${confirm.activeFeatured === 1 ? "it" : "them"} with no refund.`
+      ? `${plural(confirm.activeFeatured, "One paid featured spot is still running", `${confirm.activeFeatured} paid featured spots are still running`)}, and deleting now ends ${confirm.activeFeatured === 1 ? "it" : "them"} with no refund.`
       : null,
   ]
     .filter(Boolean)

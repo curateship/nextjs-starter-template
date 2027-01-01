@@ -1,40 +1,28 @@
 import * as React from "react"
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core"
-import {
-  arrayMove,
-  rectSortingStrategy,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-} from "@dnd-kit/sortable"
+import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core"
+import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { ImageIcon, PlusIcon, XIcon } from "lucide-react"
+import { ImageIcon, ImagesIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { MediaPicker } from "@/components/media/media-picker"
 import { MediaThumbnail } from "@/components/media/media-thumbnail"
+import { BoxDropdown, PropertyLong } from "@/components/shared/property-rows"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MAX_LISTING_GALLERY_IMAGES } from "@/lib/directory/listing-details"
 import { cn } from "@/lib/utils"
 
-/** What the picker is choosing: the featured photo, one gallery photo by its place, or a new one. */
+/** What the picker is choosing: the main photo, one gallery photo by its place, or a new one. */
 type Picking = "featured" | "new" | number
 
 /**
- * A listing's photos as one row of small squares, under its lines (Tyler, 21
- * Dec 2026, of Travel's photos row): the featured photo, then the gallery,
+ * A listing's photos as a line of its Details, one row of small squares (Tyler, 21
+ * Dec 2026, of Travel's photos row): the main photo, then the gallery,
  * then a + that adds to the gallery. A click opens the media library on that
- * square, and the × in its corner takes the photo off.
+ * square, or the photo's own settings where it has some, and the × in its
+ * corner takes the photo off.
  *
- * Gallery photos drag into order among themselves. The featured photo stays
+ * Gallery photos drag into order among themselves. The main photo stays
  * first and does not move: Directory keeps it apart from the gallery.
  *
  * A property's photos and its floor plans are the same row (task
@@ -48,13 +36,16 @@ export function ListingPhotosRow({
   max = MAX_LISTING_GALLERY_IMAGES,
   name = "Photos",
   one = "gallery photo",
-  main = "featured photo",
+  main = "main photo",
+  tip,
+  readOnly = false,
+  settings,
   onFeaturedImage,
   onGallery,
 }: {
   featuredImage?: string
   gallery: string[]
-  /** A published listing with no featured photo says so in amber, as the Needs work row does. */
+  /** A published listing with no main photo says so in amber, as the Needs work row does. */
   missing?: boolean
   /** How many the gallery takes. */
   max?: number
@@ -63,6 +54,14 @@ export function ListingPhotosRow({
   one?: string
   /** What the first square holds. */
   main?: string
+  tip?: string
+  /** Something somebody sent, shown as it came: nothing in the row can be clicked. */
+  readOnly?: boolean
+  /**
+   * A photo's own settings, such as who took it, by its place in the gallery.
+   * A click on the photo then opens them, with "Change the photo" under them.
+   */
+  settings?: (photo: "featured" | number) => React.ReactNode
   onFeaturedImage?: (url: string) => void
   onGallery: (gallery: string[]) => void
 }) {
@@ -95,10 +94,19 @@ export function ListingPhotosRow({
   }
 
   return (
-    <div role="group" aria-label={name} className="flex flex-wrap items-center gap-2">
+    <PropertyLong
+      stacked
+      icon={<ImagesIcon />}
+      // How many fit is said once there is room for one more at most (Part 161 of task polish/40).
+      label={max > 0 && gallery.length >= max - 1 ? `${name}, ${gallery.length} of ${max}` : name}
+      tip={tip}
+    >
+    <div role="group" aria-label={name} className="flex flex-wrap items-center gap-2 whitespace-normal" inert={readOnly}>
       {!onFeaturedImage ? null : featuredImage ? (
         <Square>
-          <PhotoButton url={featuredImage} label={`Change the ${main}`} hint={`The ${main}`} onClick={() => setPicking("featured")} />
+          <PhotoSettings content={settings?.("featured")} label={`The ${main}`} onChangePhoto={() => setPicking("featured")}>
+            <PhotoButton url={featuredImage} label={`Change the ${main}`} hint={`The ${main}`} />
+          </PhotoSettings>
           <RemoveButton label={`Remove the ${main}`} onClick={() => onFeaturedImage("")} />
         </Square>
       ) : (
@@ -113,6 +121,7 @@ export function ListingPhotosRow({
               url={url}
               number={index + 1}
               one={one}
+              settings={settings?.(index)}
               onOpen={() => setPicking(index)}
               onRemove={() => onGallery(gallery.filter((each) => each !== url))}
             />
@@ -122,7 +131,7 @@ export function ListingPhotosRow({
       {gallery.length < max ? (
         <EmptySquare label={`Add a ${one}`} icon={<PlusIcon className="size-4" />} onClick={() => setPicking("new")} />
       ) : null}
-      {missing ? <span className="text-sm text-amber-700 dark:text-amber-300">No photo</span> : null}
+      {missing ? <span className="text-sm text-amber-700 dark:text-amber-300">Missing</span> : null}
       <MediaPicker
         open={picking !== null}
         onOpenChange={(open) => {
@@ -134,6 +143,7 @@ export function ListingPhotosRow({
         defaultCropAspect={picking === "featured" ? "square" : "wide"}
       />
     </div>
+    </PropertyLong>
   )
 }
 
@@ -186,31 +196,69 @@ function GallerySquare({
   url,
   number,
   one,
+  settings,
   onOpen,
   onRemove,
 }: {
   url: string
   number: number
   one: string
+  settings: React.ReactNode
   onOpen: () => void
   onRemove: () => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: url })
   return (
     <Square>
-      <PhotoButton
-        ref={setNodeRef}
-        url={url}
-        label={`Change ${one} ${number}`}
-        hint="Drag to reorder"
-        style={{ transform: CSS.Transform.toString(transform), transition }}
-        className={cn(isDragging && "z-10 opacity-60")}
-        {...attributes}
-        {...listeners}
-        onClick={onOpen}
-      />
+      <PhotoSettings content={settings} label={`${one} ${number}`} onChangePhoto={onOpen}>
+        <PhotoButton
+          ref={setNodeRef}
+          url={url}
+          label={`Change ${one} ${number}`}
+          hint="Drag to reorder"
+          style={{ transform: CSS.Transform.toString(transform), transition }}
+          className={cn(isDragging && "z-10 opacity-60")}
+          {...attributes}
+          {...listeners}
+        />
+      </PhotoSettings>
       {isDragging ? null : <RemoveButton label={`Remove ${one} ${number}`} onClick={onRemove} />}
     </Square>
+  )
+}
+
+/** Opens the photo's settings where it has some, and the media library where it has none. */
+function PhotoSettings({
+  content,
+  label,
+  onChangePhoto,
+  children,
+}: {
+  content: React.ReactNode
+  label: string
+  onChangePhoto: () => void
+  children: React.ReactElement<React.ComponentProps<"button">>
+}) {
+  const [open, setOpen] = React.useState(false)
+  if (!content) return React.cloneElement(children, { onClick: onChangePhoto })
+  return (
+    <BoxDropdown label={label} align="end" open={open} onOpenChange={setOpen} trigger={() => children}>
+      <div className="grid gap-4">
+        {content}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() => {
+            setOpen(false)
+            onChangePhoto()
+          }}
+        >
+          Change the photo
+        </Button>
+      </div>
+    </BoxDropdown>
   )
 }
 

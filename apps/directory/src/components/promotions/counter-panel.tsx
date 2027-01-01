@@ -1,8 +1,7 @@
 import * as React from "react"
-import { CheckCircle2Icon, Loader2Icon, ScanLineIcon } from "lucide-react"
+import { CheckCircle2Icon, Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { DealCard } from "@/components/promotions/deal-fields"
 import { BoxProblem } from "@/components/shared/box-problem"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -30,7 +29,7 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  * It only ever works on the deal it was opened from. A real code for a
  * different deal is refused by name rather than marked used here.
  */
-export function CounterPanel({
+export function CounterForm({
   promotionId,
   dealTitle,
   onClaims,
@@ -74,65 +73,57 @@ export function CounterPanel({
   }
 
   return (
-    <DealCard
-      storageId="deal-counter"
-      icon={<ScanLineIcon />}
-      title="Check a code"
-      description={
-        <>
-          Point a phone camera at the customer&rsquo;s QR and it opens their
-          code with a Mark used button on it. Their code can be typed in here
-          instead, which is the way that always works.
-        </>
-      }
-      className="grid gap-4"
-    >
-        <form
-          className="grid gap-4 @md:grid-cols-[1fr_auto]"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault()
-            void run("check")
-          }}
-        >
-          <div className="grid gap-2">
-            <FieldLabel htmlFor="counter-code">Their code</FieldLabel>
-            <Input
-              id="counter-code"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              placeholder="K7QX-P2MD"
-              maxLength={200}
-              value={typed}
-              disabled={busy}
-              aria-invalid={Boolean(problem)}
-              aria-describedby={problem ? "counter-code-problem" : undefined}
-              onChange={(event) => {
-                setTyped(event.target.value)
-                setAnswer(null)
-              }}
-            />
-            <BoxProblem id="counter-code" words={problem} />
-          </div>
-          {/* Level with the box, whatever is said under it. */}
-          <Button type="submit" variant="outline" className="@md:mt-7" disabled={busy}>
-            {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            Check code
-          </Button>
-        </form>
-
-        {answer ? (
-          <CounterResult
-            answer={answer}
-            dealTitle={dealTitle}
-            busy={busy}
-            onUse={() => void run("use")}
+    <>
+      <form
+        className="grid gap-4 @md:grid-cols-[1fr_auto]"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          void run("check")
+        }}
+      >
+        <div className="grid gap-2">
+          <FieldLabel htmlFor="counter-code">Their code</FieldLabel>
+          <Input
+            id="counter-code"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder="K7QX-P2MD"
+            maxLength={200}
+            value={typed}
+            disabled={busy}
+            aria-invalid={Boolean(problem)}
+            aria-describedby={problem ? "counter-code-problem" : undefined}
+            onChange={(event) => {
+              setTyped(event.target.value)
+              setAnswer(null)
+            }}
           />
-        ) : null}
-    </DealCard>
+          <BoxProblem id="counter-code" words={problem} />
+        </div>
+        {/* Level with the box, whatever is said under it. */}
+        <Button type="submit" variant="outline" className="@md:mt-7" disabled={busy}>
+          {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+          Check code
+        </Button>
+      </form>
+
+      {answer ? (
+        <CounterResult
+          answer={answer}
+          dealTitle={dealTitle}
+          busy={busy}
+          onUse={() => void run("use")}
+        />
+      ) : null}
+    </>
   )
 }
+
+/** How the counter works, for the card it is in. */
+export const COUNTER_TIP =
+  "Point a phone camera at the customer’s QR and it opens their code with a Mark used button on it. Their code can be typed in here instead, which is the way that always works."
 
 /** What the code turned out to be, in a sentence, with the one action it has. */
 function CounterResult({

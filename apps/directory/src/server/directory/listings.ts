@@ -21,6 +21,7 @@ import {
   type CustomSection,
   type CustomValues,
 } from "@/lib/directory/custom-fields"
+import { copyName } from "@/lib/directory/copy-name"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import { LISTING_ADDRESS_SQL, pinListingFromAddress } from "@/server/directory/listing-pin"
 import { requireListingType } from "@/server/directory/listing-types"
@@ -45,6 +46,8 @@ import {
   firstFreeSlug as firstFreeSlugRule,
   requireFreeSlug as requireFreeSlugRule,
 } from "@/server/directory/slug-rules"
+import { listingGaps, type NeedsWorkGap } from "@/lib/directory/needs-work"
+import { listingMisses } from "@/server/directory/needs-work"
 import type {
   ListingSortColumn,
   ListingViewRange,
@@ -137,7 +140,12 @@ export type ListingSummary = Omit<
   | "hours"
   | "latitude"
   | "longitude"
-> & { categories: string[]; views: number }
+> & {
+  categories: string[]
+  views: number
+  /** What it is missing, for Needs work in Filter. None on a draft or a closed listing. */
+  gaps: NeedsWorkGap[]
+}
 
 /**
  * `sections` is what the site currently defines. It is an argument rather than
@@ -274,7 +282,7 @@ async function categoryNamesFor(
  */
 function listingListWhere(
   workspaceId: string,
-  options: { search?: string; status?: ListingStatus; categoryId?: string; nobodyLinked?: boolean }
+  options: { search?: string; status?: ListingStatus; categoryId?: string; typeId?: string; nobodyLinked?: boolean; gap?: NeedsWorkGap | "any" }
 ) {
   // The site's own listings, always. This is the whole boundary for the list:
   // take it out and every site's listings appear on every other's screen.
@@ -309,12 +317,14 @@ function listingListWhere(
         and ${categoryRelationships.categoryId} = ${options.categoryId}
     )`)
   }
+  if (options.typeId) filters.push(eq(directoryListings.typeId, options.typeId))
   // Somebody whose page is a draft is somebody (task people/01, Part 12).
   if (options.nobodyLinked) {
     filters.push(sql`not exists (
       select 1 from directory_person_places spot where spot.listing_id = ${directoryListings.id}
     )`)
   }
+  if (options.gap) filters.push(listingMisses(options.gap)!)
   return and(...filters)
 }
 
@@ -325,7 +335,7 @@ function listingListWhere(
  */
 export async function listingStatusCounts(
   workspaceId: string,
-  options: { search?: string; categoryId?: string; nobodyLinked?: boolean } = {},
+  options: { search?: string; categoryId?: string; typeId?: string; nobodyLinked?: boolean; gap?: NeedsWorkGap | "any" } = {},
   database: CustomShellDb = db
 ): Promise<Record<ListingStatus, number>> {
   const rows = await database
@@ -354,8 +364,12 @@ export async function listListings(
     viewDays?: ListingViewRange
     /** Only listings in this category, picked in the dashboard's Categories block. */
     categoryId?: string
+    /** Only listings of this type. */
+    typeId?: string
     /** Only listings with no person linked to them. */
     nobodyLinked?: boolean
+    /** Only listings missing this, or missing anything. */
+    gap?: NeedsWorkGap | "any"
     limit?: number
     offset?: number
   } = {},
@@ -427,6 +441,7 @@ export async function listListings(
 
   return {
     listings: rows.map((row) => {
+      const listing = toListing(row)
       const {
         body: _body,
         contactLinks: _links,
@@ -436,10 +451,12 @@ export async function listListings(
         latitude: _latitude,
         longitude: _longitude,
         ...rest
-      } = toListing(row)
+      } = listing
+      const categories = names.get(row.id) ?? []
       return {
         ...rest,
-        categories: names.get(row.id) ?? [],
+        categories,
+        gaps: listingGaps({ ...listing, categories: categories.length }),
         views: counts.get(row.id) ?? 0,
       }
     }),
@@ -682,7 +699,7 @@ export async function saveListingAsAdmin(
 }
 
 /**
- * A copy to start from: same content, "Copy of" title, the next free numbered
+ * A copy to start from: same content, "(copy)" after its title, the next free numbered
  * address, and always a draft — a duplicate that published itself would put a
  * twin page live before anyone touched it.
  */
@@ -698,7 +715,7 @@ export async function duplicateListing(
   const source = await findListing(workspaceId, id, database, sections)
   if (!source) throw new Error("That listing no longer exists.")
 
-  const title = `Copy of ${source.title}`.slice(0, LISTING_TITLE_MAX)
+  const title = copyName(source.title, LISTING_TITLE_MAX)
   const slug = await firstFreeSlug(workspaceId, slugFromTitle(title), database)
 
   const at = now()

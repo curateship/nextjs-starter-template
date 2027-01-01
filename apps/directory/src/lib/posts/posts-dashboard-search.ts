@@ -26,7 +26,7 @@ export const POSTS_SECTION_LABELS: Record<PostsSection, string> = {
   overview: "Overview",
   posts: "Posts",
   series: "Series",
-  kinds: "Kinds",
+  kinds: "Post types",
   templates: "Post templates",
   fields: "Custom fields",
 }
@@ -46,10 +46,16 @@ export type PostsSearch = {
   sort?: PostSortColumn | SeriesSortColumn
   direction?: "asc" | "desc"
   /** The range the Views column counts. */
-  days?: ListingViewRange
+  days?: Exclude<ListingViewRange, "all">
   page?: number
   size?: number
 }
+
+/** Where the dashboard was, in this browser: its row, filters and open record. */
+export const POSTS_PLACE_KEY = "directory-posts-place"
+
+/** What each row keeps between visits (`useDashboard`). */
+export const POSTS_FILTERS = ["tab", "kind", "category", "show", "days", "sort", "direction", "size"] as const satisfies readonly (keyof PostsSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 

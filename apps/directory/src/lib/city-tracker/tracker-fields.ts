@@ -250,7 +250,7 @@ export type TrackerGap = (typeof TRACKER_GAPS)[number]
 
 export const TRACKER_GAP_LABELS: Record<TrackerGap, string> = {
   photo: "No photo",
-  writeUp: "No write-up",
+  writeUp: "No description",
   neighbourhood: "No neighbourhood",
   news: "No news link",
 }

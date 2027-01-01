@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { bulkIdsInput } from "@/lib/api/bulk-change-input"
+import type { BulkChange } from "@/lib/bulk-change"
 import {
   FESTIVAL_SORT_COLUMNS,
   FESTIVAL_STATUSES,
@@ -19,6 +21,7 @@ import {
   findFestivalForEdit,
   listFestivals,
   searchEventsForFestival,
+  setFestivalsStatus,
   takeEventOutOfFestival,
   updateFestival,
   type EventFestival,
@@ -175,6 +178,18 @@ const duplicateFestivalFn = createServerFn({ method: "POST" })
 /** The words and the cover, as a draft with no events. */
 export function copyFestival(id: string) {
   return duplicateFestivalFn({ data: { id } })
+}
+
+const setFestivalsStatusFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ ids: bulkIdsInput, status: z.enum(FESTIVAL_STATUSES) }))
+  .handler(async ({ data, context }): Promise<BulkChange> => {
+    return setFestivalsStatus(await workspaceIdForRequest(context.user.id), data.ids, data.status)
+  })
+
+/** Publishes or unpublishes the ticked festivals, one request for all of them. */
+export function changeFestivalsStatus(ids: string[], status: FestivalStatus) {
+  return setFestivalsStatusFn({ data: { ids, status } })
 }
 
 const deleteFestivalsFn = createServerFn({ method: "POST" })

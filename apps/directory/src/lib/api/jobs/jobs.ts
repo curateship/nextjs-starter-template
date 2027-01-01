@@ -3,6 +3,8 @@ import { z } from "zod"
 
 import { bulkIdsInput } from "@/lib/api/bulk-change-input"
 import type { CustomSection } from "@/lib/directory/custom-fields"
+import { type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
+import { type VisitorSort, visitorSortInput } from "@/lib/directory/visitor-sort"
 import { STAGES } from "@/lib/jobs/application-fields"
 import { JOB_PLACE_ADDRESS_MAX, JOB_PLACE_NAME_MAX, JOB_REVIEW_NOTE_MAX, JOB_TITLE_MAX } from "@/lib/jobs/job-fields"
 import { jobDetailsShape } from "@/lib/jobs/job-input"
@@ -55,8 +57,11 @@ const paging = {
   limit: z.number().int().min(1).max(200).optional(),
 }
 
+/** A job on the list, with its page's views over the days picked. */
+export type JobListRow = SiteJob & { views: number }
+
 export type JobsPage = {
-  jobs: SiteJob[]
+  jobs: JobListRow[]
   total: number
   page: number
   pageSize: number
@@ -71,6 +76,7 @@ const loadJobsFn = createServerFn({ method: "GET" })
       kindId: idInput.optional(),
       sort: z.enum(JOB_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
+      days: viewRangeInput,
       ...paging,
     })
   )
@@ -78,17 +84,18 @@ const loadJobsFn = createServerFn({ method: "GET" })
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
+    const narrowing = { search: data.q, kindId: data.kindId }
     const [found, tabCounts] = await Promise.all([
       listJobs(site, {
+        ...narrowing,
         tab: data.tab,
-        search: data.q,
-        kindId: data.kindId,
+        viewDays: data.days,
         sort: data.sort,
         direction: data.direction,
         limit: pageSize,
         offset: (page - 1) * pageSize,
       }),
-      jobTabCounts(site),
+      jobTabCounts(site, narrowing),
     ])
     return { ...found, page, pageSize, tabCounts }
   })
@@ -98,6 +105,7 @@ export function loadJobsPage(input: {
   kindId?: string
   sort?: JobSortColumn
   direction?: "asc" | "desc"
+  days?: ListingViewRange
   q?: string
   page?: number
   limit?: number
@@ -268,7 +276,7 @@ export type ApplicationsPage = {
 
 const loadApplicationsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(z.object({ stage: z.enum(STAGES).optional(), jobId: idInput.optional(), ...paging }))
+  .inputValidator(z.object({ stage: z.enum(STAGES).optional(), jobId: idInput.optional(), ...paging, ...visitorSortInput }))
   .handler(async ({ data, context }): Promise<ApplicationsPage> => {
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
@@ -280,6 +288,8 @@ const loadApplicationsFn = createServerFn({ method: "GET" })
         search: data.q,
         limit: pageSize,
         offset: (page - 1) * pageSize,
+        sort: data.sort,
+        direction: data.direction,
       }),
       data.jobId ? getJobRecord(site, data.jobId) : null,
     ])
@@ -292,7 +302,7 @@ export function loadApplicationsPage(input: {
   q?: string
   page?: number
   limit?: number
-}) {
+} & VisitorSort) {
   return loadApplicationsFn({ data: input })
 }
 

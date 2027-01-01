@@ -6,7 +6,7 @@ import { copyOfDetails, PAY_MISSING, type JobDetails } from "@/lib/jobs/job-fiel
 import { deleteListings, saveListingAsAdmin } from "@/server/directory/listings"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
 import { saveDirectoryJobPayRequired } from "@/server/directory/settings"
-import { createJobKind, deleteJobKind, duplicateJobKind, listJobKinds } from "@/server/jobs/kinds"
+import { createJobKind, deleteJobKind, listJobKinds } from "@/server/jobs/kinds"
 import {
   closeJobs,
   createJob,
@@ -23,6 +23,7 @@ import {
 } from "@/server/jobs/jobs"
 import { jobsCounts, jobsOverview } from "@/server/jobs/jobs-dashboard"
 import { siteJobs } from "@/server/jobs/schema"
+import { customShellTrafficDailyFacts } from "@/server/schema"
 import { AT, DAY_MS, jobRow, jobsWorld, lineCook, openJob, type JobsWorld } from "@/server/jobs/test-jobs"
 import { closeDueJobs } from "@/server/jobs/upkeep"
 
@@ -113,7 +114,40 @@ describe("a job from the dashboard", () => {
       closeReason: "expired",
       closedAt: new Date(AT.getTime() + 30 * DAY_MS),
     })
-    expect((await jobTabCounts(alpha.id, database)).closed).toBe(1)
+    expect((await jobTabCounts(alpha.id, {}, database)).closed).toBe(1)
+  })
+
+  it("counts every tab by what the search and the type leave", async () => {
+    const { database, alpha, beta } = world
+    await openJob(world)
+    await openJob(world, { title: "Baker", placeName: "Harbour Table" })
+    const draft = await openJob(world, { title: "Night cook" })
+    await closeJobs(alpha.id, [draft], database)
+    await openJob(world, { title: "Line cook" }, AT, beta.id)
+    expect(await jobTabCounts(alpha.id, {}, database)).toEqual({ open: 2, waiting: 0, closed: 1, draft: 0 })
+    expect(await jobTabCounts(alpha.id, { search: "cook" }, database)).toMatchObject({ open: 1, closed: 1 })
+    expect(await jobTabCounts(alpha.id, { search: "harbour" }, database)).toMatchObject({ open: 1, closed: 0 })
+    expect(await jobTabCounts(alpha.id, { kindId: "none-of-them" }, database)).toMatchObject({ open: 0, closed: 0 })
+  })
+
+  it("shows each job's views over the days picked, and sorts by them", async () => {
+    const { database, alpha, beta } = world
+    const slugOf = async (id: string) => (await jobRow(database, id)).slug
+    const [busy, quiet, never] = [await openJob(world), await openJob(world, { title: "Baker" }), await openJob(world, { title: "Host" })]
+    const day = (ago: number) => new Date(Date.now() - ago * DAY_MS).toISOString().slice(0, 10)
+    const viewed = (slug: string, ago: number, views: number, workspaceId = alpha.id) => ({ workspaceId, day: day(ago), dimension: "path", key: `/jobs/${slug}`, views })
+    await database
+      .insert(customShellTrafficDailyFacts)
+      .values([
+        viewed(await slugOf(busy), 20, 50),
+        viewed(await slugOf(busy), 1, 2),
+        viewed(await slugOf(quiet), 1, 9),
+        viewed(await slugOf(never), 1, 700, beta.id),
+      ])
+    const read = async (viewDays: "all" | 7) =>
+      (await listJobs(alpha.id, { tab: "open", sort: "views", viewDays, limit: 10, offset: 0 }, database)).jobs.map((job) => [job.id, job.views])
+    expect(await read("all")).toEqual([[busy, 52], [quiet, 9], [never, 0]])
+    expect(await read(7)).toEqual([[quiet, 9], [busy, 2], [never, 0]])
   })
 
   it("copies into a new draft, and warns about nothing that waits", async () => {
@@ -122,7 +156,7 @@ describe("a job from the dashboard", () => {
     const copy = await duplicateJob(alpha.id, id, { userId: world.admin.id }, database)
     expect(await findJob(alpha.id, copy.id, database)).toMatchObject({
       status: "draft",
-      title: "Copy of Line cook",
+      title: "Line cook (copy)",
       payFromCents: 2000,
       place: { name: "Corner Cafe" },
       applications: 0,
@@ -161,7 +195,6 @@ describe("two sites", () => {
     expect((await setJobsKind(alpha.id, [id], cook.id, database)).done).toEqual([id])
     expect((await setJobsKind(alpha.id, [id], cook.id, database)).same).toEqual([id])
     expect((await listJobKinds(alpha.id, database)).map((kind) => [kind.name, kind.jobCount])).toEqual([["Cook", 1]])
-    await duplicateJobKind(alpha.id, cook.id, database)
     await expect(deleteJobKind(beta.id, cook.id, database)).rejects.toThrow()
     await deleteJobKind(alpha.id, cook.id, database)
     expect((await findJob(alpha.id, id, database))!.kind).toBeNull()

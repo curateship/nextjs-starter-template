@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({ checkCodeAtCounter: vi.fn(), said: vi.fn() }))
 vi.mock("@/lib/api/promotions/claims", () => ({ ...api, markCodeUsedAtCounter: vi.fn(), getClaimErrorMessage: String }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: api.said, dismissErrorToast: vi.fn() }))
 
-import { CounterPanel } from "@/components/promotions/counter-panel"
+import { CounterForm } from "@/components/promotions/counter-panel"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { dealProblems, firstDealProblem } from "@/lib/promotions/deal-problems"
 import { blankListingHours } from "@/lib/directory/listing-details"
@@ -24,7 +24,7 @@ it("says what a code looks like under its box, and goes there", async () => {
     disconnect() {}
   }
   const root = createRoot(document.body.appendChild(document.createElement("div")))
-  await act(async () => root.render(<TooltipProvider><CounterPanel promotionId="p1" dealTitle="Free cookie" onClaims={vi.fn()} /></TooltipProvider>))
+  await act(async () => root.render(<TooltipProvider><CounterForm promotionId="p1" dealTitle="Free cookie" onClaims={vi.fn()} /></TooltipProvider>))
   const box = document.getElementById("counter-code") as HTMLInputElement
   const words = () => document.getElementById("counter-code-problem")?.textContent
   const type = (value: string) =>

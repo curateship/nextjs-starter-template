@@ -212,7 +212,7 @@ describe("a change beside the live property", () => {
     expect(realEstateDifferences(live, live, kinds)).toEqual([])
     expect(realEstateDifferences(live, { ...live, priceCents: 91_000_000, kindId: "k2", beds: 0 }, kinds)).toEqual([
       { label: "Price", was: "$899,000", now: "$910,000" },
-      { label: "Kind", was: "House", now: "Condo" },
+      { label: "Type", was: "House", now: "Condo" },
       { label: "Bedrooms", was: "None", now: "Studio" },
     ])
     // A building's units are compared unit by unit, as the words an admin reads.
@@ -258,6 +258,10 @@ describe("the day people are deleted", () => {
 
 describe("the dashboard's address", () => {
   it("is read safely, with anything unknown left out", () => {
+    // Messages sort by columns of their own, and a word of another list is no order.
+    expect(readRealEstateDashboardSearch({ section: "enquiries", sort: "person" }).sort).toBe("person")
+    expect(readRealEstateDashboardSearch({ section: "enquiries", sort: "price" }).sort).toBeUndefined()
+    expect(readRealEstateDashboardSearch({ sort: "person" }).sort).toBeUndefined()
     expect(readRealEstateDashboardSearch({ section: "kinds", tab: "ended", deal: "rent", sort: "price", direction: "desc" })).toEqual({
       section: "kinds",
       tab: "ended",

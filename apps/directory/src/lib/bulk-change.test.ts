@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  bulkChangeVerb,
-  countBulkChange,
-  describeBulkRefusals,
-  RECORD_IS_GONE,
-  statusOnly,
-  withoutFeatured,
-  withoutType,
-} from "@/lib/bulk-change"
+import { countBulkChange, describeBulkRefusals, RECORD_IS_GONE } from "@/lib/bulk-change"
+import { statusOnly, withoutFeatured, withoutType } from "@/lib/directory/bulk-record-change"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 
 /**
@@ -94,34 +87,6 @@ describe("the result line", () => {
         verb: "deleted",
       })
     ).toBe("0 workspaces deleted, 2 could not be deleted.")
-  })
-})
-
-describe("what happened, in words", () => {
-  it("names the category and which of the two actions ran", () => {
-    expect(
-      bulkChangeVerb(
-        { kind: "category", categoryId: "x", mode: "add" },
-        "Cafés"
-      )
-    ).toBe("added to Cafés")
-    expect(
-      bulkChangeVerb(
-        { kind: "category", categoryId: "x", mode: "replace" },
-        "Cafés"
-      )
-    ).toBe("filed under Cafés only")
-  })
-
-  it("names the type, or says there is none", () => {
-    expect(bulkChangeVerb({ kind: "type", typeId: "x" }, "Dentist")).toBe("set to Dentist")
-    expect(bulkChangeVerb({ kind: "type", typeId: null }, "")).toBe("set to no type")
-  })
-
-  it("avoids 'unfeatured', which nobody says", () => {
-    expect(bulkChangeVerb({ kind: "featured", featured: false }, "")).toBe(
-      "taken off the featured list"
-    )
   })
 })
 

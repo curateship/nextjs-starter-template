@@ -14,11 +14,11 @@ import { jobKinds, siteJobs } from "@/server/jobs/schema"
  * page, so a change to one clears that page.
  */
 
-const KIND_IS_GONE = "That kind no longer exists."
+const KIND_IS_GONE = "That type no longer exists."
 
 function cleanName(raw: string): string {
   const name = raw.trim().slice(0, JOB_KIND_NAME_MAX).trim()
-  if (!name) throw new Error("A kind needs a name.")
+  if (!name) throw new Error("A type needs a name.")
   return name
 }
 
@@ -27,7 +27,7 @@ function thisKind(workspaceId: string, id: string) {
 }
 
 function nameTaken(name: string) {
-  return `This site already has a kind called ${name}.`
+  return `This site already has a type called ${name}.`
 }
 
 async function nameIsTaken(workspaceId: string, name: string, exceptId: string | null, database: CustomShellDb) {
@@ -131,22 +131,6 @@ export async function updateJobKind(
   clearPublicDirectoryCache(workspaceId)
 }
 
-/** A copy last in the list: the same colour and the first free "… copy" name. No job has it yet. */
-export async function duplicateJobKind(
-  workspaceId: string,
-  id: string,
-  database: CustomShellDb = db
-): Promise<{ id: string }> {
-  const [source] = await database.select().from(jobKinds).where(thisKind(workspaceId, id)).limit(1)
-  if (!source) throw new Error(KIND_IS_GONE)
-  for (let number = 1; ; number += 1) {
-    const ending = number === 1 ? " copy" : ` copy ${number}`
-    const name = `${source.name.slice(0, JOB_KIND_NAME_MAX - ending.length)}${ending}`
-    if (await nameIsTaken(workspaceId, name, null, database)) continue
-    return createJobKind(workspaceId, { name, color: readListingTypeColor(source.color) }, database)
-  }
-}
-
 /** Deletes a kind. Its jobs stay and go back to None, which the foreign key does. */
 export async function deleteJobKind(workspaceId: string, id: string, database: CustomShellDb = db): Promise<void> {
   const [row] = await database
@@ -169,6 +153,6 @@ export async function requireJobKind(
     .from(jobKinds)
     .where(thisKind(workspaceId, kindId))
     .limit(1)
-  if (!row) throw new Error("That kind no longer exists. Pick another one.")
+  if (!row) throw new Error("That type no longer exists. Pick another one.")
   return row.id
 }

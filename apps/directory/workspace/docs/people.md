@@ -50,14 +50,14 @@ task". None of them is suggested again.
   one person only once.
 - **Areas they serve:** up to 30 of the site's neighbourhoods, for somebody who
   goes to the customer. A site with no neighbourhood category has no such box.
-- **The rest:** one line, a write-up, a photo with its focus dot, up to 12 more
+- **The rest:** a summary, a description, a photo with its focus dot, up to 12 more
   photos, phone, website, up to 10 social links, one main button (Book, Call or
   Website), and the site's own fields.
 - **A private email,** used only to invite them. No visitor ever sees it.
 
 ## A field for one role
 
-The Custom fields row has a "For" on each field: every role, or the ones ticked.
+Fields has a "For" on each field: every role, or the ones ticked.
 "Takes new patients" is for Dentist only.
 
 - **Losing a role hides its answers and keeps them.** Putting the role back

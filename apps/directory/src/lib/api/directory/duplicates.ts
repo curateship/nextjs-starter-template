@@ -37,6 +37,7 @@ const pageFn = createServerFn({ method: "GET" })
       search: z.string().max(200).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(100).optional(),
+      direction: z.enum(["asc", "desc"]).optional(),
     })
   )
   .handler(
@@ -57,7 +58,7 @@ const mergeFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => mergeListings(await workspaceIdForRequest(context.user.id), data, context.user.id))
 
 /** One page of pairs that look like the same place. */
-export function loadDuplicatesPage(options: { search?: string; page?: number; limit?: number }) {
+export function loadDuplicatesPage(options: { search?: string; page?: number; limit?: number; direction?: "asc" | "desc" }) {
   return pageFn({ data: options })
 }
 /** The two are different places, so the row stops showing them. */

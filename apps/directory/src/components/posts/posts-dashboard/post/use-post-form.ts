@@ -1,7 +1,7 @@
 import * as React from "react"
 
 import { useAddressPart } from "@/components/directory/listings-dashboard/address-part"
-import { useAutoSave } from "@/components/directory/listings-dashboard/section-parts"
+
 import type { PickedPerson } from "@/lib/api/directory-people/listing-people"
 import {
   getPostErrorMessage,
@@ -17,6 +17,7 @@ import { postDocumentListingIds } from "@/lib/posts/post-blocks"
 import { POST_CONTENT_KEYS, type PostContent } from "@/lib/posts/post-content"
 import type { FeaturedDates } from "@/lib/posts/post-featured"
 import { postGaps } from "@/lib/posts/post-upkeep"
+import { useFormAutoSave } from "@/lib/hooks/use-auto-save"
 
 /** Everything typed on a post but its address, which saves on its own when its box is left. */
 export type PostDraft = Omit<PostContent, "slug">
@@ -70,10 +71,10 @@ export function usePostForm(data: PostForEdit, onSaved: () => void) {
   /** What the server has. Only the changes since are sent. */
   const savedRef = React.useRef(draft)
 
-  const auto = useAutoSave({
+  const auto = useFormAutoSave({
     value: draft,
     ready,
-    message: getPostErrorMessage,
+    describeError: getPostErrorMessage,
     save: async (next) => {
       const change = changedParts(savedRef.current, next)
       if (!Object.keys(change).length) return

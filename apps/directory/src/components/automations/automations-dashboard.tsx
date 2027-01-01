@@ -2,8 +2,7 @@ import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { HandIcon, WorkflowIcon, type LucideIcon } from "lucide-react"
 
-import { RefreshAutomationCounts } from "@/components/automations/automation-blocks"
-import { AutomationPagePanel } from "@/components/automations/automation-page-panel"
+import { AUTOMATION_APP_BLOCKS, RefreshAutomationCounts } from "@/components/automations/automation-blocks"
 import { NewAutomationDropdown } from "@/components/automations/new-automation-dropdown"
 import { Button } from "@/components/ui/button"
 import { PlusIcon } from "lucide-react"
@@ -12,11 +11,16 @@ import { AutomationsTab, type OpenCanvas } from "@/components/automations/automa
 import { useCrmFrame } from "@/components/crm/crm-frame"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
+import type { DashboardsBlockRows } from "@/components/shared/three-panel/dashboards-block"
+import { DashboardPagePanel, type DashboardPageApi } from "@/components/shared/three-panel/page-panel"
 import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
 import {
   getAutomationPageErrorMessage,
   loadAutomationPage,
   loadAutomationSectionCounts,
+  lockAutomationPage,
+  saveAutomationPage,
+  setAutomationPageCoverPhoto,
   type AutomationSectionCounts,
 } from "@/lib/api/automations/automation-page"
 import type { AutomationRunsPage } from "@/lib/api/automations/automation-runs"
@@ -43,6 +47,13 @@ export type AutomationsLoaded =
 const SECTION_ICONS: Record<AutomationTab, LucideIcon> = {
   automations: WorkflowIcon,
   waiting: HandIcon,
+}
+
+const PAGE_API: DashboardPageApi = {
+  save: saveAutomationPage,
+  lock: lockAutomationPage,
+  setCover: setAutomationPageCoverPhoto,
+  message: getAutomationPageErrorMessage,
 }
 
 /** The name the left page's read is kept under between visits. */
@@ -84,7 +95,8 @@ export function AutomationsDashboard({
     onLoad: (read) => setCounts(read.counts),
   })
   const page = pageRead.data?.page ?? null
-  const setPage = (next: StoredPage) => pageRead.setData((current) => (current ? { ...current, page: next } : current))
+  const setPage = (change: Partial<StoredPage>) =>
+    pageRead.setData((current) => (current ? { ...current, page: { ...current.page, ...change } } : current))
   // Each fresh read of the section reads the counts again too, so a pill on
   // the left never disagrees with the list beside it. The first is skipped:
   // the page's own read brought them. An open canvas asks for them itself
@@ -111,25 +123,22 @@ export function AutomationsDashboard({
   // The sections the Dashboards block leaves out, and their order, kept with
   // the site's look and saved as the rest of Settings is, as Admin's are.
   const { config, onConfigChange } = useShellRuntime()
-  const hiddenSections = (config.styling.hiddenAutomationSections ?? []).filter(
-    (section): section is AutomationTab => (AUTOMATION_TABS as readonly string[]).includes(section)
-  )
-  const blocks = {
-    tab: loaded.tab,
-    onPickTab: (next: AutomationTab) => goTo(automationTabSearch(next)),
+  const dashboards: DashboardsBlockRows = {
+    current: loaded.tab,
+    rows: AUTOMATION_TABS.map((key) => ({ key, label: AUTOMATION_TAB_LABELS[key], count: counts?.[key] })),
+    onPick: (key) => goTo(automationTabSearch(key as AutomationTab)),
     // From an open canvas, its own section's row goes back to the table with
     // the same line picked.
-    onRepickTab: (next: AutomationTab) => {
+    onRepick: (next) => {
       if (next === "automations" && (search.full || search.template)) {
         goTo({ tab: "automations", open: search.open, q: search.q, sort: search.sort, direction: search.direction })
       }
     },
-    counts,
-    hiddenSections,
-    onHiddenSectionsChange: (hidden: AutomationTab[]) =>
+    hidden: config.styling.hiddenAutomationSections ?? [],
+    onHide: (hidden) =>
       onConfigChange({ ...config, styling: { ...config.styling, hiddenAutomationSections: hidden } }),
-    sectionOrder: config.styling.automationSectionOrder,
-    onSectionOrderChange: (order: string[]) =>
+    order: config.styling.automationSectionOrder,
+    onReorder: (order) =>
       onConfigChange({ ...config, styling: { ...config.styling, automationSectionOrder: order } }),
   }
 
@@ -188,16 +197,20 @@ export function AutomationsDashboard({
         showRightFor={place?.showRightFor}
         reopenInHeader
         left={{
-          label: "Page",
-          showLabel: "Show the page",
+          label: "Menu",
+          showLabel: "Show the menu",
           content: (
-            <AutomationPagePanel
+            <DashboardPagePanel
+              title="Automations"
+              dashboards={dashboards}
+              appBlocks={AUTOMATION_APP_BLOCKS}
+              api={PAGE_API}
               page={page}
               error={pageRead.error}
               onRetry={pageRead.retry}
-              blocks={blocks}
               onPageChange={setPage}
-              actions={
+              addLabel="New automation"
+              add={
                 <NewAutomationDropdown
                   align="start"
                   templates={loaded.tab === "automations" ? loaded.page.templates : undefined}

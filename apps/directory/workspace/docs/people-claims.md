@@ -75,7 +75,7 @@ People, ⋮ after the tabs, Invitations.
 - **The email has two links:** look after the page, or ask for it to come down.
 - **The same address is never invited twice for one page.** An invitation whose
   email failed can be tried again.
-- **Whoever opts out is never written to again,** here or in Outreach. The two
+- **Whoever opts out is never written to again,** here or in Invitations. The two
   share one list.
 - **It waits** until the People page is open to everyone and claims are on,
   because the links would open nothing.

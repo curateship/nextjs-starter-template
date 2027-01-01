@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { type InvitationSort, invitationSortInput } from "@/lib/directory/invitation-sort"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import {
   INVITATIONS_AT_ONCE,
@@ -24,13 +25,14 @@ const loadFn = createServerFn({ method: "GET" })
       search: z.string().max(200).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
+      ...invitationSortInput,
     })
   )
   .handler(async ({ data, context }): Promise<InvitationsPage> =>
     listInvitations(await workspaceIdForRequest(context.user.id), data)
   )
 
-export function loadInvitations(input: { search?: string; page?: number; limit?: number }) {
+export function loadInvitations(input: { search?: string; page?: number; limit?: number } & InvitationSort) {
   return loadFn({ data: input })
 }
 

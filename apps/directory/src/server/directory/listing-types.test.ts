@@ -1,17 +1,17 @@
 import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { LISTING_TYPE_NAME_MAX } from "@/lib/directory/listing-types"
 import { mergeListings } from "@/server/directory/duplicates"
 import {
   createListingType,
   deleteListingType,
-  duplicateListingType,
   listListingTypes,
   updateListingType,
 } from "@/server/directory/listing-types"
 import { createListing, duplicateListing, findListing, setListingsType, updateListing } from "@/server/directory/listings"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
+import { directoryListingTypes } from "@/server/directory/schema"
+import { saveSiteOrder } from "@/server/directory/site-order"
 import { createTestDatabase, insertUser, insertWorkspace, type TestDatabase } from "@/server/test-support"
 
 /**
@@ -72,14 +72,14 @@ describe("a site's list of types", () => {
     expect(String(refused?.reason)).toContain("already has a type called")
   })
 
-  it("copies a type under a free name that still fits", async () => {
-    const long = "x".repeat(LISTING_TYPE_NAME_MAX)
-    const source = await createListingType(site, { name: long, color: "pink" }, database)
-    await duplicateListingType(site, source.id, database)
-    await duplicateListingType(site, source.id, database)
-    const names = (await listListingTypes(site, database)).map((type) => type.name)
-    expect(names.slice(1).map((name) => name.slice(-7))).toEqual(["xx copy", " copy 2"])
-    expect(names.every((name) => name.length <= LISTING_TYPE_NAME_MAX)).toBe(true)
+  it("keeps the order it was dragged into, and passes over another site's type", async () => {
+    const bar = await createListingType(site, { name: "Bar", color: "red" }, database)
+    const cafe = await createListingType(site, { name: "Cafe", color: "teal" }, database)
+    const theirs = await createListingType(other, { name: "Dentist", color: "blue" }, database)
+    const theirSecond = await createListingType(other, { name: "Gym", color: "blue" }, database)
+    await saveSiteOrder(directoryListingTypes, site, [cafe.id, theirSecond.id, bar.id, theirs.id], database)
+    expect((await listListingTypes(site, database)).map((type) => type.name)).toEqual(["Cafe", "Bar"])
+    expect((await listListingTypes(other, database)).map((type) => type.name)).toEqual(["Dentist", "Gym"])
   })
 
   it("puts a deleted type's listings back to none and leaves another site's type alone", async () => {
@@ -89,7 +89,6 @@ describe("a site's list of types", () => {
 
     await expect(deleteListingType(other, type.id, database)).rejects.toThrow("no longer exists")
     await expect(updateListingType(other, type.id, { color: "blue" }, database)).rejects.toThrow("no longer exists")
-    await expect(duplicateListingType(other, type.id, database)).rejects.toThrow("no longer exists")
     await deleteListingType(site, type.id, database)
     expect(await typeOf(listing.id)).toBeNull()
   })

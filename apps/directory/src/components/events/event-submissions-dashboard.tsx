@@ -2,7 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router"
 import { CalendarCheckIcon, CalendarPlusIcon, SettingsIcon } from "lucide-react"
 
 import { EventSubmissionDialog } from "@/components/events/event-submission-dialog"
-import { NoMatches } from "@/components/directory/listings-dashboard/section-parts"
+import { NoMatches } from "@/components/shared/three-panel/list-parts"
 import { DashboardTable } from "@/components/shared/dashboard-table"
 import { DashboardToolbarSearch } from "@/components/shared/dashboard-toolbar"
 import { Badge } from "@/components/ui/badge"

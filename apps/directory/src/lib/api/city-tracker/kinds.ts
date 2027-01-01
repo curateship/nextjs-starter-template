@@ -14,11 +14,11 @@ import {
   createTrackerKind,
   deleteTrackerKinds,
   listTrackerKinds,
-  trackerKindDeleteImpact,
-  reorderTrackerKinds,
   updateTrackerKind,
   type TrackerKindPatch,
 } from "@/server/city-tracker/kinds"
+import { cityTrackerKinds } from "@/server/city-tracker/schema"
+import { saveSiteOrder } from "@/server/directory/site-order"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
@@ -39,10 +39,19 @@ export function loadTrackerKinds() {
 
 const createFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ name, pluralName: name.optional(), icon: z.enum(TRACKER_ICONS), color: z.enum(LISTING_TYPE_COLORS) }))
+  .inputValidator(
+    z.object({
+      name,
+      pluralName: name.optional(),
+      icon: z.enum(TRACKER_ICONS),
+      color: z.enum(LISTING_TYPE_COLORS),
+      intro: z.string().max(TRACKER_KIND_INTRO_MAX).optional(),
+      cardStyle: z.enum(TRACKER_CARD_STYLES).optional(),
+    })
+  )
   .handler(async ({ data, context }) => createTrackerKind(await workspaceIdForRequest(context.user.id), data))
 
-export function saveNewTrackerKind(input: { name: string; pluralName?: string; icon: TrackerKind["icon"]; color: TrackerKind["color"] }) {
+export function saveNewTrackerKind(input: Pick<TrackerKind, "name" | "icon" | "color"> & Partial<Pick<TrackerKind, "pluralName" | "intro" | "cardStyle">>) {
   return createFn({ data: input })
 }
 
@@ -75,20 +84,10 @@ export function saveTrackerKind(id: string, patch: TrackerKindPatch) {
 const orderFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(z.object({ ids: bulkIdsInput }))
-  .handler(async ({ data, context }) => reorderTrackerKinds(await workspaceIdForRequest(context.user.id), data.ids))
+  .handler(async ({ data, context }) => saveSiteOrder(cityTrackerKinds, await workspaceIdForRequest(context.user.id), data.ids))
 
 export function saveTrackerKindOrder(ids: string[]) {
   return orderFn({ data: { ids } })
-}
-
-const impactFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(z.object({ ids: bulkIdsInput }))
-  .handler(async ({ data, context }) => trackerKindDeleteImpact(await workspaceIdForRequest(context.user.id), data.ids))
-
-/** How many places lose their kind when these go, read before anything is deleted. */
-export function loadTrackerKindDeleteImpact(ids: string[]) {
-  return impactFn({ data: { ids } })
 }
 
 const deleteFn = createServerFn({ method: "POST" })

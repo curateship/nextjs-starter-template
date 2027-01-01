@@ -1,10 +1,12 @@
 import { eq, max } from "drizzle-orm"
 
 import { parseStoredBlocks, type BroadcastBlock } from "@/lib/broadcasts/blocks"
+import { copyName } from "@/lib/directory/copy-name"
 import { emptiedContent, isNewsletterBlock, isPlaceBlock, NEWSLETTER_AREA, newsletterBlocksOf, readPlacesContent, type PlaceBlock } from "@/lib/newsletters/block-types"
 import { liveNarrowing, lostText, type NarrowOptions } from "@/lib/newsletters/narrow-options"
 import { issueDates } from "@/lib/newsletters/windows"
 import type { AppEmailBlockContent } from "@/lib/broadcasts/blocks"
+import { NEWSLETTER_TEMPLATE_NAME_MAX } from "@/lib/newsletters/settings"
 import { db, type CustomShellDb } from "@/server/db"
 import { sendTestCopy } from "@/server/email/broadcast-send"
 import { createWorkspaceTemplate, getWorkspaceTemplate, listWorkspaceTemplates, setDefaultWorkspaceTemplate } from "@/server/email/broadcasts"
@@ -52,17 +54,15 @@ export async function newsletterTemplate(workspaceId: string, templateId: string
 export const emptied = (blocks: BroadcastBlock[]): BroadcastBlock[] =>
   blocks.map((block) => (block.kind === "app" && isNewsletterBlock(block.appKind) ? { ...block, content: emptiedContent(block.appKind, block.content) } : block))
 
-/** A new template. A site with no main one gets this as its main. `numbered` is a copy: "Friday copy 2" when "Friday copy" is taken. */
+/** A new template. A site with no main one gets this as its main. A `copy` is named after the one it is of, which `name` is. */
 export async function createNewsletterTemplate(
   workspaceId: string,
-  input: { name: string; blocks: BroadcastBlock[]; numbered?: boolean },
+  input: { name: string; blocks: BroadcastBlock[]; copy?: boolean },
   database: CustomShellDb = db
 ) {
   return database.transaction(async (tx) => {
     const others = await listWorkspaceTemplates(workspaceId, tx, NEWSLETTER_AREA)
-    const taken = new Set(others.map((template) => template.name.toLowerCase()))
-    let name = input.name
-    for (let count = 2; input.numbered && taken.has(name.toLowerCase()); count += 1) name = `${input.name} ${count}`
+    const name = input.copy ? copyName(input.name, NEWSLETTER_TEMPLATE_NAME_MAX, others.map((template) => template.name)) : input.name
     const { id } = await createWorkspaceTemplate(workspaceId, { name, blocks: emptied(input.blocks), appArea: NEWSLETTER_AREA }, tx)
     if (!others.some((template) => template.isDefault)) await setDefaultWorkspaceTemplate(workspaceId, id, true, tx)
     return { id }

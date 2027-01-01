@@ -33,13 +33,12 @@ All on 26 Dec 2026, for task events/38.
 
 - **Where:** Admin → Events → Festivals. New festival asks for a title. The new
   one is a draft and opens on the right.
-- **The lines on the right:** Title, Dates, Summary, Write-up, Cover image and
-  Featured. Dates cannot be changed there. The address part and the status are
-  in the ⋮. Everything saves itself 700ms after the last change.
-- **The write-up is plain text** in a window. An empty line starts a new
-  paragraph.
+- **The lines on the right:** Name, Status, Dates, Featured, Summary, Description,
+  Cover photo, Page address and Changes. Dates cannot be changed there. The Events
+  card is under them.
+- **The description is plain text.** An empty line starts a new paragraph.
 - **Limits:** a 200 letter title, a 300 letter summary, a 10,000 letter
-  write-up and 200 events.
+  description and 200 events.
 - **Publish needs an event a visitor can see.** With none, Publish says "Add an
   event that is published and public first." and the festival stays a draft.
   The server refuses the same step. A festival already public stays up when
@@ -48,7 +47,7 @@ All on 26 Dec 2026, for task events/38.
 - **Duplicate** copies the words and the cover for next year. The copy is a
   draft with no events and is not featured.
 - **Delete** removes the festival and its page. Its events stay and go back to
-  being listed on their own. The window says so with the number.
+  being listed on their own. The question says so with the number.
 
 ## Putting events in
 

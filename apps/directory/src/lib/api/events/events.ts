@@ -2,10 +2,10 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { EVENT_PEOPLE_MAX } from "@/lib/directory-people/person-fields"
+import { type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
 import {
   EVENT_SORT_COLUMNS,
   type EventSortColumn,
-  type EventViewRange,
 } from "@/lib/events/event-sort"
 import type { RepeatRule } from "@/lib/events/event-repeat"
 import {
@@ -24,7 +24,8 @@ import {
   featuredChangeInput,
   statusChangeInput,
 } from "@/lib/api/bulk-change-input"
-import { withoutType, type BulkChange, type BulkRecordChange } from "@/lib/bulk-change"
+import { type BulkChange } from "@/lib/bulk-change"
+import { withoutType, type BulkRecordChange } from "@/lib/directory/bulk-record-change"
 import { eventPeopleForEdit } from "@/server/directory-people/event-people"
 import type { PickedPerson } from "@/server/directory-people/listing-people"
 import { adminGet, adminPost } from "@/server/guards"
@@ -112,7 +113,7 @@ const loadEventsPageFn = createServerFn({ method: "GET" })
       search: z.string().max(120).optional(),
       sort: z.enum(EVENT_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
-      days: z.union([z.literal("all"), z.literal(30)]).optional(),
+      days: viewRangeInput,
       tab: z.enum(["upcoming", "past", "draft"]).optional(),
       categoryId: idInput.optional(),
       page: z.number().int().min(1).max(10_000).optional(),
@@ -140,7 +141,7 @@ export function loadEventsPage(input: {
   search?: string
   sort?: EventSortColumn
   direction?: "asc" | "desc"
-  days?: EventViewRange
+  days?: ListingViewRange
   tab?: EventListTab
   categoryId?: string
   page?: number

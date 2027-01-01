@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { bulkIdsInput } from "@/lib/api/bulk-change-input"
+import { type VisitorSort, visitorSortInput } from "@/lib/directory/visitor-sort"
 import { ENQUIRY_STAGES, type EnquiryStage, type RealEstateEnquiry } from "@/lib/real-estate/enquiry-fields"
 import {
   realEstateTimesShape,
@@ -41,8 +42,9 @@ const paging = {
   q: z.string().max(200).optional(),
   page: z.number().int().min(1).max(10_000).optional(),
   limit: z.number().int().min(1).max(200).optional(),
+  ...visitorSortInput,
 }
-type Paging = { propertyId?: string; q?: string; page?: number; limit?: number }
+type Paging = { propertyId?: string; q?: string; page?: number; limit?: number } & VisitorSort
 
 /** One page of a row, and the property the list is narrowed to, by name, for its Filter. */
 type PageOf<Row> = Row & { total: number; page: number; pageSize: number; property: { id: string; title: string } | null }
@@ -68,6 +70,8 @@ const loadEnquiriesFn = createServerFn({ method: "GET" })
         search: data.q,
         limit: pageSize,
         offset: (page - 1) * pageSize,
+        sort: data.sort,
+        direction: data.direction,
       }),
       narrowedTo(site, data.propertyId),
     ])
@@ -115,6 +119,8 @@ const loadViewingsFn = createServerFn({ method: "GET" })
         search: data.q,
         limit: pageSize,
         offset: (page - 1) * pageSize,
+        sort: data.sort,
+        direction: data.direction,
       }),
       narrowedTo(site, data.propertyId),
     ])
@@ -142,6 +148,8 @@ const loadApplicationsFn = createServerFn({ method: "GET" })
         search: data.q,
         limit: pageSize,
         offset: (page - 1) * pageSize,
+        sort: data.sort,
+        direction: data.direction,
       }),
       narrowedTo(site, data.propertyId),
     ])

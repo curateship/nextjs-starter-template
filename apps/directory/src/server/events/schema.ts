@@ -469,6 +469,6 @@ export const directoryEventPages = pgTable("directory_event_pages", {
   /** Overview's widget layout as the shell's grid stores it, or null for the starting one. */
   widgets: jsonb("widgets"),
   /** The Dashboards block's rows left out and their dragged order. */
-  sections: jsonb("sections").$type<{ hidden?: unknown; order?: unknown }>().notNull(),
+  sections: jsonb("sections").$type<{ hidden?: unknown; order?: unknown; tabs?: unknown }>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 })

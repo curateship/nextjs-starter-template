@@ -1,27 +1,26 @@
 import * as React from "react"
-import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import {
+  ArmchairIcon,
+  CheckIcon,
+  ClockIcon,
+  Loader2Icon,
+  MessageCircleQuestionIcon,
+  PlusIcon,
+  TicketCheckIcon,
+  Trash2Icon,
+} from "lucide-react"
 
+import { BoxProblem } from "@/components/shared/box-problem"
 import { CharacterCount } from "@/components/shared/character-count"
+import { FormDropdown, QuestionDropdown } from "@/components/shared/clicked-dropdown"
+import { PropertyMenuRow, PropertyRows } from "@/components/shared/property-rows"
+import { PropertyTextRow } from "@/components/shared/property-text-row"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import type { EventSignUp, EventWaitingPerson } from "@/lib/api/events/events"
-import {
-  addEventSignUp,
-  getSignUpErrorMessage,
-  removeEventSignUp,
-  type EventLists,
-} from "@/lib/api/events/sign-ups"
+import { addEventSignUp, type EventLists, getSignUpErrorMessage, removeEventSignUp } from "@/lib/api/events/sign-ups"
 import {
   placeInQueue,
   SIGN_UP_ANSWER_MAX,
@@ -32,9 +31,8 @@ import {
   signUpProblems,
 } from "@/lib/events/sign-up-fields"
 import { formatDate, formatDateTime } from "@/lib/format/format-time"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
-import { BoxProblem } from "@/components/shared/box-problem"
 import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * "3 of 20 seats taken", "3 of 20 seats taken, 1 held" while a seat is being
@@ -73,14 +71,12 @@ function PersonRow({
   email,
   detail,
   answer,
-  disabled,
   onRemove,
 }: {
   name: string
   email: string
   detail: string
   answer?: string
-  disabled: boolean
   onRemove: () => void
 }) {
   return (
@@ -100,7 +96,6 @@ function PersonRow({
         variant="ghost"
         size="icon-sm"
         aria-label={`Remove ${name}`}
-        disabled={disabled}
         onClick={onRemove}
       >
         <Trash2Icon className="size-4" />
@@ -110,14 +105,13 @@ function PersonRow({
 }
 
 /**
- * The Sign-ups tab of an event's ⋮: the switch, the seats, when
- * sign-ups close, the event's own question, who is coming, and who is
- * waiting.
+ * An event's Sign-ups card: whether it takes them, the seats, when they
+ * close, the event's own question, who is coming, and who is waiting.
  *
- * The switch, seats, closing time and question save with the event.
- * Removing somebody, and adding somebody by hand, happen at once. Offering a
- * freed seat to the front of the queue is the background pass's job, so it
- * happens within fifteen seconds rather than on this click.
+ * The lines save with the event. Removing somebody, and adding somebody by
+ * hand, happen at once. Offering a freed seat to the front of the queue is the
+ * background pass's job, so it happens within fifteen seconds rather than on
+ * this click.
  */
 export function EventSignUpsFields({
   eventId,
@@ -130,8 +124,8 @@ export function EventSignUpsFields({
   savedQuestion,
   signUps,
   waitingList,
-  disabled,
   seatsInvalid,
+  seatsRow,
   onTakesSignUpsChange,
   onSeatsChange,
   onCloseHoursChange,
@@ -139,8 +133,7 @@ export function EventSignUpsFields({
   onQuestionRequiredChange,
   onListsChange,
 }: {
-  /** Null while the event is being created, and then nobody can be on it. */
-  eventId: string | null
+  eventId: string
   takesSignUps: boolean
   /** As typed. Empty means no limit. */
   seats: string
@@ -156,8 +149,9 @@ export function EventSignUpsFields({
   signUps: EventSignUp[]
   /** Who is waiting for a seat, front of the queue first. */
   waitingList: EventWaitingPerson[]
-  disabled: boolean
   seatsInvalid: boolean
+  /** Opens the Seats line from the words that say why nothing saves. */
+  seatsRow?: { open: boolean; onOpenChange: (open: boolean) => void }
   onTakesSignUpsChange: (on: boolean) => void
   onSeatsChange: (typed: string) => void
   onCloseHoursChange: (hours: number | null) => void
@@ -165,25 +159,20 @@ export function EventSignUpsFields({
   onQuestionRequiredChange: (required: boolean) => void
   onListsChange: (lists: EventLists) => void
 }) {
-  /** The person the question is about. Kept while it closes, so its words stay. */
-  const [removing, setRemoving] = React.useState<{
-    person: EventSignUp
-    waiting: boolean
-  } | null>(null)
-  const [asking, setAsking] = React.useState(false)
+  const [removing, setRemoving] = React.useState<{ person: EventSignUp; waiting: boolean } | null>(null)
   const [busy, setBusy] = React.useState(false)
   /** Seats under offer. Nobody else can have one while the offer is open. */
   const heldSeats = waitingList.filter((person) => person.offerExpiresAt).length
 
   async function remove() {
-    if (!removing || !eventId) return
+    if (!removing) return
     dismissErrorToast()
     setBusy(true)
     try {
       onListsChange(
         await removeEventSignUp({ eventId, signUpId: removing.person.id })
       )
-      setAsking(false)
+      setRemoving(null)
     } catch (error) {
       showErrorToast(getSignUpErrorMessage(error))
     } finally {
@@ -191,121 +180,73 @@ export function EventSignUpsFields({
     }
   }
 
+  const yesOrNo = [
+    { value: "yes", label: "Yes" },
+    { value: "no", label: "No" },
+  ]
   return (
-      <div className="grid gap-4">
-      <p className="text-sm text-muted-foreground">
-        Visitors sign up on the event's page with a name and an email. A full
-        event takes names for a waiting list, and a freed seat is offered by
-        email.
-      </p>
-      <div className="flex items-center gap-2">
-        <Switch
-          id="event-takes-sign-ups"
-          checked={takesSignUps}
-          disabled={disabled}
-          onCheckedChange={onTakesSignUpsChange}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <PropertyRows>
+        <PropertyMenuRow
+          icon={<TicketCheckIcon />}
+          label="Take sign-ups"
+          value={takesSignUps ? "Yes" : "No"}
+          tip="No hides the sign-up box. Anybody already on the list stays on it."
+          options={yesOrNo}
+          selected={takesSignUps ? "yes" : "no"}
+          onPick={(next) => onTakesSignUpsChange(next === "yes")}
         />
-        <FieldLabel
-          htmlFor="event-takes-sign-ups"
-          hint="Switching this off hides the sign-up box. Anybody already on the list stays on it."
-        >
-          Take sign-ups
-        </FieldLabel>
-      </div>
+        {takesSignUps ? (
+          <>
+            <PropertyTextRow
+              {...seatsRow}
+              icon={<ArmchairIcon />}
+              label="Seats"
+              value={seats}
+              shown={seatsInvalid ? "Not a number" : seats.trim() || "No limit"}
+              tone={seatsInvalid ? "wrong" : seats.trim() ? "plain" : "empty"}
+              tip="Leave empty for no limit. Lowering it below the number signed up takes nobody off the list; the page says Full until seats free up. Raising it offers the new seats to the waiting list."
+              placeholder="No limit"
+              inputMode="numeric"
+              onType={onSeatsChange}
+            />
+            <PropertyMenuRow
+              icon={<ClockIcon />}
+              label="Closes"
+              value={SIGN_UPS_CLOSE_CHOICES.find((choice) => choice.hours === closeHours)?.label ?? `${closeHours} hours before`}
+              tip="By the site's own clock. After that the sign-up box says sign-ups have closed, and the waiting list stops offering seats."
+              options={SIGN_UPS_CLOSE_CHOICES.map((choice) => ({ value: String(choice.hours), label: choice.label }))}
+              selected={String(closeHours)}
+              onPick={(next) => onCloseHoursChange(next === "null" ? null : Number(next))}
+            />
+            <PropertyTextRow
+              icon={<MessageCircleQuestionIcon />}
+              label="Question"
+              value={question}
+              tip="Shown under Email on the sign-up box. Leave empty to ask nothing more than a name and an email."
+              placeholder="Any allergies?"
+              maxLength={SIGN_UP_QUESTION_MAX}
+              counted
+              onType={onQuestionChange}
+            />
+            {question.trim() ? (
+              <PropertyMenuRow
+                icon={<CheckIcon />}
+                label="Answer"
+                value={questionRequired ? "Required" : "Can be left empty"}
+                options={[
+                  { value: "yes", label: "Required" },
+                  { value: "no", label: "Can be left empty" },
+                ]}
+                selected={questionRequired ? "yes" : "no"}
+                onPick={(next) => onQuestionRequiredChange(next === "yes")}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </PropertyRows>
 
-      {takesSignUps ? (
-        <div className="grid gap-2">
-          <FieldLabel
-            htmlFor="event-seats"
-            hint="Leave empty for no limit. Lowering it below the number signed up takes nobody off the list; the page says Full until seats free up. Raising it offers the new seats to the waiting list."
-          >
-            Seats
-          </FieldLabel>
-          <Input
-            id="event-seats"
-            inputMode="numeric"
-            placeholder="No limit"
-            className="w-full"
-            value={seats}
-            disabled={disabled}
-            aria-invalid={seatsInvalid}
-            onChange={(event) => onSeatsChange(event.target.value)}
-          />
-        </div>
-      ) : null}
-
-      {takesSignUps ? (
-        <div className="grid gap-2">
-          <FieldLabel
-            htmlFor="event-sign-ups-close"
-            hint="By the site's own clock. After that the sign-up box says sign-ups have closed, and the waiting list stops offering seats."
-          >
-            Close sign-ups
-          </FieldLabel>
-          <Select
-            value={closeHours === null ? "start" : String(closeHours)}
-            disabled={disabled}
-            onValueChange={(value) =>
-              onCloseHoursChange(value === "start" ? null : Number(value))
-            }
-          >
-            <SelectTrigger id="event-sign-ups-close" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SIGN_UPS_CLOSE_CHOICES.map((choice) => (
-                <SelectItem
-                  key={choice.label}
-                  value={choice.hours === null ? "start" : String(choice.hours)}
-                >
-                  {choice.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      ) : null}
-
-      {takesSignUps ? (
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <FieldLabel
-              htmlFor="event-sign-up-question"
-              hint="Shown under Email on the sign-up box, like Any allergies? Leave empty to ask nothing more than a name and an email."
-            >
-              Question
-            </FieldLabel>
-            <CharacterCount value={question} max={SIGN_UP_QUESTION_MAX} />
-          </div>
-          <Input
-            id="event-sign-up-question"
-            value={question}
-            maxLength={SIGN_UP_QUESTION_MAX}
-            placeholder="Any allergies?"
-            disabled={disabled}
-            onChange={(event) => onQuestionChange(event.target.value)}
-          />
-        </div>
-      ) : null}
-
-      {takesSignUps && question.trim() ? (
-        <div className="flex items-center gap-2">
-          <Switch
-            id="event-sign-up-question-required"
-            checked={questionRequired}
-            disabled={disabled}
-            onCheckedChange={onQuestionRequiredChange}
-          />
-          <FieldLabel
-            htmlFor="event-sign-up-question-required"
-            hint="On, nobody can sign up without answering. Off, the answer can be left empty."
-          >
-            Answer required
-          </FieldLabel>
-        </div>
-      ) : null}
-
-      {eventId && (takesSignUps || signUps.length) ? (
+      {takesSignUps || signUps.length ? (
         <div className="grid gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-sm font-medium">Who's coming</h3>
@@ -322,11 +263,7 @@ export function EventSignUpsFields({
                   email={person.email}
                   detail={formatDate(person.createdAt)}
                   answer={savedQuestion ? person.answer : ""}
-                  disabled={disabled}
-                  onRemove={() => {
-                    setRemoving({ person, waiting: false })
-                    setAsking(true)
-                  }}
+                  onRemove={() => setRemoving({ person, waiting: false })}
                 />
               ))}
             </PeopleList>
@@ -338,13 +275,12 @@ export function EventSignUpsFields({
           <AddPersonForm
             eventId={eventId}
             question={savedQuestion}
-            disabled={disabled}
             onListsChange={onListsChange}
           />
         </div>
       ) : null}
 
-      {eventId && waitingList.length ? (
+      {waitingList.length ? (
         <div className="grid gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-sm font-medium">Waiting list</h3>
@@ -362,11 +298,7 @@ export function EventSignUpsFields({
                 email={person.email}
                 detail={waitingLine(person, index + 1)}
                 answer={savedQuestion ? person.answer : ""}
-                disabled={disabled}
-                onRemove={() => {
-                  setRemoving({ person, waiting: true })
-                  setAsking(true)
-                }}
+                onRemove={() => setRemoving({ person, waiting: true })}
               />
             ))}
           </PeopleList>
@@ -378,9 +310,11 @@ export function EventSignUpsFields({
         </div>
       ) : null}
 
-      <ConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
+      <QuestionDropdown
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
         title={
           removing?.waiting
             ? "Take them off the waiting list?"
@@ -395,7 +329,7 @@ export function EventSignUpsFields({
         loading={busy}
         onConfirm={() => void remove()}
       />
-      </div>
+    </div>
   )
 }
 
@@ -408,13 +342,11 @@ export function EventSignUpsFields({
 function AddPersonForm({
   eventId,
   question,
-  disabled,
   onListsChange,
 }: {
   eventId: string
   /** The saved question, so the answer box shows only when there is one. */
   question: string
-  disabled: boolean
   onListsChange: (lists: EventLists) => void
 }) {
   const [open, setOpen] = React.useState(false)
@@ -461,25 +393,40 @@ function AddPersonForm({
     }
   }
 
-  if (!open) {
-    return (
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => setOpen(true)}
-        >
-          <PlusIcon className="size-4" />
-          Add a person
-        </Button>
-      </div>
-    )
+  const close = () => {
+    setOpen(false)
+    setFull(false)
+    needed.startAgain()
   }
 
   return (
-    <div className="grid gap-4 rounded-md border p-3">
-      <div className="grid gap-4">
+    <div>
+      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+        <PlusIcon className="size-4" />
+        Add a person
+      </Button>
+      <FormDropdown
+        open={open}
+        title="Add a person"
+        dirty={Boolean(name.trim() || email.trim() || answer.trim())}
+        busy={busy}
+        onSubmit={() => void add()}
+        onClose={close}
+        submitLabel="Add to the list"
+        footer={
+          full ? (
+            <>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void add("waiting")}>
+                Put on the waiting list
+              </Button>
+              <Button type="button" size="sm" disabled={busy} onClick={() => void add("over")}>
+                {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+                Add anyway
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
         <div className="grid gap-2">
           <FieldLabel htmlFor="event-add-person-name">Name</FieldLabel>
           <Input
@@ -511,62 +458,27 @@ function AddPersonForm({
           />
           <BoxProblem id="event-add-person-email" words={needed.words("event-add-person-email")} />
         </div>
-      </div>
-      {question ? (
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <FieldLabel htmlFor="event-add-person-answer">{question}</FieldLabel>
-            <CharacterCount value={answer} max={SIGN_UP_ANSWER_MAX} />
-          </div>
-          <Input
-            id="event-add-person-answer"
-            value={answer}
-            maxLength={SIGN_UP_ANSWER_MAX}
-            disabled={busy}
-            onChange={(event) => setAnswer(event.target.value)}
-          />
-        </div>
-      ) : null}
-      {full ? (
-        <div className="grid gap-2" role="status">
-          <p className="text-sm text-muted-foreground">
-            Every seat is taken. Add them anyway, over the limit, or put them
-            at the back of the waiting list.
-          </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
+        {question ? (
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor="event-add-person-answer">{question}</FieldLabel>
+              <CharacterCount value={answer} max={SIGN_UP_ANSWER_MAX} />
+            </div>
+            <Input
+              id="event-add-person-answer"
+              value={answer}
+              maxLength={SIGN_UP_ANSWER_MAX}
               disabled={busy}
-              onClick={() => void add("waiting")}
-            >
-              Put on the waiting list
-            </Button>
-            <Button type="button" disabled={busy} onClick={() => void add("over")}>
-              {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Add anyway
-            </Button>
+              onChange={(event) => setAnswer(event.target.value)}
+            />
           </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              setOpen(false)
-              needed.startAgain()
-            }}
-          >
-            Cancel
-          </Button>
-          <Button type="button" disabled={busy} onClick={() => void add()}>
-            {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            Add to the list
-          </Button>
-        </div>
-      )}
+        ) : null}
+        {full ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Every seat is taken. Add them anyway, over the limit, or put them at the back of the waiting list.
+          </p>
+        ) : null}
+      </FormDropdown>
     </div>
   )
 }

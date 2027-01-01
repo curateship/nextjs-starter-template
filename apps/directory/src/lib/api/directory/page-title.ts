@@ -17,3 +17,8 @@ export async function titleHere(page: string, matches: readonly { routeId: strin
   const { appName } = root ?? (await loadBranding())
   return { title: directoryTitle(page, resolveAppName(appName)) }
 }
+
+/** The browser tab of a dashboard: "Submissions · Listings · CMS", or "Listings · CMS" on its main list. */
+export function dashboardTitle(dashboard: string, list: string, matches: Parameters<typeof titleHere>[1]) {
+  return titleHere(list === dashboard ? dashboard : `${list} · ${dashboard}`, matches)
+}

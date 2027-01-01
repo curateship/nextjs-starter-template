@@ -1,20 +1,17 @@
 import * as React from "react"
-import { EyeIcon, EyeOffIcon, LayoutDashboardIcon, PackageIcon, PlusIcon, type LucideIcon } from "lucide-react"
+import { PackageIcon, PlusIcon, type LucideIcon } from "lucide-react"
 
 import { AdditionBoundary } from "@/components/shared/widgets/addition-boundary"
 import { PlanView } from "@/components/admin/plan-view"
 import { MenuViewRow } from "@/components/shared/notes/menu-views"
 import { blockView, useBlockMenu } from "@/components/shared/notes/block-card"
-import { DashboardsRows } from "@/components/shared/notes/dashboards-rows"
 import { SideRows } from "@/components/shared/notes/side-rows"
-import { blockNode, keepOnPage, type AppBlock } from "@/components/shared/notes/note-block-nodes"
+import { blockNode, type AppBlock } from "@/components/shared/notes/note-block-nodes"
+import { dashboardsBlock } from "@/components/shared/three-panel/dashboards-block"
 import { ErrorRow } from "@/components/ui/error-row"
 import { appBlockNodeName, type AdminAdditionProps } from "@/lib/admin-dashboard/admin-additions"
 import { ADMIN_SECTIONS_NODE, SHELL_ADMIN_BLOCK_KEYS } from "@/lib/admin-dashboard/admin-page"
-import { ADMIN_TAB_LABELS, ADMIN_TABS, type AdminTab } from "@/lib/admin-dashboard/admin-search"
-import { orderSections } from "@/lib/layout/styling-values"
 import type { AnalyticsRange } from "@/lib/analytics/range"
-import type { AdminSectionCounts } from "@/lib/api/admin-dashboard"
 import type { AdminPlan } from "@/lib/api/billing/admin-plans"
 import { appAdminBlocks } from "@/lib/app-options"
 import { formatPlanPrice } from "@/lib/format/money"
@@ -26,31 +23,12 @@ import { cn } from "@/lib/utils"
  * values of their own: the dashboard hands down what it read through
  * `AdminBlocksProvider`.
  *
- * - **Dashboards**, fixed on the left page: a row per section, the one
- *   showing picked (Tyler, 8 Nov 2026: "we're moving the 3 tabs ... to the
- *   left side as a block and we add media library to it too").
+ * - **Dashboards**, fixed on the left page (`shared/three-panel/dashboards-block.tsx`).
  * - **Plans**, offered on both (Plans "as well as a block for it").
  * - **The app's own**, from `admin.blocks` in its `src/app/options.ts`.
  */
 
 export type AdminBlocks = {
-  /** The section the middle shows, and picking another. */
-  tab: AdminTab
-  onPickTab: (tab: AdminTab) => void
-  /** A press on the section already showing, which takes it back to its list. */
-  onRepickTab?: (tab: AdminTab) => void
-  /** Sections left out of the block, and changing them from its ⋮. */
-  hiddenSections: readonly AdminTab[]
-  onHiddenSectionsChange: (hidden: AdminTab[]) => void
-  /** The sections' saved order, dragged in the block's ⋮; unset is the shell's. */
-  sectionOrder?: readonly string[]
-  onSectionOrderChange?: (order: string[]) => void
-  /** Null while they are read, or when the read failed. */
-  counts: AdminSectionCounts | null
-  /** Counts worked out in the browser from the settings: Styling's groups, Navigations' links. */
-  localCounts?: Partial<Record<AdminTab, number>>
-  /** How many widgets Overview shows; null while the layout is read. */
-  widgetCount: number | null
   /** The range picked on Overview, handed to the app's blocks. */
   days: AnalyticsRange
   /** Null while they are read, or when the read failed. */
@@ -72,83 +50,6 @@ function Unplaced() {
 
 function Reading() {
   return <p className="p-3 text-xs text-muted-foreground">Reading…</p>
-}
-
-const SECTION_COUNT: Record<AdminTab, keyof AdminSectionCounts | null> = {
-  overview: null,
-  pages: "pages",
-  styling: null,
-  navigation: null,
-  users: "users",
-  feedback: "feedback",
-  announcements: "announcements",
-  media: "media",
-}
-
-
-/**
- * Overview, Users, Feedback, Announcements and Media library, the one
- * showing picked. Also
- * drawn on its own while the left page is read or could not be, because it is
- * the only way between the sections.
- *
- * Its ⋮ lists every section but Overview, an open eye on one that shows and
- * an eye with a slash on one that is hidden (Tyler, 9 Nov 2026: "the
- * dashboard block is missing the 3 dot dropdown and need to add the
- * hide/show dashboards", drawn on Trade's Protocols block). One press swaps
- * it and the menu stays open for the next. The section showing keeps its row
- * until another is picked, so the block never loses the row you are on.
- */
-export function SectionsBlock() {
-  const blocks = React.useContext(AdminBlocksContext)
-  const hidden = blocks?.hiddenSections ?? []
-  const changeHidden = blocks?.onHiddenSectionsChange
-  // In the order saved, dragged in the ⋮ (Tyler, 9 Nov 2026: "I want to be
-  // able to drag and drop dashboard item positions"). Overview stays first,
-  // and is never hidden: it is where the dashboard starts.
-  const ordered = orderSections(ADMIN_TABS, blocks?.sectionOrder)
-  useBlockMenu(
-    changeHidden
-      ? ordered.filter((tab) => tab !== "overview").map((tab) => {
-          const isHidden = hidden.includes(tab)
-          return {
-            label: ADMIN_TAB_LABELS[tab],
-            ariaLabel: `${isHidden ? "Show" : "Hide"} ${ADMIN_TAB_LABELS[tab]}`,
-            muted: isHidden,
-            keepOpen: true,
-            end: isHidden ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />,
-            sortKey: tab,
-            onSelect: () =>
-              changeHidden(isHidden ? hidden.filter((other) => other !== tab) : [...hidden, tab]),
-          }
-        })
-      : undefined,
-    blocks?.onSectionOrderChange
-  )
-  if (!blocks) return <Unplaced />
-  return (
-    <DashboardsRows
-      current={blocks.tab}
-      onPick={blocks.onPickTab}
-      onRepick={blocks.onRepickTab}
-      sections={ordered.filter((tab) => tab === blocks.tab || !hidden.includes(tab)).map((tab) => {
-        const counted = SECTION_COUNT[tab]
-        const local = blocks.localCounts?.[tab]
-        return {
-          key: tab,
-          label: ADMIN_TAB_LABELS[tab],
-          value:
-            tab === "overview"
-              ? blocks.widgetCount?.toLocaleString()
-              : local !== undefined
-                ? local.toLocaleString()
-                : counted && blocks.counts
-                ? blocks.counts[counted].toLocaleString()
-                : undefined,
-        }
-      })}
-    />
-  )
 }
 
 /** A plan's dot: blue the default, green on the pricing page, amber hidden, grey archived. */
@@ -190,12 +91,8 @@ export function PlanMenuRows({
           <MenuViewRow
             key={plan.id}
             id={`plan ${plan.id}`}
-            label={
-              <>
-                <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", planDot(plan))} />
-                <span className="max-w-36 truncate">{plan.name}</span>
-              </>
-            }
+            icon={<span className={cn("size-1.5 rounded-full", planDot(plan))} />}
+            label={<span className="max-w-36 truncate">{plan.name}</span>}
             value={`${price}${people}`}
             view={(leave) => (
               <PlanView
@@ -250,11 +147,11 @@ function PlanRows({
 function PlansBlock() {
   const blocks = React.useContext(AdminBlocksContext)
   const insideRef = React.useRef<HTMLDivElement>(null)
-  // It hangs from the block's ⋮, which is still there once its menu shuts.
+  // It hangs from the block's heading, which is still there once its menu shuts.
   const newPlan = () => {
     const card = insideRef.current?.closest("[data-block-card]")
-    const dots = card?.querySelector<HTMLElement>("[data-fold-heading] [data-slot=dropdown-menu-trigger]") ?? insideRef.current
-    if (dots) blocks?.onNewPlan(dots)
+    const heading = card?.querySelector<HTMLElement>("[data-fold-heading]") ?? insideRef.current
+    if (heading) blocks?.onNewPlan(heading)
   }
   // New plan is in the block's ⋮, above Delete block (Tyler, 8 Nov 2026:
   // "Move this into the dropdown").
@@ -302,17 +199,14 @@ function pageBlock(
   node: string,
   label: string,
   Icon: LucideIcon,
-  Draw: () => React.ReactNode,
-  fixed = false
+  Draw: () => React.ReactNode
 ): AppBlock {
-  const made = blockNode(node, {}, blockView({ kind: `admin-${key}`, title: label, icon: <Icon />, Draw, fixed }))
   return {
     key,
     label,
     icon: Icon,
     node,
-    extension: fixed ? keepOnPage(made) : made,
-    offered: !fixed,
+    extension: blockNode(node, {}, blockView({ kind: `admin-${key}`, title: label, icon: <Icon />, Draw })),
   }
 }
 
@@ -325,7 +219,7 @@ let made: readonly AppBlock[] | null = null
  */
 export function adminBlocks(): readonly AppBlock[] {
   made ??= [
-    pageBlock("sections", ADMIN_SECTIONS_NODE, "Dashboards", LayoutDashboardIcon, SectionsBlock, true),
+    dashboardsBlock({ key: "sections", node: ADMIN_SECTIONS_NODE, kind: "admin-sections" }),
     pageBlock("plans", "noteAdminPlans", "Plans", PackageIcon, PlansBlock),
     ...appAdminBlocks(SHELL_ADMIN_BLOCK_KEYS).map((block) =>
       pageBlock(block.key, appBlockNodeName(block.key), block.label, block.icon, appBlockDraw(block.load))

@@ -1,7 +1,5 @@
 import {
   and,
-  asc,
-  desc,
   eq,
   ilike,
   inArray,
@@ -25,9 +23,11 @@ import {
   type ListingReportStatus,
   reportProblems,
 } from "@/lib/directory/report-reasons"
+import type { RequestSort } from "@/lib/directory/request-sort"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { requestOrder } from "@/server/directory/request-order"
 import {
   directoryListingReports,
   directoryListings,
@@ -79,6 +79,8 @@ export type ProblemReport = {
 export type ProblemReportSummary = ProblemReport & {
   subjectTitle: string
   subjectSlug: string
+  /** The page's own picture, for the row. A job shows its listing's. Empty for none. */
+  subjectImage: string
 }
 
 function toReport(row: DirectoryListingReportRow): ProblemReport {
@@ -341,6 +343,47 @@ export async function createReport(
   return { report: toReport(row), subjectTitle: subject.title }
 }
 
+/**
+ * What each of a site's reports is about: its title, its address and its
+ * picture. A report joins exactly one of the seven, so the others are null and
+ * coalesce picks whichever is there. A job has no picture, so its listing's
+ * stands in.
+ */
+export function reportSubjects(workspaceId: string, database: CustomShellDb) {
+  return database
+    .select({
+      id: directoryListingReports.id,
+      kind: sql<ReportKind>`case
+        when ${directoryListingReports.trackerPlaceId} is not null then 'tracker'
+        when ${directoryListingReports.personId} is not null then 'person'
+        when ${directoryListingReports.propertyId} is not null then 'property'
+        when ${directoryListingReports.jobId} is not null then 'job'
+        when ${directoryListingReports.promotionId} is not null then 'promotion'
+        when ${directoryListingReports.eventId} is not null then 'event'
+        else 'listing'
+      end`.as("subject_kind"),
+      title:
+        sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteJobs.title}, ${siteRealEstate.title}, ${personTitle}, ${cityTrackerPlaces.name}, '')`.as("subject_title"),
+      slug:
+        sql<string>`coalesce(${directoryListings.slug}, ${siteEvents.slug}, ${sitePromotions.slug}, ${siteJobs.slug}, ${siteRealEstate.slug}, ${directoryPeople.slug}, ${cityTrackerPlaces.slug}, '')`.as("subject_slug"),
+      image: sql<string>`coalesce(
+        ${directoryListings.featuredImage}, ${siteEvents.coverImage}, ${sitePromotions.coverImage}, ${siteRealEstate.featuredImage},
+        ${directoryPeople.photo}, ${cityTrackerPlaces.photo},
+        (select place.featured_image from directory_listings place where place.id = ${siteJobs.listingId}), ''
+      )`.as("subject_image"),
+    })
+    .from(directoryListingReports)
+    .leftJoin(directoryListings, eq(directoryListings.id, directoryListingReports.listingId))
+    .leftJoin(siteEvents, eq(siteEvents.id, directoryListingReports.eventId))
+    .leftJoin(sitePromotions, eq(sitePromotions.id, directoryListingReports.promotionId))
+    .leftJoin(siteJobs, eq(siteJobs.id, directoryListingReports.jobId))
+    .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryListingReports.propertyId))
+    .leftJoin(directoryPeople, eq(directoryPeople.id, directoryListingReports.personId))
+    .leftJoin(cityTrackerPlaces, eq(cityTrackerPlaces.id, directoryListingReports.trackerPlaceId))
+    .where(eq(directoryListingReports.workspaceId, workspaceId))
+    .as("subject")
+}
+
 export async function listReports(
   workspaceId: string,
   options: {
@@ -349,18 +392,17 @@ export async function listReports(
     kind?: ReportKind
     /** Matches the listing's or event's title and the text of the note. */
     search?: string
+    /** One of them alone. */
+    id?: string
     limit?: number
     offset?: number
-  } = {},
+  } & RequestSort = {},
   database: CustomShellDb = db
 ): Promise<{ reports: ProblemReportSummary[]; total: number }> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
   const offset = Math.max(options.offset ?? 0, 0)
 
-  // Each report joins exactly one of the seven, so the others are null and
-  // coalesce picks whichever is there.
-  const subjectTitle = sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteJobs.title}, ${siteRealEstate.title}, ${personTitle}, ${cityTrackerPlaces.name}, '')`
-  const subjectSlug = sql<string>`coalesce(${directoryListings.slug}, ${siteEvents.slug}, ${sitePromotions.slug}, ${siteJobs.slug}, ${siteRealEstate.slug}, ${directoryPeople.slug}, ${cityTrackerPlaces.slug}, '')`
+  const subject = reportSubjects(workspaceId, database)
 
   // The site's own reports, always. The filters narrow what is already inside
   // that boundary — they never replace it.
@@ -368,6 +410,7 @@ export async function listReports(
   if (options.status) {
     filters.push(eq(directoryListingReports.status, options.status))
   }
+  if (options.id) filters.push(eq(directoryListingReports.id, options.id))
   if (options.kind) {
     filters.push(
       isNotNull(
@@ -386,16 +429,7 @@ export async function listReports(
   const search = options.search?.trim()
   if (search) {
     const pattern = `%${search}%`
-    const searchFilter = or(
-      ilike(directoryListings.title, pattern),
-      ilike(siteEvents.title, pattern),
-      ilike(sitePromotions.title, pattern),
-      ilike(siteJobs.title, pattern),
-      ilike(siteRealEstate.title, pattern),
-      ilike(personTitle, pattern),
-      ilike(cityTrackerPlaces.name, pattern),
-      ilike(directoryListingReports.note, pattern)
-    )
+    const searchFilter = or(ilike(subject.title, pattern), ilike(directoryListingReports.note, pattern))
     if (searchFilter) filters.push(searchFilter)
   }
   const where = and(...filters)
@@ -404,58 +438,27 @@ export async function listReports(
     database
       .select({
         report: directoryListingReports,
-        subjectTitle,
-        subjectSlug,
+        subjectTitle: subject.title,
+        subjectSlug: subject.slug,
+        subjectImage: subject.image,
       })
       .from(directoryListingReports)
-      .leftJoin(
-        directoryListings,
-        eq(directoryListings.id, directoryListingReports.listingId)
-      )
-      .leftJoin(siteEvents, eq(siteEvents.id, directoryListingReports.eventId))
-      .leftJoin(
-        sitePromotions,
-        eq(sitePromotions.id, directoryListingReports.promotionId)
-      )
-      .leftJoin(siteJobs, eq(siteJobs.id, directoryListingReports.jobId))
-      .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryListingReports.propertyId))
-      .leftJoin(directoryPeople, eq(directoryPeople.id, directoryListingReports.personId))
-      .leftJoin(cityTrackerPlaces, eq(cityTrackerPlaces.id, directoryListingReports.trackerPlaceId))
+      .innerJoin(subject, eq(subject.id, directoryListingReports.id))
       .where(where)
-      .orderBy(
-        desc(directoryListingReports.createdAt),
-        asc(directoryListingReports.id)
-      )
+      .orderBy(...requestOrder(options, { name: subject.title, at: directoryListingReports.createdAt, id: directoryListingReports.id }))
       .limit(limit)
       .offset(offset),
-    // The same joins as the page above it, because the search reaches both
-    // titles — count without them and "1-50 of N" counts a different set from
-    // the one on screen.
+    // The same join as the page above it, because the search reaches the
+    // title: count without it and "1-50 of N" counts a different set.
     database
       .select({ total: sql<number>`count(*)::int` })
       .from(directoryListingReports)
-      .leftJoin(
-        directoryListings,
-        eq(directoryListings.id, directoryListingReports.listingId)
-      )
-      .leftJoin(siteEvents, eq(siteEvents.id, directoryListingReports.eventId))
-      .leftJoin(
-        sitePromotions,
-        eq(sitePromotions.id, directoryListingReports.promotionId)
-      )
-      .leftJoin(siteJobs, eq(siteJobs.id, directoryListingReports.jobId))
-      .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryListingReports.propertyId))
-      .leftJoin(directoryPeople, eq(directoryPeople.id, directoryListingReports.personId))
-      .leftJoin(cityTrackerPlaces, eq(cityTrackerPlaces.id, directoryListingReports.trackerPlaceId))
+      .innerJoin(subject, eq(subject.id, directoryListingReports.id))
       .where(where),
   ])
 
   return {
-    reports: rows.map((row) => ({
-      ...toReport(row.report),
-      subjectTitle: row.subjectTitle,
-      subjectSlug: row.subjectSlug,
-    })),
+    reports: rows.map(({ report, ...about }) => ({ ...toReport(report), ...about })),
     total: countRow?.total ?? 0,
   }
 }

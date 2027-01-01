@@ -1,3 +1,4 @@
+import { type BulkChange, countBulkChange } from "@/lib/bulk-change"
 import {
   and,
   asc,
@@ -13,6 +14,7 @@ import {
   sql,
 } from "drizzle-orm"
 
+import { copyName } from "@/lib/directory/copy-name"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import {
   toClock,
@@ -118,7 +120,6 @@ export type FestivalEventChoice = FestivalEvent & {
 
 const FESTIVAL_NOUN = { one: "festival", many: "festivals" }
 const GONE = "That festival no longer exists."
-const COPY_SUFFIX = " (copy)"
 
 type FestivalRow = typeof eventFestivals.$inferSelect
 
@@ -395,8 +396,7 @@ export async function duplicateFestival(
   return insertFestival(
     workspaceId,
     {
-      // Trimmed before the suffix, so a title at the limit still says "(copy)".
-      title: `${source.title.slice(0, MAX_FESTIVAL_TITLE - COPY_SUFFIX.length)}${COPY_SUFFIX}`,
+      title: copyName(source.title, MAX_FESTIVAL_TITLE),
       summary: source.summary,
       body: source.body,
       coverImage: source.coverImage,
@@ -496,6 +496,33 @@ export async function updateFestival(
   if (!row) throw new Error(GONE)
   clearPublicDirectoryCache(workspaceId)
   return toFestival(row)
+}
+
+/** Publishes or unpublishes several. One with no event to show stays a draft, and is named. */
+export async function setFestivalsStatus(
+  workspaceId: string,
+  ids: string[],
+  status: FestivalStatus,
+  database: CustomShellDb = db
+): Promise<BulkChange> {
+  const rows = await database
+    .select({ id: eventFestivals.id, status: eventFestivals.status })
+    .from(eventFestivals)
+    .where(and(eq(eventFestivals.workspaceId, workspaceId), inArray(eventFestivals.id, ids)))
+  const same = rows.filter((row) => row.status === status).map((row) => row.id)
+  const done: string[] = []
+  const refused: BulkChange["kept"] = []
+  for (const { id } of rows.filter((row) => row.status !== status)) {
+    try {
+      await updateFestival(workspaceId, id, { status }, database)
+      done.push(id)
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== festivalPublishProblem(0)) throw error
+      refused.push({ id, reason: "it has no event that is published and public" })
+    }
+  }
+  const { kept: gone } = countBulkChange(ids, done, [...same, ...refused.map((each) => each.id)])
+  return { done, same, kept: [...refused, ...gone] }
 }
 
 /**

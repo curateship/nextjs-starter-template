@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { cn } from "@/lib/utils"
 
@@ -70,6 +71,56 @@ export function CrmRowMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+const ListNotice = React.createContext<React.ReactNode>(null)
+
+/** A line a dashboard says over every list, such as that its public page is switched off. The list's header draws it under itself. */
+export const ListNoticeProvider = ListNotice.Provider
+
+/** Whether the tabs are cut short, so Select and Filter give up their words (`data-tight`). */
+function useTightHeader(contents: string) {
+  const headerRef = React.useRef<HTMLDivElement>(null)
+  const [tight, setTight] = React.useState(false)
+  useEffectBeforePaint(() => {
+    const header = headerRef.current
+    const box = header?.querySelector<HTMLElement>("[data-header-tabs]")
+    if (!header || !box || typeof ResizeObserver === "undefined") return
+    // The header's width at which the words fit again. Worked out while they show.
+    let needed = 0
+    const measure = () => {
+      if (header.clientWidth === 0) return
+      if (needed) {
+        if (header.clientWidth < needed) return
+        needed = 0
+        setTight(false)
+        return
+      }
+      const cut = tabsCut(box)
+      if (cut <= 0) return
+      needed = header.clientWidth + cut
+      setTight(true)
+    }
+    setTight(false)
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(header)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [contents])
+  return { headerRef, tight }
+}
+
+/** How many pixels of the tabs have no room. */
+function tabsCut(box: HTMLElement) {
+  const room = box.querySelector<HTMLElement>("[data-tabs-room]")
+  const ruler = room?.querySelector<HTMLElement>("[data-tabs-ruler]")
+  if (room && ruler) {
+    const wanted = [...ruler.children].slice(0, Number(ruler.dataset.tabsRuler)) as HTMLElement[]
+    return wanted.reduce((sum, copy) => sum + copy.offsetWidth, 0) + 40 - room.clientWidth
+  }
+  const strip = box.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]")
+  return strip ? strip.scrollWidth - strip.clientWidth : 0
 }
 
 /**
@@ -138,9 +189,20 @@ export function CrmListHeader({
     return () => clearTimeout(timer)
   }, [text, searchValue])
 
+  const notice = React.useContext(ListNotice)
+  const { headerRef, tight } = useTightHeader(`${Boolean(selected)}|${Boolean(massSelect?.on)}`)
+
   return (
-    <DashboardCardHeader className="@container gap-2 max-sm:flex-wrap max-sm:[&>:first-child]:basis-auto max-sm:[&>[data-orientation]]:my-0 max-sm:[&>[data-orientation]]:h-8">
-      {tabs}
+    <>
+    <DashboardCardHeader ref={headerRef} data-tight={tight} className="@container gap-2 max-sm:flex-wrap">
+      {/* What is left after the buttons is the tabs'. On a phone they share the
+          first line when they fit and have it to themselves when they don't. */}
+      <div
+        data-header-tabs=""
+        className="flex min-w-0 flex-1 items-center gap-2 self-stretch max-sm:h-8 max-sm:flex-auto max-sm:self-center max-sm:has-[[data-tabs-room]]:basis-full max-sm:[&_[data-orientation]]:my-0 max-sm:[&_[data-orientation]]:h-8"
+      >
+        {tabs}
+      </div>
       {/* A ghost button here (Filter, the view dropdown, the ⋮) takes the
           outline look too, as Search and Mass select have it. The line is
           a light grey of its own, not the Divider lines colour from
@@ -155,7 +217,8 @@ export function CrmListHeader({
         {search ? (
         <DashboardToolbarSearch
           className="min-w-0 shrink max-sm:order-1 max-sm:basis-40"
-          inputClassName="sm:w-40 lg:w-48"
+          inputClassName="sm:w-40 lg:w-40 sm:@max-xl:w-28 @3xl:w-48"
+          fitPlaceholder
           name={search.name}
           aria-label={search.label}
           placeholder={search.placeholder}
@@ -177,7 +240,7 @@ export function CrmListHeader({
               onClick={massSelect.onToggle}
             >
               <ListChecksIcon className="size-4" />
-              <span className="@max-3xl:sr-only">{massSelect.on ? "Hide select" : "Select"}</span>
+              <span className="in-data-[tight=true]:sr-only @max-3xl:sr-only">{massSelect.on ? "Hide select" : "Select"}</span>
             </DashboardToolbarButton>
           ) : null}
           {filter}
@@ -204,5 +267,7 @@ export function CrmListHeader({
       {/* Outside the buttons above, so the reopen button keeps its plain look. */}
       {end}
     </DashboardCardHeader>
+    {notice}
+    </>
   )
 }

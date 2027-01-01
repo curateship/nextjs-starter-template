@@ -64,7 +64,7 @@ function PricesRoute() {
         <Card>
           <CardContent className="py-6">
             <p role="status" className="text-center text-sm text-muted-foreground">
-              There are not enough properties yet to say what is typical. An area needs at least 5 of one kind.
+              There are not enough properties yet to say what is typical. An area needs at least 5 of one type.
             </p>
           </CardContent>
         </Card>
@@ -84,7 +84,7 @@ function PriceTable({ deal, lines }: { deal: Deal; lines: TypicalPriceLine[] }) 
           <TableHeader>
             <TableRow>
               <TableHead>Neighbourhood</TableHead>
-              <TableHead>Kind</TableHead>
+              <TableHead>Type</TableHead>
               <TableHead className="text-right">{PRICE_HEADING[deal]}</TableHead>
               <TableHead className="text-right">Properties</TableHead>
             </TableRow>

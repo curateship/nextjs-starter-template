@@ -11,6 +11,7 @@ import {
   recordOutreachOptOut,
   sendClaimOutreach,
 } from "@/server/directory/outreach"
+import { directoryClaimOutreach } from "@/server/directory/schema"
 import { saveRealEstateSettings } from "@/server/real-estate/settings"
 import {
   createTestDatabase,
@@ -208,6 +209,25 @@ describe("the ready list pages and counts on the server", () => {
 
     expect(past.listings).toEqual([])
     expect(past.total).toBe(3)
+  })
+
+  it("sorts by the name or the day it was invited, and one never invited is last either way", async () => {
+    const site = await insertWorkspace(database)
+    const admin = await insertUser(database)
+    for (const [title, day] of [["Cafe", 3], ["apple pie", 5], ["Bakery", null]] as const) {
+      const listing = await createListing(site.id, { title }, database)
+      await updateListing(site.id, listing.id, { status: "published", contactLinks: { address: "", menuLinks: [{ id: "e", type: "email", label: "", value: "a@example.test" }], socialLinks: [] } }, database)
+      if (!day) continue
+      const at = new Date(`2099-01-0${day}T12:00:00Z`)
+      await database.insert(directoryClaimOutreach).values({
+        id: listing.id, workspaceId: site.id, listingId: listing.id, toEmail: "a@example.test", kind: "claim", status: "sent", sentByUserId: admin.id, createdAt: at, updatedAt: at,
+      })
+    }
+    const order = async (options: Parameters<typeof outreachListings>[1]) => (await outreachListings(site.id, options, database)).listings.map((row) => row.title)
+    expect(await order({})).toEqual(["apple pie", "Bakery", "Cafe"])
+    expect(await order({ sort: "name", direction: "desc" })).toEqual(["Cafe", "Bakery", "apple pie"])
+    expect(await order({ sort: "invited", direction: "desc" })).toEqual(["apple pie", "Cafe", "Bakery"])
+    expect(await order({ sort: "invited", direction: "asc" })).toEqual(["Cafe", "apple pie", "Bakery"])
   })
 
   it("searches the title and the address, and stays inside its own site", async () => {

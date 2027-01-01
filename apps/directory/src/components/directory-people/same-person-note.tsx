@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
+import { RecordNotice } from "@/components/shared/record-status"
 import { Button } from "@/components/ui/button"
 import { findPeopleLike, type SamePerson } from "@/lib/api/directory-people/listing-people"
 import { PERSON_STATUS_LABELS } from "@/lib/directory-people/person-fields"
@@ -53,7 +54,7 @@ export function SamePersonNote({
   const people = useSamePeople(typed, exceptId)
   if (!people.length) return null
   return (
-    <div role="status" className="grid gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+    <RecordNotice>
       <p className="font-medium">This may be somebody you have already.</p>
       <ul className="grid gap-2">
         {people.map((person) => (
@@ -65,18 +66,18 @@ export function SamePersonNote({
             >
               {person.name}
             </Link>
-            <span className="text-muted-foreground">
+            <span>
               {PERSON_STATUS_LABELS[person.status]}. {describeDuplicateMatch(person.matched)}
               {person.askedDownAt ? ` Asked to come down on ${formatDate(person.askedDownAt)}.` : ""}
             </span>
             {onReject && person.status === "published" ? (
-              <Button type="button" variant="outline" size="sm" className="mt-1 w-fit" disabled={busy} onClick={() => onReject(person.id)}>
+              <Button type="button" variant="secondary" size="sm" className="mt-1 w-fit" disabled={busy} onClick={() => onReject(person.id)}>
                 Reject, point to it
               </Button>
             ) : null}
           </li>
         ))}
       </ul>
-    </div>
+    </RecordNotice>
   )
 }

@@ -45,8 +45,8 @@ and not linked it outside. The Ui is all over the place as well."
   page). A new site starts with Unread and Waiting on you on top, Mail per
   day and Time to first answer under them. A site that saved a layout
   before keeps it, and the four are offered in its Widgets tab.
-  - **Unread:** the Inbox's own Unread count, with Open Unread.
-  - **Waiting on you:** the Waiting view's count, with Open Waiting. With
+  - **Unread:** the Inbox's own Unread count. A click opens those.
+  - **Waiting on you:** the Waiting view's count. A click opens it. With
     unanswered mail switched off it says nobody counts as waiting.
   - **Mail per day:** mail that came in, one bar a day for the last 30 days,
     days with none drawn as zero.
@@ -170,7 +170,8 @@ and not linked it outside. The Ui is all over the place as well."
   A lead's conversation is answered on the Leads section's right panel too,
   the same panel as Inbox's (`ConversationRecord`), not behind an "Open their
   conversation" button (9 Nov 2026). Its footer ⋮ has Add to subscribers, or Open
-  in Subscribers when a subscriber already has that address.
+  in Subscribers when a subscriber already has that address, and Delete lead. On
+  a phone a row has no bin, so the ⋮ is where one lead is deleted.
   `/admin/newsletter`, `/admin/newsletter/<id>`, `/admin/contacts`,
   `/admin/segments`, `/admin/system-emails`, `/admin/system-emails/<kind>` and
   `/admin/dev-outbox` all forward into the CRM, and navigation version 22
@@ -276,9 +277,9 @@ segment's ⋯ takes its pill's place while the row is pointed at.
 
 The header holds the collapse button, "CRM" (the open conversations under
 it were taken off on 9 Nov 2026, Tyler: "remove this label"), the **+**,
-and the ⋮ (CRM settings: General, Emails, Widgets), 18.4rem
+and the ⋮ (CRM settings: Settings, Emails, Widgets), 18.4rem
 wide and in the same flat look as the Admin one. The
-⋮'s General tab has the cover photo, and Lock blocks as its footer, under a
+⋮'s Settings tab has the cover photo and Unanswered mail, and Lock blocks as its footer, under a
 line across the menu (`docs/shell/page-blocks.md`). The Dashboards block's
 ⋮ shows and hides Inbox, Leads, Subscribers, Broadcasts and System emails, as the Admin one does
 (`hiddenCrmSections`; `workspace/docs/ui/admin.md`, "Show and hide"). Locked, the page reads only, and

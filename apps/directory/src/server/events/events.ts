@@ -18,13 +18,14 @@ import {
 } from "drizzle-orm"
 import { alias, type PgUpdateSetSource } from "drizzle-orm/pg-core"
 
+import { copyName } from "@/lib/directory/copy-name"
+import type { ListingViewRange } from "@/lib/directory/listing-sort"
 import { slugFromTitle, slugProblem } from "@/lib/directory/slugs"
 import { isValidDateString } from "@/lib/events/calendar-grid"
 import {
   DEFAULT_EVENT_SORT,
   eventSortDirection,
   type EventSortColumn,
-  type EventViewRange,
 } from "@/lib/events/event-sort"
 import { parseRepeatRule, type RepeatRule } from "@/lib/events/event-repeat"
 import { toClock, wallClockAt, type EventWhen } from "@/lib/events/event-time"
@@ -569,7 +570,7 @@ export async function listEvents(
     sort?: EventSortColumn
     direction?: "asc" | "desc"
     /** Which window the Views column counts. All time when left out. */
-    viewDays?: EventViewRange
+    viewDays?: ListingViewRange
     /**
      * The Events dashboard's tabs (task events/37, Part 1): published and not
      * over, published and over, or drafts. Left out, every event.
@@ -647,7 +648,7 @@ export async function listEvents(
   )
   // With no direction given, each column runs the way the screen's arrow says.
   const order =
-    (options.direction ?? eventSortDirection(sort)) === "asc" ? asc : desc
+    (options.direction ?? eventSortDirection(sort, options.tab)) === "asc" ? asc : desc
   const nextStart = nextStartOn(siteClock, database)
   const ordering =
     sort === "date"
@@ -695,15 +696,7 @@ export async function listEvents(
       .leftJoin(directoryListings, listingOfEvent)
       .where(where),
   ])
-  const [tabRow] = await database
-    .select({
-      upcoming: sql<number>`count(*) filter (where ${tabs.upcoming})::int`,
-      past: sql<number>`count(*) filter (where ${tabs.past})::int`,
-      draft: sql<number>`count(*) filter (where ${tabs.draft})::int`,
-    })
-    .from(siteEvents)
-    .leftJoin(directoryListings, listingOfEvent)
-    .where(counted)
+  const tabCounts = await countTabs(counted, siteClock, database)
 
   // The row carries the listing's current name, as the event page does.
   const rows = found.map(({ row, placeName }) => ({ ...row, placeName }))
@@ -734,11 +727,7 @@ export async function listEvents(
       }
     }),
     total: countRow?.total ?? 0,
-    tabCounts: {
-      upcoming: tabRow?.upcoming ?? 0,
-      past: tabRow?.past ?? 0,
-      draft: tabRow?.draft ?? 0,
-    },
+    tabCounts,
     today: siteClock.slice(0, 10),
   }
 }
@@ -793,6 +782,26 @@ export function eventTabFilters(now: string, database: CustomShellDb): Record<Ev
     past: and(published, not(toCome))!,
     draft: eq(siteEvents.status, "draft"),
   }
+}
+
+/** How many of these events each tab holds. The join keeps every column named in the filters' raw SQL. */
+async function countTabs(where: SQL | undefined, siteClock: string, database: CustomShellDb): Promise<Record<EventListTab, number>> {
+  const tabs = eventTabFilters(siteClock, database)
+  const [row] = await database
+    .select({
+      upcoming: sql<number>`count(*) filter (where ${tabs.upcoming})::int`,
+      past: sql<number>`count(*) filter (where ${tabs.past})::int`,
+      draft: sql<number>`count(*) filter (where ${tabs.draft})::int`,
+    })
+    .from(siteEvents)
+    .leftJoin(directoryListings, listingOfEvent)
+    .where(where)
+  return { upcoming: row?.upcoming ?? 0, past: row?.past ?? 0, draft: row?.draft ?? 0 }
+}
+
+/** How many of the site's events each tab holds, a repeat once. */
+export function eventTabCounts(workspaceId: string, siteClock: string, database: CustomShellDb = db) {
+  return countTabs(and(eq(siteEvents.workspaceId, workspaceId), isNull(siteEvents.seriesId)), siteClock, database)
 }
 
 /** A start as "2026-12-08T19:00", the shape `formatWallClock` reads. */
@@ -1190,7 +1199,6 @@ export async function eventLinksByIds(
   )
 }
 
-const COPY_SUFFIX = " (copy)"
 
 /**
  * A copy to start from, for an event that happens again on a new day: the
@@ -1211,8 +1219,7 @@ export async function duplicateEvent(
     .limit(1)
   if (!source) throw new Error("That event no longer exists.")
 
-  // Trimmed before the suffix, so a title at the limit still says "(copy)".
-  const title = `${source.title.slice(0, EVENT_TITLE_MAX - COPY_SUFFIX.length)}${COPY_SUFFIX}`
+  const title = copyName(source.title, EVENT_TITLE_MAX)
   const slug = await firstFreeSlugRule(
     slugFromTitle(title),
     (candidate) => slugIsTaken(workspaceId, candidate, null, database),

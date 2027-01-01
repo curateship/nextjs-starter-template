@@ -17,7 +17,7 @@ import {
 import { openHouseCalendarResponse, openHousesFeedResponse } from "@/server/real-estate/open-house-calendar"
 import { mostViewedRealEstate, realEstateCountsFor } from "@/server/real-estate/property-counts"
 import { readOpenRealEstate, readPublicRealEstate } from "@/server/real-estate/public"
-import { markRealEstateEnded } from "@/server/real-estate/real-estate"
+import { listRealEstate, markRealEstateEnded } from "@/server/real-estate/real-estate"
 import { realEstateCounts, realEstateOverview } from "@/server/real-estate/real-estate-dashboard"
 import {
   applyToRent,
@@ -122,6 +122,18 @@ describe("asking about a property", () => {
     // Anyone can type somebody else's address, so their email repeats none of it.
     expect(JSON.stringify(toVisitor)).not.toContain("basement")
     expect(JSON.stringify(toVisitor)).not.toContain("Priya")
+  })
+
+  it("lists them by person or property, the newest first until asked", async () => {
+    const loft = await activeProperty(world, house({ title: "Attic loft" }))
+    const barn = await activeProperty(world, house({ title: "Big barn" }))
+    await ask(barn, { name: "Al", email: "al@example.test" })
+    await ask(loft, { name: "Zoe", email: "zoe@example.test" })
+    const names = async (order: Parameters<typeof listEnquiries>[1]) =>
+      (await listEnquiries(world.alpha.id, order, world.database)).enquiries.map((row) => row.name)
+    expect(await names({ sort: "person" })).toEqual(["Al", "Zoe"])
+    expect(await names({ sort: "about" })).toEqual(["Zoe", "Al"])
+    expect(await names({ sort: "about", direction: "desc" })).toEqual(["Al", "Zoe"])
   })
 
   it("says what is wrong with each box and saves nothing", async () => {
@@ -736,7 +748,11 @@ describe("views and counts", () => {
     await ask(busy, { email: "new@example.test" }, from(), new Date(AT.getTime() - 2 * DAY_MS))
     const overview = await realEstateOverview(world.alpha.id, world.database, AT)
     expect(overview.enquiriesThisWeek).toBe(1)
+    expect(overview.enquiriesWeekBefore).toBe(1)
     expect(overview.mostViewed.map((row) => row.title)).toEqual(["Busy house", "Quiet house"])
     expect((await realEstateCounts(world.alpha.id, world.database)).counts.enquiries).toBe(2)
+
+    const byViews = await listRealEstate(world.alpha.id, { tab: "active", sort: "views", limit: 10, offset: 0 }, world.database)
+    expect(byViews.properties.map((property) => property.title)).toEqual(["Quiet house", "Busy house"])
   })
 })

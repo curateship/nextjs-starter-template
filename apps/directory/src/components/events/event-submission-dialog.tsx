@@ -415,7 +415,7 @@ function ChangeCard({ submission }: { submission: EventSubmission }) {
           {rows.length
             ? `What the event says now, then what the owner asked for. ${
                 parts.description
-                  ? "Approving replaces the event's write-up with the new description."
+                  ? "Approving replaces the event's description with the new one."
                   : "Everything else on the event stays as it is."
               }`
             : "The owner changed nothing since they last sent it, so approving leaves the event as it is."}

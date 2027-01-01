@@ -1,11 +1,12 @@
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
 import { loadCustomSectionRows, type CustomSectionSummary } from "@/lib/api/directory/custom-sections"
+import { spotsAsked } from "@/lib/api/directory/featured-spots-input"
 import { loadEventsPage, type EventsPage } from "@/lib/api/events/events"
 import { loadFeaturedEventsPage, loadSignUpsPage } from "@/lib/api/events/events-dashboard"
 import { loadFestivalsPage, type FestivalsPage } from "@/lib/api/events/festivals"
 import { EVENT_SORT_COLUMNS } from "@/lib/events/event-sort"
-import { eventsSectionOf, type EventsSearch } from "@/lib/events/events-dashboard-search"
+import { eventsSectionOf, SIGN_UP_SORT_COLUMNS, type EventsSearch } from "@/lib/events/events-dashboard-search"
 import { FESTIVAL_SORT_COLUMNS } from "@/lib/events/festivals"
 import { readOneOf } from "@/lib/nav/list-search"
 
@@ -18,8 +19,8 @@ export type EventsLoaded =
   | { section: "overview" }
   | { section: "events"; page: EventsPage; categories: Category[] }
   | { section: "festivals"; page: FestivalsPage }
-  | { section: "signups"; page: Awaited<ReturnType<typeof loadSignUpsPage>>; categories: Category[] }
-  | { section: "featured"; page: Awaited<ReturnType<typeof loadFeaturedEventsPage>>; categories: Category[] }
+  | { section: "signups"; page: Awaited<ReturnType<typeof loadSignUpsPage>> }
+  | { section: "featured"; page: Awaited<ReturnType<typeof loadFeaturedEventsPage>> }
   | { section: "fields"; sections: CustomSectionSummary[] }
 
 /** What every row of the dashboard is handed by the frame. */
@@ -48,16 +49,15 @@ export async function loadEventsSection(search: EventsSearch): Promise<EventsLoa
   }
   const paging = { q: search.q, page: search.page, limit: search.size }
   if (section === "signups") {
-    const [page, categories] = await Promise.all([loadSignUpsPage({ who: search.who ?? "coming", ...paging }), loadCategories()])
-    return { section, page, categories }
+    const page = await loadSignUpsPage({
+      who: search.who ?? "coming",
+      sort: readOneOf(search.sort, SIGN_UP_SORT_COLUMNS),
+      direction: search.direction,
+      ...paging,
+    })
+    return { section, page }
   }
-  if (section === "featured") {
-    const [page, categories] = await Promise.all([
-      loadFeaturedEventsPage({ spots: search.spots ?? "running", ...paging }),
-      loadCategories(),
-    ])
-    return { section, page, categories }
-  }
+  if (section === "featured") return { section, page: await loadFeaturedEventsPage(spotsAsked(search)) }
   const [page, categories] = await Promise.all([
     loadEventsPage({
       search: search.q,

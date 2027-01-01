@@ -354,7 +354,7 @@ Public → Navigation until 9 Nov 2026.
 
 - **The widgets:** Views per day, Daily AI spend, By person, Top pages,
   Devices, Top referrers, By feature, By model and By meter, then any the app
-  adds. Each counts the Date range picked in the Admin ⋮'s General tab. The
+  adds. Each counts the Date range picked in the Admin ⋮'s Settings tab. The
   two charts' More details tabs went, because their lists are widgets of
   their own now.
 - **Where they sit:** two rows at most. The top row has 1 to 4 columns. The

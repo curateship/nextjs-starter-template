@@ -1,42 +1,16 @@
-# The four record windows
+# What listings, events, posts and deals share
 
-A deal opens as a window over its list. Listings, events and posts open on the
-right of their own dashboards, as records that save themselves: listings since
-18 Nov 2026 (`listings-dashboard.md`), events since 19 Nov (`events-dashboard.md`)
-and posts since 29 Dec (`posts-dashboard.md`). The four are separate files, but three things in them are the same thing and are kept
-the same on purpose: the link to the public page, the categories field, and
-the cover image. A listing's record is the one the other three follow.
-
-## The link to the public page
-
-Beside the title, after the Published or Draft badge, sits an icon that opens
-that record's public page in a new tab. Tyler asked for it on 25 Sep 2026.
-`src/components/shared/record-preview-link.tsx` draws it for all four windows.
-
-- **It points at the saved address, never the typed one.** An address edited in
-  the form and not yet saved is not a page yet, so the link would open "not
-  found". `/directory/joes-diner`, `/events/porch-sale`, `/posts/<slug>` and
-  `/deals/<slug>` are the four shapes.
-- **A draft has no public page, so the icon says so instead of opening one.** A
-  draft's address answers "not found" to everybody, an admin included. The icon
-  is still there and still pressable, and pressing it puts "A draft has no
-  public page. Publish the event and the link opens it." in an error toast. It
-  is never greyed out, because a greyed-out button cannot explain itself.
-- **A post is different.** Its icon always opens something: the public page, or
-  a page only admins can open when it is a draft or has a change waiting
-  (`posts-dashboard.md`).
-- **A closed listing's icon opens its page**, because a closed listing keeps
-  its page.
-- **A record being created has no icon at all**, because there is nothing saved
-  to look at.
+Each opens on the right of its own dashboard as a record that saves itself. They
+were four windows until 18 Nov 2026. `shared-dashboards.md` has what every open record does.
+Two fields are kept the same on purpose: the categories and the opening hours.
 
 ## Categories
 
 Categories are chosen in a combobox: a box holding one chip per chosen
 category, and a list that typing narrows.
-`src/components/directory/category-combobox.tsx` draws it in every window that
-files things under categories, which is the listing, post and event records and
-the Set a category window behind the dashboards' Change button. It replaced a
+`src/components/directory/category-combobox.tsx` draws it for listings, posts,
+events and City tracker places, for the areas a person serves, and for Set a category in
+Select. It replaced a
 column of checkboxes on 25 Sep 2026.
 
 - **Why it changed.** Eat Drink Toronto has 144 categories. As checkboxes that
@@ -54,23 +28,10 @@ column of checkboxes on 25 Sep 2026.
 - **Nothing about the saved data changed.** The same `category_relationships`
   rows are written, and the listing's primary category, the starred one in this box, still
   has to be one of the chosen ones.
-- **The wheel works in here because the shell makes it work.** A window cancels
+- **The wheel works inside a window because the shell makes it work.** A window cancels
   every wheel turn outside its own content, and this list is a popover, so
   `PopoverContent` scrolls its own lists. It is the shell's behaviour, for every
   app, and the repo's `docs/shell/user-interface.md` explains it.
-
-## The cover image
-
-Every one of the four windows uploads its picture into a square field, 92px
-across, through the shared `ImageUpload` with `aspect="square"`. A post's Photo
-row adds a box for the spot every crop keeps in view. Events, posts
-and deals were 16:9 and 240px wide until 25 Sep 2026, so the same picture was
-cropped one way on a listing and another way two windows along.
-
-The public pages are unaffected and always were: a card crops what it is given
-to its own shape (3:2 on the listing, event and deal grids, 4:5 on the post
-grid), so the admin field's shape decides what the cropper offers, not what a
-visitor sees.
 
 ## Opening hours
 
@@ -79,7 +40,7 @@ A weekday is off, or has one start and one end. Nothing else.
 There used to be an "Add a second time on Monday" button under each open day,
 for a restaurant that serves lunch, shuts, and opens again for dinner. Tyler
 removed it on 25 Sep 2026. `src/components/shared/weekday-hours-fields.tsx`
-draws the days for both the listing's record and the deal window, so both lost it
+draws the days for both the listing's record and the deal's, so both lost it
 at once. An owner's Opening hours box on My listings is the same control
 (`owner-opening-hours.md`), so an owner cannot ask for a second stretch either.
 

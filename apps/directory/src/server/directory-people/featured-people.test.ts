@@ -135,7 +135,7 @@ describe("a paid spot", () => {
     expect(await personSpotEndsAt(alpha, mine.id, database)).toBeNull()
     expect(await countFeaturedPeople(alpha, database)).toBe(0)
     const all = await featuredPeople(alpha, { spots: "all", limit: 10, offset: 0 }, database)
-    expect(all.rows).toMatchObject([{ kind: "paid", running: false, name: "Zoe Zed" }])
+    expect(all.rows).toMatchObject([{ kind: "paid", running: false, title: "Zoe Zed" }])
     expect(all.rows[0]!.endedWords).not.toBe("")
   })
 })

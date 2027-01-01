@@ -42,7 +42,7 @@ export async function closeQuestion(workspaceId: string, listingId: string, data
   const [spotEnds, place, places, page, listing, today] = await Promise.all([
     featuredSpotEndsAt(workspaceId, listingId, database),
     placeOfListing(workspaceId, listingId, database, at),
-    trackerStateCounts(workspaceId, database),
+    trackerStateCounts(workspaceId, {}, database),
     readPageVisibility(workspaceId, "/city-tracker", database),
     findListing(workspaceId, listingId, database),
     trackerToday(workspaceId, database, at),

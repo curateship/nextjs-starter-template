@@ -13,10 +13,6 @@ export const TRACKER_TAB_LABELS: Record<TrackerTab, string> = {
 /** The tabs that list places. The other two list what waits for an answer. */
 export type TrackerListTab = Exclude<TrackerTab, "needs" | "tips">
 
-export function isTrackerListTab(tab: TrackerTab): tab is TrackerListTab {
-  return tab === "published" || tab === "draft"
-}
-
 export const TRACKER_SORT_COLUMNS = ["name", "status", "kind", "neighbourhood", "views", "changed"] as const
 export type TrackerSortColumn = (typeof TRACKER_SORT_COLUMNS)[number]
 

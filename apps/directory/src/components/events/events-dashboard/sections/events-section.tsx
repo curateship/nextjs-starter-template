@@ -1,456 +1,282 @@
 import * as React from "react"
-import { CalendarIcon, CopyIcon, SparklesIcon, TagIcon, TentIcon, Trash2Icon } from "lucide-react"
+import { CalendarIcon, TentIcon } from "lucide-react"
 
-import { FilterRow } from "@/components/admin-dashboard/list-parts"
-import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
-import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
-import { ListPager, NoMatches, useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
-import { EventRecord } from "@/components/events/events-dashboard/event-record"
+import { categoryBulk, deleteBulk, featureBulk, publishBulk } from "@/components/directory/record-bulk"
+import { type ActionEvent, EventRecord } from "@/components/events/events-dashboard/event-record"
 import type { EventsLoaded, EventsSectionProps } from "@/components/events/events-dashboard/load-section"
 import { NewEventDropdown } from "@/components/events/events-dashboard/new-event-dropdown"
-import { RowThumbnail } from "@/components/events/events-dashboard/row-thumbnail"
+import { ViewsFilter, viewsHeading } from "@/components/directory/listings-dashboard/views-filter"
+import { RowThumbnail } from "@/components/directory/row-thumbnail"
 import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
-import { NewsletterMenuRow, useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
-import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
-import { DashboardTabs } from "@/components/shared/dashboard-tabs"
+import { useNewsletterPicks } from "@/components/newsletters/newsletter-picks"
+import { FilterChoice } from "@/components/shared/filter-choice"
 import { FilterPopover } from "@/components/shared/filter-popover"
-import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
-import { PanelReopenButton } from "@/components/shared/three-panels"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import type { SelectedMenuControls } from "@/components/shared/mass-select"
+import type { RecordAction } from "@/components/shared/record-footer"
+import { ListTabs } from "@/components/shared/three-panel/list-tabs"
+import { makeRecordCache, NO_MATCH_LINE, NoMatches } from "@/components/shared/three-panel/list-parts"
+import { deleteAction, duplicateAction, pageAction, publishAction, useRecordWork } from "@/components/shared/three-panel/record-actions"
+import { type BulkPick, BulkPickRows, RecordsList, useRecordsList } from "@/components/shared/three-panel/records-list"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TableCell } from "@/components/ui/table"
-import { changeEvents, copyEvent, getEventErrorMessage, loadEventDeleteImpact, removeEvents, type EventSummary } from "@/lib/api/events/events"
+import {
+  changeEvents,
+  copyEvent,
+  type EventSummary,
+  getEventErrorMessage,
+  loadEventDeleteImpact,
+  loadEventForEdit,
+  removeEvents,
+  saveEvent,
+} from "@/lib/api/events/events"
 import { getFestivalErrorMessage, loadFestivalChoices } from "@/lib/api/events/festivals"
-import { EVENT_TAB_LABELS, EVENT_TABS, type EventTab } from "@/lib/events/events-dashboard-search"
+import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { describeRepeat } from "@/lib/events/event-repeat"
 import {
   DEFAULT_EVENT_SORT,
   EVENT_SORT_COLUMNS,
-  EVENT_VIEW_RANGES,
-  EVENT_VIEW_RANGE_LABELS,
-  eventSortDirection,
   type EventSortColumn,
+  eventSortDirection,
 } from "@/lib/events/event-sort"
 import { wallClockWithYear } from "@/lib/events/event-time"
+import { EVENT_TAB_LABELS, EVENT_TABS, type EventsSearch, type EventTab } from "@/lib/events/events-dashboard-search"
 import { peopleNotTold } from "@/lib/events/people-on-the-list"
-import { formatDate } from "@/lib/format/format-time"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { useBulkChange } from "@/lib/hooks/use-bulk-change"
-import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
-import { useLoad } from "@/lib/hooks/use-load"
-import { useSelection } from "@/lib/hooks/use-selection"
-import { useLastValue } from "@/lib/hooks/use-last-value"
-import { readOneOf, useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 import { SCHEDULE_STATUS_LABELS } from "@/lib/events/schedule-status"
+import { formatDate } from "@/lib/format/format-time"
+import { useLoad } from "@/lib/hooks/use-load"
+import { readOneOf, useListSearchNavigate, useListSort } from "@/lib/nav/list-search"
 
 type Data = Extract<EventsLoaded, { section: "events" }>
 
+const NOUN = { one: "event", many: "events" }
+
+/** One read per event, shared by a hover and the open, and dropped when the row is left. */
+const eventCache = makeRecordCache((id: string) => loadEventForEdit(id))
+
+/** What Clear empties: the filters, and never the tab or the sort. */
+const NO_FILTERS = { days: undefined, category: undefined, page: undefined } satisfies EventsSearch
+
 /**
- * The Events row: the site's events, a repeating one once, searched, sorted
- * and paged on the server, behind Upcoming, Past and Draft tabs in the
- * header, each with its count (the mock of 19 Nov 2026, as the Listings row
- * has Published, Draft and Closed). It was the Events page, a table whose
- * rows opened a window.
+ * The Events row: the site's events, a repeating one once, behind Upcoming,
+ * Past and Draft tabs, each with its count, searched, sorted and paged on the
+ * server. Upcoming starts with the event that is soonest.
  *
- * - **Header:** the tabs, the "N selected" menu (Set a category, Add to a
- *   festival, Publish, Unpublish, Feature, Stop featuring, Delete), the
- *   search box, Select, Filter (the range the Views column counts, and a
- *   category picked in the Categories block), and New event.
- * - **Rows:** Duplicate, the cog and the bin; a right-click menu of Mass
- *   select, Duplicate and Delete.
+ * - **Select** sets a category, adds to a festival, publishes, features, puts
+ *   in a newsletter and deletes.
+ * - **Filter** has a category, and the range the Views column counts.
  * - **Right:** the open event, which saves itself (`event-record.tsx`).
  */
 export function EventsSection({ data, search, frame, onChanged }: EventsSectionProps<Data>) {
   const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
-  const page = data.page
+  const { page, categories } = data
   const q = search.q ?? ""
   const tab: EventTab = search.tab ?? "upcoming"
   const viewDays = search.days ?? "all"
+  const startsWith = (column: EventSortColumn) => eventSortDirection(column, tab)
   const sort = readOneOf(search.sort, EVENT_SORT_COLUMNS) ?? DEFAULT_EVENT_SORT
-  const direction = search.direction ?? eventSortDirection(sort)
-  const toggleSort = useListSort<EventSortColumn>({ sort, direction }, eventSortDirection)
-  const categoryName = search.category ? data.categories.find((category) => category.id === search.category)?.name : undefined
-
-  const [massSelect, setMassSelect] = React.useState(false)
-  const selection = useSelection()
-  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const newsletters = useNewsletterPicks("events")
-  const [confirm, setConfirm] = React.useState<{ ids: string[]; title: string | null; dates: number; people: People } | null>(null)
-  // Held through the window's closing fade, so its words stay.
-  const lastConfirm = useLastValue(confirm)
-  const [run, busy] = useAsyncAction(getEventErrorMessage)
-  const [pressedId, setPressedId] = React.useState<string>()
-  /** Bumped when a bulk change reaches the open event, so its record is read again. */
-  const [recordRead, setRecordRead] = React.useState(0)
-
-  const listKey = `${q}|${tab}|${search.category ?? ""}|${sort}|${direction}|${viewDays}|${page.page}|${page.pageSize}`
-  useClearSelectionOnListChange(selection.setSelected, listKey)
+  const direction = search.direction ?? startsWith(sort)
+  const toggleSort = useListSort<EventSortColumn>({ sort, direction }, startsWith)
 
   const rows = page.events
-  const ids = rows.map((event) => event.id)
   const openId = search.open
-  useOpenFirstRow(ids, openId, listKey)
-  const openRow = rows.find((event) => event.id === openId) ?? null
-
-  const bulk = useBulkChange({
-    one: "event",
-    rows,
-    send: changeEvents,
+  const filterKey = [tab, q, search.category, viewDays].join("|")
+  const work = useRecordWork({
     describeError: getEventErrorMessage,
-    onChanged: async () => {
-      await onChanged()
-    },
-    setSelected: selection.setSelected,
-  })
-  const ticked = [...selection.selected]
-  const change = useBulkChangeAsk({
-    count: ticked.length,
-    one: "event",
-    many: "events",
-    busy: bulk.busy,
-    categories: data.categories,
-    // The only kind with a free featured switch. A listing owner's paid spot
-    // is a separate record and nothing here touches it.
-    canFeature: true,
-    onRun: async (next) => {
-      const went = await bulk.run(ticked, next)
-      // The open event's form holds its fields as it opened, and its next
-      // save sends all of them, so a bulk change to it is read again instead.
-      if (openId && ticked.includes(openId)) setRecordRead((count) => count + 1)
-      return went
+    refresh: () => {
+      eventCache.forget()
+      return onChanged()
     },
   })
+  const list = useRecordsList({
+    noun: NOUN,
+    rows: rows.map(({ id, title }) => ({ id, name: title })),
+    openId,
+    filterKey,
+    listKey: [filterKey, sort, direction, page.page, page.pageSize].join("|"),
+    work,
+    describeError: getEventErrorMessage,
+  })
+  const { ticked } = list
+  const newsletters = useNewsletterPicks("events")
+  React.useEffect(() => () => eventCache.forget(), [])
 
   const festivals = useJoinFestival({
     fromSelect: true,
     onJoined: async (_festivalId, leftOut) => {
-      await onChanged()
+      await work.readAgain(ticked)
       // A repeating event that was left out stays ticked, as any refused row does.
-      selection.setSelected(new Set(leftOut))
-      if (openId && ticked.includes(openId)) setRecordRead((count) => count + 1)
+      list.keepTicked(leftOut)
     },
   })
 
-  /** A draft copy, opened at once so the admin can change the day. */
-  const duplicate = (event: { id: string }) =>
-    void run(async () => {
-      const made = await copyEvent(event.id)
-      await onChanged()
-      setListSearch({ tab: "draft", open: made.id, page: undefined })
-    })
+  const actionsOf = ({ id, title, slug, status, laterDates }: ActionEvent): RecordAction[] => {
+    const published = status === "published"
+    return [
+      pageAction({ word: "event", path: `/events/${slug}`, published }),
+      publishAction(published, () => work.act(id, () => saveEvent({ id, status: published ? "draft" : "published" }))),
+      // A draft copy, opened at once so the admin can change the day.
+      duplicateAction(
+        () =>
+          void work.run(async () => {
+            const made = await work.many([id], () => copyEvent(id))
+            await work.refresh()
+            setListSearch({ tab: "draft", open: made.id, sort: undefined, direction: undefined, page: undefined })
+          })
+      ),
+      ...newsletters.actions(id),
+      deleteAction({
+        title: `Delete ${title}?`,
+        description: () => goesWith([id], laterDates),
+        describeError: getEventErrorMessage,
+        work: () => list.deleteMany(() => removeEvents([id])),
+      }),
+    ]
+  }
 
-  const askToDelete = (list: string[], title: string | null) =>
-    void run(async () =>
-      setConfirm({
-        ids: list,
-        title,
-        dates: rows.filter((event) => list.includes(event.id)).reduce((sum, event) => sum + event.seriesDates.total, 0),
-        // Read as the question opens, so the list never counts sign-ups for every row.
-        people: await loadEventDeleteImpact(list),
-      })
-    )
-
-  const toggleMassSelect = (tickId?: string) => {
-    if (massSelect) {
-      selection.clear()
-      setMassSelect(false)
-      return
-    }
-    setMassSelect(true)
-    if (tickId) selection.setSelected(new Set([tickId]))
+  const bulk = {
+    picks: [
+      categoryBulk(list, categories, getEventErrorMessage, (change) => changeEvents(ticked, { kind: "category", ...change })),
+      {
+        key: "festival",
+        label: "Add to a festival",
+        icon: TentIcon,
+        content: (menu) => <FestivalRows menu={menu} onPick={(festivalId) => festivals.join(festivalId, ticked)} />,
+      } satisfies BulkPick,
+      newsletters.pick(ticked),
+    ],
+    actions: [
+      ...publishBulk(list, (status) => changeEvents(ticked, { kind: "status", status })),
+      ...featureBulk(list, "the Events page", (featured) => changeEvents(ticked, { kind: "featured", featured })),
+      deleteBulk(
+        list,
+        () => goesWith(ticked, rows.filter((event) => ticked.includes(event.id)).reduce((sum, event) => sum + event.seriesDates.total, 0)),
+        () => removeEvents(ticked)
+      ),
+    ],
   }
 
   const filterCount = (viewDays !== "all" ? 1 : 0) + (search.category ? 1 : 0)
-  const rightClicked = rightClick ? rows.find((event) => event.id === rightClick.id) : undefined
-  const anyEvents = page.tabCounts.upcoming + page.tabCounts.past + page.tabCounts.draft > 0
-
-  const ask = (step: () => void) => (menu: { close: () => void }) => () => {
-    menu.close()
-    step()
-  }
+  const narrowed = Boolean(q.trim() || search.category)
+  const anyEvents = EVENT_TABS.some((each) => page.tabCounts[each] > 0)
+  const dateOf = (event: EventSummary) => wallClockWithYear(event.nextStart, page.today)
 
   const middle = (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <CrmListHeader
-        tabs={
-          <>
-            <PanelReopenButton side="left" label="Show the page" />
-            <DashboardTabs
-              value={tab}
-              onValueChange={(value) => setListSearch({ tab: value === "upcoming" ? undefined : value, page: undefined })}
-              tabs={EVENT_TABS.map((each) => ({ value: each, label: EVENT_TAB_LABELS[each], count: page.tabCounts[each] }))}
-            />
-          </>
-        }
-        end={<PanelReopenButton side="right" label="Show the event" />}
-        selected={
-          massSelect && ticked.length ? (
-            <SelectedMenu
-              count={ticked.length}
-              busy={busy || bulk.busy || festivals.busy}
-              onClear={selection.clear}
-              pages={{
-                newsletters: newsletters.page(ticked),
-                festival: {
-                  title: "Add to a festival",
-                  content: (menu) => (
-                    <FestivalRows
-                      onPick={(festivalId) => {
-                        menu.close()
-                        festivals.join(festivalId, ticked)
-                      }}
-                    />
-                  ),
-                },
-              }}
-              main={(menu) => (
-                <>
-                  <SelectedMenuRow onClick={ask(change.ask.category)(menu)}>
-                    <TagIcon className="size-4" />
-                    Set a category
-                  </SelectedMenuRow>
-                  <SelectedMenuRow page="festival" onClick={() => menu.step("festival")}>
-                    <TentIcon className="size-4" />
-                    Add to a festival
-                  </SelectedMenuRow>
-                  <SelectedMenuRow onClick={ask(() => change.ask.status("published"))(menu)}>Publish</SelectedMenuRow>
-                  <SelectedMenuRow onClick={ask(() => change.ask.status("draft"))(menu)}>Unpublish</SelectedMenuRow>
-                  <SelectedMenuRow onClick={ask(() => change.ask.featured(true))(menu)}>
-                    <SparklesIcon className="size-4" />
-                    Feature
-                  </SelectedMenuRow>
-                  <SelectedMenuRow onClick={ask(() => change.ask.featured(false))(menu)}>Stop featuring</SelectedMenuRow>
-                  <NewsletterMenuRow menu={menu} />
-                  <SelectedMenuSeparator />
-                  <SelectedMenuRow className="text-destructive" onClick={ask(() => askToDelete(ticked, null))(menu)}>
-                    <Trash2Icon className="size-4" />
-                    Delete
-                  </SelectedMenuRow>
-                </>
-              )}
-            />
-          ) : null
-        }
-        menuLabel="More for events"
-        search={{
-          name: "event-search",
-          label: "Search events by title, address or place",
-          placeholder: "Search events",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined, page: undefined }),
-        }}
-        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        filter={
-          <FilterPopover
-            contentClassName="w-60"
-            count={filterCount}
-            onClear={() => setListSearch({ days: undefined, category: undefined, page: undefined })}
-            save={null}
-          >
-            <FilterRow id="events-views" label="Views counted over">
-              <Select
-                value={String(viewDays)}
-                onValueChange={(value) => setListSearch({ days: value === "all" ? undefined : 30, page: undefined })}
-              >
-                <SelectTrigger id="events-views" className="h-8 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {EVENT_VIEW_RANGES.map((days) => (
-                    <SelectItem key={days} value={String(days)}>
-                      {EVENT_VIEW_RANGE_LABELS[days]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterRow>
-            {categoryName ? (
-              <p className="text-sm text-muted-foreground">Only events in {categoryName}, picked in the Categories block.</p>
-            ) : null}
-          </FilterPopover>
-        }
-        primary={<NewEventDropdown />}
-      />
-      <CrmTable<EventSortColumn>
-        columns={[
-          { key: "title", label: "Event", column: "main", className: "min-w-40" },
-          { key: "date", label: "Date", column: "meta", className: "hidden md:hidden @lg:table-cell" },
-          {
-            key: "views",
-            label: viewDays === "all" ? "Views" : "30-day views",
-            column: "meta",
-            className: "hidden md:hidden @2xl:table-cell",
-          },
-          { key: "updated", label: "Updated", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-        ]}
-        sort={sort}
-        direction={direction}
-        onSort={toggleSort}
-        select={
-          massSelect
-            ? {
-                noun: "events",
-                disabled: ids.length === 0,
-                checked: selection.selectAllState(ids),
-                onToggle: () => selection.toggleVisible(ids),
-              }
-            : null
-        }
-        empty={
-          rows.length > 0 ? null : q.trim() || filterCount ? (
-            <NoMatches
-              words={q}
-              noun="events"
-              onClear={() => setListSearch({ q: undefined, days: undefined, category: undefined, page: undefined })}
-            />
-          ) : anyEvents ? (
-            tab === "upcoming" ? (
-              "Nothing is coming up."
-            ) : (
-              `No ${EVENT_TAB_LABELS[tab].toLowerCase()} events.`
-            )
-          ) : (
-            "No events yet. Make the first one with New event."
-          )
-        }
-      >
-        {rows.map((event) => (
-          <CrmTableRow
-            key={event.id}
-            open={event.id === openId}
-            label={event.title}
-            tick={{ shown: massSelect, ticked: selection.selected.has(event.id), onToggle: () => selection.toggle(event.id) }}
-            onOpen={() => {
-              setPressedId(event.id)
-              setOpen(event.id)
-            }}
-            buttons={[{ label: `Duplicate ${event.title}`, icon: <CopyIcon className="size-4" />, onPress: () => duplicate(event) }]}
-            onDelete={() => askToDelete([event.id], event.title)}
-            onRightClick={(x, y) => setRightClick({ id: event.id, x, y })}
-          >
-            <MainCell lead={<RowThumbnail url={event.coverImage} icon={CalendarIcon} />} name={event.title} line={rowLine(event)} />
-            <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-              {wallClockWithYear(event.nextStart, page.today)}
-            </TableCell>
-            <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @2xl:table-cell">
-              {event.views.toLocaleString()}
-            </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
-              {formatDate(event.updatedAt)}
-            </TableCell>
-          </CrmTableRow>
-        ))}
-      </CrmTable>
-      <ListPager page={page.page} pageSize={page.pageSize} total={page.total} />
-      {rightClick && rightClicked ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={[
-            { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => duplicate(rightClicked) },
-            ...newsletters.items(rightClicked.id),
-            {
-              label: "Delete",
-              icon: <Trash2Icon className="size-4" />,
-              destructive: true,
-              onSelect: () => askToDelete([rightClicked.id], rightClicked.title),
-            },
-          ]}
-          onClose={() => setRightClick(null)}
-        />
-      ) : null}
-    </div>
+    <RecordsList<EventSummary, EventSortColumn>
+      name="events"
+      list={list}
+      rows={rows}
+      tabs={<ListTabs value={tab} counts={page.tabCounts} />}
+      search={{ value: q, label: "Search events by title, address or place" }}
+      filter={
+        <FilterPopover contentClassName="w-60" count={filterCount} onClear={() => setListSearch(NO_FILTERS)} save={null}>
+          <FilterChoice
+            id="events-category"
+            label="Category"
+            value={search.category}
+            all="All categories"
+            options={categoryTreeOrder(categories).map(({ category }) => ({ value: category.id, label: category.name }))}
+            onPick={(category) => setListSearch({ category, page: undefined })}
+          />
+          <ViewsFilter id="events-views" days={search.days} onPick={(days) => setListSearch({ days, page: undefined })} />
+        </FilterPopover>
+      }
+      primary={<NewEventDropdown />}
+      main={{
+        key: "title",
+        label: "Event",
+        cell: (event) => ({
+          lead: <RowThumbnail url={event.coverImage} icon={CalendarIcon} />,
+          name: event.title,
+          narrow: dateOf(event),
+          line: rowLine(event),
+        }),
+      }}
+      columns={[
+        { key: "date", label: "Date", className: "hidden md:hidden @lg:table-cell", cell: dateOf },
+        {
+          key: "views",
+          label: viewsHeading(viewDays),
+          className: "hidden md:hidden @2xl:table-cell",
+          cellClassName: "tabular-nums",
+          cell: (event) => event.views.toLocaleString(),
+        },
+        { key: "updated", label: "Updated", className: "hidden md:hidden @4xl:table-cell", cell: (event) => formatDate(event.updatedAt) },
+      ]}
+      sort={sort}
+      direction={direction}
+      onSort={toggleSort}
+      actions={(event) => actionsOf({ ...event, laterDates: event.seriesDates.total })}
+      bulk={bulk}
+      empty={
+        narrowed ? (
+          <NoMatches words={q} noun="events" onClear={() => setListSearch({ q: undefined, ...NO_FILTERS })} />
+        ) : !anyEvents ? (
+          "No events yet. Make the first one with New event."
+        ) : tab === "upcoming" ? (
+          "Nothing is coming up."
+        ) : (
+          `No ${EVENT_TAB_LABELS[tab].toLowerCase()} events.`
+        )
+      }
+      pager={page}
+      prefetch={(id) => eventCache.prefetch(id)}
+    />
   )
 
   return frame({
-    ids,
-    showMiddleFor: listKey,
-    showRightFor: pressedId && pressedId === openId ? pressedId : undefined,
+    ids: list.ids,
+    showMiddleFor: list.listKey,
+    showRightFor: list.showRightFor,
     middle,
     right: {
       label: "Event",
       showLabel: "Show the event",
       content: openId ? (
         <EventRecord
-          key={`${openId}:${recordRead}`}
+          key={openId}
           eventId={openId}
-          title={openRow?.title ?? "Event"}
-          categories={data.categories}
-          actions={{
-            busy,
-            duplicate: () => duplicate({ id: openId }),
-            remove: () => askToDelete([openId], openRow?.title ?? null),
+          title={rows.find((event) => event.id === openId)?.title ?? "Event"}
+          read={eventCache.get.bind(eventCache)}
+          categories={categories}
+          work={work}
+          actionsOf={actionsOf}
+          onSaved={() => {
+            eventCache.forget(openId)
+            void onChanged()
           }}
-          onSaved={() => void onChanged()}
-          onOpenEvent={(id) => setOpen(id)}
+          onOpenEvent={list.open}
+          onGone={list.skip}
         />
       ) : (
         <EmptyRecord
           title="Event"
           icon={<CalendarIcon aria-hidden />}
-          line={anyEvents ? "Click an event to see it here." : "Make an event with New event to see it here."}
+          line={narrowed ? NO_MATCH_LINE : "Make an event with New event to see it here."}
           hideLabel="Hide the event"
         />
       ),
     },
-    windows: (
-      <>
-        {change.windows}
-        {festivals.window}
-        <ConfirmDialog
-          open={confirm !== null}
-          onOpenChange={(open) => {
-            if (!open) setConfirm(null)
-          }}
-          title={lastConfirm && lastConfirm.ids.length === 1 ? "Delete this event?" : `Delete ${lastConfirm?.ids.length ?? 0} events?`}
-          description={lastConfirm ? deleteWarning(lastConfirm) : null}
-          confirmLabel={lastConfirm && lastConfirm.ids.length > 1 ? `Delete ${lastConfirm.ids.length} events` : "Delete event"}
-          destructive
-          loading={busy}
-          onConfirm={() =>
-            void run(async () => {
-              if (!confirm) return
-              const { done, kept } = await removeEvents(confirm.ids)
-              // The list is read again first: moving to another record at the
-              // same moment would call that reading off and leave the row there.
-              await onChanged()
-              // The open event gone, the first row opens in its place.
-              if (openId && done.includes(openId)) setOpen(undefined)
-              selection.setSelected(new Set(kept))
-              if (done.length === 0) {
-                throw new Error("No events were deleted. They may already be gone, and the list has been read again.")
-              }
-              setConfirm(null)
-            })
-          }
-        />
-      </>
-    ),
+    windows: festivals.question,
   })
 }
 
 /** The site's festivals to pick from, read when the menu steps into them. */
-function FestivalRows({ onPick }: { onPick: (festivalId: string) => void }) {
+function FestivalRows({ menu, onPick }: { menu: SelectedMenuControls; onPick: (festivalId: string) => void }) {
   const read = useLoad(loadFestivalChoices, getFestivalErrorMessage)
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} />
   if (!read.data) return <LoadingRow label="Reading the festivals…" />
-  if (!read.data.length) {
-    return <p className="px-1.5 py-1 text-sm text-muted-foreground">Make a festival in the Festivals row first.</p>
-  }
   return (
-    <ScrollArea viewportClassName="max-h-64">
-      {read.data.map((festival) => (
-        <SelectedMenuRow key={festival.id} onClick={() => onPick(festival.id)}>
-          <span className="min-w-0 truncate">{festival.title}</span>
-        </SelectedMenuRow>
-      ))}
-    </ScrollArea>
+    <BulkPickRows
+      menu={menu}
+      none="Make a festival in the Festivals row first."
+      rows={read.data.map((festival) => ({
+        key: festival.id,
+        label: <span className="min-w-0 truncate">{festival.title}</span>,
+        value: festival.id,
+      }))}
+      onPick={onPick}
+    />
   )
 }
 
@@ -470,21 +296,18 @@ function rowLine(event: EventSummary): string {
   return parts.join(" · ")
 }
 
-type People = Awaited<ReturnType<typeof loadEventDeleteImpact>>
-
-/** What the delete window says goes, dates of repeating events included, and who loses their place. */
-function deleteWarning(confirm: { ids: string[]; title: string | null; dates: number; people: People }): string {
-  return [deleteWords(confirm), peopleNotTold(confirm.people)].filter(Boolean).join(" ")
-}
-
-function deleteWords(confirm: { ids: string[]; title: string | null; dates: number }): string {
-  const keeps = "The listings and categories they point at stay."
-  const datesText = (count: number) => `${count} later ${count === 1 ? "date" : "dates"}`
-  if (confirm.ids.length > 1) {
-    const dates = confirm.dates ? ` So do ${datesText(confirm.dates)} of the repeating events among them.` : ""
-    return `${confirm.ids.length} events go for good, and their pages stop existing.${dates} ${keeps}`
-  }
-  const title = confirm.title ?? "The event"
-  if (confirm.dates) return `${title} and its ${datesText(confirm.dates)} go for good, and their pages stop existing. ${keeps}`
-  return `${title} goes for good, and its page stops existing. The listings and categories it points at stay.`
+/** What goes with these events, read before the question is asked: their later dates, and who loses their place. */
+async function goesWith(ids: string[], laterDates: number) {
+  const people = peopleNotTold(await loadEventDeleteImpact(ids))
+  const one = ids.length === 1
+  const dates = laterDates ? `${one ? "Its" : "Their"} ${laterDates} later ${laterDates === 1 ? "date goes" : "dates go"} too.` : ""
+  return [
+    one ? "Its page stops opening." : "Their pages stop opening.",
+    dates,
+    `The listings and categories ${one ? "it points" : "they point"} at stay.`,
+    people,
+    "This can't be undone.",
+  ]
+    .filter(Boolean)
+    .join(" ")
 }

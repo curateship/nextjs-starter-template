@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { bulkIdsInput } from "@/lib/api/bulk-change-input"
 import { describeAuthError } from "@/lib/api/error-message"
 import { SAVED_IDS_PER_READ } from "@/lib/directory/saved-marks-limit"
 import { findCurrentUser } from "@/server/auth/security"
@@ -238,15 +239,6 @@ export const SAVED_COLLECTION_SORT_COLUMNS = [
 export type SavedCollectionSortColumn =
   (typeof SAVED_COLLECTION_SORT_COLUMNS)[number]
 
-export type SavedListsSearch = {
-  q?: string
-  sort?: SavedCollectionSortColumn
-  direction?: "asc" | "desc"
-  page?: number
-  size?: number
-  open?: string
-}
-
 const savedCollectionPageSchema = z.object({
   search: z.string().max(120).optional(),
   sort: z.enum(SAVED_COLLECTION_SORT_COLUMNS).optional(),
@@ -294,12 +286,10 @@ const loadAdminSavedListFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(adminSavedListSchema)
   .handler(async ({ data, context }) => {
-    const collection = await savedCollectionForWorkspace(
+    return savedCollectionForWorkspace(
       await workspaceIdForRequest(context.user.id),
       data.collectionId
     )
-    if (!collection) throw new Error("That saved list no longer exists.")
-    return collection
   })
 
 export function loadAdminSavedList(collectionId: string) {
@@ -366,7 +356,7 @@ export function adminRemoveSavedItem(collectionId: string, item: SaveSubject) {
 const adminDeleteSavedListsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(
-    z.object({ collectionIds: z.array(z.string().uuid()).max(100) })
+    z.object({ collectionIds: bulkIdsInput })
   )
   .handler(async ({ data, context }) =>
     deleteSaveCollectionsAsAdmin(

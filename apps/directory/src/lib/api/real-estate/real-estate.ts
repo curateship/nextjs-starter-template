@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { bulkIdsInput } from "@/lib/api/bulk-change-input"
 import type { CustomSection } from "@/lib/directory/custom-fields"
+import { type ListingViewRange, viewRangeInput } from "@/lib/directory/listing-sort"
 import type { PropertyFeaturedState } from "@/lib/real-estate/real-estate-featured"
 import {
   DEALS,
@@ -27,7 +28,7 @@ import { listCustomSections } from "@/server/directory/custom-sections"
 import { adminGet, adminPost } from "@/server/guards"
 import { siteForJobs } from "@/server/jobs/site"
 import { decideRealEstate, deleteRealEstateForAdmin } from "@/server/real-estate/decisions"
-import { propertyFeaturedState } from "@/server/real-estate/featured-properties"
+import { propertiesWithPaidSpot, propertyFeaturedState } from "@/server/real-estate/featured-properties"
 import { realEstateCountsFor } from "@/server/real-estate/property-counts"
 import { mailRealEstatePrivateLink } from "@/server/real-estate/real-estate-mail"
 import { renewManageLink } from "@/server/real-estate/submissions"
@@ -38,6 +39,8 @@ import {
   endRealEstate,
   getRealEstateRecord,
   listRealEstate,
+  reportedProperties,
+  type ReportedProperty,
   markRealEstateEnded,
   publishRealEstate,
   type RealEstateDecision,
@@ -57,7 +60,7 @@ import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 import { getListingErrorMessage } from "../directory/listings"
 
-export type { RealEstateDecision, RealEstatePatch, RealEstateRecord, SiteRealEstate }
+export type { RealEstateDecision, RealEstatePatch, RealEstateRecord, ReportedProperty, SiteRealEstate }
 
 /**
  * The Real estate dashboard's doors for properties. All admin-only, and all
@@ -70,6 +73,8 @@ const idInput = z.string().min(1).max(36)
 
 export type RealEstateListPage = {
   properties: SiteRealEstate[]
+  /** Needs you: the open reports that cannot wait, above the first page of what else waits. */
+  reports: ReportedProperty[]
   /** How often each one's page was opened, and how many asked, booked and applied, by property id. */
   counts: Record<string, RealEstateCounts>
   total: number
@@ -84,6 +89,8 @@ export type RealEstateListInput = {
   deal?: Deal
   sort?: RealEstateSortColumn
   direction?: "asc" | "desc"
+  /** The days Views are counted over. */
+  days?: ListingViewRange
   q?: string
   page?: number
   limit?: number
@@ -98,6 +105,7 @@ const loadListFn = createServerFn({ method: "GET" })
       deal: z.enum(DEALS).optional(),
       sort: z.enum(REAL_ESTATE_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
+      days: viewRangeInput,
       q: z.string().max(200).optional(),
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
@@ -107,21 +115,22 @@ const loadListFn = createServerFn({ method: "GET" })
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
-    const [found, tabCounts] = await Promise.all([
+    const narrowed = { search: data.q, kindId: data.kindId, deal: data.deal }
+    const [found, reports, tabCounts] = await Promise.all([
       listRealEstate(site, {
+        ...narrowed,
         tab: data.tab,
-        search: data.q,
-        kindId: data.kindId,
-        deal: data.deal,
+        viewDays: data.days,
         sort: data.sort,
         direction: data.direction,
         limit: pageSize,
         offset: (page - 1) * pageSize,
       }),
-      realEstateTabCounts(site),
+      data.tab === "waiting" && page === 1 ? reportedProperties(site, narrowed) : [],
+      realEstateTabCounts(site, narrowed),
     ])
-    const counts = await realEstateCountsFor(site, found.properties)
-    return { ...found, counts, page, pageSize, tabCounts }
+    const counts = await realEstateCountsFor(site, found.properties, undefined, data.days)
+    return { ...found, reports, counts, page, pageSize, tabCounts }
   })
 
 /** One page of one tab of the Properties list, with every tab's count. */
@@ -300,7 +309,7 @@ const copyFn = createServerFn({ method: "POST" })
     )
   )
 
-/** Duplicate: a new draft called "Copy of …". */
+/** Duplicate: a new draft with "(copy)" after its title. */
 export function duplicateRealEstate(id: string) {
   return copyFn({ data: { id } })
 }
@@ -315,7 +324,14 @@ const idsInput = z.object({ ids: bulkIdsInput })
 const impactFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(idsInput)
-  .handler(async ({ data, context }) => realEstateDeleteImpact(await workspaceIdForRequest(context.user.id), data.ids))
+  .handler(async ({ data, context }) => {
+    const site = await workspaceIdForRequest(context.user.id)
+    const [impact, paidSpots] = await Promise.all([
+      realEstateDeleteImpact(site, data.ids),
+      propertiesWithPaidSpot(site, data.ids),
+    ])
+    return { ...impact, paidSpots }
+  })
 
 /** What deleting these properties takes with it, read before anything goes. */
 export function loadRealEstateDeleteImpact(ids: string[]) {

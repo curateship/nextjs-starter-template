@@ -1,23 +1,22 @@
 import * as React from "react"
-
 import { FileTextIcon } from "lucide-react"
 
-import {
-  PostEditorWords,
-  PostOutline,
-  type PostEditorHandle,
-} from "@/components/posts/post-document-editor"
-import { postLine, PostGapLines, PostStateLine, SeePost } from "@/components/posts/posts-dashboard/post/post-parts"
+import { PostOutline, PostWordCount, type PostEditorHandle } from "@/components/posts/post-document-editor"
+import { postLine, postStatus } from "@/components/posts/posts-dashboard/post/post-parts"
 import type { PostForm } from "@/components/posts/posts-dashboard/post/use-post-form"
 import { WordsTitle } from "@/components/posts/posts-dashboard/words-title"
+import { RecordStatusDot, RecordStatusProvider } from "@/components/shared/record-status"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { MAX_POST_TITLE } from "@/lib/posts/post-limits"
+import { cn } from "@/lib/utils"
 
 /**
  * The big window (task posts/01, Part 2): the open post's own editor in a wide
- * column, with the Outline always open on its left. It holds no copy of the
- * post. While it is up the right panel leaves the words to it.
+ * column, with the Outline on its left and the post's cards on its right. It
+ * holds no copy of the post. While it is up the right panel leaves the words
+ * and the cards to it.
  */
 export function PostWindow({
   open,
@@ -26,9 +25,11 @@ export function PostWindow({
   form,
   handle,
   locked,
-  menu,
-  onFixAddress,
-  foot,
+  words,
+  notices,
+  side,
+  footer,
+  children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -37,16 +38,21 @@ export function PostWindow({
   form: PostForm
   handle: PostEditorHandle
   locked: boolean
-  menu: React.ReactNode
-  onFixAddress: () => void
-  foot: React.ReactNode
+  words: React.ReactNode
+  /** What needs a look, which the dot after the title says. */
+  notices: React.ReactNode
+  /** Its Details and the cards after them. */
+  side: React.ReactNode
+  footer: React.ReactNode
+  /** What asks something, which has to be inside the window to be clicked. */
+  children: React.ReactNode
 }) {
-  const { draft, set, listings, rememberListing, people, rememberPerson } = form
+  const { draft, set } = form
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         variant="admin"
-        className="h-[calc(100vh-3rem)] data-[variant=admin]:max-h-[calc(100vh-3rem)] data-[variant=admin]:sm:max-w-[min(90rem,calc(100vw-3rem))]"
+        className="@container h-[calc(100vh-3rem)] data-[variant=admin]:max-h-[calc(100vh-3rem)] data-[variant=admin]:sm:max-w-[min(90rem,calc(100vw-3rem))]"
         // The words take the cursor, not the first button.
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -65,16 +71,19 @@ export function PostWindow({
             <FileTextIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           )}
           <div className="grid min-w-0 flex-1 leading-tight">
-            <DialogTitle className="truncate text-base">{draft.title.trim() || "Untitled post"}</DialogTitle>
+            <RecordStatusProvider>
+              <span className="flex min-w-0 items-center gap-1">
+                <DialogTitle className="truncate text-base">{draft.title.trim() || "Untitled post"}</DialogTitle>
+                <RecordStatusDot status={postStatus(form)} />
+              </span>
+              {notices}
+            </RecordStatusProvider>
             <DialogDescription className="truncate text-xs">{postLine(form)}</DialogDescription>
           </div>
-          <SeePost form={form} words />
-          {menu}
+          <PostWordCount body={draft.body} className="shrink-0" />
         </header>
-        <PostStateLine form={form} onFixAddress={onFixAddress} className="px-5" />
-        <PostGapLines form={form} className="px-5" />
         <div className="flex min-h-0 flex-1">
-          <aside className="hidden w-64 shrink-0 flex-col border-r md:flex" aria-label="Outline">
+          <aside className="hidden w-64 shrink-0 flex-col border-r @5xl:flex" aria-label="Outline">
             <div className="grid gap-0.5 px-4 pt-4 pb-2">
               <h3 className="text-sm font-medium">Outline</h3>
               <p className="text-xs text-muted-foreground">Click to jump. Drag to move a whole section.</p>
@@ -96,19 +105,21 @@ export function PostWindow({
                 className="[&_textarea]:text-3xl"
                 onChange={(title) => set({ title })}
               />
-              <PostEditorWords
-                handle={handle}
-                listings={listings}
-                onListingPicked={rememberListing}
-                people={people}
-                onPersonPicked={rememberPerson}
-              />
+              {words}
             </div>
           </ScrollArea>
+          <aside className="hidden w-80 shrink-0 border-l @3xl:block" aria-label="About the post">
+            <ScrollArea className="h-full">
+              <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER)}>
+                {side}
+              </div>
+            </ScrollArea>
+          </aside>
         </div>
-        <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t px-5 py-3">
-          {foot}
+        <footer className="flex shrink-0 justify-end border-t bg-muted/50 px-5 py-3">
+          <div className="w-full max-w-md">{footer}</div>
         </footer>
+        {children}
       </DialogContent>
     </Dialog>
   )

@@ -21,6 +21,7 @@ import {
   setListingCategories,
   updateListing,
 } from "@/server/directory/listings"
+import { createListingType } from "@/server/directory/listing-types"
 import { recordVisit } from "@/server/traffic"
 
 /**
@@ -309,6 +310,20 @@ describe("the admin list", () => {
     expect(narrowed.listings[0].id).toBe(ramen.id)
   })
 
+  it("narrows to one type, in the list and on its tabs, and finds nothing by another site's", async () => {
+    const bar = await createListingType(site, { name: "Bar", color: "teal" }, database)
+    const other = await insertWorkspace(database, { name: "Elsewhere", subdomain: "elsewhere" })
+    const theirs = await createListingType(other.id, { name: "Bar", color: "teal" }, database)
+    const rum = await createListing(site, { title: "Rum Room" }, database)
+    await createListing(site, { title: "Bike Shop" }, database)
+    await updateListing(site, rum.id, { typeId: bar.id }, database)
+
+    const narrowed = await listListings(site, { typeId: bar.id }, database)
+    expect(narrowed.listings.map((row) => row.title)).toEqual(["Rum Room"])
+    expect(await listingStatusCounts(site, { typeId: bar.id }, database)).toEqual({ published: 0, draft: 1, closed: 0 })
+    expect((await listListings(site, { typeId: theirs.id }, database)).total).toBe(0)
+  })
+
   it("counts every listing under each status heading, for the words in view", async () => {
     await createListing(site, { title: "A draft" }, database)
     const live = await createListing(site, { title: "Z live" }, database)
@@ -423,7 +438,7 @@ describe("copying and deleting", () => {
     await setListingCategories(site, listing.id, [food.id], food.id, database)
 
     const copy = await duplicateListing(site, listing.id, database)
-    expect(copy.title).toBe("Copy of Joes")
+    expect(copy.title).toBe("Joes (copy)")
     expect(copy.status).toBe("draft")
     expect(copy.slug).not.toBe(listing.slug)
     expect(copy.gallery).toEqual(["https://images.example/one.jpg"])

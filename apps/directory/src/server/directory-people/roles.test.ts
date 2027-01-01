@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { sectionsFor } from "@/lib/directory/custom-fields"
 import { createCustomSection, listCustomSections, updateCustomSection } from "@/server/directory/custom-sections"
 import { currentAddressFor } from "@/server/directory/old-addresses"
+import { saveSiteOrder } from "@/server/directory/site-order"
 import { copyDirectoryWorkspace } from "@/server/directory/workspace-copy"
 import { mergeListings } from "@/server/directory/duplicates"
 import { changePeople, findPerson, listPeople } from "@/server/directory-people/people"
@@ -11,10 +12,9 @@ import {
   deletePeopleRoles,
   listPeopleRoles,
   peopleRoleDeleteImpact,
-  reorderPeopleRoles,
   updatePeopleRole,
 } from "@/server/directory-people/roles"
-import { directoryPersonClaims, directoryPersonEdits, directoryPersonSuggestions } from "@/server/directory-people/schema"
+import { directoryPeopleRoles, directoryPersonClaims, directoryPersonEdits, directoryPersonSuggestions } from "@/server/directory-people/schema"
 import { addPerson, closePeopleWorld, peopleWorld, type PeopleWorld } from "@/server/directory-people/test-people"
 import { insertWorkspace } from "@/server/test-support"
 
@@ -40,7 +40,7 @@ describe("roles", () => {
     await updatePeopleRole(world.alpha, world.dentist, { slug: "family-dentists" }, world.database)
     expect(await currentAddressFor(world.alpha, "person-role", "dentists", world.database)).toBe("family-dentists")
     await expect(updatePeopleRole(world.beta, world.dentist, { name: "Mine" }, world.database)).rejects.toThrow("no longer exists")
-    await reorderPeopleRoles(world.alpha, [world.chef, world.betaDentist, world.dentist], world.database)
+    await saveSiteOrder(directoryPeopleRoles, world.alpha, [world.chef, world.betaDentist, world.dentist], world.database)
     expect((await listPeopleRoles(world.alpha, world.database)).map((role) => role.name)).toEqual(["Chef", "Dentist"])
   })
 

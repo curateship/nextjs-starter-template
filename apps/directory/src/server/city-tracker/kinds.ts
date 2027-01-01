@@ -25,21 +25,21 @@ import { firstFreeSlug, requireFreeSlug } from "@/server/directory/slug-rules"
  * Everything is scoped to one site.
  */
 
-const KIND_IS_GONE = "That kind no longer exists."
-const KIND_NOUN = { one: "kind", many: "kinds" }
+const KIND_IS_GONE = "That type no longer exists."
+const KIND_NOUN = { one: "type", many: "types" }
 
 const clean = (value: string, max: number) => value.replace(/\s+/g, " ").trim().slice(0, max).trim()
 
 function cleanName(raw: string): string {
   const name = clean(raw, TRACKER_KIND_NAME_MAX)
-  if (!name) throw new Error("A kind needs a name.")
+  if (!name) throw new Error("A type needs a name.")
   return name
 }
 
 const thisKind = (workspaceId: string, id: string) =>
   and(eq(cityTrackerKinds.id, id), eq(cityTrackerKinds.workspaceId, workspaceId))
 
-const nameTaken = (name: string) => `This site already has a kind called ${name}.`
+const nameTaken = (name: string) => `This site already has a type called ${name}.`
 
 async function nameIsTaken(workspaceId: string, name: string, exceptId: string | null, database: CustomShellDb) {
   const [row] = await database
@@ -171,7 +171,7 @@ export async function updateTrackerKind(
   }
   if (patch.pluralName !== undefined) {
     values.pluralName = clean(patch.pluralName, TRACKER_KIND_NAME_MAX)
-    if (!values.pluralName) throw new Error("A kind needs a name for many, such as Condos.")
+    if (!values.pluralName) throw new Error("A type needs a name for many, such as Condos.")
   }
   if (patch.icon !== undefined) values.icon = patch.icon
   if (patch.color !== undefined) values.color = patch.color
@@ -201,29 +201,7 @@ export async function updateTrackerKind(
   return { slug: row.slug }
 }
 
-/** The order they were dragged into. Ids that are gone, or another site's, are passed over. */
-export async function reorderTrackerKinds(workspaceId: string, ids: string[], database: CustomShellDb = db): Promise<void> {
-  const known = new Set((await listTrackerKinds(workspaceId, database)).map((kind) => kind.id))
-  const order = [...new Set(ids)].filter((id) => known.has(id))
-  await database.transaction(async (tx) => {
-    for (const [index, id] of order.entries()) {
-      await tx.update(cityTrackerKinds).set({ displayOrder: index }).where(thisKind(workspaceId, id))
-    }
-  })
-  clearPublicDirectoryCache(workspaceId)
-}
-
-/** How many places lose their kind when these go, said before one is deleted. */
-export async function trackerKindDeleteImpact(workspaceId: string, ids: string[], database: CustomShellDb = db): Promise<number> {
-  if (!ids.length) return 0
-  const [row] = await database
-    .select({ places: count() })
-    .from(cityTrackerPlaces)
-    .where(and(eq(cityTrackerPlaces.workspaceId, workspaceId), inArray(cityTrackerPlaces.kindId, ids)))
-  return row?.places ?? 0
-}
-
-/** Deletes kinds. Their places stay up and read "No kind". */
+/** Deletes kinds. Their places stay up and have no type. */
 export async function deleteTrackerKinds(workspaceId: string, ids: string[], database: CustomShellDb = db): Promise<void> {
   if (!ids.length) return
   await database.transaction(async (tx) => {
@@ -245,7 +223,7 @@ export async function deleteTrackerKinds(workspaceId: string, ids: string[], dat
 /** This kind's id, or a refusal in words when it is not one of the site's. */
 export async function requireTrackerKind(workspaceId: string, id: string, database: CustomShellDb): Promise<string> {
   const [row] = await database.select({ id: cityTrackerKinds.id }).from(cityTrackerKinds).where(thisKind(workspaceId, id)).limit(1)
-  if (!row) throw new Error("That kind no longer exists. Pick another one.")
+  if (!row) throw new Error("That type no longer exists. Pick another one.")
   return row.id
 }
 

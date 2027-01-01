@@ -1,22 +1,24 @@
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { PERSON_GAPS, type PersonGap } from "@/lib/directory-people/person-fields"
 import { PEOPLE_SORT_COLUMNS, PEOPLE_TABS, type PeopleSortColumn, type PeopleTab } from "@/lib/directory-people/person-sort"
+import { SPOT_SORTS, type SpotSort } from "@/lib/directory/featured-spots"
 import { readListingViewRange, type ListingViewRange } from "@/lib/directory/listing-sort"
-import { withMissing } from "@/lib/directory/listings-dashboard-search"
+import { INVITATION_SORTS, type InvitationSortColumn } from "@/lib/directory/invitation-sort"
+import { REQUEST_SORTS, type RequestSort } from "@/lib/directory/request-sort"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 
 /**
  * What the People dashboard's address holds (task people/01, Part 1), so a
  * reload, Back or a pasted link opens the same row, tab, filters and record.
- * People is the row with no `section`. Roles has no row on the left: the ⋮
- * beside "People" opens it. The three in `PEOPLE_TAB_SECTIONS` belong to
+ * People is the row with no `section`. The three in `PEOPLE_TAB_SECTIONS` belong to
  * People and open from the ⋮ after its tabs.
  */
 
 /** Lists that start under the line of the ⋮ after the tabs (Tyler, 29 Dec 2026: "should be in the tabs", "but hide it in 3 dot dropdown"). */
 export const PEOPLE_TAB_SECTIONS = ["claims", "invitations", "featured"] as const
 export type PeopleTabSection = (typeof PEOPLE_TAB_SECTIONS)[number]
+export const isPeopleList = (name: string): name is PeopleTabSection => (PEOPLE_TAB_SECTIONS as readonly string[]).includes(name)
 
 /** One tab of the People header: a tab of People itself, or a list that belongs under it. */
 export type AnyPeopleTab = PeopleTab | PeopleTabSection
@@ -29,21 +31,16 @@ export const ALL_PEOPLE_TABS: readonly AnyPeopleTab[] = [...PEOPLE_TABS, ...PEOP
  */
 export const PEOPLE_TABS_SHOWN = PEOPLE_TABS.length
 
-/** The People header's tabs in the site's dragged order, every tab there once. */
-export function peopleTabOrder(saved: readonly AnyPeopleTab[]): AnyPeopleTab[] {
-  return withMissing(ALL_PEOPLE_TABS, saved)
-}
-
 export const PEOPLE_SECTIONS = ["overview", "people", "fields", "roles", ...PEOPLE_TAB_SECTIONS] as const
 export type PeopleSection = (typeof PEOPLE_SECTIONS)[number]
 
 /** The rows of the Dashboards block. */
-export const PEOPLE_ROWS = ["overview", "people", "fields"] as const
+export const PEOPLE_ROWS = ["overview", "people", "roles", "fields"] as const
 export type PeopleRow = (typeof PEOPLE_ROWS)[number]
 
 /** A row the Dashboards block can hide or move: every one but Overview. */
 export type PeopleListSection = Exclude<PeopleRow, "overview">
-export const PEOPLE_LIST_SECTIONS: readonly PeopleListSection[] = ["people", "fields"]
+export const PEOPLE_LIST_SECTIONS: readonly PeopleListSection[] = ["people", "roles", "fields"]
 
 export const PEOPLE_SECTION_LABELS: Record<PeopleSection, string> = {
   overview: "Overview",
@@ -80,11 +77,18 @@ export type PeopleSearch = {
   status?: PeopleClaimStatus
   /** Featured people: ended spots too. */
   spots?: "all"
-  sort?: PeopleSortColumn
+  /** Each list takes its own columns from it. */
+  sort?: PeopleSortColumn | NonNullable<RequestSort["sort"]> | InvitationSortColumn | SpotSort
   direction?: "asc" | "desc"
   page?: number
   size?: number
 }
+
+/** Where the dashboard was, in this browser: its row, filters and open record. */
+export const PEOPLE_PLACE_KEY = "directory-people-place"
+
+/** What each row keeps between visits (`useDashboard`). */
+export const PEOPLE_FILTERS = ["tab", "role", "gap", "claimed", "days", "status", "spots", "sort", "direction", "size"] as const satisfies readonly (keyof PeopleSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -110,7 +114,7 @@ export function readPeopleDashboardSearch(search: Record<string, unknown>): Peop
   const status = readOneOf(search.status, CLAIM_STATUSES)
   if (status) out.status = status
   if (search.spots === "all") out.spots = "all"
-  const sort = readOneOf(search.sort, PEOPLE_SORT_COLUMNS)
+  const sort = readOneOf(search.sort, [...PEOPLE_SORT_COLUMNS, ...REQUEST_SORTS, ...INVITATION_SORTS, ...SPOT_SORTS])
   if (sort) out.sort = sort
   const direction = readDirection(search.direction)
   if (direction) out.direction = direction
@@ -135,10 +139,11 @@ export function peopleSectionSearch(section: PeopleSection): PeopleSearch {
   return section === "people" ? {} : { section }
 }
 
-/** The address for a tab of People, or for one of the lists its ⋮ holds. */
-export function peopleTabSearch(tab: AnyPeopleTab): PeopleSearch {
+/** The address for a tab of People, which keeps the words searched for, or for one of the lists its ⋮ holds. */
+export function peopleTabSearch(tab: AnyPeopleTab, q?: string): PeopleSearch {
   const section = readOneOf(tab, PEOPLE_TAB_SECTIONS)
   if (section) return { section }
+  const words = q ? { q } : {}
   const picked = readOneOf(tab, PEOPLE_TABS)
-  return picked && picked !== "published" ? { tab: picked } : {}
+  return picked && picked !== "published" ? { tab: picked, ...words } : words
 }

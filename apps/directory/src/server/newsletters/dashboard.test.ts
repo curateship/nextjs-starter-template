@@ -62,15 +62,16 @@ describe("the Newsletters tab", () => {
     expect(await ids("sent")).toEqual([sent])
     expect(await ids("all")).toHaveLength(4)
     expect(await ids("all", "went")).toEqual([sent])
-    expect((await newsletterCounts(world.alpha, world.database)).views).toEqual({ all: 4, drafts: 1, scheduled: 1, sent: 1, skipped: 1 })
+    expect((await newsletterCounts(world.alpha, world.database)).newsletters).toBe(4)
     expect((await listWorkspaceBroadcasts(world.alpha, {}, world.database)).total).toBe(0)
   })
 
-  it("counts every draft that waits on the Overview, and names the newest", async () => {
-    for (const day of [5, 4, 3, 2, 1]) await world.issue([], daysLater(-day), { status: "draft", sentAt: null, subject: `Older by ${day}` })
-    const newest = await draft()
+  it("starts the Overview with the number on the Needs you tab", async () => {
+    for (const day of [2, 1]) await world.issue([], daysLater(-day), { status: "draft", sentAt: null, subject: `Older by ${day}` })
     await draft({ skippedAt: AT })
-    expect(await newsletterOverview(world.alpha, world.database, AT)).toMatchObject({ waiting: 6, newestDraft: { id: newest, subject: "Waiting" } })
+    const needs = await newsletterNeeds(world.alpha, world.database)
+    expect(needs.filter((need) => need.kind === "draft")).toHaveLength(2)
+    expect((await newsletterOverview(world.alpha, world.database, AT)).waiting).toBe(needs.length)
   })
 
   it("skips a draft and brings it back, and refuses anything else", async () => {
@@ -158,8 +159,8 @@ describe("templates", () => {
   })
 
   it("that are copies are numbered while the name is taken", async () => {
-    for (let each = 0; each < 3; each += 1) await createNewsletterTemplate(world.alpha, { name: "Friday copy", blocks: [], numbered: true }, world.database)
-    const { length } = (await listWorkspaceTemplates(world.alpha, world.database, "newsletters")).filter(({ name }) => ["Friday copy", "Friday copy 2", "Friday copy 3"].includes(name))
+    for (let each = 0; each < 3; each += 1) await createNewsletterTemplate(world.alpha, { name: "Friday", blocks: [], copy: true }, world.database)
+    const { length } = (await listWorkspaceTemplates(world.alpha, world.database, "newsletters")).filter(({ name }) => ["Friday (copy)", "Friday (copy 2)", "Friday (copy 3)"].includes(name))
     expect(length).toBe(3)
   })
 
@@ -177,7 +178,7 @@ describe("templates", () => {
     expect(readPlacesContent("events", events.content).narrow).toEqual({ category: copy.id })
     expect(readPlacesContent("deals", deals.content).narrow).toEqual({})
     expect(await readNewsletterSettings(world.beta, world.database)).toMatchObject({ cap: 7, neverRepeat: 4, businessName: "" })
-    expect((await newsletterCounts(world.beta, world.database)).views.all).toBe(0)
+    expect((await newsletterCounts(world.beta, world.database)).newsletters).toBe(0)
   })
 })
 

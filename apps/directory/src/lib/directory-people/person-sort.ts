@@ -8,15 +8,11 @@ export const PEOPLE_TAB_LABELS: Record<PeopleTab, string> = {
   needs: "Needs you",
   waiting: "Waiting",
   draft: "Draft",
-  left: "Left",
+  left: "Off the lists",
 }
 
 /** The tabs that list people. The other two list what waits for an answer. */
 export type PeopleListTab = Exclude<PeopleTab, "needs" | "waiting">
-
-export function isPeopleListTab(tab: PeopleTab): tab is PeopleListTab {
-  return tab !== "needs" && tab !== "waiting"
-}
 
 export const PEOPLE_SORT_COLUMNS = ["name", "role", "place", "views", "changed"] as const
 export type PeopleSortColumn = (typeof PEOPLE_SORT_COLUMNS)[number]

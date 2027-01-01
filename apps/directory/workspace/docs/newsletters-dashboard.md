@@ -1,20 +1,20 @@
 # The Newsletters dashboard
 
-Admin → Newsletters, at `/admin/newsletters`, is laid out as the City tracker
-dashboard is (`city-tracker-dashboard.md`). `newsletters.md` holds the rules.
+Admin → Newsletters, at `/admin/newsletters`. What it shares with the other
+dashboards is in `shared-dashboards.md`, and `newsletters.md` holds the rules.
 
 - **The rows on the left:** Overview, Newsletters and Subscribers.
 - **Three tabs over the list:** Newsletters, Needs you and Templates (Tyler,
-  30 Dec 2026: "needs you and templates should be tabs here not in the blocks").
-- **The Overview's cards:** Waiting for review, Subscribers, The AI this month
+  30 Dec 2026: "needs you and templates should be tabs here not in the blocks"). The ⋮ after them
+  drags them into order for the whole site.
+- **The Overview's cards:** Needs you, which counts every line of that tab, Subscribers, The AI this month
   beside its cap, Last sent with its opens and clicks, and Sign-ups by box for the
   last 30 days and for all time.
 
 ## The Newsletters tab
 
-- **Columns:** subject, status, template, written and progress. As the panel
-  narrows, progress drops out first, then template, then written.
-- **Views:** All, Drafts, Scheduled, Sent and Skipped.
+- **Columns:** subject, status, template, written and progress.
+- **Status in Filter:** All, Drafts, Scheduled, Sent and Skipped.
 - **A draft being written** shows as a "Writing…" row. When it fails, the row says
   why and no half-made draft is left.
 - **Right-click or tick rows** to skip, bring back or delete drafts. A sent or
@@ -67,7 +67,7 @@ dashboard is (`city-tracker-dashboard.md`). `newsletters.md` holds the rules.
 ## Right-click choices on the other dashboards
 
 - **"Put in the next newsletter" and "Keep out of newsletters"** are on the rows
-  of Listings, Events, Promotions, Posts, Real estate, Jobs, People and City
+  of Listings, Events, Deals, Posts, Real estate, Jobs, People and City
   tracker, and for many rows at once in the "N selected" menu
   (`changing-many-records.md`).
 - **Put in** holds until a newsletter with that place in it is sent. A skipped

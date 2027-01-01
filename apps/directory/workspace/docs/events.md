@@ -592,9 +592,9 @@ code" or "Wheelchair access". A nightlife site makes "Age limit" a choice of
 "All ages" or "19+", picks 19+ on its late shows, and each of those pages
 shows "Age limit: 19+" in a box of its own.
 
-- **Where they are made:** the Custom fields row of the Events dashboard. It
-  is the Listings dashboard's Custom fields row, the same screen and the same
-  kinds of field, holding the events' own list. A section is a heading, like
+- **Where they are made:** Fields on the left of the Events dashboard. It is the
+  same list as the Listings dashboard's, with the same kinds of field, holding the
+  events' own. A section is a heading, like
   "Good to know", with up to 20 fields under it, and a site can have 12 event
   sections besides its 12 listing sections.
 - **Never a filter.** An event field has no "Use as a filter" box, and the

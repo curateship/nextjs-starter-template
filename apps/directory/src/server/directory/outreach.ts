@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto"
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
 import { cleanContactLinks } from "@/lib/directory/contact-links"
+import type { InvitationSort } from "@/lib/directory/invitation-sort"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { escapeHtml } from "@/lib/email/escape-html"
 import { now, uuid } from "@/server/auth/security"
@@ -30,6 +31,7 @@ export type OutreachListing = {
   id: string
   title: string
   slug: string
+  image: string
   email: string
   status: OutreachStatus
   sentAt: Date | null
@@ -104,7 +106,7 @@ const EMAIL_SHAPE = "^[^[:space:]@]+@[^[:space:]@.]+[.][^[:space:]@]+$"
  */
 function reachableListings(workspaceId: string, listingId: string | null = null) {
   return sql`candidate as (
-      select l.id, l.title, l.slug, ${contactEmailSql} as email,
+      select l.id, l.title, l.slug, l.featured_image as image, ${contactEmailSql} as email,
         exists (
           select 1 from real_estate_poster_types t
           where t.workspace_id = ${workspaceId} and t.type_id = l.type_id
@@ -137,6 +139,7 @@ type ReadyRow = {
   id: string
   title: string
   slug: string
+  image: string
   email: string
   sent_at: string | Date | null
   send_status: string | null
@@ -174,17 +177,19 @@ export async function outreachListings(
     search?: string
     limit?: number
     offset?: number
-  } = {},
+  } & InvitationSort = {},
   database: CustomShellDb = db
 ): Promise<{ listings: OutreachListing[]; total: number }> {
   const { limit, offset } = pageBounds(options)
   const search = options.search?.trim()
   const pattern = search ? `%${search}%` : null
+  const turned = options.direction === "desc" ? sql`desc nulls last` : sql`asc nulls last`
+  const order = options.sort === "invited" ? sql`o.created_at ${turned}, lower(r.title)` : sql`lower(r.title) ${turned}`
 
   const result = await database.execute(sql`
     with ${reachableListings(workspaceId)}
     select
-      r.id, r.title, r.slug, r.email,
+      r.id, r.title, r.slug, r.image, r.email,
       o.created_at as sent_at,
       o.status as send_status,
       coalesce(o.error, '') as error,
@@ -220,7 +225,7 @@ export async function outreachListings(
     where ${pattern}::text is null
        or r.title ilike ${pattern}
        or r.email ilike ${pattern}
-    order by r.title asc, r.id asc
+    order by ${order}, r.id asc
     limit ${limit} offset ${offset}
   `)
 
@@ -244,6 +249,7 @@ export async function outreachListings(
       id: row.id,
       title: row.title,
       slug: row.slug,
+      image: row.image,
       email: row.email,
       status: row.opted_out ? "opted_out" : row.send_status ? "sent" : "ready",
       sentAt: row.sent_at ? new Date(row.sent_at) : null,

@@ -5,6 +5,7 @@ import {
   LISTING_SORT_COLUMNS,
   type ListingSortColumn,
   type ListingViewRange,
+  viewRangeInput,
 } from "@/lib/directory/listing-sort"
 import {
   DIRECTORY_LISTING_STATUSES,
@@ -16,11 +17,8 @@ import {
   statusChangeInput,
   typeChangeInput,
 } from "@/lib/api/bulk-change-input"
-import {
-  withoutFeatured,
-  type BulkChange,
-  type BulkRecordChange,
-} from "@/lib/bulk-change"
+import { type BulkChange } from "@/lib/bulk-change"
+import { withoutFeatured, type BulkRecordChange } from "@/lib/directory/bulk-record-change"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 import { claimImpactForListings } from "@/server/directory/claims"
@@ -60,7 +58,8 @@ import {
 } from "@/lib/directory/listing-rating"
 
 import { describeAuthError } from "../error-message"
-import { LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
+import { LISTING_SLUG_MAX, LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
+import { NEEDS_WORK_PICKS } from "@/lib/directory/needs-work"
 
 export type { DirectoryListing, ListingSummary }
 
@@ -103,13 +102,13 @@ const loadListingsPageFn = createServerFn({ method: "GET" })
       status: z.enum(DIRECTORY_LISTING_STATUSES).optional(),
       sort: z.enum(LISTING_SORT_COLUMNS).optional(),
       direction: z.enum(["asc", "desc"]).optional(),
-      days: z
-        .union([z.literal("all"), z.literal(7), z.literal(30), z.literal(365)])
-        .optional(),
+      days: viewRangeInput,
       page: z.number().int().min(1).max(10_000).optional(),
       limit: z.number().int().min(1).max(200).optional(),
       categoryId: z.string().min(1).max(36).optional(),
+      typeId: z.string().min(1).max(36).optional(),
       nobodyLinked: z.boolean().optional(),
+      gap: z.enum(NEEDS_WORK_PICKS).optional(),
     })
   )
   .handler(async ({ data, context }): Promise<ListingsPage> => {
@@ -129,11 +128,13 @@ const loadListingsPageFn = createServerFn({ method: "GET" })
         direction: data.direction,
         viewDays: data.days,
         categoryId: data.categoryId,
+        typeId: data.typeId,
         nobodyLinked: data.nobodyLinked,
+        gap: data.gap,
         limit: pageSize,
         offset: (page - 1) * pageSize,
       }),
-      listingStatusCounts(site, { search: data.search, categoryId: data.categoryId, nobodyLinked: data.nobodyLinked }),
+      listingStatusCounts(site, { search: data.search, categoryId: data.categoryId, typeId: data.typeId, nobodyLinked: data.nobodyLinked, gap: data.gap }),
     ])
     return { listings, total, page, pageSize, statusCounts }
   })
@@ -147,7 +148,9 @@ export function loadListingsPage(input: {
   page?: number
   limit?: number
   categoryId?: string
+  typeId?: string
   nobodyLinked?: boolean
+  gap?: (typeof NEEDS_WORK_PICKS)[number]
 }) {
   return loadListingsPageFn({ data: input })
 }
@@ -240,7 +243,7 @@ const createListingFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       title: z.string().min(1).max(LISTING_TITLE_MAX),
-      slug: z.string().max(160).optional(),
+      slug: z.string().max(LISTING_SLUG_MAX).optional(),
     })
   )
   .handler(async ({ data, context }): Promise<DirectoryListing> => {
@@ -257,7 +260,7 @@ const updateListingFn = createServerFn({ method: "POST" })
     z.object({
       id: z.string().min(1).max(36),
       title: z.string().min(1).max(LISTING_TITLE_MAX).optional(),
-      slug: z.string().max(160).optional(),
+      slug: z.string().max(LISTING_SLUG_MAX).optional(),
       metaDescription: z.string().max(300).optional(),
       rating: z
         .number()

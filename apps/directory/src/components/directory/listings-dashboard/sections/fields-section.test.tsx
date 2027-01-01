@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   saveCustomSectionOrder: vi.fn(),
   loadCustomFieldsRemovalImpact: vi.fn(),
   removeCustomSection: vi.fn(),
+  loadCustomSections: vi.fn(),
   loadCustomSectionDeleteImpact: vi.fn(),
 }))
 vi.mock("@/lib/api/directory/custom-sections", () => ({ ...api, getCustomSectionErrorMessage: () => "It was not saved." }))
@@ -88,6 +89,13 @@ afterEach(async () => {
 const labelled = (label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
 const choices = () => [...document.querySelectorAll<HTMLInputElement>('input[aria-label^="Choice "]')].map((each) => each.value)
 const wait = (ms = 1000) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+/** A field's row in the section, or a line of its Details. */
+const openRow = (name: string) =>
+  act(async () =>
+    [...document.querySelectorAll<HTMLElement>("ol li button, [data-slot=property-rows] button")]
+      .find((each) => !each.getAttribute("aria-label") && each.textContent?.startsWith(name))!
+      .click()
+  )
 const press = (name: string) =>
   act(async () => [...document.querySelectorAll("button")].find((each) => each.textContent?.trim() === name)!.click())
 const type = (label: string, words: string) =>
@@ -101,6 +109,7 @@ const sentOptions = () => {
 }
 
 it("keeps a new empty choice, saves it once it has words, and keeps its stored name when reworded", async () => {
+  await openRow("Seating")
   await press("Add choice")
   await wait(5000)
   expect(choices()).toEqual(["Outdoor patio", ""])
@@ -126,6 +135,7 @@ it("keeps what is typed while a save is on its way, and files it under the name 
   api.saveCustomSection.mockImplementationOnce(
     (sent: Sent) => new Promise((resolve) => (answer = () => resolve({ fields: cleanCustomFields(sent.fields) })))
   )
+  await openRow("Seating")
   await press("Add choice")
   await type("Choice 2", "Pat")
   await wait()
@@ -138,6 +148,7 @@ it("keeps what is typed while a save is on its way, and files it under the name 
 })
 
 it("holds the save while an old choice has no words", async () => {
+  await openRow("Seating")
   await type("Choice 1", "")
   await wait(5000)
   expect(labelled("Choice 1")!.value).toBe("")
@@ -151,6 +162,7 @@ it("holds the save while an old choice has no words", async () => {
 })
 
 it("marks the second of two choices with the same words", async () => {
+  await openRow("Seating")
   await press("Add choice")
   await type("Choice 2", "outdoor PATIO ")
   await wait()
@@ -160,6 +172,7 @@ it("marks the second of two choices with the same words", async () => {
 })
 
 it("keeps a new empty row field, and holds the save while an old one has no name", async () => {
+  await openRow("Classes")
   await press("Add to a row")
   await wait(5000)
   expect(labelled("Row field 2 name")!.value).toBe("")
@@ -172,4 +185,33 @@ it("keeps a new empty row field, and holds the save while an old one has no name
   await wait()
   expect(labelled("Row field 1 name")!.getAttribute("aria-invalid")).toBe("true")
   expect(api.saveCustomSection).toHaveBeenCalledTimes(1)
+})
+
+it("opens a new field's box, and the red words open the field that stops the save (task polish/40, Part 72)", async () => {
+  await press("Add field")
+  await wait()
+  const box = document.querySelector<HTMLInputElement>("[role=dialog] input")!
+  expect(document.activeElement).toBe(box)
+  await openRow("No name")
+  await wait(300)
+  expect(document.querySelector("[role=dialog] input")).toBeNull()
+  await openRow("Changes")
+  expect(document.querySelector<HTMLInputElement>("[role=dialog] input")!.value).toBe("")
+  expect(api.saveCustomSection).not.toHaveBeenCalled()
+})
+
+it("moves a field with its arrows, and asks before one that is filled in goes (task polish/40, Part 73)", async () => {
+  api.loadCustomFieldsRemovalImpact.mockResolvedValue({ removed: [{ used: 3 }] })
+  await act(async () => document.querySelector<HTMLElement>("[aria-label='Move Classes up']")!.click())
+  await wait()
+  expect((api.saveCustomSection.mock.lastCall![0] as Sent).fields.map((field) => [field.label, field.key])).toEqual([
+    ["Classes", "classes"],
+    ["Seating", "seating"],
+  ])
+  await act(async () => document.querySelector<HTMLElement>("[aria-label='Remove Seating']")!.click())
+  await wait()
+  expect(document.body.textContent).toContain("3 listings lose what was filled in for it.")
+  await press("Remove the field")
+  await wait()
+  expect((api.saveCustomSection.mock.lastCall![0] as Sent).fields.map((field) => field.label)).toEqual(["Classes"])
 })

@@ -528,6 +528,45 @@ describe("featured placement", () => {
     })
   })
 
+  it("lists the spots running now, the one ending next first, then the ended ones, and only this site's", async () => {
+    const { site, user, listing, claim, plan } = await ownedListing()
+    const at = now()
+    const spot = (name: string, days: number, more: Partial<typeof directoryFeaturedEntitlements.$inferInsert> = {}) => ({
+      id: uuid(),
+      workspaceId: site.id,
+      listingId: listing.id,
+      claimId: claim.id,
+      buyerUserId: user.id,
+      planId: plan.id,
+      stripeSessionId: name,
+      amountTotal: days > 0 ? days * 100 : 50,
+      currency: "usd",
+      startsAt: new Date(at.getTime() - 40 * 86_400_000),
+      endsAt: new Date(at.getTime() + days * 86_400_000),
+      createdAt: at,
+      updatedAt: at,
+      ...more,
+    })
+    const rows = [
+      spot("later", 20),
+      spot("renews", 2, { stripeSubscriptionId: "sub_test_renews", renewal: "on", paidThrough: at }),
+      spot("next", 5),
+      spot("ran out long ago", -30),
+      spot("ran out", -3),
+      spot("ended by an admin", 9, { status: "revoked", revokedAt: at }),
+    ]
+    await database.insert(directoryFeaturedEntitlements).values(rows)
+    const names = async (options: Parameters<typeof featuredAdminOverview>[1]) =>
+      (await featuredAdminOverview(site.id, options, database)).entitlements.map(({ id }) => rows.find((row) => row.id === id)!.stripeSessionId)
+
+    expect(await names({ spots: "running" })).toEqual(["next", "later", "renews"])
+    expect(await names({})).toEqual(["next", "later", "renews", "ended by an admin", "ran out", "ran out long ago"])
+    expect((await names({ spots: "running", sort: "paid" }))[0]).toBe("later")
+    expect((await featuredAdminOverview(site.id, { spots: "running", limit: 1 }, database)).entitlementsTotal).toBe(3)
+    const other = await insertWorkspace(database, { name: "Elsewhere", subdomain: "elsewhere-spots" })
+    expect((await featuredAdminOverview(other.id, {}, database)).entitlementsTotal).toBe(0)
+  })
+
   it("sorts an active featured listing first and drops the priority at expiry", async () => {
     const { site, user, listing, claim, plan } = await ownedListing()
     const ordinary = await createListing(

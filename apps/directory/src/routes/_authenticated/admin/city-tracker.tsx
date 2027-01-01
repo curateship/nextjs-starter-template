@@ -3,10 +3,15 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { loadTrackerSection } from "@/components/city-tracker/tracker-dashboard/load-section"
 import { TrackerDashboard } from "@/components/city-tracker/tracker-dashboard/tracker-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { titleHere } from "@/lib/api/directory/page-title"
-import { getTrackerDashboardErrorMessage } from "@/lib/api/city-tracker/tracker-dashboard"
-import { readTrackerDashboardSearch, withoutUnknownTrackerSection } from "@/lib/city-tracker/tracker-dashboard-search"
-import { TRACKER_PLACE_KEY } from "@/lib/city-tracker/tracker-panel-keys"
+import { dashboardTitle } from "@/lib/api/directory/page-title"
+import { getDashboardErrorMessage } from "@/lib/api/directory/dashboard-pages"
+import {
+  readTrackerDashboardSearch,
+  TRACKER_PLACE_KEY,
+  TRACKER_SECTION_LABELS,
+  trackerSectionOf,
+  withoutUnknownTrackerSection,
+} from "@/lib/city-tracker/tracker-dashboard-search"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 
 /**
@@ -29,9 +34,9 @@ export const Route = createFileRoute("/_authenticated/admin/city-tracker")({
   // reads the list underneath again.
   loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
   loader: ({ deps }) => loadTrackerSection(deps),
-  head: async ({ matches }) => ({ meta: [await titleHere("City tracker", matches)] }),
+  head: async ({ match, matches }) => ({ meta: [await dashboardTitle("City tracker", TRACKER_SECTION_LABELS[trackerSectionOf(match.search)], matches)] }),
   component: AdminCityTrackerRoute,
-  errorComponent: routeErrorComponent(getTrackerDashboardErrorMessage),
+  errorComponent: routeErrorComponent(getDashboardErrorMessage),
 })
 
 function AdminCityTrackerRoute() {

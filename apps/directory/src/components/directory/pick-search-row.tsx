@@ -2,18 +2,11 @@ import * as React from "react"
 import { CheckIcon, SearchIcon } from "lucide-react"
 
 import { keepOpenForInnerBoxes, RowButton, type RowLook } from "@/components/shared/notes/pick-rows"
+import { PropertyButton } from "@/components/shared/property-rows"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
-
-/**
- * A long value in a ⋮ row, cut at its end with "…". Bare text in the shell's
- * row is pushed to the right and loses its start instead.
- */
-export function RowText({ children }: { children: string }) {
-  return <span className="min-w-0 truncate">{children}</span>
-}
 
 export type SearchChoice = {
   value: string
@@ -22,22 +15,7 @@ export type SearchChoice = {
   depth?: number
 }
 
-/**
- * A ⋮ row whose long list opens with a search box over it, and scrolls in
- * the shell's ScrollArea, not the browser's own bar (Tyler, 24 Nov 2026:
- * "this should use areascroll", of a category's Sits under). It is the
- * design's `PickChoicesRow` with Travel's `ZoneChoices`: the current one
- * ticked, one press picks and closes, Enter picks the first match. A tree
- * shows its depth by indent, and a search answers with the matches alone.
- */
-export function PickSearchRow({
-  choices,
-  selected,
-  onPick,
-  searchLabel,
-  noMatch,
-  ...look
-}: RowLook & {
+type SearchPicks = {
   choices: SearchChoice[]
   selected: string
   onPick: (value: string) => void
@@ -45,6 +23,52 @@ export function PickSearchRow({
   searchLabel: string
   /** "No category matches." */
   noMatch: string
+}
+
+/** A line of a record's Details whose long list opens with a search box over it. */
+export function PropertySearchRow({
+  choices,
+  selected,
+  onPick,
+  searchLabel,
+  noMatch,
+  ...look
+}: SearchPicks & Pick<React.ComponentProps<typeof PropertyButton>, "icon" | "label" | "value" | "tone">) {
+  return (
+    <SearchDropdown {...{ choices, selected, onPick, searchLabel, noMatch }} label={look.label}>
+      {(open) => <PropertyButton {...look} open={open} />}
+    </SearchDropdown>
+  )
+}
+
+/** The same as a row in a framed box of a form, such as New category. */
+export function PickSearchRow({ choices, selected, onPick, searchLabel, noMatch, ...look }: SearchPicks & RowLook) {
+  return (
+    <SearchDropdown {...{ choices, selected, onPick, searchLabel, noMatch }} label={look.label}>
+      {(open) => <RowButton {...look} open={open} />}
+    </SearchDropdown>
+  )
+}
+
+/**
+ * A long list with a search box over it, which scrolls in the shell's
+ * ScrollArea, not the browser's own bar (Tyler, 24 Nov 2026: "this should use
+ * areascroll", of a category's Sits under). The current one is ticked, one
+ * click picks and closes, Enter picks the first match. A tree shows its depth
+ * by indent, and a search answers with the matches alone.
+ */
+function SearchDropdown({
+  label,
+  choices,
+  selected,
+  onPick,
+  searchLabel,
+  noMatch,
+  children,
+}: SearchPicks & {
+  label: string
+  /** The button it drops from. */
+  children: (open: boolean) => React.ReactElement
 }) {
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
@@ -62,9 +86,7 @@ export function PickSearchRow({
         if (!next) setSearch("")
       }}
     >
-      <PopoverTrigger asChild disabled={look.disabled}>
-        <RowButton {...look} open={open} />
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{children(open)}</PopoverTrigger>
       <PopoverContent align="end" collisionPadding={16} onInteractOutside={keepOpenForInnerBoxes} className="w-72 gap-0 p-0">
         <div className="flex items-center gap-2 border-b px-3">
           <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -88,7 +110,7 @@ export function PickSearchRow({
         ) : (
           // The height goes on the scrolling box itself, never its root, or the list spills past the box.
           <ScrollArea className="min-h-0" viewportClassName="max-h-[min(60vh,24rem)]">
-            <div role="listbox" aria-label={look.label} className="grid gap-0.5 p-1">
+            <div role="listbox" aria-label={label} className="grid gap-0.5 p-1">
               {shown.map((choice) => {
                 const on = choice.value === selected
                 return (

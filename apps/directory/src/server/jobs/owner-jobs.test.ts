@@ -6,7 +6,7 @@ import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cac
 import { directoryClaims } from "@/server/directory/schema"
 import { applyToJob } from "@/server/jobs/applications"
 import { findJob, getJobRecord, jobTabCounts, listJobs } from "@/server/jobs/jobs"
-import { jobsNeedingYou } from "@/server/jobs/jobs-dashboard"
+import { jobsOverview } from "@/server/jobs/jobs-dashboard"
 import {
   changeOwnerJob,
   decideJob,
@@ -59,7 +59,10 @@ describe("an owner's new job", () => {
     const { database, alpha } = world
     const id = idOf(await send())
     expect(await findJob(alpha.id, id, database)).toMatchObject({ status: "waiting", openedAt: null, fromOwner: true })
-    expect((await jobsNeedingYou(alpha.id, database)).rows).toMatchObject([{ id, title: "Line cook", change: false }])
+    expect((await listJobs(alpha.id, { tab: "waiting" }, database)).jobs).toMatchObject([{ id, title: "Line cook", changesJobId: null }])
+    // Overview and the tab give one number.
+    expect((await jobTabCounts(alpha.id, {}, database)).waiting).toBe(1)
+    expect(await jobsOverview(alpha.id, database)).toMatchObject({ waiting: 1, oldestWaiting: expect.any(Date) })
 
     const before = Date.now()
     const answer = await decide(id, true)
@@ -88,7 +91,7 @@ describe("an owner's new job", () => {
     const id = idOf(await send())
     const answer = await decide(id, false, "Say which shifts.")
     expect(answer.mail[0]!.lines.join(" ")).toContain("Say which shifts.")
-    expect(await jobTabCounts(alpha.id, database)).toEqual({ open: 0, waiting: 0, closed: 0, draft: 0 })
+    expect(await jobTabCounts(alpha.id, {}, database)).toEqual({ open: 0, waiting: 0, closed: 0, draft: 0 })
     expect((await card())[0]).toMatchObject({ status: "refused", reviewNote: "Say which shifts." })
     expect(idOf(await changeOwnerJob(world.owner.id, id, lineCook({ shifts: ["evenings"] }), database))).toBe(id)
     expect(await findJob(alpha.id, id, database)).toMatchObject({ status: "waiting", shifts: ["evenings"], reviewNote: "" })
@@ -146,7 +149,7 @@ describe("withdrawn while it waits", () => {
     expect(await withdrawOwnerJob(stranger.id, id, database)).toEqual({ withdrawn: false, problem: "That job is not one of yours." })
     expect(await withdrawOwnerJob(owner.id, id, database)).toEqual({ withdrawn: true })
     expect(await jobRow(database, id)).toBeUndefined()
-    expect((await jobsNeedingYou(alpha.id, database)).total).toBe(0)
+    expect(await jobsOverview(alpha.id, database)).toMatchObject({ waiting: 0, oldestWaiting: null })
 
     const open = await sentAndOpen({ title: "Host" })
     expect((await withdrawOwnerJob(owner.id, open, database)).withdrawn).toBe(false)

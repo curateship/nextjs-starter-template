@@ -54,7 +54,7 @@ export const OWNER_EDITABLE_FIELDS = [
   { key: "metaDescription", label: "Short description" },
   { key: "featuredImage", label: "Photo" },
   { key: "contactLinks", label: "Contact details" },
-  { key: "body", label: "About this business" },
+  { key: "body", label: "Description" },
   { key: "hours", label: "Opening hours" },
 ] as const
 

@@ -1,8 +1,7 @@
 # The People dashboard
 
-Admin → People, at `/admin/people`, is one three-panel dashboard laid out as the
-Jobs dashboard is (`jobs-dashboard.md`). `people.md` holds Tyler's rules and
-what a person is.
+Admin → People, at `/admin/people`. What it shares with the other dashboards is in
+`shared-dashboards.md`, and `people.md` holds Tyler's rules and what a person is.
 
 - **Getting to it:** no menu links to it until an admin adds `/admin/people` in
   Settings, the same as every other dashboard of this app.
@@ -13,28 +12,27 @@ what a person is.
 
 ## The rows
 
-The Dashboards block lists Overview, People and Custom fields. Its ⋮ hides or
-moves any but Overview.
+On the left are Overview, People and Fields.
 
 - **Overview:** Needs you, Published people and Views this week on top, then Most
   viewed and Needs work. A click on any of them opens the list it counts.
 - **People:** the list, below.
-- **Custom fields:** the site's own fields for people. `people.md` says what
+- **Fields:** the site's own fields for people. `people.md` says what
   "For" and "Show on the card" do.
-- **Roles** has no row. It opens from the ⋮ in the left page's header, beside
-  "People" (Tyler, 29 Dec 2026: "roles should be in the 3 dot dropdown"). A role
+- **Roles** is a row on the left, since the ⋮ holds no links (Tyler, 31 Dec 2026:
+  "Never put direct redirect links in this 3 dot dropdown"). A role
   has a name for one, a name for many, a colour, an address part, an
   introduction and a card style.
 
 ## The tabs
 
-- **Published, Needs you, Waiting, Draft and Left.** Tyler, 29 Dec 2026: "remove
+- **Published, Needs you, Waiting, Draft and Off the lists.** Tyler, 29 Dec 2026: "remove
   the neeeds you block and move it here".
 - **Needs you** holds take-down requests, claims, suggestions and page changes.
-  Take-downs come first, then whoever has waited longest. An amber dot shows
-  after three days. It covers people off the lists too.
+  Take-downs come first, then whoever has waited longest. It covers people off the
+  lists too. Overview's Needs you opens it.
 - **Waiting** holds only the suggestions and the page changes.
-- **Left** holds everybody taken off the lists.
+- **Off the lists** (it said Left until 31 Dec 2026) holds everybody taken off the lists.
 - **The ⋮ after the tabs** holds Claims, Invitations and Featured people under a
   line (Tyler, 29 Dec 2026: "should be in the tabs", "but hide it in 3 dot
   dropdown"). While one is open it is drawn as one more tab, so the header says
@@ -44,22 +42,17 @@ moves any but Overview.
   the line becomes a tab and the fifth goes under it. The order is the site's,
   so every admin sees the same tabs. It is saved with the left page, in
   `directory_people_pages.sections`.
-- **How that ⋮ looks:** it is the shell's standard ⋮ menu, through `DotsMenu` in
-  `src/components/directory/listings-dashboard/dots-menu.tsx`, and its rows are
-  `TabRows` in `tab-rows.tsx` beside it. Listings' ⋮ uses the same two files, so
-  the two always match.
 
 ## The list
 
-- **Columns:** name with the photo, roles, places, views and changed. A heading
-  sorts, and the server sorts the whole list. Columns drop out from the right as
-  the panel narrows, so a name is never cut to make room.
+- **Columns:** name with the photo, roles, places, views and updated. The main role
+  is changed in its cell.
 - **Search** reads names and other names.
 - **Filter:** role, place, Needs work, "Looked after by" (themselves, or nobody
   yet), and the days Views are counted over.
 - **Select:** Set a role, Publish, Unpublish, Feature, Stop featuring, Delete.
   Set a role makes it the main one and keeps the others.
-- **Needs work** means no photo, no write-up, no role, or every place closed for
+- **Needs work** means no photo, no description, no role, or every place closed for
   good. Only published people count. Having no place at all is not a gap, and
   nothing here stops publishing.
 
@@ -72,9 +65,8 @@ draft and opens it on the right.
 
 ## The person on the right
 
-- **Fields are lines,** as a job's are, and it saves itself 700ms after the last
-  change. The line under the header says "Saved", or what stops the save.
-- **The photo's focus dot** is dragged onto the face. Until then a tall photo
+- **The photo's focus dot:** a click on the photo opens its settings, where the dot is
+  dragged onto the face. "Change the photo" is under it. Until then a tall photo
   starts near the top, where a face usually is, and a wide one in the middle.
 - **"This may be somebody you have already"** shows in amber for the same phone,
   the same website or a very close name, other names included. It only warns. It
@@ -85,16 +77,16 @@ draft and opens it on the right.
   It shows the events and posts they are on too, as the published page would.
 - **Featured** has the admin's free switch, and a line for a paid spot.
 - **Looked after by** names the account that holds the page and opens its claim.
-- **The ⋮** holds the address part, Take off the lists, Duplicate and Delete person. A
-  copy is a draft with no photo, no views and no claim.
+- **The ⋮** also has Take off the lists and Duplicate. A copy is a draft with no
+  photo, no views and no claim.
 - **Somebody with a featured checkout still open can't be deleted,** the rule for
   listings.
 
 ## Answering what waits
 
 Each is answered in the right panel's footer, with a note back that is emailed.
-A page change lists only the fields that differ, as the person's own lines with
-the same icons, the old answer crossed out over the new one.
+A page change lists only the fields that differ, the old answer crossed out over the
+new one.
 
 - **A claim:** Approve gives that account the page.
 - **A suggestion:** "Approve" for somebody who said "This is me", which publishes

@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm"
 
 import { countBulkChange, noBulkChange, type BulkChange } from "@/lib/bulk-change"
+import { type VisitorSort } from "@/lib/directory/visitor-sort"
 import {
   cleanRentalApplication,
   readRentalStage,
@@ -14,10 +15,12 @@ import {
   type RentalApplicationInput,
   type RentalApplyResult,
   type RentalStage,
+  RENTAL_STAGES,
 } from "@/lib/real-estate/rental-application-fields"
 import { now, uuid } from "@/server/auth/security"
 import { safeFileName } from "@/server/crm/attachments"
 import { db, type CustomShellDb } from "@/server/db"
+import { stageOrder, visitorOrder } from "@/server/directory/visitor-order"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { queueResumeDelete, resumesTaken, storeResume } from "@/server/jobs/resumes"
 import { posterLinkFor } from "@/server/real-estate/enquiries"
@@ -229,14 +232,22 @@ const applicationColumns = {
 async function readRentalApplications(
   where: SQL | undefined,
   database: CustomShellDb,
-  options: { limit?: number; offset?: number } = {}
+  options: { limit?: number; offset?: number } & VisitorSort = {}
 ): Promise<RentalApplication[]> {
   let query = database
     .select(applicationColumns)
     .from(realEstateApplications)
     .innerJoin(siteRealEstate, eq(siteRealEstate.id, realEstateApplications.propertyId))
     .where(where)
-    .orderBy(desc(realEstateApplications.createdAt), asc(realEstateApplications.id))
+    .orderBy(
+      ...visitorOrder(options, {
+        person: realEstateApplications.name,
+        about: siteRealEstate.title,
+        stage: stageOrder(realEstateApplications.stage, RENTAL_STAGES),
+        when: realEstateApplications.createdAt,
+        id: realEstateApplications.id,
+      })
+    )
     .$dynamic()
   if (options.limit !== undefined) query = query.limit(options.limit)
   if (options.offset) query = query.offset(options.offset)
@@ -268,7 +279,7 @@ async function readRentalApplications(
 
 export async function listRentalApplications(
   workspaceId: string,
-  query: { stage?: RentalStage; propertyId?: string; search?: string; limit?: number; offset?: number },
+  query: { stage?: RentalStage; propertyId?: string; search?: string; limit?: number; offset?: number } & VisitorSort,
   database: CustomShellDb = db
 ): Promise<{ applications: RentalApplication[]; total: number }> {
   const pattern = query.search?.trim() ? `%${query.search.trim()}%` : null
@@ -285,7 +296,7 @@ export async function listRentalApplications(
       : undefined
   )
   const [applications, [found]] = await Promise.all([
-    readRentalApplications(where, database, { limit: query.limit ?? 50, offset: query.offset }),
+    readRentalApplications(where, database, { ...query, limit: query.limit ?? 50 }),
     database
       .select({ total: count() })
       .from(realEstateApplications)

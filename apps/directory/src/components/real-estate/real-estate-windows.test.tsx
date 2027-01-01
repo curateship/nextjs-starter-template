@@ -14,7 +14,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import type { RealEstateTimes } from "@/lib/real-estate/real-estate-times"
 
 /**
- * The two windows an agent and an admin share (task polish/18, Parts 1, 8, 32
+ * The two forms an agent and an admin share, in the agent's windows (task polish/18, Parts 1, 8, 32
  * and 33): a refused Save marks the box and takes the cursor there, and one
  * that emails somebody asks first.
  */

@@ -3,10 +3,15 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { loadPeopleSection } from "@/components/directory-people/people-dashboard/load-section"
 import { PeopleDashboard } from "@/components/directory-people/people-dashboard/people-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { titleHere } from "@/lib/api/directory/page-title"
-import { getPeopleDashboardErrorMessage } from "@/lib/api/directory-people/people-dashboard"
-import { readPeopleDashboardSearch, withoutUnknownPeopleSection } from "@/lib/directory-people/people-dashboard-search"
-import { PEOPLE_PLACE_KEY } from "@/lib/directory-people/people-panel-keys"
+import { dashboardTitle } from "@/lib/api/directory/page-title"
+import { getDashboardErrorMessage } from "@/lib/api/directory/dashboard-pages"
+import {
+  PEOPLE_PLACE_KEY,
+  PEOPLE_SECTION_LABELS,
+  peopleSectionOf,
+  readPeopleDashboardSearch,
+  withoutUnknownPeopleSection,
+} from "@/lib/directory-people/people-dashboard-search"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 
 /**
@@ -29,9 +34,9 @@ export const Route = createFileRoute("/_authenticated/admin/people")({
   // reads the list underneath again.
   loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
   loader: ({ deps }) => loadPeopleSection(deps),
-  head: async ({ matches }) => ({ meta: [await titleHere("People", matches)] }),
+  head: async ({ match, matches }) => ({ meta: [await dashboardTitle("People", PEOPLE_SECTION_LABELS[peopleSectionOf(match.search)], matches)] }),
   component: AdminPeopleRoute,
-  errorComponent: routeErrorComponent(getPeopleDashboardErrorMessage),
+  errorComponent: routeErrorComponent(getDashboardErrorMessage),
 })
 
 function AdminPeopleRoute() {

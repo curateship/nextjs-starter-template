@@ -1,11 +1,11 @@
+import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { PRICE_MISSING, PRICE_STAYS } from "@/lib/real-estate/real-estate-fields"
-import { setPageVisibility } from "@/server/content/pages"
 import { deleteListings, saveListingAsAdmin } from "@/server/directory/listings"
 import { currentAddressFor } from "@/server/directory/old-addresses"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
-import { createRealEstateKind, deleteRealEstateKind, duplicateRealEstateKind, listRealEstateKinds } from "@/server/real-estate/kinds"
+import { createRealEstateKind, deleteRealEstateKind, listRealEstateKinds } from "@/server/real-estate/kinds"
 import {
   approveRealEstate,
   changesDroppedByEnding,
@@ -27,6 +27,7 @@ import {
   updateRealEstate,
 } from "@/server/real-estate/real-estate"
 import { realEstateCounts, realEstateOverview } from "@/server/real-estate/real-estate-dashboard"
+import { siteRealEstate } from "@/server/real-estate/schema"
 import {
   activeProperty,
   AT,
@@ -176,7 +177,7 @@ describe("the Properties list", () => {
     await draft("Draft one")
     await setRealEstateKind(alpha.id, [rent], kind.id, database)
 
-    expect(await realEstateTabCounts(alpha.id, database)).toEqual({ active: 2, waiting: 0, ended: 0, draft: 1 })
+    expect(await realEstateTabCounts(alpha.id, {}, database)).toEqual({ active: 2, waiting: 0, ended: 0, draft: 1 })
     const titles = async (query: Parameters<typeof listRealEstate>[1]) =>
       (await listRealEstate(alpha.id, query, database)).properties.map((property) => property.title)
     expect(await titles({ tab: "active", deal: "rent" })).toEqual(["Lake flat"])
@@ -184,10 +185,25 @@ describe("the Properties list", () => {
     expect(await titles({ tab: "active", search: "quay" })).toEqual(["Lake flat"])
     expect(await titles({ tab: "active", search: "harbour" })).toEqual(["Brick house"])
     expect(await titles({ tab: "active", search: "100%" })).toEqual([])
+    // Every tab's count follows them.
+    expect(await realEstateTabCounts(alpha.id, { search: "draft" }, database)).toMatchObject({ active: 0, draft: 1 })
+    expect(await realEstateTabCounts(alpha.id, { deal: "rent", kindId: kind.id }, database)).toMatchObject({ active: 1, draft: 0 })
     // Active sorts by what ends soonest, so the rental's 30 days come before the sale's 90.
     expect(await titles({ tab: "active" })).toEqual(["Lake flat", "Brick house"])
     expect(await titles({ tab: "active", sort: "price", direction: "desc" })).toEqual(["Brick house", "Lake flat"])
     expect(sale).not.toBe(rent)
+  })
+
+  it("lists what waits for the owner under what waits for an admin, and counts only the second", async () => {
+    const { database, alpha } = world
+    const unpaid = await waitingRow(world, house({ title: "Waits for payment" }))
+    await database.update(siteRealEstate).set({ status: "unpaid", feeCents: 4000, feeCurrency: "cad" }).where(eq(siteRealEstate.id, unpaid))
+    await waitingRow(world, flat({ title: "Waits for you" }))
+    const { properties, total } = await listRealEstate(alpha.id, { tab: "waiting" }, database)
+    expect(properties.map((property) => property.title)).toEqual(["Waits for you", "Waits for payment"])
+    expect(total).toBe(2)
+    expect((await realEstateTabCounts(alpha.id, {}, database)).waiting).toBe(1)
+    expect((await realEstateTabCounts(alpha.id, { search: "payment" }, database)).waiting).toBe(0)
   })
 
   it("puts a deleted kind's properties back to None", async () => {
@@ -198,14 +214,11 @@ describe("the Properties list", () => {
     await createRealEstateKind(beta.id, { name: "Condo", color: "amber" }, database)
     const id = await activeProperty(world, house({ kindId: kind.id }))
     expect((await listRealEstateKinds(alpha.id, database))[0]).toMatchObject({ name: "Condo", propertyCount: 1 })
-    const copy = await duplicateRealEstateKind(alpha.id, kind.id, database)
-    expect((await listRealEstateKinds(alpha.id, database)).map((each) => each.name)).toContain("Condo copy")
     await deleteRealEstateKind(alpha.id, kind.id, database)
     expect((await findRealEstate(alpha.id, id, database))!.kind).toBeNull()
     // Another site's kind is never put on a property here.
     const [theirs] = await listRealEstateKinds(beta.id, database)
     await expect(updateRealEstate(alpha.id, id, { kindId: theirs!.id }, database)).rejects.toThrow()
-    expect(copy.id).not.toBe(kind.id)
   })
 
   it("counts the waiting changes that ending drops, on active properties of this site only", async () => {
@@ -226,7 +239,9 @@ describe("the Properties list", () => {
     const id = await activeProperty(world, flat())
     await saveRealEstateUnits(alpha.id, id, [unit("204", 210_000)], database)
     const change = await waitingRow(world, flat({ title: "Lake flat, renovated" }), { changes: id })
-    expect(await realEstateDeleteImpact(alpha.id, [id, change], database)).toEqual({ properties: 1, changes: 1 })
+    expect(await realEstateDeleteImpact(alpha.id, [id, change], database)).toMatchObject({ properties: 1, changes: 1 })
+    // The change goes with its property, ticked or not.
+    expect(await realEstateDeleteImpact(alpha.id, [id], database)).toMatchObject({ properties: 1, changes: 1, enquiries: 0 })
     expect((await deleteRealEstate(alpha.id, [id], database)).done).toEqual([id])
     expect(await propertyRow(database, change)).toBeUndefined()
   })
@@ -317,7 +332,7 @@ describe("ending a property", () => {
       status: "refused",
       reviewNote: "The property's days ended before this change was read.",
     })
-    expect(await realEstateTabCounts(alpha.id, database)).toEqual({ active: 0, waiting: 0, ended: 1, draft: 0 })
+    expect(await realEstateTabCounts(alpha.id, {}, database)).toEqual({ active: 0, waiting: 0, ended: 1, draft: 0 })
   })
 
   it("ends many at once, and says which were already ended", async () => {
@@ -347,7 +362,7 @@ describe("ending a property", () => {
       units: [{ name: "204", rentCents: 210_000 }],
     })
     const copy = await copyRealEstate(alpha.id, id, { userId: admin.id }, {}, database)
-    expect((await findRealEstate(alpha.id, copy.id, database))!.title).toBe("Copy of Lake flat")
+    expect((await findRealEstate(alpha.id, copy.id, database))!.title).toBe("Lake flat (copy)")
   })
 })
 
@@ -418,20 +433,15 @@ describe("the dashboard's left page", () => {
     await activeProperty(world, house(), AT, beta.id)
     const old = await waitingRow(world, house({ title: "Sent first" }), { sentAt: new Date(AT.getTime() - 4 * DAY_MS) })
     await waitingRow(world, house({ title: "A change" }), { changes: live })
-    const { counts, needs, pageOff } = await realEstateCounts(alpha.id, database)
-    expect(counts).toEqual({ properties: 4, enquiries: 0, viewings: 0, applications: 0, featured: 0, kinds: 0, fields: 0 })
-    // These tests switch the page on. Switched off, the left page is told, so Needs you can say so.
-    expect(pageOff).toBe(false)
-    await setPageVisibility(alpha.id, { path: "/real-estate", visibility: "off" }, database)
-    expect((await realEstateCounts(alpha.id, database)).pageOff).toBe(true)
-    // One site's switch says nothing about another's.
-    expect((await realEstateCounts(beta.id, database)).pageOff).toBe(false)
-    expect(needs.total).toBe(2)
-    expect(needs.rows.map((row) => [row.title, row.change])).toEqual([
-      ["Sent first", false],
-      ["A change", true],
+    const { counts, tabs } = await realEstateCounts(alpha.id, database)
+    expect(counts).toEqual({ properties: 4, enquiries: 0, viewings: 0, applications: 0, kinds: 0, fields: 0 })
+    expect(tabs).toEqual({ active: 2, waiting: 2, ended: 0, draft: 0, featured: 0 })
+    const { properties } = await listRealEstate(alpha.id, { tab: "waiting" }, database)
+    expect(properties.map((row) => [row.title, row.changesPropertyId])).toEqual([
+      ["Sent first", null],
+      ["A change", live],
     ])
-    expect(needs.rows[0]!.id).toBe(old)
+    expect(properties[0]!.id).toBe(old)
 
     const overview = await realEstateOverview(alpha.id, database, new Date(AT.getTime() + 25 * DAY_MS))
     expect(overview).toMatchObject({ waiting: 2, active: 2, forSale: 1, forRent: 1 })

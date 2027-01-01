@@ -77,14 +77,13 @@ export async function listNewsletters(
 
 export type NewsletterRow = Awaited<ReturnType<typeof listNewsletters>>["rows"][number]
 
-export async function countNewsletters(workspaceId: string, database: CustomShellDb = db): Promise<Record<NewsletterView, number>> {
-  const count = (view: NewsletterView) => sql<number>`(count(*) filter (where ${inView(view) ?? sql`true`}))::int`
+export async function countNewsletters(workspaceId: string, database: CustomShellDb = db): Promise<number> {
   const [row] = await database
-    .select({ all: count("all"), drafts: count("drafts"), scheduled: count("scheduled"), sent: count("sent"), skipped: count("skipped") })
+    .select({ total: sql<number>`count(*)::int` })
     .from(B)
     .innerJoin(D, eq(D.broadcastId, B.id))
     .where(ofSite(workspaceId))
-  return row ?? { all: 0, drafts: 0, scheduled: 0, sent: 0, skipped: 0 }
+  return row?.total ?? 0
 }
 
 /** What a newsletter's Details say beside what its broadcast knows. */

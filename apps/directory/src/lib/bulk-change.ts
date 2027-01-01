@@ -10,20 +10,6 @@
  * read it too, and a client file may not import from `@/server/*`.
  */
 
-/** The one field an action bar change writes. */
-export type BulkRecordChange =
-  | { kind: "status"; status: "draft" | "published" }
-  | {
-      kind: "category"
-      categoryId: string
-      /** Add it to the categories the record already has, or replace them. */
-      mode: "add" | "replace"
-    }
-  /** Events only: the free featured switch an admin sets by hand. */
-  | { kind: "featured"; featured: boolean }
-  /** Listings only: what kind of place each is, or null for none. */
-  | { kind: "type"; typeId: string | null }
-
 export type BulkChange = {
   /** The records that changed. */
   done: string[]
@@ -35,6 +21,24 @@ export type BulkChange = {
 
 /** The reason a record that was on screen a moment ago cannot be changed. */
 export const RECORD_IS_GONE = "it no longer exists"
+
+/** Changes these one after the other. One that fails doesn't stop the rest, and is kept with its reason. */
+export async function changeOneAtATime(
+  ids: readonly string[],
+  change: (id: string) => Promise<unknown>,
+  describeError: (error: unknown) => string
+): Promise<BulkChange> {
+  const result = noBulkChange()
+  for (const id of ids) {
+    try {
+      await change(id)
+      result.done.push(id)
+    } catch (error) {
+      result.kept.push({ id, reason: describeError(error).replace(/\.$/, "") })
+    }
+  }
+  return result
+}
 
 /**
  * Counts one bulk change. Anything asked for that neither changed nor was
@@ -67,69 +71,15 @@ export function noBulkChange(): BulkChange {
   return { done: [], same: [], kept: [] }
 }
 
-/**
- * The four dashboards hand their action bar the same change object, and each
- * screen's door takes only the actions that screen offers. These narrow it
- * on the way. A change a screen never shows reaching its door is a caller bug,
- * so it is said out loud rather than quietly dropped.
- */
-export function withoutFeatured(
-  change: BulkRecordChange
-): Exclude<BulkRecordChange, { kind: "featured" }> {
-  if (change.kind === "featured") {
-    throw new Error("Only an event has a free featured flag.")
-  }
-  return change
-}
+/** How many are named before the rest are counted. */
+const NAMES_SHOWN = 5
 
-export function withoutType<Change extends BulkRecordChange>(
-  change: Change
-): Exclude<Change, { kind: "type" }> {
-  if (change.kind === "type") {
-    throw new Error("Only a listing has a type.")
-  }
-  return change as Exclude<Change, { kind: "type" }>
-}
-
-export function statusOnly(
-  change: BulkRecordChange
-): Extract<BulkRecordChange, { kind: "status" }> {
-  if (change.kind !== "status") {
-    throw new Error("A deal has no categories, no type and no featured flag.")
-  }
-  return change
-}
-
-/**
- * What happened to the records, past tense, for the result line to say.
- *
- * Each one has to read right in all three of "40 changed", "2 were already
- * that way" and "1 could not be". That is why unfeaturing is "taken off the
- * featured list" rather than "unfeatured", and why replacing a category says
- * "only": the word carries which of the two category actions ran.
- */
-export function bulkChangeVerb(
-  change: BulkRecordChange,
-  /** The chosen category's or type's name. Not read for the other two. */
-  categoryName: string
-): string {
-  if (change.kind === "status") {
-    return change.status === "published" ? "published" : "unpublished"
-  }
-  if (change.kind === "featured") {
-    return change.featured ? "featured" : "taken off the featured list"
-  }
-  if (change.kind === "type") {
-    return change.typeId ? `set to ${categoryName}` : "set to no type"
-  }
-  return change.mode === "replace"
-    ? `filed under ${categoryName} only`
-    : `added to ${categoryName}`
-}
-
-/** "a", "a and b", "a, b and c" — names in a sentence, not a list. */
-function namesInASentence(names: string[]): string {
+/** "a", "a and b", "a, b, c, d, e and 12 more": names in a sentence, not a list. */
+export function namesInASentence(names: string[]): string {
   if (names.length <= 1) return names[0] ?? ""
+  if (names.length > NAMES_SHOWN + 1) {
+    return `${names.slice(0, NAMES_SHOWN).join(", ")} and ${(names.length - NAMES_SHOWN).toLocaleString()} more`
+  }
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
 }
 
@@ -141,7 +91,8 @@ function namesInASentence(names: string[]): string {
 export function describeBulkRefusals(
   kept: { id: string; reason: string }[],
   /** The row's name as the screen shows it. */
-  titleOf: (id: string) => string
+  titleOf: (id: string) => string,
+  could = "could not be changed"
 ): string {
   if (kept.length === 0) return ""
   const byReason = new Map<string, string[]>()
@@ -154,7 +105,7 @@ export function describeBulkRefusals(
   return [...byReason]
     .map(
       ([reason, names]) =>
-        `${namesInASentence(names)} could not be changed: ${reason}.`
+        `${namesInASentence(names)} ${could}: ${reason}.`
     )
     .join(" ")
 }

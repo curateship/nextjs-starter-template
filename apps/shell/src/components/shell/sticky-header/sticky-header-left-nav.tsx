@@ -299,9 +299,8 @@ export function StickyHeaderLeftNav({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              variant="outline"
+              variant="ghost"
               size="icon"
-              className="bg-muted/60"
               aria-label={
                 overflowCount === 1
                   ? "1 more link"

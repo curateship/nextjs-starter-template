@@ -230,7 +230,7 @@ Each goes to the agent's account address or the form poster's own.
 
 ## Inviting agents
 
-Admin → Listings → Outreach can send a second invitation, to post properties.
+Admin → Listings → Invitations can send a second invitation, to post properties.
 
 - **Who can get it:** a listing with an email address whose Type is ticked.
 - **What it says:** that the listing's owner can post properties on the site,

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
+import { RecordNotice } from "@/components/shared/record-status"
 import { Button } from "@/components/ui/button"
 import { loadPlacesLike, type SamePlace } from "@/lib/api/city-tracker/places"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -47,7 +48,7 @@ export function SamePlaceNote({
   const places = useSamePlaces(typed, exceptId)
   if (!places.length) return null
   return (
-    <div role="status" className="grid gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+    <RecordNotice>
       <p className="font-medium">You may have this place already.</p>
       <ul className="grid gap-2">
         {places.map((place) => (
@@ -59,18 +60,18 @@ export function SamePlaceNote({
             >
               {place.name}
             </Link>
-            <span className="text-muted-foreground">
+            <span>
               {place.state === "draft" ? "Draft. " : ""}
               {place.matched === "address" ? "Same street address, and a very close name." : "Same website."}
             </span>
             {onAdd ? (
-              <Button type="button" variant="outline" size="sm" className="mt-1 w-fit" disabled={busy} onClick={() => onAdd(place)}>
+              <Button type="button" variant="secondary" size="sm" className="mt-1 w-fit" disabled={busy} onClick={() => onAdd(place)}>
                 Add to this place
               </Button>
             ) : null}
           </li>
         ))}
       </ul>
-    </div>
+    </RecordNotice>
   )
 }

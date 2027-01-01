@@ -1,9 +1,8 @@
 # Duplicate listings
 
-The Duplicates row of the Listings dashboard lists pairs of listings that look
+Duplicates, in the ⋮ after the Listings tabs, lists pairs of listings that look
 like the same place, and merges one into the other (Tyler's pick, 24 Nov 2026:
-"Merge duplicate listings"). It sits among the queues in the Dashboards
-block, after Reports, and its pill counts the pairs.
+"Merge duplicate listings"). Its number counts the pairs.
 
 ## Which listings pair up
 
@@ -27,10 +26,10 @@ Tyler's rule, 24 Nov 2026: "Same address + close name".
   sharing one phone. The address rule finds the real ones.
 - **Speed.** The query joins listings at one address first, then compares
   names. That took 25ms on 3,333 listings, where comparing every name with
-  every other took 2.7 seconds. The pill is worked out on every change, so
+  every other took 2.7 seconds. The number is worked out on every change, so
   the slow way would hold up the whole dashboard.
 
-## The row
+## The list
 
 - **Each row** names both listings, says what matched ("Same street address,
   and a very close name."), and shows the address once the panel is wide
@@ -55,7 +54,7 @@ Tyler's rule, 24 Nov 2026: "Same address + close name".
 - **Not a duplicate** in the footer and in the ⋮ hides the pair for good, and
   nothing brings it back, so it asks first: "Are these two different places?",
   with both names and addresses.
-- **The ⋮** also opens either listing on the Listings row.
+- **The ⋮** also opens either listing on Listings.
 
 ## What a merge does
 
@@ -89,7 +88,7 @@ One database transaction, so a failure halfway changes nothing.
     first, then merge."
 - **Both listings holding a running featured spot:** the listing whose spot
   ends later keeps its spots, and the other listing's end with no refund,
-  revoked on the Placements row with the note "Ended because its listing was
+  ended on Featured listings with the note "Ended because its listing was
   merged into …, which already had a longer spot. No refund." It is the rule
   closing a listing uses (Tyler, 17 Oct 2026, `closed-listings.md`), and the
   task that planned this asked Tyler to say if that reads wrong. A listing's
@@ -114,7 +113,7 @@ One database transaction, so a failure halfway changes nothing.
   duplicate and the merge.
 - `src/lib/api/directory/duplicates.ts`: the three admin-only doors.
 - `src/components/directory/listings-dashboard/sections/duplicates-section.tsx`:
-  the row and the right panel.
+  the list and the right panel.
 - `drizzle/0163_cms_listing_not_duplicates.sql`: the pairs marked Not a
   duplicate. It is owed on live until the next deploy runs it.
 

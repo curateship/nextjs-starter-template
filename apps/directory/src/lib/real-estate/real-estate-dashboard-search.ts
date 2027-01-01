@@ -1,8 +1,10 @@
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
+import { SPOT_FILTERS, SPOT_SORTS, type SpotFilter, type SpotSort } from "@/lib/directory/featured-spots"
+import { VISITOR_SORT_COLUMNS, type VisitorSortColumn } from "@/lib/directory/visitor-sort"
+import { type ListingViewRange, readListingViewRange } from "@/lib/directory/listing-sort"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 import { ENQUIRY_STAGES } from "@/lib/real-estate/enquiry-fields"
-import { FEATURED_PROPERTY_FILTERS, type FeaturedPropertyFilter } from "@/lib/real-estate/real-estate-featured"
 import { DEALS, type Deal } from "@/lib/real-estate/real-estate-fields"
 import { RENTAL_STAGES } from "@/lib/real-estate/rental-application-fields"
 import {
@@ -32,17 +34,28 @@ export const REAL_ESTATE_SECTIONS = [
 ] as const
 export type RealEstateSection = (typeof REAL_ESTATE_SECTIONS)[number]
 
-/** A row the Dashboards block can hide or move: every one but Overview. */
-export type RealEstateListSection = Exclude<RealEstateSection, "overview">
+/** What the left panel counts and arranges: every one but Overview and what the tabs' ⋮ holds. */
+export type RealEstateListSection = Exclude<RealEstateSection, "overview" | "featured">
 export const REAL_ESTATE_LIST_SECTIONS: readonly RealEstateListSection[] = [
   "properties",
   "enquiries",
   "viewings",
   "applications",
-  "featured",
   "kinds",
   "fields",
 ]
+
+/**
+ * Every tab of the Properties header, in the order a site starts with.
+ * Featured properties is in its ⋮. It was a row on the left until 31 Dec 2026.
+ */
+export const REAL_ESTATE_LIST_TABS = [...REAL_ESTATE_TABS, "featured"] as const
+export type RealEstateListTab = (typeof REAL_ESTATE_LIST_TABS)[number]
+
+/** What visitors sent about properties: one Messages row on the left, and a tab each over its lists. */
+export const MESSAGE_SECTIONS = ["enquiries", "viewings", "applications"] as const
+export type MessageSection = (typeof MESSAGE_SECTIONS)[number]
+export const isMessages = (section: string | undefined): section is MessageSection => MESSAGE_SECTIONS.some((each) => each === section)
 
 export const REAL_ESTATE_SECTION_LABELS: Record<RealEstateSection, string> = {
   overview: "Overview",
@@ -51,7 +64,7 @@ export const REAL_ESTATE_SECTION_LABELS: Record<RealEstateSection, string> = {
   viewings: "Viewings",
   applications: "Rental applications",
   featured: "Featured properties",
-  kinds: "Kinds",
+  kinds: "Property types",
   fields: "Custom fields",
 }
 
@@ -60,7 +73,7 @@ export type RealEstateSearch = {
   /** The record open on the right. */
   open?: string
   q?: string
-  /** Properties: Active (the default), Waiting, Ended or Draft. */
+  /** Properties: Active (the default), Needs you, Ended or Draft. */
   tab?: Exclude<RealEstateTab, "active">
   /** Properties: one kind, picked in the Kinds block or the Filter. */
   kind?: string
@@ -73,12 +86,21 @@ export type RealEstateSearch = {
   /** Viewings: the ones whose time has passed. Without it, the ones to come. */
   when?: "passed"
   /** Featured properties: ended spots too. Without it, the ones running now. */
-  spots?: Exclude<FeaturedPropertyFilter, "running">
-  sort?: RealEstateSortColumn
+  spots?: Exclude<SpotFilter, "running">
+  /** Properties: the days its views are counted over. Without it, all time. */
+  days?: Exclude<ListingViewRange, "all">
+  /** The column of the row showing: the messages have their own. */
+  sort?: RealEstateSortColumn | VisitorSortColumn | SpotSort
   direction?: "asc" | "desc"
   page?: number
   size?: number
 }
+
+/** Where the dashboard was, in this browser: its row, filters and open record. */
+export const REAL_ESTATE_PLACE_KEY = "directory-real-estate-place"
+
+/** What each row keeps between visits (`useDashboard`). */
+export const REAL_ESTATE_FILTERS = ["tab", "kind", "deal", "stage", "when", "spots", "days", "sort", "direction", "size"] as const satisfies readonly (keyof RealEstateSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -103,9 +125,11 @@ export function readRealEstateDashboardSearch(search: Record<string, unknown>): 
   if (stage) out.stage = stage
   if (typeof search.property === "string" && ID.test(search.property)) out.property = search.property
   if (search.when === "passed") out.when = "passed"
-  const spots = readOneOf(search.spots, FEATURED_PROPERTY_FILTERS)
+  const spots = readOneOf(search.spots, SPOT_FILTERS)
   if (spots && spots !== "running") out.spots = spots
-  const sort = readOneOf(search.sort, REAL_ESTATE_SORT_COLUMNS)
+  const days = readListingViewRange(search.days)
+  if (days !== undefined && days !== "all") out.days = days
+  const sort = readOneOf(search.sort, isMessages(section) ? VISITOR_SORT_COLUMNS : section === "featured" ? SPOT_SORTS : REAL_ESTATE_SORT_COLUMNS)
   if (sort) out.sort = sort
   const direction = readDirection(search.direction)
   if (direction) out.direction = direction

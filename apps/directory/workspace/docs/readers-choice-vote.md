@@ -33,8 +33,8 @@ These are Tyler's answers (13 Dec 2026). They outrank the code.
 - **For owners, all four:** "Vote for us link and QR poster", "Email when
   voting opens", "Email to winners and finalists", "Winner badge for their
   website".
-- **Where admins run it:** Awards in the ⋮ of the Listings dashboard's header, after
-  Promotions. Tyler asked for a "Votes row" on 13 Dec 2026; it is named
+- **Where admins run it:** Awards, in the ⋮ after the Listings tabs, after
+  Deals. Tyler asked for a "Votes row" on 13 Dec 2026; it is named
   Awards since 14 Dec 2026, because it lists awards.
 
 ## Choices made while building it
@@ -136,7 +136,7 @@ email addresses. On top of it:
 - The search box and Show more together are limited to sixty asks a minute
   from one address.
 
-## The admin's side: the Awards row
+## The admin's side
 
 Admin → Listings → Awards lists the site's awards: where each stands (Draft,
 Coming up, Voting now, Closed), how many questions it has and when voting
@@ -145,10 +145,10 @@ closes four weeks later at 5pm, site time.
 
 The open award on the right saves by itself:
 
-- **The award:** its title, its address part and its intro.
+- **The award:** its name, its intro and its page address, each a line.
 - **Voting days:** when it opens and closes, in the site's time zone. A close
   that comes before the opening is marked under Closes, "Voting has to close
-  after it opens.", and the line on top says the same. Nothing on the award saves
+  after it opens.", and Changes says the same. Nothing on the award saves
   until it is put right, so voting still ends when it did.
 - **Questions:** each a title and a category, with how many places are on its
   ballot now. A title shows how many letters are left. Publishing needs a

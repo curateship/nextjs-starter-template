@@ -38,6 +38,7 @@ const PDF = new TextEncoder().encode("%PDF-1.7 a résumé")
 const file = (bytes: Uint8Array, name = "resume.pdf") => ({ name, size: bytes.byteLength, bytes: async () => bytes })
 
 type Options = {
+  name?: string
   email?: string
   note?: string
   answer?: string
@@ -56,7 +57,7 @@ function apply(jobId: string, options: Options = {}) {
   return applyToJob(
     world[options.siteOf ?? "alpha"],
     jobId,
-    { name: "Sam Reed", email: options.email ?? "Sam@Example.test", note: options.note ?? "I live nearby.", answer: options.answer ?? "" },
+    { name: options.name ?? "Sam Reed", email: options.email ?? "Sam@Example.test", note: options.note ?? "I live nearby.", answer: options.answer ?? "" },
     { ip: options.ip ?? "10.0.0.1", userId: options.userId ?? null },
     options.resume ?? null,
     {
@@ -210,6 +211,25 @@ describe("the dashboard's list", () => {
     expect((await listApplications(alpha.id, { stage: "hired" }, database)).applications.map((row) => row.id)).toEqual([sam.id])
     expect((await listApplications(alpha.id, { jobId: host }, database)).total).toBe(1)
     expect((await listApplications(alpha.id, { search: "host" }, database)).total).toBe(1)
+  })
+
+  it("sorts by person, job and stage, a stage in its own order", async () => {
+    const { database, alpha } = world
+    const cook = await openJob(world)
+    const host = await openJob(world, { title: "Host" })
+    await apply(host, { name: "bea", email: "bea@example.test" })
+    await apply(cook, { name: "Zoe", email: "zoe@example.test" })
+    await apply(cook, { name: "Al", email: "al@example.test" })
+    const order = async (sort: "person" | "about" | "stage", direction?: "desc") =>
+      (await listApplications(alpha.id, { sort, direction }, database)).applications.map((row) => row.name)
+    expect(await order("person")).toEqual(["Al", "bea", "Zoe"])
+    expect(await order("person", "desc")).toEqual(["Zoe", "bea", "Al"])
+    // "Host" comes before "Line cook".
+    expect((await order("about"))[0]).toBe("bea")
+    const [al] = (await listApplications(alpha.id, { sort: "person" }, database)).applications
+    await setApplicationsStage(alpha.id, [al.id], "contacted", database)
+    // New comes before Contacted, though C comes before N.
+    expect((await order("stage")).at(-1)).toBe("Al")
   })
 })
 

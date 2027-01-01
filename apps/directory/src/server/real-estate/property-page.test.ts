@@ -9,8 +9,15 @@ import { comparedRealEstate, recentRealEstateCards } from "@/server/real-estate/
 import { createRealEstateKind } from "@/server/real-estate/kinds"
 import { priceDropOf } from "@/server/real-estate/price-changes"
 import { readOpenRealEstate, readPublicRealEstate } from "@/server/real-estate/public"
-import { approveRealEstate, markRealEstateEnded, updateRealEstate } from "@/server/real-estate/real-estate"
-import { realEstateNeedingYou, realEstateOverview } from "@/server/real-estate/real-estate-dashboard"
+import {
+  approveRealEstate,
+  markRealEstateEnded,
+  realEstateTabCounts,
+  reportedProperties,
+  updateRealEstate,
+} from "@/server/real-estate/real-estate"
+import { realEstateNeedingYou } from "@/server/real-estate/needs-you"
+import { realEstateOverview } from "@/server/real-estate/real-estate-dashboard"
 import { realEstatePriceChanges } from "@/server/real-estate/schema"
 import { saveRealEstateSettings } from "@/server/real-estate/settings"
 import {
@@ -410,29 +417,34 @@ describe("reporting a property", () => {
     expect((await listReports(alpha.id, { search: "another house" }, database)).total).toBe(1)
   })
 
-  it("puts Looks fake and Unfair wording in Needs you at once, ahead of what waits", async () => {
+  it("counts Looks fake and Unfair wording in Needs you at once, on the tab and on Overview alike", async () => {
     const { database, alpha, admin } = world
     const id = await activeProperty(world)
-    const waiting = await waitingRow(world, house({ title: "Sent yesterday" }), { sentAt: after(-1) })
+    await waitingRow(world, house({ title: "Sent yesterday" }), { sentAt: after(-1) })
     await report(id, "gone")
     await report(id, "wrong_details")
     const { report: fake } = await report(id, "fake")
     clockTo(0, 5)
     const { report: unfair } = await report(id, "unfair_wording")
 
-    const needs = await realEstateNeedingYou(alpha.id, database)
-    expect(needs.total).toBe(3)
-    expect(needs.rows.map((row) => [row.id, row.report ?? "waiting"])).toEqual([
-      [unfair.id, "unfair_wording"],
-      [fake.id, "fake"],
-      [waiting, "waiting"],
+    const needs = await realEstateNeedingYou(alpha.id, {}, database)
+    expect(needs).toEqual({ total: 3, since: after(-1) })
+    expect((await realEstateTabCounts(alpha.id, {}, database)).waiting).toBe(3)
+    expect(await realEstateOverview(alpha.id, database, after(0, 5))).toMatchObject({ waiting: 3, oldestWaiting: after(-1) })
+    // Each is a row under the report's own id, on this site only, and Filter and the search narrow them too.
+    const reported = async (query = {}, site = alpha.id) =>
+      (await reportedProperties(site, query, database)).map((row) => [row.id, row.report.reason, row.title])
+    expect(await reported()).toEqual([
+      [fake.id, "fake", "Brick house"],
+      [unfair.id, "unfair_wording", "Brick house"],
     ])
-    expect(needs.rows[0].title).toBe("Brick house")
-    // Overview counts what waits for a yes or no, not reports.
-    expect((await realEstateOverview(alpha.id, database, after(0, 5))).waiting).toBe(1)
+    expect(await reported({ search: "nowhere" })).toEqual([])
+    expect(await reported({ deal: "rent" })).toEqual([])
+    expect(await reported({}, world.beta.id)).toEqual([])
 
     // Closed on the Reports row, it leaves Needs you.
     await closeReport(alpha.id, fake.id, { decision: "fixed", reviewerId: admin.id }, database)
-    expect((await realEstateNeedingYou(alpha.id, database)).rows.map((row) => row.id)).toEqual([unfair.id, waiting])
+    expect((await reported()).map(([id]) => id)).toEqual([unfair.id])
+    expect((await realEstateNeedingYou(alpha.id, {}, database)).total).toBe(2)
   })
 })

@@ -6,6 +6,9 @@ import { AI_MODEL_OPTIONS, isAiTextProvider, type AiTextProvider } from "@/lib/a
  * read the same answers.
  */
 
+/** The longest name a template takes. */
+export const NEWSLETTER_TEMPLATE_NAME_MAX = 255
+
 /** The CRM tag that makes somebody a newsletter subscriber. Every sign-up box gives it. */
 export const NEWSLETTER_TAG = "Newsletter"
 

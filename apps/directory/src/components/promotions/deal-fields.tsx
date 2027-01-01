@@ -1,16 +1,7 @@
-import * as React from "react"
-import {
-  BadgePercentIcon,
-  CalendarDaysIcon,
-  ClockIcon,
-  FileTextIcon,
-  Loader2Icon,
-  LockIcon,
-  TicketIcon,
-} from "lucide-react"
+import type * as React from "react"
+import { Loader2Icon } from "lucide-react"
 
 import { CharacterCount } from "@/components/shared/character-count"
-import { PanelCard } from "@/components/shared/panel-card"
 import { WeekdayHoursFields } from "@/components/shared/weekday-hours-fields"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,7 +13,6 @@ import {
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DatePicker } from "@/components/ui/date-picker"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -53,58 +43,24 @@ import { BoxProblem } from "@/components/shared/box-problem"
 import type { DealProblems } from "@/lib/promotions/deal-problems"
 
 /**
- * The cards that hold a deal's own content: its headline, its days, its
- * times and what its page says. Admin → Promotions' window and a listing
- * owner's window on My listings both show them, so an owner writes a deal in
- * exactly the boxes an admin does and the server holds both to the same rules.
- *
- * Each window keeps its own first card, because only the admin picks the
- * listing, the address and the status.
+ * A deal's own content: its headline, its days, its times and what its page
+ * says. The owner's window on My listings shows them as cards. The admin's
+ * record puts the same fields in the boxes its lines open, so the headline,
+ * the times and the claims are written in the same boxes by both.
  */
 
-/** How the cards are drawn: plain cards in the owner's window, panel cards on the admin's right panel. */
-const DealCardLook = React.createContext<"card" | "panel">("card")
-
-/**
- * Draws the deal cards inside it as the shell's panel cards, with an icon and
- * a remembered fold, for the Listings dashboard's deal record (Tyler, 18 Nov
- * 2026: "we have to move promotions in the new dashboard too"). The owner's
- * window on My listings keeps its plain cards.
- */
-export function DealCardsAsPanels({ children }: { children: React.ReactNode }) {
-  return <DealCardLook.Provider value="panel">{children}</DealCardLook.Provider>
-}
-
-/**
- * One deal card in either look. Its boxes sit side by side once the card is
- * wide enough (`@md`), which a narrow right panel never is.
- */
+/** One of the owner's cards. Its boxes sit side by side once the card is wide enough (`@md`). */
 export function DealCard({
-  storageId,
-  icon,
   title,
   description,
   className,
   children,
 }: {
-  storageId: string
-  icon: React.ReactNode
   title: string
   description?: React.ReactNode
   className: string
   children: React.ReactNode
 }) {
-  const look = React.useContext(DealCardLook)
-  if (look === "panel") {
-    return (
-      <PanelCard storageId={storageId} icon={icon} title={title}>
-        <div className="@container grid gap-4">
-          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-          <div className={className}>{children}</div>
-        </div>
-      </PanelCard>
-    )
-  }
   return (
     <Card size="sm" className="@container">
       <CardHeader>
@@ -117,9 +73,9 @@ export function DealCard({
 }
 
 /** Longest words a deal may hold, matching the columns. */
-const DESCRIPTION_MAX = 2000
-const CODE_MAX = 40
-const SMALL_PRINT_MAX = 1000
+export const DESCRIPTION_MAX = 2000
+export const CODE_MAX = 40
+export const SMALL_PRINT_MAX = 1000
 
 type CardProps = {
   /** Unique on the page, like "promotion" or "owner-deal". */
@@ -154,7 +110,7 @@ const HEADLINE_EXAMPLES: Record<
  * What a card will show for these fields, before saving: "20% off" once a
  * number is readable, the typed words, or null while there is nothing to show.
  */
-function headlinePreview(fields: DealContentFields): string | null {
+export function headlinePreview(fields: DealContentFields): string | null {
   const type = fields.dealType
   if (!type) return null
   if (type === "money_off" || type === "percent_off") {
@@ -207,7 +163,7 @@ function HeadlinePreview({
 }
 
 /** The type, then the number or the words, and what cards will show. */
-export function DealHeadlineCard({
+export function DealHeadlineFields({
   idPrefix,
   fields,
   update,
@@ -219,110 +175,113 @@ export function DealHeadlineCard({
   oldDeal: boolean
 }) {
   return (
-      <DealCard
-        storageId="deal-headline"
-        icon={<BadgePercentIcon />}
-        title="Headline"
-        description={
-          <>
-            The few words a card shows in big type, like 20% off or Free dessert.
-          </>
-        }
-        className="grid gap-4"
-      >
-          <div className="flex flex-col gap-4 @md:flex-row @md:items-start">
-            <div className="grid gap-2">
-              <FieldLabel htmlFor={`${idPrefix}-type`}>Type</FieldLabel>
-              <Select
-                value={fields.dealType}
-                disabled={disabled}
-                onValueChange={(value) => {
-                  if (isDealType(value)) update("dealType", value)
-                }}
-              >
-                <SelectTrigger
-                  id={`${idPrefix}-type`}
-                  className="w-full @md:w-fit"
-                  {...mark(`${idPrefix}-type`, problems.dealType)}
-                >
-                  <SelectValue placeholder="Pick a type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {DEAL_TYPES.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {DEAL_TYPE_LABELS[type]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <BoxProblem id={`${idPrefix}-type`} words={problems.dealType} />
-            </div>
-            {fields.dealType === "money_off" ||
-            fields.dealType === "percent_off" ? (
-              <div className="grid gap-2 @md:flex-1">
-                <FieldLabel
-                  htmlFor={`${idPrefix}-amount`}
-                  hint={
-                    fields.dealType === "money_off"
-                      ? "Dollars and cents, like 5 or 5.50. The headline is written from it."
-                      : "A whole number from 1 to 100. The headline is written from it."
-                  }
-                >
-                  {fields.dealType === "money_off"
-                    ? "Dollars off"
-                    : "Percent off"}
-                </FieldLabel>
-                <Input
-                  id={`${idPrefix}-amount`}
-                  inputMode={
-                    fields.dealType === "money_off"
-                      ? "decimal"
-                      : "numeric"
-                  }
-                  value={fields.amount}
-                  maxLength={12}
-                  placeholder={
-                    fields.dealType === "money_off" ? "5" : "20"
-                  }
-                  disabled={disabled}
-                  {...mark(`${idPrefix}-amount`, problems.amount)}
-                  onChange={(event) =>
-                    update("amount", event.target.value)
-                  }
-                />
-                <BoxProblem id={`${idPrefix}-amount`} words={problems.amount} />
-              </div>
-            ) : fields.dealType ? (
-              <div className="grid gap-2 @md:flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor={`${idPrefix}-headline`}>
-                    Headline
-                  </FieldLabel>
-                  <CharacterCount
-                    value={fields.headline}
-                    max={MAX_DEAL_HEADLINE}
-                  />
-                </div>
-                <Input
-                  id={`${idPrefix}-headline`}
-                  value={fields.headline}
-                  maxLength={MAX_DEAL_HEADLINE}
-                  placeholder={HEADLINE_EXAMPLES[fields.dealType]}
-                  disabled={disabled}
-                  {...mark(`${idPrefix}-headline`, problems.headline)}
-                  onChange={(event) =>
-                    update("headline", event.target.value)
-                  }
-                />
-                <BoxProblem id={`${idPrefix}-headline`} words={problems.headline} />
-              </div>
-            ) : null}
+    <>
+      <div className="flex flex-col gap-4 @md:flex-row @md:items-start">
+        <div className="grid gap-2">
+          <FieldLabel htmlFor={`${idPrefix}-type`}>Type</FieldLabel>
+          <Select
+            value={fields.dealType}
+            disabled={disabled}
+            onValueChange={(value) => {
+              if (isDealType(value)) update("dealType", value)
+            }}
+          >
+            <SelectTrigger
+              id={`${idPrefix}-type`}
+              className="w-full @md:w-fit"
+              {...mark(`${idPrefix}-type`, problems.dealType)}
+            >
+              <SelectValue placeholder="Pick a type" />
+            </SelectTrigger>
+            <SelectContent>
+              {DEAL_TYPES.map((type) => (
+                <SelectItem key={type} value={type}>
+                  {DEAL_TYPE_LABELS[type]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <BoxProblem id={`${idPrefix}-type`} words={problems.dealType} />
+        </div>
+        {fields.dealType === "money_off" ||
+        fields.dealType === "percent_off" ? (
+          <div className="grid gap-2 @md:flex-1">
+            <FieldLabel
+              htmlFor={`${idPrefix}-amount`}
+              hint={
+                fields.dealType === "money_off"
+                  ? "Dollars and cents, like 5 or 5.50. The headline is written from it."
+                  : "A whole number from 1 to 100. The headline is written from it."
+              }
+            >
+              {fields.dealType === "money_off"
+                ? "Dollars off"
+                : "Percent off"}
+            </FieldLabel>
+            <Input
+              id={`${idPrefix}-amount`}
+              inputMode={
+                fields.dealType === "money_off"
+                  ? "decimal"
+                  : "numeric"
+              }
+              value={fields.amount}
+              maxLength={12}
+              placeholder={
+                fields.dealType === "money_off" ? "5" : "20"
+              }
+              disabled={disabled}
+              {...mark(`${idPrefix}-amount`, problems.amount)}
+              onChange={(event) =>
+                update("amount", event.target.value)
+              }
+            />
+            <BoxProblem id={`${idPrefix}-amount`} words={problems.amount} />
           </div>
-          <HeadlinePreview
-            fields={fields}
-            oldDeal={oldDeal}
-          />
-        </DealCard>
+        ) : fields.dealType ? (
+          <div className="grid gap-2 @md:flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor={`${idPrefix}-headline`}>
+                Headline
+              </FieldLabel>
+              <CharacterCount
+                value={fields.headline}
+                max={MAX_DEAL_HEADLINE}
+              />
+            </div>
+            <Input
+              id={`${idPrefix}-headline`}
+              value={fields.headline}
+              maxLength={MAX_DEAL_HEADLINE}
+              placeholder={HEADLINE_EXAMPLES[fields.dealType]}
+              disabled={disabled}
+              {...mark(`${idPrefix}-headline`, problems.headline)}
+              onChange={(event) =>
+                update("headline", event.target.value)
+              }
+            />
+            <BoxProblem id={`${idPrefix}-headline`} words={problems.headline} />
+          </div>
+        ) : null}
+      </div>
+      <HeadlinePreview
+        fields={fields}
+        oldDeal={oldDeal}
+      />
+    </>
+  )
+}
+
+/** The same in the owner's window, as a card. */
+export function DealHeadlineCard(props: React.ComponentProps<typeof DealHeadlineFields>) {
+  return (
+    <DealCard
+      title="Headline"
+      description="The few words a card shows in big type, like 20% off or Free dessert."
+      className="grid gap-4"
+    >
+      <DealHeadlineFields {...props} />
+    </DealCard>
   )
 }
 
@@ -340,8 +299,6 @@ export function DealDaysCard({
 }) {
   return (
       <DealCard
-        storageId="deal-days"
-        icon={<CalendarDaysIcon />}
         title="Days"
         description={
           <>
@@ -402,76 +359,71 @@ export function DealDaysCard({
 }
 
 /** The weekdays and hours it runs, with a way to copy the listing's hours. */
-export function DealTimesCard({
+export function DealTimesFields({
   idPrefix,
   fields,
   update,
   disabled,
   problems = {},
-  copyBlockedBy,
   copying,
   onCopyHours,
 }: CardProps & {
-  /** Why "Same as the listing's hours" is off, or null while it is on. */
-  copyBlockedBy: string | null
   copying: boolean
   onCopyHours: () => void
 }) {
   return (
-      <DealCard
-        storageId="deal-times"
-        icon={<ClockIcon />}
-        title="Times"
-        description={
-          <>
-            The weekdays and hours it runs, on the site's clock. Leave every day off for a deal that runs all day, every day. An end earlier than the start runs past midnight and counts as the night it started.
-          </>
-        }
-        className="grid gap-4"
-      >
-          <WeekdayHoursFields
-            idPrefix={`${idPrefix}-times`}
-            words={{ start: "Starts", end: "Ends" }}
-            newDay={{ open: "16:00", close: "18:00" }}
-            hours={fields.times}
-            problem={problems.times}
+    <>
+      <WeekdayHoursFields
+        idPrefix={`${idPrefix}-times`}
+        words={{ start: "Starts", end: "Ends" }}
+        newDay={{ open: "16:00", close: "18:00" }}
+        hours={fields.times}
+        problem={problems.times}
+        disabled={disabled}
+        onChange={(times) => update("times", times)}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled || copying}
+          onClick={onCopyHours}
+        >
+          {copying ? (
+            <Loader2Icon className="size-4 animate-spin" />
+          ) : null}
+          Same as the listing's hours
+        </Button>
+        {hasDealTimes(fields.times) ? (
+          <Button
+            type="button"
+            variant="ghost"
             disabled={disabled}
-            onChange={(times) => update("times", times)}
-          />
-          <div className="flex flex-wrap gap-2">
-            <DisabledReason
-              disabled={copyBlockedBy !== null}
-              reason={copyBlockedBy ?? ""}
-            >
-              <Button
-                type="button"
-                variant="outline"
-                disabled={disabled || copying || copyBlockedBy !== null}
-                onClick={onCopyHours}
-              >
-                {copying ? (
-                  <Loader2Icon className="size-4 animate-spin" />
-                ) : null}
-                Same as the listing's hours
-              </Button>
-            </DisabledReason>
-            {hasDealTimes(fields.times) ? (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={disabled}
-                onClick={() => update("times", blankListingHours())}
-              >
-                All day, every day
-              </Button>
-            ) : null}
-          </div>
-          <p className="text-sm text-muted-foreground" role="status">
-            {hasDealTimes(fields.times)
-              ? `The page says: ${dealTimesLines(fields.times).join(" · ")}`
-              : "Runs all day, every day of its days."}
-          </p>
-        </DealCard>
+            onClick={() => update("times", blankListingHours())}
+          >
+            All day, every day
+          </Button>
+        ) : null}
+      </div>
+      <p className="text-sm text-muted-foreground" role="status">
+        {hasDealTimes(fields.times)
+          ? `The page says: ${dealTimesLines(fields.times).join(" · ")}`
+          : "Runs all day, every day of its days."}
+      </p>
+    </>
+  )
+}
+
+/** The same in the owner's window, as a card. */
+export function DealTimesCard(props: React.ComponentProps<typeof DealTimesFields>) {
+  return (
+    <DealCard
+      title="Times"
+      description="The weekdays and hours it runs, on the site's clock. Leave every day off for a deal that runs all day, every day. An end earlier than the start runs past midnight and counts as the night it started."
+      className="grid gap-4"
+    >
+      <DealTimesFields {...props} />
+    </DealCard>
   )
 }
 
@@ -479,8 +431,6 @@ export function DealTimesCard({
 export function DealWordsCard({ idPrefix, fields, update, disabled }: CardProps) {
   return (
       <DealCard
-        storageId="deal-words"
-        icon={<FileTextIcon />}
         title="What the page says"
         className="grid gap-4"
       >
@@ -551,7 +501,7 @@ export function DealWordsCard({ idPrefix, fields, update, disabled }: CardProps)
  * Claims: the switch, and how many can claim it. With it on, each visitor
  * gets their own code by email and the deal's shared code is never shown.
  */
-export function DealClaimsCard({
+export function DealClaimsFields({
   idPrefix,
   fields,
   update,
@@ -559,50 +509,53 @@ export function DealClaimsCard({
   problems = {},
 }: CardProps) {
   return (
-    <DealCard
-        storageId="deal-claims"
-        icon={<TicketIcon />}
-        title="Claims"
-        description={
-          <>
-            Visitors claim the deal with a name and an email, and each gets their own code, shown once and sent by email. The code in What the page says is then never shown.
-          </>
-        }
-        className="grid gap-4"
-      >
-        <div className="flex items-center gap-2">
-          <Switch
-            id={`${idPrefix}-takes-claims`}
-            checked={fields.takesClaims}
-            disabled={disabled}
-            onCheckedChange={(checked) => update("takesClaims", checked)}
-          />
-          <FieldLabel htmlFor={`${idPrefix}-takes-claims`}>
-            Visitors claim it
+    <>
+      <div className="flex items-center gap-2">
+        <Switch
+          id={`${idPrefix}-takes-claims`}
+          checked={fields.takesClaims}
+          disabled={disabled}
+          onCheckedChange={(checked) => update("takesClaims", checked)}
+        />
+        <FieldLabel htmlFor={`${idPrefix}-takes-claims`}>
+          Visitors claim it
+        </FieldLabel>
+      </div>
+      {fields.takesClaims ? (
+        <div className="grid max-w-60 gap-2">
+          <FieldLabel
+            htmlFor={`${idPrefix}-claim-limit`}
+            hint={`Leave it empty and anyone can claim it. Up to ${MAX_CLAIM_LIMIT.toLocaleString("en-US")}.`}
+          >
+            How many can claim it
           </FieldLabel>
+          <Input
+            id={`${idPrefix}-claim-limit`}
+            inputMode="numeric"
+            value={fields.claimLimit}
+            maxLength={7}
+            placeholder="No limit"
+            disabled={disabled}
+            {...mark(`${idPrefix}-claim-limit`, problems.claimLimit)}
+            onChange={(event) => update("claimLimit", event.target.value)}
+          />
+          <BoxProblem id={`${idPrefix}-claim-limit`} words={problems.claimLimit} />
         </div>
-        {fields.takesClaims ? (
-          <div className="grid max-w-60 gap-2">
-            <FieldLabel
-              htmlFor={`${idPrefix}-claim-limit`}
-              hint={`Leave it empty and anyone can claim it. Up to ${MAX_CLAIM_LIMIT.toLocaleString("en-US")}.`}
-            >
-              How many can claim it
-            </FieldLabel>
-            <Input
-              id={`${idPrefix}-claim-limit`}
-              inputMode="numeric"
-              value={fields.claimLimit}
-              maxLength={7}
-              placeholder="No limit"
-              disabled={disabled}
-              {...mark(`${idPrefix}-claim-limit`, problems.claimLimit)}
-              onChange={(event) => update("claimLimit", event.target.value)}
-            />
-            <BoxProblem id={`${idPrefix}-claim-limit`} words={problems.claimLimit} />
-          </div>
-        ) : null}
-      </DealCard>
+      ) : null}
+    </>
+  )
+}
+
+/** The same in the owner's window, as a card. */
+export function DealClaimsCard(props: React.ComponentProps<typeof DealClaimsFields>) {
+  return (
+    <DealCard
+      title="Claims"
+      description="Visitors claim the deal with a name and an email, and each gets their own code, shown once and sent by email. The code in What the page says is then never shown."
+      className="grid gap-4"
+    >
+      <DealClaimsFields {...props} />
+    </DealCard>
   )
 }
 
@@ -621,15 +574,9 @@ export function DealMembersCard({
   fields,
   update,
   disabled,
-  ownerNote = false,
-}: CardProps & {
-  /** The owner's window: the line under the tick saying what it does. */
-  ownerNote?: boolean
-}) {
+}: CardProps) {
   return (
     <DealCard
-      storageId="deal-members"
-      icon={<LockIcon />}
       title="Members only"
       description={
         <>
@@ -647,11 +594,9 @@ export function DealMembersCard({
         />
         <FieldLabel htmlFor={`${idPrefix}-members-only`}>Members only</FieldLabel>
       </div>
-      {ownerNote ? (
-        <p className="text-sm text-muted-foreground">
-          Only paying members of this site will see the code. Everyone else sees Join to unlock.
-        </p>
-      ) : null}
+      <p className="text-sm text-muted-foreground">
+        Only paying members of this site will see the code. Everyone else sees Join to unlock.
+      </p>
     </DealCard>
   )
 }

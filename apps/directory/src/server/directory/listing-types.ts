@@ -133,22 +133,6 @@ export async function updateListingType(
   if (!row) throw new Error(TYPE_IS_GONE)
 }
 
-/** A copy last in the list: the same colour and the first free "… copy" name. No listing has it yet. */
-export async function duplicateListingType(
-  workspaceId: string,
-  id: string,
-  database: CustomShellDb = db
-): Promise<{ id: string }> {
-  const [source] = await database.select().from(directoryListingTypes).where(thisType(workspaceId, id)).limit(1)
-  if (!source) throw new Error(TYPE_IS_GONE)
-  for (let number = 1; ; number += 1) {
-    const ending = number === 1 ? " copy" : ` copy ${number}`
-    const name = `${source.name.slice(0, LISTING_TYPE_NAME_MAX - ending.length)}${ending}`
-    if (await nameIsTaken(workspaceId, name, null, database)) continue
-    return createListingType(workspaceId, { name, color: readListingTypeColor(source.color) }, database)
-  }
-}
-
 /** Deletes a type. Its listings stay and go back to no type, which the foreign key does. */
 export async function deleteListingType(workspaceId: string, id: string, database: CustomShellDb = db): Promise<void> {
   const [row] = await database

@@ -167,8 +167,8 @@ exception.
 - **A rental application:** New, Contacted, Accepted, Not going ahead.
 - **Somebody already emailed is shown the day it went,** and no tick box,
   because nobody is emailed twice.
-- **The stage is kept when the email fails.** The message about it is amber.
-- **Not going ahead asks first.** Its window has "Email them too", unticked.
+- **The stage is kept when the email fails.** The message about it is orange.
+- **Not going ahead asks first.** The question has "Email them too", unticked.
   Ticked, the applicant gets one fixed email: "Thank you for applying to rent
   [the property]. Your application will not be going ahead this time." It is
   sent once, however many times the stage is set.
@@ -176,8 +176,7 @@ exception.
 
 ## Where the poster reads them
 
-- **An admin's own property:** the dashboard's Enquiries, Viewings and Rental
-  applications rows. The poster's email has a link that opens the one it is
+- **An admin's own property:** the dashboard's Messages, a tab for each kind. The poster's email has a link that opens the one it is
   about.
 - **An agent's property:** My listings. Each active or ended property has
   buttons with their numbers, such as "3 enquiries", "2 viewings" and "1
@@ -213,7 +212,7 @@ The background job that ends properties also deletes these.
   property still reads "12 enquiries" after the people are gone. The agent's
   window then says "No enquiries are kept for this property."
 - **The dashboard gives the day.** Once a property has ended, each record's
-  line on top reads "Deleted on Apr 4, 2027." Before that it says how many days
+  Details read "Deleted on Apr 4, 2027." Before that it says how many days
   after the end.
 - **Deleting a property** deletes them all at once.
 - **An admin can delete** an enquiry or an application from its row. A

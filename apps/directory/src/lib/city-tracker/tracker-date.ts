@@ -117,6 +117,12 @@ export function trackerDateText(date: TrackerDate): string {
   return year
 }
 
+/** The dashboard's form, as every other list there has it: "Jun 14, 2027". Visitors read the whole month. */
+export function trackerDateShort(date: TrackerDate): string {
+  const text = trackerDateText(date)
+  return date.exact === "day" || date.exact === "month" ? text.replace(/^[A-Za-z]+/, (month) => month.slice(0, 3)) : text
+}
+
 /** The same inside a sentence: "opening spring 2027". */
 export function trackerDateInWords(date: TrackerDate): string {
   const text = trackerDateText(date)
@@ -128,6 +134,11 @@ export function dayWithoutYear(day: string, today: string): string {
   const text = trackerDateText({ start: day, exact: "day" })
   const away = daysBetween(today, day)
   return away >= 0 && away < 330 ? text.replace(/, \d{4}$/, "") : text
+}
+
+/** The same, short. */
+export function shortDay(day: string, today: string): string {
+  return dayWithoutYear(day, today).replace(/^[A-Za-z]+/, (month) => month.slice(0, 3))
 }
 
 export function daysBetween(from: string, to: string): number {

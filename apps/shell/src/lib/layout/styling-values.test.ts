@@ -225,6 +225,16 @@ describe("the buttons in a person's footer", () => {
   })
 })
 
+describe("a table's columns", () => {
+  it("keeps each table's order and hidden columns, cleaned, and leaves them unset when never saved", () => {
+    const base = createDefaultStyling()
+    expect(normalizeStyling(base).tableColumns).toBeUndefined()
+    const saved = { jobs: { order: ["views", "views", 3], hidden: "pay" }, posts: null } as never
+    expect(normalizeStyling({ ...base, tableColumns: saved }).tableColumns).toEqual({ jobs: { order: ["views"], hidden: [] } })
+    expect(normalizeStyling({ ...base, tableColumns: [] as never }).tableColumns).toBeUndefined()
+  })
+})
+
 describe("the Automations Dashboards block's ⋮", () => {
   it("keeps its hidden sections and order, cleaned, and leaves them unset when never saved", () => {
     const base = createDefaultStyling()

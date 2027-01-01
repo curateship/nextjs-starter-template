@@ -1,11 +1,8 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import {
-  FEATURED_PEOPLE_FILTERS,
-  type FeaturedPeopleFilter,
-  type FeaturedPersonRow,
-} from "@/lib/directory-people/featured-people"
+import { spotIdInput, spotQueryOf, type SpotsInput, spotsInput } from "@/lib/api/directory/featured-spots-input"
+import type { FeaturedPersonRow } from "@/lib/directory-people/featured-people"
 import {
   featuredPeople,
   setPersonFeatured,
@@ -26,33 +23,19 @@ export type FeaturedPeoplePage = { rows: FeaturedPersonRow[]; total: number; pag
 
 const loadFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(
-    z.object({
-      spots: z.enum(FEATURED_PEOPLE_FILTERS),
-      q: z.string().max(200).optional(),
-      page: z.number().int().min(1).max(10_000).optional(),
-      limit: z.number().int().min(1).max(200).optional(),
-    })
-  )
+  .inputValidator(spotsInput)
   .handler(async ({ data, context }): Promise<FeaturedPeoplePage> => {
-    const pageSize = data.limit ?? 50
-    const page = data.page ?? 1
-    const found = await featuredPeople(await workspaceIdForRequest(context.user.id), {
-      spots: data.spots,
-      search: data.q,
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-    })
-    return { ...found, page, pageSize }
+    const { query, page, pageSize } = spotQueryOf(data)
+    return { ...(await featuredPeople(await workspaceIdForRequest(context.user.id), query)), page, pageSize }
   })
 
-export function loadFeaturedPeoplePage(input: { spots: FeaturedPeopleFilter; q?: string; page?: number; limit?: number }) {
+export function loadFeaturedPeoplePage(input: SpotsInput) {
   return loadFn({ data: input })
 }
 
 const stopFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ kind: z.enum(["admin", "paid"]), id: idInput }))
+  .inputValidator(spotIdInput)
   .handler(async ({ data, context }) =>
     stopFeaturingPerson(await workspaceIdForRequest(context.user.id), data, context.user.id)
   )

@@ -64,22 +64,15 @@ vi.mock("@/lib/api/jobs/jobs-dashboard", async (original) => ({
   loadJobsWidgets: never,
 }))
 vi.mock("@/components/directory/listings-dashboard/delete-words", () => ({ deleteWords: () => "It goes for good." }))
-vi.mock("@/components/directory/listings-dashboard/listings-tabs", async (original) => ({
-  ...(await original<object>()),
-  ListingsTabs: () => null,
-}))
-// The records on the right are not what is tested. Needs work is deleted from its record's ⋮.
-vi.mock("@/components/directory/listings-dashboard/records/listing-record", () => ({
-  ListingRecord: ({ title, actions }: { title: string; actions: { remove: () => void } }) => (
-    <button onClick={actions.remove}>Delete {title}</button>
-  ),
-}))
+// The records on the right are not what is tested.
+vi.mock("@/components/directory/listings-dashboard/records/listing-record", () => ({ ListingRecord: () => null }))
 vi.mock("@/components/events/events-dashboard/event-record", () => ({ EventRecord: () => null }))
 vi.mock("@/components/events/events-dashboard/festival-record", () => ({ FestivalRecord: () => null }))
 // Rejecting an owner's job takes it out of every list, as a delete does.
-vi.mock("@/components/jobs/jobs-dashboard/job-record", () => ({
-  JobRecord: ({ jobId, title, actions }: { jobId: string; title: string; actions: { moved: (to: null) => Promise<void> } }) => (
-    <button onClick={() => void remove([jobId]).then(() => actions.moved(null))}>Reject {title}</button>
+vi.mock("@/components/jobs/jobs-dashboard/job-record", async (original) => ({
+  ...(await original<object>()),
+  JobRecord: ({ jobId, title, onAnswered }: { jobId: string; title: string; onAnswered: () => Promise<void> }) => (
+    <button onClick={() => void remove([jobId]).then(onAnswered)}>Reject {title}</button>
   ),
 }))
 vi.mock("@/components/shared/three-panels", async (original) => ({
@@ -217,14 +210,13 @@ const click = (name: string) =>
   )
 
 it.each([
-  ["Listings", "listings", undefined, "listings", "Delete listing"],
-  ["Needs work", "listings", "needsWork", "listings", "Delete listing"],
-  ["Awards", "listings", "votes", "awards", "Delete award"],
-  ["Promotions", "listings", "promotions", "promotions", "Delete deal"],
-  ["Events", "events", undefined, "events", "Delete event"],
-  ["Festivals", "events", "festivals", "festivals", "Delete festival"],
-  ["Jobs", "jobs", undefined, "jobs", "Delete job"],
-  ["Applications", "jobs", "applications", "applications", "Delete application"],
+  ["Listings", "listings", undefined, "listings", "Delete"],
+  ["Awards", "listings", "votes", "awards", "Delete"],
+  ["Deals", "listings", "promotions", "promotions", "Delete"],
+  ["Events", "events", undefined, "events", "Delete"],
+  ["Festivals", "events", "festivals", "festivals", "Delete"],
+  ["Jobs", "jobs", undefined, "jobs", "Delete"],
+  ["Applications", "jobs", "applications", "applications", "Delete"],
   ["A rejected job", "jobs", undefined, "jobs", null],
 ])("%s: the deleted row goes and the next record opens", async (_name, dashboard, section, list, confirm) => {
   const rootRoute = createRootRoute()

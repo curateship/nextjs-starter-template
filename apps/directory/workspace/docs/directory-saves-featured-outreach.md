@@ -1,4 +1,4 @@
-# Directory Saves, Featured Placement, and Outreach
+# Saves, featured spots and invitations
 
 ## Completed behavior
 
@@ -35,12 +35,12 @@
   the paid period expires.
 - Admins can manage featured plans, placements, saves, and claim outreach for
   the currently selected site.
-- Outreach respects permanent email opt-outs, which People's invitations share,
+- An invitation respects permanent email opt-outs, which People's invitations share,
   and will not send the same
   listing invitation to the same address twice. There are two invitations, to
   claim the listing and to post properties, and each is counted on its own.
 - Send invitation asks first, naming the listing and the address it goes to.
-  A send of more than 50 says how far it has got in the same window. A row's
+  A send of more than 50 says how far it has got in the same question. A row's
   right-click menu has Send invitation and Invite to post properties too, each
   only when that listing can still get one, behind the same question.
 - **A new list in the Save menu needs a name.** With none, "Give it a name."
@@ -54,7 +54,7 @@
 - Navigation uses in-app routing, so moving between pages does not reload the
   whole document.
 
-## A featured plan's window
+## A featured plan's boxes
 
 - **Each box says what it takes** when it is wrong, under itself, with the
   cursor in the first wrong one:
@@ -65,7 +65,7 @@
     higher number shows first."
   - Spots: a whole number from 1 to 100.
 - **A plan somebody has bought, or started to, can't be deleted.** Delete is
-  left off, and the window says to take it off sale instead. A checkout that
+  left off, and a line says to take it off sale instead. A checkout that
   was started and never finished counts, because the server refuses that too.
 - **Delete names the plan** in its question.
 

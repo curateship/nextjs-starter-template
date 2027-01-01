@@ -40,7 +40,7 @@ vi.mock("@/components/city-tracker/tracker-date-fields", async () => {
 })
 
 import { NewPlaceDropdown } from "@/components/city-tracker/tracker-dashboard/new-place-dropdown"
-import { CloseListingWindow } from "@/components/directory/listings-dashboard/close-listing-window"
+import { CloseListingQuestion } from "@/components/directory/listings-dashboard/close-listing-question"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 /** The date a window shows is the date it saves, also after its boxes were taken away and drawn again. */
@@ -73,7 +73,7 @@ const shown = () => document.querySelector("output")?.textContent
 it.each(["#pick", "#half"])("closing a listing: unticked and ticked again, it saves the day it shows (%s)", async (first) => {
   const tracker = { place: null, hasAddress: true, today: "2026-12-30" }
   api.loadCloseQuestion.mockResolvedValue({ spotEnds: null, tracker })
-  await draw(<CloseListingWindow listingId="l1" onCancel={() => undefined} onClosed={() => undefined} />)
+  await draw(<CloseListingQuestion listingId="l1" name="Joe's Diner" onCancel={() => undefined} onClosed={() => undefined} />)
   await click(first)
   await click("#close-tracker")
   expect(shown()).toBeUndefined()

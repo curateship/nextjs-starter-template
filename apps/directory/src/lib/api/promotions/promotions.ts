@@ -15,11 +15,8 @@ import {
   type PromotionSortColumn,
 } from "@/lib/promotions/promotion-sort"
 import { bulkIdsInput, statusChangeInput } from "@/lib/api/bulk-change-input"
-import {
-  statusOnly,
-  type BulkChange,
-  type BulkRecordChange,
-} from "@/lib/bulk-change"
+import { type BulkChange } from "@/lib/bulk-change"
+import { statusOnly, type BulkRecordChange } from "@/lib/directory/bulk-record-change"
 import {
   activeDealSpot,
   prepareFeaturedDealsForDeletion,
@@ -43,7 +40,6 @@ import {
   type PromotionSummary,
   type SitePromotion,
 } from "@/server/promotions/promotions"
-import { pendingPromotionRequestCount } from "@/server/promotions/owner-requests"
 import { listClaims, type DealClaim } from "@/server/promotions/claims"
 import { sellsMemberships } from "@/server/promotions/members"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
@@ -67,8 +63,6 @@ export type PromotionsPage = {
   pageSize: number
   /** The site's wall clock, "2026-09-24T16:30", so a row can say it has ended. */
   now: string
-  /** Deals and changes from owners waiting in the queue. */
-  waiting: number
 }
 
 const idInput = z.string().min(1).max(36)
@@ -114,18 +108,15 @@ const loadPromotionsPageFn = createServerFn({ method: "GET" })
     const pageSize = data.limit ?? 50
     const page = data.page ?? 1
     const site = await workspaceIdForRequest(context.user.id)
-    const [{ promotions, total, now }, waiting] = await Promise.all([
-      listPromotions(site, {
-        search: data.search,
-        status: data.status,
-        sort: data.sort,
-        direction: data.direction,
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      }),
-      pendingPromotionRequestCount(site),
-    ])
-    return { promotions, total, page, pageSize, now, waiting }
+    const { promotions, total, now } = await listPromotions(site, {
+      search: data.search,
+      status: data.status,
+      sort: data.sort,
+      direction: data.direction,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    })
+    return { promotions, total, page, pageSize, now }
   })
 
 export function loadPromotionsPage(input: {

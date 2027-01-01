@@ -3,11 +3,16 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { loadPostsSection } from "@/components/posts/posts-dashboard/load-section"
 import { PostsDashboard } from "@/components/posts/posts-dashboard/posts-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { titleHere } from "@/lib/api/directory/page-title"
+import { dashboardTitle } from "@/lib/api/directory/page-title"
 import { getPostErrorMessage } from "@/lib/api/posts/posts"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
-import { readPostsDashboardSearch, withoutOldPostsAddress } from "@/lib/posts/posts-dashboard-search"
-import { POSTS_PLACE_KEY } from "@/lib/posts/posts-panel-keys"
+import {
+  POSTS_PLACE_KEY,
+  POSTS_SECTION_LABELS,
+  postsSectionOf,
+  readPostsDashboardSearch,
+  withoutOldPostsAddress,
+} from "@/lib/posts/posts-dashboard-search"
 
 /**
  * The Posts dashboard (task posts/01, Part 1): Admin → Posts as one
@@ -29,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/admin/posts")({
   // reads the list underneath again.
   loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
   loader: ({ deps }) => loadPostsSection(deps),
-  head: async ({ matches }) => ({ meta: [await titleHere("Posts", matches)] }),
+  head: async ({ match, matches }) => ({ meta: [await dashboardTitle("Posts", POSTS_SECTION_LABELS[postsSectionOf(match.search)], matches)] }),
   component: AdminPostsRoute,
   errorComponent: routeErrorComponent(getPostErrorMessage),
 })

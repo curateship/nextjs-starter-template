@@ -1,5 +1,7 @@
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
-import { EVENT_SORT_COLUMNS, readEventViewRange, type EventSortColumn, type EventViewRange } from "@/lib/events/event-sort"
+import { SPOT_FILTERS, SPOT_SORTS, type SpotFilter, type SpotSort } from "@/lib/directory/featured-spots"
+import { type ListingViewRange, readListingViewRange } from "@/lib/directory/listing-sort"
+import { EVENT_SORT_COLUMNS, type EventSortColumn } from "@/lib/events/event-sort"
 import { FESTIVAL_SORT_COLUMNS, FESTIVAL_STATUSES, type FestivalSortColumn, type FestivalStatus } from "@/lib/events/festivals"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
@@ -11,19 +13,17 @@ import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/li
  * `/admin/events` alone lands on it, and an old `?open=<id>` link still opens
  * that event.
  *
- * The rows (Tyler, 19 Nov 2026: "Overview widgets, Sign-ups, Featured
- * events", besides Events itself). Custom fields came last, the same day, for
- * the site's own event fields (task events/07: "Own row on Events"), and
- * Festivals sits after Events since task events/38. Event submissions stays a
- * page of its own.
+ * Featured events was a row until 31 Dec 2026. It opens from the ⋮ after the
+ * tabs now, as Featured listings and Featured people do, and its address is
+ * the same. Event submissions stays a page of its own.
  */
 
 export const EVENTS_SECTIONS = ["overview", "events", "festivals", "signups", "featured", "fields"] as const
 export type EventsSection = (typeof EVENTS_SECTIONS)[number]
 
-/** A row the Dashboards block can hide or move: every one but Overview. */
-export type EventsListSection = Exclude<EventsSection, "overview">
-export const EVENTS_LIST_SECTIONS: readonly EventsListSection[] = ["events", "festivals", "signups", "featured", "fields"]
+/** A row the Dashboards block can hide or move: every one but Overview and what the tabs' ⋮ holds. */
+export type EventsListSection = Exclude<EventsSection, "overview" | "featured">
+export const EVENTS_LIST_SECTIONS: readonly EventsListSection[] = ["events", "festivals", "signups", "fields"]
 
 export const EVENTS_SECTION_LABELS: Record<EventsSection, string> = {
   overview: "Overview",
@@ -34,27 +34,14 @@ export const EVENTS_SECTION_LABELS: Record<EventsSection, string> = {
   fields: "Custom fields",
 }
 
-/**
- * A site's own order of the rows, with any row it does not name put after the
- * row that comes before it here. An order dragged before Festivals existed
- * would otherwise put it last, under Custom fields. A site that never dragged
- * them has no order, and keeps none.
- */
-export function withEveryRow(saved: readonly EventsListSection[]): EventsListSection[] {
-  const order = [...saved]
-  if (!order.length) return order
-  EVENTS_LIST_SECTIONS.forEach((section, index) => {
-    if (order.includes(section)) return
-    const before = EVENTS_LIST_SECTIONS[index - 1]
-    order.splice(before ? order.indexOf(before) + 1 : 0, 0, section)
-  })
-  return order
-}
-
 /** The Events row's header tabs, Upcoming first, the one it opens on. */
 export const EVENT_TABS = ["upcoming", "past", "draft"] as const
 export type EventTab = (typeof EVENT_TABS)[number]
 export const EVENT_TAB_LABELS: Record<EventTab, string> = { upcoming: "Upcoming", past: "Past", draft: "Draft" }
+
+/** Every tab of the Events header, in the order a site starts with. The ones after `EVENT_TABS` are in its ⋮. */
+export const EVENTS_TABS = [...EVENT_TABS, "featured"] as const
+export type EventsTab = (typeof EVENTS_TABS)[number]
 
 /** The Sign-ups row's filter: who is coming, who is waiting, or both. */
 export const SIGN_UP_FILTERS = ["coming", "waiting", "all"] as const
@@ -65,9 +52,10 @@ export const SIGN_UP_FILTER_LABELS: Record<SignUpFilter, string> = {
   all: "Everyone",
 }
 
-/** The Featured events row's filter: spots running now, or ended ones too. */
-export const FEATURED_FILTERS = ["running", "all"] as const
-export type FeaturedFilter = (typeof FEATURED_FILTERS)[number]
+/** The Sign-ups row's columns, and how each starts: the newest first, words A to Z. */
+export const SIGN_UP_SORT_COLUMNS = ["person", "event", "status", "when"] as const
+export type SignUpSortColumn = (typeof SIGN_UP_SORT_COLUMNS)[number]
+export const signUpSortDirection = (column: SignUpSortColumn): "asc" | "desc" => (column === "when" ? "desc" : "asc")
 
 export type EventsSearch = {
   section?: Exclude<EventsSection, "events">
@@ -76,22 +64,28 @@ export type EventsSearch = {
   q?: string
   /** Events: Upcoming (the default), Past or Draft. */
   tab?: Exclude<EventTab, "upcoming">
-  /** Events: one category, picked in the Categories block. */
+  /** Events: one category, picked in Filter. */
   category?: string
   /** The column of the row showing: Festivals has its own. */
-  sort?: EventSortColumn | FestivalSortColumn
+  sort?: EventSortColumn | FestivalSortColumn | SignUpSortColumn | SpotSort
   direction?: "asc" | "desc"
   /** Events: the range the Views column counts. */
-  days?: EventViewRange
+  days?: Exclude<ListingViewRange, "all">
   /** Festivals: published or draft ones alone. */
   status?: FestivalStatus
   /** Sign-ups: coming (the default), waiting or everyone. */
   who?: Exclude<SignUpFilter, "coming">
   /** Featured events: running (the default) or every spot. */
-  spots?: Exclude<FeaturedFilter, "running">
+  spots?: Exclude<SpotFilter, "running">
   page?: number
   size?: number
 }
+
+/** Where the dashboard was, in this browser: its row, filters and open record. */
+export const EVENTS_PLACE_KEY = "directory-events-place"
+
+/** What each row keeps between visits (`useDashboard`). */
+export const EVENTS_FILTERS = ["tab", "category", "status", "who", "spots", "days", "sort", "direction", "size"] as const satisfies readonly (keyof EventsSearch)[]
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -107,17 +101,26 @@ export function readEventsDashboardSearch(search: Record<string, unknown>): Even
   const tab = readOneOf(search.tab, EVENT_TABS)
   if (tab && tab !== "upcoming") out.tab = tab
   if (typeof search.category === "string" && ID.test(search.category)) out.category = search.category
-  const sort = readOneOf(search.sort, section === "festivals" ? FESTIVAL_SORT_COLUMNS : EVENT_SORT_COLUMNS)
+  const sort = readOneOf(
+    search.sort,
+    section === "festivals"
+      ? FESTIVAL_SORT_COLUMNS
+      : section === "signups"
+        ? SIGN_UP_SORT_COLUMNS
+        : section === "featured"
+          ? SPOT_SORTS
+          : EVENT_SORT_COLUMNS
+  )
   if (sort) out.sort = sort
   const status = section === "festivals" ? readOneOf(search.status, FESTIVAL_STATUSES) : undefined
   if (status) out.status = status
   const direction = readDirection(search.direction)
   if (direction) out.direction = direction
-  const days = readEventViewRange(search.days)
+  const days = readListingViewRange(search.days)
   if (days !== undefined && days !== "all") out.days = days
   const who = readOneOf(search.who, SIGN_UP_FILTERS)
   if (who && who !== "coming") out.who = who
-  const spots = readOneOf(search.spots, FEATURED_FILTERS)
+  const spots = readOneOf(search.spots, SPOT_FILTERS)
   if (spots && spots !== "running") out.spots = spots
   const page = readPage(search.page)
   if (page) out.page = page
